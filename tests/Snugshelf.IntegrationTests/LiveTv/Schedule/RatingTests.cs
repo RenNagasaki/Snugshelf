@@ -3,11 +3,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Streaming.LiveTv.Schedule;
 using Snugshelf.Streaming.LiveTv.Schedule.Engine;
 
@@ -98,7 +100,7 @@ internal sealed class ScheduleSeed
 
     public Item Clip(Library library, string title, int? rating, params string[] tags)
     {
-        var clip = Playable(library, ItemKind.Clip, title, rating: rating);
+        var clip = Playable(library, VideoKinds.Clip, title, rating: rating);
         foreach (var tag in tags)
             _rows.Add(new ClipTag { ItemId = clip.Id, Tag = tag, Source = ClipTagSource.Manual });
         return clip;
@@ -191,6 +193,8 @@ public sealed class RatingTests(PostgresFixture postgres)
 
     private static ChannelRatingCalculator Calculator(ItemHost host) => host.Host.Services.GetRequiredService<ChannelRatingCalculator>();
 
+    private static IItemKinds Kinds(ItemHost host) => host.Host.Services.GetRequiredService<IItemKinds>();
+
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Rating_is_the_maximum_over_eligible_items_and_clips_and_the_write_keeps_versions(DatabaseKind kind)
@@ -200,11 +204,11 @@ public sealed class RatingTests(PostgresFixture postgres)
         var shows = seed.Library(LibraryTypeNames.Shows);
         var clips = seed.Library(LibraryTypeNames.Clips);
         var otherClips = seed.Library(LibraryTypeNames.Clips);
-        var show = seed.Item(shows, ItemKind.Show, "Show");
-        var season = seed.Item(shows, ItemKind.Season, "Season 1", show, 1);
-        seed.Playable(shows, ItemKind.Episode, "E1", season, 1, rating: 6);
-        seed.Playable(shows, ItemKind.Episode, "E2", season, 2, rating: 12);
-        seed.Playable(shows, ItemKind.Episode, "E3", season, 3);
+        var show = seed.Item(shows, VideoKinds.Show, "Show");
+        var season = seed.Item(shows, VideoKinds.Season, "Season 1", show, 1);
+        seed.Playable(shows, VideoKinds.Episode, "E1", season, 1, rating: 6);
+        seed.Playable(shows, VideoKinds.Episode, "E2", season, 2, rating: 12);
+        seed.Playable(shows, VideoKinds.Episode, "E3", season, 3);
         seed.Clip(clips, "Ad 1", 16, "ads");
         seed.Clip(otherClips, "Ad 2", 16, "ads");
         seed.Clip(clips, "Untagged", 18);
@@ -273,11 +277,11 @@ public sealed class RatingTests(PostgresFixture postgres)
         var seed = new ScheduleSeed();
         var shows = seed.Library(LibraryTypeNames.Shows);
         var clips = seed.Library(LibraryTypeNames.Clips);
-        var show = seed.Item(shows, ItemKind.Show, "Show");
-        var season = seed.Item(shows, ItemKind.Season, "Season 1", show, 1);
-        var e1 = seed.Playable(shows, ItemKind.Episode, "E1", season, 1, rating: 12);
-        seed.Playable(shows, ItemKind.Episode, "E2", season, 2, rating: 16);
-        var e3 = seed.Playable(shows, ItemKind.Episode, "E3", season, 3, rating: 12);
+        var show = seed.Item(shows, VideoKinds.Show, "Show");
+        var season = seed.Item(shows, VideoKinds.Season, "Season 1", show, 1);
+        var e1 = seed.Playable(shows, VideoKinds.Episode, "E1", season, 1, rating: 12);
+        seed.Playable(shows, VideoKinds.Episode, "E2", season, 2, rating: 16);
+        var e3 = seed.Playable(shows, VideoKinds.Episode, "E3", season, 3, rating: 12);
         var allowed = seed.Clip(clips, "A", 12, "ads");
         seed.Clip(clips, "B", 18, "ads");
         var unrated = seed.Clip(clips, "C", null, "ads");
@@ -294,9 +298,9 @@ public sealed class RatingTests(PostgresFixture postgres)
         Assert.DoesNotContain(clips.Id, owner.LibraryIds);
 
         await using var read = await host.ContextAsync();
-        var sources = await ChannelRatingCalculator.SourceItemsAsync(read, owner, [entry], Ct);
+        var sources = await ChannelRatingCalculator.SourceItemsAsync(read, Kinds(host), owner, [entry], Ct);
         var presets = await read.FillerPresets.AsNoTracking().ToListAsync(Ct);
-        var picked = await ChannelRatingCalculator.ClipsAsync(read, owner, presets, Ct);
+        var picked = await ChannelRatingCalculator.ClipsAsync(read, Kinds(host), owner, presets, Ct);
         var rating = await Calculator(host).ComputeAsync(read, channel.Id, Ct);
 
         Assert.Equal([e1.Id, e3.Id], sources.ByEntry[entry.Id].Select(s => s.ItemId));
@@ -322,7 +326,7 @@ public sealed class RatingTests(PostgresFixture postgres)
         await seed.SaveAsync(db);
         var owner = new ItemViewer(Guid.CreateVersion7(), false, new HashSet<Guid>(), 16, UnratedPolicy.Hide);
 
-        var picked = await ChannelRatingCalculator.ClipsAsync(db, owner, [preset], Ct);
+        var picked = await ChannelRatingCalculator.ClipsAsync(db, Kinds(host), owner, [preset], Ct);
 
         Assert.Equal([rated.Id], picked.ByPreset[preset.Id].Select(c => c.ItemId));
         Assert.Equal([new RatedItem(rated.Id, clips.Id, 6)], picked.Eligible);
@@ -340,10 +344,10 @@ public sealed class RatingTests(PostgresFixture postgres)
         var seed = new ScheduleSeed();
         var shows = seed.Library(LibraryTypeNames.Shows);
         var clips = seed.Library(LibraryTypeNames.Clips);
-        var show = seed.Item(shows, ItemKind.Show, "Show");
-        var season = seed.Item(shows, ItemKind.Season, "Season 1", show, 1);
-        var e1 = seed.Playable(shows, ItemKind.Episode, "E1", season, 1, rating: 12);
-        var e2 = seed.Playable(shows, ItemKind.Episode, "E2", season, 2, rating: 16);
+        var show = seed.Item(shows, VideoKinds.Show, "Show");
+        var season = seed.Item(shows, VideoKinds.Season, "Season 1", show, 1);
+        var e1 = seed.Playable(shows, VideoKinds.Episode, "E1", season, 1, rating: 12);
+        var e2 = seed.Playable(shows, VideoKinds.Episode, "E2", season, 2, rating: 16);
         seed.Clip(clips, "B", 18, "ads");
         seed.Clip(clips, "A", null, "ads");
         var channel = seed.Channel(host.AdminId, 1);
@@ -353,7 +357,7 @@ public sealed class RatingTests(PostgresFixture postgres)
         await seed.SaveAsync(db);
 
         var rating = await Calculator(host).ComputeAsync(db, channel.Id, Ct);
-        var sources = await ChannelRatingCalculator.SourceItemsAsync(db, Admin, await db.ScheduleEntries.AsNoTracking().ToListAsync(Ct), Ct);
+        var sources = await ChannelRatingCalculator.SourceItemsAsync(db, Kinds(host), Admin, await db.ScheduleEntries.AsNoTracking().ToListAsync(Ct), Ct);
 
         Assert.Equal([e1.Id, e2.Id], sources.ByEntry.Values.Single().Select(s => s.ItemId));
         Assert.Equal(0, sources.Skipped);
@@ -370,17 +374,17 @@ public sealed class RatingTests(PostgresFixture postgres)
         var seed = new ScheduleSeed();
         var shows = seed.Library(LibraryTypeNames.Shows);
         var movies = seed.Library(LibraryTypeNames.Movies);
-        var show = seed.Item(shows, ItemKind.Show, "The Show");
-        var specials = seed.Item(shows, ItemKind.Season, "Specials", show, 0);
-        var s2 = seed.Item(shows, ItemKind.Season, "Season 2", show, 2);
-        var s1 = seed.Item(shows, ItemKind.Season, "Season 1", show, 1);
-        var special = seed.Playable(shows, ItemKind.Episode, "Special", specials, 1);
-        var s2e1 = seed.Playable(shows, ItemKind.Episode, "S2E1", s2, 1);
-        var s1e2 = seed.Playable(shows, ItemKind.Episode, "S1E2", s1, 2);
-        var s1e1 = seed.Item(shows, ItemKind.Episode, "S1E1", s1, 1, rating: 12, createdAt: ScheduleSeed.T0.AddDays(1));
+        var show = seed.Item(shows, VideoKinds.Show, "The Show");
+        var specials = seed.Item(shows, VideoKinds.Season, "Specials", show, 0);
+        var s2 = seed.Item(shows, VideoKinds.Season, "Season 2", show, 2);
+        var s1 = seed.Item(shows, VideoKinds.Season, "Season 1", show, 1);
+        var special = seed.Playable(shows, VideoKinds.Episode, "Special", specials, 1);
+        var s2e1 = seed.Playable(shows, VideoKinds.Episode, "S2E1", s2, 1);
+        var s1e2 = seed.Playable(shows, VideoKinds.Episode, "S1E2", s1, 2);
+        var s1e1 = seed.Item(shows, VideoKinds.Episode, "S1E1", s1, 1, rating: 12, createdAt: ScheduleSeed.T0.AddDays(1));
         var s1e1Version = seed.Version(s1e1, runtimeMs: 1_234_567, chaptersMs: [0, 300_000, 600_500]);
         seed.Version(s1e1, runtimeMs: 1_000_000, height: 720);
-        var movie = seed.Playable(movies, ItemKind.Movie, "Movie");
+        var movie = seed.Playable(movies, VideoKinds.Movie, "Movie");
         var channel = seed.Channel(host.AdminId, 1);
         var byShow = seed.Entry(channel, ScheduleSourceKind.Show, show.Id);
         var bySeason = seed.Entry(channel, ScheduleSourceKind.Season, s1.Id);
@@ -394,7 +398,7 @@ public sealed class RatingTests(PostgresFixture postgres)
         await seed.SaveAsync(db);
         var entries = await db.ScheduleEntries.AsNoTracking().ToListAsync(Ct);
 
-        var sources = await ChannelRatingCalculator.SourceItemsAsync(db, Admin, entries, Ct);
+        var sources = await ChannelRatingCalculator.SourceItemsAsync(db, Kinds(host), Admin, entries, Ct);
 
         Assert.Equal([s1e1.Id, s1e2.Id, s2e1.Id, special.Id], sources.ByEntry[byShow.Id].Select(s => s.ItemId));
         Assert.Equal([s1e1.Id, s1e2.Id], sources.ByEntry[bySeason.Id].Select(s => s.ItemId));
@@ -404,7 +408,7 @@ public sealed class RatingTests(PostgresFixture postgres)
         Assert.Empty(sources.ByEntry[emptyList.Id]);
         Assert.Equal(0, sources.Skipped);
         var episode = Assert.Single(sources.ByEntry[byEpisode.Id]);
-        Assert.Equal(new SourceItem(s1e1.Id, s1e1Version.Id, ItemKind.Episode, show.Id, 1, 1, "S1E1", "The Show", 1_234_567,
+        Assert.Equal(new SourceItem(s1e1.Id, s1e1Version.Id, VideoKinds.Episode, ItemKindRole.SeriesEntry, show.Id, 1, 1, "S1E1", "The Show", 1_234_567,
             ScheduleSeed.T0.AddDays(1), [0, 300_000, 600_500]) with { ChapterStartsMs = episode.ChapterStartsMs }, episode);
         Assert.Equal([0L, 300_000L, 600_500L], episode.ChapterStartsMs);
         var film = Assert.Single(sources.ByEntry[byMovie.Id]);
@@ -423,20 +427,20 @@ public sealed class RatingTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
         var shows = seed.Library(LibraryTypeNames.Shows);
-        var show = seed.Item(shows, ItemKind.Show, "Show");
-        var season = seed.Item(shows, ItemKind.Season, "Season 1", show, 1);
-        var good = seed.Playable(shows, ItemKind.Episode, "Good", season, 1, rating: 6);
-        var removed = seed.Item(shows, ItemKind.Episode, "Removed", season, 2, rating: 18, removedAt: ScheduleSeed.T0);
+        var show = seed.Item(shows, VideoKinds.Show, "Show");
+        var season = seed.Item(shows, VideoKinds.Season, "Season 1", show, 1);
+        var good = seed.Playable(shows, VideoKinds.Episode, "Good", season, 1, rating: 6);
+        var removed = seed.Item(shows, VideoKinds.Episode, "Removed", season, 2, rating: 18, removedAt: ScheduleSeed.T0);
         seed.Version(removed);
-        var empty = seed.Item(shows, ItemKind.Episode, "Zero", season, 3, rating: 18);
+        var empty = seed.Item(shows, VideoKinds.Episode, "Zero", season, 3, rating: 18);
         seed.Version(empty, runtimeMs: 0);
-        var short_ = seed.Item(shows, ItemKind.Episode, "Short", season, 4, rating: 18);
+        var short_ = seed.Item(shows, VideoKinds.Episode, "Short", season, 4, rating: 18);
         seed.Version(short_, runtimeMs: 500);
-        var unplayable = seed.Item(shows, ItemKind.Episode, "Missing", season, 5, rating: 18);
+        var unplayable = seed.Item(shows, VideoKinds.Episode, "Missing", season, 5, rating: 18);
         seed.Version(unplayable, missing: true);
-        var removedVersion = seed.Item(shows, ItemKind.Episode, "Removed version", season, 6, rating: 18);
+        var removedVersion = seed.Item(shows, VideoKinds.Episode, "Removed version", season, 6, rating: 18);
         seed.Version(removedVersion, removedAt: ScheduleSeed.T0);
-        var exactlyOneSecond = seed.Item(shows, ItemKind.Episode, "One second", season, 7, rating: 6);
+        var exactlyOneSecond = seed.Item(shows, VideoKinds.Episode, "One second", season, 7, rating: 6);
         seed.Version(exactlyOneSecond, runtimeMs: 1000);
         var channel = seed.Channel(host.AdminId, 1);
         seed.Entry(channel, ScheduleSourceKind.Season, season.Id);
@@ -444,7 +448,7 @@ public sealed class RatingTests(PostgresFixture postgres)
         await seed.SaveAsync(db);
 
         var rating = await Calculator(host).ComputeAsync(db, channel.Id, Ct);
-        var sources = await ChannelRatingCalculator.SourceItemsAsync(db, Admin, await db.ScheduleEntries.AsNoTracking().ToListAsync(Ct), Ct);
+        var sources = await ChannelRatingCalculator.SourceItemsAsync(db, Kinds(host), Admin, await db.ScheduleEntries.AsNoTracking().ToListAsync(Ct), Ct);
 
         Assert.Equal([good.Id, exactlyOneSecond.Id], sources.ByEntry.Values.Single().Select(s => s.ItemId));
         Assert.Equal(5, sources.Skipped);
@@ -459,7 +463,7 @@ public sealed class RatingTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
         var movies = seed.Library(LibraryTypeNames.Movies);
-        var movie = seed.Item(movies, ItemKind.Movie, "Movie");
+        var movie = seed.Item(movies, VideoKinds.Movie, "Movie");
         seed.Version(movie, height: 2160, missing: true);
         var hd = seed.Version(movie, runtimeMs: 5_400_000, height: 1080);
         seed.Version(movie, height: 720);
@@ -468,7 +472,7 @@ public sealed class RatingTests(PostgresFixture postgres)
         await using var db = await host.ContextAsync();
         await seed.SaveAsync(db);
 
-        var sources = await ChannelRatingCalculator.SourceItemsAsync(db, Admin, [entry], Ct);
+        var sources = await ChannelRatingCalculator.SourceItemsAsync(db, Kinds(host), Admin, [entry], Ct);
 
         var item = Assert.Single(sources.ByEntry[entry.Id]);
         Assert.Equal(hd.Id, item.VersionId);
@@ -481,10 +485,10 @@ public sealed class RatingTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres);
         var seed = new ScheduleSeed();
         var shows = seed.Library(LibraryTypeNames.Shows);
-        var show = seed.Item(shows, ItemKind.Show, "Show");
-        var season = seed.Item(shows, ItemKind.Season, "Season 1", show, 1);
+        var show = seed.Item(shows, VideoKinds.Show, "Show");
+        var season = seed.Item(shows, VideoKinds.Season, "Season 1", show, 1);
         for (var i = 1; i <= 1200; i++)
-            seed.Playable(shows, ItemKind.Episode, $"E{i}", season, i, rating: 6);
+            seed.Playable(shows, VideoKinds.Episode, $"E{i}", season, i, rating: 6);
         var channel = seed.Channel(host.AdminId, 1);
         var entry = seed.Entry(channel, ScheduleSourceKind.Show, show.Id);
         await using (var db = await host.ContextAsync())
@@ -493,7 +497,7 @@ public sealed class RatingTests(PostgresFixture postgres)
         await using var counted = counter.Contexts(host.Db).CreateDbContext();
 
         ChannelSources sources = ChannelSources.Empty;
-        var queries = await counter.CountAsync(async () => sources = await ChannelRatingCalculator.SourceItemsAsync(counted, Admin, [entry], Ct));
+        var queries = await counter.CountAsync(async () => sources = await ChannelRatingCalculator.SourceItemsAsync(counted, Kinds(host), Admin, [entry], Ct));
 
         Assert.Equal(1200, sources.ByEntry[entry.Id].Count);
         Assert.Equal(Enumerable.Range(1, 1200), sources.ByEntry[entry.Id].Select(s => s.Episode!.Value));

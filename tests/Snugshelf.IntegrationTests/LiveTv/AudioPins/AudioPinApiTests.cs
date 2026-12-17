@@ -8,6 +8,7 @@ using Snugshelf.Core.LiveTv;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.LiveTv.Schedule;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.LiveTv.AudioPins;
 
@@ -32,7 +33,7 @@ public sealed class AudioPinApiTests(PostgresFixture postgres)
         var movies = seed.Library(LibraryTypeNames.Movies);
         var shows = seed.Library(LibraryTypeNames.Shows);
         var clips = seed.Library(LibraryTypeNames.Clips);
-        var twoDubs = seed.Item(movies, ItemKind.Movie, "Two Dubs");
+        var twoDubs = seed.Item(movies, VideoKinds.Movie, "Two Dubs");
         var hd = seed.Version(twoDubs, height: 1080);
         seed.Audio(hd, 1, "ger", "Kinofassung", 6, isDefault: true, codec: "ac3");
         seed.Audio(hd, 2, "ger", "Comedy", 2);
@@ -40,15 +41,15 @@ public sealed class AudioPinApiTests(PostgresFixture postgres)
         var sd = seed.Version(twoDubs, height: 720);
         seed.Audio(sd, 1, "ger", "Kinofassung", 6, isDefault: true, codec: "ac3");
         seed.Audio(sd, 2, "eng", null, 6, codec: "eac3");
-        var show = seed.Item(shows, ItemKind.Show, "Show");
-        var season = seed.Item(shows, ItemKind.Season, "Season 1", show, index: 1);
-        var episode = seed.Item(shows, ItemKind.Episode, "Pilot", season, index: 2);
+        var show = seed.Item(shows, VideoKinds.Show, "Show");
+        var season = seed.Item(shows, VideoKinds.Season, "Season 1", show, index: 1);
+        var episode = seed.Item(shows, VideoKinds.Episode, "Pilot", season, index: 2);
         seed.Audio(seed.Version(episode), 1, "eng", null, 2, isDefault: true);
-        var clip = seed.Item(clips, ItemKind.Clip, "Ident");
+        var clip = seed.Item(clips, VideoKinds.Clip, "Ident");
         seed.Audio(seed.Version(clip), 1, null, null, 2);
-        var silent = seed.Item(movies, ItemKind.Movie, "Silent");
+        var silent = seed.Item(movies, VideoKinds.Movie, "Silent");
         seed.Version(silent);
-        var removed = seed.Item(movies, ItemKind.Movie, "Gone", removedAt: ScheduleSeed.T0);
+        var removed = seed.Item(movies, VideoKinds.Movie, "Gone", removedAt: ScheduleSeed.T0);
         seed.Audio(seed.Version(removed), 1, "ger", null, 2);
         var channel = seed.Channel(ownerId, 1);
         return new Scene(movies.Id, clips.Id, twoDubs, hd, sd, episode, show, clip, silent, removed, channel);
@@ -333,7 +334,7 @@ public sealed class AudioPinApiTests(PostgresFixture postgres)
         var filler = seed.Library(LibraryTypeNames.Movies);
         for (var i = 0; i < ChannelAudioPin.MaxPerChannel - 1; i++)
         {
-            var item = seed.Item(filler, ItemKind.Movie, $"Filler {i}");
+            var item = seed.Item(filler, VideoKinds.Movie, $"Filler {i}");
             seed.Add(new ChannelAudioPin
             {
                 ChannelId = scene.Channel.Id, ItemId = item.Id, StreamIndex = 1, CreatedAt = ScheduleSeed.T0, UpdatedAt = ScheduleSeed.T0,

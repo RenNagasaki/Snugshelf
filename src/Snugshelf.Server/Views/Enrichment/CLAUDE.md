@@ -15,8 +15,8 @@ Label separator `" · "` (same as the WebUI). Routes: `item/{id}`, `person/{id}`
 
 | Schema | labels | view |
 |---|---|---|
-| `ItemCard` | `subtitle` (episode `S2 E4 · remaining`, movie `year · remaining or runtime`, show `year`, clip `remaining or duration`), `runtime`, `duration`, `remaining`, `deleteAt` | route item, progress, poster; `removeFromCollection` |
-| `ItemView` | `subtitle` (episode code), `meta` (year · runtime · age rating), `runtime`, `remaining`, `ageRating`, `airDate`, `deleteAt` (`cleanup.deleteAt`) | route item, progress, poster, backdrop (from `images`) |
+| `ItemCard` | `subtitle` by role in `ItemEnrichers` (D165, never by kind name): `series-entry` `S2 E4 · remaining`, `standalone` with content kind `year · remaining or runtime`, `series` `year`, `standalone` `filler-capable` `remaining or duration`, `runtime`, `duration`, `remaining`, `deleteAt` | route item, progress, poster; `removeFromCollection` |
+| `ItemView` | `subtitle` (episode code, `series-entry` only), `meta` (year · runtime · age rating), `runtime`, `remaining`, `ageRating`, `airDate`, `deleteAt` (`cleanup.deleteAt`) | route item, progress, poster, backdrop (from `images`) |
 | `ItemCreditView`, `DiscoverCreditView` | none | route person, poster `photoUrl` |
 | `DiscoverEntry` | `subtitle` (year), `availability` | route discover, poster |
 | `DiscoverTitleView` | `subtitle`, `meta` (year · season count), `availability` | route discover, poster |

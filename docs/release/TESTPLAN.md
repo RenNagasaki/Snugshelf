@@ -632,3 +632,30 @@ Mixed states:
 - [ ] By hand on `:edge`: quota exhaustion shows the quota message and RSS notifications go on
 - [ ] By hand on `:edge`: continuous play starts the next video after the countdown in Chrome, Safari and iOS Safari (autoplay), and falls back to the normal start when autoplay is blocked
 - [ ] By hand on `:edge`: detail page of a started series opens the season of the last watched episode, shows "Fortsetzen" and "Von vorn", the poster progress and season and episode below
+
+## 30. M8 wave 2: neutral item kinds (plan `m8-neutral-item-kinds`, D165)
+
+Goes live with `:edge`: migration `NeutralItemKinds` (rewrites `Item.Kind` from the PascalCase enum names `Movie` ..
+`Clip` to the lowercase registered kinds `movie` .. `clip`, both providers; `Down` restores the old values; after going
+live only reversible by a restore) and the item kind registry `IItemKinds`: core features decide by role, flag and
+content kind of the kind a library type registers, never by its name. API values (`movie`, `show`, `season`,
+`episode`, `clip`), the OpenAPI enum `ItemKind`, the import vocabulary `ImportItemKind` and every stored import
+`IdentityHash` stay unchanged.
+
+Mixed states (image x database):
+
+| Image | Database | Result | Evidence |
+|---|---|---|---|
+| old | old (before `NeutralItemKinds`) | today's state | previous releases |
+| new | old | the start backs up, then migrates; every item keeps its kind under the lowercase name | `Kinds/NeutralItemKindsMigrationTests`, `BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema` |
+| new | new | normal operation | the whole IntegrationTests project |
+| old | new (migrated) | not supported: the start refuses the unknown migration (D50) and touches nothing; roll back by pinning the old digest and restoring the pre-upgrade backup | `Database/StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it` |
+
+An open WebUI tab of the old image keeps working after the rollout: the API values of item kinds are unchanged.
+
+- [ ] Migration on a populated DB: `tools/check-migrations.sh` green, `Kinds/NeutralItemKindsMigrationTests` (the five video kind names lowercased by `Up`, an unknown stored kind left as is, all restored exactly by `Down`) green on both providers. Ran green locally on the plan branch on 2026-12-17 (Postgres 18 and SQLite); tick after the origin/main pipeline of the merge commit
+- [ ] Older image refuses the newer schema (D50): `Database/StartupTests` green in the origin/main pipeline of the merge commit; the restore rollback itself not checked (by hand)
+- [ ] Registry, value type and conversion: `Core.Tests/Items/Kinds/*`, `Kinds/RegistryStartTests`, `Kinds/KindPersistenceTests`, `Kinds/KindQueryTests`, `Kinds/KindJsonTests`, `ArchitectureTests/ItemKindNames` green in the origin/main pipeline of the merge commit
+- [ ] Roles, not names: `Kinds/Role*Tests` (test library types `testfilms`, `testserien`, `testschnipsel`) and `Kinds/OrphanKindTests` green on both providers in the origin/main pipeline of the merge commit
+- [ ] Import hashes unchanged: `Import.Tests/SourceSnapshotTests` (golden `IdentityHash` values) green in the origin/main pipeline of the merge commit
+- [ ] By hand on `:edge` after the rollout: a movie, a show with seasons and episodes and a clip library browse, play, resume and schedule as before; a Plex import run finds no new unmatched items

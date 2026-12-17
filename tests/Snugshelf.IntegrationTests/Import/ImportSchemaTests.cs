@@ -10,6 +10,7 @@ using Snugshelf.Data.Items;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Import;
 
@@ -30,7 +31,7 @@ public sealed class ImportSchemaTests(PostgresFixture postgres)
     {
         await using var s = await ImportHarness.StartAsync(kind, postgres);
         var host = s.Host;
-        var movie = await host.AddItemAsync(s.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(s.Folder, "a.mkv"));
+        var movie = await host.AddItemAsync(s.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(s.Folder, "a.mkv"));
         var a = await host.AddUserAsync();
         var b = await host.AddUserAsync();
         await using (var db = await host.ContextAsync())
@@ -89,7 +90,7 @@ public sealed class ImportSchemaTests(PostgresFixture postgres)
         await using var s = await ImportHarness.StartAsync(kind, postgres);
         var host = s.Host;
         var user = await host.AddUserAsync();
-        var movie = await host.AddItemAsync(s.LibraryId, ItemKind.Movie, "Gone", file: Path.Combine(s.Folder, "gone.mkv"), removedAt: T0);
+        var movie = await host.AddItemAsync(s.LibraryId, VideoKinds.Movie, "Gone", file: Path.Combine(s.Folder, "gone.mkv"), removedAt: T0);
         var sourceItem = await s.AddImportedAsync(user, movie.Id, "603", events: 2, offset: 3);
         await using (var db = await host.ContextAsync())
         {
@@ -124,7 +125,7 @@ public sealed class ImportSchemaTests(PostgresFixture postgres)
         await using var s = await ImportHarness.StartAsync(kind, postgres);
         var host = s.Host;
         var user = await host.AddUserAsync();
-        var movie = await host.AddItemAsync(s.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(s.Folder, "a.mkv"));
+        var movie = await host.AddItemAsync(s.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(s.Folder, "a.mkv"));
         await s.AddImportedAsync(user, movie.Id, "603", events: 2, offset: 1);
         await s.AddImportedAsync(user, null, "999", events: 1, offset: 0, firstEvent: 10);
         await using (var db = await host.ContextAsync())
@@ -164,8 +165,8 @@ public sealed class ImportSchemaTests(PostgresFixture postgres)
         await using var s = await ImportHarness.StartAsync(kind, postgres);
         var host = s.Host;
         var user = await host.AddUserAsync();
-        var target = await host.AddItemAsync(s.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(s.Folder, "a.mkv"));
-        var source = await host.AddItemAsync(s.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(s.Folder, "b.mkv"));
+        var target = await host.AddItemAsync(s.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(s.Folder, "a.mkv"));
+        var source = await host.AddItemAsync(s.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(s.Folder, "b.mkv"));
         await s.AddImportedAsync(user, source.Id, "603", events: 2, offset: 3);
 
         var participants = host.Host.Services.GetServices<IItemMergeParticipant>().ToList();
@@ -201,7 +202,7 @@ public sealed class ImportSchemaTests(PostgresFixture postgres)
         await using var s = await ImportHarness.StartAsync(kind, postgres);
         var host = s.Host;
         var user = await host.AddUserAsync();
-        var movie = await host.AddItemAsync(s.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(s.Folder, "a.mkv"));
+        var movie = await host.AddItemAsync(s.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(s.Folder, "a.mkv"));
         // D31: zwei Quell-Items (1080p, 4K) auf ein Item, viewCount 5 und 2, Historie 1 und 2 → 7.
         await s.AddImportedAsync(user, movie.Id, "1:plex://a", events: 1, offset: 4);
         await s.AddImportedAsync(user, movie.Id, "2:plex://a", events: 2, offset: 0, firstEvent: 5);
@@ -228,7 +229,7 @@ public sealed class ImportSchemaTests(PostgresFixture postgres)
     {
         await using var s = await ImportHarness.StartAsync(kind, postgres);
         var host = s.Host;
-        var movie = await host.AddItemAsync(s.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(s.Folder, "a.mkv"));
+        var movie = await host.AddItemAsync(s.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(s.Folder, "a.mkv"));
         var first = await host.AddUserAsync();
         var second = await host.AddUserAsync();
         await s.AddImportedAsync(first, movie.Id, "603", events: 1, offset: 0);

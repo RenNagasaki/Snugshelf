@@ -10,6 +10,7 @@ using Snugshelf.Data.Items;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.History;
 
@@ -49,7 +50,7 @@ public sealed class HistoryTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var (libraryId, folder) = await LibraryAsync(host);
         var user = await host.AddUserAsync();
-        var movie = await host.AddItemAsync(libraryId, ItemKind.Movie, "Gone", file: Path.Combine(folder, "gone.mkv"), removedAt: T0);
+        var movie = await host.AddItemAsync(libraryId, VideoKinds.Movie, "Gone", file: Path.Combine(folder, "gone.mkv"), removedAt: T0);
         await AddHistoryAsync(host, user, movie.Id, 2);
 
         var result = await host.Host.Services.GetRequiredService<IItemPurger>().PurgeItemAsync(movie.Id, host.AdminId, Ct);
@@ -69,9 +70,9 @@ public sealed class HistoryTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var (libraryId, folder) = await LibraryAsync(host);
         var user = await host.AddUserAsync();
-        var show = await host.AddItemAsync(libraryId, ItemKind.Show, "Show");
-        var season = await host.AddItemAsync(libraryId, ItemKind.Season, "Season 1", show.Id, index: 1);
-        var episode = await host.AddItemAsync(libraryId, ItemKind.Episode, "Pilot", season.Id, Path.Combine(folder, "pilot.mkv"), 1);
+        var show = await host.AddItemAsync(libraryId, VideoKinds.Show, "Show");
+        var season = await host.AddItemAsync(libraryId, VideoKinds.Season, "Season 1", show.Id, index: 1);
+        var episode = await host.AddItemAsync(libraryId, VideoKinds.Episode, "Pilot", season.Id, Path.Combine(folder, "pilot.mkv"), 1);
         await AddHistoryAsync(host, user, episode.Id, 1);
         await AddHistoryAsync(host, user, show.Id, 0, s => s.Favorite = true);
         await using (var db = await host.ContextAsync())
@@ -94,8 +95,8 @@ public sealed class HistoryTests(PostgresFixture postgres)
         var (libraryId, folder) = await LibraryAsync(host);
         var both = await host.AddUserAsync();
         var onlySource = await host.AddUserAsync();
-        var target = await host.AddItemAsync(libraryId, ItemKind.Movie, "Film", file: Path.Combine(folder, "a.mkv"));
-        var source = await host.AddItemAsync(libraryId, ItemKind.Movie, "Film", file: Path.Combine(folder, "b.mkv"));
+        var target = await host.AddItemAsync(libraryId, VideoKinds.Movie, "Film", file: Path.Combine(folder, "a.mkv"));
+        var source = await host.AddItemAsync(libraryId, VideoKinds.Movie, "Film", file: Path.Combine(folder, "b.mkv"));
         // Ziel: ungesehen markiert (späterer Wechsel), Bewertung 80. Quelle: gesehen, Favorit, spätere Position.
         await AddHistoryAsync(host, both, target.Id, 0, s =>
         {
@@ -158,8 +159,8 @@ public sealed class HistoryTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var (libraryId, folder) = await LibraryAsync(host);
         var user = await host.AddUserAsync();
-        var movie = await host.AddItemAsync(libraryId, ItemKind.Movie, "Film", file: Path.Combine(folder, "a.mkv"));
-        var other = await host.AddItemAsync(libraryId, ItemKind.Movie, "Other", file: Path.Combine(folder, "b.mkv"));
+        var movie = await host.AddItemAsync(libraryId, VideoKinds.Movie, "Film", file: Path.Combine(folder, "a.mkv"));
+        var other = await host.AddItemAsync(libraryId, VideoKinds.Movie, "Other", file: Path.Combine(folder, "b.mkv"));
         await AddHistoryAsync(host, user, movie.Id, 3, s =>
         {
             s.PlayCount = 7;
@@ -192,7 +193,7 @@ public sealed class HistoryTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var (libraryId, folder) = await LibraryAsync(host);
-        var movie = await host.AddItemAsync(libraryId, ItemKind.Movie, "Film", file: Path.Combine(folder, "a.mkv"));
+        var movie = await host.AddItemAsync(libraryId, VideoKinds.Movie, "Film", file: Path.Combine(folder, "a.mkv"));
         var keep = await host.AddUserAsync();
         var purge = await host.AddUserAsync();
         await AddHistoryAsync(host, keep, movie.Id, 2);

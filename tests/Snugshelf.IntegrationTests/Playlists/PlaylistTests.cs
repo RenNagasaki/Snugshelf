@@ -11,6 +11,7 @@ using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Playlists;
 
 namespace Snugshelf.IntegrationTests.Playlists;
@@ -37,17 +38,17 @@ public sealed class PlaylistTests(PostgresFixture postgres)
         var shows = host.Folder("shows");
         var movieLibrary = await host.CreateLibraryAsync("Movies", ItemHost.Movies, movies);
         var showLibrary = await host.CreateLibraryAsync("Shows", ItemHost.Shows, shows);
-        var a = await host.AddItemAsync(movieLibrary.Id, ItemKind.Movie, "A", file: Path.Combine(movies, "a.mkv"));
-        var b = await host.AddItemAsync(movieLibrary.Id, ItemKind.Movie, "B", file: Path.Combine(movies, "b.mkv"));
-        var show = await host.AddItemAsync(showLibrary.Id, ItemKind.Show, "Show");
-        var s2 = await host.AddItemAsync(showLibrary.Id, ItemKind.Season, "S2", show.Id, index: 2);
-        var s0 = await host.AddItemAsync(showLibrary.Id, ItemKind.Season, "Specials", show.Id, index: 0);
-        var s1 = await host.AddItemAsync(showLibrary.Id, ItemKind.Season, "S1", show.Id, index: 1);
-        var s2e1 = await host.AddItemAsync(showLibrary.Id, ItemKind.Episode, "S2E1", s2.Id, Path.Combine(shows, "s2e1.mkv"), 1);
-        var special = await host.AddItemAsync(showLibrary.Id, ItemKind.Episode, "S0E1", s0.Id, Path.Combine(shows, "s0e1.mkv"), 1);
-        var s1e2 = await host.AddItemAsync(showLibrary.Id, ItemKind.Episode, "S1E2", s1.Id, Path.Combine(shows, "s1e2.mkv"), 2);
-        var s1e1 = await host.AddItemAsync(showLibrary.Id, ItemKind.Episode, "S1E1", s1.Id, Path.Combine(shows, "s1e1.mkv"), 1);
-        await host.AddItemAsync(showLibrary.Id, ItemKind.Episode, "S1E3", s1.Id, index: 3);
+        var a = await host.AddItemAsync(movieLibrary.Id, VideoKinds.Movie, "A", file: Path.Combine(movies, "a.mkv"));
+        var b = await host.AddItemAsync(movieLibrary.Id, VideoKinds.Movie, "B", file: Path.Combine(movies, "b.mkv"));
+        var show = await host.AddItemAsync(showLibrary.Id, VideoKinds.Show, "Show");
+        var s2 = await host.AddItemAsync(showLibrary.Id, VideoKinds.Season, "S2", show.Id, index: 2);
+        var s0 = await host.AddItemAsync(showLibrary.Id, VideoKinds.Season, "Specials", show.Id, index: 0);
+        var s1 = await host.AddItemAsync(showLibrary.Id, VideoKinds.Season, "S1", show.Id, index: 1);
+        var s2e1 = await host.AddItemAsync(showLibrary.Id, VideoKinds.Episode, "S2E1", s2.Id, Path.Combine(shows, "s2e1.mkv"), 1);
+        var special = await host.AddItemAsync(showLibrary.Id, VideoKinds.Episode, "S0E1", s0.Id, Path.Combine(shows, "s0e1.mkv"), 1);
+        var s1e2 = await host.AddItemAsync(showLibrary.Id, VideoKinds.Episode, "S1E2", s1.Id, Path.Combine(shows, "s1e2.mkv"), 2);
+        var s1e1 = await host.AddItemAsync(showLibrary.Id, VideoKinds.Episode, "S1E1", s1.Id, Path.Combine(shows, "s1e1.mkv"), 1);
+        await host.AddItemAsync(showLibrary.Id, VideoKinds.Episode, "S1E3", s1.Id, index: 3);
         return new Shelf(movieLibrary.Id, showLibrary.Id, a, b, show, s1, s1e1, s1e2, s2e1, special);
     }
 

@@ -11,6 +11,7 @@ using Snugshelf.Data.Items;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Addons;
 using Snugshelf.Server.Api;
 
@@ -41,7 +42,7 @@ public sealed class AddonStoreHostTests(PostgresFixture postgres)
     {
         await using var host = await AddonFixtures.StartWithAsync(kind, postgres, AddonFixture.Full);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var item = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie");
+        var item = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie");
         var user = await host.AddUserAsync();
         string[] scopes =
         [
@@ -118,9 +119,9 @@ public sealed class AddonStoreHostTests(PostgresFixture postgres)
         await using var host = await AddonFixtures.StartWithAsync(kind, postgres, AddonFixture.Full);
         var purged = await host.CreateLibraryAsync("Purged", ItemHost.Movies, host.Folder("purged"));
         var deletedLibrary = await host.CreateLibraryAsync("Deleted", ItemHost.Movies, host.Folder("deleted"));
-        var gone = await host.AddItemAsync(purged.Id, ItemKind.Movie, "Gone", removedAt: DateTimeOffset.UtcNow);
-        var kept = await host.AddItemAsync(purged.Id, ItemKind.Movie, "Kept");
-        var inDeleted = await host.AddItemAsync(deletedLibrary.Id, ItemKind.Movie, "In deleted");
+        var gone = await host.AddItemAsync(purged.Id, VideoKinds.Movie, "Gone", removedAt: DateTimeOffset.UtcNow);
+        var kept = await host.AddItemAsync(purged.Id, VideoKinds.Movie, "Kept");
+        var inDeleted = await host.AddItemAsync(deletedLibrary.Id, VideoKinds.Movie, "In deleted");
         var leaving = await host.AddUserAsync();
         var staying = await host.AddUserAsync();
         string[] writes =
@@ -156,8 +157,8 @@ public sealed class AddonStoreHostTests(PostgresFixture postgres)
     {
         await using var host = await AddonFixtures.StartWithAsync(kind, postgres, AddonFixture.Full);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var from = await host.AddItemAsync(library.Id, ItemKind.Movie, "From");
-        var into = await host.AddItemAsync(library.Id, ItemKind.Movie, "Into");
+        var from = await host.AddItemAsync(library.Id, VideoKinds.Movie, "From");
+        var into = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Into");
         foreach (var key in new[] { "plain", "newer:old-source", "custom:c" })
             await host.ReadAsync<Written>(await host.FullAsync(HttpMethod.Put, $"store/item/{key}?itemId={from.Id}", new { value = "source" }));
         foreach (var key in new[] { "plain", "newer:old-source", "newer:new-source", "custom:c" })
@@ -196,7 +197,7 @@ public sealed class AddonStoreHostTests(PostgresFixture postgres)
     {
         await using var host = await AddonFixtures.StartWithAsync(kind, postgres, AddonFixture.Full);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var item = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie");
+        var item = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie");
         var user = await host.AddUserAsync();
         var other = await host.AddUserAsync();
         await host.ReadAsync<Written>(await host.FullAsync(HttpMethod.Put, "store/user/theme", new { value = "dark" }, user));
@@ -258,7 +259,7 @@ public sealed class AddonStoreHostTests(PostgresFixture postgres)
     {
         await using var host = await AddonFixtures.StartWithAsync(kind, postgres, AddonFixture.Full);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie", removedAt: DateTimeOffset.UtcNow);
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie", removedAt: DateTimeOffset.UtcNow);
         await host.ReadAsync<Written>(await host.FullAsync(HttpMethod.Put, $"store/item/k?itemId={movie.Id}", new { value = 1 }));
         await host.SwitchAsync("fail-purge");
 

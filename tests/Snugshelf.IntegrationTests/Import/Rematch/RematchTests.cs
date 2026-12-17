@@ -13,6 +13,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Import.Runs;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Import.Rematch;
 
@@ -136,13 +137,13 @@ public sealed class RematchTests(PostgresFixture postgres)
             db.ImportSourceLibraries.Add(new ImportSourceLibrary { ImportSourceId = h.SourceId, SourceLibraryKey = "9", LibraryId = otherLibrary.Id });
             await db.SaveChangesAsync(Ct);
         }
-        h.Fake.Libraries.Add(new SourceLibrary("9", "Movies 2", ItemKind.Movie, T0.AddYears(-1)));
+        h.Fake.Libraries.Add(new SourceLibrary("9", "Movies 2", ImportItemKind.Movie, T0.AddYears(-1)));
         await h.MarkScannedAsync();
         var movie = await h.AddMovieAsync("Matrix", null, "matrix.mkv");
         var user = await h.AddAccountAsync("a");
         h.Fake.Items.Add(RunHarness.Movie("m9", "603", library: "9"));
         h.Fake.Items.Add(RunHarness.Movie("m1", "603"));
-        h.Fake.Items.Add(new SourceItem("s1", "1", ItemKind.Show, new Dictionary<string, string> { ["tmdb"] = "603" }, null, null, "Show", null, null, false));
+        h.Fake.Items.Add(new SourceItem("s1", "1", ImportItemKind.Show, new Dictionary<string, string> { ["tmdb"] = "603" }, null, null, "Show", null, null, false));
         h.SetStates("a", RunHarness.State("m9", 1, [1]), RunHarness.State("m1", 1, [2]), RunHarness.State("s1", 1, [3]));
         await h.RunAsync();
         h.Fake.Reachable = false;
@@ -185,17 +186,17 @@ public sealed class RematchTests(PostgresFixture postgres)
     {
         var folder = h.Host.Folder("shows");
         var library = await h.Host.CreateLibraryAsync("Shows", ItemHost.Shows, folder);
-        var show = await h.Host.AddItemAsync(library.Id, ItemKind.Show, "Firefly");
-        var season = await h.Host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
-        var episode = await h.Host.AddItemAsync(library.Id, ItemKind.Episode, "E2", season.Id, Path.Combine(folder, "S01E02.mkv"), index: 2);
+        var show = await h.Host.AddItemAsync(library.Id, VideoKinds.Show, "Firefly");
+        var season = await h.Host.AddItemAsync(library.Id, VideoKinds.Season, "Season 1", show.Id, index: 1);
+        var episode = await h.Host.AddItemAsync(library.Id, VideoKinds.Episode, "E2", season.Id, Path.Combine(folder, "S01E02.mkv"), index: 2);
         await using var db = await h.Host.ContextAsync();
         db.ImportSourceLibraries.Add(new ImportSourceLibrary { ImportSourceId = h.SourceId, SourceLibraryKey = "2", LibraryId = library.Id });
         await db.SaveChangesAsync(Ct);
-        h.Fake.Libraries.Add(new SourceLibrary("2", "Shows", ItemKind.Show, T0.AddYears(-1)));
+        h.Fake.Libraries.Add(new SourceLibrary("2", "Shows", ImportItemKind.Show, T0.AddYears(-1)));
         return new ShowSetup(library.Id, show.Id, episode.Id, folder);
     }
 
-    private static SourceItem SourceEpisode(string numbering) => new("e2", "2", ItemKind.Episode, new Dictionary<string, string>(),
+    private static SourceItem SourceEpisode(string numbering) => new("e2", "2", ImportItemKind.Episode, new Dictionary<string, string>(),
         new SourceEpisode(new Dictionary<string, string> { ["tvdb"] = "78874" }, 1, 2, numbering, null), null, "E2", null, null, false);
 
     [Theory]

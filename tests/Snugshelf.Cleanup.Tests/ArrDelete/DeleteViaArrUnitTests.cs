@@ -29,7 +29,7 @@ public sealed class DeleteViaArrUnitTests
     private static ArrLibraryCoverage Uncovered(Library library, bool complete = true) => new(library.Id, ArrKind.Radarr, [], complete);
 
     private static Task<string?> ArmAsync(IArrOwnership coverage, params Library[] libraries) =>
-        new DeleteViaArrAction(null!, null!, coverage, null!).CheckArmAsync(
+        new DeleteViaArrAction(null!, null!, coverage, null!, null!).CheckArmAsync(
             new CleanupArmContext(new CleanupRule { Name = "r", NameKey = "r", Action = CleanupAction.DeleteViaArr }, CleanupConditions.Parse("{}"), libraries, []), Ct);
 
     [Fact]

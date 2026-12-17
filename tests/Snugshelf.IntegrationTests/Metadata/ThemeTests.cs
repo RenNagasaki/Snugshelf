@@ -9,6 +9,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Themes;
 using Snugshelf.Server.Api;
@@ -107,7 +108,7 @@ public sealed class ThemeTests(PostgresFixture postgres)
         var folder = Path.Combine(root, "Heat (1995)");
         Directory.CreateDirectory(folder);
         await File.WriteAllBytesAsync(Path.Combine(folder, "Theme.MP3"), Tune, Ct);
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Heat", file: Path.Combine(folder, "Heat.mkv"));
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Heat", file: Path.Combine(folder, "Heat.mkv"));
         await host.RefreshItemAsync(movie.Id);
         var viewer = await BrowseSeed.UserAsync(host, library.Id);
         var stranger = await host.AddUserAsync();
@@ -224,9 +225,9 @@ public sealed class ThemeTests(PostgresFixture postgres)
         var collectionTheme = Path.Combine(collection, "theme.mp3");
         await File.WriteAllBytesAsync(collectionTheme, Tune, Ct);
         await File.WriteAllBytesAsync(Path.Combine(root, "theme.mp3"), Tune, Ct);
-        var pirates = await host.AddItemAsync(library.Id, ItemKind.Movie, "Pirates",
+        var pirates = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Pirates",
             file: Path.Combine(collection, "Pirates (2003)", "Pirates (2003).mkv"), folderId: library.Folders[0].Id);
-        var heat = await host.AddItemAsync(library.Id, ItemKind.Movie, "Heat",
+        var heat = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Heat",
             file: Path.Combine(root, "Heat (1995)", "Heat (1995).mkv"), folderId: library.Folders[0].Id);
 
         await host.RefreshItemAsync(pirates.Id);
@@ -379,7 +380,7 @@ public sealed class ThemeTests(PostgresFixture postgres)
         await File.WriteAllBytesAsync(Path.Combine(folder, "theme.ja.mp3"), japanese, Ct);
         await File.WriteAllBytesAsync(Path.Combine(folder, "theme.mp3"), plain, Ct);
         await File.WriteAllBytesAsync(Path.Combine(folder, "theme.de.ogg"), german, Ct);
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Ranma", file: Path.Combine(folder, "Ranma.mkv"));
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Ranma", file: Path.Combine(folder, "Ranma.mkv"));
         await using (var context = await host.ContextAsync())
             await context.Items.Where(i => i.Id == movie.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.OriginalLanguage, "ja"), Ct);
         await host.RefreshItemAsync(movie.Id);
@@ -526,11 +527,11 @@ public sealed class ThemeTests(PostgresFixture postgres)
         Directory.CreateDirectory(seasonFolder);
         await File.WriteAllTextAsync(Path.Combine(showFolder, "tvshow.nfo"),
             """<tvshow><title>Game of Thrones</title><uniqueid type="tvdb">121361</uniqueid></tvshow>""", Ct);
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Game of Thrones");
-        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Game of Thrones");
+        var season = await host.AddItemAsync(library.Id, VideoKinds.Season, "Season 1", show.Id, index: 1);
         var file = Path.Combine(seasonFolder, "Game of Thrones - S01E01.mkv");
         await File.WriteAllTextAsync(file, "", Ct);
-        var episode = await host.AddItemAsync(library.Id, ItemKind.Episode, "Episode 1", season.Id, file, 1, library.Folders[0].Id);
+        var episode = await host.AddItemAsync(library.Id, VideoKinds.Episode, "Episode 1", season.Id, file, 1, library.Folders[0].Id);
         return (library, show, season, episode);
     }
 }

@@ -10,6 +10,7 @@ using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Settings;
@@ -81,7 +82,7 @@ public sealed class MetadataLanguageTests(PostgresFixture postgres)
             .Bytes("/t/p/w185/p.jpg", poster);
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres, s => FakeProviders.Use(s, web));
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Matrix");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Matrix");
         await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "de-DE" }));
 
         var candidate = Assert.Single(await host.ReadAsync<List<MatchCandidate>>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}/match/candidates")));
@@ -145,7 +146,7 @@ public sealed class MetadataLanguageTests(PostgresFixture postgres)
 
     private static async Task<Guid> MatchedMovieAsync(ItemHost host, Guid libraryId)
     {
-        var movie = await host.AddItemAsync(libraryId, ItemKind.Movie, "Matrix");
+        var movie = await host.AddItemAsync(libraryId, VideoKinds.Movie, "Matrix");
         await using var context = await host.ContextAsync();
         context.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = "tmdb", Value = "603" });
         await context.SaveChangesAsync(Ct);

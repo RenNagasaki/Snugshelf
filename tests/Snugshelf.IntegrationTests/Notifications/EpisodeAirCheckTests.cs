@@ -6,12 +6,14 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Notifications;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data.Notifications;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Notifications;
 using Snugshelf.Metadata.Refresh;
 
@@ -60,13 +62,14 @@ public sealed class EpisodeAirCheckTests(PostgresFixture postgres)
             services.GetRequiredService<INotificationPublisher>(),
             new SnugshelfSettings { Server = new Snugshelf.Core.Configuration.ServerSettings { TimeZone = zone } },
             time,
-            services.GetRequiredService<ILogger<EpisodeAirCheckJob>>());
+            services.GetRequiredService<ILogger<EpisodeAirCheckJob>>(),
+            services.GetRequiredService<IItemKinds>());
     }
 
     private static async Task<(Guid Show, Guid Library, Guid Watcher, Guid Wisher)> SeedAsync(ItemHost host)
     {
         var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Severance");
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Severance");
         var watcher = await host.AddUserAsync();
         var wisher = await host.AddUserAsync();
         await using var db = await host.ContextAsync();

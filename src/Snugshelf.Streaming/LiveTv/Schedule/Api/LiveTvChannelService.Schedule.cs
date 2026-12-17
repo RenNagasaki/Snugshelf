@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
@@ -146,7 +147,7 @@ public sealed partial class LiveTvChannelService
             : await KindsAsync(db, owner, [.. checkedSources.Select(l => l.Entry.SourceItemId!.Value)], cancellationToken).ConfigureAwait(false);
         foreach (var (path, entry) in checkedSources)
         {
-            if (!visible.TryGetValue(entry.SourceItemId!.Value, out var kind) || kind != KindOf(entry.SourceKind))
+            if (!visible.TryGetValue(entry.SourceItemId!.Value, out var kind) || !SourceFits(entry.SourceKind, kind))
             {
                 return LiveTvResult<ScheduleView>.Fail(StatusCodes.Status403Forbidden, LiveTvErrors.SourceForbidden,
                     LiveTvFields.Message(path + ".sourceItemId", "The owner cannot see this source, or it is not of the source kind."));
@@ -266,7 +267,7 @@ public sealed partial class LiveTvChannelService
             else
             {
                 title = e.SourceItemId is { } itemId && titles.TryGetValue(itemId, out var itemTitle) ? itemTitle : null;
-                forbidden = e.SourceItemId is not { } id || !ownerKinds.TryGetValue(id, out var kind) || kind != KindOf(e.SourceKind);
+                forbidden = e.SourceItemId is not { } id || !ownerKinds.TryGetValue(id, out var kind) || !SourceFits(e.SourceKind, kind);
             }
             return new ScheduleEntryView(e.Id, e.SourceKind, e.SourceItemId, e.SourcePlaylistId, e.Order, e.PlayMode, e.Count, e.DurationMinutes,
                 e.FixedStartLocal, e.MinRepeatDistance, e.CustomTitle, e.KeepMultiPartTogether, title, forbidden);
@@ -311,12 +312,15 @@ public sealed partial class LiveTvChannelService
         return result;
     }
 
-    private static ItemKind KindOf(ScheduleSourceKind kind) => kind switch
+    /// <summary>Whether an item of <paramref name="kind"/> is a source of <paramref name="source"/> (stored kinds mapped to roles, D165).</summary>
+    private bool SourceFits(ScheduleSourceKind source, ItemKind kind) => (source, kinds.Describe(kind)) switch
     {
-        ScheduleSourceKind.Movie => ItemKind.Movie,
-        ScheduleSourceKind.Episode => ItemKind.Episode,
-        ScheduleSourceKind.Season => ItemKind.Season,
-        _ => ItemKind.Show,
+        (_, null) => false,
+        (ScheduleSourceKind.Movie, { } d) => d.Role == ItemKindRole.Standalone && d.Flags.HasFlag(ItemKindFlags.Listed),
+        (ScheduleSourceKind.Episode, { } d) => d.Role == ItemKindRole.SeriesEntry,
+        (ScheduleSourceKind.Season, { } d) => d.Role == ItemKindRole.SeriesGroup,
+        (ScheduleSourceKind.Show, { } d) => d.Role == ItemKindRole.Series,
+        _ => false,
     };
 
     private static IEnumerable<(string Path, ScheduleEntryView Entry)> Locate(ScheduleView schedule)

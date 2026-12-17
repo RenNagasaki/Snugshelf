@@ -9,6 +9,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Notices;
@@ -69,6 +70,7 @@ public sealed partial class LibraryScanner(
     ClipTagService clips,
     IServiceProvider services,
     TimeProvider time,
+    IItemKinds kinds,
     ILogger<LibraryScanner> logger)
 {
     /// <summary>Dateien je Schreibpaket. Klein genug, dass SQLite-Leser nicht lange warten.</summary>
@@ -85,6 +87,8 @@ public sealed partial class LibraryScanner(
     private IEventBus Events => events;
 
     private ClipTagService Clips => clips;
+
+    private IItemKinds Kinds => kinds;
 
     public async Task<ScanSummary> RunAsync(Guid libraryId, ScanJobParameters parameters, Action<double> progress, CancellationToken cancellationToken)
     {
@@ -412,16 +416,17 @@ public sealed partial class LibraryScanner(
         {
             var versionsOf = _versions.Values.Where(v => v.RemovedAt is null).ToLookup(v => v.ItemId);
             var libraryId = library.Id;
+            var movieKinds = owner.Kinds.WithContent(ContentKind.Movie);
             var localThemes = (await db.ItemThemes.AsNoTracking()
                     .Where(t => t.SourceName == ItemTheme.LocalSourceName && t.State == ThemeState.Local
-                        && db.Items.Any(i => i.Id == t.ItemId && i.LibraryId == libraryId && i.Kind == ItemKind.Movie))
+                        && db.Items.Any(i => i.Id == t.ItemId && i.LibraryId == libraryId && movieKinds.Contains(i.Kind)))
                     .Select(t => new { t.ItemId, t.Language, t.Path, t.Size })
                     .ToListAsync(cancellationToken).ConfigureAwait(false))
                 .ToLookup(t => t.ItemId, t => new StoredLocalTheme(t.Language, t.Path, t.Size));
             var movies = new List<MovieThemeState>();
             foreach (var item in _items.Values)
             {
-                if (item.Kind != ItemKind.Movie || item.RemovedAt is not null || _reported.Contains(item.Id))
+                if (!movieKinds.Contains(item.Kind) || item.RemovedAt is not null || _reported.Contains(item.Id))
                     continue;
                 var first = versionsOf[item.Id].SelectMany(v => _filesOfVersion.GetValueOrDefault(v.Id) ?? [])
                     .OrderBy(f => f.MissingSince is not null).ThenBy(f => f.Path, StringComparer.Ordinal).FirstOrDefault();
@@ -974,8 +979,8 @@ public sealed partial class LibraryScanner(
 
         private async Task CommitAsync(CancellationToken cancellationToken)
         {
-            // Clip ratings and folder tags go into the same batch transaction (plan m6-clips "Scanner hook").
-            IReadOnlyList<Guid> clipTagsChanged = library.Type == LibraryTypeNames.Clips
+            // Clip ratings and folder tags go into the same batch transaction (plan m6-clips "Scanner hook"); filler libraries only (D165).
+            IReadOnlyList<Guid> clipTagsChanged = handler.Kinds.Any(d => d.Flags.HasFlag(ItemKindFlags.FillerCapable))
                 ? await owner.Clips.ApplyScanAsync(db, library, ClipEntries(), cancellationToken).ConfigureAwait(false)
                 : [];
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -1003,7 +1008,7 @@ public sealed partial class LibraryScanner(
                 var entries = new List<ClipScanEntry>();
                 foreach (var id in _touched)
                 {
-                    if (!_items.TryGetValue(id, out var item) || item.Kind != ItemKind.Clip)
+                    if (!_items.TryGetValue(id, out var item) || !owner.Kinds.Has(item.Kind, ItemKindFlags.FillerCapable))
                         continue;
                     var files = new List<ClipFile>();
                     foreach (var version in versionsOf[id])

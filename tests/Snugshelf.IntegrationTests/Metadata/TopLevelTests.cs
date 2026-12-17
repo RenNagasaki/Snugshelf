@@ -2,6 +2,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.IntegrationTests.Metadata;
@@ -25,12 +26,12 @@ public sealed class TopLevelTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
         var other = await host.CreateLibraryAsync("Other", ItemHost.Shows, host.Folder("other"));
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Show");
-        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
-        var episode = await host.AddItemAsync(library.Id, ItemKind.Episode, "Episode 1", season.Id, index: 1);
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie");
-        var removed = await host.AddItemAsync(library.Id, ItemKind.Movie, "Removed", removedAt: DateTimeOffset.UtcNow);
-        var foreign = await host.AddItemAsync(other.Id, ItemKind.Movie, "Foreign");
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Show");
+        var season = await host.AddItemAsync(library.Id, VideoKinds.Season, "Season 1", show.Id, index: 1);
+        var episode = await host.AddItemAsync(library.Id, VideoKinds.Episode, "Episode 1", season.Id, index: 1);
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie");
+        var removed = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Removed", removedAt: DateTimeOffset.UtcNow);
+        var foreign = await host.AddItemAsync(other.Id, VideoKinds.Movie, "Foreign");
 
         // Bekannte IDs mitten und am Ende, damit sie in verschiedenen Blöcken liegen.
         var ids = Enumerable.Range(0, UnknownIds).Select(_ => Guid.CreateVersion7()).ToList();

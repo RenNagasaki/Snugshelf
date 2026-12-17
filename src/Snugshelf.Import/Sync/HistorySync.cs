@@ -223,7 +223,7 @@ public sealed partial class HistorySync(
     /// <summary>Doppelfolgen (D97) unter den gespeicherten Quell-Items, wie im Lauf über die Nummern der Episoden-Items.</summary>
     private static async Task<IReadOnlySet<string>> PartsAsync(SnugshelfDbContext db, List<ImportSourceItem> rows, CancellationToken cancellationToken)
     {
-        var episodes = rows.Where(r => r.Kind == ItemKind.Episode).ToList();
+        var episodes = rows.Where(r => r.Kind == ImportItemKind.Episode).ToList();
         if (episodes.Count < 2)
             return new HashSet<string>();
         var ids = episodes.Select(r => r.ItemId!.Value).Distinct().ToList();

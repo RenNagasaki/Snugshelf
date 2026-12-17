@@ -45,10 +45,10 @@ public class MovedStateRuleTests
     public void Stored_snapshot_has_the_same_hash_as_the_read_one()
     {
         var episode = new SourceEpisode(new Dictionary<string, string> { ["tvdb"] = "78874" }, 1, 2, "file", "tvdb.dvd");
-        var read = new SourceSnapshot("2", Core.Entities.ItemKind.Episode, new Dictionary<string, string> { ["tvdb"] = "297999", ["IMDB"] = "tt1" }, episode, "/DATA/X.MKV");
-        var stored = SourceSnapshot.FromStored("2", Core.Entities.ItemKind.Episode, read.ExternalIdsJson(), read.SourcePath);
+        var read = new SourceSnapshot("2", ImportItemKind.Episode, new Dictionary<string, string> { ["tvdb"] = "297999", ["IMDB"] = "tt1" }, episode, "/DATA/X.MKV");
+        var stored = SourceSnapshot.FromStored("2", ImportItemKind.Episode, read.ExternalIdsJson(), read.SourcePath);
         Assert.Equal(read.IdentityHash(), stored.IdentityHash());
         Assert.Equal(read.SearchKeys(), stored.SearchKeys());
-        Assert.Empty(SourceSnapshot.FromStored("1", Core.Entities.ItemKind.Movie, "kaputt", null).ExternalIds);
+        Assert.Empty(SourceSnapshot.FromStored("1", ImportItemKind.Movie, "kaputt", null).ExternalIds);
     }
 }

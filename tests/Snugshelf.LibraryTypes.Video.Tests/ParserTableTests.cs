@@ -1,6 +1,7 @@
 using System.Globalization;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Libraries;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.LibraryTypes.Video.Tests;
 
@@ -88,16 +89,16 @@ public class ParserTableTests
         if (type == LibraryTypeNames.Movies)
         {
             Assert.Single(parsed.Hierarchy);
-            Assert.Equal(ItemKind.Movie, top.Kind);
+            Assert.Equal(VideoKinds.Movie, top.Kind);
             return $"{top.Title}|{N(top.Year)}|||||{parsed.VersionName}|{ids}|{N(parsed.PartNumber)}";
         }
         if (type == LibraryTypeNames.Clips)
         {
             Assert.Single(parsed.Hierarchy);
-            Assert.Equal(ItemKind.Clip, top.Kind);
+            Assert.Equal(VideoKinds.Clip, top.Kind);
             return $"{top.Title}|{N(top.Year)}|||||{parsed.VersionName}|{ids}|{N(parsed.PartNumber)}";
         }
-        Assert.Equal([ItemKind.Show, ItemKind.Season, ItemKind.Episode], parsed.Hierarchy.Select(h => h.Kind));
+        Assert.Equal([VideoKinds.Show, VideoKinds.Season, VideoKinds.Episode], parsed.Hierarchy.Select(h => h.Kind));
         Assert.Equal(leaf.ParentIndexNumber, parsed.Hierarchy[1].IndexNumber);
         var end = leaf.Extra is not null && leaf.Extra.TryGetValue(ShowsHandler.IndexNumberEnd, out var e) ? N(e) : string.Empty;
         return $"{top.Title}|{N(top.Year)}|{N(leaf.ParentIndexNumber)}|{N(leaf.IndexNumber)}|{end}|{leaf.Title}|{parsed.VersionName}|{ids}|{N(parsed.PartNumber)}";

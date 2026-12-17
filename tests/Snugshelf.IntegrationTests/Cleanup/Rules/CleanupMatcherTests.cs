@@ -13,6 +13,7 @@ using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using static Snugshelf.IntegrationTests.Cleanup.Rules.RuleHostExtensions;
 
 namespace Snugshelf.IntegrationTests.Cleanup.Rules;
@@ -247,12 +248,12 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
         var episodes = new List<Item>();
         foreach (var (title, tvdb, arrId) in new[] { ("A", "100", 1), ("B", "200", 2) })
         {
-            var show = await host.AddItemAsync(shows.Id, ItemKind.Show, title);
-            var season = await host.AddItemAsync(shows.Id, ItemKind.Season, title + " S1", show.Id, index: 1);
+            var show = await host.AddItemAsync(shows.Id, VideoKinds.Show, title);
+            var season = await host.AddItemAsync(shows.Id, VideoKinds.Season, title + " S1", show.Id, index: 1);
             for (var n = 1; n <= 3; n++)
             {
                 var file = Path.Combine(folder, title, $"{title} E{n}.mkv");
-                episodes.Add(await host.AddItemAsync(shows.Id, ItemKind.Episode, $"{title} E{n}", season.Id, file, index: n));
+                episodes.Add(await host.AddItemAsync(shows.Id, VideoKinds.Episode, $"{title} E{n}", season.Id, file, index: n));
                 harness.Ownership.Owners[file] = ArrOwnership.Owned(instance, arrId);
             }
             await using var db = await host.ContextAsync();

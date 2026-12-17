@@ -17,6 +17,7 @@ using Snugshelf.Import.Export;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Api;
 
 namespace Snugshelf.IntegrationTests.Addons;
@@ -41,7 +42,7 @@ public sealed class HostCatalogEventTests(PostgresFixture postgres)
         var failing = new FailingParticipant { FailOn = batch => batch.Reason == PurgeReason.ItemPurge };
         await using var host = await ItemHost.StartAsync(kind, postgres, s => s.AddSingleton<IItemPurgeParticipant>(failing));
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie", removedAt: DateTimeOffset.UtcNow);
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie", removedAt: DateTimeOffset.UtcNow);
         var seen = new ConcurrentQueue<(ItemPurged Event, bool ItemStillThere)>();
         var contexts = Contexts(host);
         using var subscription = host.Host.Services.GetRequiredService<IEventBus>().Subscribe<ItemPurged>(e =>
@@ -70,8 +71,8 @@ public sealed class HostCatalogEventTests(PostgresFixture postgres)
         var failing = new FailingParticipant { FailOn = batch => batch.Reason == PurgeReason.LibraryDelete && batch.ItemIds.Count == 0 };
         await using var host = await ItemHost.StartAsync(kind, postgres, s => s.AddSingleton<IItemPurgeParticipant>(failing));
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var one = await host.AddItemAsync(library.Id, ItemKind.Movie, "One");
-        var two = await host.AddItemAsync(library.Id, ItemKind.Movie, "Two");
+        var one = await host.AddItemAsync(library.Id, VideoKinds.Movie, "One");
+        var two = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Two");
         var purged = new ConcurrentQueue<ItemPurged>();
         var deleted = new ConcurrentQueue<(LibraryDeleted Event, bool LibraryStillThere)>();
         var contexts = Contexts(host);

@@ -74,14 +74,14 @@ public sealed partial class PlexSource(IHttpClientFactory clients, PlexConnectio
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(library);
         var index = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (library.Kind == ItemKind.Show)
+        if (library.Kind == ImportItemKind.Show)
         {
             var prefs = await _client.GetJsonAsync(connection.Url, connection.Token, $"library/sections/{Escape(library.Key)}/prefs", cancellationToken).ConfigureAwait(false);
             var libraryOrdering = PlexJson.Setting(PlexJson.Array(prefs, "Setting"), "showOrdering", fallbackToDefault: true);
             var shows = new Dictionary<string, (IReadOnlyDictionary<string, string> Ids, string? Ordering)>(StringComparer.Ordinal);
             await foreach (var entry in _client.GetPagedAsync(connection.Url, connection.Token, $"library/sections/{Escape(library.Key)}/allLeaves?includeGuids=1", PageSize, cancellationToken).ConfigureAwait(false))
             {
-                if (PlexJson.Str(entry, "type") != "episode" || ToItem(entry, library, ItemKind.Episode) is not { } item)
+                if (PlexJson.Str(entry, "type") != "episode" || ToItem(entry, library, ImportItemKind.Episode) is not { } item)
                     continue;
                 var showKey = PlexJson.Str(entry, "grandparentRatingKey");
                 (IReadOnlyDictionary<string, string> Ids, string? Ordering) show = (new Dictionary<string, string>(), libraryOrdering);
@@ -103,7 +103,7 @@ public sealed partial class PlexSource(IHttpClientFactory clients, PlexConnectio
         {
             await foreach (var entry in _client.GetPagedAsync(connection.Url, connection.Token, $"library/sections/{Escape(library.Key)}/all?includeGuids=1", PageSize, cancellationToken).ConfigureAwait(false))
             {
-                if (PlexJson.Str(entry, "type") != "movie" || ToItem(entry, library, ItemKind.Movie) is not { } item)
+                if (PlexJson.Str(entry, "type") != "movie" || ToItem(entry, library, ImportItemKind.Movie) is not { } item)
                     continue;
                 index[PlexJson.Str(entry, "ratingKey")!] = item.Key;
                 yield return item;
@@ -182,9 +182,9 @@ public sealed partial class PlexSource(IHttpClientFactory clients, PlexConnectio
         {
             var kind = PlexJson.Str(directory, "type") switch
             {
-                "movie" => ItemKind.Movie,
-                "show" => ItemKind.Show,
-                _ => (ItemKind?)null,
+                "movie" => ImportItemKind.Movie,
+                "show" => ImportItemKind.Show,
+                _ => (ImportItemKind?)null,
             };
             var key = PlexJson.Str(directory, "key");
             if (kind is null || string.IsNullOrEmpty(key))
@@ -194,7 +194,7 @@ public sealed partial class PlexSource(IHttpClientFactory clients, PlexConnectio
         return libraries;
     }
 
-    private async Task<Dictionary<string, ItemKind>> GetSectionKindsAsync(SourceConnection connection, CancellationToken cancellationToken) =>
+    private async Task<Dictionary<string, ImportItemKind>> GetSectionKindsAsync(SourceConnection connection, CancellationToken cancellationToken) =>
         (await GetLibrariesAsync(connection, connection.Token, cancellationToken).ConfigureAwait(false)).ToDictionary(l => l.Key, l => l.Kind, StringComparer.Ordinal);
 
     private async Task<(IReadOnlyDictionary<string, string> Ids, string? Ordering)> GetShowAsync(
@@ -210,7 +210,7 @@ public sealed partial class PlexSource(IHttpClientFactory clients, PlexConnectio
 
     /// <summary>Abbildung einer Bibliothek selbst laden (Owner-Liste), wenn der Cache sie nicht hat oder sie veraltet ist.</summary>
     private async Task<IReadOnlyDictionary<string, string>> LoadIndexAsync(
-        SourceConnection connection, string library, Dictionary<string, ItemKind> sections, CancellationToken cancellationToken)
+        SourceConnection connection, string library, Dictionary<string, ImportItemKind> sections, CancellationToken cancellationToken)
     {
         if (!sections.TryGetValue(library, out var kind))
             throw new SourceUnavailableException(ImportErrors.SourceUnreachable, $"The server has no library {library}.");
@@ -225,8 +225,8 @@ public sealed partial class PlexSource(IHttpClientFactory clients, PlexConnectio
         return index;
     }
 
-    private static string ListingPath(string library, ItemKind kind) =>
-        kind == ItemKind.Show ? $"library/sections/{Escape(library)}/allLeaves?includeGuids=1" : $"library/sections/{Escape(library)}/all?includeGuids=1";
+    private static string ListingPath(string library, ImportItemKind kind) =>
+        kind == ImportItemKind.Show ? $"library/sections/{Escape(library)}/allLeaves?includeGuids=1" : $"library/sections/{Escape(library)}/all?includeGuids=1";
 
     /// <summary>
     /// Wiedergaben des Accounts über den Owner (<c>history/all</c>, nur <c>viewType</c> 0), je <c>SourceItemKey</c>. Ohne
@@ -235,7 +235,7 @@ public sealed partial class PlexSource(IHttpClientFactory clients, PlexConnectio
     /// </summary>
     private async Task<Dictionary<string, List<SourcePlay>>> ReadPlaysAsync(
         SourceConnection connection, SourceAccount account, HashSet<string> libraries, HashSet<string>? wanted,
-        Dictionary<string, IReadOnlyDictionary<string, string>> indexes, Dictionary<string, ItemKind> sections, long? since,
+        Dictionary<string, IReadOnlyDictionary<string, string>> indexes, Dictionary<string, ImportItemKind> sections, long? since,
         SourceReadCounters? counters, CancellationToken cancellationToken)
     {
         var filter = "accountID=" + Uri.EscapeDataString(account.Key) + (since is { } s ? "&viewedAt%3E=" + s.ToString(CultureInfo.InvariantCulture) : "");
@@ -296,7 +296,7 @@ public sealed partial class PlexSource(IHttpClientFactory clients, PlexConnectio
     /// <summary>Zustandsfelder aus der Bibliotheksliste mit dem Token des Accounts (eigener Zustand).</summary>
     private async IAsyncEnumerable<(string Key, JsonElement Entry)> ReadListingAsync(
         SourceConnection connection, string token, HashSet<string> libraries, HashSet<string>? wanted,
-        Dictionary<string, IReadOnlyDictionary<string, string>> indexes, Dictionary<string, ItemKind> sections,
+        Dictionary<string, IReadOnlyDictionary<string, string>> indexes, Dictionary<string, ImportItemKind> sections,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         if (wanted is not null)
@@ -321,7 +321,7 @@ public sealed partial class PlexSource(IHttpClientFactory clients, PlexConnectio
         {
             if (!sections.TryGetValue(library, out var kind))
                 continue;
-            var type = kind == ItemKind.Show ? "episode" : "movie";
+            var type = kind == ImportItemKind.Show ? "episode" : "movie";
             await foreach (var entry in _client.GetPagedAsync(connection.Url, token, ListingPath(library, kind), PageSize, cancellationToken).ConfigureAwait(false))
             {
                 if (PlexJson.Str(entry, "type") == type && PlexMapping.SourceItemKey(library, PlexJson.Str(entry, "guid"), PlexJson.Str(entry, "ratingKey")) is { } key)
@@ -362,7 +362,7 @@ public sealed partial class PlexSource(IHttpClientFactory clients, PlexConnectio
     private static bool ChangedSince(JsonElement entry, long since, bool hasEntry) =>
         hasEntry && ((PlexJson.Long(entry, "lastViewedAt") ?? 0) > since || (PlexJson.Long(entry, "lastRatedAt") ?? 0) > since);
 
-    private SourceItem? ToItem(JsonElement entry, SourceLibrary library, ItemKind kind)
+    private SourceItem? ToItem(JsonElement entry, SourceLibrary library, ImportItemKind kind)
     {
         var ratingKey = PlexJson.Str(entry, "ratingKey");
         var guid = PlexJson.Str(entry, "guid");

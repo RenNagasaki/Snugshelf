@@ -15,6 +15,7 @@ using Snugshelf.Core.Playback;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Streaming.Sessions;
 
 namespace Snugshelf.IntegrationTests.LiveTv.Schedule;
@@ -393,7 +394,7 @@ public sealed class ChannelApiTests(PostgresFixture postgres)
         await using var rig = await LiveTvApiRig.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
         var movies = seed.Library("movies");
-        var movie = seed.Item(movies, ItemKind.Movie, "Movie");
+        var movie = seed.Item(movies, VideoKinds.Movie, "Movie");
         var version = seed.Version(movie);
         var channel = seed.Channel(rig.AdminId, 1);
         seed.Entry(channel, ScheduleSourceKind.Movie, movie.Id);

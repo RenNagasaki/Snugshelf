@@ -7,6 +7,7 @@ using Snugshelf.Core.Playback;
 using Snugshelf.IntegrationTests.Auth;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Playback.Direct;
 
@@ -73,7 +74,7 @@ public sealed class DirectPlayMemoryTests(PostgresFixture postgres)
         var now = DateTimeOffset.UtcNow;
         await using var db = await host.DbAsync(Ct);
         var folderId = await db.LibraryFolders.Where(f => f.LibraryId == libraryId).Select(f => f.Id).SingleAsync(Ct);
-        var item = new Item { LibraryId = libraryId, Kind = ItemKind.Movie, Title = "Big", SortTitle = "Big", AddedAt = now, CreatedAt = now, UpdatedAt = now };
+        var item = new Item { LibraryId = libraryId, Kind = VideoKinds.Movie, Title = "Big", SortTitle = "Big", AddedAt = now, CreatedAt = now, UpdatedAt = now };
         var version = new MediaVersion { ItemId = item.Id, Container = "mp4", Height = 1080, VideoRange = "SDR" };
         var file = new MediaFile { MediaVersionId = version.Id, Path = path, MTime = now, Size = size, LibraryFolderId = folderId };
         db.AddRange(item, version, file,

@@ -50,12 +50,12 @@ public class PlexItemsTests
     {
         var server = new PlexFakeServer();
         server.On("library/sections/1/all", PlexFakeServer.Fixture("real-anonymized", "linux-movies-owner.json"));
-        var library = new SourceLibrary("1", "Filme", ItemKind.Movie, Created);
+        var library = new SourceLibrary("1", "Filme", ImportItemKind.Movie, Created);
 
         var items = await Source(server).GetItemsAsync(Connection, library, Ct).ToListAsync();
 
         Assert.Equal(14, items.Count);
-        Assert.All(items, i => Assert.Equal((ItemKind.Movie, "1", (SourceEpisode?)null), (i.Kind, i.LibraryKey, i.Episode)));
+        Assert.All(items, i => Assert.Equal((ImportItemKind.Movie, "1", (SourceEpisode?)null), (i.Kind, i.LibraryKey, i.Episode)));
         var first = items.Single(i => i.Key == "1:plex://1000000");
         Assert.Equal(new Dictionary<string, string> { ["imdb"] = "1000001", ["tmdb"] = "1000002", ["tvdb"] = "1000003" }, first.ExternalIds);
         Assert.Equal("/data/movies/2 Basalt89 2 Distel51 (2003)/2 Basalt89 2 Distel51 (2003).mkv", first.Path);
@@ -75,14 +75,14 @@ public class PlexItemsTests
     public async Task Episodes_of_the_real_answer_follow_the_file_numbers_with_local_guids_as_rating_keys()
     {
         var server = ShowServer(PlexFakeServer.Fixture("real-anonymized", "linux-episodes-owner.json"), show => show == "47787" ? "tvdbDvd" : "");
-        var library = new SourceLibrary("2", "Serien", ItemKind.Show, Created);
+        var library = new SourceLibrary("2", "Serien", ImportItemKind.Show, Created);
 
         var items = await Source(server).GetItemsAsync(Connection, library, Ct).ToListAsync();
 
         Assert.Equal(20, items.Count);
         Assert.All(items, i =>
         {
-            Assert.Equal(ItemKind.Episode, i.Kind);
+            Assert.Equal(ImportItemKind.Episode, i.Kind);
             Assert.NotNull(i.Episode);
             Assert.Equal(EpisodeOrderingRules.File, i.Episode.Numbering);
         });
@@ -104,7 +104,7 @@ public class PlexItemsTests
     {
         var server = ShowServer(PlexFakeServer.Fixture("real-anonymized", "linux-episodes-owner.json"));
 
-        var items = await Source(server).GetItemsAsync(Connection, new SourceLibrary("2", "Serien", ItemKind.Show, Created), Ct).ToListAsync();
+        var items = await Source(server).GetItemsAsync(Connection, new SourceLibrary("2", "Serien", ImportItemKind.Show, Created), Ct).ToListAsync();
 
         // S01E23-E24: Plex legt zwei Episoden auf dieselbe Datei, gleicher viewCount und lastViewedAt (D97).
         var pair = items.Where(i => i.Path?.EndsWith("S01E23-Nebel.mkv", StringComparison.Ordinal) == true).ToList();
@@ -130,7 +130,7 @@ public class PlexItemsTests
     {
         var server = ShowServer(PlexFakeServer.Fixture("episode-ordering", fixture), _ => seasonType);
 
-        var items = await Source(server).GetItemsAsync(Connection, new SourceLibrary("2", "Serien", ItemKind.Show, Created), Ct).ToListAsync();
+        var items = await Source(server).GetItemsAsync(Connection, new SourceLibrary("2", "Serien", ImportItemKind.Show, Created), Ct).ToListAsync();
 
         Assert.Equal(3, items.Count);
         Assert.All(items, i => Assert.Equal((EpisodeOrderingRules.File, ordering), (i.Episode!.Numbering, i.Episode.Ordering)));
@@ -200,7 +200,7 @@ public class PlexItemsTests
         Assert.Equal("1.43.5.11079-b3b13e506", info.Version);
         Assert.Equal(SourcePlatform.Posix, info.Platform);
         Assert.Equal(["1", "2", "3", "6"], info.Libraries.Select(l => l.Key));
-        Assert.Equal([ItemKind.Movie, ItemKind.Show, ItemKind.Show, ItemKind.Show], info.Libraries.Select(l => l.Kind));
+        Assert.Equal([ImportItemKind.Movie, ImportItemKind.Show, ImportItemKind.Show, ImportItemKind.Show], info.Libraries.Select(l => l.Kind));
         Assert.All(info.Libraries, l => Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_600_000_000), l.CreatedAt));
     }
 
@@ -250,7 +250,7 @@ public class PlexItemsTests
         var server = new PlexFakeServer();
         server.On("library/sections/1/all", PlexFakeServer.Fixture("real-anonymized", "linux-movies-owner.json"));
 
-        var items = await Source(server, pageSize: 5).GetItemsAsync(Connection, new SourceLibrary("1", "Filme", ItemKind.Movie, Created), Ct).ToListAsync();
+        var items = await Source(server, pageSize: 5).GetItemsAsync(Connection, new SourceLibrary("1", "Filme", ImportItemKind.Movie, Created), Ct).ToListAsync();
 
         Assert.Equal(14, items.Count);
         Assert.Equal([0, 5, 10], server.Requests.Select(r => r.Start!.Value));

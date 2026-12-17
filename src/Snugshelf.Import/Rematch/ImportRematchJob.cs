@@ -5,6 +5,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Import;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Paths;
@@ -41,6 +42,7 @@ public sealed partial class ImportRematchJob(
     ImportRecordUpdater updater,
     ImportRunOptions options,
     IEventBus bus,
+    IItemKinds kinds,
     ILogger<ImportRematchJob> logger) : IJobHandler
 {
     private const int Chunk = 500;
@@ -87,7 +89,7 @@ public sealed partial class ImportRematchJob(
                     var row = await LoadRowsAsync(db, sourceId, [assignment.SourceItemId], cancellationToken).ConfigureAwait(false);
                     if (row.Count == 0)
                         continue;
-                    if (await CheckAssignmentAsync(db, scope, row[0], assignment.ItemId, cancellationToken).ConfigureAwait(false) is { } code)
+                    if (await CheckAssignmentAsync(db, kinds, scope, row[0], assignment.ItemId, cancellationToken).ConfigureAwait(false) is { } code)
                     {
                         skipped.Add((assignment.SourceItemId, code));
                         tally.AssignmentsSkipped++;
@@ -208,7 +210,7 @@ public sealed partial class ImportRematchJob(
     }
 
     /// <summary>Prüfung einer Zuordnung im Job (der Stand kann sich seit dem <c>202</c> geändert haben). <c>null</c> = passt.</summary>
-    internal static async Task<string?> CheckAssignmentAsync(SnugshelfDbContext db, SourceScope scope, StoredSourceItem row, Guid? itemId, CancellationToken cancellationToken)
+    internal static async Task<string?> CheckAssignmentAsync(SnugshelfDbContext db, IItemKinds kinds, SourceScope scope, StoredSourceItem row, Guid? itemId, CancellationToken cancellationToken)
     {
         if (itemId is not { } id)
             return null;
@@ -217,7 +219,7 @@ public sealed partial class ImportRematchJob(
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (item is null)
             return ImportErrors.ItemNotFound;
-        if (item.Kind != row.Kind)
+        if (kinds.ImportKindOf(item.Kind) != row.Kind)
             return ImportErrors.KindMismatch;
         if (item.RemovedAt is not null || item.Deleting || scope.LibraryOf(row.SourceLibraryKey)?.LibraryId != item.LibraryId)
             return ImportErrors.ItemNotEligible;
@@ -293,7 +295,7 @@ public sealed partial class ImportRematchJob(
     private async Task<List<(IReadOnlySet<string> LibraryKeys, HashSet<(string Provider, string Value)> Values, HashSet<string> Paths)>> SearchValuesAsync(
         SnugshelfDbContext db, SourceScope scope, HashSet<Guid> itemIds, CancellationToken cancellationToken)
     {
-        var rows = new List<(Guid Id, Guid LibraryId, ItemKind Kind, Guid? ParentId, int? Index, int? ParentIndex)>();
+        var rows = new List<(Guid Id, Guid LibraryId, ItemKindRole? Role, Guid? ParentId, int? Index, int? ParentIndex)>();
         var ids = new List<(Guid ItemId, string Provider, string Value)>();
         var files = new List<(Guid ItemId, string Path)>();
         foreach (var chunk in itemIds.Chunk(Chunk))
@@ -301,7 +303,7 @@ public sealed partial class ImportRematchJob(
             var list = chunk.ToList();
             rows.AddRange((await db.Items.AsNoTracking().Where(i => list.Contains(i.Id) && i.RemovedAt == null)
                 .Select(i => new { i.Id, i.LibraryId, i.Kind, i.ParentId, i.IndexNumber, i.ParentIndexNumber }).ToListAsync(cancellationToken).ConfigureAwait(false))
-                .Select(i => (i.Id, i.LibraryId, i.Kind, i.ParentId, i.IndexNumber, i.ParentIndexNumber)));
+                .Select(i => (i.Id, i.LibraryId, kinds.RoleOf(i.Kind), i.ParentId, i.IndexNumber, i.ParentIndexNumber)));
             ids.AddRange((await db.ExternalIds.AsNoTracking().Where(e => list.Contains(e.ItemId)).Select(e => new { e.ItemId, e.Provider, e.Value })
                 .ToListAsync(cancellationToken).ConfigureAwait(false)).Select(e => (e.ItemId, e.Provider.ToLowerInvariant(), e.Value)));
             files.AddRange((await (from v in db.MediaVersions.AsNoTracking()
@@ -312,8 +314,8 @@ public sealed partial class ImportRematchJob(
         }
 
         // Episoden: Serie über Staffel (bis zwei Ebenen), Nummern aus dem Item oder der Staffel.
-        var episodes = rows.Where(r => r.Kind == ItemKind.Episode).ToList();
-        var parents = new Dictionary<Guid, (ItemKind Kind, Guid? ParentId, int? Index)>();
+        var episodes = rows.Where(r => r.Role == ItemKindRole.SeriesEntry).ToList();
+        var parents = new Dictionary<Guid, (ItemKindRole? Role, Guid? ParentId, int? Index)>();
         var pending = episodes.Select(e => e.ParentId).OfType<Guid>().Distinct().ToList();
         for (var depth = 0; depth < 2 && pending.Count > 0; depth++)
         {
@@ -324,7 +326,7 @@ public sealed partial class ImportRematchJob(
                 foreach (var p in await db.Items.AsNoTracking().Where(i => list.Contains(i.Id)).Select(i => new { i.Id, i.Kind, i.ParentId, i.IndexNumber })
                     .ToListAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    parents[p.Id] = (p.Kind, p.ParentId, p.IndexNumber);
+                    parents[p.Id] = (kinds.RoleOf(p.Kind), p.ParentId, p.IndexNumber);
                     if (p.ParentId is { } grand)
                         next.Add(grand);
                 }
@@ -337,7 +339,7 @@ public sealed partial class ImportRematchJob(
             var current = episode.ParentId;
             for (var depth = 0; depth < 2 && current is { } c && parents.TryGetValue(c, out var parent); depth++)
             {
-                if (parent.Kind == ItemKind.Show)
+                if (parent.Role == ItemKindRole.Series)
                 {
                     shows[episode.Id] = c;
                     break;
@@ -367,9 +369,9 @@ public sealed partial class ImportRematchJob(
             {
                 foreach (var id in ids.Where(i => i.ItemId == row.Id))
                     values.Add((id.Provider, id.Value));
-                if (row.Kind == ItemKind.Episode && shows.TryGetValue(row.Id, out var show))
+                if (row.Role == ItemKindRole.SeriesEntry && shows.TryGetValue(row.Id, out var show))
                 {
-                    var season = row.ParentIndex ?? (row.ParentId is { } p && parents.TryGetValue(p, out var parent) && parent.Kind == ItemKind.Season ? parent.Index : null);
+                    var season = row.ParentIndex ?? (row.ParentId is { } p && parents.TryGetValue(p, out var parent) && parent.Role == ItemKindRole.SeriesGroup ? parent.Index : null);
                     if (season is { } s && row.Index is { } e)
                     {
                         foreach (var id in showIds.Where(i => i.ItemId == show).Distinct())
@@ -413,7 +415,7 @@ public sealed partial class ImportRematchJob(
         CancellationToken cancellationToken)
     {
         var byRow = decisions.ToDictionary(d => d.Row.Id);
-        var episodeTargets = decisions.Where(d => d.Row.Kind == ItemKind.Episode && d.Outcome.Status == ImportMatchStatus.Matched)
+        var episodeTargets = decisions.Where(d => d.Row.Kind == ImportItemKind.Episode && d.Outcome.Status == ImportMatchStatus.Matched)
             .Select(d => d.Outcome.ItemId!.Value).Distinct().ToList();
         var others = new List<StoredSourceItem>();
         var numbers = new Dictionary<Guid, (int Season, int Episode)>();
@@ -432,7 +434,7 @@ public sealed partial class ImportRematchJob(
             }
         }
         var all = decisions.Concat(others.Select(o => new Decision(o, new MatchOutcome(ImportMatchStatus.Matched, o.ItemId, [], null), null))).ToList();
-        var parts = PartEpisodeRule.Parts(all.Where(d => d.Row.Kind == ItemKind.Episode && d.Outcome.Status == ImportMatchStatus.Matched).Select(d =>
+        var parts = PartEpisodeRule.Parts(all.Where(d => d.Row.Kind == ImportItemKind.Episode && d.Outcome.Status == ImportMatchStatus.Matched).Select(d =>
         {
             var own = PartEpisodeRule.NumbersOf(d.Row.SourceExternalIds);
             return new PartCandidate(d.Row.SourceItemKey, d.Row.SourceLibraryKey, d.Outcome.ItemId!.Value,

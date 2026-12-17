@@ -16,6 +16,7 @@ using Snugshelf.IntegrationTests.Http;
 using Snugshelf.IntegrationTests.LiveTv.Schedule;
 using Snugshelf.IntegrationTests.Playback;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Jobs;
 
@@ -169,13 +170,13 @@ public sealed class LivePlayRig : IAsyncDisposable
         MovieLibraryId = movieLibrary;
         Movies =
         [
-            await AddMediaAsync(movieLibrary, movieFolder, ItemKind.Movie, "Movie A", new TestMediaSpec(Container: "mp4", Seconds: 20), created),
-            await AddMediaAsync(movieLibrary, movieFolder, ItemKind.Movie, "Movie B", new TestMediaSpec(Container: "mkv", Seconds: 30), created),
-            await AddMediaAsync(movieLibrary, movieFolder, ItemKind.Movie, "Movie C", new TestMediaSpec(Container: "mkv", Seconds: 40), created),
+            await AddMediaAsync(movieLibrary, movieFolder, VideoKinds.Movie, "Movie A", new TestMediaSpec(Container: "mp4", Seconds: 20), created),
+            await AddMediaAsync(movieLibrary, movieFolder, VideoKinds.Movie, "Movie B", new TestMediaSpec(Container: "mkv", Seconds: 30), created),
+            await AddMediaAsync(movieLibrary, movieFolder, VideoKinds.Movie, "Movie C", new TestMediaSpec(Container: "mkv", Seconds: 40), created),
         ];
         var (clipLibrary, clipFolder) = await AddClipLibraryAsync();
         ClipLibraryId = clipLibrary;
-        Clip = await AddMediaAsync(clipLibrary, clipFolder, ItemKind.Clip, "Bumper", new TestMediaSpec(Container: "mp4", Seconds: 3), created);
+        Clip = await AddMediaAsync(clipLibrary, clipFolder, VideoKinds.Clip, "Bumper", new TestMediaSpec(Container: "mp4", Seconds: 3), created);
         await using (var db = await Host.DbAsync(Ct))
         {
             db.ClipTags.Add(new ClipTag { ItemId = Clip.ItemId, Tag = PostRollTag, Source = ClipTagSource.Manual });

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.IntegrationTests.Metadata;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.IntegrationTests.Browse;
@@ -10,7 +11,7 @@ namespace Snugshelf.IntegrationTests.Browse;
 /// <summary>Ein Item für die Raster- und Home-Tests, mit allen Feldern, nach denen gefiltert und sortiert wird.</summary>
 internal sealed record SeedItem(
     string Title,
-    ItemKind Kind = ItemKind.Movie,
+    ItemKind? Kind = null,
     int? Year = null,
     int? Rating = null,
     DateOnly? ReleaseDate = null,
@@ -41,7 +42,7 @@ internal static class BrowseSeed
             var added = seed.AddedAt ?? Base;
             var item = new Item
             {
-                LibraryId = libraryId, Kind = seed.Kind, Title = seed.Title, SortTitle = seed.Title, Year = seed.Year, Rating = seed.Rating,
+                LibraryId = libraryId, Kind = seed.Kind ?? VideoKinds.Movie, Title = seed.Title, SortTitle = seed.Title, Year = seed.Year, Rating = seed.Rating,
                 ReleaseDate = seed.ReleaseDate, AddedAt = added, CreatedAt = added, UpdatedAt = added, ParentId = seed.ParentId,
                 IndexNumber = seed.Index, AgeRating = seed.AgeRating, EffectiveAgeRating = seed.AgeRating, RemovedAt = seed.RemovedAt,
             };

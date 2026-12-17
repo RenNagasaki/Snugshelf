@@ -18,6 +18,7 @@ using Snugshelf.IntegrationTests.Import.Sources;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Playback;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Auth;
 using Snugshelf.Streaming.Progress;
 using static Snugshelf.IntegrationTests.Cleanup.Rules.RuleHostExtensions;
@@ -57,7 +58,7 @@ public sealed class ClipExclusionTests(PostgresFixture postgres)
         var folderId = await db.LibraryFolders.Where(f => f.LibraryId == libraryId).Select(f => (Guid?)f.Id).SingleAsync(Ct);
         var item = new Item
         {
-            LibraryId = libraryId, Kind = ItemKind.Clip, Title = "Spot", SortTitle = "Spot", Runtime = ClipRuntime,
+            LibraryId = libraryId, Kind = VideoKinds.Clip, Title = "Spot", SortTitle = "Spot", Runtime = ClipRuntime,
             AddedAt = now, CreatedAt = now, UpdatedAt = now,
         };
         var version = new MediaVersion { ItemId = item.Id, Container = "mkv", Height = 720, VideoRange = "SDR", Runtime = ClipRuntime };

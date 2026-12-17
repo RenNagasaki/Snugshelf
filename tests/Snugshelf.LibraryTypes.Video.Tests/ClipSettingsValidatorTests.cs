@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.LibraryTypes.Video.Tests;
 
@@ -65,6 +66,6 @@ public class ClipSettingsValidatorTests
     [Fact]
     public void Item_settings_are_not_checked()
     {
-        Assert.Null(validator.ValidateItemSettings(ItemKind.Clip, Settings("""{"DefaultAgeRating":7}""")));
+        Assert.Null(validator.ValidateItemSettings(VideoKinds.Clip, Settings("""{"DefaultAgeRating":7}""")));
     }
 }

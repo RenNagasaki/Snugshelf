@@ -14,6 +14,7 @@ using Snugshelf.Data.Sqlite;
 using Npgsql;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Jobs.Housekeeping;
 
 namespace Snugshelf.IntegrationTests.Housekeeping;
@@ -218,7 +219,7 @@ public sealed class HousekeepingTests(PostgresFixture postgres)
     {
         await using var h = await HousekeepingHost.StartAsync(kind, postgres);
         var library = new Library { Name = "Films", Type = LibraryTypeNames.Movies, CreatedAt = h.Now };
-        var item = new Item { LibraryId = library.Id, Kind = ItemKind.Movie, Title = "A", SortTitle = "A", AddedAt = h.Now, UpdatedAt = h.Now };
+        var item = new Item { LibraryId = library.Id, Kind = VideoKinds.Movie, Title = "A", SortTitle = "A", AddedAt = h.Now, UpdatedAt = h.Now };
         var tombstone = new MediaVersion { ItemId = item.Id, RemovedAt = h.Now - TimeSpan.FromDays(1) };
         tombstone.Files.Add(new MediaFile { Path = "/media/a.mkv", Size = 1, MTime = h.Now });
         var live = new MediaVersion { ItemId = item.Id };
@@ -271,7 +272,7 @@ public sealed class HousekeepingTests(PostgresFixture postgres)
     {
         await using var h = await HousekeepingHost.StartAsync(kind, postgres);
         var library = new Library { Name = "Films", Type = LibraryTypeNames.Movies, CreatedAt = h.Now };
-        var item = new Item { LibraryId = library.Id, Kind = ItemKind.Movie, Title = "A", SortTitle = "A", AddedAt = h.Now, UpdatedAt = h.Now };
+        var item = new Item { LibraryId = library.Id, Kind = VideoKinds.Movie, Title = "A", SortTitle = "A", AddedAt = h.Now, UpdatedAt = h.Now };
         var cutoff = h.Now - HousekeepingPeriods.DiscoverPeople;
         var stale = new Person { Name = "Stale", NameKey = "stale", TmdbId = "1", DiscoverSeenAt = cutoff - Minute };
         var recent = new Person { Name = "Recent", NameKey = "recent", TmdbId = "2", DiscoverSeenAt = cutoff + Minute };
@@ -299,7 +300,7 @@ public sealed class HousekeepingTests(PostgresFixture postgres)
     {
         await using var h = await HousekeepingHost.StartAsync(kind, postgres, lockWait: TimeSpan.FromSeconds(20));
         var library = new Library { Name = "Films", Type = LibraryTypeNames.Movies, CreatedAt = h.Now };
-        var item = new Item { LibraryId = library.Id, Kind = ItemKind.Movie, Title = "A", SortTitle = "A", AddedAt = h.Now, UpdatedAt = h.Now };
+        var item = new Item { LibraryId = library.Id, Kind = VideoKinds.Movie, Title = "A", SortTitle = "A", AddedAt = h.Now, UpdatedAt = h.Now };
         var genre = new Genre { Name = "Western", NameKey = "western" };
         await h.SeedAsync(db =>
         {

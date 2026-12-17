@@ -9,6 +9,7 @@ using Snugshelf.IntegrationTests.Benchmarks;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Tests;
 
 namespace Snugshelf.IntegrationTests.Sync;
@@ -40,7 +41,7 @@ public sealed class ItemIdsBenchmark(PostgresFixture postgres)
             db.ChangeTracker.AutoDetectChangesEnabled = false;
             db.Items.AddRange(Enumerable.Range(batch * 5_000, 5_000).Select(n => new Item
             {
-                LibraryId = library.Id, Kind = ItemKind.Movie, Title = $"Movie {n}", SortTitle = $"Movie {n}", AddedAt = now, CreatedAt = now,
+                LibraryId = library.Id, Kind = VideoKinds.Movie, Title = $"Movie {n}", SortTitle = $"Movie {n}", AddedAt = now, CreatedAt = now,
                 AgeRating = n % 4 == 0 ? 16 : 12, EffectiveAgeRating = n % 4 == 0 ? 16 : 12,
             }));
             await db.SaveChangesAsync(Ct);

@@ -12,6 +12,7 @@ using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Streaming.LiveTv.Schedule;
 
 namespace Snugshelf.IntegrationTests.LiveTv.Schedule;
@@ -164,19 +165,19 @@ internal sealed class ScheduleScene
 
     public Item Movie(Library library, string title, double minutes, int? rating = null, params double[] chapterMinutes)
     {
-        var item = Seed.Item(library, ItemKind.Movie, title, rating: rating, createdAt: Early);
+        var item = Seed.Item(library, VideoKinds.Movie, title, rating: rating, createdAt: Early);
         Seed.Version(item, Ms(minutes), chaptersMs: [.. chapterMinutes.Select(Ms)]);
         return item;
     }
 
-    public Item Show(Library library, string title) => Seed.Item(library, ItemKind.Show, title, createdAt: Early);
+    public Item Show(Library library, string title) => Seed.Item(library, VideoKinds.Show, title, createdAt: Early);
 
     public Item Season(Library library, Item show, int number) =>
-        Seed.Item(library, ItemKind.Season, $"Season {number}", show, number, createdAt: Early);
+        Seed.Item(library, VideoKinds.Season, $"Season {number}", show, number, createdAt: Early);
 
     public Item Episode(Library library, Item season, int number, double minutes, int? rating = null, params double[] chapterMinutes)
     {
-        var item = Seed.Item(library, ItemKind.Episode, $"Episode {number}", season, number, rating, createdAt: Early);
+        var item = Seed.Item(library, VideoKinds.Episode, $"Episode {number}", season, number, rating, createdAt: Early);
         Seed.Version(item, Ms(minutes), chaptersMs: [.. chapterMinutes.Select(Ms)]);
         return item;
     }
@@ -184,7 +185,7 @@ internal sealed class ScheduleScene
     /// <summary>A clip of exactly <paramref name="milliseconds"/> with its tags.</summary>
     public Item Clip(Library library, string title, long milliseconds, int? rating, params string[] tags)
     {
-        var clip = Seed.Item(library, ItemKind.Clip, title, rating: rating, createdAt: Early);
+        var clip = Seed.Item(library, VideoKinds.Clip, title, rating: rating, createdAt: Early);
         Seed.Version(clip, milliseconds);
         foreach (var tag in tags)
             _rows.Add(new ClipTag { ItemId = clip.Id, Tag = tag, Source = ClipTagSource.Manual });

@@ -7,6 +7,7 @@ using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Social;
 
@@ -133,8 +134,8 @@ public sealed class ReviewTests(PostgresFixture postgres)
         var outsider = await host.AddUserAsync();
         await host.ReadAsync<ItemReviewView>(await SaveAsync(host, movie.Id, reader, "Seen it."));
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
-        var show = await host.AddItemAsync(shows.Id, ItemKind.Show, "Dark");
-        var season = await host.AddItemAsync(shows.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
+        var show = await host.AddItemAsync(shows.Id, VideoKinds.Show, "Dark");
+        var season = await host.AddItemAsync(shows.Id, VideoKinds.Season, "Season 1", show.Id, index: 1);
 
         foreach (var response in new[]
                  {

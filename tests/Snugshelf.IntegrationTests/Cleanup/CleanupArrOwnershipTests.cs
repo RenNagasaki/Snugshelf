@@ -12,6 +12,7 @@ using Snugshelf.Data.Cleanup;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using static Snugshelf.IntegrationTests.Cleanup.Rules.RuleHostExtensions;
 
 namespace Snugshelf.IntegrationTests.Cleanup;
@@ -159,7 +160,7 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
         {
             var item = new Item
             {
-                LibraryId = rig.MovieLibrary, Kind = ItemKind.Movie, Title = "Dune", SortTitle = "Dune", AddedAt = T0, AddedAtSource = AddedAtSource.Scan,
+                LibraryId = rig.MovieLibrary, Kind = VideoKinds.Movie, Title = "Dune", SortTitle = "Dune", AddedAt = T0, AddedAtSource = AddedAtSource.Scan,
                 CreatedAt = T0, UpdatedAt = T0,
             };
             var candidate = new CleanupCandidate
@@ -227,7 +228,7 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
         {
             var item = new Item
             {
-                LibraryId = rig.MovieLibrary, Kind = ItemKind.Movie, Title = "Dune", SortTitle = "Dune", AddedAt = T0, AddedAtSource = AddedAtSource.Scan,
+                LibraryId = rig.MovieLibrary, Kind = VideoKinds.Movie, Title = "Dune", SortTitle = "Dune", AddedAt = T0, AddedAtSource = AddedAtSource.Scan,
                 CreatedAt = T0, UpdatedAt = T0,
             };
             var version = new MediaVersion { ItemId = item.Id };

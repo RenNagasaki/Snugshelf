@@ -9,6 +9,7 @@ using Snugshelf.Data.Lifecycle;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Cleanup;
 
@@ -28,8 +29,8 @@ public sealed class CleanupLifecycleTests(PostgresFixture postgres)
     private static async Task<Seed> SeedAsync(ItemHost host)
     {
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var pending = await host.AddItemAsync(library.Id, ItemKind.Movie, "A");
-        var executing = await host.AddItemAsync(library.Id, ItemKind.Movie, "B");
+        var pending = await host.AddItemAsync(library.Id, VideoKinds.Movie, "A");
+        var executing = await host.AddItemAsync(library.Id, VideoKinds.Movie, "B");
         var armed = new CleanupRule { Name = "Scharf", NameKey = "scharf", DryRun = false, Action = CleanupAction.DeleteFiles, CreatedAt = T0, ChangedAt = T0 };
         var dry = new CleanupRule { Name = "Probe", NameKey = "probe", Action = CleanupAction.DeleteFiles, CreatedAt = T0, ChangedAt = T0 };
         await using var db = await host.ContextAsync();

@@ -11,6 +11,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Import.Plex;
 
@@ -90,7 +91,7 @@ public sealed class PlexSelfImportTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres, s =>
             s.AddHttpClient(PlexSource.HttpClientName).ConfigurePrimaryHttpMessageHandler(scenario.Server.CreateHandler));
         var library = await host.CreateLibraryAsync("Filme", ItemHost.Movies, host.Folder("movies"));
-        var local = await host.AddItemAsync(library.Id, ItemKind.Movie, "Leuchtturm");
+        var local = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Leuchtturm");
         await using (var db = await host.ContextAsync())
         {
             db.ExternalIds.Add(new ExternalId { ItemId = local.Id, Provider = "tmdb", Value = "5501" });

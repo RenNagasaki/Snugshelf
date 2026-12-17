@@ -6,13 +6,15 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Net.Http.Headers;
 using Microsoft.OpenApi;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Themes;
-using Snugshelf.Streaming.Trickplay;
+using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
+using Snugshelf.Streaming.Trickplay;
 
 namespace Snugshelf.Server.Api;
 
@@ -187,7 +189,8 @@ public static class ItemEndpoints
     }
 
     private static async Task<Results<Ok<ItemCardPage>, StatusCodeHttpResult, ProblemHttpResult>> ListAsync(
-        HttpContext context, ClaimsPrincipal user, ItemService service, TimeProvider time, Guid? libraryId, string? kind, Guid? parentId, string? genre,
+        HttpContext context, ClaimsPrincipal user, ItemService service, IItemKinds kinds, TimeProvider time, Guid? libraryId, string? kind, Guid? parentId,
+        string? genre,
         DateTimeOffset? updatedSince, bool? includeRemoved, string? cursor, int? limit, int? yearFrom, int? yearTo, bool? watched,
         string? resolution, string? sort, bool? desc, string? startAt, bool? favorite, bool? watchlist, [FromQuery] Guid[]? personId, string? role,
         Guid? collectionId, [FromQuery] Guid[]? ids, CancellationToken cancellationToken)
@@ -196,7 +199,7 @@ public static class ItemEndpoints
         var wantedIds = ids is { Length: > 0 } ? ids.Distinct().ToList() : null;
         if (wantedIds is { Count: > ItemService.MaxLimit })
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"At most {ItemService.MaxLimit} ids.");
-        if (!TryParseEnum<ItemKind>(kind, out var parsedKind))
+        if (!TryParseKind(kind, kinds, out var parsedKind))
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown kind '{kind}'.");
         if (!TryParseEnum<ItemSort>(sort, out var parsedSort))
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown sort '{sort}'.");
@@ -210,9 +213,9 @@ public static class ItemEndpoints
     }
 
     private static async Task<Results<Ok<ItemIdList>, StatusCodeHttpResult, ProblemHttpResult>> IdsAsync(
-        HttpContext context, ClaimsPrincipal user, ItemService service, Guid? libraryId, string? kind, CancellationToken cancellationToken)
+        HttpContext context, ClaimsPrincipal user, ItemService service, IItemKinds kinds, Guid? libraryId, string? kind, CancellationToken cancellationToken)
     {
-        if (!TryParseEnum<ItemKind>(kind, out var parsedKind))
+        if (!TryParseKind(kind, kinds, out var parsedKind))
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown kind '{kind}'.");
         if (await ViewerAsync(user, service, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
@@ -220,11 +223,11 @@ public static class ItemEndpoints
     }
 
     private static async Task<Results<Ok<ItemFacets>, ProblemHttpResult>> FacetsAsync(
-        ClaimsPrincipal user, ItemService service, Guid? libraryId, string? kind, Guid? parentId, string? genre, bool? includeRemoved,
+        ClaimsPrincipal user, ItemService service, IItemKinds kinds, Guid? libraryId, string? kind, Guid? parentId, string? genre, bool? includeRemoved,
         int? yearFrom, int? yearTo, bool? watched, string? resolution, [FromQuery] Guid[]? personId, string? role, Guid? collectionId, string? scope,
         CancellationToken cancellationToken)
     {
-        if (!TryParseEnum<ItemKind>(kind, out var parsedKind))
+        if (!TryParseKind(kind, kinds, out var parsedKind))
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown kind '{kind}'.");
         if (!TryParseEnum<ItemFacetScope>(scope, out var parsedScope))
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown scope '{scope}' (grid, rules).");
@@ -328,6 +331,21 @@ public static class ItemEndpoints
                 optional.Required = false;
         }
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// A <c>kind</c> query value: empty = none, else a registered kind by its API name, case-insensitive (<c>Movie</c> as today);
+    /// anything else is refused (400 <c>item.field_invalid</c>).
+    /// </summary>
+    private static bool TryParseKind(string? value, IItemKinds kinds, out ItemKind? parsed)
+    {
+        parsed = null;
+        if (string.IsNullOrEmpty(value))
+            return true;
+        if (!ItemKind.TryParse(value.ToLowerInvariant(), out var kind) || kinds.Describe(kind) is null)
+            return false;
+        parsed = kind;
+        return true;
     }
 
     private static bool TryParseEnum<T>(string? value, out T? parsed)

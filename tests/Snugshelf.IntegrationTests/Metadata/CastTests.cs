@@ -8,6 +8,7 @@ using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.People;
 using Snugshelf.Server.Api;
@@ -98,7 +99,7 @@ public sealed class CastTests(PostgresFixture postgres)
         var seed = await SeedAsync(host);
 
         var result = await SearchAsync(host, "keanu", seed.User);
-        Assert.Equal([(ItemKind.Movie, "Keanu"), (ItemKind.Show, "Keanus World")], result.Items.Select(i => (i.Kind, i.Title)).Order());
+        Assert.Equal([(VideoKinds.Movie, "Keanu"), (VideoKinds.Show, "Keanus World")], result.Items.Select(i => (i.Kind, i.Title)).Order());
         Assert.Equal(["Keanu Returns"], result.Episodes.Select(i => i.Title));
         var person = Assert.Single(result.People);
         Assert.Equal((seed.Reeves, "Keanu Reeves", 2), (person.Id, person.Name, person.ItemCount));
@@ -178,9 +179,9 @@ public sealed class CastTests(PostgresFixture postgres)
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
         var hidden = await host.CreateLibraryAsync("Hidden", ItemHost.Movies, host.Folder("hidden"));
         var visibleMovies = await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Keanu", Year: 2000), new SeedItem("Speed", Year: 1994));
-        var show = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Keanus World", ItemKind.Show, Year: 2021)))[0];
-        var season = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Season 1", ItemKind.Season, ParentId: show.Id, Index: 1)))[0];
-        var episode = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Keanu Returns", ItemKind.Episode, ParentId: season.Id, Index: 1)))[0];
+        var show = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Keanus World", VideoKinds.Show, Year: 2021)))[0];
+        var season = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Season 1", VideoKinds.Season, ParentId: show.Id, Index: 1)))[0];
+        var episode = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Keanu Returns", VideoKinds.Episode, ParentId: season.Id, Index: 1)))[0];
         var wick = (await BrowseSeed.AddAsync(host, hidden.Id, new SeedItem("John Wick", Year: 2014)))[0];
         var user = await BrowseSeed.UserAsync(host, movies.Id, shows.Id);
 
@@ -216,11 +217,11 @@ public sealed class CastTests(PostgresFixture postgres)
         Directory.CreateDirectory(seasonFolder);
         await File.WriteAllTextAsync(Path.Combine(showFolder, "tvshow.nfo"),
             """<tvshow><title>Game of Thrones</title><uniqueid type="tmdb">1399</uniqueid></tvshow>""", Ct);
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Game of Thrones");
-        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Game of Thrones");
+        var season = await host.AddItemAsync(library.Id, VideoKinds.Season, "Season 1", show.Id, index: 1);
         var file = Path.Combine(seasonFolder, "Game of Thrones - S01E01.mkv");
         await File.WriteAllTextAsync(file, "", Ct);
-        var episode = await host.AddItemAsync(library.Id, ItemKind.Episode, "Episode 1", season.Id, file, 1, library.Folders[0].Id);
+        var episode = await host.AddItemAsync(library.Id, VideoKinds.Episode, "Episode 1", season.Id, file, 1, library.Folders[0].Id);
         return (library, show, episode);
     }
 }

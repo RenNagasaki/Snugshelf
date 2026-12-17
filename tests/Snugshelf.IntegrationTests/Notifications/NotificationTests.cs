@@ -11,6 +11,7 @@ using Snugshelf.Data.Notifications;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Tests;
 
 namespace Snugshelf.IntegrationTests.Notifications;
@@ -123,7 +124,7 @@ public sealed class NotificationTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Heat");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Heat");
         var user = await host.AddUserAsync();
         await Publisher(host).PublishAsync(Draft(user, "request:1:standard", item: movie.Id, library: library.Id, tmdbId: "949"), Ct);
         await Publisher(host).PublishAsync(Draft(user, "request:2:standard", library: library.Id), Ct);

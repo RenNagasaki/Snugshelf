@@ -3,6 +3,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Streaming.Progress;
 using static Snugshelf.IntegrationTests.Playback.Progress.ProgressKit;
 
@@ -153,8 +154,8 @@ public sealed class HubTests(PostgresFixture postgres)
             LibraryId = show.LibraryId, Kind = kind, Title = title, SortTitle = title, ParentId = parent, IndexNumber = index,
             AddedAt = now, CreatedAt = now, UpdatedAt = now,
         };
-        var season = New(ItemKind.Season, "Specials", show.ShowId, 0);
-        var episode = New(ItemKind.Episode, "Special 1", season.Id, 1);
+        var season = New(VideoKinds.Season, "Specials", show.ShowId, 0);
+        var episode = New(VideoKinds.Episode, "Special 1", season.Id, 1);
         var version = new MediaVersion { ItemId = episode.Id, Container = "mkv", Runtime = TimeSpan.FromMinutes(45) };
         db.AddRange(season, episode, version,
             new MediaFile { MediaVersionId = version.Id, Path = Path.Combine(folder, $"{show.ShowId:N}-s0e1.mkv"), MTime = now, Size = 1 });

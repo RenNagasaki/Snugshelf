@@ -5,6 +5,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Views.Catalogue;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Views.Catalogue;
 using Snugshelf.Server.Views.Engine;
 
@@ -119,7 +120,7 @@ public sealed class ViewEndpointTests(PostgresFixture postgres)
     public async Task The_old_id_of_a_merged_item_is_404(DatabaseKind kind)
     {
         await using var scene = await ViewScene.StartAsync(kind, postgres);
-        var duplicate = await scene.Host.AddItemAsync(scene.MoviesId, Snugshelf.Core.Entities.ItemKind.Movie, "Arrival");
+        var duplicate = await scene.Host.AddItemAsync(scene.MoviesId, VideoKinds.Movie, "Arrival");
         using (var before = await scene.Kit.SendAsync($"item/{duplicate.Id}", KitCatalogue.Full, scene.User.Auth))
             Assert.Equal(HttpStatusCode.OK, before.StatusCode);
 

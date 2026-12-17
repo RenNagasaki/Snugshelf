@@ -9,6 +9,7 @@ using Snugshelf.Data.Lifecycle;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Streaming.LiveTv.Schedule.Api;
 using Snugshelf.Streaming.LiveTv.Schedule.Maintenance;
 
@@ -55,7 +56,7 @@ public sealed class MaintenanceTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
         var movies = seed.Library(LibraryTypeNames.Movies);
-        var movie = seed.Playable(movies, ItemKind.Movie, "Movie");
+        var movie = seed.Playable(movies, VideoKinds.Movie, "Movie");
         var channel = seed.Channel(host.AdminId, 1);
         var entry = seed.Entry(channel, ScheduleSourceKind.Movie, movie.Id);
         var cutoff = Now - TimeSpan.FromDays(8);
@@ -94,7 +95,7 @@ public sealed class MaintenanceTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
         var movies = seed.Library(LibraryTypeNames.Movies);
-        var movie = seed.Playable(movies, ItemKind.Movie, "Movie");
+        var movie = seed.Playable(movies, VideoKinds.Movie, "Movie");
         var channel = seed.Channel(host.AdminId, 1);
         var onlyOld = seed.Entry(channel, ScheduleSourceKind.Movie, movie.Id);
         var mixed = seed.Entry(channel, ScheduleSourceKind.Movie, movie.Id);
@@ -151,7 +152,7 @@ public sealed class MaintenanceTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres, s => s.AddSingleton(new HousekeepingOptions { BatchSize = 3 }));
         var seed = new ScheduleSeed();
         var movies = seed.Library(LibraryTypeNames.Movies);
-        var movie = seed.Playable(movies, ItemKind.Movie, "Movie");
+        var movie = seed.Playable(movies, VideoKinds.Movie, "Movie");
         var channel = seed.Channel(host.AdminId, 1);
         var random = seed.Entry(channel, ScheduleSourceKind.Movie, movie.Id);
         random.Order = ScheduleOrder.Random;

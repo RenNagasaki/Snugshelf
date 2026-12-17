@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Snugshelf.Core.Items.Kinds;
+using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Localization;
 using static Snugshelf.Server.Views.Enrichment.JsonRead;
 
@@ -31,9 +33,22 @@ internal static class ItemValues
     public static string? Duration(JsonObject entry, ILabelFormatter labels, string language) =>
         RuntimeSeconds(entry) is { } seconds ? labels.Duration(TimeSpan.FromSeconds(seconds), language) : null;
 
-    /// <summary>"S2 E4" for an episode with both numbers.</summary>
-    public static string? EpisodeCode(JsonObject entry, ILabelFormatter labels, string language) =>
-        Is(entry, "kind", "episode") && Long(entry, "parentIndexNumber") is { } season && Long(entry, "indexNumber") is { } episode
+    /// <summary>The descriptor of the entry's <c>kind</c> (its API name), <c>null</c> for a kind no library type registers.</summary>
+    public static ItemKindDescriptor? Describe(JsonObject entry, IItemKinds kinds)
+    {
+        if (String(entry, "kind")?.ToLowerInvariant() is not { } name)
+            return null;
+        foreach (var kind in kinds.All)
+        {
+            if (AddonItemQuery.KindName(kind) == name)
+                return kinds.Describe(kind);
+        }
+        return null;
+    }
+
+    /// <summary>"S2 E4" for a series entry with both numbers.</summary>
+    public static string? EpisodeCode(ItemKindDescriptor? descriptor, JsonObject entry, ILabelFormatter labels, string language) =>
+        descriptor?.Role == ItemKindRole.SeriesEntry && Long(entry, "parentIndexNumber") is { } season && Long(entry, "indexNumber") is { } episode
             ? labels.EpisodeCode((int)season, (int)episode, language)
             : null;
 
@@ -44,10 +59,10 @@ internal static class ItemValues
 }
 
 /// <summary>
-/// <c>ItemCard</c>: subtitle by kind, runtime, remaining time, delete date; route, progress, poster; answered for a manual
-/// collection the caller may edit, <c>removeFromCollection</c> (body <c>{ "remove": [id] }</c>).
+/// <c>ItemCard</c>: subtitle by the role of the kind (D165), runtime, remaining time, delete date; route, progress, poster;
+/// answered for a manual collection the caller may edit, <c>removeFromCollection</c> (body <c>{ "remove": [id] }</c>).
 /// </summary>
-public sealed class ItemCardEnricher(ILabelFormatter labels) : IModelEnricher
+public sealed class ItemCardEnricher(ILabelFormatter labels, IItemKinds kinds) : IModelEnricher
 {
     public string Model => EnrichedModels.ItemCard;
 
@@ -60,12 +75,13 @@ public sealed class ItemCardEnricher(ILabelFormatter labels) : IModelEnricher
         var year = ItemValues.Year(entry);
         var id = String(entry, "id");
         var collection = scope.Request.EditableCollectionId;
-        var subtitle = String(entry, "kind")?.ToLowerInvariant() switch
+        var descriptor = ItemValues.Describe(entry, kinds);
+        var subtitle = descriptor switch
         {
-            "episode" => LabelSet.Join(ItemValues.EpisodeCode(entry, labels, lang), remaining),
-            "movie" => LabelSet.Join(year, remaining ?? runtime),
-            "show" => year,
-            "clip" => remaining ?? duration,
+            { Role: ItemKindRole.SeriesEntry } => LabelSet.Join(ItemValues.EpisodeCode(descriptor, entry, labels, lang), remaining),
+            { Role: ItemKindRole.Standalone, ContentKind: not null } => LabelSet.Join(year, remaining ?? runtime),
+            { Role: ItemKindRole.Series } => year,
+            { Role: ItemKindRole.Standalone } when descriptor.Flags.HasFlag(ItemKindFlags.FillerCapable) => remaining ?? duration,
             _ => null,
         };
         EnrichmentScope.Write(entry,
@@ -83,7 +99,7 @@ public sealed class ItemCardEnricher(ILabelFormatter labels) : IModelEnricher
 }
 
 /// <summary><c>ItemView</c>: meta line, runtime, age rating, release date, delete date; route, progress, poster, backdrop; credits.</summary>
-public sealed class ItemViewEnricher(ILabelFormatter labels) : IModelEnricher
+public sealed class ItemViewEnricher(ILabelFormatter labels, IItemKinds kinds) : IModelEnricher
 {
     public string Model => EnrichedModels.ItemView;
 
@@ -96,7 +112,7 @@ public sealed class ItemViewEnricher(ILabelFormatter labels) : IModelEnricher
         var deleteAt = Object(entry, "cleanup") is { } cleanup ? Time(cleanup, "deleteAt") : null;
         EnrichmentScope.Write(entry,
             new LabelSet()
-                .Add("subtitle", ItemValues.EpisodeCode(entry, labels, lang))
+                .Add("subtitle", ItemValues.EpisodeCode(ItemValues.Describe(entry, kinds), entry, labels, lang))
                 .Add("meta", LabelSet.Join(ItemValues.Year(entry), runtime, ageRating))
                 .Add("runtime", runtime)
                 .Add("remaining", ItemValues.Remaining(entry, labels, lang))

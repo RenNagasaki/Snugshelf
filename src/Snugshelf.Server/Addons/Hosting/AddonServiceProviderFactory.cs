@@ -13,6 +13,7 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Security;
@@ -61,7 +62,8 @@ public sealed class AddonServiceProviderFactory(IServiceProvider host, Snugshelf
         services.AddSingleton<IAddonSecrets>(new AddonSecrets(context, host.GetRequiredService<AddonSecretStore>(),
             host.GetRequiredService<IDataProtectionProvider>()));
         services.AddSingleton<IAddonHttpClients>(new AddonHttpClients(context, host.GetRequiredService<IHttpClientFactory>()));
-        var query = new AddonItemQuery(host.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>(), host.GetRequiredService<IItemVisibilityCache>());
+        var query = new AddonItemQuery(
+            host.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>(), host.GetRequiredService<IItemVisibilityCache>(), host.GetRequiredService<IItemKinds>());
         services.AddSingleton<IItemQuery>(query);
         services.AddSingleton<ILibraryQuery>(query);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });

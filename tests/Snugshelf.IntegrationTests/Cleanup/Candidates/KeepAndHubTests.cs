@@ -10,6 +10,7 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Data.Home;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Items;
 
 namespace Snugshelf.IntegrationTests.Cleanup.Candidates;
@@ -173,9 +174,9 @@ public sealed class KeepAndHubTests(PostgresFixture postgres)
     {
         await using var host = await CandidateHost.StartAsync(kind, postgres);
         var library = await host.AddLibraryAsync();
-        var show = await host.AddItemAsync(library.Id, "Serie", ItemKind.Show);
-        var season = await host.AddItemAsync(library.Id, "Staffel 1", ItemKind.Season, show.Id);
-        var episode = await host.AddItemAsync(library.Id, "Folge 1", ItemKind.Episode, season.Id);
+        var show = await host.AddItemAsync(library.Id, "Serie", VideoKinds.Show);
+        var season = await host.AddItemAsync(library.Id, "Staffel 1", VideoKinds.Season, show.Id);
+        var episode = await host.AddItemAsync(library.Id, "Folge 1", VideoKinds.Episode, season.Id);
         var rule = await host.AddRuleAsync(library.Id, "Serien", configure: r => r.Scope = CleanupScope.Show);
         host.Matcher.Hit(rule.Id, library.Id, show.Id);
         await host.RunRuleAsync(rule.Id);

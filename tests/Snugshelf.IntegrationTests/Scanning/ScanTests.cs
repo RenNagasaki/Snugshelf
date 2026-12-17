@@ -10,6 +10,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Scanning;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Tests;
@@ -43,7 +44,7 @@ public sealed class ScanTests(PostgresFixture postgres)
         await using var db = await h.ContextAsync();
         var movies = await db.Items.Where(i => i.LibraryId == library.Id).OrderBy(i => i.Title).ToListAsync(Ct);
         Assert.Equal([("Heat", 1995), ("Inception", 2010)], movies.Select(m => (m.Title, m.Year!.Value)));
-        Assert.All(movies, m => Assert.Equal((ItemKind.Movie, MTime2019, AddedAtSource.MTime), (m.Kind, m.AddedAt, m.AddedAtSource)));
+        Assert.All(movies, m => Assert.Equal((VideoKinds.Movie, MTime2019, AddedAtSource.MTime), (m.Kind, m.AddedAt, m.AddedAtSource)));
         // CreatedAt ist die Uhr des Scans, nie MTime oder *arr (D67).
         Assert.All(movies, m => Assert.Equal(h.Time.GetUtcNow(), m.CreatedAt));
         Assert.Equal(TimeSpan.FromMinutes(42), movies[1].Runtime);
@@ -78,7 +79,7 @@ public sealed class ScanTests(PostgresFixture postgres)
 
         await using (var db = await h.ContextAsync())
         {
-            var show = await db.Items.SingleAsync(i => i.LibraryId == library.Id && i.Kind == ItemKind.Show, Ct);
+            var show = await db.Items.SingleAsync(i => i.LibraryId == library.Id && i.Kind == VideoKinds.Show, Ct);
             Assert.Equal(("Dark", 2017), (show.Title, show.Year!.Value));
             var seasons = await db.Items.Where(i => i.ParentId == show.Id).OrderBy(i => i.IndexNumber).ToListAsync(Ct);
             Assert.Equal([1, 2], seasons.Select(s => s.IndexNumber!.Value));
@@ -112,7 +113,7 @@ public sealed class ScanTests(PostgresFixture postgres)
         await using (var db = await h.ContextAsync())
         {
             var removed = await db.Items.Where(i => i.LibraryId == library.Id && i.RemovedAt != null).ToListAsync(Ct);
-            Assert.Equal([(ItemKind.Season, removedAt), (ItemKind.Episode, removedAt)], removed.OrderBy(i => i.Kind).Select(i => (i.Kind, i.RemovedAt!.Value)));
+            Assert.Equal(new HashSet<(ItemKind, DateTimeOffset)> { (VideoKinds.Season, removedAt), (VideoKinds.Episode, removedAt) }, removed.Select(i => (i.Kind, i.RemovedAt!.Value)).ToHashSet());
             // Nach dem Commit gemeldet (Sichtbarkeits-Cache).
             Assert.Equal(removed.Select(i => i.Id).Order(), h.Removed.SelectMany(e => e.ItemIds).Order());
         }
@@ -128,7 +129,7 @@ public sealed class ScanTests(PostgresFixture postgres)
             var items = await db.Items.Where(i => i.LibraryId == library.Id).ToListAsync(Ct);
             Assert.All(items, i => Assert.Null(i.RemovedAt));
             var reactivated = items.Where(i => i.ReactivatedAt is not null).ToList();
-            Assert.Equal([ItemKind.Season, ItemKind.Episode], reactivated.Select(i => i.Kind).Order());
+            Assert.Equal(new HashSet<ItemKind> { VideoKinds.Season, VideoKinds.Episode }, reactivated.Select(i => i.Kind).ToHashSet());
             Assert.True(reactivated.All(i => h.Scanned.SelectMany(e => e.ItemIds).Contains(i.Id)));
             Assert.Null((await db.MediaFiles.SingleAsync(f => f.Path == e3, Ct)).MissingSince);
         }
@@ -185,7 +186,7 @@ public sealed class ScanTests(PostgresFixture postgres)
         await using (var db = await h.ContextAsync())
         {
             Assert.Null((await db.LibraryFolders.SingleAsync(f => f.LibraryId == library.Id, Ct)).InitialScanCompletedAt);
-            var episode = await db.Items.SingleAsync(i => i.LibraryId == library.Id && i.Kind == ItemKind.Episode, Ct);
+            var episode = await db.Items.SingleAsync(i => i.LibraryId == library.Id && i.Kind == VideoKinds.Episode, Ct);
             Assert.Equal((MTime2019, AddedAtSource.MTime), (episode.AddedAt, episode.AddedAtSource));
         }
 
@@ -201,9 +202,9 @@ public sealed class ScanTests(PostgresFixture postgres)
         await h.ScanAsync(library.Id, found);
         await using (var db = await h.ContextAsync())
         {
-            var episode = await db.Items.SingleAsync(i => i.LibraryId == library.Id && i.Kind == ItemKind.Episode && i.IndexNumber == 2, Ct);
+            var episode = await db.Items.SingleAsync(i => i.LibraryId == library.Id && i.Kind == VideoKinds.Episode && i.IndexNumber == 2, Ct);
             Assert.Equal((h.Time.GetUtcNow(), AddedAtSource.Scan), (episode.AddedAt, episode.AddedAtSource));
-            Assert.Equal(1, await db.Items.CountAsync(i => i.LibraryId == library.Id && i.Kind == ItemKind.Show && i.Title == "Dark", Ct));
+            Assert.Equal(1, await db.Items.CountAsync(i => i.LibraryId == library.Id && i.Kind == VideoKinds.Show && i.Title == "Dark", Ct));
         }
     }
 

@@ -48,7 +48,10 @@ language, `ResolveContext`, format, route values, query) -> `IViewRoute.BuildAsy
   `IItemViewBuilder`/`ILibraryViewBuilder`; the first `CanBuild` wins, else the core defaults
   (`DefaultItemViewBuilder`: header `detailHeader` over `getItem`, actions with Play `engine video-player` when the
   item has a version, children list over `getItemChildren`; `DefaultLibraryViewBuilder`: `posterGrid` over
-  `listItems`, no sub-routes). Defaults name no video terms.
+  `listItems`, no sub-routes). Defaults name no video terms and decide by role (D165): Play for a playable role with a
+  version, children for a container role. `LibraryPages.Has` and the shelf builder's `CanBuild` are capability checks
+  (a `listed` kind; the shelf grid kind = the type's first listed top-level kind); video item builders match
+  `VideoKinds` in `Kinds/Video/` only (`ArchitectureTests/ItemKindNames`). Test types: `IntegrationTests/Kinds/RoleBrowseTests`.
 - Video item builders (`Kinds/Video/`, Feedback J) read the play target only through `ItemService.PlayTargetAsync`
   (`resume`, `openSeasonId`, numbers, progress; no second rule in the views); `detailHeader` carries `progress` and
   `caption` as literal props from it. The YouTube library builder answers the sub-routes `videos`, `channel/{id}` and

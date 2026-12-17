@@ -19,6 +19,7 @@ using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Tests;
 
 namespace Snugshelf.IntegrationTests.Requests;
@@ -162,7 +163,7 @@ internal sealed class RequestRig : IAsyncDisposable
     public async Task<Guid> MovieItemAsync(Guid libraryId, string tmdbId, params (int? W, int? H)[] versions)
     {
         await using var db = await ContextAsync();
-        var movie = NewItem(libraryId, ItemKind.Movie, "Movie " + tmdbId);
+        var movie = NewItem(libraryId, VideoKinds.Movie, "Movie " + tmdbId);
         db.Items.Add(movie);
         db.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = "tmdb", Value = tmdbId });
         db.MediaVersions.AddRange(versions.Select(v => new MediaVersion { ItemId = movie.Id, Width = v.W, Height = v.H }));
@@ -174,16 +175,16 @@ internal sealed class RequestRig : IAsyncDisposable
     public async Task<Guid> ShowItemAsync(Guid libraryId, string tmdbId, params (int Season, int Episode, (int? W, int? H)[] Versions)[] episodes)
     {
         await using var db = await ContextAsync();
-        var show = NewItem(libraryId, ItemKind.Show, "Show " + tmdbId);
+        var show = NewItem(libraryId, VideoKinds.Show, "Show " + tmdbId);
         db.Items.Add(show);
         db.ExternalIds.Add(new ExternalId { ItemId = show.Id, Provider = "tmdb", Value = tmdbId });
         foreach (var group in episodes.GroupBy(e => e.Season))
         {
-            var season = NewItem(libraryId, ItemKind.Season, $"Season {group.Key}", show.Id, group.Key);
+            var season = NewItem(libraryId, VideoKinds.Season, $"Season {group.Key}", show.Id, group.Key);
             db.Items.Add(season);
             foreach (var (number, episode, versions) in group)
             {
-                var item = NewItem(libraryId, ItemKind.Episode, $"Episode {number}x{episode}", season.Id, episode, number);
+                var item = NewItem(libraryId, VideoKinds.Episode, $"Episode {number}x{episode}", season.Id, episode, number);
                 db.Items.Add(item);
                 db.MediaVersions.AddRange(versions.Select(v => new MediaVersion { ItemId = item.Id, Width = v.W, Height = v.H }));
             }
@@ -196,7 +197,7 @@ internal sealed class RequestRig : IAsyncDisposable
     public async Task AddEpisodeVersionAsync(Guid showId, int season, int episode, (int? W, int? H) size)
     {
         await using var db = await ContextAsync();
-        var seasonItem = await db.Items.SingleAsync(i => i.ParentId == showId && i.Kind == ItemKind.Season && i.IndexNumber == season, Ct);
+        var seasonItem = await db.Items.SingleAsync(i => i.ParentId == showId && i.Kind == VideoKinds.Season && i.IndexNumber == season, Ct);
         var item = await db.Items.SingleAsync(i => i.ParentId == seasonItem.Id && i.IndexNumber == episode, Ct);
         db.MediaVersions.Add(new MediaVersion { ItemId = item.Id, Width = size.W, Height = size.H });
         await db.SaveChangesAsync(Ct);

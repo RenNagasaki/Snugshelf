@@ -12,6 +12,7 @@ using Snugshelf.Data.Items;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Libraries;
 
@@ -54,9 +55,9 @@ public sealed class PurgeTests(PostgresFixture postgres)
     /// <summary>Serie → Staffel → Episode mit allem, was am Item hängt (Bestandteile laut DATA_MODEL „FKs auf Item“).</summary>
     private static async Task<(Item Show, Item Season, Item Episode, string ImagePath)> AddShowTreeAsync(ItemHost host, Guid libraryId, string folder, Guid? folderId, DateTimeOffset? removedAt)
     {
-        var show = await host.AddItemAsync(libraryId, ItemKind.Show, "Show", removedAt: removedAt);
-        var season = await host.AddItemAsync(libraryId, ItemKind.Season, "Season 1", show.Id, index: 1, removedAt: removedAt);
-        var episode = await host.AddItemAsync(libraryId, ItemKind.Episode, "Pilot", season.Id, Path.Combine(folder, Guid.NewGuid().ToString("N") + ".mkv"), 1, folderId, removedAt);
+        var show = await host.AddItemAsync(libraryId, VideoKinds.Show, "Show", removedAt: removedAt);
+        var season = await host.AddItemAsync(libraryId, VideoKinds.Season, "Season 1", show.Id, index: 1, removedAt: removedAt);
+        var episode = await host.AddItemAsync(libraryId, VideoKinds.Episode, "Pilot", season.Id, Path.Combine(folder, Guid.NewGuid().ToString("N") + ".mkv"), 1, folderId, removedAt);
         var relative = $"{show.Id:N}/poster-test";
         var full = Path.Combine(host.Db.Root, "cache", "images", relative);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
@@ -89,7 +90,7 @@ public sealed class PurgeTests(PostgresFixture postgres)
         var folder = host.Folder("shows");
         var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, folder);
         var (show, season, episode, image) = await AddShowTreeAsync(host, library.Id, folder, library.Folders[0].Id, DateTimeOffset.UtcNow);
-        var keep = await host.AddItemAsync(library.Id, ItemKind.Show, "Other");
+        var keep = await host.AddItemAsync(library.Id, VideoKinds.Show, "Other");
 
         var accepted = await host.ReadAsync<JobAccepted>(await host.SendAsync(HttpMethod.Delete, $"/items/{show.Id}?purge=true"), HttpStatusCode.Accepted);
         await host.WaitForJobAsync(accepted.JobId);
@@ -116,8 +117,8 @@ public sealed class PurgeTests(PostgresFixture postgres)
         var probe = new ProbeParticipant();
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres, s => s.AddSingleton<IItemPurgeParticipant>(probe));
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var present = await host.AddItemAsync(library.Id, ItemKind.Movie, "Present");
-        var removed = await host.AddItemAsync(library.Id, ItemKind.Movie, "Removed", removedAt: DateTimeOffset.UtcNow);
+        var present = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Present");
+        var removed = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Removed", removedAt: DateTimeOffset.UtcNow);
 
         Assert.Equal(ItemErrors.PurgeRequired, await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Delete, $"/items/{removed.Id}")));
         Assert.Equal(ItemErrors.NotRemoved, await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Delete, $"/items/{present.Id}?purge=true")));
@@ -148,17 +149,17 @@ public sealed class PurgeTests(PostgresFixture postgres)
         var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, folder);
         var other = await host.CreateLibraryAsync("Other", ItemHost.Movies, host.Folder("other"));
         var (_, _, _, image) = await AddShowTreeAsync(host, library.Id, folder, library.Folders[0].Id, removedAt: null);
-        var survivor = await host.AddItemAsync(other.Id, ItemKind.Movie, "Survivor");
+        var survivor = await host.AddItemAsync(other.Id, VideoKinds.Movie, "Survivor");
         await using (var context = await host.ContextAsync())
         {
             // Mehr Items als ein Batch: Kinder müssen über Batch-Grenzen hinweg vor ihren Eltern fallen.
             var now = DateTimeOffset.UtcNow;
-            var shows = Enumerable.Range(0, 3).Select(i => new Item { LibraryId = library.Id, Kind = ItemKind.Show, Title = $"S{i}", SortTitle = $"S{i}", AddedAt = now, UpdatedAt = now }).ToList();
+            var shows = Enumerable.Range(0, 3).Select(i => new Item { LibraryId = library.Id, Kind = VideoKinds.Show, Title = $"S{i}", SortTitle = $"S{i}", AddedAt = now, UpdatedAt = now }).ToList();
             context.Items.AddRange(shows);
             foreach (var s in shows)
             {
                 for (var e = 0; e < 200; e++)
-                    context.Items.Add(new Item { LibraryId = library.Id, ParentId = s.Id, Kind = ItemKind.Season, Title = $"E{e}", SortTitle = $"E{e}", AddedAt = now, UpdatedAt = now });
+                    context.Items.Add(new Item { LibraryId = library.Id, ParentId = s.Id, Kind = VideoKinds.Season, Title = $"E{e}", SortTitle = $"E{e}", AddedAt = now, UpdatedAt = now });
             }
             await context.SaveChangesAsync(Ct);
         }
@@ -222,7 +223,7 @@ public sealed class PurgeTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres, s => s.AddSingleton<IItemPurgeParticipant>(probe));
         var folder = host.Folder("movies");
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, folder);
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "M");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "M");
 
         var refused = await host.SendAsync(HttpMethod.Delete, $"/libraries/{library.Id}");
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
@@ -274,7 +275,7 @@ public sealed class PurgeTests(PostgresFixture postgres)
         var probe = new ProbeParticipant { ThrowOnLibraryBatch = true };
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres, s => s.AddSingleton<IItemPurgeParticipant>(probe));
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        await host.AddItemAsync(library.Id, ItemKind.Movie, "M");
+        await host.AddItemAsync(library.Id, VideoKinds.Movie, "M");
 
         var accepted = await host.ReadAsync<JobAccepted>(await host.SendAsync(HttpMethod.Delete, $"/libraries/{library.Id}"), HttpStatusCode.Accepted);
         var job = await host.WaitForJobAsync(accepted.JobId, JobState.Failed);

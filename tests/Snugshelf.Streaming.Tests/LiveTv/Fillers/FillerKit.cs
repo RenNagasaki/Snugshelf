@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Streaming.LiveTv.Schedule.Engine;
 using Snugshelf.Streaming.LiveTv.Schedule.Engine.Fillers;
 
@@ -26,12 +27,12 @@ public sealed class FillerKit
     public static DateTimeOffset At(int hour, int minute, int second = 0) =>
         new(2026, 6, 1, hour, minute, second, TimeSpan.Zero);
 
-    public SourceItem Clip(string name, long ms) => Item(name, ItemKind.Clip, ms);
+    public SourceItem Clip(string name, long ms) => Item(name, TestKinds.Clip, ItemKindRole.Standalone, ms);
 
-    public SourceItem Movie(string name, long ms, params long[] chapters) => Item(name, ItemKind.Movie, ms, chapters: chapters);
+    public SourceItem Movie(string name, long ms, params long[] chapters) => Item(name, TestKinds.Movie, ItemKindRole.Standalone, ms, chapters: chapters);
 
     public SourceItem Episode(string name, string show, int season, int episode, long ms, params long[] chapters) =>
-        Item(name, ItemKind.Episode, ms, show, season, episode, chapters);
+        Item(name, TestKinds.Episode, ItemKindRole.SeriesEntry, ms, show, season, episode, chapters);
 
     public static FillerRule Rule(
         FillerRole role,
@@ -75,12 +76,12 @@ public sealed class FillerKit
 
     public static Guid Id(string name) => new(MD5.HashData(Encoding.UTF8.GetBytes(name)));
 
-    private SourceItem Item(string name, ItemKind kind, long ms, string? show = null, int? season = null, int? episode = null,
+    private SourceItem Item(string name, ItemKind kind, ItemKindRole role, long ms, string? show = null, int? season = null, int? episode = null,
         IReadOnlyList<long>? chapters = null)
     {
         var id = Id(name);
         _names[id] = name;
-        return new SourceItem(id, Id($"version-{name}"), kind, show is null ? null : Id($"show-{show}"), season, episode, name,
+        return new SourceItem(id, Id($"version-{name}"), kind, role, show is null ? null : Id($"show-{show}"), season, episode, name,
             show, ms, Ten.AddDays(-30), chapters ?? []);
     }
 }

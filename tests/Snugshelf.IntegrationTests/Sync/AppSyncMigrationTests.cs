@@ -6,6 +6,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Libraries;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Sync;
 
@@ -33,7 +34,7 @@ public sealed class AppSyncMigrationTests(PostgresFixture postgres)
         var library = new Library { Name = "Movies", Type = LibraryTypeNames.Movies, CreatedAt = T0 };
         var items = Enumerable.Range(0, 4).Select(n => new Item
         {
-            LibraryId = library.Id, Kind = ItemKind.Movie, Title = $"M{n}", SortTitle = $"M{n}", AddedAt = T0, CreatedAt = T0,
+            LibraryId = library.Id, Kind = VideoKinds.Movie, Title = $"M{n}", SortTitle = $"M{n}", AddedAt = T0, CreatedAt = T0,
         }).ToList();
         await using (var db = contexts.CreateDbContext())
         {

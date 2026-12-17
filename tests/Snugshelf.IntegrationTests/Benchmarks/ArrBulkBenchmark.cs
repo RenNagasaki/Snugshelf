@@ -17,6 +17,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Scanning;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Scanning;
 using Snugshelf.Scanning.Probing;
 using Snugshelf.Server.Libraries;
@@ -200,7 +201,7 @@ public sealed class ArrBulkBenchmark(PostgresFixture postgres)
         await using (var context = await host.ContextAsync())
         {
             fromArr = await context.Items.CountAsync(i => i.LibraryId == library.Id && i.AddedAtSource == AddedAtSource.Arr
-                && (i.Kind == ItemKind.Episode || i.Kind == ItemKind.Movie), Ct);
+                && (i.Kind == VideoKinds.Episode || i.Kind == VideoKinds.Movie), Ct);
         }
         static string PathOf(string request) => request[request.IndexOf('/', StringComparison.Ordinal)..];
         var bulk = requests.Count(r => PathOf(r).StartsWith("/api/v3/movie", StringComparison.Ordinal) || PathOf(r).StartsWith("/api/v3/series", StringComparison.Ordinal));

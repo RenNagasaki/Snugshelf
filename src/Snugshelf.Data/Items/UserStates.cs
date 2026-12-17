@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 
 namespace Snugshelf.Data.Items;
 
@@ -53,9 +54,10 @@ public static class UserStates
     private sealed record Count(Guid Id, int Value);
 
     public static async Task<IReadOnlyDictionary<Guid, UserStateView>> LoadAsync(
-        SnugshelfDbContext db, ItemViewer viewer, IReadOnlyCollection<Item> items, CancellationToken cancellationToken)
+        SnugshelfDbContext db, IItemKinds kinds, ItemViewer viewer, IReadOnlyCollection<Item> items, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(kinds);
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(items);
         var result = new Dictionary<Guid, UserStateView>();
@@ -66,13 +68,14 @@ public static class UserStates
         var rows = await db.UserItemStates.AsNoTracking().Where(s => s.UserId == userId && ids.Contains(s.ItemId))
             .ToDictionaryAsync(s => s.ItemId, cancellationToken).ConfigureAwait(false);
 
-        var seasons = items.Where(i => i.Kind == ItemKind.Season).Select(i => i.Id).ToList();
-        var shows = items.Where(i => i.Kind == ItemKind.Show).Select(i => i.Id).ToList();
+        var seasons = items.Where(i => kinds.RoleOf(i.Kind) == ItemKindRole.SeriesGroup).Select(i => i.Id).ToList();
+        var shows = items.Where(i => kinds.RoleOf(i.Kind) == ItemKindRole.Series).Select(i => i.Id).ToList();
         var unwatched = new Dictionary<Guid, int>();
         if (seasons.Count > 0 || shows.Count > 0)
         {
             var visible = db.VisibleItemsFor(viewer);
-            var episodes = visible.Where(e => e.Kind == ItemKind.Episode
+            var entries = kinds.WithRole(ItemKindRole.SeriesEntry);
+            var episodes = visible.Where(e => entries.Contains(e.Kind)
                 && !db.UserItemStates.Any(s => s.UserId == userId && s.ItemId == e.Id && s.Watched));
             var bySeason = await episodes.Where(e => e.ParentId != null && seasons.Contains(e.ParentId.Value))
                 .GroupBy(e => e.ParentId!.Value).Select(g => new Count(g.Key, g.Count()))
@@ -89,7 +92,7 @@ public static class UserStates
 
         foreach (var item in items)
         {
-            int? count = item.Kind is ItemKind.Show or ItemKind.Season ? unwatched.GetValueOrDefault(item.Id) : null;
+            int? count = kinds.RoleOf(item.Kind)?.IsContainer() == true ? unwatched.GetValueOrDefault(item.Id) : null;
             result[item.Id] = rows.TryGetValue(item.Id, out var s)
                 ? new UserStateView(s.Watched, s.PlayCount, s.Favorite, s.Rating, s.LastPlayedAt, s.PositionTicks, count, s.WatchlistAddedAt != null)
                 : UserStateView.Empty with { UnwatchedCount = count };

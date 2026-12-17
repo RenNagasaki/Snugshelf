@@ -1,3 +1,5 @@
+using Snugshelf.Core.Import;
+
 namespace Snugshelf.Core.Entities;
 
 // Import der Wiedergabe-Historie (M3.5 Welle 0, DATA_MODEL „Import und Integrationen“, IMPORT.md). Der Kern kennt keine
@@ -83,7 +85,7 @@ public sealed class ImportSourceItem : Entity
 
     public required string SourceLibraryKey { get; set; }
 
-    public ItemKind Kind { get; set; }
+    public ImportItemKind Kind { get; set; }
 
     /// <summary>FK <c>RESTRICT</c>, nur der Purger und seine Teilnehmer räumen ab (D53).</summary>
     public Guid? ItemId { get; set; }

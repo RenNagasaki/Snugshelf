@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Scheduling;
 using Snugshelf.Data;
@@ -98,6 +99,7 @@ public sealed partial class ChannelScheduleBuilder(
     ChannelAudienceLoader audiences,
     ChannelEvents events,
     SnugshelfSettings settings,
+    IItemKinds kinds,
     TimeProvider time,
     ILogger<ChannelScheduleBuilder> logger) : IChannelSchedule
 {
@@ -161,8 +163,8 @@ public sealed partial class ChannelScheduleBuilder(
             .Select(l => new ChannelLibraryRef(l.LibraryId, l.IsClipLibrary))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        var sources = await ChannelRatingCalculator.SourceItemsAsync(db, owner, entries, cancellationToken).ConfigureAwait(false);
-        var clips = await ChannelRatingCalculator.ClipsAsync(db, owner, presets, cancellationToken).ConfigureAwait(false);
+        var sources = await ChannelRatingCalculator.SourceItemsAsync(db, kinds, owner, entries, cancellationToken).ConfigureAwait(false);
+        var clips = await ChannelRatingCalculator.ClipsAsync(db, kinds, owner, presets, cancellationToken).ConfigureAwait(false);
         var rating = ChannelRatingCalculator.Rate(sources, clips);
         var entryIds = entries.Select(e => e.Id).Order().ToList();
         var skipped = sources.Skipped + clips.Skipped;
@@ -367,7 +369,7 @@ public sealed partial class ChannelScheduleBuilder(
         if (lastContentProgram is { ItemId: { } itemId, MediaVersionId: { } versionId })
         {
             lastContent = sources.ByEntry.Values.SelectMany(s => s).FirstOrDefault(s => s.ItemId == itemId && s.VersionId == versionId)
-                ?? await ChannelRatingCalculator.ProgramItemAsync(db, itemId, versionId, cancellationToken).ConfigureAwait(false);
+                ?? await ChannelRatingCalculator.ProgramItemAsync(db, kinds, itemId, versionId, cancellationToken).ConfigureAwait(false);
         }
         return new ResumeState(now, groupId + 1, kept, occurrence, recent, lastContent);
     }

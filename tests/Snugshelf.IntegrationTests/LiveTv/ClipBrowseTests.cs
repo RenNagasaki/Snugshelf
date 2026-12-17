@@ -5,6 +5,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Home;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Api;
@@ -30,8 +31,8 @@ public sealed class ClipBrowseTests(PostgresFixture postgres)
         var movieFile = Path.Combine(movies.Folders[0].Path, "Shared Title.mkv");
         await File.WriteAllTextAsync(clipFile, "", Ct);
         await File.WriteAllTextAsync(movieFile, "", Ct);
-        var clip = await host.AddItemAsync(clips.Id, ItemKind.Clip, "Shared Title", file: clipFile, folderId: clips.Folders[0].Id);
-        var movie = await host.AddItemAsync(movies.Id, ItemKind.Movie, "Shared Title", file: movieFile, folderId: movies.Folders[0].Id);
+        var clip = await host.AddItemAsync(clips.Id, VideoKinds.Clip, "Shared Title", file: clipFile, folderId: clips.Folders[0].Id);
+        var movie = await host.AddItemAsync(movies.Id, VideoKinds.Movie, "Shared Title", file: movieFile, folderId: movies.Folders[0].Id);
         return new Setup(clips, movies, clip, movie);
     }
 
@@ -66,7 +67,7 @@ public sealed class ClipBrowseTests(PostgresFixture postgres)
 
         // The clip itself stays readable and plays as itself.
         var view = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{clip.Id}"));
-        Assert.Equal((clip.Id, ItemKind.Clip, clips.Id), (view.Id, view.Kind, view.LibraryId));
+        Assert.Equal((clip.Id, VideoKinds.Clip, clips.Id), (view.Id, view.Kind, view.LibraryId));
         var target = await host.ReadAsync<PlayTargetView>(await host.SendAsync(HttpMethod.Get, $"/items/{clip.Id}/play-target"));
         Assert.Equal(clip.Id, target.ItemId);
     }

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Metadata.Home;
@@ -14,7 +15,7 @@ namespace Snugshelf.Metadata.Surprise;
 /// no clips or YouTube libraries); genre and unwatched use the grid filter (<see cref="ItemQueries.Filter"/>), so a show
 /// counts as unwatched while one visible episode is. The pick is <see cref="RandomPick"/> with the seed, never SQL random.
 /// </summary>
-public sealed class SurpriseService(IDbContextFactory<SnugshelfDbContext> contexts, ItemService items)
+public sealed class SurpriseService(IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, IItemKinds kinds)
 {
     public async Task<ItemCard?> PickAsync(ItemViewer viewer, SurpriseFilter filter, int seed, CancellationToken cancellationToken)
     {
@@ -34,24 +35,28 @@ public sealed class SurpriseService(IDbContextFactory<SnugshelfDbContext> contex
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(filter);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var libraries = await RecentlyAddedHub.VisibleLibrariesAsync(db, viewer, cancellationToken).ConfigureAwait(false);
+        var libraries = await RecentlyAddedHub.VisibleLibrariesAsync(db, kinds, viewer, cancellationToken).ConfigureAwait(false);
         if (filter.LibraryId is { } only)
             libraries = [.. libraries.Where(id => id == only)];
         if (libraries.Count == 0)
             return [];
 
         var visible = db.VisibleItemsFor(viewer);
-        var titles = ItemQueries.Filter(db, viewer, visible.Where(i => libraries.Contains(i.LibraryId)),
+        var titles = ItemQueries.Filter(db, kinds, viewer, visible.Where(i => libraries.Contains(i.LibraryId)),
             new ItemQuery(null, null, null, filter.Genre, null, false, null, null, Watched: filter.Unwatched ? false : null));
         if (filter.MaxAgeRating is { } maxAge)
             titles = titles.Where(i => i.EffectiveAgeRating != null && i.EffectiveAgeRating <= maxAge);
         if (filter.MinItemRating is { } minRating)
             titles = titles.Where(i => i.Rating != null && i.Rating >= minRating);
 
-        var movies = titles.Where(i => i.Kind == ItemKind.Movie);
-        var shows = titles.Where(show => show.Kind == ItemKind.Show
-            && visible.Any(s => s.ParentId == show.Id && s.Kind == ItemKind.Season
-                && visible.Any(e => e.ParentId == s.Id && e.Kind == ItemKind.Episode)));
+        var standalone = kinds.ListedWithRole(ItemKindRole.Standalone);
+        var series = kinds.WithRole(ItemKindRole.Series);
+        var groups = kinds.WithRole(ItemKindRole.SeriesGroup);
+        var entries = kinds.WithRole(ItemKindRole.SeriesEntry);
+        var movies = titles.Where(i => standalone.Contains(i.Kind));
+        var shows = titles.Where(show => series.Contains(show.Kind)
+            && visible.Any(s => s.ParentId == show.Id && groups.Contains(s.Kind)
+                && visible.Any(e => e.ParentId == s.Id && entries.Contains(e.Kind))));
 
         if (filter.MaxRuntimeMinutes is not { } minutes)
         {
@@ -61,7 +66,7 @@ public sealed class SurpriseService(IDbContextFactory<SnugshelfDbContext> contex
         }
         var max = TimeSpan.FromMinutes(minutes);
         return [.. await FittingMoviesAsync(db, movies, max, cancellationToken).ConfigureAwait(false),
-            .. await FittingShowsAsync(db, visible, shows, max, cancellationToken).ConfigureAwait(false)];
+            .. await FittingShowsAsync(db, visible, shows, groups, entries, max, cancellationToken).ConfigureAwait(false)];
     }
 
     private static async Task<List<Guid>> FittingMoviesAsync(SnugshelfDbContext db, IQueryable<Item> movies, TimeSpan max, CancellationToken cancellationToken)
@@ -72,10 +77,11 @@ public sealed class SurpriseService(IDbContextFactory<SnugshelfDbContext> contex
     }
 
     private static async Task<List<Guid>> FittingShowsAsync(
-        SnugshelfDbContext db, IQueryable<Item> visible, IQueryable<Item> shows, TimeSpan max, CancellationToken cancellationToken)
+        SnugshelfDbContext db, IQueryable<Item> visible, IQueryable<Item> shows, IReadOnlyList<ItemKind> groups, IReadOnlyList<ItemKind> entries, TimeSpan max,
+        CancellationToken cancellationToken)
     {
-        var seasons = visible.Where(s => s.Kind == ItemKind.Season && shows.Any(show => show.Id == s.ParentId));
-        var episodes = visible.Where(e => e.Kind == ItemKind.Episode && seasons.Any(s => s.Id == e.ParentId));
+        var seasons = visible.Where(s => groups.Contains(s.Kind) && shows.Any(show => show.Id == s.ParentId));
+        var episodes = visible.Where(e => entries.Contains(e.Kind) && seasons.Any(s => s.Id == e.ParentId));
         var rows = await (from e in episodes
                           join s in seasons on e.ParentId equals s.Id
                           select new { ShowId = s.ParentId!.Value, e.Id, e.Runtime })

@@ -12,6 +12,7 @@ using Snugshelf.IntegrationTests.LiveTv.Play;
 using Snugshelf.IntegrationTests.Playback;
 using Snugshelf.IntegrationTests.Playback.Transcode;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Auth;
 using Snugshelf.Streaming.LiveTv.Runs;
 using Snugshelf.Streaming.Transcoding;
@@ -197,7 +198,7 @@ public sealed class LiveRunRig : IAsyncDisposable
         var created = Epoch.AddDays(-1);
         var item = new Item
         {
-            LibraryId = Play.MovieLibraryId, Kind = ItemKind.Movie, Title = title, SortTitle = title, AddedAt = created, CreatedAt = created, UpdatedAt = created,
+            LibraryId = Play.MovieLibraryId, Kind = VideoKinds.Movie, Title = title, SortTitle = title, AddedAt = created, CreatedAt = created, UpdatedAt = created,
         };
         var version = new MediaVersion
         {

@@ -7,6 +7,7 @@ using Snugshelf.Data.Items;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Purge;
 
@@ -29,8 +30,8 @@ public sealed class ItemThemeParticipantTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var removed = await host.AddItemAsync(library.Id, ItemKind.Movie, "Removed", removedAt: DateTimeOffset.UtcNow);
-        var kept = await host.AddItemAsync(library.Id, ItemKind.Movie, "Kept");
+        var removed = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Removed", removedAt: DateTimeOffset.UtcNow);
+        var kept = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Kept");
         var actor = await host.AddUserAsync();
         await using (var db = await host.ContextAsync())
         {
@@ -55,8 +56,8 @@ public sealed class ItemThemeParticipantTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var from = await host.AddItemAsync(library.Id, ItemKind.Movie, "From");
-        var into = await host.AddItemAsync(library.Id, ItemKind.Movie, "Into");
+        var from = await host.AddItemAsync(library.Id, VideoKinds.Movie, "From");
+        var into = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Into");
         await using (var db = await host.ContextAsync())
         {
             db.ItemThemes.AddRange(

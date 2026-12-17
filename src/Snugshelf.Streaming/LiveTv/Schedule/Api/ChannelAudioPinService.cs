@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
@@ -25,6 +26,7 @@ public sealed class ChannelAudioPinService(
     IJobLock locks,
     ChannelAudienceLoader audiences,
     ChannelEvents events,
+    IItemKinds kinds,
     TimeProvider time) : IChannelAudioPins
 {
     private const int ChunkSize = 500;
@@ -173,11 +175,11 @@ public sealed class ChannelAudioPinService(
             ChannelAudioRule.Choose(candidates, null, channelLanguage)?.Index);
     }
 
-    /// <summary>A visible, playable movie, episode or clip with its playable versions; <c>null</c> otherwise.</summary>
-    private static async Task<ItemMedia?> MediaAsync(SnugshelfDbContext db, ItemViewer viewer, Guid itemId, CancellationToken cancellationToken)
+    /// <summary>A visible item of a playable role (D165) with its playable versions; <c>null</c> otherwise.</summary>
+    private async Task<ItemMedia?> MediaAsync(SnugshelfDbContext db, ItemViewer viewer, Guid itemId, CancellationToken cancellationToken)
     {
         var items = await ItemsAsync(db, viewer, [itemId], cancellationToken).ConfigureAwait(false);
-        if (!items.TryGetValue(itemId, out var item) || item.Kind is not (ItemKind.Movie or ItemKind.Episode or ItemKind.Clip))
+        if (!items.TryGetValue(itemId, out var item) || item.Role?.IsPlayable() != true)
             return null;
         var versions = (await VersionsAsync(db, [itemId], cancellationToken).ConfigureAwait(false))[itemId].ToList();
         var playable = versions.Where(MediaParts.Playable).OrderByDescending(v => v.Height ?? 0).ThenBy(v => v.Id).ToList();
@@ -186,12 +188,13 @@ public sealed class ChannelAudioPinService(
         return new ItemMedia(itemId, item.GuideTitle, playable, defaultVersion);
     }
 
-    /// <summary>Visible items by id with kind and guide title (<see cref="FillerRules.DefaultTitle(ItemKind, string, string?, int?, int?)"/>).</summary>
-    private static async Task<Dictionary<Guid, ItemTitle>> ItemsAsync(SnugshelfDbContext db, ItemViewer viewer, IReadOnlyCollection<Guid> itemIds,
+    /// <summary>Visible items by id with role and guide title (<see cref="FillerRules.DefaultTitle(ItemKindRole?, string, string?, int?, int?)"/>).</summary>
+    private async Task<Dictionary<Guid, ItemTitle>> ItemsAsync(SnugshelfDbContext db, ItemViewer viewer, IReadOnlyCollection<Guid> itemIds,
         CancellationToken cancellationToken)
     {
         var result = new Dictionary<Guid, ItemTitle>();
         var visible = db.VisibleItemsFor(viewer);
+        var entries = kinds.WithRole(ItemKindRole.SeriesEntry);
         foreach (var chunk in itemIds.Distinct().Chunk(ChunkSize))
         {
             var rows = await (from i in visible
@@ -205,13 +208,16 @@ public sealed class ChannelAudioPinService(
                                   i.Id,
                                   i.Kind,
                                   i.Title,
-                                  ShowTitle = i.Kind == ItemKind.Episode ? sh.Title : null,
-                                  Season = i.Kind == ItemKind.Episode ? s.IndexNumber ?? i.ParentIndexNumber : null,
-                                  Episode = i.Kind == ItemKind.Episode ? i.IndexNumber : null,
+                                  ShowTitle = entries.Contains(i.Kind) ? sh.Title : null,
+                                  Season = entries.Contains(i.Kind) ? s.IndexNumber ?? i.ParentIndexNumber : null,
+                                  Episode = entries.Contains(i.Kind) ? i.IndexNumber : null,
                               })
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
             foreach (var row in rows)
-                result[row.Id] = new ItemTitle(row.Kind, FillerRules.DefaultTitle(row.Kind, row.Title, row.ShowTitle, row.Season, row.Episode));
+            {
+                var role = kinds.RoleOf(row.Kind);
+                result[row.Id] = new ItemTitle(role, FillerRules.DefaultTitle(role, row.Title, row.ShowTitle, row.Season, row.Episode));
+            }
         }
         return result;
     }
@@ -237,7 +243,7 @@ public sealed class ChannelAudioPinService(
         LiveTvResult<ChannelAudioTracks>.Fail(StatusCodes.Status400BadRequest, LiveTvFields.RequestInvalid,
             LiveTvFields.Message("mediaVersionId", "Not a playable version of the item."));
 
-    private sealed record ItemTitle(ItemKind Kind, string GuideTitle);
+    private sealed record ItemTitle(ItemKindRole? Role, string GuideTitle);
 
     private sealed record ItemMedia(Guid ItemId, string GuideTitle, IReadOnlyList<MediaVersion> Playable, MediaVersion Default)
     {

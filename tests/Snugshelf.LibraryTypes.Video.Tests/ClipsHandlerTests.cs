@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Libraries;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.LibraryTypes.Video.Tests;
 
@@ -15,7 +16,7 @@ public class ClipsHandlerTests
 
         Assert.NotNull(parsed);
         var item = Assert.Single(parsed.Hierarchy);
-        Assert.Equal(ItemKind.Clip, item.Kind);
+        Assert.Equal(VideoKinds.Clip, item.Kind);
         Assert.Equal("Spot One", item.Title);
         Assert.Null(item.Year);
         Assert.Null(item.ExternalIds);
@@ -37,7 +38,7 @@ public class ClipsHandlerTests
 
         Assert.NotNull(parsed);
         var item = Assert.Single(parsed.Hierarchy);
-        Assert.Equal(ItemKind.Clip, item.Kind);
+        Assert.Equal(VideoKinds.Clip, item.Kind);
         Assert.Equal(title, item.Title);
         Assert.Null(parsed.PartNumber);
         Assert.Null(parsed.StackKey);

@@ -4,6 +4,7 @@ using Snugshelf.Data;
 using Snugshelf.Data.Playback;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.LiveTv.Schedule;
 
@@ -61,7 +62,7 @@ public sealed class VersionChaptersDbTests(PostgresFixture postgres)
         var library = new Library { Name = "Movies", Type = "movies", CreatedAt = T0 };
         var item = new Item
         {
-            LibraryId = library.Id, Kind = ItemKind.Movie, Title = "Movie", SortTitle = "Movie", AddedAt = T0, CreatedAt = T0, UpdatedAt = T0,
+            LibraryId = library.Id, Kind = VideoKinds.Movie, Title = "Movie", SortTitle = "Movie", AddedAt = T0, CreatedAt = T0, UpdatedAt = T0,
         };
         await using var db = contexts.CreateDbContext();
         db.Libraries.Add(library);

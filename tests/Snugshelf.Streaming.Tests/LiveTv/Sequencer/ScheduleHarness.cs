@@ -1,5 +1,6 @@
 using System.Globalization;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Streaming.LiveTv.Schedule.Engine;
 
 namespace Snugshelf.Streaming.Tests.LiveTv.Sequencer;
@@ -99,11 +100,11 @@ internal sealed class ScheduleHarness
     }
 
     public static SourceItem Movie(string title, double minutes, DateTimeOffset? createdAt = null) =>
-        new(NewId(), NewId(), ItemKind.Movie, null, null, null, title, null, (long)(minutes * 60_000), createdAt ?? Monday.AddYears(-1), []);
+        new(NewId(), NewId(), TestKinds.Movie, ItemKindRole.Standalone, null, null, null, title, null, (long)(minutes * 60_000), createdAt ?? Monday.AddYears(-1), []);
 
     public static SourceItem Episode(Guid showId, int season, int episode, string title, double minutes, DateTimeOffset? createdAt = null,
         Guid? id = null) =>
-        new(id ?? NewId(), NewId(), ItemKind.Episode, showId, season, episode, title, "Show", (long)(minutes * 60_000),
+        new(id ?? NewId(), NewId(), TestKinds.Episode, ItemKindRole.SeriesEntry, showId, season, episode, title, "Show", (long)(minutes * 60_000),
             createdAt ?? Monday.AddYears(-1), []);
 
     /// <summary>The item leaves every source (owner limit, file missing) but still exists, so it can be <c>LastContent</c>.</summary>
@@ -114,7 +115,7 @@ internal sealed class ScheduleHarness
     }
 
     public static SourceItem Clip(string title, double seconds) =>
-        new(NewId(), NewId(), ItemKind.Clip, null, null, null, title, null, (long)(seconds * 1000), Monday.AddYears(-1), []);
+        new(NewId(), NewId(), TestKinds.Clip, ItemKindRole.Standalone, null, null, null, title, null, (long)(seconds * 1000), Monday.AddYears(-1), []);
 
     public static FillerRule Rule(FillerRole role, double clipSeconds, int clipCount = 1, FillerCondition condition = FillerCondition.Always,
         int? intervalMinutes = null, int minSpacingMinutes = 8, string? name = null) =>

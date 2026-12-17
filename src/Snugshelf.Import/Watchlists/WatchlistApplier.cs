@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 
@@ -40,7 +41,8 @@ public sealed class WatchlistOutcome
 /// any other title with a TMDB id becomes a <c>WatchlistWish</c> unless one exists; the rest is skipped. Idempotent, so a
 /// self-import needs no records. DryRun counts without writing. <c>item-state</c> after the commit.
 /// </summary>
-public sealed class WatchlistApplier(IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility, IEventBus bus, TimeProvider time)
+public sealed class WatchlistApplier(
+    IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility, IEventBus bus, TimeProvider time, IItemKinds kinds)
 {
     private const int Chunk = 500;
 
@@ -67,7 +69,7 @@ public sealed class WatchlistApplier(IDbContextFactory<SnugshelfDbContext> conte
             return outcome;
         var now = time.GetUtcNow();
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var local = await LocalItemsAsync(db, viewer, entries, cancellationToken).ConfigureAwait(false);
+        var local = await LocalItemsAsync(db, kinds, viewer, entries, cancellationToken).ConfigureAwait(false);
         var itemIds = local.Values.Distinct().ToList();
         var rows = new Dictionary<Guid, UserItemState>();
         foreach (var chunk in itemIds.Chunk(Chunk))
@@ -136,11 +138,15 @@ public sealed class WatchlistApplier(IDbContextFactory<SnugshelfDbContext> conte
         return outcome;
     }
 
-    /// <summary>Entry → visible item of its kind: TMDB first, then TVDB, then IMDb; per id the oldest item (like Discover).</summary>
+    /// <summary>
+/// Entry → visible item of its content kind (D165: show = <see cref="ContentKind.Series"/>, else <see cref="ContentKind.Movie"/>):
+/// TMDB first, then TVDB, then IMDb; per id the oldest item (like Discover).
+/// </summary>
     private static async Task<Dictionary<WatchlistEntry, Guid>> LocalItemsAsync(
-        SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<WatchlistEntry> entries, CancellationToken cancellationToken)
+        SnugshelfDbContext db, IItemKinds kinds, ItemViewer viewer, IReadOnlyList<WatchlistEntry> entries, CancellationToken cancellationToken)
     {
-        var byId = new Dictionary<(string Provider, string Value, ItemKind Kind), Guid>();
+        var titles = kinds.WithContent(ContentKind.Movie).Concat(kinds.WithContent(ContentKind.Series)).ToArray();
+        var byId = new Dictionary<(string Provider, string Value, ContentKind Content), Guid>();
         foreach (var provider in new[] { "tmdb", "tvdb", "imdb" })
         {
             var values = entries.SelectMany(e => e.ExternalIds).Where(i => i.Provider == provider).Select(i => i.Value).Distinct(StringComparer.Ordinal).ToList();
@@ -150,16 +156,16 @@ public sealed class WatchlistApplier(IDbContextFactory<SnugshelfDbContext> conte
                 var rows = await (from e in db.ExternalIds
                                   where e.Provider == provider && chunk.Contains(e.Value)
                                   join i in visible on e.ItemId equals i.Id
-                                  where i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show
+                                  where titles.Contains(i.Kind)
                                   select new { e.Value, i.Kind, i.Id, i.CreatedAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
                 foreach (var row in rows.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id))
-                    byId.TryAdd((provider, row.Value, row.Kind), row.Id);
+                    byId.TryAdd((provider, row.Value, kinds.Describe(row.Kind)!.ContentKind!.Value), row.Id);
             }
         }
         var result = new Dictionary<WatchlistEntry, Guid>(ReferenceEqualityComparer.Instance);
         foreach (var entry in entries)
         {
-            var kind = entry.Kind == DiscoverKind.Show ? ItemKind.Show : ItemKind.Movie;
+            var kind = entry.Kind == DiscoverKind.Show ? ContentKind.Series : ContentKind.Movie;
             foreach (var provider in new[] { "tmdb", "tvdb", "imdb" })
             {
                 var hit = entry.ExternalIds.Where(i => i.Provider == provider)

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Notifications;
@@ -35,7 +36,8 @@ public sealed partial class EpisodeAirCheckJob(
     INotificationPublisher publisher,
     SnugshelfSettings settings,
     TimeProvider time,
-    ILogger<EpisodeAirCheckJob> logger) : IJobHandler
+    ILogger<EpisodeAirCheckJob> logger,
+    IItemKinds kinds) : IJobHandler
 {
     public string Kind => JobKinds.EpisodeAirCheck;
 
@@ -134,10 +136,11 @@ public sealed partial class EpisodeAirCheckJob(
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         // System view: each watcher's own view is checked below.
         var items = db.VisibleItemsFor(ItemViewer.Admin(Guid.Empty));
+        var series = kinds.WithRole(ItemKindRole.Series);
         var local = await (from s in db.UserItemStates.AsNoTracking()
                            where s.WatchlistAddedAt != null
                            join i in items on s.ItemId equals i.Id
-                           where i.Kind == ItemKind.Show
+                           where series.Contains(i.Kind)
                            join e in db.ExternalIds.AsNoTracking() on i.Id equals e.ItemId
                            where e.Provider == "tmdb"
                            select new { s.UserId, Since = s.WatchlistAddedAt!.Value, ShowId = i.Id, i.LibraryId, i.EffectiveAgeRating, TmdbId = e.Value })

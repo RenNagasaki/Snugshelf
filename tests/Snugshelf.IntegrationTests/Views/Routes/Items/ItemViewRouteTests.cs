@@ -8,6 +8,7 @@ using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Social;
 using Snugshelf.IntegrationTests.Views.Engine;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Items;
 
 namespace Snugshelf.IntegrationTests.Views.Routes.Items;
@@ -214,17 +215,17 @@ public sealed class ItemViewRouteTests(PostgresFixture postgres)
         await using var scene = await ViewScene.StartAsync(kind, postgres);
         var shows = await scene.Host.CreateLibraryAsync("Serien", ItemHost.Shows, scene.Host.Folder("shows"));
         var user = new KitUser(await BrowseSeed.UserAsync(scene.Host, shows.Id), Admin: false);
-        var show = (await BrowseSeed.AddAsync(scene.Host, shows.Id, new SeedItem("Dark", ItemKind.Show)))[0];
+        var show = (await BrowseSeed.AddAsync(scene.Host, shows.Id, new SeedItem("Dark", VideoKinds.Show)))[0];
         var seasons = await BrowseSeed.AddAsync(scene.Host, shows.Id,
-            new SeedItem("Staffel 1", ItemKind.Season, ParentId: show.Id, Index: 1),
-            new SeedItem("Staffel 2", ItemKind.Season, ParentId: show.Id, Index: 2),
-            new SeedItem("Staffel 3", ItemKind.Season, ParentId: show.Id, Index: 3));
+            new SeedItem("Staffel 1", VideoKinds.Season, ParentId: show.Id, Index: 1),
+            new SeedItem("Staffel 2", VideoKinds.Season, ParentId: show.Id, Index: 2),
+            new SeedItem("Staffel 3", VideoKinds.Season, ParentId: show.Id, Index: 3));
         var episodes = new List<Item>();
         foreach (var season in seasons)
         {
             episodes.AddRange(await BrowseSeed.AddAsync(scene.Host, shows.Id,
-                new SeedItem($"{season.Title} A", ItemKind.Episode, ParentId: season.Id, Index: 1, Versions: [(1920, 1080)]),
-                new SeedItem($"{season.Title} B", ItemKind.Episode, ParentId: season.Id, Index: 2, Versions: [(1920, 1080)])));
+                new SeedItem($"{season.Title} A", VideoKinds.Episode, ParentId: season.Id, Index: 1, Versions: [(1920, 1080)]),
+                new SeedItem($"{season.Title} B", VideoKinds.Episode, ParentId: season.Id, Index: 2, Versions: [(1920, 1080)])));
         }
         var route = $"item/{show.Id}";
 
@@ -265,13 +266,13 @@ public sealed class ItemViewRouteTests(PostgresFixture postgres)
         var folder = scene.Host.Folder("shows");
         var shows = await scene.Host.CreateLibraryAsync("Serien", ItemHost.Shows, folder);
         var user = new KitUser(await BrowseSeed.UserAsync(scene.Host, shows.Id), Admin: false);
-        var show = await scene.Host.AddItemAsync(shows.Id, ItemKind.Show, "Dark");
-        var s1 = await scene.Host.AddItemAsync(shows.Id, ItemKind.Season, "Staffel 1", show.Id, index: 1);
-        var s2 = await scene.Host.AddItemAsync(shows.Id, ItemKind.Season, "Staffel 2", show.Id, index: 2);
-        var s1e1 = await scene.Host.AddItemAsync(shows.Id, ItemKind.Episode, "S1E1", s1.Id, Path.Combine(folder, "s1e1.mkv"), 1);
-        var s2e1 = await scene.Host.AddItemAsync(shows.Id, ItemKind.Episode, "S2E1", s2.Id, Path.Combine(folder, "s2e1.mkv"), 1);
-        var s2e2 = await scene.Host.AddItemAsync(shows.Id, ItemKind.Episode, "S2E2", s2.Id, Path.Combine(folder, "s2e2.mkv"), 2);
-        var s2e3 = await scene.Host.AddItemAsync(shows.Id, ItemKind.Episode, "S2E3", s2.Id, Path.Combine(folder, "s2e3.mkv"), 3);
+        var show = await scene.Host.AddItemAsync(shows.Id, VideoKinds.Show, "Dark");
+        var s1 = await scene.Host.AddItemAsync(shows.Id, VideoKinds.Season, "Staffel 1", show.Id, index: 1);
+        var s2 = await scene.Host.AddItemAsync(shows.Id, VideoKinds.Season, "Staffel 2", show.Id, index: 2);
+        var s1e1 = await scene.Host.AddItemAsync(shows.Id, VideoKinds.Episode, "S1E1", s1.Id, Path.Combine(folder, "s1e1.mkv"), 1);
+        var s2e1 = await scene.Host.AddItemAsync(shows.Id, VideoKinds.Episode, "S2E1", s2.Id, Path.Combine(folder, "s2e1.mkv"), 1);
+        var s2e2 = await scene.Host.AddItemAsync(shows.Id, VideoKinds.Episode, "S2E2", s2.Id, Path.Combine(folder, "s2e2.mkv"), 2);
+        var s2e3 = await scene.Host.AddItemAsync(shows.Id, VideoKinds.Episode, "S2E3", s2.Id, Path.Combine(folder, "s2e3.mkv"), 3);
 
         var fresh = Section((await scene.Kit.AssertRouteAsync($"item/{show.Id}", user))[KitCatalogue.Full], "header")["block"]!["props"]!.AsObject();
         Assert.Null(fresh["progress"]);
@@ -321,7 +322,7 @@ public sealed class ItemViewRouteTests(PostgresFixture postgres)
     {
         await using var scene = await ViewScene.StartAsync(kind, postgres);
         var movie = (await BrowseSeed.AddAsync(scene.Host, scene.MoviesId, new SeedItem("Dune", Versions: [(1920, 1080), (3840, 2160)])))[0];
-        var clip = (await BrowseSeed.AddAsync(scene.Host, scene.MoviesId, new SeedItem("Clip", ItemKind.Clip, Versions: [(1280, 720)])))[0];
+        var clip = (await BrowseSeed.AddAsync(scene.Host, scene.MoviesId, new SeedItem("Clip", VideoKinds.Clip, Versions: [(1280, 720)])))[0];
 
         var full = (await scene.Kit.AssertRouteAsync($"item/{movie.Id}", scene.User))[KitCatalogue.Full];
         var clipDocument = (await scene.Kit.AssertRouteAsync($"item/{clip.Id}", scene.User))[KitCatalogue.Full];

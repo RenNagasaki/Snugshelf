@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.Social;
 using Snugshelf.Integrations.Arr;
 
 namespace Snugshelf.Integrations.Requests;
@@ -18,6 +20,7 @@ public sealed class RequestViews(
     IRequestDownloads downloads,
     IDiscoverPosterUrls posters,
     ArrInstanceConnections connections,
+    IItemKinds kinds,
     ArrApi api)
 {
     public async Task<IReadOnlyList<RequestView>> BuildAsync(RequestActor actor, IReadOnlyList<MediaRequest> requests, CancellationToken cancellationToken)
@@ -96,13 +99,14 @@ public sealed class RequestViews(
             if (viewer is null)
                 continue;
             var ids = owner.Select(r => r.TmdbId).Distinct().ToList();
+            var titleKinds = kinds.Titles();
             var found = await (from e in db.ExternalIds
                                where e.Provider == "tmdb" && ids.Contains(e.Value)
                                join i in db.VisibleItemsFor(viewer) on e.ItemId equals i.Id
-                               where i.RemovedAt == null && (i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show)
+                               where i.RemovedAt == null && titleKinds.Contains(i.Kind)
                                select new { e.Value, i.Kind }).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false);
             foreach (var row in found)
-                result.Add((owner.Key, row.Kind == ItemKind.Show ? DiscoverKind.Show : DiscoverKind.Movie, row.Value));
+                result.Add((owner.Key, kinds.DiscoverKindOf(row.Kind)!.Value, row.Value));
         }
         return result;
     }

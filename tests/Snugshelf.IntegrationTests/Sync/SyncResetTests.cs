@@ -11,6 +11,7 @@ using Snugshelf.Core.Security;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Api;
 using static Snugshelf.IntegrationTests.Backup.BackupTestSupport;
@@ -33,7 +34,7 @@ public sealed class SyncResetTests(PostgresFixture postgres)
         var host = rig.Host;
         var movies = await host.CreateLibraryAsync("Movies", LibraryTypeNames.Movies, host.Folder("movies"));
         var shows = await host.CreateLibraryAsync("Shows", LibraryTypeNames.Shows, host.Folder("shows"));
-        var show = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Show", ItemKind.Show)))[0];
+        var show = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Show", VideoKinds.Show)))[0];
         await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Movie", AgeRating: 6));
         var anna = await BrowseSeed.UserAsync(host, movies.Id, shows.Id);
         rig.Time.Advance(TimeSpan.FromMinutes(2));

@@ -12,6 +12,7 @@ using Snugshelf.Data.Items;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Api;
 
 namespace Snugshelf.IntegrationTests.Addons;
@@ -53,7 +54,7 @@ public sealed class AddonSchemaTests(PostgresFixture postgres)
     {
         var item = new Item
         {
-            LibraryId = libraryId, Kind = ItemKind.Movie, Title = title, SortTitle = title, AddedAt = T0, AddedAtSource = AddedAtSource.Scan,
+            LibraryId = libraryId, Kind = VideoKinds.Movie, Title = title, SortTitle = title, AddedAt = T0, AddedAtSource = AddedAtSource.Scan,
             CreatedAt = T0, UpdatedAt = T0,
         };
         db.Items.Add(item);
@@ -167,10 +168,10 @@ public sealed class AddonSchemaTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Show", removedAt: DateTimeOffset.UtcNow);
-        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", parentId: show.Id, index: 1);
-        var episode = await host.AddItemAsync(library.Id, ItemKind.Episode, "Pilot", parentId: season.Id, index: 1);
-        var kept = await host.AddItemAsync(library.Id, ItemKind.Show, "Kept");
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Show", removedAt: DateTimeOffset.UtcNow);
+        var season = await host.AddItemAsync(library.Id, VideoKinds.Season, "Season 1", parentId: show.Id, index: 1);
+        var episode = await host.AddItemAsync(library.Id, VideoKinds.Episode, "Pilot", parentId: season.Id, index: 1);
+        var kept = await host.AddItemAsync(library.Id, VideoKinds.Show, "Kept");
         var user = await host.AddUserAsync();
         await using (var db = await host.ContextAsync())
         {
@@ -198,8 +199,8 @@ public sealed class AddonSchemaTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var other = await host.CreateLibraryAsync("Other", ItemHost.Movies, host.Folder("other"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie");
-        var elsewhere = await host.AddItemAsync(other.Id, ItemKind.Movie, "Elsewhere");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie");
+        var elsewhere = await host.AddItemAsync(other.Id, VideoKinds.Movie, "Elsewhere");
         var user = await host.AddUserAsync();
         await using (var db = await host.ContextAsync())
         {
@@ -227,8 +228,8 @@ public sealed class AddonSchemaTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var from = await host.AddItemAsync(library.Id, ItemKind.Movie, "From");
-        var into = await host.AddItemAsync(library.Id, ItemKind.Movie, "Into");
+        var from = await host.AddItemAsync(library.Id, VideoKinds.Movie, "From");
+        var into = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Into");
         var anna = await host.AddUserAsync();
         var bert = await host.AddUserAsync();
         var sourceClash = Row(AddonDataScope.Item, "rating", item: from.Id);
@@ -277,7 +278,7 @@ public sealed class AddonSchemaTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie");
         var gone = await host.AddUserAsync();
         var other = await host.AddUserAsync();
         var third = await host.AddUserAsync();

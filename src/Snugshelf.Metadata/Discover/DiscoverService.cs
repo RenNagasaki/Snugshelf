@@ -5,12 +5,14 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Requests;
 using Snugshelf.Core.Scheduling;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Requests;
+using Snugshelf.Data.Social;
 using Snugshelf.Metadata.AgeRatings;
 using Snugshelf.Metadata.Anime;
 using Snugshelf.Metadata.Images;
@@ -43,7 +45,7 @@ public sealed record WishRequest(DiscoverKind Kind, string TmdbId);
 public sealed partial class DiscoverService(
     IDbContextFactory<SnugshelfDbContext> contexts, ITmdbClientProvider tmdb, CandidatePosters posters, IUserItemStateService states,
     IItemVisibilityCache visibility, IEventBus bus, TimeProvider time, IDiscoverTitles titles, IRequestDownloads downloads, AgeRatingTables ages,
-    ITitleDetailsCache detailsCache, AnimeSeasonService animeSeason, SnugshelfSettings settings)
+    ITitleDetailsCache detailsCache, AnimeSeasonService animeSeason, IItemKinds kinds, SnugshelfSettings settings)
     : IWatchlistWriter
 {
     private const int IdChunk = 500;
@@ -354,7 +356,7 @@ public sealed partial class DiscoverService(
             return ItemResult<DiscoverTitleView>.Fail(found.Status, found.Code!, found.Message!);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var key = (title.Kind, title.TmdbId);
-        var local = (await LocalTitles.ReadAsync(db, viewer, [key], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(key, LocalTitle.None(kind));
+        var local = (await LocalTitles.ReadAsync(db, kinds, viewer, [key], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(key, LocalTitle.None(kind));
         var requests = (await LocalTitles.OpenRequestsAsync(db, [key], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(key) ?? [];
         var held = await ArrLibraryQueries.HeldForTitleAsync(db, title.Kind, title.TmdbId, title.TvdbId, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         var (availability, seasons) = DiscoverStates.Title(local, title.Seasons, requests, [.. downloads.Current], held);
@@ -394,7 +396,7 @@ public sealed partial class DiscoverService(
     private async Task<Dictionary<(DiscoverKind, string), Availability>> AvailabilityAsync(
         SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<(DiscoverKind Kind, string TmdbId)> keys, CancellationToken cancellationToken)
     {
-        var local = await LocalTitles.ReadAsync(db, viewer, keys, cancellationToken).ConfigureAwait(false);
+        var local = await LocalTitles.ReadAsync(db, kinds, viewer, keys, cancellationToken).ConfigureAwait(false);
         var requests = await LocalTitles.OpenRequestsAsync(db, keys, cancellationToken).ConfigureAwait(false);
         var held = await ArrLibraryQueries.HeldAsync(db, keys, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         var current = downloads.Current;
@@ -454,22 +456,23 @@ public sealed partial class DiscoverService(
     }
 
     /// <summary>Sichtbare Filme bzw. Serien (oberste Ebene, nicht entfernt) je (Art, TMDB-ID), bei Doppeln das älteste.</summary>
-    private static async Task<Dictionary<(DiscoverKind, string), Guid>> ItemsAsync(
+    private async Task<Dictionary<(DiscoverKind, string), Guid>> ItemsAsync(
         SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<(DiscoverKind Kind, string TmdbId)> keys, CancellationToken cancellationToken)
     {
         var result = new Dictionary<(DiscoverKind, string), Guid>();
         var rows = new List<(string Value, ItemKind Kind, Guid Id, DateTimeOffset CreatedAt)>();
+        var titleKinds = kinds.Titles();
         foreach (var ids in keys.Select(k => k.TmdbId).Distinct().Chunk(IdChunk))
         {
             rows.AddRange((await (from e in db.ExternalIds
                                   where e.Provider == "tmdb" && ids.Contains(e.Value)
                                   join i in db.VisibleItemsFor(viewer) on e.ItemId equals i.Id
-                                  where i.RemovedAt == null && (i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show)
+                                  where i.RemovedAt == null && titleKinds.Contains(i.Kind)
                                   select new { e.Value, i.Kind, i.Id, i.CreatedAt }).ToListAsync(cancellationToken).ConfigureAwait(false))
                 .Select(r => (r.Value, r.Kind, r.Id, r.CreatedAt)));
         }
         foreach (var row in rows.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id))
-            result.TryAdd((row.Kind == ItemKind.Show ? DiscoverKind.Show : DiscoverKind.Movie, row.Value), row.Id);
+            result.TryAdd((kinds.DiscoverKindOf(row.Kind)!.Value, row.Value), row.Id);
         return result;
     }
 

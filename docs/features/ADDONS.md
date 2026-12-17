@@ -109,8 +109,8 @@ The core names no type, provider or source. The current exceptions are replaced 
 
 | Today | Target |
 |---|---|
-| `ItemKind` enum (`Movie`, `Show`, `Season`, `Episode`, `Clip`) | item kinds as strings registered by library types (`movie`, `show`, `season`, `episode`, `clip` by the video addon); the core knows only the roles **container** and **playable** a library type assigns per kind |
-| `LibraryTypeNames` constants | names registered by library types |
+| `ItemKind` enum (`Movie`, `Show`, `Season`, `Episode`, `Clip`) | item kinds as strings registered by library types (`movie`, `show`, `season`, `episode`, `clip` by the video addon), each with a neutral **role** from the fixed core list `standalone`, `series`, `series-group`, `series-entry` (container = `series` and `series-group`, playable = `standalone` and `series-entry`, top level = `standalone` and `series`), the **flags** `progress`, `listed` and `filler-capable`, and a **content kind** (`movie`, `series` or none); core features decide by role, flag and content kind, never by kind name (D165) |
+| `LibraryTypeNames` constants | names registered by library types; gates are capability checks over the type's kinds (D165), for example "has a kind with role `series`" or "has a `filler-capable` kind" |
 | `ILibraryTypeHandler.ArrKind` and `arrKind` on library views | `ContentKind` (`movie`, `series`, or none) per library type; media managers declare which content kinds they serve |
 | `ArrKind` in core entities | the media manager's own kind string in its service row (section 6.3) |
 | `NotificationKinds.YouTubeVideo` | notification kinds registered by addons (`snugshelf.youtube:video`); core kinds stay (`recommendation`, `request-available`, `episode-on-shelf`, `episode-aired`) |
@@ -129,15 +129,17 @@ channels, follows or videos any more; the tables stay the target for feed source
 | `RequestBecameAvailable.TmdbId` | catalogue id |
 | `IArrClient`, `ArrOwnershipResolver`, `ArrPaths`, `ArrLibraryRules` in `Snugshelf.Core` | move into the *arr addon behind the media manager and request backend interfaces of the contract |
 
-`ItemKind` as strings is a model change of the `Items` table (both providers); the API keeps today's values, so
+`ItemKind` as strings is a data-only migration of `Item.Kind` (lowercased values, no schema change, both providers); the API keeps today's values, so
 `/api/v1` answers do not change.
 
 ## 3. Host registries
 
 An addon contributes to host registries only through the builder. Every contributed key is namespaced with the addon
-id (`snugshelf.youtube:...`), so two addons cannot collide; a library type name, item kind, route prefix or root
-navigation key that another enabled addon already registered refuses the later addon at load (first-party first, then
-by addon id).
+id (`snugshelf.youtube:...`), so two addons cannot collide; a library type name, route prefix or root navigation key
+that another enabled addon already registered refuses the later addon at load (first-party first, then by addon id).
+Item kinds are not namespaced (D165): the API values stay `movie` and so on. The same kind with the same descriptor
+from two library types is accepted; with different descriptors it is a start error while only built-in handlers
+exist, and refuses the later addon once addons register kinds.
 
 | Registry | Contribution | Rule and check |
 |---|---|---|
@@ -473,7 +475,7 @@ Core table `AddonData`: addon id, scope (`global`, `library`, `item`, `user`, `u
 | `Item` series status and match key from TMDB | neutral names (`SeriesStatus`, `MatchKey`) filled by the metadata provider | |
 | `Person.TmdbId`, `Person.DiscoverSeenAt` | `ProviderId`/`ProviderKey`, `CatalogueSeenAt` | |
 | `Collection.Kind = Tmdb`, `Collection.TmdbId` | `Provider` kind plus provider key | |
-| `ItemKind` | registered kind strings (section 2.2) | |
+| `ItemKind` | registered kind strings with role, flags and content kind (section 2.2, D165); `Item.Kind` stores the lowercase kind, an item of an unregistered kind is inert | `ImportSourceItem.Kind` keeps the import vocabulary `ImportItemKind` (D165) |
 | Library setting `Anime` | video addon library setting (already validated by it) | |
 
 Every neutral table names the addon id that owns a row where more than one addon can fill it; rows of a disabled or

@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Import;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Paths;
 using Snugshelf.Data;
@@ -12,9 +14,10 @@ namespace Snugshelf.Import.Matching;
 /// Matching-Kern (D93, Vertrag <see cref="IImportMatcher"/>). Liest je <see cref="MatchScope"/> einmal die aktiven Items der
 /// Bibliothek samt externen IDs, Nummern und rückwärts gemappten Pfaden (Review M-1) und hält sie im Speicher. Deshalb
 /// eine Instanz je Lauf (transient registriert, nie als Singleton halten): Ein späterer Lauf sähe sonst alte Items.
-/// Nicht threadsicher, ein Lauf matcht nacheinander.
+/// Nicht threadsicher, ein Lauf matcht nacheinander. Items count as the import kind of their role
+/// (<see cref="ImportItemKinds.ImportKindOf"/>, D165); items without one (clips, unregistered kinds) never match.
 /// </summary>
-public sealed class ImportMatcher(IPathMapper paths) : IImportMatcher
+public sealed class ImportMatcher(IPathMapper paths, IItemKinds kinds) : IImportMatcher
 {
     public const string ByExternalId = "externalId";
     public const string ByShowEpisode = "showEpisode";
@@ -55,7 +58,7 @@ public sealed class ImportMatcher(IPathMapper paths) : IImportMatcher
                 continue;
             foreach (var id in found)
             {
-                if (kind == ItemKind.Episode && !IdCounts(index, id, snapshot, provider))
+                if (kind == ImportItemKind.Episode && !IdCounts(index, id, snapshot, provider))
                 {
                     skipped = true;
                     continue;
@@ -67,13 +70,13 @@ public sealed class ImportMatcher(IPathMapper paths) : IImportMatcher
             return byId;
 
         // Stufe 2: Serien-ID + Staffel + Episode, nur mit vergleichbarer Nummerierung (R-N2: ohne Numbering übersprungen).
-        if (kind == ItemKind.Episode && snapshot.Episode is { Numbering: { Length: > 0 } numbering } episode
+        if (kind == ImportItemKind.Episode && snapshot.Episode is { Numbering: { Length: > 0 } numbering } episode
             && EpisodeOrderingRules.NumbersComparable(numbering, scope.FileNumbering))
         {
             hits.Clear();
             foreach (var (provider, value) in episode.ShowExternalIds)
             {
-                if (string.IsNullOrEmpty(value) || !index.External.TryGetValue((ItemKind.Show, provider.ToLowerInvariant(), value), out var shows))
+                if (string.IsNullOrEmpty(value) || !index.External.TryGetValue((ImportItemKind.Show, provider.ToLowerInvariant(), value), out var shows))
                     continue;
                 foreach (var show in shows)
                 {
@@ -119,9 +122,12 @@ public sealed class ImportMatcher(IPathMapper paths) : IImportMatcher
         if (library is null || library.DeletingAt is not null)
             return LibraryIndex.Missing;
 
-        var items = await db.Items.AsNoTracking().Where(i => i.LibraryId == libraryId && i.RemovedAt == null)
-            .Select(i => new ItemRow(i.Id, i.Kind, i.ParentId, i.IndexNumber, i.ParentIndexNumber, i.Kind == ItemKind.Show ? i.ExtraJson : null))
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var series = kinds.WithRole(ItemKindRole.Series);
+        var items = (await db.Items.AsNoTracking().Where(i => i.LibraryId == libraryId && i.RemovedAt == null)
+            .Select(i => new { i.Id, i.Kind, i.ParentId, i.IndexNumber, i.ParentIndexNumber, Extra = series.Contains(i.Kind) ? i.ExtraJson : null })
+            .ToListAsync(cancellationToken).ConfigureAwait(false))
+            .Select(i => kinds.ImportKindOf(i.Kind) is { } kind ? new ItemRow(i.Id, kind, i.ParentId, i.IndexNumber, i.ParentIndexNumber, i.Extra) : null)
+            .OfType<ItemRow>().ToList();
         var ids = await (from e in db.ExternalIds.AsNoTracking()
                          join i in db.Items.AsNoTracking() on e.ItemId equals i.Id
                          where i.LibraryId == libraryId && i.RemovedAt == null
@@ -137,14 +143,17 @@ public sealed class ImportMatcher(IPathMapper paths) : IImportMatcher
         var index = new LibraryIndex(true, ParseObject(library.Settings), scope.FileNumbering);
         var byId = items.ToDictionary(i => i.Id);
         foreach (var id in ids)
-            index.AddExternal(id.Kind, id.Provider.ToLowerInvariant(), id.Value, id.ItemId);
-        foreach (var item in items.Where(i => i.Kind == ItemKind.Episode))
+        {
+            if (kinds.ImportKindOf(id.Kind) is { } kind)
+                index.AddExternal(kind, id.Provider.ToLowerInvariant(), id.Value, id.ItemId);
+        }
+        foreach (var item in items.Where(i => i.Kind == ImportItemKind.Episode))
         {
             if (ShowOf(byId, item) is not { } show)
                 continue;
             index.ShowOfEpisode[item.Id] = show.Id;
             index.ShowExtra.TryAdd(show.Id, ParseObject(show.Extra));
-            var season = item.ParentIndexNumber ?? (item.ParentId is { } p && byId.TryGetValue(p, out var parent) && parent.Kind == ItemKind.Season ? parent.IndexNumber : null);
+            var season = item.ParentIndexNumber ?? (item.ParentId is { } p && byId.TryGetValue(p, out var parent) && parent.Kind == ImportItemKind.Season ? parent.IndexNumber : null);
             if (season is { } s && item.IndexNumber is { } e)
             {
                 index.Numbers[item.Id] = (s, e);
@@ -153,9 +162,9 @@ public sealed class ImportMatcher(IPathMapper paths) : IImportMatcher
         }
         foreach (var file in files)
         {
-            if (paths.ToForeign(file.Path, scope.PathMappings) is not { Length: > 0 } foreign)
+            if (kinds.ImportKindOf(file.Kind) is not { } kind || paths.ToForeign(file.Path, scope.PathMappings) is not { Length: > 0 } foreign)
                 continue;
-            index.AddPath(SourcePaths.Key(foreign, scope.Platform), file.Kind, file.Id);
+            index.AddPath(SourcePaths.Key(foreign, scope.Platform), kind, file.Id);
         }
         return index;
     }
@@ -165,7 +174,7 @@ public sealed class ImportMatcher(IPathMapper paths) : IImportMatcher
         var current = episode;
         for (var depth = 0; depth < 3 && current.ParentId is { } parentId && byId.TryGetValue(parentId, out var parent); depth++)
         {
-            if (parent.Kind == ItemKind.Show)
+            if (parent.Kind == ImportItemKind.Show)
                 return parent;
             current = parent;
         }
@@ -186,7 +195,7 @@ public sealed class ImportMatcher(IPathMapper paths) : IImportMatcher
         }
     }
 
-    private sealed record ItemRow(Guid Id, ItemKind Kind, Guid? ParentId, int? IndexNumber, int? ParentIndexNumber, string? Extra);
+    private sealed record ItemRow(Guid Id, ImportItemKind Kind, Guid? ParentId, int? IndexNumber, int? ParentIndexNumber, string? Extra);
 
     private sealed class LibraryIndex(bool exists, JsonObject? librarySettings, string fileNumbering)
     {
@@ -196,11 +205,11 @@ public sealed class ImportMatcher(IPathMapper paths) : IImportMatcher
 
         public bool Exists { get; } = exists;
 
-        public Dictionary<(ItemKind Kind, string Provider, string Value), List<Guid>> External { get; } = [];
+        public Dictionary<(ImportItemKind Kind, string Provider, string Value), List<Guid>> External { get; } = [];
 
         public Dictionary<(Guid Show, int Season, int Episode), List<Guid>> Episodes { get; } = [];
 
-        public Dictionary<string, List<(ItemKind Kind, Guid ItemId)>> Paths { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, List<(ImportItemKind Kind, Guid ItemId)>> Paths { get; } = new(StringComparer.Ordinal);
 
         public Dictionary<Guid, Guid> ShowOfEpisode { get; } = [];
 
@@ -208,11 +217,11 @@ public sealed class ImportMatcher(IPathMapper paths) : IImportMatcher
 
         public Dictionary<Guid, (int Season, int Episode)> Numbers { get; } = [];
 
-        public void AddExternal(ItemKind kind, string provider, string value, Guid itemId) => Add(External, (kind, provider, value), itemId);
+        public void AddExternal(ImportItemKind kind, string provider, string value, Guid itemId) => Add(External, (kind, provider, value), itemId);
 
         public void AddEpisode(Guid show, int season, int episode, Guid itemId) => Add(Episodes, (show, season, episode), itemId);
 
-        public void AddPath(string key, ItemKind kind, Guid itemId)
+        public void AddPath(string key, ImportItemKind kind, Guid itemId)
         {
             if (!Paths.TryGetValue(key, out var list))
                 Paths[key] = list = [];

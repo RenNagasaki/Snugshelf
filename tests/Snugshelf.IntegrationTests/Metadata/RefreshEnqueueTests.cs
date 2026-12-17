@@ -8,6 +8,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Metadata;
 
@@ -34,9 +35,9 @@ public sealed class RefreshEnqueueTests(PostgresFixture postgres)
         {
             foreach (var title in new[] { "Show A", "Show B" })
             {
-                var show = New(ItemKind.Show, title, null);
-                var season = New(ItemKind.Season, "Season 1", show.Id, 1);
-                var episodes = Enumerable.Range(1, JobParameterLimits.MaxIds / 2 + 50).Select(i => New(ItemKind.Episode, $"Episode {i}", season.Id, i)).ToList();
+                var show = New(VideoKinds.Show, title, null);
+                var season = New(VideoKinds.Season, "Season 1", show.Id, 1);
+                var episodes = Enumerable.Range(1, JobParameterLimits.MaxIds / 2 + 50).Select(i => New(VideoKinds.Episode, $"Episode {i}", season.Id, i)).ToList();
                 context.Items.AddRange([show, season, .. episodes]);
                 shows.Add(show.Id);
                 scanned.AddRange([show.Id, season.Id, .. episodes.Select(e => e.Id)]);

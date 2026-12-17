@@ -1,7 +1,8 @@
+using ItemViewer = Snugshelf.Core.Items.ItemViewer;
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
-using ItemViewer = Snugshelf.Core.Items.ItemViewer;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Providers;
 using Snugshelf.Server.Localization;
@@ -19,10 +20,15 @@ public sealed record DiscoverRow(DiscoverCategory Category, DiscoverList List, D
 /// </summary>
 public sealed class DiscoverRows(DiscoverService discover, ViewModels models, IServerTexts texts)
 {
-    /// <summary>The lists of the library Stoebern tab (D155): the library's kind, the anime category with the anime switch.</summary>
-    public static IReadOnlyList<DiscoverRow> ForLibrary(string libraryType, bool anime)
+    /// <summary>
+    /// The lists of the library Stoebern tab (D155): the content kind of the library's top-level kind, the anime category with
+    /// the anime switch; none without a content kind.
+    /// </summary>
+    public static IReadOnlyList<DiscoverRow> ForLibrary(ContentKind? content, bool anime)
     {
-        var shows = libraryType == Core.Libraries.LibraryTypeNames.Shows;
+        if (content is null)
+            return [];
+        var shows = content == ContentKind.Series;
         var kind = shows ? DiscoverKind.Show : DiscoverKind.Movie;
         var category = anime ? DiscoverCategory.Anime : shows ? DiscoverCategory.Shows : DiscoverCategory.Movies;
         DiscoverList[] lists = shows

@@ -14,6 +14,7 @@ using Snugshelf.Data.Cleanup;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Cleanup;
 
@@ -67,7 +68,7 @@ public sealed class CleanupStepLoopTests(PostgresFixture postgres)
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, folder);
         var path = Path.Combine(folder, "film.mkv");
         await host.WaitForIdleAsync(JobKinds.Scan);
-        var item = await host.AddItemAsync(library.Id, ItemKind.Movie, "Film", file: path);
+        var item = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Film", file: path);
         var rule = new CleanupRule
         {
             Name = "Old", NameKey = User.NormalizeName("Old"), DryRun = false, GraceDays = 0, Action = action, Scope = CleanupScope.Movie,

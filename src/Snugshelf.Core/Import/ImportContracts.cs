@@ -32,8 +32,8 @@ public sealed record SourceInfo(
     SourcePlatform Platform,
     IReadOnlyList<SourceLibrary> Libraries);
 
-/// <summary>Eine Bibliothek der Quelle. <see cref="Kind"/> ist <see cref="ItemKind.Movie"/> oder <see cref="ItemKind.Show"/>.</summary>
-public sealed record SourceLibrary(string Key, string Name, ItemKind Kind, DateTimeOffset? CreatedAt);
+/// <summary>Eine Bibliothek der Quelle. <see cref="Kind"/> ist <see cref="ImportItemKind.Movie"/> oder <see cref="ImportItemKind.Show"/>.</summary>
+public sealed record SourceLibrary(string Key, string Name, ImportItemKind Kind, DateTimeOffset? CreatedAt);
 
 /// <summary>Wie vollständig ein Account lesbar ist (IMPORT „Account-Typ → lesbare Felder“).</summary>
 public enum SourceAccountAccess
@@ -85,7 +85,7 @@ public sealed record SourceEpisode(IReadOnlyDictionary<string, string> ShowExter
 public sealed record SourceItem(
     string Key,
     string LibraryKey,
-    ItemKind Kind,
+    ImportItemKind Kind,
     IReadOnlyDictionary<string, string> ExternalIds,
     SourceEpisode? Episode,
     string? Path,

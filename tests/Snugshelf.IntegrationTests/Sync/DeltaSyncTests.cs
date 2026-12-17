@@ -9,6 +9,7 @@ using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Scanning;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Scanning.Probing;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.Server.Tests;
@@ -36,12 +37,12 @@ public sealed class DeltaSyncTests(PostgresFixture postgres)
             new SeedItem("Patched"), new SeedItem("Untouched"), new SeedItem("Watched"), new SeedItem("Bens favorite"), new SeedItem("Candidate"),
             new SeedItem("Rated"), new SeedItem("Favorite"), new SeedItem("Watchlisted"), new SeedItem("Resumed"));
         var (patched, untouched, watched, bens, candidate, rated, favorite, watchlisted, resumed) = (m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]);
-        var showRows = await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Show", ItemKind.Show), new SeedItem("Renamed", ItemKind.Show));
+        var showRows = await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Show", VideoKinds.Show), new SeedItem("Renamed", VideoKinds.Show));
         var (show, renamed) = (showRows[0], showRows[1]);
-        var seasons = await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Season 1", ItemKind.Season, ParentId: show.Id, Index: 1),
-            new SeedItem("Season 1", ItemKind.Season, ParentId: renamed.Id, Index: 1));
-        var episodes = await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("E1", ItemKind.Episode, ParentId: seasons[0].Id, Index: 1),
-            new SeedItem("E2", ItemKind.Episode, ParentId: seasons[0].Id, Index: 2), new SeedItem("R1", ItemKind.Episode, ParentId: seasons[1].Id, Index: 1));
+        var seasons = await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Season 1", VideoKinds.Season, ParentId: show.Id, Index: 1),
+            new SeedItem("Season 1", VideoKinds.Season, ParentId: renamed.Id, Index: 1));
+        var episodes = await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("E1", VideoKinds.Episode, ParentId: seasons[0].Id, Index: 1),
+            new SeedItem("E2", VideoKinds.Episode, ParentId: seasons[0].Id, Index: 2), new SeedItem("R1", VideoKinds.Episode, ParentId: seasons[1].Id, Index: 1));
         var anna = await BrowseSeed.UserAsync(host, movies.Id, shows.Id);
         var ben = await BrowseSeed.UserAsync(host, movies.Id, shows.Id);
 
@@ -138,8 +139,8 @@ public sealed class DeltaSyncTests(PostgresFixture postgres)
         await using var rig = await SyncRig.StartAsync(kind, postgres);
         var host = rig.Host;
         var library = await host.CreateLibraryAsync("Shows", LibraryTypeNames.Shows, host.Folder("shows"));
-        var show = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem("Show", ItemKind.Show)))[0];
-        await BrowseSeed.AddAsync(host, library.Id, new SeedItem("Season 1", ItemKind.Season, ParentId: show.Id, Index: 1));
+        var show = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem("Show", VideoKinds.Show)))[0];
+        await BrowseSeed.AddAsync(host, library.Id, new SeedItem("Season 1", VideoKinds.Season, ParentId: show.Id, Index: 1));
         await using (var db = await host.ContextAsync())
         {
             db.ItemImages.Add(new ItemImage { ItemId = show.Id, Kind = ImageKind.Poster, Path = "p.jpg" });
@@ -176,8 +177,8 @@ public sealed class DeltaSyncTests(PostgresFixture postgres)
         await using (var db = await h.ContextAsync())
         {
             var items = await db.Items.AsNoTracking().Where(i => i.LibraryId == library.Id).ToListAsync(Ct);
-            (show, season, first) = (items.Single(i => i.Kind == ItemKind.Show).Id, items.Single(i => i.Kind == ItemKind.Season).Id,
-                items.Single(i => i.Kind == ItemKind.Episode).Id);
+            (show, season, first) = (items.Single(i => i.Kind == VideoKinds.Show).Id, items.Single(i => i.Kind == VideoKinds.Season).Id,
+                items.Single(i => i.Kind == VideoKinds.Episode).Id);
         }
         using var client = h.Host.CreateClient();
         var admin = Guid.CreateVersion7();
@@ -212,7 +213,7 @@ public sealed class DeltaSyncTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.OK, delta.Status);
         Guid second;
         await using (var db = await h.ContextAsync())
-            second = (await db.Items.AsNoTracking().SingleAsync(i => i.LibraryId == library.Id && i.Kind == ItemKind.Episode && i.Id != first, Ct)).Id;
+            second = (await db.Items.AsNoTracking().SingleAsync(i => i.LibraryId == library.Id && i.Kind == VideoKinds.Episode && i.Id != first, Ct)).Id;
         foreach (var id in new[] { second, season, show })
             Assert.Contains(id.ToString(), delta.Body, StringComparison.Ordinal);
         var children = await GetAsync($"/items/{season}/children?updatedSince=" + Uri.EscapeDataString(syncPoint!));

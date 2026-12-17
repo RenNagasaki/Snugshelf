@@ -6,6 +6,7 @@ using Snugshelf.Core.Jobs;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Libraries;
 
@@ -39,9 +40,9 @@ public sealed class RematchTests(PostgresFixture postgres)
         Directory.CreateDirectory(seasonFolder);
         var file = Path.Combine(seasonFolder, $"{Folder} - S01E01 - Emissary.mkv");
         await File.WriteAllTextAsync(file, "", Ct);
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Star Trek");
-        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
-        var episode = await host.AddItemAsync(library.Id, ItemKind.Episode, "The Man Trap", season.Id, file, 1, library.Folders[0].Id);
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Star Trek");
+        var season = await host.AddItemAsync(library.Id, VideoKinds.Season, "Season 1", show.Id, index: 1);
+        var episode = await host.AddItemAsync(library.Id, VideoKinds.Episode, "The Man Trap", season.Id, file, 1, library.Folders[0].Id);
         await using var context = await host.ContextAsync();
         await context.Items.Where(i => i.Id == show.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.Year, 1966), Ct);
         context.ExternalIds.AddRange(
@@ -112,9 +113,9 @@ public sealed class RematchTests(PostgresFixture postgres)
         Directory.CreateDirectory(seasonFolder);
         var file = Path.Combine(seasonFolder, $"{Folder} - S01E01.mkv");
         await File.WriteAllTextAsync(file, "", Ct);
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Star Trek");
-        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
-        var episode = await host.AddItemAsync(library.Id, ItemKind.Episode, "Episode 1", season.Id, file, 1, library.Folders[0].Id);
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Star Trek");
+        var season = await host.AddItemAsync(library.Id, VideoKinds.Season, "Season 1", show.Id, index: 1);
+        var episode = await host.AddItemAsync(library.Id, VideoKinds.Episode, "Episode 1", season.Id, file, 1, library.Folders[0].Id);
 
         await host.RefreshItemAsync(show.Id);
 

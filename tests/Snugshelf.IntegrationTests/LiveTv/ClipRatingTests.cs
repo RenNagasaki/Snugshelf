@@ -12,6 +12,7 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Libraries;
 
@@ -39,7 +40,7 @@ public sealed class ClipRatingTests(PostgresFixture postgres)
     {
         var file = Path.Combine(library.Folders[0].Path, title + ".mkv");
         await File.WriteAllTextAsync(file, "", Ct);
-        return await host.AddItemAsync(library.Id, ItemKind.Clip, title, file: file, folderId: library.Folders[0].Id);
+        return await host.AddItemAsync(library.Id, VideoKinds.Clip, title, file: file, folderId: library.Folders[0].Id);
     }
 
     private static async Task PatchContentRatingAsync(ItemHost host, Guid itemId, string contentRating) =>
@@ -129,7 +130,7 @@ public sealed class ClipRatingTests(PostgresFixture postgres)
         {
             Assert.False(await context.ExternalIds.AnyAsync(Ct));
             Assert.False(await context.ItemImages.AnyAsync(Ct));
-            Assert.Equal(3, await context.Items.CountAsync(i => i.Kind == ItemKind.Clip && i.RemovedAt == null, Ct));
+            Assert.Equal(3, await context.Items.CountAsync(i => i.Kind == VideoKinds.Clip && i.RemovedAt == null, Ct));
         }
 
         // Saving the same default again enqueues nothing.

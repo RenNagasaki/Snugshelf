@@ -2,11 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.LiveTv;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.LiveTv;
 
@@ -33,11 +35,11 @@ public sealed class ClipQueriesTests(PostgresFixture postgres)
         var ads = new Library { Name = "Ads", Type = "clips", CreatedAt = T0 };
         var idents = new Library { Name = "Idents", Type = "clips", CreatedAt = T0 };
         var movies = new Library { Name = "Movies", Type = "movies", CreatedAt = T0 };
-        var cola = NewItem(ads.Id, ItemKind.Clip, "Cola");
-        var car = NewItem(ads.Id, ItemKind.Clip, "Car");
-        var removed = NewItem(ads.Id, ItemKind.Clip, "Removed", T0);
-        var logo = NewItem(idents.Id, ItemKind.Clip, "Logo");
-        var movie = NewItem(movies.Id, ItemKind.Movie, "Movie");
+        var cola = NewItem(ads.Id, VideoKinds.Clip, "Cola");
+        var car = NewItem(ads.Id, VideoKinds.Clip, "Car");
+        var removed = NewItem(ads.Id, VideoKinds.Clip, "Removed", T0);
+        var logo = NewItem(idents.Id, VideoKinds.Clip, "Logo");
+        var movie = NewItem(movies.Id, VideoKinds.Movie, "Movie");
         await using (var db = contexts.CreateDbContext())
         {
             db.Libraries.AddRange(ads, idents, movies);
@@ -53,8 +55,9 @@ public sealed class ClipQueriesTests(PostgresFixture postgres)
 
         await using var read = contexts.CreateDbContext();
         var items = read.VisibleItemsFor(ItemViewer.Admin(Guid.Empty));
+        var kinds = new ItemKindRegistry([new MoviesHandler(), new ClipsHandler()]);
         async Task<string[]> TitlesAsync(Guid? libraryId, string? tag) =>
-            [.. (await ClipQueries.Matching(items, read.ClipTags, libraryId, tag).Select(i => i.Title).ToListAsync(Ct)).Order(StringComparer.Ordinal)];
+            [.. (await ClipQueries.Matching(items, read.ClipTags, kinds, libraryId, tag).Select(i => i.Title).ToListAsync(Ct)).Order(StringComparer.Ordinal)];
 
         Assert.Equal(["Car", "Cola", "Logo"], await TitlesAsync(null, null));
         Assert.Equal(["Car", "Cola"], await TitlesAsync(ads.Id, null));

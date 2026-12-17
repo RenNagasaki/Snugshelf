@@ -9,6 +9,7 @@ using Snugshelf.Data.Search;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Search;
@@ -33,7 +34,7 @@ public sealed class SearchEndpointTests(PostgresFixture postgres)
 
     private static async Task<Item> AddMovieAsync(ItemHost host, Guid libraryId, string folder, string title, string? originalTitle = null, string? sortTitle = null)
     {
-        var item = await host.AddItemAsync(libraryId, ItemKind.Movie, title, file: Path.Combine(folder, Guid.NewGuid().ToString("N") + ".mkv"));
+        var item = await host.AddItemAsync(libraryId, VideoKinds.Movie, title, file: Path.Combine(folder, Guid.NewGuid().ToString("N") + ".mkv"));
         if (originalTitle is null && sortTitle is null)
             return item;
         await using var db = await host.ContextAsync();
@@ -150,9 +151,9 @@ public sealed class SearchEndpointTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
-        var show = await host.AddItemAsync(shows.Id, ItemKind.Show, "Night Shift");
-        var season = await host.AddItemAsync(shows.Id, ItemKind.Season, "Night Season", show.Id, index: 2);
-        var episode = await host.AddItemAsync(shows.Id, ItemKind.Episode, "Night Call", season.Id, Path.Combine(host.Folder("shows"), "e.mkv"), 5);
+        var show = await host.AddItemAsync(shows.Id, VideoKinds.Show, "Night Shift");
+        var season = await host.AddItemAsync(shows.Id, VideoKinds.Season, "Night Season", show.Id, index: 2);
+        var episode = await host.AddItemAsync(shows.Id, VideoKinds.Episode, "Night Call", season.Id, Path.Combine(host.Folder("shows"), "e.mkv"), 5);
         await using (var db = await host.ContextAsync())
             await db.Items.Where(i => i.Id == episode.Id).ExecuteUpdateAsync(u => u.SetProperty(i => i.ParentIndexNumber, 2), Ct);
         var folder = host.Folder("movies");
@@ -160,7 +161,7 @@ public sealed class SearchEndpointTests(PostgresFixture postgres)
         await AddMovieAsync(host, movies.Id, folder, "Night");
 
         var result = await host.ReadAsync<SearchResult>(await host.SendAsync(HttpMethod.Get, "/search?q=night"));
-        Assert.Equal([(ItemKind.Movie, "Night"), (ItemKind.Show, "Night Shift")], result.Items.Select(i => (i.Kind, i.Title)).Order());
+        Assert.Equal([(VideoKinds.Movie, "Night"), (VideoKinds.Show, "Night Shift")], result.Items.Select(i => (i.Kind, i.Title)).Order());
         var card = Assert.Single(result.Episodes);
         Assert.Equal((episode.Id, show.Id, "Night Shift"), (card.Id, card.ShowId, card.ShowTitle));
         Assert.Equal(2, card.ParentIndexNumber);
@@ -181,9 +182,9 @@ public sealed class SearchEndpointTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
-        var show = await host.AddItemAsync(shows.Id, ItemKind.Show, "Secret Show");
-        var season = await host.AddItemAsync(shows.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
-        var episode = await host.AddItemAsync(shows.Id, ItemKind.Episode, "Secret Episode", season.Id, Path.Combine(host.Folder("shows"), "e.mkv"), 1);
+        var show = await host.AddItemAsync(shows.Id, VideoKinds.Show, "Secret Show");
+        var season = await host.AddItemAsync(shows.Id, VideoKinds.Season, "Season 1", show.Id, index: 1);
+        var episode = await host.AddItemAsync(shows.Id, VideoKinds.Episode, "Secret Episode", season.Id, Path.Combine(host.Folder("shows"), "e.mkv"), 1);
         var folder = host.Folder("movies");
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, folder);
         var movie = await AddMovieAsync(host, movies.Id, folder, "Secret Movie");

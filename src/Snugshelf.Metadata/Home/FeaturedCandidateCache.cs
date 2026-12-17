@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Metadata.Items;
 
 namespace Snugshelf.Metadata.Home;
 
@@ -128,7 +130,7 @@ public sealed class FeaturedCandidateCache : IFeaturedCandidateCache, IDisposabl
 /// one library (not removed, library not being deleted, every rating), three queries. The context factory is resolved on
 /// the call: the OpenAPI export builds the services without a database.
 /// </summary>
-public sealed class FeaturedCandidateLoader(IServiceProvider services) : IFeaturedCandidateLoader
+public sealed class FeaturedCandidateLoader(IServiceProvider services, IItemKinds kinds) : IFeaturedCandidateLoader
 {
     public async Task<LibraryCandidates> LoadAsync(Guid libraryId, CancellationToken cancellationToken)
     {
@@ -136,12 +138,16 @@ public sealed class FeaturedCandidateLoader(IServiceProvider services) : IFeatur
             ?? throw new InvalidOperationException("IDbContextFactory<SnugshelfDbContext> is not registered."));
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var visible = db.VisibleItemsFor(ItemViewer.Admin(Guid.Empty)).Where(i => i.LibraryId == libraryId);
-        var movies = await visible.Where(i => i.Kind == ItemKind.Movie).Select(i => new CandidateMovie(i.Id, i.EffectiveAgeRating))
+        var standalone = kinds.ListedWithRole(ItemKindRole.Standalone);
+        var series = kinds.WithRole(ItemKindRole.Series);
+        var groups = kinds.WithRole(ItemKindRole.SeriesGroup);
+        var entries = kinds.WithRole(ItemKindRole.SeriesEntry);
+        var movies = await visible.Where(i => standalone.Contains(i.Kind)).Select(i => new CandidateMovie(i.Id, i.EffectiveAgeRating))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var shows = await visible.Where(i => i.Kind == ItemKind.Show).Select(i => new { i.Id, i.EffectiveAgeRating })
+        var shows = await visible.Where(i => series.Contains(i.Kind)).Select(i => new { i.Id, i.EffectiveAgeRating })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var seasons = visible.Where(i => i.Kind == ItemKind.Season);
-        var episodes = visible.Where(i => i.Kind == ItemKind.Episode);
+        var seasons = visible.Where(i => groups.Contains(i.Kind));
+        var episodes = visible.Where(i => entries.Contains(i.Kind));
         var pairs = await seasons.Join(episodes, s => (Guid?)s.Id, e => e.ParentId, (s, e) => new { ShowId = s.ParentId, Season = s.EffectiveAgeRating, Episode = e.EffectiveAgeRating })
             .Distinct().ToListAsync(cancellationToken).ConfigureAwait(false);
         var byShow = pairs.Where(p => p.ShowId != null).ToLookup(p => p.ShowId!.Value, p => new EpisodeRatings(p.Season, p.Episode));

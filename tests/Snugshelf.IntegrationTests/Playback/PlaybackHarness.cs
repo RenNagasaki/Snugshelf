@@ -9,6 +9,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Playback;
 using Snugshelf.IntegrationTests.Auth;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Auth;
 
 namespace Snugshelf.IntegrationTests.Playback;
@@ -222,19 +223,19 @@ public static class PlaybackHarness
         {
             LibraryId = library, Kind = kind, Title = name, SortTitle = name, ParentId = parent, IndexNumber = index, AddedAt = now, CreatedAt = now, UpdatedAt = now,
         };
-        var show = NewItem(ItemKind.Show, title, null, null);
+        var show = NewItem(VideoKinds.Show, title, null, null);
         await using var db = await host.DbAsync(cancellationToken);
         db.Add(show);
         var seasons = new List<Guid>();
         var episodes = new List<PlaybackEpisode>();
         for (var s = 0; s < episodesPerSeason.Count; s++)
         {
-            var season = NewItem(ItemKind.Season, $"Staffel {s + 1}", show.Id, s + 1);
+            var season = NewItem(VideoKinds.Season, $"Staffel {s + 1}", show.Id, s + 1);
             db.Add(season);
             seasons.Add(season.Id);
             for (var e = 1; e <= episodesPerSeason[s]; e++)
             {
-                var episode = NewItem(ItemKind.Episode, $"{title} S{s + 1}E{e}", season.Id, e);
+                var episode = NewItem(VideoKinds.Episode, $"{title} S{s + 1}E{e}", season.Id, e);
                 var version = new MediaVersion { ItemId = episode.Id, Container = "mkv", Height = 720, VideoRange = "SDR", Runtime = runtime ?? TimeSpan.FromMinutes(45) };
                 var file = new MediaFile { MediaVersionId = version.Id, Path = Path.Combine(folder, $"{show.Id:N}-s{s + 1}e{e}.mkv"), MTime = now, Size = 1 };
                 db.AddRange(episode, version, file,
@@ -325,7 +326,7 @@ public static class PlaybackHarness
 
     private static Item NewMovie(Guid libraryId, DateTimeOffset now) => new()
     {
-        LibraryId = libraryId, Kind = ItemKind.Movie, Title = "Film", SortTitle = "Film", AddedAt = now, CreatedAt = now, UpdatedAt = now,
+        LibraryId = libraryId, Kind = VideoKinds.Movie, Title = "Film", SortTitle = "Film", AddedAt = now, CreatedAt = now, UpdatedAt = now,
     };
 }
 

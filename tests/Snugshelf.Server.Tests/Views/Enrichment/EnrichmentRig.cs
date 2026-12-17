@@ -1,9 +1,11 @@
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Snugshelf.Addons.Abstractions.Views;
 using Microsoft.Extensions.Time.Testing;
+using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Configuration;
+using Snugshelf.Core.Items.Kinds;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Localization;
 using Snugshelf.Server.Views.Catalogue;
@@ -28,6 +30,7 @@ internal static class EnrichmentRig
         services.AddSingleton<IServerTexts>(texts);
         services.AddSingleton<ILabelFormatter>(new LabelFormatter(texts, new FakeTimeProvider(Now), Berlin));
         services.AddSingleton(SettingsLoadResult.Valid(new SnugshelfSettings(), Berlin));
+        services.AddSingleton<IItemKinds>(new ItemKindRegistry([new MoviesHandler(), new ShowsHandler(), new ClipsHandler()]));
         services.AddSnugshelfModelEnrichment("v1");
         services.AddSingleton<IEnrichmentRequests>(new FixedRequests(EnrichmentRequest.None));
         return services.BuildServiceProvider();

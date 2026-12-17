@@ -37,7 +37,7 @@ public class RunBuildingBlocksTests
     [Fact]
     public void Numbers_come_back_from_the_stored_snapshot()
     {
-        var snapshot = new SourceSnapshot("2", ItemKind.Episode, new Dictionary<string, string>(),
+        var snapshot = new SourceSnapshot("2", ImportItemKind.Episode, new Dictionary<string, string>(),
             new SourceEpisode(new Dictionary<string, string> { ["tvdb"] = "1" }, 1, 23, "file", null), null);
 
         Assert.Equal((1, 23), PartEpisodeRule.NumbersOf(snapshot.ExternalIdsJson()));
@@ -70,7 +70,7 @@ public class RunBuildingBlocksTests
     }
 
     private static ImportRunReport Report(int unmatched) => new([], [], [], false, false, false, 0, 0, [],
-        [.. Enumerable.Range(0, unmatched).Select(i => new ImportRunUnmatchedItem($"k{i}", "1", ItemKind.Movie, $"=Titel, \"{i}\"", 2000, ImportMatchStatus.Unmatched, [], "noMatch"))],
+        [.. Enumerable.Range(0, unmatched).Select(i => new ImportRunUnmatchedItem($"k{i}", "1", ImportItemKind.Movie, $"=Titel, \"{i}\"", 2000, ImportMatchStatus.Unmatched, [], "noMatch"))],
         false, new Dictionary<string, string>());
 
     [Fact]

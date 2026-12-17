@@ -10,6 +10,7 @@ using Snugshelf.Core.Jobs;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Addons;
 using Snugshelf.Server.Api;
 
@@ -33,7 +34,7 @@ public sealed class RegistryEventTests(PostgresFixture postgres)
     {
         await using var host = await AddonFixtures.StartWithAsync(kind, postgres, AddonFixture.Full);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie", removedAt: DateTimeOffset.UtcNow);
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie", removedAt: DateTimeOffset.UtcNow);
 
         await host.SwitchAsync("fail-purge");
         var rolledBack = await host.ReadAsync<JobAccepted>(await host.SendAsync(HttpMethod.Delete, $"/items/{movie.Id}?purge=true"), HttpStatusCode.Accepted);
@@ -54,7 +55,7 @@ public sealed class RegistryEventTests(PostgresFixture postgres)
     {
         await using var host = await AddonFixtures.StartWithAsync(kind, postgres, AddonFixture.Full);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie");
+        await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie");
 
         await host.SwitchAsync("fail-purge");
         var rolledBack = await host.ReadAsync<JobAccepted>(await host.SendAsync(HttpMethod.Delete, $"/libraries/{library.Id}"), HttpStatusCode.Accepted);
@@ -95,8 +96,8 @@ public sealed class RegistryEventTests(PostgresFixture postgres)
         var core = new ConcurrentQueue<ItemPurged>();
         using var subscription = host.Host.Services.GetRequiredService<IEventBus>().Subscribe<ItemPurged>(core.Enqueue);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var first = await host.AddItemAsync(library.Id, ItemKind.Movie, "First", removedAt: DateTimeOffset.UtcNow);
-        var second = await host.AddItemAsync(library.Id, ItemKind.Movie, "Second", removedAt: DateTimeOffset.UtcNow);
+        var first = await host.AddItemAsync(library.Id, VideoKinds.Movie, "First", removedAt: DateTimeOffset.UtcNow);
+        var second = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Second", removedAt: DateTimeOffset.UtcNow);
 
         await host.SwitchAsync("throw-item-purged");
         var accepted = await host.ReadAsync<JobAccepted>(await host.SendAsync(HttpMethod.Delete, $"/items/{first.Id}?purge=true"), HttpStatusCode.Accepted);

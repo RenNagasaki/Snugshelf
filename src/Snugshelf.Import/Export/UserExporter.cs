@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Export;
@@ -32,9 +33,12 @@ public sealed class UserExporter
     private readonly IItemVisibilityCache visibility;
     private readonly TimeProvider time;
     private readonly IReadOnlyList<IUserExportPart> parts;
+    private readonly IItemKinds kinds;
 
-    public UserExporter(IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility, TimeProvider time, IEnumerable<IUserExportPart> parts)
+    public UserExporter(
+        IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility, TimeProvider time, IEnumerable<IUserExportPart> parts, IItemKinds kinds)
     {
+        this.kinds = kinds;
         this.contexts = contexts;
         this.visibility = visibility;
         this.time = time;
@@ -107,7 +111,7 @@ public sealed class UserExporter
         var parents = rows.Values.Where(r => r.ParentId is not null).Select(r => r.ParentId!.Value).Distinct().Where(p => !rows.ContainsKey(p)).ToList();
         foreach (var (id, row) in await RowsAsync(db, parents, cancellationToken).ConfigureAwait(false))
             rows[id] = row;
-        var grandParents = rows.Values.Where(r => r.Kind == ItemKind.Season && r.ParentId is not null).Select(r => r.ParentId!.Value)
+        var grandParents = rows.Values.Where(r => kinds.RoleOf(r.Kind) == ItemKindRole.SeriesGroup && r.ParentId is not null).Select(r => r.ParentId!.Value)
             .Distinct().Where(p => !rows.ContainsKey(p)).ToList();
         foreach (var (id, row) in await RowsAsync(db, grandParents, cancellationToken).ConfigureAwait(false))
             rows[id] = row;
@@ -131,7 +135,7 @@ public sealed class UserExporter
             var own = externalIds.GetValueOrDefault(id) ?? new Dictionary<string, string>();
             JsonObject? show = null;
             int? season = null, episode = null;
-            if (row.Kind == ItemKind.Episode)
+            if (kinds.RoleOf(row.Kind) == ItemKindRole.SeriesEntry)
             {
                 season = row.ParentIndexNumber;
                 episode = row.IndexNumber;
@@ -199,7 +203,7 @@ public sealed class UserExporter
             if (plays.Count == 0 && state is null)
                 continue;
             result.Add(new UserExportItem(
-                item.Kind,
+                item.Kind.ExportKind(),
                 null,
                 null,
                 null,
@@ -256,13 +260,13 @@ public sealed class UserExporter
         return result;
     }
 
-    private static Guid? ShowOf(Dictionary<Guid, ItemRow> rows, ItemRow episode)
+    private Guid? ShowOf(Dictionary<Guid, ItemRow> rows, ItemRow episode)
     {
         if (episode.ParentId is not { } parentId || !rows.TryGetValue(parentId, out var parent))
             return null;
-        if (parent.Kind == ItemKind.Show)
+        if (kinds.RoleOf(parent.Kind) == ItemKindRole.Series)
             return parent.Id;
-        return parent.ParentId is { } showId && rows.TryGetValue(showId, out var show) && show.Kind == ItemKind.Show ? show.Id : null;
+        return parent.ParentId is { } showId && rows.TryGetValue(showId, out var show) && kinds.RoleOf(show.Kind) == ItemKindRole.Series ? show.Id : null;
     }
 
     private static JsonObject ToJson(Dictionary<string, string> ids)

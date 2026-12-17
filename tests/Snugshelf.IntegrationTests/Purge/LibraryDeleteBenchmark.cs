@@ -9,6 +9,7 @@ using Snugshelf.IntegrationTests.Benchmarks;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Purge;
 
@@ -84,7 +85,7 @@ public sealed class LibraryDeleteBenchmark(PostgresFixture postgres)
             users[u] = await host.AddUserAsync();
         Guid[] episodes;
         await using (var context = await host.ContextAsync())
-            episodes = await context.Items.Where(i => i.LibraryId == libraryId && i.Kind == ItemKind.Episode).OrderBy(i => i.Id).Select(i => i.Id).ToArrayAsync(Ct);
+            episodes = await context.Items.Where(i => i.LibraryId == libraryId && i.Kind == VideoKinds.Episode).OrderBy(i => i.Id).Select(i => i.Id).ToArrayAsync(Ct);
         var start = DateTimeOffset.UtcNow.AddYears(-2);
         var states = 0;
         const int block = 20_000;

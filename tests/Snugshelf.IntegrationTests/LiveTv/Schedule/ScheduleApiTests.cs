@@ -8,6 +8,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.LiveTv.Schedule;
 
@@ -29,11 +30,11 @@ public sealed class ScheduleApiTests(PostgresFixture postgres)
         var movies = seed.Library(LibraryTypeNames.Movies);
         var shows = seed.Library(LibraryTypeNames.Shows);
         var clips = seed.Library(LibraryTypeNames.Clips);
-        var movie = seed.Playable(movies, ItemKind.Movie, "Heist", rating: 12);
-        var adult = seed.Playable(movies, ItemKind.Movie, "Night", rating: 18);
-        var show = seed.Item(shows, ItemKind.Show, "Show");
-        var season = seed.Item(shows, ItemKind.Season, "Season 1", show, 1);
-        seed.Playable(shows, ItemKind.Episode, "E1", season, 1, rating: 12);
+        var movie = seed.Playable(movies, VideoKinds.Movie, "Heist", rating: 12);
+        var adult = seed.Playable(movies, VideoKinds.Movie, "Night", rating: 18);
+        var show = seed.Item(shows, VideoKinds.Show, "Show");
+        var season = seed.Item(shows, VideoKinds.Season, "Season 1", show, 1);
+        seed.Playable(shows, VideoKinds.Episode, "E1", season, 1, rating: 12);
         var preset = seed.Preset(presetOwner, clips.Id, null);
         await rig.SaveAsync(seed);
         return new Scene(movies, shows, movie, adult, show, season, preset);
@@ -163,7 +164,7 @@ public sealed class ScheduleApiTests(PostgresFixture postgres)
         var scene = await SceneAsync(rig, rig.AdminId);
         var lostLibrary = new ScheduleSeed();
         var hidden = lostLibrary.Library(LibraryTypeNames.Movies);
-        var lostMovie = lostLibrary.Playable(hidden, ItemKind.Movie, "Lost", rating: 6);
+        var lostMovie = lostLibrary.Playable(hidden, VideoKinds.Movie, "Lost", rating: 6);
         await rig.SaveAsync(lostLibrary);
         var owner = await rig.UserAsync(maxAge: 12, canCreate: true, libraries: [scene.Movies.Id, scene.Shows.Id]);
         var channel = await rig.CreateChannelAsync(userId: owner);

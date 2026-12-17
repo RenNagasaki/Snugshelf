@@ -3,11 +3,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Benchmarks;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Search;
 
 namespace Snugshelf.IntegrationTests.Search;
@@ -45,7 +47,7 @@ public sealed class SearchBenchmark(PostgresFixture postgres)
             for (var i = 0; i < 5000; i++)
             {
                 var title = $"{Words[random.Next(Words.Length)]} {Words[random.Next(Words.Length)]} {batch * 5000 + i}";
-                db.Items.Add(new Item { LibraryId = library.Id, Kind = ItemKind.Movie, Title = title, SortTitle = title, AddedAt = now, CreatedAt = now, UpdatedAt = now });
+                db.Items.Add(new Item { LibraryId = library.Id, Kind = VideoKinds.Movie, Title = title, SortTitle = title, AddedAt = now, CreatedAt = now, UpdatedAt = now });
             }
             await db.SaveChangesAsync(Ct);
         }
@@ -65,7 +67,7 @@ public sealed class SearchBenchmark(PostgresFixture postgres)
             {
                 await using var db = await host.ContextAsync();
                 var watch = Stopwatch.StartNew();
-                hits = (await ItemSearch.FindAsync(db, provider.CreateSearchIndex(), viewer, query, ItemSearch.DefaultLimit, episodes: false, Ct)).Count;
+                hits = (await ItemSearch.FindAsync(db, provider.CreateSearchIndex(), host.Host.Services.GetRequiredService<IItemKinds>(), viewer, query, ItemSearch.DefaultLimit, episodes: false, Ct)).Count;
                 times.Add(watch.Elapsed.TotalMilliseconds);
             }
             await Bench.ReportAsync($"search {kind} {Items} items, seed {Bench.S(seed.Elapsed)}, {name} '{query}': {hits} hits, " +

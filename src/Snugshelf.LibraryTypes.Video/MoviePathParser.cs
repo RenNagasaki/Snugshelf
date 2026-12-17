@@ -62,7 +62,7 @@ internal static class MoviePathParser
             return null;
 
         var version = VersionName(stem, fromFile, movie);
-        var item = new ParsedItem(ItemKind.Movie, movie.Title, movie.Year,
+        var item = new ParsedItem(VideoKinds.Movie, movie.Title, movie.Year,
             ExternalIds: movie.ExternalIds.Count > 0 ? movie.ExternalIds : null);
         var stackKey = part is null ? null : directory + "/" + stem + Path.GetExtension(file).ToLowerInvariant();
         return new ParsedMediaPath([item], anchor, version, part, stackKey);

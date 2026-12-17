@@ -11,6 +11,7 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Api;
 
@@ -79,7 +80,7 @@ public sealed class ItemPatchTests(PostgresFixture postgres)
         await using var host = await StartAsync(kind, postgres, failing);
         var folder = host.Folder("movies");
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, folder);
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Before", file: Path.Combine(folder, "m.mkv"));
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Before", file: Path.Combine(folder, "m.mkv"));
         var received = Record(host, out var subscription);
         using var _ = subscription;
 
@@ -115,7 +116,7 @@ public sealed class ItemPatchTests(PostgresFixture postgres)
         await using var host = await StartAsync(kind, postgres);
         var folder = host.Folder("movies");
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, folder);
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Placeholder", file: Path.Combine(folder, "m.mkv"));
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Placeholder", file: Path.Combine(folder, "m.mkv"));
 
         await host.ReadAsync<ItemView>(await PatchAsync(host, movie.Id, new { title = "Moonrise Kingdom" }));
 
@@ -132,8 +133,8 @@ public sealed class ItemPatchTests(PostgresFixture postgres)
         await using var host = await StartAsync(kind, postgres);
         var folder = host.Folder("movies");
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, folder);
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "The Matrix", file: Path.Combine(folder, "m.mkv"));
-        await host.AddItemAsync(library.Id, ItemKind.Movie, "Alien", file: Path.Combine(folder, "a.mkv"));
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "The Matrix", file: Path.Combine(folder, "m.mkv"));
+        await host.AddItemAsync(library.Id, VideoKinds.Movie, "Alien", file: Path.Combine(folder, "a.mkv"));
         var lib = $"libraryId={library.Id}";
 
         async Task<IReadOnlyList<FacetCount>> LettersAsync() =>
@@ -159,9 +160,9 @@ public sealed class ItemPatchTests(PostgresFixture postgres)
         await using var host = await StartAsync(kind, postgres);
         var folder = host.Folder("shows");
         var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, folder);
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Show");
-        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Show S1", show.Id, index: 1);
-        var episode = await host.AddItemAsync(library.Id, ItemKind.Episode, "Show S1E1", season.Id, Path.Combine(folder, "e.mkv"), 1);
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Show");
+        var season = await host.AddItemAsync(library.Id, VideoKinds.Season, "Show S1", show.Id, index: 1);
+        var episode = await host.AddItemAsync(library.Id, VideoKinds.Episode, "Show S1E1", season.Id, Path.Combine(folder, "e.mkv"), 1);
         var received = Record(host, out var subscription);
         using var _ = subscription;
 
@@ -183,7 +184,7 @@ public sealed class ItemPatchTests(PostgresFixture postgres)
         await using var host = await StartAsync(kind, postgres);
         var folder = host.Folder("movies");
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, folder);
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Mine", file: Path.Combine(folder, "m.mkv"));
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Mine", file: Path.Combine(folder, "m.mkv"));
         var user = await host.AddUserAsync();
         Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, $"/users/{user}/libraries", new { libraryIds = new[] { library.Id } })).StatusCode);
         var received = Record(host, out var subscription);

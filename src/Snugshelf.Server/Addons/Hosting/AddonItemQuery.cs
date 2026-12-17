@@ -1,8 +1,8 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 
@@ -11,9 +11,10 @@ namespace Snugshelf.Server.Addons.Hosting;
 /// <summary>
 /// <see cref="IItemQuery"/> and <see cref="ILibraryQuery"/> for addons (D161): the viewer's view from
 /// <see cref="IItemVisibilityCache"/> (<see cref="AddonViewer.IsAdmin"/> <c>false</c> gives a database admin the
-/// non-admin view, D138) and items only through <c>VisibleItemsFor</c>. No EF type crosses the contract.
+/// non-admin view, D138) and items only through <c>VisibleItemsFor</c>, only of registered kinds (D165: items of an
+/// unregistered kind are inert). No EF type crosses the contract.
 /// </summary>
-public sealed class AddonItemQuery(IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility) : IItemQuery, ILibraryQuery
+public sealed class AddonItemQuery(IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility, IItemKinds kinds) : IItemQuery, ILibraryQuery
 {
     public async Task<IReadOnlyList<ItemSummary>> GetByIdsAsync(AddonViewer viewer, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken = default)
     {
@@ -23,7 +24,7 @@ public sealed class AddonItemQuery(IDbContextFactory<SnugshelfDbContext> context
             return [];
         var ids = itemIds.Distinct().ToList();
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var found = (await SummariesAsync(db, db.VisibleItemsFor(view).Where(i => ids.Contains(i.Id)), cancellationToken).ConfigureAwait(false))
+        var found = (await SummariesAsync(db, Registered(db, view).Where(i => ids.Contains(i.Id)), cancellationToken).ConfigureAwait(false))
             .ToDictionary(i => i.Id);
         return [.. itemIds.Distinct().Where(found.ContainsKey).Select(id => found[id])];
     }
@@ -35,7 +36,7 @@ public sealed class AddonItemQuery(IDbContextFactory<SnugshelfDbContext> context
         if (await ViewerAsync(viewer, cancellationToken).ConfigureAwait(false) is not { } view || !TryKind(kind, out var itemKind))
             return new ItemSummaryPage([], 0);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var query = Filter(db.VisibleItemsFor(view), libraryId, itemKind);
+        var query = Filter(Registered(db, view), libraryId, itemKind);
         var total = await query.CountAsync(cancellationToken).ConfigureAwait(false);
         var page = await SummariesAsync(db, query.OrderBy(i => i.SortTitle).ThenBy(i => i.Id).Skip(offset).Take(limit), cancellationToken).ConfigureAwait(false);
         return new ItemSummaryPage(page, total);
@@ -47,7 +48,7 @@ public sealed class AddonItemQuery(IDbContextFactory<SnugshelfDbContext> context
         if (await ViewerAsync(viewer, cancellationToken).ConfigureAwait(false) is not { } view || !TryKind(kind, out var itemKind))
             return [];
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var query = Filter(db.VisibleItemsFor(view), libraryId, itemKind).OrderByDescending(i => i.AddedAt).ThenByDescending(i => i.Id).Take(limit);
+        var query = Filter(Registered(db, view), libraryId, itemKind).OrderByDescending(i => i.AddedAt).ThenByDescending(i => i.Id).Take(limit);
         return await SummariesAsync(db, query, cancellationToken).ConfigureAwait(false);
     }
 
@@ -58,11 +59,11 @@ public sealed class AddonItemQuery(IDbContextFactory<SnugshelfDbContext> context
         if (await ViewerAsync(viewer, cancellationToken).ConfigureAwait(false) is not { } view || !TryKind(kind, out var itemKind))
             return [];
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var candidates = await Filter(db.VisibleItemsFor(view), libraryId, itemKind).OrderBy(i => i.Id).Select(i => i.Id)
+        var candidates = await Filter(Registered(db, view), libraryId, itemKind).OrderBy(i => i.Id).Select(i => i.Id)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var random = new Random(seed);
         var picked = candidates.OrderBy(_ => random.Next()).Take(limit).ToList();
-        var found = (await SummariesAsync(db, db.VisibleItemsFor(view).Where(i => picked.Contains(i.Id)), cancellationToken).ConfigureAwait(false))
+        var found = (await SummariesAsync(db, Registered(db, view).Where(i => picked.Contains(i.Id)), cancellationToken).ConfigureAwait(false))
             .ToDictionary(i => i.Id);
         return [.. picked.Where(found.ContainsKey).Select(id => found[id])];
     }
@@ -86,12 +87,18 @@ public sealed class AddonItemQuery(IDbContextFactory<SnugshelfDbContext> context
     }
 
     /// <summary>The kind string of an item as addons see it (<c>movie</c>, <c>show</c>, <c>season</c>, <c>episode</c>, <c>clip</c>).</summary>
-    public static string KindName(ItemKind kind) => JsonNamingPolicy.CamelCase.ConvertName(kind.ToString());
+    public static string KindName(ItemKind kind) => kind.Value;
 
     private async ValueTask<ItemViewer?> ViewerAsync(AddonViewer viewer, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(viewer);
         return await visibility.GetViewerAsync(viewer.UserId, viewer.IsAdmin, cancellationToken).ConfigureAwait(false);
+    }
+
+    private IQueryable<Item> Registered(SnugshelfDbContext db, ItemViewer view)
+    {
+        var registered = kinds.All;
+        return db.VisibleItemsFor(view).Where(i => registered.Contains(i.Kind));
     }
 
     private static IQueryable<Library> Libraries(SnugshelfDbContext db, ItemViewer view)
@@ -112,20 +119,15 @@ public sealed class AddonItemQuery(IDbContextFactory<SnugshelfDbContext> context
         return items;
     }
 
-    private static bool TryKind(string? kind, out ItemKind? itemKind)
+    private bool TryKind(string? kind, out ItemKind? itemKind)
     {
         itemKind = null;
         if (kind is null)
             return true;
-        foreach (var value in Enum.GetValues<ItemKind>())
-        {
-            if (KindName(value) == kind)
-            {
-                itemKind = value;
-                return true;
-            }
-        }
-        return false;
+        if (!ItemKind.TryParse(kind, out var value) || kinds.Describe(value) is null)
+            return false;
+        itemKind = value;
+        return true;
     }
 
     private static void CheckLimit(int limit)

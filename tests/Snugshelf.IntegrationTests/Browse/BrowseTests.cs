@@ -1,3 +1,4 @@
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Refresh;
 using System.Net;
 using Snugshelf.Core.Data;
@@ -188,12 +189,12 @@ public sealed class BrowseTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
-        var show = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem("Dark", ItemKind.Show)))[0];
-        var season = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem("Season 1", ItemKind.Season, ParentId: show.Id, Index: 1)))[0];
+        var show = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem("Dark", VideoKinds.Show)))[0];
+        var season = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem("Season 1", VideoKinds.Season, ParentId: show.Id, Index: 1)))[0];
         var episodes = await BrowseSeed.AddAsync(host, library.Id,
-            new SeedItem("E1", ItemKind.Episode, ParentId: season.Id, Index: 1),
-            new SeedItem("E2", ItemKind.Episode, ParentId: season.Id, Index: 2),
-            new SeedItem("E3", ItemKind.Episode, ParentId: season.Id, Index: 3, RemovedAt: DateTimeOffset.UtcNow));
+            new SeedItem("E1", VideoKinds.Episode, ParentId: season.Id, Index: 1),
+            new SeedItem("E2", VideoKinds.Episode, ParentId: season.Id, Index: 2),
+            new SeedItem("E3", VideoKinds.Episode, ParentId: season.Id, Index: 3, RemovedAt: DateTimeOffset.UtcNow));
         var a = await BrowseSeed.UserAsync(host, library.Id);
         var b = await BrowseSeed.UserAsync(host, library.Id);
         await BrowseSeed.StateAsync(host, a, episodes[0].Id, watched: true);

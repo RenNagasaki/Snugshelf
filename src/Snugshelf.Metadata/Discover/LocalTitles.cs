@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Requests;
+using Snugshelf.Data.Social;
 
 namespace Snugshelf.Metadata.Discover;
 
@@ -59,9 +61,11 @@ public sealed record OpenTitleRequest(OpenRequest Request, IReadOnlyList<int>? S
 public static class LocalTitles
 {
     public static async Task<Dictionary<(DiscoverKind Kind, string TmdbId), LocalTitle>> ReadAsync(
-        SnugshelfDbContext db, ItemViewer viewer, IReadOnlyCollection<(DiscoverKind Kind, string TmdbId)> keys, CancellationToken cancellationToken)
+        SnugshelfDbContext db, IItemKinds kinds, ItemViewer viewer, IReadOnlyCollection<(DiscoverKind Kind, string TmdbId)> keys,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(kinds);
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(keys);
         var result = new Dictionary<(DiscoverKind, string), LocalTitle>();
@@ -69,14 +73,17 @@ public static class LocalTitles
         if (ids.Count == 0)
             return result;
         var visible = db.VisibleItemsFor(viewer);
+        var titleKinds = kinds.Titles();
+        var groupKinds = kinds.WithRole(ItemKindRole.SeriesGroup);
+        var entryKinds = kinds.WithRole(ItemKindRole.SeriesEntry);
         var tops = await (from e in db.ExternalIds
                           where e.Provider == "tmdb" && ids.Contains(e.Value)
                           join i in visible on e.ItemId equals i.Id
-                          where i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show
+                          where titleKinds.Contains(i.Kind)
                           orderby i.CreatedAt, i.Id
                           select new { e.Value, i.Kind, i.Id }).ToListAsync(cancellationToken).ConfigureAwait(false);
         var wanted = keys.ToHashSet();
-        var topsByKey = tops.Select(t => (Key: (t.Kind == ItemKind.Show ? DiscoverKind.Show : DiscoverKind.Movie, t.Value), t.Id))
+        var topsByKey = tops.Select(t => (Key: (kinds.DiscoverKindOf(t.Kind)!.Value, t.Value), t.Id))
             .Where(t => wanted.Contains(t.Key))
             .GroupBy(t => t.Key, t => t.Id)
             .ToDictionary(g => g.Key, g => g.ToList());
@@ -92,9 +99,9 @@ public static class LocalTitles
         var episodesByShow = new Dictionary<Guid, List<LocalEpisode>>();
         if (showIds.Count > 0)
         {
-            var seasons = visible.Where(s => s.Kind == ItemKind.Season && showIds.Contains(s.ParentId));
+            var seasons = visible.Where(s => groupKinds.Contains(s.Kind) && showIds.Contains(s.ParentId));
             var episodes = from e in visible
-                           where e.Kind == ItemKind.Episode
+                           where entryKinds.Contains(e.Kind)
                            join s in seasons on e.ParentId equals (Guid?)s.Id
                            select new { e.Id, ShowId = s.ParentId!.Value, Season = e.ParentIndexNumber ?? s.IndexNumber, Episode = e.IndexNumber };
             var episodeRows = await episodes.ToListAsync(cancellationToken).ConfigureAwait(false);

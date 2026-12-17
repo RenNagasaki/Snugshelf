@@ -13,6 +13,7 @@ using Snugshelf.Integrations.Sync;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Home;
 using Snugshelf.Metadata.Items;
@@ -242,7 +243,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
     private static async Task<Guid> MovieAsync(ItemHost host, Guid libraryId, string tmdbId, params (int? W, int? H)[] versions)
     {
         await using var db = await host.ContextAsync();
-        var movie = NewItem(libraryId, ItemKind.Movie, "Movie " + tmdbId);
+        var movie = NewItem(libraryId, VideoKinds.Movie, "Movie " + tmdbId);
         db.Items.Add(movie);
         db.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = "tmdb", Value = tmdbId });
         db.MediaVersions.AddRange(versions.Select(v => Version(movie.Id, v)));
@@ -254,16 +255,16 @@ public sealed class DiscoverTests(PostgresFixture postgres)
     private static async Task<Guid> ShowAsync(ItemHost host, Guid libraryId, string tmdbId, params (int Season, int Episode, (int? W, int? H)[] Versions)[] episodes)
     {
         await using var db = await host.ContextAsync();
-        var show = NewItem(libraryId, ItemKind.Show, "Show " + tmdbId);
+        var show = NewItem(libraryId, VideoKinds.Show, "Show " + tmdbId);
         db.Items.Add(show);
         db.ExternalIds.Add(new ExternalId { ItemId = show.Id, Provider = "tmdb", Value = tmdbId });
         foreach (var group in episodes.GroupBy(e => e.Season))
         {
-            var season = NewItem(libraryId, ItemKind.Season, $"Season {group.Key}", show.Id, group.Key);
+            var season = NewItem(libraryId, VideoKinds.Season, $"Season {group.Key}", show.Id, group.Key);
             db.Items.Add(season);
             foreach (var (number, episode, versions) in group)
             {
-                var item = NewItem(libraryId, ItemKind.Episode, $"Episode {number}x{episode}", season.Id, episode, number);
+                var item = NewItem(libraryId, VideoKinds.Episode, $"Episode {number}x{episode}", season.Id, episode, number);
                 db.Items.Add(item);
                 db.MediaVersions.AddRange(versions.Select(v => Version(item.Id, v)));
             }

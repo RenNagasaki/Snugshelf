@@ -3,10 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.Social;
+using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Providers;
 
 namespace Snugshelf.Metadata.Refresh;
@@ -103,7 +106,7 @@ public sealed partial class MetadataRefresher
         Run run, Item item, IReadOnlyDictionary<string, string> stored, IReadOnlyDictionary<string, string> wanted, Dictionary<string, string> safe,
         IReadOnlySet<string> locked, CancellationToken cancellationToken)
     {
-        if (run.Prefetch || run.Merging || item.ParentId is not null || item.Kind is not (ItemKind.Movie or ItemKind.Show))
+        if (run.Prefetch || run.Merging || item.ParentId is not null || kinds.DiscoverKindOf(item.Kind) is null)
             return false;
         var db = run.Db;
         AddLockedIds(safe, wanted, locked);
@@ -229,7 +232,7 @@ public sealed partial class MetadataRefresher
             .OrderBy(f => f.Path).Select(f => f.Path).ToListAsync(cancellationToken).ConfigureAwait(false);
         if (present.Count > 0)
         {
-            var record = other.Kind == ItemKind.Show
+            var record = kinds.Is(other.Kind, ItemKindRole.Series)
                 ? LocalFiles.ShowFolder(present) is { } folder ? await LocalFiles.ShowAsync(folder, cancellationToken).ConfigureAwait(false) : new MetadataRecord()
                 : await LocalFiles.MovieAsync(present[0], cancellationToken).ConfigureAwait(false);
             AddIdentityIds(safe, record.ExternalIds);
@@ -272,7 +275,7 @@ public sealed partial class MetadataRefresher
         var episodePairs = new List<(Item From, Item Into)>();
         foreach (var child in ChildrenOf(sourceTree, source))
         {
-            var twin = child.Kind == ItemKind.Season ? Twin(ChildrenOf(targetTree, target), child) : null;
+            var twin = kinds.Is(child.Kind, ItemKindRole.SeriesGroup) ? Twin(ChildrenOf(targetTree, target), child) : null;
             if (twin is null)
             {
                 reparented.Add((child, target));
@@ -326,7 +329,7 @@ public sealed partial class MetadataRefresher
         foreach (var (child, parent) in reparented)
         {
             child.ParentId = parent.Id;
-            if (child.Kind == ItemKind.Episode)
+            if (kinds.Is(child.Kind, ItemKindRole.SeriesEntry))
                 child.ParentIndexNumber = parent.IndexNumber;
         }
         foreach (var participant in participants)
@@ -404,7 +407,7 @@ public sealed partial class MetadataRefresher
 
         // Neu mit dem Ziel: lädt Kinder, Dateien und IDs frisch, setzt EffectiveAgeRating aller Nachkommen (D67 Punkt 4).
         run.Merging = true;
-        if (target.Kind == ItemKind.Show)
+        if (kinds.Is(target.Kind, ItemKindRole.Series))
             await RefreshShowAsync(run, target, cancellationToken).ConfigureAwait(false);
         else
             await RefreshMovieAsync(run, target, cancellationToken).ConfigureAwait(false);

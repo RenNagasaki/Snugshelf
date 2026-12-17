@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
@@ -69,12 +70,13 @@ public static class PlaybackEndpoints
     }
 
     private static async Task<Results<Ok<ShowPrefsView>, ProblemHttpResult>> GetShowPrefsAsync(
-        Guid id, ClaimsPrincipal user, ItemService items, IDbContextFactory<SnugshelfDbContext> contexts, CancellationToken cancellationToken)
+        Guid id, ClaimsPrincipal user, ItemService items, IItemKinds kinds, IDbContextFactory<SnugshelfDbContext> contexts,
+        CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } userId)
             return ApiProblem.NotSignedIn();
         await using var db = await contexts.CreateDbContextAsync(cancellationToken);
-        if (await CheckShowAsync(db, items, user, userId, id, cancellationToken) is { } problem)
+        if (await CheckShowAsync(db, items, kinds, user, userId, id, cancellationToken) is { } problem)
             return problem;
         var prefs = await db.UserShowPrefs.AsNoTracking().Where(p => p.UserId == userId && p.ShowId == id)
             .Select(p => new ShowPrefsView(p.AudioLang, p.SubtitleMode, p.SubtitleLang)).SingleOrDefaultAsync(cancellationToken);
@@ -82,7 +84,7 @@ public static class PlaybackEndpoints
     }
 
     private static async Task<Results<Ok<ShowPrefsView>, ProblemHttpResult>> PutShowPrefsAsync(
-        Guid id, ShowPrefsView body, ClaimsPrincipal user, ItemService items, IDbContextFactory<SnugshelfDbContext> contexts,
+        Guid id, ShowPrefsView body, ClaimsPrincipal user, ItemService items, IItemKinds kinds, IDbContextFactory<SnugshelfDbContext> contexts,
         IShowPrefsWriter writer, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } userId)
@@ -92,16 +94,16 @@ public static class PlaybackEndpoints
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, error!);
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken))
         {
-            if (await CheckShowAsync(db, items, user, userId, id, cancellationToken) is { } problem)
+            if (await CheckShowAsync(db, items, kinds, user, userId, id, cancellationToken) is { } problem)
                 return problem;
         }
         await writer.ReplaceAsync(userId, id, prefs, cancellationToken);
         return TypedResults.Ok(prefs);
     }
 
-    /// <summary>404, wenn der Aufrufer das Item nicht sieht, 400, wenn es keine Serie ist, sonst <c>null</c>.</summary>
+    /// <summary>404, wenn der Aufrufer das Item nicht sieht, 400, wenn es keine Serie (Rolle <c>Series</c>, D165) ist, sonst <c>null</c>.</summary>
     private static async Task<ProblemHttpResult?> CheckShowAsync(
-        SnugshelfDbContext db, ItemService items, ClaimsPrincipal user, Guid userId, Guid id, CancellationToken cancellationToken)
+        SnugshelfDbContext db, ItemService items, IItemKinds kinds, ClaimsPrincipal user, Guid userId, Guid id, CancellationToken cancellationToken)
     {
         if (await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
@@ -109,7 +111,7 @@ public static class PlaybackEndpoints
             .SingleOrDefaultAsync(cancellationToken);
         if (kind is null)
             return ApiProblem.Create(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
-        return kind == ItemKind.Show ? null : ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Playback preferences are kept per show.");
+        return kinds.RoleOf(kind.Value) == ItemKindRole.Series ? null : ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Playback preferences are kept per show.");
     }
 
     private static async Task<Results<Ok<DecideResponse>, ProblemHttpResult>> DecideAsync(

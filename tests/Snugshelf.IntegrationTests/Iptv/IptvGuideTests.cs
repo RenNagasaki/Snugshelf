@@ -7,6 +7,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.LiveTv.Schedule;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Items;
 
 namespace Snugshelf.IntegrationTests.Iptv;
@@ -34,17 +35,17 @@ public sealed class IptvGuideTests(PostgresFixture postgres)
         var now = iptv.Host.Clock.GetUtcNow();
         var start = new DateTimeOffset(now.UtcTicks - (now.UtcTicks % TimeSpan.TicksPerMinute), TimeSpan.Zero).AddMinutes(-1);
         var seed = new ScheduleSeed();
-        var movie = seed.Item(iptv.Movies, ItemKind.Movie, "Heist", rating: 12);
+        var movie = seed.Item(iptv.Movies, VideoKinds.Movie, "Heist", rating: 12);
         movie.Year = 2001;
         movie.Summary = "A heist & a <getaway>.";
-        var show = seed.Item(iptv.Movies, ItemKind.Show, "The Show", rating: 6);
-        var season = seed.Item(iptv.Movies, ItemKind.Season, "Season 2", show, index: 2, rating: 6);
-        var episode = seed.Item(iptv.Movies, ItemKind.Episode, "Pilot", season, index: 3, rating: 6, seasonNumber: 2);
+        var show = seed.Item(iptv.Movies, VideoKinds.Show, "The Show", rating: 6);
+        var season = seed.Item(iptv.Movies, VideoKinds.Season, "Season 2", show, index: 2, rating: 6);
+        var episode = seed.Item(iptv.Movies, VideoKinds.Episode, "Pilot", season, index: 3, rating: 6, seasonNumber: 2);
         episode.Summary = "The first one.";
         episode.Year = 2020;
-        var secret = seed.Item(iptv.Movies, ItemKind.Movie, "Secret", rating: 16);
+        var secret = seed.Item(iptv.Movies, VideoKinds.Movie, "Secret", rating: 16);
         secret.Summary = "Hidden.";
-        var removed = seed.Item(iptv.Movies, ItemKind.Movie, "Gone", rating: 12, removedAt: start);
+        var removed = seed.Item(iptv.Movies, VideoKinds.Movie, "Gone", rating: 12, removedAt: start);
         var visible = seed.Channel(iptv.Admin.UserId, 1);
         var hidden = seed.Channel(iptv.Admin.UserId, 2);
         hidden.Visibility = ChannelVisibility.Private;
@@ -131,9 +132,9 @@ public sealed class IptvGuideTests(PostgresFixture postgres)
 
         Assert.Equal(
             [
-                new ItemGuideDetails(scene.Movie.Id, ItemKind.Movie, "Heist", null, null, null, 2001, "A heist & a <getaway>."),
-                new ItemGuideDetails(scene.Episode.Id, ItemKind.Episode, "Pilot", "The Show", 2, 3, 2020, "The first one."),
-                new ItemGuideDetails(scene.Show.Id, ItemKind.Show, "The Show", null, null, null, null, null),
+                new ItemGuideDetails(scene.Movie.Id, VideoKinds.Movie, "Heist", null, null, null, 2001, "A heist & a <getaway>."),
+                new ItemGuideDetails(scene.Episode.Id, VideoKinds.Episode, "Pilot", "The Show", 2, 3, 2020, "The first one."),
+                new ItemGuideDetails(scene.Show.Id, VideoKinds.Show, "The Show", null, null, null, null, null),
             ],
             details.OrderBy(d => d.Title, StringComparer.Ordinal));
         Assert.Empty(none);

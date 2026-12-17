@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Metadata.Items;
@@ -16,21 +17,25 @@ namespace Snugshelf.Metadata.Collections;
 public static class CollectionMembers
 {
     /// <summary>Restricts <paramref name="items"/> to the members of a collection the viewer sees; an unknown or hidden one matches nothing.</summary>
-    public static async Task<IQueryable<Item>> RestrictAsync(SnugshelfDbContext db, ItemViewer viewer, IQueryable<Item> items, Guid collectionId, Guid? libraryId,
-        CancellationToken cancellationToken)
+    public static async Task<IQueryable<Item>> RestrictAsync(SnugshelfDbContext db, IItemKinds kinds, ItemViewer viewer, IQueryable<Item> items, Guid collectionId,
+        Guid? libraryId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         var collection = await CollectionAccess.FindAsync(db, viewer, collectionId, cancellationToken).ConfigureAwait(false);
-        return collection is null ? items.Where(i => false) : await RestrictAsync(db, viewer, items, collection, libraryId, cancellationToken).ConfigureAwait(false);
+        return collection is null
+            ? items.Where(i => false)
+            : await RestrictAsync(db, kinds, viewer, items, collection, libraryId, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Restricts <paramref name="items"/> to the members of <paramref name="collection"/> (no visibility check of the collection).</summary>
-    public static async Task<IQueryable<Item>> RestrictAsync(SnugshelfDbContext db, ItemViewer viewer, IQueryable<Item> items, Collection collection, Guid? libraryId,
-        CancellationToken cancellationToken)
+    public static async Task<IQueryable<Item>> RestrictAsync(SnugshelfDbContext db, IItemKinds kinds, ItemViewer viewer, IQueryable<Item> items, Collection collection,
+        Guid? libraryId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(kinds);
         ArgumentNullException.ThrowIfNull(collection);
-        items = items.Where(i => i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show);
+        var titles = kinds.ListedTopLevel();
+        items = items.Where(i => titles.Contains(i.Kind));
         if (libraryId is { } library)
             items = items.Where(i => i.LibraryId == library);
         var id = collection.Id;
@@ -38,7 +43,7 @@ public static class CollectionMembers
         {
             case CollectionKind.Smart:
                 var query = await SmartQueryAsync(db, collection, cancellationToken).ConfigureAwait(false);
-                return query is null ? items.Where(i => false) : ItemQueries.Filter(db, viewer, items, query);
+                return query is null ? items.Where(i => false) : ItemQueries.Filter(db, kinds, viewer, items, query);
             case CollectionKind.Manual:
                 var own = collection.LibraryId;
                 return items.Where(i => i.LibraryId == own && db.ItemCollections.Any(l => l.ItemId == i.Id && l.CollectionId == id));
@@ -85,19 +90,21 @@ public static class CollectionMembers
     /// Smart collections the viewer sees (shared ones, and own personal ones unless <paramref name="rulesScope"/>) with the
     /// number of <paramref name="filtered"/> items they hold, only those with at least one.
     /// </summary>
-    public static async Task<IReadOnlyList<FacetCount>> SmartCountsAsync(SnugshelfDbContext db, ItemViewer viewer, IQueryable<Item> filtered, Guid? libraryId, bool rulesScope,
-        CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<FacetCount>> SmartCountsAsync(SnugshelfDbContext db, IItemKinds kinds, ItemViewer viewer, IQueryable<Item> filtered,
+        Guid? libraryId, bool rulesScope, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(kinds);
         ArgumentNullException.ThrowIfNull(viewer);
         var smart = await SmartCollectionsAsync(db, viewer, libraryId is { } id ? [id] : null, rulesScope, cancellationToken).ConfigureAwait(false);
         var counts = new List<FacetCount>();
-        var top = filtered.Where(i => i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show);
+        var titles = kinds.ListedTopLevel();
+        var top = filtered.Where(i => titles.Contains(i.Kind));
         foreach (var collection in smart)
         {
             if (await SmartQueryAsync(db, collection, cancellationToken).ConfigureAwait(false) is not { } query)
                 continue;
-            var count = await ItemQueries.Filter(db, viewer, top, query).CountAsync(cancellationToken).ConfigureAwait(false);
+            var count = await ItemQueries.Filter(db, kinds, viewer, top, query).CountAsync(cancellationToken).ConfigureAwait(false);
             if (count > 0)
                 counts.Add(new FacetCount(collection.Name, count));
         }
@@ -108,9 +115,11 @@ public static class CollectionMembers
     /// Names of the collections each item belongs to as the viewer sees them (D155 (s)): TMDB/NFO, shared ones and the
     /// viewer's own personal ones, smart ones included.
     /// </summary>
-    public static async Task<ILookup<Guid, string>> NamesOfAsync(SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<Item> items, CancellationToken cancellationToken)
+    public static async Task<ILookup<Guid, string>> NamesOfAsync(SnugshelfDbContext db, IItemKinds kinds, ItemViewer viewer, IReadOnlyList<Item> items,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(kinds);
         ArgumentNullException.ThrowIfNull(items);
         var ids = items.Select(i => i.Id).ToList();
         var rows = await (from l in db.ItemCollections
@@ -119,7 +128,7 @@ public static class CollectionMembers
                           select new { l.ItemId, c.Name })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var names = rows.Select(r => (r.ItemId, r.Name)).ToList();
-        var top = items.Where(i => i.Kind is ItemKind.Movie or ItemKind.Show).ToList();
+        var top = items.Where(i => kinds.Has(i.Kind, ItemKindFlags.Listed) && kinds.RoleOf(i.Kind)?.IsTopLevel() == true).ToList();
         if (top.Count > 0)
         {
             var libraries = top.Select(i => i.LibraryId).Distinct().ToList();
@@ -129,7 +138,7 @@ public static class CollectionMembers
                 if (await SmartQueryAsync(db, collection, cancellationToken).ConfigureAwait(false) is not { } query)
                     continue;
                 var candidates = db.VisibleItemsFor(viewer).Where(i => topIds.Contains(i.Id));
-                var members = await ItemQueries.Filter(db, viewer, candidates, query).Select(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+                var members = await ItemQueries.Filter(db, kinds, viewer, candidates, query).Select(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
                 names.AddRange(members.Select(m => (m, collection.Name)));
             }
         }

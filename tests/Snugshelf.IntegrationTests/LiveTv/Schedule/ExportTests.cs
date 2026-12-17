@@ -6,6 +6,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.LiveTv.Schedule;
 
@@ -39,9 +40,9 @@ public sealed class ExportTests(PostgresFixture postgres)
         var movies = seed.Library(LibraryTypeNames.Movies);
         var deleting = seed.Library(LibraryTypeNames.Movies);
         deleting.DeletingAt = ScheduleSeed.T0;
-        var matrix = seed.Playable(movies, ItemKind.Movie, "The Matrix");
-        var removed = seed.Item(movies, ItemKind.Movie, "Removed", removedAt: ScheduleSeed.T0);
-        var purging = seed.Playable(deleting, ItemKind.Movie, "Purging");
+        var matrix = seed.Playable(movies, VideoKinds.Movie, "The Matrix");
+        var removed = seed.Item(movies, VideoKinds.Movie, "Removed", removedAt: ScheduleSeed.T0);
+        var purging = seed.Playable(deleting, VideoKinds.Movie, "Purging");
         var ownList = seed.Playlist(owner, matrix);
         var foreignList = seed.Playlist(other, matrix);
         var channel = seed.Channel(owner, 7);

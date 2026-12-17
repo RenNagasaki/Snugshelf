@@ -1,13 +1,16 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Import;
 using Snugshelf.Core.Security;
 using Snugshelf.Import;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Import.Sources;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Import.Export;
 
@@ -25,11 +28,11 @@ public sealed class UserExportTests(PostgresFixture postgres)
         var other = await h.AddUserAsync("other", h.LibraryId);
         var hiddenLibrary = await h.Host.CreateLibraryAsync("Hidden", ItemHost.Movies, h.Host.Folder("hidden"));
         var shows = await h.Host.CreateLibraryAsync("Shows", ItemHost.Shows, h.Host.Folder("shows"));
-        var visible = await h.Host.AddItemAsync(h.LibraryId, ItemKind.Movie, "Visible Movie", file: Path.Combine(h.Folder, "visible.mkv"));
-        var hidden = await h.Host.AddItemAsync(hiddenLibrary.Id, ItemKind.Movie, "Secret Movie");
-        var show = await h.Host.AddItemAsync(shows.Id, ItemKind.Show, "Show");
-        var season = await h.Host.AddItemAsync(shows.Id, ItemKind.Season, "Season 1", parentId: show.Id, index: 1);
-        var episode = await h.Host.AddItemAsync(shows.Id, ItemKind.Episode, "Pilot", parentId: season.Id, index: 2);
+        var visible = await h.Host.AddItemAsync(h.LibraryId, VideoKinds.Movie, "Visible Movie", file: Path.Combine(h.Folder, "visible.mkv"));
+        var hidden = await h.Host.AddItemAsync(hiddenLibrary.Id, VideoKinds.Movie, "Secret Movie");
+        var show = await h.Host.AddItemAsync(shows.Id, VideoKinds.Show, "Show");
+        var season = await h.Host.AddItemAsync(shows.Id, VideoKinds.Season, "Season 1", parentId: show.Id, index: 1);
+        var episode = await h.Host.AddItemAsync(shows.Id, VideoKinds.Episode, "Pilot", parentId: season.Id, index: 2);
         await using (var db = await h.Host.ContextAsync())
         {
             db.UserLibraryAccess.Add(new UserLibraryAccess { UserId = userId, LibraryId = shows.Id });
@@ -85,7 +88,7 @@ public sealed class UserExportTests(PostgresFixture postgres)
         Assert.False(hidden.Matchable);
         Assert.Equal(42, hidden.PositionTicks);
 
-        var episode = Assert.Single(export.Items, i => i.Kind == ItemKind.Episode);
+        var episode = Assert.Single(export.Items, i => i.Kind == VideoKinds.Episode);
         Assert.Equal(1, episode.Season);
         Assert.Equal(2, episode.Episode);
         Assert.Equal("777", episode.Show!["externalIds"]!["tvdb"]!.GetValue<string>());
@@ -123,5 +126,27 @@ public sealed class UserExportTests(PostgresFixture postgres)
         // Der eigene Export schreibt kein Audit.
         Assert.Equal(HttpStatusCode.OK, (await f.H.Host.SendAsync(HttpMethod.Get, "/users/me/export?scope=full", userId: f.UserId)).StatusCode);
         Assert.Equal(1, await db.SecurityAudits.CountAsync(a => a.Kind == SecurityAuditKind.UserDataExported, Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Source_only_entries_carry_the_import_kind_as_item_kind(DatabaseKind kind)
+    {
+        var h = await SourcesHarness.StartSourcesAsync(kind, postgres);
+        await using var _ = h;
+        var userId = await h.AddUserAsync("anna", h.LibraryId);
+        await h.AddUnmatchedAsync(userId, "u1", parked: 1, firstEvent: 0);
+        var episode = await h.AddUnmatchedAsync(userId, "u2", parked: 2, firstEvent: 10);
+        await using (var db = await h.Host.ContextAsync())
+        {
+            (await db.ImportSourceItems.SingleAsync(s => s.Id == episode.Id, Ct)).Kind = ImportItemKind.Episode;
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var response = await h.Host.SendAsync(HttpMethod.Get, "/users/me/export", userId: userId);
+        var items = JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!["items"]!.AsArray();
+
+        var kinds = items.ToDictionary(i => i!["sourceExternalIds"]!["imdb"]!.GetValue<string>(), i => i!["kind"]!.GetValue<string>());
+        Assert.Equal(new Dictionary<string, string> { ["tt-u1"] = "movie", ["tt-u2"] = "episode" }, kinds);
     }
 }

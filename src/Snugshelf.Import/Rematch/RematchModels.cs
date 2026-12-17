@@ -43,7 +43,7 @@ internal sealed record StoredSourceItem(
     Guid ImportSourceId,
     string SourceItemKey,
     string SourceLibraryKey,
-    Core.Entities.ItemKind Kind,
+    ImportItemKind Kind,
     Guid? ItemId,
     Core.Entities.ImportMatchStatus Status,
     Core.Entities.ImportMatchedBy MatchedBy,

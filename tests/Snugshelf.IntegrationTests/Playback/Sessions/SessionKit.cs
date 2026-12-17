@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Playback;
 using Snugshelf.IntegrationTests.Auth;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Auth;
 
 namespace Snugshelf.IntegrationTests.Playback.Sessions;
@@ -73,7 +74,7 @@ internal static class SessionKit
         var now = DateTimeOffset.UtcNow;
         var item = new Item
         {
-            LibraryId = first.LibraryId, Kind = ItemKind.Movie, Title = "Film 2", SortTitle = "Film 2", AddedAt = now, CreatedAt = now, UpdatedAt = now,
+            LibraryId = first.LibraryId, Kind = VideoKinds.Movie, Title = "Film 2", SortTitle = "Film 2", AddedAt = now, CreatedAt = now, UpdatedAt = now,
         };
         var version = new MediaVersion { ItemId = item.Id, Container = "mkv", Height = 1080 };
         var media = new MediaFile

@@ -11,6 +11,7 @@ using Snugshelf.Import;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Api;
 
 namespace Snugshelf.IntegrationTests.Import.Sources;
@@ -142,7 +143,7 @@ public sealed class ImportSourceLifecycleTests(PostgresFixture postgres)
     {
         await using var h = await SourcesHarness.StartSourcesAsync(kind, postgres);
         var userId = await h.AddUserAsync("anna", h.LibraryId);
-        var movie = await h.Host.AddItemAsync(h.LibraryId, ItemKind.Movie, "Movie");
+        var movie = await h.Host.AddItemAsync(h.LibraryId, VideoKinds.Movie, "Movie");
         await h.AddImportedAsync(userId, movie.Id, "m1", events: 2, offset: 3);
         await RebuildAsync(h, movie.Id);
 
@@ -219,7 +220,7 @@ public sealed class ImportSourceLifecycleTests(PostgresFixture postgres)
     {
         await using var h = await SourcesHarness.StartSourcesAsync(kind, postgres);
         var userId = await h.AddUserAsync("anna", h.LibraryId);
-        var movie = await h.Host.AddItemAsync(h.LibraryId, ItemKind.Movie, "Movie");
+        var movie = await h.Host.AddItemAsync(h.LibraryId, VideoKinds.Movie, "Movie");
         await h.AddImportedAsync(userId, movie.Id, "m1", events: 2, offset: 3);
         await h.AddUnmatchedAsync(userId, "u1", parked: 3, firstEvent: 10);
         await RebuildAsync(h, movie.Id);

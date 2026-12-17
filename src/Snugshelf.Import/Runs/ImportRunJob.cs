@@ -243,11 +243,11 @@ public sealed partial class ImportRunJob(
         }
 
         // Doppelfolgen (D97): Haupt-Quell-Item über die Nummern, sonst kleinste Episodennummer.
-        var episodeItems = decided.Where(d => d.Item.Kind == ItemKind.Episode && d.Outcome.Status == ImportMatchStatus.Matched)
+        var episodeItems = decided.Where(d => d.Item.Kind == ImportItemKind.Episode && d.Outcome.Status == ImportMatchStatus.Matched)
             .Select(d => d.Outcome.ItemId!.Value).Distinct().ToList();
         var numbers = await EpisodeNumbersAsync(db, episodeItems, cancellationToken).ConfigureAwait(false);
         var parts = PartEpisodeRule.Parts(decided
-            .Where(d => d.Item.Kind == ItemKind.Episode && d.Outcome.Status == ImportMatchStatus.Matched)
+            .Where(d => d.Item.Kind == ImportItemKind.Episode && d.Outcome.Status == ImportMatchStatus.Matched)
             .Select(d => new PartCandidate(d.Item.Key, d.Item.LibraryKey, d.Outcome.ItemId!.Value,
                 d.Item.Episode is { } e && numbers.TryGetValue(d.Outcome.ItemId!.Value, out var n) && n == (e.Season, e.Episode),
                 d.Item.Episode?.Episode)));

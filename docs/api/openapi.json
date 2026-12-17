@@ -26909,6 +26909,14 @@
         ],
         "default": "none"
       },
+      "ImportItemKind": {
+        "enum": [
+          "movie",
+          "show",
+          "season",
+          "episode"
+        ]
+      },
       "ImportMatchedBy": {
         "enum": [
           "auto",
@@ -27130,7 +27138,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/ItemKind"
+            "$ref": "#/components/schemas/ImportItemKind"
           },
           "title": {
             "type": [
@@ -27500,7 +27508,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/ItemKind"
+            "$ref": "#/components/schemas/ImportItemKind"
           },
           "status": {
             "$ref": "#/components/schemas/ImportMatchStatus"
@@ -32630,7 +32638,7 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/ItemKind"
+            "$ref": "#/components/schemas/ImportItemKind"
           },
           "mappedLibraryId": {
             "type": [

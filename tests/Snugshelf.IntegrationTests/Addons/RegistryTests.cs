@@ -16,6 +16,7 @@ using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Configuration;
@@ -178,7 +179,7 @@ public sealed class RegistryTests(PostgresFixture postgres)
     {
         await using var host = await AddonFixtures.StartWithAsync(kind, postgres, AddonFixture.Full);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie");
         var outsider = await host.AddUserAsync();
 
         var german = await HomeAsync(host, TestAuth.Admin(host.AdminId), "de-DE,de;q=0.9,en;q=0.5");

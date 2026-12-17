@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
@@ -13,6 +14,7 @@ using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Home;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Refresh;
@@ -42,7 +44,7 @@ public sealed class FeaturedCandidateCacheTests(PostgresFixture postgres)
     {
         Guid[] fromDatabase;
         await using (var db = await services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>().CreateDbContextAsync(Ct))
-            fromDatabase = [.. (await FeaturedHub.CandidatesAsync(db, viewer, libraries, Ct)).Order()];
+            fromDatabase = [.. (await FeaturedHub.CandidatesAsync(db, services.GetRequiredService<IItemKinds>(), viewer, libraries, Ct)).Order()];
         Guid[] sorted = [.. expected.Order()];
         Assert.Equal(sorted, fromDatabase);
         var cached = await CachedAsync(services, viewer, libraries);
@@ -81,21 +83,21 @@ public sealed class FeaturedCandidateCacheTests(PostgresFixture postgres)
         var removed = DateTimeOffset.UtcNow;
 
         // S1: the visible season holds only a too-high episode, the visible episode sits in a too-high season.
-        var s1 = await AddAsync(host, a, new SeedItem("S1", ItemKind.Show, AgeRating: 6));
-        var s1a = await AddAsync(host, a, new SeedItem("S1 A", ItemKind.Season, ParentId: s1, Index: 1, AgeRating: 6));
-        await AddAsync(host, a, new SeedItem("S1 A E1", ItemKind.Episode, ParentId: s1a, Index: 1, AgeRating: 18));
-        var s1b = await AddAsync(host, a, new SeedItem("S1 B", ItemKind.Season, ParentId: s1, Index: 2, AgeRating: 16));
-        await AddAsync(host, a, new SeedItem("S1 B E1", ItemKind.Episode, ParentId: s1b, Index: 1, AgeRating: 6));
-        var s2 = await AddAsync(host, a, new SeedItem("S2", ItemKind.Show, AgeRating: 6));
-        var s2a = await AddAsync(host, a, new SeedItem("S2 A", ItemKind.Season, ParentId: s2, Index: 1, AgeRating: 6));
-        var s2e1 = await AddAsync(host, a, new SeedItem("S2 A E1", ItemKind.Episode, ParentId: s2a, Index: 1, AgeRating: 6));
-        await AddAsync(host, a, new SeedItem("S2 A E2", ItemKind.Episode, ParentId: s2a, Index: 2, AgeRating: 18));
-        var s3 = await AddAsync(host, a, new SeedItem("S3", ItemKind.Show, AgeRating: 6));
-        var s3a = await AddAsync(host, a, new SeedItem("S3 A", ItemKind.Season, ParentId: s3, Index: 1, AgeRating: 6));
-        await AddAsync(host, a, new SeedItem("S3 A E1", ItemKind.Episode, ParentId: s3a, Index: 1, AgeRating: 6, RemovedAt: removed));
-        var s4 = await AddAsync(host, a, new SeedItem("S4", ItemKind.Show, AgeRating: 6));
-        var s4a = await AddAsync(host, a, new SeedItem("S4 A", ItemKind.Season, ParentId: s4, Index: 1, AgeRating: 6, RemovedAt: removed));
-        await AddAsync(host, a, new SeedItem("S4 A E1", ItemKind.Episode, ParentId: s4a, Index: 1, AgeRating: 6));
+        var s1 = await AddAsync(host, a, new SeedItem("S1", VideoKinds.Show, AgeRating: 6));
+        var s1a = await AddAsync(host, a, new SeedItem("S1 A", VideoKinds.Season, ParentId: s1, Index: 1, AgeRating: 6));
+        await AddAsync(host, a, new SeedItem("S1 A E1", VideoKinds.Episode, ParentId: s1a, Index: 1, AgeRating: 18));
+        var s1b = await AddAsync(host, a, new SeedItem("S1 B", VideoKinds.Season, ParentId: s1, Index: 2, AgeRating: 16));
+        await AddAsync(host, a, new SeedItem("S1 B E1", VideoKinds.Episode, ParentId: s1b, Index: 1, AgeRating: 6));
+        var s2 = await AddAsync(host, a, new SeedItem("S2", VideoKinds.Show, AgeRating: 6));
+        var s2a = await AddAsync(host, a, new SeedItem("S2 A", VideoKinds.Season, ParentId: s2, Index: 1, AgeRating: 6));
+        var s2e1 = await AddAsync(host, a, new SeedItem("S2 A E1", VideoKinds.Episode, ParentId: s2a, Index: 1, AgeRating: 6));
+        await AddAsync(host, a, new SeedItem("S2 A E2", VideoKinds.Episode, ParentId: s2a, Index: 2, AgeRating: 18));
+        var s3 = await AddAsync(host, a, new SeedItem("S3", VideoKinds.Show, AgeRating: 6));
+        var s3a = await AddAsync(host, a, new SeedItem("S3 A", VideoKinds.Season, ParentId: s3, Index: 1, AgeRating: 6));
+        await AddAsync(host, a, new SeedItem("S3 A E1", VideoKinds.Episode, ParentId: s3a, Index: 1, AgeRating: 6, RemovedAt: removed));
+        var s4 = await AddAsync(host, a, new SeedItem("S4", VideoKinds.Show, AgeRating: 6));
+        var s4a = await AddAsync(host, a, new SeedItem("S4 A", VideoKinds.Season, ParentId: s4, Index: 1, AgeRating: 6, RemovedAt: removed));
+        await AddAsync(host, a, new SeedItem("S4 A E1", VideoKinds.Episode, ParentId: s4a, Index: 1, AgeRating: 6));
 
         var shown = await ViewerAsync(host, await UserAsync(host, [a, b], new { maxAge = 12, unratedPolicy = "show" }));
         var hidden = await ViewerAsync(host, await UserAsync(host, [a, b], new { maxAge = 12, unratedPolicy = "hide" }));
@@ -241,7 +243,7 @@ public sealed class FeaturedCandidateCacheTests(PostgresFixture postgres)
 
     private static async Task<Guid> TmdbMovieAsync(ItemHost host, Guid library, string title, int tmdbId)
     {
-        var movie = await host.AddItemAsync(library, ItemKind.Movie, title);
+        var movie = await host.AddItemAsync(library, VideoKinds.Movie, title);
         await using var db = await host.ContextAsync();
         db.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = "tmdb", Value = tmdbId.ToString(System.Globalization.CultureInfo.InvariantCulture) });
         await db.SaveChangesAsync(Ct);

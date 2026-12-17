@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
@@ -27,7 +28,12 @@ public sealed record PreviewFrame(PreviewOutcome Outcome, string? Path = null, D
 /// <c>VisibleItemsFor</c> (Admins alles) und liefert die Datei der besten Version (<see cref="TrickplayVersions.Best"/>).
 /// Ändert sich die beste Version, gelten alte URLs nicht mehr (401, der Client holt neue).
 /// </summary>
-public sealed class TrickplayService(IDbContextFactory<SnugshelfDbContext> contexts, IMediaUrlSigner signer, IItemVisibilityCache visibility, TrickplayFiles files)
+public sealed class TrickplayService(
+    IDbContextFactory<SnugshelfDbContext> contexts,
+    IMediaUrlSigner signer,
+    IItemVisibilityCache visibility,
+    IItemKinds kinds,
+    TrickplayFiles files)
 {
     /// <summary>Signierte relative URLs (zu <c>Http:BaseUrl</c>), leer ohne Bilder oder für Serien und Staffeln. <c>null</c> = nicht sichtbar.</summary>
     public async Task<PreviewsView?> ListAsync(Guid userId, bool isAdmin, Guid itemId, CancellationToken cancellationToken)
@@ -40,7 +46,7 @@ public sealed class TrickplayService(IDbContextFactory<SnugshelfDbContext> conte
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (item is null)
             return null;
-        if (item.Kind is not (ItemKind.Movie or ItemKind.Episode)
+        if (!kinds.Has(item.Kind, ItemKindFlags.Progress)
             || await FramesAsync(db, itemId, cancellationToken).ConfigureAwait(false) is not { } frames)
             return new PreviewsView([]);
         var generation = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.TokenGeneration)
@@ -63,7 +69,7 @@ public sealed class TrickplayService(IDbContextFactory<SnugshelfDbContext> conte
             return new PreviewFrame(PreviewOutcome.TokenInvalid);
         var kind = await db.VisibleItemsFor(viewer).Where(i => i.Id == itemId).Select(i => (ItemKind?)i.Kind)
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        if (kind is not (ItemKind.Movie or ItemKind.Episode)
+        if (kind is not { } found || !kinds.Has(found, ItemKindFlags.Progress)
             || await FramesAsync(db, itemId, cancellationToken).ConfigureAwait(false) is not { } frames || index < 0 || index >= frames.Count)
             return new PreviewFrame(PreviewOutcome.NotFound);
         switch (signer.VerifyProviderImage(token, Reference(frames.VersionId, index), user.TokenGeneration))

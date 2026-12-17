@@ -1,5 +1,6 @@
 using System.Globalization;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items.Kinds;
 
 namespace Snugshelf.Streaming.LiveTv.Schedule.Engine.Fillers;
 
@@ -55,18 +56,18 @@ public static class FillerRules
         return breaks;
     }
 
-    /// <summary>The title of a program playing <paramref name="item"/> without a custom title: movie or clip title, else <c>{show} - S{ss}E{ee} - {episode}</c>.</summary>
+    /// <summary>The title of a program playing <paramref name="item"/> without a custom title: a series entry (D165) with series title and numbers as <c>{show} - S{ss}E{ee} - {episode}</c>, else the item title.</summary>
     public static string DefaultTitle(SourceItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return DefaultTitle(item.Kind, item.Title, item.ShowTitle, item.Season, item.Episode);
+        return DefaultTitle(item.Role, item.Title, item.ShowTitle, item.Season, item.Episode);
     }
 
     /// <summary><see cref="DefaultTitle(SourceItem)"/> for callers that read the item fields without a <see cref="SourceItem"/>.</summary>
-    public static string DefaultTitle(ItemKind kind, string itemTitle, string? showTitle, int? season, int? episode)
+    public static string DefaultTitle(ItemKindRole? role, string itemTitle, string? showTitle, int? season, int? episode)
     {
         ArgumentNullException.ThrowIfNull(itemTitle);
-        var title = (kind, showTitle, season, episode) is (ItemKind.Episode, { } show, { } s, { } e)
+        var title = (role, showTitle, season, episode) is (ItemKindRole.SeriesEntry, { } show, { } s, { } e)
             ? string.Create(CultureInfo.InvariantCulture, $"{show} - S{s:00}E{e:00} - {itemTitle}")
             : itemTitle;
         return title.Length > MaxTitleLength ? title[..MaxTitleLength] : title;

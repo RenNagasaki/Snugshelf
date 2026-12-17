@@ -29,6 +29,11 @@ plan `docs/plans/2026-12-02-m6-schedule.md` (archived after the merge). Endpoint
 - **Direct item readers:** only `ChannelScheduleBuilder` and `ChannelRatingCalculator` may read `db.Items`
   (`ItemVisibilityTests`); every other class uses `db.VisibleItemsFor`. The builder reads items only through the
   calculator's queries; there is no second source closure or clip query.
+- **Roles, not kinds (D165):** `ChannelRatingCalculator.KindFits` maps the stored `ScheduleSourceKind` to roles (Movie =
+  listed `standalone`, Show/Season/Episode = `series-entry` below the source, Playlist = playable with `progress`); an
+  unregistered kind never fits, so it is never scheduled. `SourceItem` carries `Role` (guide title format and
+  multi-part grouping only for `series-entry`); filler libraries and clips are those with a `filler-capable` kind
+  (`LibraryTypesWith`, `Has`). Role proof: `IntegrationTests/Kinds/RoleLiveTvTests`.
 - **One rule each, never a copy:** `ChannelAccess.CanCreate`/`CanSee`, `ClipTags.Normalize`, `MediaParts.DefaultVersion`
   and `Playable`, `ItemViewer.AllowsRating`, `ClipQueries.Matching` on `ChannelRatingCalculator.ClipItemSourceAsync`,
   `VersionChapters` (`Data/Playback`) for chapters on the version axis, `FillerRules.DefaultTitle` for titles.

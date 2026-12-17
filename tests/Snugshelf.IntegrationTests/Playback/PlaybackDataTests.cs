@@ -11,6 +11,7 @@ using Snugshelf.Data.Playback;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Playback;
 
@@ -87,7 +88,7 @@ public sealed class PlaybackDataTests(PostgresFixture postgres)
     {
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
-        var movie = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
+        var movie = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
         await AddSessionAsync(f, movie.Id, endedAt: T0);
         await AddSessionAsync(f, movie.Id);
 
@@ -102,7 +103,7 @@ public sealed class PlaybackDataTests(PostgresFixture postgres)
     {
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
-        var movie = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
+        var movie = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
         var session = await AddSessionAsync(f, movie.Id, endedAt: T0, withEvent: true);
 
         await using var db = await host.ContextAsync();
@@ -116,7 +117,7 @@ public sealed class PlaybackDataTests(PostgresFixture postgres)
     {
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
-        var movie = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
+        var movie = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
         var session = await AddSessionAsync(f, movie.Id, endedAt: T0, withEvent: true);
 
         await using (var db = await host.ContextAsync())
@@ -134,8 +135,8 @@ public sealed class PlaybackDataTests(PostgresFixture postgres)
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
         var purger = host.Host.Services.GetRequiredService<IItemPurger>();
-        var open = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Open", file: Path.Combine(f.Folder, "open.mkv"), removedAt: T0);
-        var ended = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Ended", file: Path.Combine(f.Folder, "ended.mkv"), removedAt: T0);
+        var open = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Open", file: Path.Combine(f.Folder, "open.mkv"), removedAt: T0);
+        var ended = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Ended", file: Path.Combine(f.Folder, "ended.mkv"), removedAt: T0);
         await AddSessionAsync(f, open.Id);
         await AddSessionAsync(f, ended.Id, endedAt: T0, withEvent: true);
 
@@ -159,9 +160,9 @@ public sealed class PlaybackDataTests(PostgresFixture postgres)
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
         var purger = host.Host.Services.GetRequiredService<IItemPurger>();
-        var show = await host.AddItemAsync(f.LibraryId, ItemKind.Show, "Show");
-        var season = await host.AddItemAsync(f.LibraryId, ItemKind.Season, "Season 1", show.Id, index: 1);
-        var episode = await host.AddItemAsync(f.LibraryId, ItemKind.Episode, "Pilot", season.Id, Path.Combine(f.Folder, "pilot.mkv"), 1);
+        var show = await host.AddItemAsync(f.LibraryId, VideoKinds.Show, "Show");
+        var season = await host.AddItemAsync(f.LibraryId, VideoKinds.Season, "Season 1", show.Id, index: 1);
+        var episode = await host.AddItemAsync(f.LibraryId, VideoKinds.Episode, "Pilot", season.Id, Path.Combine(f.Folder, "pilot.mkv"), 1);
         await AddSessionAsync(f, episode.Id, endedAt: T0, withEvent: true);
         var other = await AddDeviceAsync(host, f.UserId, T0);
         await using (var db = await host.ContextAsync())
@@ -191,10 +192,10 @@ public sealed class PlaybackDataTests(PostgresFixture postgres)
     {
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
-        var target = await host.AddItemAsync(f.LibraryId, ItemKind.Show, "Show");
-        var source = await host.AddItemAsync(f.LibraryId, ItemKind.Show, "Show");
-        var targetMovie = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
-        var sourceMovie = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(f.Folder, "b.mkv"));
+        var target = await host.AddItemAsync(f.LibraryId, VideoKinds.Show, "Show");
+        var source = await host.AddItemAsync(f.LibraryId, VideoKinds.Show, "Show");
+        var targetMovie = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
+        var sourceMovie = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(f.Folder, "b.mkv"));
         var other = await host.AddUserAsync();
         await AddSessionAsync(f, targetMovie.Id, endedAt: T0);
         var open = await AddSessionAsync(f, sourceMovie.Id);
@@ -241,8 +242,8 @@ public sealed class PlaybackDataTests(PostgresFixture postgres)
     {
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
-        var show = await host.AddItemAsync(f.LibraryId, ItemKind.Show, "Show");
-        var movie = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
+        var show = await host.AddItemAsync(f.LibraryId, VideoKinds.Show, "Show");
+        var movie = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
         await AddSessionAsync(f, movie.Id, endedAt: T0, withEvent: true);
         await using (var db = await host.ContextAsync())
         {
@@ -269,7 +270,7 @@ public sealed class PlaybackDataTests(PostgresFixture postgres)
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
         var endedAt = T0.AddDays(400);
-        var movie = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
+        var movie = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
         var version = await VersionAsync(host, movie.Id);
         await AddSessionAsync(f, movie.Id, endedAt: endedAt, withEvent: true);
         await using (var db = await host.ContextAsync())

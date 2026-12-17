@@ -1,4 +1,5 @@
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items.Kinds;
 
 namespace Snugshelf.Data.LiveTv;
 
@@ -10,14 +11,16 @@ namespace Snugshelf.Data.LiveTv;
 public static class ClipQueries
 {
     /// <summary>
-    /// Not removed clips of <paramref name="items"/>, optionally only of <paramref name="libraryId"/> and only those
+    /// Not removed clips of <paramref name="items"/> (kinds with <see cref="ItemKindFlags.FillerCapable"/>, D165), optionally only of <paramref name="libraryId"/> and only those
     /// carrying <paramref name="normalizedTag"/> (already through <c>ClipTags.Normalize</c>; compared ordinal).
     /// </summary>
-    public static IQueryable<Item> Matching(IQueryable<Item> items, IQueryable<ClipTag> tags, Guid? libraryId, string? normalizedTag)
+    public static IQueryable<Item> Matching(IQueryable<Item> items, IQueryable<ClipTag> tags, IItemKinds kinds, Guid? libraryId, string? normalizedTag)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(tags);
-        var clips = items.Where(i => i.Kind == ItemKind.Clip && i.RemovedAt == null);
+        ArgumentNullException.ThrowIfNull(kinds);
+        var fillers = kinds.WithFlag(ItemKindFlags.FillerCapable);
+        var clips = items.Where(i => fillers.Contains(i.Kind) && i.RemovedAt == null);
         if (libraryId is { } library)
             clips = clips.Where(i => i.LibraryId == library);
         if (normalizedTag is not null)

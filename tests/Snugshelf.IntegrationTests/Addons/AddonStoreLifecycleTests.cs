@@ -14,6 +14,7 @@ using Snugshelf.Data.Items;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Users;
 
@@ -47,7 +48,7 @@ public sealed class AddonStoreLifecycleTests(PostgresFixture postgres)
         var callback = new Callback(Addon);
         await using var host = await StartAsync(kind, postgres, callback);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie", removedAt: DateTimeOffset.UtcNow);
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie", removedAt: DateTimeOffset.UtcNow);
         await using (var db = await host.ContextAsync())
         {
             db.AddonData.AddRange(Row(AddonDataScope.Item, "movie", item: movie.Id), Row(AddonDataScope.Global, "global"));
@@ -71,7 +72,7 @@ public sealed class AddonStoreLifecycleTests(PostgresFixture postgres)
         var callback = new Callback(Addon) { ThrowOnPurge = true };
         await using var host = await StartAsync(kind, postgres, callback);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie", removedAt: DateTimeOffset.UtcNow);
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie", removedAt: DateTimeOffset.UtcNow);
         await using (var db = await host.ContextAsync())
         {
             db.AddonData.Add(Row(AddonDataScope.Item, "movie", item: movie.Id));
@@ -97,7 +98,7 @@ public sealed class AddonStoreLifecycleTests(PostgresFixture postgres)
         var callback = new Callback(Addon) { ThrowOnPurge = true };
         await using var host = await StartAsync(kind, postgres, callback);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie");
         await using (var db = await host.ContextAsync())
         {
             db.AddonData.AddRange(Row(AddonDataScope.Item, "movie", item: movie.Id), Row(AddonDataScope.Library, "library", library: library.Id));
@@ -243,7 +244,7 @@ public sealed class AddonStoreLifecycleTests(PostgresFixture postgres)
         var part = new ExportPart(Other, "stats", new JsonObject { ["plays"] = 3 });
         await using var host = await ItemHost.StartAsync(kind, postgres, s => s.AddSingleton<IAddonExportParts>(new ExportParts([part])));
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie");
         var user = await host.AddUserAsync();
         var other = await host.AddUserAsync();
         await using (var db = await host.ContextAsync())
@@ -279,7 +280,7 @@ public sealed class AddonStoreLifecycleTests(PostgresFixture postgres)
         var user = new User { Name = "anna", NameKey = "ANNA", CreatedAt = T0 };
         Item Movie(string title) => new()
         {
-            LibraryId = library.Id, Kind = ItemKind.Movie, Title = title, SortTitle = title, AddedAt = T0, AddedAtSource = AddedAtSource.Scan,
+            LibraryId = library.Id, Kind = VideoKinds.Movie, Title = title, SortTitle = title, AddedAt = T0, AddedAtSource = AddedAtSource.Scan,
             CreatedAt = T0, UpdatedAt = T0,
         };
         var from = Movie("From");

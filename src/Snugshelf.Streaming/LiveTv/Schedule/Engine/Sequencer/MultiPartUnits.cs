@@ -1,10 +1,10 @@
 using System.Text.RegularExpressions;
-using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items.Kinds;
 
 namespace Snugshelf.Streaming.LiveTv.Schedule.Engine.Sequencer;
 
 /// <summary>
-/// Multi-part episodes (decision Q2): consecutive episodes of one season whose titles are equal after removing a trailing
+/// Multi-part episodes (decision Q2): consecutive series entries (<see cref="ItemKindRole.SeriesEntry"/>, D165) of one season whose titles are equal after removing a trailing
 /// part marker form one unit. Markers are <c>(1)</c>, <c>(I)</c>, <c>Part 1</c>, <c>Pt. 2</c>, <c>Teil 1</c>; roman numerals
 /// only in parentheses or after <c>Part</c>/<c>Pt.</c>/<c>Teil</c>, so "Episode I" and "Episode II" stay apart.
 /// </summary>
@@ -35,11 +35,11 @@ internal static partial class MultiPartUnits
         return units;
     }
 
-    /// <summary>The title without its trailing part marker; null when the item is no episode or has no marker.</summary>
+    /// <summary>The title without its trailing part marker; null when the item is no series entry or has no marker.</summary>
     public static string? BaseTitle(SourceItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (item.Kind != ItemKind.Episode)
+        if (item.Role != ItemKindRole.SeriesEntry)
             return null;
         var match = Marker().Match(item.Title);
         return match.Success ? match.Groups["base"].Value.Trim() : null;

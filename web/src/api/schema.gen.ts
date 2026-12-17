@@ -6045,6 +6045,8 @@ export interface components {
          */
         ImportInvitationState: "none" | "pending" | "expired";
         /** @enum {unknown} */
+        ImportItemKind: "movie" | "show" | "season" | "episode";
+        /** @enum {unknown} */
         ImportMatchedBy: "auto" | "manual";
         /** @enum {unknown} */
         ImportMatchStatus: "matched" | "unmatched" | "conflict";
@@ -6096,7 +6098,7 @@ export interface components {
         ImportRunUnmatchedItem: {
             sourceItemKey: string;
             sourceLibraryKey: string;
-            kind: components["schemas"]["ItemKind"];
+            kind: components["schemas"]["ImportItemKind"];
             title: null | string;
             /** Format: int32 */
             year: null | number | string;
@@ -6179,7 +6181,7 @@ export interface components {
             id: string;
             sourceItemKey: string;
             sourceLibraryKey: string;
-            kind: components["schemas"]["ItemKind"];
+            kind: components["schemas"]["ImportItemKind"];
             status: components["schemas"]["ImportMatchStatus"];
             matchedBy: components["schemas"]["ImportMatchedBy"];
             /** Format: uuid */
@@ -7368,7 +7370,7 @@ export interface components {
         SourceLibraryView: {
             key: string;
             name: string;
-            kind: components["schemas"]["ItemKind"];
+            kind: components["schemas"]["ImportItemKind"];
             /** Format: uuid */
             mappedLibraryId: null | string;
         };

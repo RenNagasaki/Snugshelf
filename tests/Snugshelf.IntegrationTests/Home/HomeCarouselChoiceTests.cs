@@ -12,6 +12,7 @@ using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Home;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Tests;
@@ -95,14 +96,14 @@ public sealed class HomeCarouselChoiceTests(PostgresFixture postgres)
         var movies = await BrowseSeed.AddAsync(host, library.Id, [.. Enumerable.Range(1, 11).Select(n => new SeedItem($"{name} M{n}", AgeRating: 12))]);
         var adult = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem($"{name} Adult", AgeRating: 18)))[0];
         var removed = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem($"{name} Removed", AgeRating: 0, RemovedAt: DateTimeOffset.UtcNow)))[0];
-        var show = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem($"{name} Show", ItemKind.Show, AgeRating: 12)))[0];
-        var season = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem("S1", ItemKind.Season, ParentId: show.Id, Index: 1, AgeRating: 12)))[0];
-        await BrowseSeed.AddAsync(host, library.Id, new SeedItem("E1", ItemKind.Episode, ParentId: season.Id, Index: 1, AgeRating: 12));
-        var empty = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem($"{name} Empty", ItemKind.Show, AgeRating: 12)))[0];
-        var emptySeason = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem("S1", ItemKind.Season, ParentId: empty.Id, Index: 1, AgeRating: 12)))[0];
+        var show = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem($"{name} Show", VideoKinds.Show, AgeRating: 12)))[0];
+        var season = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem("S1", VideoKinds.Season, ParentId: show.Id, Index: 1, AgeRating: 12)))[0];
+        await BrowseSeed.AddAsync(host, library.Id, new SeedItem("E1", VideoKinds.Episode, ParentId: season.Id, Index: 1, AgeRating: 12));
+        var empty = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem($"{name} Empty", VideoKinds.Show, AgeRating: 12)))[0];
+        var emptySeason = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem("S1", VideoKinds.Season, ParentId: empty.Id, Index: 1, AgeRating: 12)))[0];
         await BrowseSeed.AddAsync(host, library.Id,
-            new SeedItem("E1", ItemKind.Episode, ParentId: emptySeason.Id, Index: 1, AgeRating: 18),
-            new SeedItem("E2", ItemKind.Episode, ParentId: emptySeason.Id, Index: 2, AgeRating: 12, RemovedAt: DateTimeOffset.UtcNow));
+            new SeedItem("E1", VideoKinds.Episode, ParentId: emptySeason.Id, Index: 1, AgeRating: 18),
+            new SeedItem("E2", VideoKinds.Episode, ParentId: emptySeason.Id, Index: 2, AgeRating: 12, RemovedAt: DateTimeOffset.UtcNow));
         return new Seeded(library.Id, [.. movies.Select(m => m.Id), show.Id], [adult.Id, removed.Id, empty.Id]);
     }
 

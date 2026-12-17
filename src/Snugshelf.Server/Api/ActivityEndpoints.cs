@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
@@ -32,8 +33,8 @@ public static class ActivityEndpoints
     }
 
     private static async Task<Results<Ok<IReadOnlyList<ActivityView>>, ProblemHttpResult>> ListAsync(
-        ClaimsPrincipal principal, IActiveSessions sessions, ITranscodeManager transcodes, IDbContextFactory<SnugshelfDbContext> contexts,
-        CancellationToken cancellationToken)
+        ClaimsPrincipal principal, IActiveSessions sessions, ITranscodeManager transcodes, IItemKinds kinds,
+        IDbContextFactory<SnugshelfDbContext> contexts, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(principal) is not { } adminId)
             return ApiProblem.NotSignedIn();
@@ -50,8 +51,9 @@ public static class ActivityEndpoints
         var visible = db.VisibleItemsFor(ItemViewer.Admin(adminId));
         var items = await visible.Where(i => itemIds.Contains(i.Id))
             .Select(ActivityItem.Projection).ToDictionaryAsync(i => i.Id, cancellationToken);
-        // Folgen: Staffel und Serie dazu (M3 Welle 0d, Review M-3), je eine Abfrage.
-        var seasonIds = items.Values.Where(i => i.Kind == ItemKind.Episode && i.ParentId is not null).Select(i => i.ParentId!.Value).Distinct().ToList();
+        // Series entries get group and series (M3 Welle 0d, Review M-3, roles of D165), one query each.
+        bool IsEntry(ActivityItem? item) => item is not null && kinds.RoleOf(item.Kind) == ItemKindRole.SeriesEntry;
+        var seasonIds = items.Values.Where(i => IsEntry(i) && i.ParentId is not null).Select(i => i.ParentId!.Value).Distinct().ToList();
         var seasons = await visible.Where(i => seasonIds.Contains(i.Id))
             .Select(ActivityItem.Projection).ToDictionaryAsync(i => i.Id, cancellationToken);
         var showIds = seasons.Values.Where(i => i.ParentId is not null).Select(i => i.ParentId!.Value).Distinct().ToList();
@@ -59,12 +61,12 @@ public static class ActivityEndpoints
         return TypedResults.Ok<IReadOnlyList<ActivityView>>([.. active.Select(s =>
         {
             var item = items.GetValueOrDefault(s.ItemId);
-            var season = item?.Kind == ItemKind.Episode && item.ParentId is { } parent ? seasons.GetValueOrDefault(parent) : null;
+            var season = IsEntry(item) && item!.ParentId is { } parent ? seasons.GetValueOrDefault(parent) : null;
             var show = season?.ParentId is { } showId ? shows.GetValueOrDefault(showId) : null;
             return ActivityView.From(s, users.GetValueOrDefault(s.UserId, ""), devices.GetValueOrDefault(s.DeviceId, ""), item?.Title ?? "",
                 transcodes.EncoderOf(s.SessionId)) with
             {
-                ShowTitle = show, SeasonNumber = season?.IndexNumber, EpisodeNumber = item?.Kind == ItemKind.Episode ? item.IndexNumber : null,
+                ShowTitle = show, SeasonNumber = season?.IndexNumber, EpisodeNumber = IsEntry(item) ? item!.IndexNumber : null,
             };
         })]);
     }

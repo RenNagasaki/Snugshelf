@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data.History;
 
@@ -19,6 +20,7 @@ public sealed class UserItemStateService(
     IDbContextFactory<SnugshelfDbContext> contexts,
     IPlayCountRebuilder rebuilder,
     IEventBus bus,
+    IItemKinds kinds,
     TimeProvider time) : IUserItemStateService
 {
     /// <summary>Höchstzahl Episoden je Aufruf (Serie/Staffel), darüber 400 <c>item.state_too_large</c>.</summary>
@@ -60,12 +62,12 @@ public sealed class UserItemStateService(
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var visible = db.VisibleItemsFor(viewer);
         var item = await visible.FirstOrDefaultAsync(i => i.Id == itemId, cancellationToken).ConfigureAwait(false);
-        if (item is null || item.Kind == ItemKind.Clip)
+        if (item is null || kinds.Describe(item.Kind) is not { } descriptor || !Writable(descriptor))
             return new Applied(Fail(404, ItemErrors.NotFound, "Item not found."), []);
 
         var (targets, containers) = patch.Watched is null
             ? ([], [])
-            : await WatchTargetsAsync(visible, item, cancellationToken).ConfigureAwait(false);
+            : await WatchTargetsAsync(visible, item, descriptor.Role, cancellationToken).ConfigureAwait(false);
         if (targets.Count > MaxEpisodes)
             return new Applied(Fail(400, UserStateErrors.TooLarge,
                 $"Watched applies to at most {MaxEpisodes} episodes per request."), []);
@@ -159,44 +161,51 @@ public sealed class UserItemStateService(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
-        var state = (await UserStates.LoadAsync(db, viewer, [item], cancellationToken).ConfigureAwait(false))[item.Id];
+        var state = (await UserStates.LoadAsync(db, kinds, viewer, [item], cancellationToken).ConfigureAwait(false))[item.Id];
         return new Applied(new StateResult(state, 200), [.. changed]);
     }
 
     /// <summary>
-    /// Ziele von <c>watched</c> und die Container darüber, deren Zahl ungesehener Episoden sich ändert. Film/Episode: das
-    /// Item selbst. Staffel/Serie: die sichtbaren Episoden darunter (eine mehr als die Grenze, um sie zu erkennen). Bei der
+    /// State writes need <see cref="ItemKindFlags.Progress"/> on the item, or a container role whose watched cascade reaches
+    /// entries (D165); a kind without descriptor or a clip answers 404 as before.
+    /// </summary>
+    private static bool Writable(ItemKindDescriptor descriptor) =>
+        descriptor.Flags.HasFlag(ItemKindFlags.Progress) || descriptor.Role.IsContainer();
+
+    /// <summary>
+    /// Ziele von <c>watched</c> und die Container darüber, deren Zahl ungesehener Episoden sich ändert (Rollen, D165).
+    /// Standalone/Entry: das Item selbst. Group/Series: die sichtbaren Entries darunter (eine mehr als die Grenze, um sie zu erkennen). Bei der
     /// Serie erst die sichtbaren Staffeln, dann deren Episoden: der Join zweier gefilterter Abfragen brauchte unter
     /// Postgres ohne Statistik 2,4 s für 5.000 Episoden.
     /// </summary>
-    private static async Task<(List<Guid> Targets, List<Guid> Containers)> WatchTargetsAsync(
-        IQueryable<Item> visible, Item item, CancellationToken cancellationToken)
+    private async Task<(List<Guid> Targets, List<Guid> Containers)> WatchTargetsAsync(
+        IQueryable<Item> visible, Item item, ItemKindRole role, CancellationToken cancellationToken)
     {
         var id = item.Id;
-        switch (item.Kind)
+        var entries = kinds.WithRole(ItemKindRole.SeriesEntry);
+        switch (role)
         {
-            case ItemKind.Movie:
+            case ItemKindRole.Standalone:
                 return ([id], []);
-            case ItemKind.Clip:
-                return ([], []);
-            case ItemKind.Episode:
+            case ItemKindRole.SeriesEntry:
             {
                 if (item.ParentId is not { } seasonId)
                     return ([id], []);
                 var show = await visible.Where(s => s.Id == seasonId).Select(s => s.ParentId).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
                 return ([id], show is { } showId ? [seasonId, showId] : [seasonId]);
             }
-            case ItemKind.Season:
+            case ItemKindRole.SeriesGroup:
             {
-                var episodes = await visible.Where(e => e.Kind == ItemKind.Episode && e.ParentId == id).Select(e => e.Id)
+                var episodes = await visible.Where(e => entries.Contains(e.Kind) && e.ParentId == id).Select(e => e.Id)
                     .Take(MaxEpisodes + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
                 return (episodes, item.ParentId is { } showId ? [id, showId] : [id]);
             }
             default:
             {
-                var seasons = await visible.Where(s => s.Kind == ItemKind.Season && s.ParentId == id).Select(s => s.Id)
+                var groups = kinds.WithRole(ItemKindRole.SeriesGroup);
+                var seasons = await visible.Where(s => groups.Contains(s.Kind) && s.ParentId == id).Select(s => s.Id)
                     .ToListAsync(cancellationToken).ConfigureAwait(false);
-                var episodes = await visible.Where(e => e.Kind == ItemKind.Episode && e.ParentId != null && seasons.Contains(e.ParentId.Value))
+                var episodes = await visible.Where(e => entries.Contains(e.Kind) && e.ParentId != null && seasons.Contains(e.ParentId.Value))
                     .Select(e => e.Id).Take(MaxEpisodes + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
                 return (episodes, [id, .. seasons]);
             }

@@ -6,6 +6,7 @@ using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Items;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
@@ -32,12 +33,12 @@ public sealed class ItemUserViewTests(PostgresFixture postgres)
     private static async Task<(Guid Library, Item Show, Item Season, Item Episode, Item Movie)> SeedAsync(ItemHost host)
     {
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
-        var show = await host.AddItemAsync(shows.Id, ItemKind.Show, "Dark");
-        var season = await host.AddItemAsync(shows.Id, ItemKind.Season, "Staffel 1", show.Id, index: 1);
-        var episode = await host.AddItemAsync(shows.Id, ItemKind.Episode, "Geheimnisse", season.Id, Path.Combine(host.Folder("shows"), "e1.mkv"), 1);
-        await host.AddItemAsync(shows.Id, ItemKind.Episode, "Lügen", season.Id, Path.Combine(host.Folder("shows"), "e2.mkv"), 2);
+        var show = await host.AddItemAsync(shows.Id, VideoKinds.Show, "Dark");
+        var season = await host.AddItemAsync(shows.Id, VideoKinds.Season, "Staffel 1", show.Id, index: 1);
+        var episode = await host.AddItemAsync(shows.Id, VideoKinds.Episode, "Geheimnisse", season.Id, Path.Combine(host.Folder("shows"), "e1.mkv"), 1);
+        await host.AddItemAsync(shows.Id, VideoKinds.Episode, "Lügen", season.Id, Path.Combine(host.Folder("shows"), "e2.mkv"), 2);
         var hidden = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(hidden.Id, ItemKind.Movie, "Hidden", file: Path.Combine(host.Folder("movies"), "m.mkv"));
+        var movie = await host.AddItemAsync(hidden.Id, VideoKinds.Movie, "Hidden", file: Path.Combine(host.Folder("movies"), "m.mkv"));
         await using var db = await host.ContextAsync();
         db.ItemImages.Add(new ItemImage { ItemId = episode.Id, Kind = ImageKind.Thumb, Path = "x/thumb" });
         await db.SaveChangesAsync(Ct);

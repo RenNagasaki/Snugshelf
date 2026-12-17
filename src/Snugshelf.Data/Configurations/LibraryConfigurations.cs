@@ -54,7 +54,7 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
     public void Configure(EntityTypeBuilder<Item> builder)
     {
         builder.ToTable("Item");
-        builder.Property(i => i.Kind).HasConversion<string>().HasMaxLength(32);
+        builder.Property(i => i.Kind).HasConversion(k => k.Value, s => ItemKind.FromStored(s)).HasMaxLength(ItemKind.MaxLength);
         builder.Property(i => i.Title).HasMaxLength(Item.MaxTitleLength);
         builder.Property(i => i.SortTitle).HasMaxLength(Item.MaxTitleLength);
         builder.Property(i => i.SortKey).HasMaxLength(Item.MaxSortKeyLength);

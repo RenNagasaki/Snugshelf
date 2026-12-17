@@ -12,6 +12,7 @@ using Snugshelf.IntegrationTests.Cleanup.ArrDelete;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Scanning;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Scanning;
 using Snugshelf.Scanning.Probing;
 using Snugshelf.Server.Startup;
@@ -41,7 +42,7 @@ public sealed class ClipScanTests(PostgresFixture postgres)
         await using var db = await h.ContextAsync();
         var items = await db.Items.AsNoTracking().Where(i => i.LibraryId == library.Id).ToListAsync(Ct);
         Assert.Equal(["logo", "root", "spot"], items.Select(i => i.Title).Order(StringComparer.Ordinal));
-        Assert.All(items, i => Assert.Equal((ItemKind.Clip, (Guid?)null, (int?)16), (i.Kind, i.ParentId, i.EffectiveAgeRating)));
+        Assert.All(items, i => Assert.Equal((VideoKinds.Clip, (Guid?)null, (int?)16), (i.Kind, i.ParentId, i.EffectiveAgeRating)));
         foreach (var item in items)
         {
             var version = await db.MediaVersions.AsNoTracking().SingleAsync(v => v.ItemId == item.Id, Ct);
@@ -178,7 +179,7 @@ public sealed class ClipScanTests(PostgresFixture postgres)
                 var path = ScanHarness.Write(root, $"bulk/{title}.mkv");
                 var item = new Item
                 {
-                    LibraryId = library.Id, Kind = ItemKind.Clip, Title = title, SortTitle = title, AddedAt = removedAt,
+                    LibraryId = library.Id, Kind = VideoKinds.Clip, Title = title, SortTitle = title, AddedAt = removedAt,
                     CreatedAt = removedAt, UpdatedAt = removedAt, RemovedAt = removedAt,
                 };
                 var version = new MediaVersion { ItemId = item.Id };

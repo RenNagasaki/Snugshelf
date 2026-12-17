@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
-using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Metadata.Items;
@@ -57,7 +57,7 @@ public sealed record CollectionItemsChange(IReadOnlyList<Guid>? Add = null, IRea
 /// <see cref="CollectionAccess"/>; shared ones only by admins, personal ones by any user who is not a guest. Items only
 /// through <c>VisibleItemsFor</c>, cards through <see cref="ItemService.CardsAsync(ItemViewer, IReadOnlyList{Guid}, CancellationToken)"/>.
 /// </summary>
-public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, TimeProvider time)
+public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, IItemKinds kinds, TimeProvider time)
 {
     public const string NotFoundCode = "collection.not_found";
     public const string ForbiddenCode = "collection.forbidden";
@@ -152,7 +152,7 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
         if (collection is null)
             return NotFound<CollectionPage>();
         var scope = collection.Kind == CollectionKind.Tmdb ? libraryId : null;
-        var members = await CollectionMembers.RestrictAsync(db, viewer, db.VisibleItemsFor(viewer), collection, scope, cancellationToken).ConfigureAwait(false);
+        var members = await CollectionMembers.RestrictAsync(db, kinds, viewer, db.VisibleItemsFor(viewer), collection, scope, cancellationToken).ConfigureAwait(false);
         var count = await members.CountAsync(cancellationToken).ConfigureAwait(false);
         if (collection.Kind == CollectionKind.Tmdb && count == 0)
             return NotFound<CollectionPage>();
@@ -203,7 +203,7 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (library is null || !(viewer.IsAdmin || viewer.LibraryIds.Contains(libraryId)))
             return ItemResult<CollectionView>.Fail(StatusCodes.Status404NotFound, ItemService.LibraryNotFoundCode, "Library not found.");
-        if (library.Type is not (LibraryTypeNames.Movies or LibraryTypeNames.Shows))
+        if (kinds.ForLibraryType(library.Type).All(d => !d.Flags.HasFlag(ItemKindFlags.Listed)))
             return ItemResult<CollectionView>.Fail(StatusCodes.Status400BadRequest, LibraryInvalidCode, "Collections exist only in movie and show libraries.");
 
         var collection = new Collection
@@ -348,7 +348,7 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
     }
 
     /// <summary>Visible movies and shows of <paramref name="libraryId"/> in the given order: unknown or hidden 404, another library 400 <c>collection.wrong_library</c>, not a movie or show 400.</summary>
-    private static async Task<ItemResult<List<Guid>>> ResolveAsync(SnugshelfDbContext db, ItemViewer viewer, Guid libraryId, IReadOnlyList<Guid> itemIds, CancellationToken cancellationToken)
+    private async Task<ItemResult<List<Guid>>> ResolveAsync(SnugshelfDbContext db, ItemViewer viewer, Guid libraryId, IReadOnlyList<Guid> itemIds, CancellationToken cancellationToken)
     {
         var wanted = itemIds.Distinct().ToList();
         if (wanted.Count > MaxMembers)
@@ -361,7 +361,8 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
             return ItemResult<List<Guid>>.Fail(StatusCodes.Status404NotFound, ItemNotFoundCode, "Item not found.");
         if (found.Any(i => i.LibraryId != libraryId))
             return ItemResult<List<Guid>>.Fail(StatusCodes.Status400BadRequest, WrongLibraryCode, "A collection holds only titles of its own library.");
-        if (found.Any(i => i.Kind is not (ItemKind.Movie or ItemKind.Show)))
+        var titles = kinds.ListedTopLevel();
+        if (found.Any(i => !titles.Contains(i.Kind)))
             return ItemResult<List<Guid>>.Fail(StatusCodes.Status400BadRequest, ItemInvalidCode, "A collection holds movies and shows only.");
         return new ItemResult<List<Guid>>(wanted, StatusCodes.Status200OK);
     }
@@ -373,10 +374,10 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
         return View(viewer, collection, count, cards, null);
     }
 
-    private static async Task<(int Count, List<Guid> Preview)> SummaryAsync(SnugshelfDbContext db, ItemViewer viewer, Collection collection, Guid? libraryId,
+    private async Task<(int Count, List<Guid> Preview)> SummaryAsync(SnugshelfDbContext db, ItemViewer viewer, Collection collection, Guid? libraryId,
         CancellationToken cancellationToken)
     {
-        var members = await CollectionMembers.RestrictAsync(db, viewer, db.VisibleItemsFor(viewer), collection, libraryId, cancellationToken).ConfigureAwait(false);
+        var members = await CollectionMembers.RestrictAsync(db, kinds, viewer, db.VisibleItemsFor(viewer), collection, libraryId, cancellationToken).ConfigureAwait(false);
         var count = await members.CountAsync(cancellationToken).ConfigureAwait(false);
         var preview = count == 0
             ? []
@@ -400,7 +401,11 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
         };
     }
 
-    private static IQueryable<Item> Top(IQueryable<Item> items) => items.Where(i => i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show);
+    private IQueryable<Item> Top(IQueryable<Item> items)
+    {
+        var titles = kinds.ListedTopLevel();
+        return items.Where(i => titles.Contains(i.Kind));
+    }
 
     private static async Task<bool> LibraryVisibleAsync(SnugshelfDbContext db, ItemViewer viewer, Guid libraryId, CancellationToken cancellationToken) =>
         (viewer.IsAdmin || viewer.LibraryIds.Contains(libraryId))

@@ -7,6 +7,7 @@ using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Tests;
 
@@ -59,7 +60,7 @@ public sealed class SimilarItemsTests(PostgresFixture postgres)
         var matrixUhd = (await BrowseSeed.AddAsync(host, uhd.Id, new SeedItem("The Matrix 4K")))[0];
         var reloadedUhd = (await BrowseSeed.AddAsync(host, uhd.Id, new SeedItem("Reloaded 4K", AddedAt: BrowseSeed.Base.AddDays(1))))[0];
         var secret = (await BrowseSeed.AddAsync(host, hidden.Id, new SeedItem("Hidden")))[0];
-        var show = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("A Show", Kind: ItemKind.Show)))[0];
+        var show = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("A Show", Kind: VideoKinds.Show)))[0];
         await TmdbAsync(host, (matrix.Id, "603"), (reloaded.Id, "604"), (revolutions.Id, "605"), (removed.Id, "701"), (matrixUhd.Id, "603"),
             (reloadedUhd.Id, "604"), (secret.Id, "700"), (show.Id, "702"));
         var user = await BrowseSeed.UserAsync(host, movies.Id, uhd.Id, shows.Id);
@@ -81,7 +82,7 @@ public sealed class SimilarItemsTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var seeded = await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Thrones", Kind: ItemKind.Show), new SeedItem("Next", Kind: ItemKind.Show));
+        var seeded = await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Thrones", Kind: VideoKinds.Show), new SeedItem("Next", Kind: VideoKinds.Show));
         var movie = (await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Movie with that id")))[0];
         await TmdbAsync(host, (seeded[0].Id, "1399"), (seeded[1].Id, "1400"), (movie.Id, "1401"));
 
@@ -120,8 +121,8 @@ public sealed class SimilarItemsTests(PostgresFixture postgres)
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
         var plain = (await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("No TMDB id")))[0];
         var secret = (await BrowseSeed.AddAsync(host, hidden.Id, new SeedItem("Hidden")))[0];
-        var show = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("A Show", Kind: ItemKind.Show)))[0];
-        var season = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Season 1", Kind: ItemKind.Season, ParentId: show.Id, Index: 1)))[0];
+        var show = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("A Show", Kind: VideoKinds.Show)))[0];
+        var season = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Season 1", Kind: VideoKinds.Season, ParentId: show.Id, Index: 1)))[0];
         await TmdbAsync(host, (secret.Id, "603"), (season.Id, "603"));
         var user = await BrowseSeed.UserAsync(host, movies.Id, shows.Id);
 

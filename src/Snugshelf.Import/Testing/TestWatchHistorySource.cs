@@ -23,15 +23,15 @@ public sealed class TestWatchHistorySource : IWatchHistorySource
 
     private static readonly DateTimeOffset Created = new(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    private static readonly SourceLibrary Movies = new("1", "Test movies", ItemKind.Movie, Created);
+    private static readonly SourceLibrary Movies = new("1", "Test movies", ImportItemKind.Movie, Created);
 
     private static readonly SourceAccount Admin = new("1", "admin", null, SourceAccountAccess.Full);
 
     private static readonly SourceItem[] Items =
     [
-        new("1:alpha", "1", ItemKind.Movie, new Dictionary<string, string>(), null, Root + "/Alpha Import (2001)/Alpha Import (2001).mkv",
+        new("1:alpha", "1", ImportItemKind.Movie, new Dictionary<string, string>(), null, Root + "/Alpha Import (2001)/Alpha Import (2001).mkv",
             "Alpha Import", 2001, Created.AddDays(1), true),
-        new("1:omega", "1", ItemKind.Movie, new Dictionary<string, string>(), null, Root + "/Omega Import (1999)/Omega Import (1999).mkv",
+        new("1:omega", "1", ImportItemKind.Movie, new Dictionary<string, string>(), null, Root + "/Omega Import (1999)/Omega Import (1999).mkv",
             "Omega Import", 1999, Created.AddDays(2), true),
     ];
 

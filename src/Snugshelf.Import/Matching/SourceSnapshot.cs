@@ -16,7 +16,7 @@ public sealed record SearchKey(string Provider, string Value);
 /// <param name="SourcePath">Vergleichsschlüssel nach <see cref="SourcePaths.Key"/>.</param>
 public sealed record SourceSnapshot(
     string SourceLibraryKey,
-    ItemKind Kind,
+    ImportItemKind Kind,
     IReadOnlyDictionary<string, string> ExternalIds,
     SourceEpisode? Episode,
     string? SourcePath)
@@ -32,7 +32,7 @@ public sealed record SourceSnapshot(
     /// Abbild aus einem gespeicherten <c>ImportSourceItem</c> (Neuabgleich ohne Quelle, D40): <c>SourceExternalIds</c> in der
     /// Form von <see cref="ExternalIdsJson"/>, <c>SourcePath</c> schon als Vergleichsschlüssel. Unlesbares JSON → ohne IDs.
     /// </summary>
-    public static SourceSnapshot FromStored(string sourceLibraryKey, ItemKind kind, string sourceExternalIds, string? sourcePath)
+    public static SourceSnapshot FromStored(string sourceLibraryKey, ImportItemKind kind, string sourceExternalIds, string? sourcePath)
     {
         ArgumentNullException.ThrowIfNull(sourceLibraryKey);
         StoredIds? stored = null;

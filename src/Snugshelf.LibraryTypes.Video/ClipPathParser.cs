@@ -26,6 +26,6 @@ internal static class ClipPathParser
         var title = VideoNames.CleanTitle(stem, dotted: true);
         if (title.Length == 0)
             title = stem;
-        return new ParsedMediaPath([new ParsedItem(ItemKind.Clip, title)], string.Join('/', segments));
+        return new ParsedMediaPath([new ParsedItem(VideoKinds.Clip, title)], string.Join('/', segments));
     }
 }

@@ -11,6 +11,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Import.Runs;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Import.Rematch;
 
@@ -96,10 +97,10 @@ public sealed class ManualMatchTests(PostgresFixture postgres)
     {
         var (h, _, row) = await StartAsync(kind, postgres);
         await using var __ = h;
-        var show = await h.Host.AddItemAsync(h.LibraryId, ItemKind.Show, "A show");
-        var removed = await h.Host.AddItemAsync(h.LibraryId, ItemKind.Movie, "Gone", removedAt: T0);
+        var show = await h.Host.AddItemAsync(h.LibraryId, VideoKinds.Show, "A show");
+        var removed = await h.Host.AddItemAsync(h.LibraryId, VideoKinds.Movie, "Gone", removedAt: T0);
         var otherLibrary = await h.Host.CreateLibraryAsync("Other", ItemHost.Movies, h.Host.Folder("other"));
-        var outside = await h.Host.AddItemAsync(otherLibrary.Id, ItemKind.Movie, "Outside");
+        var outside = await h.Host.AddItemAsync(otherLibrary.Id, VideoKinds.Movie, "Outside");
         var other = await h.AddFakeSourceAsync("other");
 
         async Task<(HttpStatusCode, string?)> Put(Guid source, Guid sourceItem, Guid? item)

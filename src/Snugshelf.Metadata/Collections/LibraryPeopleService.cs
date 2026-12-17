@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
@@ -18,7 +19,7 @@ namespace Snugshelf.Metadata.Collections;
 /// asked for (<see cref="PersonRoles"/>), counted per title. A name matches when every search word starts a word of it
 /// (<c>Person.SearchKey</c>, like the person search). <c>ids</c> instead of a query names the people of chips already chosen.
 /// </summary>
-public sealed class LibraryPeopleService(IDbContextFactory<SnugshelfDbContext> contexts, PersonPhotoService photos)
+public sealed class LibraryPeopleService(IDbContextFactory<SnugshelfDbContext> contexts, PersonPhotoService photos, IItemKinds itemKinds)
 {
     public const int MinQueryLength = 2;
     public const int MaxQueryLength = 100;
@@ -60,7 +61,8 @@ public sealed class LibraryPeopleService(IDbContextFactory<SnugshelfDbContext> c
             }
         }
         var kinds = PersonRoles.KindsOf(role);
-        var titles = db.VisibleItemsFor(viewer).Where(i => i.LibraryId == libraryId && (i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show));
+        var titleKinds = itemKinds.ListedTopLevel();
+        var titles = db.VisibleItemsFor(viewer).Where(i => i.LibraryId == libraryId && titleKinds.Contains(i.Kind));
         var credited = await (from c in db.Credits
                               join i in titles on c.ItemId equals i.Id
                               where kinds.Contains(c.Kind) && people.Any(p => p.Id == c.PersonId)

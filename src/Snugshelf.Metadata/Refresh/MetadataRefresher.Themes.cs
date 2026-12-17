@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Providers;
 using Snugshelf.Metadata.Themes;
 
@@ -23,12 +25,12 @@ public sealed partial class MetadataRefresher
     /// What the sources are asked for: the values <c>ApplyAsync</c> leaves on the item, computed from the record so the
     /// prefetch (which writes nothing) and the transaction build the same remote call keys.
     /// </summary>
-    private static ThemeSourceQuery ThemeQueryOf(Item item, MetadataRecord record, IReadOnlySet<string> locked, IReadOnlyDictionary<string, string> wanted)
+    private ThemeSourceQuery ThemeQueryOf(Item item, MetadataRecord record, IReadOnlySet<string> locked, IReadOnlyDictionary<string, string> wanted)
     {
         var title = !locked.Contains(LockedFields.Title) && Clip(record.Title, Item.MaxTitleLength) is { } clipped ? clipped : item.Title;
         var year = !locked.Contains(LockedFields.Year) && record.Year is { } recordYear ? recordYear : item.Year;
         return new ThemeSourceQuery(
-            item.Kind == ItemKind.Show ? ThemeContentKinds.Series : ThemeContentKinds.Movie, title, year,
+            kinds.Is(item.Kind, ItemKindRole.Series) ? ThemeContentKinds.Series : ThemeContentKinds.Movie, title, year,
             new SortedDictionary<string, string>(wanted.ToDictionary(), StringComparer.Ordinal), record.OriginalLanguage ?? item.OriginalLanguage);
     }
 

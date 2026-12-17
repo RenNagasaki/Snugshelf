@@ -10,6 +10,7 @@ using Snugshelf.Data.Cleanup;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Cleanup;
 
@@ -42,10 +43,10 @@ public sealed class CleanupContractTests(PostgresFixture postgres)
 
     private static async Task<Show> AddShowAsync(Fixture f)
     {
-        var show = await f.Host.AddItemAsync(f.LibraryId, ItemKind.Show, "Show");
-        var season = await f.Host.AddItemAsync(f.LibraryId, ItemKind.Season, "Season 1", show.Id, index: 1);
-        var episode = await f.Host.AddItemAsync(f.LibraryId, ItemKind.Episode, "Pilot", season.Id, Path.Combine(f.Folder, "e1.mkv"), 1);
-        var other = await f.Host.AddItemAsync(f.LibraryId, ItemKind.Episode, "Second", season.Id, Path.Combine(f.Folder, "e2.mkv"), 2);
+        var show = await f.Host.AddItemAsync(f.LibraryId, VideoKinds.Show, "Show");
+        var season = await f.Host.AddItemAsync(f.LibraryId, VideoKinds.Season, "Season 1", show.Id, index: 1);
+        var episode = await f.Host.AddItemAsync(f.LibraryId, VideoKinds.Episode, "Pilot", season.Id, Path.Combine(f.Folder, "e1.mkv"), 1);
+        var other = await f.Host.AddItemAsync(f.LibraryId, VideoKinds.Episode, "Second", season.Id, Path.Combine(f.Folder, "e2.mkv"), 2);
         return new Show(show.Id, season.Id, episode.Id, other.Id);
     }
 
@@ -195,7 +196,7 @@ public sealed class CleanupContractTests(PostgresFixture postgres)
             Assert.True(await check.AdminNotices.AnyAsync(n => n.Code == CleanupErrors.CandidateFailed, Ct));
         }
 
-        var third = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(f.Folder, "m.mkv"));
+        var third = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(f.Folder, "m.mkv"));
         await InTransactionAsync(host, db => candidates.CreateOrMergeAsync(db, rule, [Match(f, third.Id)], T0, Ct));
         Guid thirdId;
         await using (var db = await host.ContextAsync())

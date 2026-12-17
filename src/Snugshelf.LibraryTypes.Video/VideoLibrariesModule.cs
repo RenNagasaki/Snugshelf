@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 
@@ -28,6 +29,8 @@ public sealed class MoviesHandler : ILibraryTypeHandler
 
     public ArrKind? ArrKind => Core.Entities.ArrKind.Radarr;
 
+    public IReadOnlyList<ItemKindDescriptor> Kinds { get; } = [VideoKindDescriptors.Movie];
+
     public IdentityImpact SettingsAffectIdentity(JsonObject? oldSettings, JsonObject? newSettings) => IdentityImpact.None;
 
     public IdentityImpact ItemSettingsAffectIdentity(JsonObject? oldExtra, JsonObject? newExtra) => IdentityImpact.None;
@@ -50,6 +53,8 @@ public sealed class ShowsHandler : ILibraryTypeHandler
     public string LibraryType => LibraryTypeNames.Shows;
 
     public ArrKind? ArrKind => Core.Entities.ArrKind.Sonarr;
+
+    public IReadOnlyList<ItemKindDescriptor> Kinds { get; } = [VideoKindDescriptors.Show, VideoKindDescriptors.Season, VideoKindDescriptors.Episode];
 
     public IdentityImpact SettingsAffectIdentity(JsonObject? oldSettings, JsonObject? newSettings)
     {

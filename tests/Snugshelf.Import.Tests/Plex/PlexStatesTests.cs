@@ -229,7 +229,7 @@ public class PlexStatesTests
     {
         var scenario = new PlexScenario();
         var source = Source(scenario.Server);
-        var movies = (await source.TestAsync(scenario.Connection, Ct)).Libraries.Single(l => l.Kind == ItemKind.Movie);
+        var movies = (await source.TestAsync(scenario.Connection, Ct)).Libraries.Single(l => l.Kind == ImportItemKind.Movie);
         Assert.Equal(5, (await source.GetItemsAsync(scenario.Connection, movies, Ct).ToListAsync()).Count);
         var owner = (await source.GetAccountsAsync(scenario.Connection, Ct).ToListAsync()).Single(a => a.Key == "1");
         var listings = scenario.Server.Requests.Count(r => r.Path == "library/sections/1/all");

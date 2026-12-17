@@ -8,6 +8,7 @@ using Snugshelf.Core.Playback;
 using Snugshelf.IntegrationTests.Auth;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Auth;
 using Snugshelf.Streaming.Subtitles;
 
@@ -274,14 +275,14 @@ public sealed class DirectPlayTests(PostgresFixture postgres)
         {
             LibraryId = libraryId, Kind = kind, Title = title, SortTitle = title, ParentId = parent, IndexNumber = index, AddedAt = now, CreatedAt = now, UpdatedAt = now,
         };
-        var show = NewItem(ItemKind.Show, "Serie", null, null);
-        var season = NewItem(ItemKind.Season, "Staffel 1", show.Id, 1);
+        var show = NewItem(VideoKinds.Show, "Serie", null, null);
+        var season = NewItem(VideoKinds.Season, "Staffel 1", show.Id, 1);
         await using var db = await host.DbAsync(Ct);
         db.AddRange(show, season);
         var episodes = new List<Episode>();
         for (var i = 1; i <= 2; i++)
         {
-            var episode = NewItem(ItemKind.Episode, $"Folge {i}", season.Id, i);
+            var episode = NewItem(VideoKinds.Episode, $"Folge {i}", season.Id, i);
             var version = new MediaVersion { ItemId = episode.Id, Container = "mkv", Height = 720, VideoRange = "SDR" };
             var file = new MediaFile { MediaVersionId = version.Id, Path = Path.Combine(folder, $"e{i}.mkv"), MTime = now, Size = 1 };
             var english = new MediaStream { MediaFileId = file.Id, Index = 1, Type = MediaStreamType.Audio, Codec = "aac", Channels = 2, Language = "eng", IsDefault = true };

@@ -6,6 +6,7 @@ using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Tests;
 using Snugshelf.Server.Views.Catalogue;
 using Snugshelf.Server.Views.Enrichment;
@@ -31,9 +32,9 @@ public sealed class RawItemEnrichmentTests(PostgresFixture postgres)
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
         var user = await BrowseSeed.UserAsync(host, movies.Id, shows.Id);
         var movie = (await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Arrival", Year: 2016)))[0];
-        var show = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Severance", Kind: ItemKind.Show, Year: 2022)))[0];
-        var season = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Season 2", Kind: ItemKind.Season, ParentId: show.Id, Index: 2)))[0];
-        var episode = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Woe's Hollow", Kind: ItemKind.Episode, ParentId: season.Id, Index: 4)))[0];
+        var show = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Severance", Kind: VideoKinds.Show, Year: 2022)))[0];
+        var season = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Season 2", Kind: VideoKinds.Season, ParentId: show.Id, Index: 2)))[0];
+        var episode = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Woe's Hollow", Kind: VideoKinds.Episode, ParentId: season.Id, Index: 4)))[0];
         await using (var db = await host.ContextAsync())
         {
             db.Items.Attach(movie);

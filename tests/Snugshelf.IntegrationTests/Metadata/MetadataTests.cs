@@ -13,6 +13,7 @@ using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Refresh;
@@ -59,7 +60,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
         await File.WriteAllTextAsync(file, "", Ct);
         await File.WriteAllTextAsync(Path.Combine(folder, "The Matrix (1999).nfo"), MovieNfo, Ct);
         await File.WriteAllBytesAsync(Path.Combine(folder, "poster.jpg"), FakeWeb.Png(200, 300, SKColors.Green), Ct);
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "The Matrix 1999", file: file, folderId: library.Folders[0].Id);
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "The Matrix 1999", file: file, folderId: library.Folders[0].Id);
         return (library, movie, folder);
     }
 
@@ -173,7 +174,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
         var events = Capture(host);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Matrix, The");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Matrix, The");
         await using (var context = await host.ContextAsync())
         {
             context.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = "imdb", Value = "tt9999999" });
@@ -204,7 +205,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
             """);
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres, s => FakeProviders.Use(s, web));
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Matrix");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Matrix");
 
         var candidates = await host.ReadAsync<List<MatchCandidate>>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}/match/candidates?query=matrix"));
 
@@ -222,8 +223,8 @@ public sealed class MetadataTests(PostgresFixture postgres)
 
         await using var noKey = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres, s => FakeProviders.Use(s, web, withTmdb: false));
         var shows = await noKey.CreateLibraryAsync("Shows", ItemHost.Shows, noKey.Folder("shows"));
-        var show = await noKey.AddItemAsync(shows.Id, ItemKind.Show, "Show");
-        var season = await noKey.AddItemAsync(shows.Id, ItemKind.Season, "Season 1", parentId: show.Id, index: 1);
+        var show = await noKey.AddItemAsync(shows.Id, VideoKinds.Show, "Show");
+        var season = await noKey.AddItemAsync(shows.Id, VideoKinds.Season, "Season 1", parentId: show.Id, index: 1);
         Assert.Equal("metadata.provider_unavailable", await ItemHost.CodeAsync(await noKey.SendAsync(HttpMethod.Get, $"/items/{show.Id}/match/candidates")));
         Assert.Equal(ItemErrors.MatchInvalid, await ItemHost.CodeAsync(await noKey.SendAsync(HttpMethod.Get, $"/items/{season.Id}/match/candidates")));
     }
@@ -235,8 +236,8 @@ public sealed class MetadataTests(PostgresFixture postgres)
             .Json("/3/movie/11", """{"id":11,"title":"Known","release_date":"2000-01-01"}""");
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres, s => FakeProviders.Use(s, web));
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var known = await host.AddItemAsync(library.Id, ItemKind.Movie, "Known");
-        var unknown = await host.AddItemAsync(library.Id, ItemKind.Movie, "Unknown");
+        var known = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Known");
+        var unknown = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Unknown");
         await using (var context = await host.ContextAsync())
             await context.Items.Where(i => i.Id == known.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.Year, 2000), Ct);
 
@@ -260,8 +261,8 @@ public sealed class MetadataTests(PostgresFixture postgres)
         var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
         var shows = new List<Item>();
         foreach (var title in new[] { "C", "A", "B" })
-            shows.Add(await host.AddItemAsync(library.Id, ItemKind.Show, title));
-        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", shows[0].Id, index: 1);
+            shows.Add(await host.AddItemAsync(library.Id, VideoKinds.Show, title));
+        var season = await host.AddItemAsync(library.Id, VideoKinds.Season, "Season 1", shows[0].Id, index: 1);
 
         var first = await host.ReadAsync<ItemCardPage>(await host.SendAsync(HttpMethod.Get, $"/items?libraryId={library.Id}&kind=show&limit=2"));
         Assert.Equal(["A", "B"], first.Items.Select(i => i.Title));
@@ -294,19 +295,19 @@ public sealed class MetadataTests(PostgresFixture postgres)
         var seasonFolder = Path.Combine(showFolder, "Season 01");
         Directory.CreateDirectory(seasonFolder);
         await File.WriteAllTextAsync(Path.Combine(showFolder, "tvshow.nfo"), ShowNfo, Ct);
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Game of Thrones");
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Game of Thrones");
         if (showOrdering is not null)
         {
             await using var context = await host.ContextAsync();
             await context.Items.Where(i => i.Id == show.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.ExtraJson, $$"""{"EpisodeOrdering":"{{showOrdering}}"}"""), Ct);
         }
-        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
+        var season = await host.AddItemAsync(library.Id, VideoKinds.Season, "Season 1", show.Id, index: 1);
         var episodes = new Item[2];
         for (var n = 1; n <= 2; n++)
         {
             var file = Path.Combine(seasonFolder, $"Game of Thrones - S01E0{n}.mkv");
             await File.WriteAllTextAsync(file, "", Ct);
-            episodes[n - 1] = await host.AddItemAsync(library.Id, ItemKind.Episode, $"Episode {n}", season.Id, file, n, library.Folders[0].Id);
+            episodes[n - 1] = await host.AddItemAsync(library.Id, VideoKinds.Episode, $"Episode {n}", season.Id, file, n, library.Folders[0].Id);
         }
         return (library, show, episodes);
     }
@@ -332,8 +333,8 @@ public sealed class MetadataTests(PostgresFixture postgres)
         var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, root);
         var seasonFolder = Path.Combine(root, "Bulk Show (2020)", "Season 01");
         Directory.CreateDirectory(seasonFolder);
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Bulk Show");
-        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Bulk Show");
+        var season = await host.AddItemAsync(library.Id, VideoKinds.Season, "Season 1", show.Id, index: 1);
         var count = MetadataRefreshJobHandler.IdChunk + 1;
         var now = DateTimeOffset.UtcNow;
         var episodes = new List<Item>();
@@ -355,7 +356,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
             {
                 var episode = new Item
                 {
-                    LibraryId = library.Id, ParentId = season.Id, Kind = ItemKind.Episode, Title = $"Episode {n}", SortTitle = $"Episode {n}",
+                    LibraryId = library.Id, ParentId = season.Id, Kind = VideoKinds.Episode, Title = $"Episode {n}", SortTitle = $"Episode {n}",
                     IndexNumber = n, AddedAt = now, CreatedAt = now, UpdatedAt = now,
                 };
                 context.Items.Add(episode);
@@ -491,7 +492,7 @@ public sealed class MetadataTests(PostgresFixture postgres)
             web.Json($"/3/movie/{id}", $$"""{"id":{{id}},"title":"Title {{id}}"}""");
         await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Unknown");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Unknown");
         await using (var context = await host.ContextAsync())
         {
             context.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = "tmdb", Value = "603" });

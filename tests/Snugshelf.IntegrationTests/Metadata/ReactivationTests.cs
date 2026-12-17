@@ -12,6 +12,7 @@ using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.IntegrationTests.Metadata;
@@ -317,7 +318,7 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         // Widersprechende zweite ID → Hinweis.
         var contradictRoot = h.Folder("contradict");
         var contradict = await h.CreateLibraryAsync(Movies, "US", contradictRoot);
-        await h.AddItemAsync(contradict.Id, ItemKind.Movie, "Film", removedAt: removedAt, ids: [("tmdb", "100"), ("imdb", "tt0000001")]);
+        await h.AddItemAsync(contradict.Id, VideoKinds.Movie, "Film", removedAt: removedAt, ids: [("tmdb", "100"), ("imdb", "tt0000001")]);
         ReactivationHarness.WriteMovie(contradictRoot, "Film (2010)", ReactivationHarness.MovieNfo("Film", ("tmdb", "100"), ("imdb", "tt0000002")));
         await h.ScanAsync(contradict.Id);
         Assert.Equal(2, (await h.TopsAsync(contradict.Id)).Count);
@@ -325,14 +326,14 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         // Andere Kind: kein Kandidat, kein Hinweis.
         var kindRoot = h.Folder("kind");
         var otherKind = await h.CreateLibraryAsync(Movies, "US", kindRoot);
-        await h.AddItemAsync(otherKind.Id, ItemKind.Show, "Film", removedAt: removedAt, ids: [("tmdb", "101")]);
+        await h.AddItemAsync(otherKind.Id, VideoKinds.Show, "Film", removedAt: removedAt, ids: [("tmdb", "101")]);
         ReactivationHarness.WriteMovie(kindRoot, "Film (2010)", Nfo("101"));
         await h.ScanAsync(otherKind.Id);
         Assert.Equal(2, (await h.TopsAsync(otherKind.Id)).Count);
 
         // Andere Bibliothek.
         var elsewhere = await h.CreateLibraryAsync(Movies, "US", h.Folder("elsewhere"));
-        var foreign = await h.AddItemAsync(elsewhere.Id, ItemKind.Movie, "Film", removedAt: removedAt, ids: [("tmdb", "102")]);
+        var foreign = await h.AddItemAsync(elsewhere.Id, VideoKinds.Movie, "Film", removedAt: removedAt, ids: [("tmdb", "102")]);
         var hereRoot = h.Folder("here");
         var here = await h.CreateLibraryAsync(Movies, "US", hereRoot);
         ReactivationHarness.WriteMovie(hereRoot, "Film (2010)", Nfo("102"));
@@ -343,8 +344,8 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         // Zwei Kandidaten → Hinweis.
         var twoRoot = h.Folder("two");
         var two = await h.CreateLibraryAsync(Movies, "US", twoRoot);
-        await h.AddItemAsync(two.Id, ItemKind.Movie, "Film", removedAt: removedAt, ids: [("tmdb", "104")]);
-        await h.AddItemAsync(two.Id, ItemKind.Movie, "Film", removedAt: removedAt, ids: [("tmdb", "104")]);
+        await h.AddItemAsync(two.Id, VideoKinds.Movie, "Film", removedAt: removedAt, ids: [("tmdb", "104")]);
+        await h.AddItemAsync(two.Id, VideoKinds.Movie, "Film", removedAt: removedAt, ids: [("tmdb", "104")]);
         ReactivationHarness.WriteMovie(twoRoot, "Film (2010)", Nfo("104"));
         await h.ScanAsync(two.Id);
         Assert.Equal(3, (await h.TopsAsync(two.Id)).Count);
@@ -360,7 +361,7 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         await h.ScanAsync(older.Id);
         var source = Assert.Single(await h.TopsAsync(older.Id));
         h.Time.Advance(TimeSpan.FromHours(25));
-        await h.AddItemAsync(older.Id, ItemKind.Movie, "Film", removedAt: h.Time.GetUtcNow(), ids: [("tmdb", "103")]);
+        await h.AddItemAsync(older.Id, VideoKinds.Movie, "Film", removedAt: h.Time.GetUtcNow(), ids: [("tmdb", "103")]);
         await h.RefreshAsync(source.Id);
         Assert.Equal(2, (await h.TopsAsync(older.Id)).Count);
         Assert.Equal(3, (await h.NoticesAsync(MetadataRefresher.AmbiguousNotice)).Count);
@@ -369,7 +370,7 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         // zweite Version hinein (D75, beide Seiten sicher über ihre NFO).
         var pairRoot = h.Folder("pair");
         var pair = await h.CreateLibraryAsync(Movies, "US", pairRoot);
-        var target = await h.AddItemAsync(pair.Id, ItemKind.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(1),
+        var target = await h.AddItemAsync(pair.Id, VideoKinds.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(1),
             removedAt: h.Time.GetUtcNow() - TimeSpan.FromHours(1), ids: [("tmdb", "105")]);
         ReactivationHarness.WriteMovie(pairRoot, "Film (2010) A", Nfo("105"));
         ReactivationHarness.WriteMovie(pairRoot, "Film (2010) B", Nfo("105"));
@@ -388,7 +389,7 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         await using var h = await ReactivationHarness.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
         var root = h.Folder("movies");
         var library = await h.CreateLibraryAsync(Movies, "US", root);
-        await h.AddItemAsync(library.Id, ItemKind.Movie, "Known", removedAt: h.Time.GetUtcNow() - TimeSpan.FromHours(1), ids: [("tmdb", "777")]);
+        await h.AddItemAsync(library.Id, VideoKinds.Movie, "Known", removedAt: h.Time.GetUtcNow() - TimeSpan.FromHours(1), ids: [("tmdb", "777")]);
 
         ReactivationHarness.WriteMovie(root, "Known (2000)");
         await h.ScanAsync(library.Id);
@@ -412,7 +413,7 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         // Auf das neue Item mit der ID des entfernten: zusammengeführt, das Ziel übernimmt die Sperre.
         var root = h.Folder("forward");
         var library = await h.CreateLibraryAsync(Movies, "US", root);
-        var removed = await h.AddItemAsync(library.Id, ItemKind.Movie, "Film", removedAt: h.Time.GetUtcNow() - TimeSpan.FromHours(1), ids: [("tmdb", "200")]);
+        var removed = await h.AddItemAsync(library.Id, VideoKinds.Movie, "Film", removedAt: h.Time.GetUtcNow() - TimeSpan.FromHours(1), ids: [("tmdb", "200")]);
         ReactivationHarness.WriteMovie(root, "Other (2011)");
         await h.ScanAsync(library.Id);
         var fresh = (await h.TopsAsync(library.Id)).Single(t => t.Id != removed.Id);
@@ -436,7 +437,7 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         await h.ScanAsync(back.Id);
         var newer = Assert.Single(await h.TopsAsync(back.Id));
         h.Time.Advance(TimeSpan.FromHours(1));
-        var old = await h.AddItemAsync(back.Id, ItemKind.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(100),
+        var old = await h.AddItemAsync(back.Id, VideoKinds.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(100),
             removedAt: h.Time.GetUtcNow() - TimeSpan.FromMinutes(30));
         await h.MatchAsync(old.Id, "tmdb", "300");
         var merged = Assert.Single(await h.TopsAsync(back.Id));
@@ -455,14 +456,14 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         var race = new MatchRace();
         await using var h = await ReactivationHarness.StartAsync(kind, postgres, race.Use);
         var library = await h.CreateLibraryAsync(Movies, "US", h.Folder("movies"));
-        var item = await h.AddItemAsync(library.Id, ItemKind.Movie, "Film");
+        var item = await h.AddItemAsync(library.Id, VideoKinds.Movie, "Film");
 
         race.BeforeTransaction = () => DeleteAsync(h, item.Id);
         var response = await h.SendAsync(HttpMethod.Post, $"/items/{item.Id}/match", new { provider = "tmdb", value = "1" });
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal(ItemErrors.NotFound, await ItemHost.CodeAsync(response));
 
-        var other = await h.AddItemAsync(library.Id, ItemKind.Movie, "Film");
+        var other = await h.AddItemAsync(library.Id, VideoKinds.Movie, "Film");
         race.Saving = () => throw new DbUpdateException("Simulated write conflict.");
         var conflict = await h.SendAsync(HttpMethod.Post, $"/items/{other.Id}/match", new { provider = "tmdb", value = "1" });
         Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
@@ -476,7 +477,7 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         var race = new MatchRace();
         await using var h = await ReactivationHarness.StartAsync(DatabaseKind.Postgres, postgres, race.Use);
         var library = await h.CreateLibraryAsync(Movies, "US", h.Folder("movies"));
-        var item = await h.AddItemAsync(library.Id, ItemKind.Movie, "Film", ids: [("imdb", "tt0000009")]);
+        var item = await h.AddItemAsync(library.Id, VideoKinds.Movie, "Film", ids: [("imdb", "tt0000009")]);
         race.Saving = () => DeleteAsync(h, item.Id);
         var response = await h.SendAsync(HttpMethod.Post, $"/items/{item.Id}/match", new { provider = "tmdb", value = "1" });
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
@@ -505,7 +506,7 @@ public sealed class ReactivationTests(PostgresFixture postgres)
 
         var root = h.Folder("ok");
         var library = await h.CreateLibraryAsync(Movies, "US", root);
-        var target = await h.AddItemAsync(library.Id, ItemKind.Movie, "Film", removedAt: removedAt, ids: [("tmdb", "400")]);
+        var target = await h.AddItemAsync(library.Id, VideoKinds.Movie, "Film", removedAt: removedAt, ids: [("tmdb", "400")]);
         ReactivationHarness.WriteMovie(root, "Film (2010)", Nfo("400"));
         await h.ScanAsync(library.Id);
 
@@ -525,7 +526,7 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         participant.Refuse = true;
         var refusedRoot = h.Folder("refused");
         var refused = await h.CreateLibraryAsync(Movies, "US", refusedRoot);
-        await h.AddItemAsync(refused.Id, ItemKind.Movie, "Film", removedAt: removedAt, ids: [("tmdb", "401")]);
+        await h.AddItemAsync(refused.Id, VideoKinds.Movie, "Film", removedAt: removedAt, ids: [("tmdb", "401")]);
         ReactivationHarness.WriteMovie(refusedRoot, "Film (2010)", Nfo("401"));
         await h.ScanAsync(refused.Id);
         Assert.Equal(2, (await h.TopsAsync(refused.Id)).Count);
@@ -536,7 +537,7 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         participant.Break = true;
         var brokenRoot = h.Folder("broken");
         var broken = await h.CreateLibraryAsync(Movies, "US", brokenRoot);
-        var kept = await h.AddItemAsync(broken.Id, ItemKind.Movie, "Film", removedAt: removedAt, ids: [("tmdb", "402")]);
+        var kept = await h.AddItemAsync(broken.Id, VideoKinds.Movie, "Film", removedAt: removedAt, ids: [("tmdb", "402")]);
         ReactivationHarness.WriteMovie(brokenRoot, "Film (2010)", Nfo("402"));
         var invalidatedBefore = cache.Invalidated.Count;
         await h.ScanAsync(broken.Id);
@@ -556,9 +557,9 @@ public sealed class ReactivationTests(PostgresFixture postgres)
         await using var h = await ReactivationHarness.StartAsync(kind, postgres);
         var root = h.Folder("movies");
         var library = await h.CreateLibraryAsync(Movies, "US", root);
-        var target = await h.AddItemAsync(library.Id, ItemKind.Movie, "Film", removedAt: h.Time.GetUtcNow() - TimeSpan.FromHours(1), ids: [("tmdb", "500")]);
+        var target = await h.AddItemAsync(library.Id, VideoKinds.Movie, "Film", removedAt: h.Time.GetUtcNow() - TimeSpan.FromHours(1), ids: [("tmdb", "500")]);
         var folder = ReactivationHarness.WriteMovie(root, "Film (2010)", Nfo("500"));
-        var source = await h.AddItemAsync(library.Id, ItemKind.Movie, "Film", file: Path.Combine(folder, "Film (2010).mkv"), folderId: library.Folders[0].Id);
+        var source = await h.AddItemAsync(library.Id, VideoKinds.Movie, "Film", file: Path.Combine(folder, "Film (2010).mkv"), folderId: library.Folders[0].Id);
 
         var locks = h.Host.Services.GetRequiredService<IJobLock>();
         Guid purgeJob;

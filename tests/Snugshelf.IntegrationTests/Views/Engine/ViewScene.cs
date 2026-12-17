@@ -6,6 +6,7 @@ using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Views.Engine;
 
@@ -66,8 +67,8 @@ internal sealed class ViewScene : IAsyncDisposable
         var hidden = await Host.CreateLibraryAsync("Privat", ItemHost.Movies, Host.Folder("private"));
         MoviesId = movies.Id;
         HiddenId = hidden.Id;
-        Arrival = await Host.AddItemAsync(movies.Id, ItemKind.Movie, "Arrival", file: Path.Combine(Host.Folder("movies"), "arrival.mkv"));
-        Secret = await Host.AddItemAsync(hidden.Id, ItemKind.Movie, "Secret", file: Path.Combine(Host.Folder("private"), "secret.mkv"));
+        Arrival = await Host.AddItemAsync(movies.Id, VideoKinds.Movie, "Arrival", file: Path.Combine(Host.Folder("movies"), "arrival.mkv"));
+        Secret = await Host.AddItemAsync(hidden.Id, VideoKinds.Movie, "Secret", file: Path.Combine(Host.Folder("private"), "secret.mkv"));
         await using (var db = await Host.ContextAsync())
         {
             db.ItemImages.Add(new ItemImage { ItemId = Arrival.Id, Kind = ImageKind.Poster, Path = "posters/arrival.jpg" });

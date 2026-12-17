@@ -13,6 +13,7 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Refresh;
 using Snugshelf.Server.Api;
@@ -217,7 +218,7 @@ public sealed class VersionsTests(PostgresFixture postgres)
         var safeItem = Assert.Single(await h.TopsAsync(unsafeLib.Id));
         h.Time.Advance(TimeSpan.FromHours(1));
         var copy = ReactivationHarness.WriteMovie(unsafeB, "Film (2010)");
-        var stored = await h.AddItemAsync(unsafeLib.Id, ItemKind.Movie, "Film", file: Path.Combine(copy, "Film (2010).mkv"),
+        var stored = await h.AddItemAsync(unsafeLib.Id, VideoKinds.Movie, "Film", file: Path.Combine(copy, "Film (2010).mkv"),
             folderId: unsafeLib.Folders[1].Id, ids: [("tmdb", "110")]);
         var job = await h.RefreshAsync(stored.Id);
         Assert.Equal(0, Counter(job, MetadataRefreshJobHandler.VersionsMergedResult));
@@ -232,8 +233,8 @@ public sealed class VersionsTests(PostgresFixture postgres)
         // Zwei aktive Kandidaten → Warnung, nichts zusammengeführt.
         var twoRoot = h.Folder("two");
         var two = await h.CreateLibraryAsync(Movies, "US", twoRoot);
-        await h.AddItemAsync(two.Id, ItemKind.Movie, "Film", file: Path.Combine(twoRoot, "x.mkv"), folderId: two.Folders[0].Id, ids: [("tmdb", "120")]);
-        await h.AddItemAsync(two.Id, ItemKind.Movie, "Film", file: Path.Combine(twoRoot, "y.mkv"), folderId: two.Folders[0].Id, ids: [("tmdb", "120")]);
+        await h.AddItemAsync(two.Id, VideoKinds.Movie, "Film", file: Path.Combine(twoRoot, "x.mkv"), folderId: two.Folders[0].Id, ids: [("tmdb", "120")]);
+        await h.AddItemAsync(two.Id, VideoKinds.Movie, "Film", file: Path.Combine(twoRoot, "y.mkv"), folderId: two.Folders[0].Id, ids: [("tmdb", "120")]);
         ReactivationHarness.WriteMovie(twoRoot, "Film (2010)", Nfo("120"));
         await h.ScanAsync(two.Id, Path.Combine(twoRoot, "Film (2010)"));
         Assert.Equal(3, (await h.TopsAsync(two.Id)).Count);
@@ -264,7 +265,7 @@ public sealed class VersionsTests(PostgresFixture postgres)
         Assert.Single(await h.TopsAsync(there.Id));
         var kindRoot = h.Folder("kind");
         var otherKind = await h.CreateLibraryAsync(Movies, "US", kindRoot);
-        await h.AddItemAsync(otherKind.Id, ItemKind.Show, "Film", file: Path.Combine(kindRoot, "show.mkv"), folderId: otherKind.Folders[0].Id, ids: [("tmdb", "150")]);
+        await h.AddItemAsync(otherKind.Id, VideoKinds.Show, "Film", file: Path.Combine(kindRoot, "show.mkv"), folderId: otherKind.Folders[0].Id, ids: [("tmdb", "150")]);
         ReactivationHarness.WriteMovie(kindRoot, "Film (2010)", Nfo("150"));
         await h.ScanAsync(otherKind.Id, Path.Combine(kindRoot, "Film (2010)"));
         Assert.Equal(2, (await h.TopsAsync(otherKind.Id)).Count);
@@ -284,9 +285,9 @@ public sealed class VersionsTests(PostgresFixture postgres)
         var library = await h.CreateLibraryAsync(Movies, "US", first, second);
         var a = ReactivationHarness.WriteMovie(first, "Film (2010)", Nfo("180"));
         var b = ReactivationHarness.WriteMovie(second, "Film (2010)", Nfo("180"));
-        var older = await h.AddItemAsync(library.Id, ItemKind.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(30),
+        var older = await h.AddItemAsync(library.Id, VideoKinds.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(30),
             file: Path.Combine(a, "Film (2010).mkv"), folderId: library.Folders[0].Id, ids: [("tmdb", "180")]);
-        await h.AddItemAsync(library.Id, ItemKind.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(10),
+        await h.AddItemAsync(library.Id, VideoKinds.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(10),
             file: Path.Combine(b, "Film (2010).mkv"), folderId: library.Folders[1].Id, ids: [("tmdb", "180")]);
 
         var job = await RefreshLibraryAsync(h, library.Id);
@@ -316,7 +317,7 @@ public sealed class VersionsTests(PostgresFixture postgres)
         for (var i = 0; i < disks.Length; i++)
         {
             var folder = ReactivationHarness.WriteMovie(disks[i], "Film (2010)", Nfo("190"));
-            items.Add(await h.AddItemAsync(library.Id, ItemKind.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(ages[i]),
+            items.Add(await h.AddItemAsync(library.Id, VideoKinds.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(ages[i]),
                 file: Path.Combine(folder, "Film (2010).mkv"), folderId: library.Folders[i].Id, ids: [("tmdb", "190")]));
         }
 
@@ -337,7 +338,7 @@ public sealed class VersionsTests(PostgresFixture postgres)
             var nfo = imdb[i] is { } value ? ReactivationHarness.MovieNfo("Film", ("tmdb", "191"), ("imdb", value)) : Nfo("191");
             var folder = ReactivationHarness.WriteMovie(others[i], "Film (2010)", nfo);
             (string, string)[] ids = imdb[i] is { } stored ? [("tmdb", "191"), ("imdb", stored)] : [("tmdb", "191")];
-            await h.AddItemAsync(contradict.Id, ItemKind.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(ages[i]),
+            await h.AddItemAsync(contradict.Id, VideoKinds.Movie, "Film", createdAt: h.Time.GetUtcNow() - TimeSpan.FromDays(ages[i]),
                 file: Path.Combine(folder, "Film (2010).mkv"), folderId: contradict.Folders[i].Id, ids: ids);
         }
         var refused = await RefreshLibraryAsync(h, contradict.Id);

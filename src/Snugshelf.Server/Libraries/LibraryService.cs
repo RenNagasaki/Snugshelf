@@ -6,9 +6,11 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Scheduling;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
@@ -16,7 +18,6 @@ using Snugshelf.Data.LiveTv;
 using Snugshelf.Data.Security;
 using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Http;
-using Snugshelf.Core.Scheduling;
 
 namespace Snugshelf.Server.Libraries;
 
@@ -80,6 +81,7 @@ public sealed partial class LibraryService(
     IItemVisibilityCache visibility,
     IEventBus events,
     Settings.ServerSettingsSnapshot settingsSnapshot,
+    IItemKinds kinds,
     TimeProvider time)
 {
     public const string NotFoundCode = "library.not_found";
@@ -203,7 +205,7 @@ public sealed partial class LibraryService(
             ? handler.SettingsAffectIdentity(settingsBefore, ParseSettings(library.Settings))
             : IdentityImpact.None;
         var orderingChanged = impact == IdentityImpact.RefreshThenRematch;
-        var defaultChanged = library.Type == LibraryTypeNames.Clips
+        var defaultChanged = kinds.ForLibraryType(library.Type).Any(d => d.Flags.HasFlag(ItemKindFlags.FillerCapable) && d.ContentKind is null)
             && ClipRules.DefaultAgeRating(settingsBefore) != ClipRules.DefaultAgeRating(ParseSettings(library.Settings));
         if (impact == IdentityImpact.Rematch)
         {

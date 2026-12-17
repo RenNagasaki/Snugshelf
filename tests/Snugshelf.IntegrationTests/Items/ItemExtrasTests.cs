@@ -7,6 +7,7 @@ using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
 
@@ -57,7 +58,7 @@ public sealed partial class ItemExtrasTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var other = await host.CreateLibraryAsync("Other", ItemHost.Movies, host.Folder("other"));
-        var seeded = await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Matrix"), new SeedItem("Thrones", ItemKind.Show), new SeedItem("Home video"));
+        var seeded = await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Matrix"), new SeedItem("Thrones", VideoKinds.Show), new SeedItem("Home video"));
         var (matrix, thrones, homeVideo) = (seeded[0], seeded[1], seeded[2]);
         var hidden = (await BrowseSeed.AddAsync(host, other.Id, new SeedItem("Hidden")))[0];
         await TmdbIdAsync(host, matrix.Id, "603");

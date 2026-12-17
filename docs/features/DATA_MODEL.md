@@ -25,7 +25,7 @@ Library (Id, Name, Type, RatingCountry, Settings JSON (among others `EpisodeOrde
              └─ MediaStream (Index, Type=Video|Audio|Subtitle, Codec, Lang, Channels, Default, Forced, External?, Profile?, Level?, BitDepth?, Width?, Height?, SampleRate?, FrameRate?, ExternalStreamIndex?)   Profile, level (ffprobe number) and bit depth only for video, since M3 wave 0b (D82), empty = unknown; width/height of the video track since D88 follow-up (migration `AddStreamDimensions`, `Width = 0` = checked without value); sample rate of the audio track and stream in an external file (VobSub `.idx` with several languages, empty = 0) since D88 follow-up 2 (migration `AddStreamSampleRate`, `SampleRate = 0` = checked without value); frame rate of the video track since D89 (migration `AddStreamFrameRate`, `FrameRate = 0` = checked without value)
 ```
 
-`Item.Kind` for phase 1: `Movie`, `Show`, `Season`, `Episode`; M6 adds `Clip` (library type `clips`, filler material for Live TV, one `MediaVersion` and one `MediaFile` like a movie). Later `Artist`, `Album`, `Track`, `Audiobook`, `Chapter`, `Podcast`, `PodcastEpisode`, `Book`, `ComicSeries` and `ComicIssue` are added. Type-specific data goes into `ExtraJson` or into own 1:1 tables if it is filtered on.
+`Item.Kind` (D165): the lowercase name of a kind a library type registers (`^[a-z0-9][a-z0-9-]{0,31}$`, varchar(32)), C# value type `ItemKind` with an EF value conversion that reads unchecked. The video types register `movie`, `show`, `season`, `episode` (library types `movies`, `shows`) and `clip` (library type `clips`, filler material for Live TV, one `MediaVersion` and one `MediaFile` like a movie); later types register their own names. Core features decide by the role, flags and content kind of the registered descriptor (`IItemKinds`), never by the name; a stored name no handler registers is inert. Migration `NeutralItemKinds` (2026-12-17) rewrote the PascalCase values of the former enum (`Movie` .. `Clip`) to lowercase, its `Down` restores them. Type-specific data goes into `ExtraJson` or into own 1:1 tables if it is filtered on.
 
 **User-related**
 
@@ -83,6 +83,8 @@ ImportAccountMap (ImportSourceId, SourceAccountKey, UserId?)        null = skip 
 ImportSourceItem (Id, ImportSourceId, SourceItemKey, SourceLibraryKey, Kind, ItemId?, Status=Matched|Unmatched|Conflict, MatchedBy=Auto|Manual,
                   SourceExternalIds JSON, SourcePath?, Title?, Year?, IdentityHash, MissingSince?)
              unique (ImportSourceId, SourceItemKey)   one entry per source item, independent of the user (D40).
+             `Kind` is the import vocabulary `ImportItemKind` (`Movie`|`Show`|`Season`|`Episode`, PascalCase text, D165
+             decision 5), not an item kind: it is not migrated and is part of the `IdentityHash` input.
              Source image: `SourceExternalIds` = own external IDs, for episodes additionally the IDs of the series,
              season and episode number including numbering and the order of the own episode IDs (D93). `SourceLibraryKey` = source library, mapped
              to a Snugshelf library via `ImportSourceLibrary`. `SourcePath` = comparison key of the source path (`SourcePaths.Key`: separator `/`, NFC, upper case on Windows/macOS), the re-match maps local paths

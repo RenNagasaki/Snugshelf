@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 
 namespace Snugshelf.Metadata.Items;
@@ -46,7 +47,8 @@ public sealed partial class ItemService
     {
         ArgumentNullException.ThrowIfNull(viewer);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var items = Readable(db, viewer, includeRemoved: false).Where(i => i.Kind != ItemKind.Clip);
+        var listed = kinds.WithFlag(ItemKindFlags.Listed);
+        var items = Readable(db, viewer, includeRemoved: false).Where(i => listed.Contains(i.Kind));
         if (libraryId is { } library)
             items = items.Where(i => i.LibraryId == library);
         if (kind is { } wanted)

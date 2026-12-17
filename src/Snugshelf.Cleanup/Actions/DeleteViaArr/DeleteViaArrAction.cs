@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Cleanup.Rules;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Integrations;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Paths;
 using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
@@ -34,7 +36,8 @@ namespace Snugshelf.Cleanup.Actions.DeleteViaArr;
 /// direkt (Zeile in <c>ItemVisibilityTests</c>).
 /// </para>
 /// </summary>
-public sealed class DeleteViaArrAction(IDbContextFactory<SnugshelfDbContext> contexts, IArrClient arr, IArrOwnership ownership, ILibraryPathGuard guard)
+public sealed class DeleteViaArrAction(
+    IDbContextFactory<SnugshelfDbContext> contexts, IArrClient arr, IArrOwnership ownership, ILibraryPathGuard guard, IItemKinds kinds)
     : ICleanupAction
 {
     public CleanupAction Action => CleanupAction.DeleteViaArr;
@@ -503,52 +506,57 @@ public sealed class DeleteViaArrAction(IDbContextFactory<SnugshelfDbContext> con
         var item = await ItemAsync(db, execution.ItemId, cancellationToken).ConfigureAwait(false);
         if (item is null)
             return Subject.Fail(CleanupErrors.ArrMismatch, $"Item {execution.ItemId} does not exist.");
-        var kind = execution.Scope == CleanupScope.MediaVersion ? item.Kind switch
-        {
-            ItemKind.Movie => ArrUnmonitorKind.Movie,
-            ItemKind.Episode => ArrUnmonitorKind.Episode,
-            _ => (ArrUnmonitorKind?)null,
-        } : (execution.Scope, item.Kind) switch
-        {
-            (CleanupScope.Movie, ItemKind.Movie) => ArrUnmonitorKind.Movie,
-            (CleanupScope.Show, ItemKind.Show) => ArrUnmonitorKind.Series,
-            (CleanupScope.Season, ItemKind.Season) => ArrUnmonitorKind.Season,
-            (CleanupScope.Episode, ItemKind.Episode) => ArrUnmonitorKind.Episode,
-            _ => null,
-        };
+        var unmonitorOf = UnmonitorKindOf(item.Kind);
+        var kind = execution.Scope == CleanupScope.MediaVersion
+            ? unmonitorOf is ArrUnmonitorKind.Movie or ArrUnmonitorKind.Episode ? unmonitorOf : null
+            : kinds.ScopeOf(item.Kind) == execution.Scope ? unmonitorOf : null;
         if (kind is not { } unmonitor)
             return Subject.Fail(CleanupErrors.ArrMismatch, $"Scope {execution.Scope} does not fit a {item.Kind}.");
 
         // Film bzw. Serie mit den externen IDs; Staffel und Episode über die Eltern.
         int? season = null, episode = null;
         var owner = item;
-        if (item.Kind == ItemKind.Season)
+        var role = kinds.RoleOf(item.Kind);
+        if (role == ItemKindRole.SeriesGroup)
         {
             season = item.IndexNumber;
             owner = item.ParentId is { } p ? await ItemAsync(db, p, cancellationToken).ConfigureAwait(false) : null;
         }
-        else if (item.Kind == ItemKind.Episode)
+        else if (role == ItemKindRole.SeriesEntry)
         {
             episode = item.IndexNumber;
             var parent = item.ParentId is { } p ? await ItemAsync(db, p, cancellationToken).ConfigureAwait(false) : null;
             season = parent?.IndexNumber ?? item.ParentIndexNumber;
             owner = parent?.ParentId is { } g ? await ItemAsync(db, g, cancellationToken).ConfigureAwait(false) : null;
         }
-        if (owner is null || (item.Kind is ItemKind.Season or ItemKind.Episode && (season is null || (item.Kind == ItemKind.Episode && episode is null))))
+        if (owner is null || (role is ItemKindRole.SeriesGroup or ItemKindRole.SeriesEntry && (season is null || (role == ItemKindRole.SeriesEntry && episode is null))))
             return Subject.Fail(CleanupErrors.ArrMismatch, $"Item {item.Id} lacks its series, season or episode number.");
 
         var externalIds = await db.ExternalIds.AsNoTracking().Where(e => e.ItemId == owner.Id).ToDictionaryAsync(e => e.Provider, e => e.Value, cancellationToken)
             .ConfigureAwait(false);
-        var files = await FilesAsync(db, execution, item, cancellationToken).ConfigureAwait(false);
+        var files = await FilesAsync(db, execution, item, role is { } r && r.IsContainer(), cancellationToken).ConfigureAwait(false);
         return new Subject(unmonitor == ArrUnmonitorKind.Movie ? ArrKind.Radarr : ArrKind.Sonarr, unmonitor, season, episode, externalIds, files);
     }
+
+    /// <summary>
+    /// The *arr level of a kind from content kind and role (D165): a <c>Standalone</c> movie and a <c>Series</c> series by
+    /// content kind, season and episode by role; <c>null</c> = nothing *arr manages.
+    /// </summary>
+    private ArrUnmonitorKind? UnmonitorKindOf(ItemKind kind) => kinds.Describe(kind) switch
+    {
+        { Role: ItemKindRole.Standalone, ContentKind: ContentKind.Movie } => ArrUnmonitorKind.Movie,
+        { Role: ItemKindRole.Series, ContentKind: ContentKind.Series } => ArrUnmonitorKind.Series,
+        { Role: ItemKindRole.SeriesGroup } => ArrUnmonitorKind.Season,
+        { Role: ItemKindRole.SeriesEntry } => ArrUnmonitorKind.Episode,
+        _ => null,
+    };
 
     private static Task<ItemRow?> ItemAsync(SnugshelfDbContext db, Guid id, CancellationToken cancellationToken) =>
         db.Items.AsNoTracking().Where(i => i.Id == id).Select(i => new ItemRow(i.Id, i.Kind, i.ParentId, i.IndexNumber, i.ParentIndexNumber))
             .SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>Dateien des Kandidaten: die Version bzw. alle Versionen des Items und seiner Nachkommen (Serie → Staffel → Episode).</summary>
-    private static async Task<IReadOnlyList<LocalFile>> FilesAsync(SnugshelfDbContext db, CleanupExecution execution, ItemRow item,
+    private static async Task<IReadOnlyList<LocalFile>> FilesAsync(SnugshelfDbContext db, CleanupExecution execution, ItemRow item, bool container,
         CancellationToken cancellationToken)
     {
         List<Guid> versions;
@@ -560,7 +568,7 @@ public sealed class DeleteViaArrAction(IDbContextFactory<SnugshelfDbContext> con
         else
         {
             var items = new List<Guid> { item.Id };
-            if (item.Kind is ItemKind.Show or ItemKind.Season)
+            if (container)
                 items.AddRange((await ItemHierarchy.LoadAsync(db, [item.Id], cancellationToken).ConfigureAwait(false)).Descendants(item.Id));
             versions = await db.MediaVersions.AsNoTracking().Where(v => items.Contains(v.ItemId)).Select(v => v.Id).ToListAsync(cancellationToken)
                 .ConfigureAwait(false);

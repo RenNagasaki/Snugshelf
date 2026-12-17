@@ -38,7 +38,7 @@ public sealed class KeepExportPart : IUserExportPart
             result.Add(new JsonObject
             {
                 ["itemId"] = mark.ItemId.ToString("D"),
-                ["kind"] = mark.Kind.ToString(),
+                ["kind"] = mark.Kind.Value,
                 ["externalIds"] = ids,
                 ["locked"] = mark.Locked,
                 ["reason"] = mark.Reason,

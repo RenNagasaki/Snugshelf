@@ -13,6 +13,7 @@ using Snugshelf.Data.Users;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Scanning.Triggers;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Avatars;
@@ -71,8 +72,8 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var removed = await host.AddItemAsync(library.Id, ItemKind.Movie, "Removed", removedAt: DateTimeOffset.UtcNow);
-        var kept = await host.AddItemAsync(library.Id, ItemKind.Movie, "Kept");
+        var removed = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Removed", removedAt: DateTimeOffset.UtcNow);
+        var kept = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Kept");
         var user = await host.AddUserAsync();
         var collection = new Collection { Name = "Mine", NameKey = "mine", Kind = CollectionKind.Manual, LibraryId = library.Id, OwnerUserId = user, CreatedAt = DateTimeOffset.UtcNow };
         await using (var db = await host.ContextAsync())
@@ -100,8 +101,8 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var from = await host.AddItemAsync(library.Id, ItemKind.Movie, "From");
-        var into = await host.AddItemAsync(library.Id, ItemKind.Movie, "Into");
+        var from = await host.AddItemAsync(library.Id, VideoKinds.Movie, "From");
+        var into = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Into");
         var older = await host.AddUserAsync();
         var newer = await host.AddUserAsync();
         var onlyFrom = await host.AddUserAsync();
@@ -152,7 +153,7 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie");
         var youtube = await CreateYouTubeLibraryAsync(host);
         var gone = await host.AddUserAsync();
         var other = await host.AddUserAsync();
@@ -226,7 +227,7 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var other = await host.CreateLibraryAsync("Other", ItemHost.Movies, host.Folder("other"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie");
         var youtube = await CreateYouTubeLibraryAsync(host);
         var user = await host.AddUserAsync();
         await AddLinkRowsAsync(host, user);
@@ -260,7 +261,7 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Movie");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Movie");
         var youtube = await CreateYouTubeLibraryAsync(host);
         var user = await host.AddUserAsync();
         var other = await host.AddUserAsync();

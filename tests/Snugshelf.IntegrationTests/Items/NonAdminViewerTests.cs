@@ -10,6 +10,7 @@ using Snugshelf.IntegrationTests.Auth;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Playback;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Server.Auth;
 
@@ -32,7 +33,7 @@ public sealed class NonAdminViewerTests(PostgresFixture postgres)
         var now = DateTimeOffset.UtcNow;
         return new Item
         {
-            LibraryId = libraryId, Kind = ItemKind.Movie, Title = title, SortTitle = title, AddedAt = now, CreatedAt = now, UpdatedAt = now,
+            LibraryId = libraryId, Kind = VideoKinds.Movie, Title = title, SortTitle = title, AddedAt = now, CreatedAt = now, UpdatedAt = now,
             EffectiveAgeRating = ageRating, RemovedAt = removedAt,
         };
     }

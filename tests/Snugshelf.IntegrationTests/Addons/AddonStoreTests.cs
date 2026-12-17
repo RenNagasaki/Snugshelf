@@ -8,6 +8,7 @@ using Snugshelf.Data;
 using Snugshelf.Data.Addons;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Addons;
 
@@ -45,7 +46,7 @@ public sealed class AddonStoreTests(PostgresFixture postgres)
         db.Libraries.Add(library);
         var item = new Item
         {
-            LibraryId = library.Id, Kind = ItemKind.Movie, Title = "One", SortTitle = "One", AddedAt = T0, AddedAtSource = AddedAtSource.Scan,
+            LibraryId = library.Id, Kind = VideoKinds.Movie, Title = "One", SortTitle = "One", AddedAt = T0, AddedAtSource = AddedAtSource.Scan,
             CreatedAt = T0, UpdatedAt = T0,
         };
         db.Items.Add(item);

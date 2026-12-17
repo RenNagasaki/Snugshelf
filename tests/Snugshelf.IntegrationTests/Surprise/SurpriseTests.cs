@@ -7,6 +7,7 @@ using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Home;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Surprise;
@@ -50,19 +51,19 @@ public sealed class SurpriseTests(PostgresFixture postgres)
         var adult = await Add(movies.Id, new SeedItem("Adult", Rating: 90, AgeRating: 18, Genres: ["Drama"]));
         await Add(movies.Id, new SeedItem("Gone", Rating: 90, AgeRating: 0, RemovedAt: DateTimeOffset.UtcNow));
 
-        var sitcom = await Add(shows.Id, new SeedItem("Sitcom", ItemKind.Show, Rating: 75, AgeRating: 12, Genres: ["Drama"]));
-        var sitcomSeason = await Add(shows.Id, new SeedItem("S1", ItemKind.Season, ParentId: sitcom, Index: 1, AgeRating: 12), "Sitcom S1");
-        var e1 = await Add(shows.Id, new SeedItem("E1", ItemKind.Episode, ParentId: sitcomSeason, Index: 1, AgeRating: 12), "Sitcom E1");
-        var e2 = await Add(shows.Id, new SeedItem("E2", ItemKind.Episode, ParentId: sitcomSeason, Index: 2, AgeRating: 12), "Sitcom E2");
-        var e3 = await Add(shows.Id, new SeedItem("E3", ItemKind.Episode, ParentId: sitcomSeason, Index: 3, AgeRating: 12), "Sitcom E3");
+        var sitcom = await Add(shows.Id, new SeedItem("Sitcom", VideoKinds.Show, Rating: 75, AgeRating: 12, Genres: ["Drama"]));
+        var sitcomSeason = await Add(shows.Id, new SeedItem("S1", VideoKinds.Season, ParentId: sitcom, Index: 1, AgeRating: 12), "Sitcom S1");
+        var e1 = await Add(shows.Id, new SeedItem("E1", VideoKinds.Episode, ParentId: sitcomSeason, Index: 1, AgeRating: 12), "Sitcom E1");
+        var e2 = await Add(shows.Id, new SeedItem("E2", VideoKinds.Episode, ParentId: sitcomSeason, Index: 2, AgeRating: 12), "Sitcom E2");
+        var e3 = await Add(shows.Id, new SeedItem("E3", VideoKinds.Episode, ParentId: sitcomSeason, Index: 3, AgeRating: 12), "Sitcom E3");
 
-        var epic = await Add(shows.Id, new SeedItem("Epic", ItemKind.Show, Rating: 50, AgeRating: 16, Genres: ["Comedy"]));
-        var epicSeason = await Add(shows.Id, new SeedItem("S1", ItemKind.Season, ParentId: epic, Index: 1, AgeRating: 16), "Epic S1");
-        var x1 = await Add(shows.Id, new SeedItem("X1", ItemKind.Episode, ParentId: epicSeason, Index: 1, AgeRating: 16), "Epic X1");
-        var x2 = await Add(shows.Id, new SeedItem("X2", ItemKind.Episode, ParentId: epicSeason, Index: 2, AgeRating: 16), "Epic X2");
+        var epic = await Add(shows.Id, new SeedItem("Epic", VideoKinds.Show, Rating: 50, AgeRating: 16, Genres: ["Comedy"]));
+        var epicSeason = await Add(shows.Id, new SeedItem("S1", VideoKinds.Season, ParentId: epic, Index: 1, AgeRating: 16), "Epic S1");
+        var x1 = await Add(shows.Id, new SeedItem("X1", VideoKinds.Episode, ParentId: epicSeason, Index: 1, AgeRating: 16), "Epic X1");
+        var x2 = await Add(shows.Id, new SeedItem("X2", VideoKinds.Episode, ParentId: epicSeason, Index: 2, AgeRating: 16), "Epic X2");
 
-        var empty = await Add(shows.Id, new SeedItem("Empty", ItemKind.Show, Rating: 90, AgeRating: 0));
-        await Add(shows.Id, new SeedItem("S1", ItemKind.Season, ParentId: empty, Index: 1, AgeRating: 0), "Empty S1");
+        var empty = await Add(shows.Id, new SeedItem("Empty", VideoKinds.Show, Rating: 90, AgeRating: 0));
+        await Add(shows.Id, new SeedItem("S1", VideoKinds.Season, ParentId: empty, Index: 1, AgeRating: 0), "Empty S1");
 
         await Add(hidden.Id, new SeedItem("Secret", Rating: 90, AgeRating: 0));
 
@@ -154,7 +155,7 @@ public sealed class SurpriseTests(PostgresFixture postgres)
             $"/surprise?libraryId={w.Shows}&genre=Comedy&maxRuntime=60&maxAgeRating=16&unwatched=true&minRating=5", userId: w.User));
         Assert.Equal(w.Ids["Epic"], only.Id);
         Assert.Equal("Epic", only.Title);
-        Assert.Equal(ItemKind.Show, only.Kind);
+        Assert.Equal(VideoKinds.Show, only.Kind);
 
         using var none = await host.SendAsync(HttpMethod.Get, "/surprise?genre=Comedy&minRating=9.5", userId: w.User);
         Assert.Equal(HttpStatusCode.NoContent, none.StatusCode);

@@ -7,6 +7,7 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Playback;
@@ -32,6 +33,7 @@ public sealed partial class LiveTvChannelService(
     IChannelScheduleRequests requests,
     IJobScheduler scheduler,
     IItemVisibilityCache visibility,
+    IItemKinds kinds,
     ISessionRegistry sessions,
     ChannelLogoFiles logos,
     SnugshelfSettings settings,

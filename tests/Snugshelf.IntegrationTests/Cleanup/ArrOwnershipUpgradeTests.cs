@@ -7,6 +7,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Cleanup;
 
@@ -25,7 +26,7 @@ public sealed class ArrOwnershipUpgradeTests(PostgresFixture postgres)
 
     private static Item NewMovie(Guid libraryId, string title) => new()
     {
-        LibraryId = libraryId, Kind = ItemKind.Movie, Title = title, SortTitle = title, AddedAt = T0, CreatedAt = T0, UpdatedAt = T0,
+        LibraryId = libraryId, Kind = VideoKinds.Movie, Title = title, SortTitle = title, AddedAt = T0, CreatedAt = T0, UpdatedAt = T0,
     };
 
     private static CleanupCandidate NewCandidate(Item item, CleanupAction action, CleanupCandidateState state, string filesDeleted) => new()

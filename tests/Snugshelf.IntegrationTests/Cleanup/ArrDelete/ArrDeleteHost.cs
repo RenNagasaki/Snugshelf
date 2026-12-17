@@ -13,6 +13,7 @@ using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Libraries;
 
 namespace Snugshelf.IntegrationTests.Cleanup.ArrDelete;
@@ -156,27 +157,27 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
             Files[file.Id] = (media.Id, version.Id, local);
         }
 
-        var movie = NewItem(MovieLibrary, ItemKind.Movie, "Paper Lanterns");
+        var movie = NewItem(MovieLibrary, VideoKinds.Movie, "Paper Lanterns");
         db.Items.Add(movie);
         db.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = "tmdb", Value = movieTmdb });
         foreach (var file in FileList(Scenario.MovieFiles).Where(f => f.Owner == 31))
             AddFile(movie.Id, MovieLibrary, file);
         Items["movie"] = movie.Id;
 
-        var show = NewItem(ShowLibrary, ItemKind.Show, "Tidal Hours");
+        var show = NewItem(ShowLibrary, VideoKinds.Show, "Tidal Hours");
         db.Items.Add(show);
         db.ExternalIds.Add(new ExternalId { ItemId = show.Id, Provider = "tvdb", Value = "360041" });
         Items["show"] = show.Id;
         var files = FileList(Scenario.EpisodeFiles);
         foreach (var season in new[] { 1, 2 })
         {
-            var s = NewItem(ShowLibrary, ItemKind.Season, $"Season {season}", show.Id, season);
+            var s = NewItem(ShowLibrary, VideoKinds.Season, $"Season {season}", show.Id, season);
             db.Items.Add(s);
             Items[$"s{season}"] = s.Id;
             foreach (var episode in Scenario.Episodes.Where(e => (int)e!["seasonNumber"]! == season))
             {
                 var number = (int)episode!["episodeNumber"]!;
-                var e = NewItem(ShowLibrary, ItemKind.Episode, (string)episode["title"]!, s.Id, number, season);
+                var e = NewItem(ShowLibrary, VideoKinds.Episode, (string)episode["title"]!, s.Id, number, season);
                 db.Items.Add(e);
                 Items[$"s{season}e{number}"] = e.Id;
                 if (files.FirstOrDefault(f => f.Id == (int)episode["episodeFileId"]!) is { } file)
@@ -208,7 +209,7 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
             Files[file.Id] = (media.Id, version.Id, local);
         }
 
-        var dune = NewItem(MovieLibrary, ItemKind.Movie, "Dune");
+        var dune = NewItem(MovieLibrary, VideoKinds.Movie, "Dune");
         db.Items.Add(dune);
         db.ExternalIds.Add(new ExternalId { ItemId = dune.Id, Provider = "tmdb", Value = "438631" });
         Items["dune"] = dune.Id;
@@ -218,20 +219,20 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
                 AddFile(dune.Id, MovieLibrary, Of(host), file);
         }
 
-        var show = NewItem(ShowLibrary, ItemKind.Show, "One Piece");
+        var show = NewItem(ShowLibrary, VideoKinds.Show, "One Piece");
         db.Items.Add(show);
         db.ExternalIds.Add(new ExternalId { ItemId = show.Id, Provider = "tvdb", Value = "81797" });
         Items["onepiece"] = show.Id;
         var sonarrs = new[] { Of("sonarr.test"), Of("sonarr4k.test") };
         foreach (var season in new[] { 1, 2 })
         {
-            var s = NewItem(ShowLibrary, ItemKind.Season, $"Season {season}", show.Id, season);
+            var s = NewItem(ShowLibrary, VideoKinds.Season, $"Season {season}", show.Id, season);
             db.Items.Add(s);
             Items[$"s{season}"] = s.Id;
             foreach (var episode in sonarrs[0].Episodes.Where(e => (int)e!["seasonNumber"]! == season))
             {
                 var number = (int)episode!["episodeNumber"]!;
-                var e = NewItem(ShowLibrary, ItemKind.Episode, (string)episode["title"]!, s.Id, number, season);
+                var e = NewItem(ShowLibrary, VideoKinds.Episode, (string)episode["title"]!, s.Id, number, season);
                 db.Items.Add(e);
                 Items[$"s{season}e{number}"] = e.Id;
                 foreach (var scenario in sonarrs)

@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
-using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
@@ -72,23 +72,25 @@ public sealed record AffectedChannel(Guid ChannelId, IReadOnlyList<int?> Ratings
 /// that reads <c>db.Items</c> (<c>ItemVisibilityTests</c>); every id list is chunked at 500, so the number of queries
 /// depends on entity types and chunks, not on how many items a source holds.
 /// </summary>
-public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, TimeProvider time)
+public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, IItemKinds kinds, TimeProvider time)
 {
     private const int ChunkSize = 500;
 
     private static readonly long MinRuntimeTicks = TimeSpan.TicksPerSecond;
 
     /// <summary>
-    /// Eligible items per entry in source order: <c>Movie</c>/<c>Episode</c> the item of that kind; <c>Season</c> its
-    /// episodes by number; <c>Show</c> all episodes, seasons by number with season 0 last (D123); <c>Playlist</c> its
-    /// entries by position. Eligible = not removed, rating allowed by <paramref name="owner"/>, a playable
+    /// Eligible items per entry in source order: <c>Movie</c> the item when it is a listed <see cref="ItemKindRole.Standalone"/>,
+    /// <c>Episode</c> the item when it is a <see cref="ItemKindRole.SeriesEntry"/>; <c>Season</c> its entries by number;
+    /// <c>Show</c> all entries, groups by number with group 0 last (D123); <c>Playlist</c> its playable entries with
+    /// <see cref="ItemKindFlags.Progress"/> by position (roles of D165). Eligible = not removed, rating allowed by <paramref name="owner"/>, a playable
     /// <see cref="MediaParts.DefaultVersion"/> over the non-removed versions with a runtime of at least 1 s. Library
     /// access is not checked here (only when editing). Chapter starts come from one <see cref="VersionChapters"/> call.
     /// </summary>
-    public static async Task<ChannelSources> SourceItemsAsync(SnugshelfDbContext db, ItemViewer owner, IReadOnlyCollection<ScheduleEntry> entries,
-        CancellationToken cancellationToken)
+    public static async Task<ChannelSources> SourceItemsAsync(SnugshelfDbContext db, IItemKinds kinds, ItemViewer owner,
+        IReadOnlyCollection<ScheduleEntry> entries, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(kinds);
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(entries);
         if (entries.Count == 0)
@@ -111,21 +113,22 @@ public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, Tim
         }
         direct.UnionWith(playlistEntries.Select(p => p.ItemId));
 
+        var seriesEntries = kinds.WithRole(ItemKindRole.SeriesEntry);
         var items = new Dictionary<Guid, ItemRow>();
         foreach (var chunk in direct.Chunk(ChunkSize))
-            AddRows(items, await Rows(db).Where(r => chunk.Contains(r.Id)).ToListAsync(cancellationToken).ConfigureAwait(false));
+            AddRows(items, await Rows(db, kinds).Where(r => chunk.Contains(r.Id)).ToListAsync(cancellationToken).ConfigureAwait(false));
         foreach (var chunk in seasons.Chunk(ChunkSize))
         {
-            AddRows(items, await Rows(db).Where(r => r.Kind == ItemKind.Episode && chunk.Contains(r.ParentId))
+            AddRows(items, await Rows(db, kinds).Where(r => seriesEntries.Contains(r.Kind) && chunk.Contains(r.ParentId))
                 .ToListAsync(cancellationToken).ConfigureAwait(false));
         }
         foreach (var chunk in shows.Chunk(ChunkSize))
         {
-            AddRows(items, await Rows(db).Where(r => r.Kind == ItemKind.Episode && chunk.Contains(r.ShowId))
+            AddRows(items, await Rows(db, kinds).Where(r => seriesEntries.Contains(r.Kind) && chunk.Contains(r.ShowId))
                 .ToListAsync(cancellationToken).ConfigureAwait(false));
         }
 
-        var episodeOrder = items.Values.Where(r => r.Kind == ItemKind.Episode)
+        var episodeOrder = items.Values.Where(r => kinds.RoleOf(r.Kind) == ItemKindRole.SeriesEntry)
             .OrderBy(r => r.SeasonNumber == 0)
             .ThenBy(r => r.SeasonNumber ?? int.MaxValue)
             .ThenBy(r => r.Episode ?? int.MaxValue)
@@ -165,13 +168,13 @@ public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, Tim
             var list = new List<SourceItem>();
             foreach (var row in candidates[entry.Id])
             {
-                if (!eligible.ContainsKey(row.Id) || !KindFits(entry.SourceKind, row.Kind))
+                if (!eligible.ContainsKey(row.Id) || !KindFits(kinds, entry.SourceKind, row.Kind))
                 {
                     skipped.Add(row.Id);
                     continue;
                 }
                 var version = playable[row.Id];
-                list.Add(ToSourceItem(row, version, chapters[version.VersionId]));
+                list.Add(ToSourceItem(kinds, row, version, chapters[version.VersionId]));
             }
             byEntry[entry.Id] = list;
         }
@@ -181,15 +184,19 @@ public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, Tim
     }
 
     /// <summary>
-    /// The one clip item source of a channel: <c>VisibleItemsFor(owner with every clips library)</c>, so the owner's
+    /// The one clip item source of a channel: <c>VisibleItemsFor(owner with every filler library)</c> (library types with a
+    /// <see cref="ItemKindFlags.FillerCapable"/> kind, D165), so the owner's
     /// rating (incl. <c>UnratedPolicy</c>) applies but not the owner's library access (decision N-MAJ-1). Async because
     /// it reads the ids of the clips libraries first.
     /// </summary>
-    public static async Task<IQueryable<Item>> ClipItemSourceAsync(SnugshelfDbContext db, ItemViewer owner, CancellationToken cancellationToken)
+    public static async Task<IQueryable<Item>> ClipItemSourceAsync(SnugshelfDbContext db, IItemKinds kinds, ItemViewer owner,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(kinds);
         ArgumentNullException.ThrowIfNull(owner);
-        var clipLibraries = await db.Libraries.AsNoTracking().Where(l => l.Type == LibraryTypeNames.Clips).Select(l => l.Id)
+        var fillerTypes = kinds.LibraryTypesWith(ItemKindFlags.FillerCapable);
+        var clipLibraries = await db.Libraries.AsNoTracking().Where(l => fillerTypes.Contains(l.Type)).Select(l => l.Id)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return db.VisibleItemsFor(owner with { LibraryIds = clipLibraries.ToHashSet() });
     }
@@ -198,20 +205,21 @@ public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, Tim
     /// Eligible clips per preset, selected only through <see cref="ClipQueries.Matching"/> on
     /// <see cref="ClipItemSourceAsync"/> (one query per preset), then a playable default version of at least 1 s.
     /// </summary>
-    public static async Task<ChannelClips> ClipsAsync(SnugshelfDbContext db, ItemViewer owner, IReadOnlyCollection<FillerPreset> presets,
+    public static async Task<ChannelClips> ClipsAsync(SnugshelfDbContext db, IItemKinds kinds, ItemViewer owner, IReadOnlyCollection<FillerPreset> presets,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(kinds);
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(presets);
         if (presets.Count == 0)
             return ChannelClips.Empty;
-        var source = await ClipItemSourceAsync(db, owner, cancellationToken).ConfigureAwait(false);
+        var source = await ClipItemSourceAsync(db, kinds, owner, cancellationToken).ConfigureAwait(false);
         var matches = new Dictionary<Guid, List<ItemRow>>();
         var rows = new Dictionary<Guid, ItemRow>();
         foreach (var preset in presets.DistinctBy(p => p.Id))
         {
-            var matching = ClipQueries.Matching(source, db.ClipTags, preset.ClipLibraryId, preset.ClipTag);
+            var matching = ClipQueries.Matching(source, db.ClipTags, kinds, preset.ClipLibraryId, preset.ClipTag);
             var found = await matching
                 .Select(i => new ItemRow
                 {
@@ -226,7 +234,7 @@ public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, Tim
         var playable = await PlayableAsync(db, rows.Values, cancellationToken).ConfigureAwait(false);
         var byPreset = matches.ToDictionary(m => m.Key, m => (IReadOnlyList<SourceItem>)[.. m.Value
             .Where(r => playable.ContainsKey(r.Id))
-            .Select(r => ToSourceItem(r, playable[r.Id], []))]);
+            .Select(r => ToSourceItem(kinds, r, playable[r.Id], []))]);
         var eligible = rows.Values.Where(r => playable.ContainsKey(r.Id)).OrderBy(r => r.Id).Select(Rated).ToList();
         return new ChannelClips(byPreset, eligible, rows.Count - eligible.Count);
     }
@@ -235,10 +243,12 @@ public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, Tim
     /// The item of a materialized program as the engine sees it, regardless of eligibility (<c>ResumeState.LastContent</c>):
     /// the program's own version with its runtime and chapters. Null when item or version is gone or has no runtime.
     /// </summary>
-    public static async Task<SourceItem?> ProgramItemAsync(SnugshelfDbContext db, Guid itemId, Guid versionId, CancellationToken cancellationToken)
+    public static async Task<SourceItem?> ProgramItemAsync(SnugshelfDbContext db, IItemKinds kinds, Guid itemId, Guid versionId,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
-        var row = await Rows(db).Where(r => r.Id == itemId).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(kinds);
+        var row = await Rows(db, kinds).Where(r => r.Id == itemId).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (row is null)
             return null;
         var version = await db.MediaVersions.AsNoTracking().Include(v => v.Files).Where(v => v.Id == versionId)
@@ -246,7 +256,7 @@ public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, Tim
         if (version is null || version.Files.Count == 0 || RuntimeTicks(version) is not { } ticks || ticks < MinRuntimeTicks)
             return null;
         var chapters = await VersionChapters.ForVersionAsync(db, versionId, cancellationToken).ConfigureAwait(false);
-        return ToSourceItem(row, new PlayableVersion(versionId, ticks / TimeSpan.TicksPerMillisecond), chapters);
+        return ToSourceItem(kinds, row, new PlayableVersion(versionId, ticks / TimeSpan.TicksPerMillisecond), chapters);
     }
 
     /// <summary>The rating and <c>ChannelLibrary</c> rows over exactly the eligible items and clips.</summary>
@@ -281,8 +291,8 @@ public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, Tim
         var presets = await db.FillerPresets.AsNoTracking()
             .Where(p => db.ChannelFillers.Any(f => f.FillerPresetId == p.Id && f.ChannelId == channelId))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var sources = await SourceItemsAsync(db, viewer, entries, cancellationToken).ConfigureAwait(false);
-        var clips = await ClipsAsync(db, viewer, presets, cancellationToken).ConfigureAwait(false);
+        var sources = await SourceItemsAsync(db, kinds, viewer, entries, cancellationToken).ConfigureAwait(false);
+        var clips = await ClipsAsync(db, kinds, viewer, presets, cancellationToken).ConfigureAwait(false);
         return Rate(sources, clips);
     }
 
@@ -364,7 +374,7 @@ public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, Tim
             foreach (var hit in viaPrograms)
                 Reach(reached, hit.ChannelId, hit.ItemId!.Value);
 
-            var clips = rows.Where(r => r.Kind == ItemKind.Clip).Select(r => r.Id).ToList();
+            var clips = rows.Where(r => kinds.Has(r.Kind, ItemKindFlags.FillerCapable)).Select(r => r.Id).ToList();
             if (clips.Count == 0)
                 continue;
             presets ??= [.. (await (from f in db.ChannelFillers
@@ -374,7 +384,7 @@ public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, Tim
                 .Select(p => (p.ChannelId, p.ClipLibraryId, p.ClipTag))];
             foreach (var filter in presets.GroupBy(p => (p.LibraryId, p.Tag)))
             {
-                var matched = await ClipQueries.Matching(db.Items.AsNoTracking().Where(i => clips.Contains(i.Id)), db.ClipTags, filter.Key.LibraryId, filter.Key.Tag)
+                var matched = await ClipQueries.Matching(db.Items.AsNoTracking().Where(i => clips.Contains(i.Id)), db.ClipTags, kinds, filter.Key.LibraryId, filter.Key.Tag)
                     .Select(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
                 foreach (var clip in matched)
                 {
@@ -392,14 +402,15 @@ public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, Tim
     /// <summary>
     /// Channels using one of the libraries, each possibly raising (the pending trigger set collapsed to libraries): a
     /// <c>ChannelLibrary</c> row, an entry or playlist entry on an item of the library, a preset with it as clip library;
-    /// with <paramref name="anyClipLibrary"/> (or when one of the libraries is a clips library) also every channel with a
-    /// preset that picks by tag alone.
+    /// with <paramref name="anyClipLibrary"/> (or when one of the libraries is a filler library, D165) also every channel with
+    /// a preset that picks by tag alone.
     /// </summary>
-    public static async Task<IReadOnlyList<AffectedChannel>> AffectedChannelsOfLibrariesAsync(SnugshelfDbContext db, IReadOnlyCollection<Guid> libraryIds,
+    public async Task<IReadOnlyList<AffectedChannel>> AffectedChannelsOfLibrariesAsync(SnugshelfDbContext db, IReadOnlyCollection<Guid> libraryIds,
         bool anyClipLibrary, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(libraryIds);
+        var fillerTypes = kinds.LibraryTypesWith(ItemKindFlags.FillerCapable);
         var channels = new HashSet<Guid>();
         foreach (var chunk in libraryIds.Distinct().Chunk(ChunkSize))
         {
@@ -420,7 +431,7 @@ public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, Tim
                            where p.ClipLibraryId != null && chunk.Contains(p.ClipLibraryId.Value)
                            select f.ChannelId;
             channels.UnionWith(await byLibrary.Union(byEntry).Union(byPlaylist).Union(byPreset).ToListAsync(cancellationToken).ConfigureAwait(false));
-            anyClipLibrary |= await db.Libraries.AnyAsync(l => chunk.Contains(l.Id) && l.Type == LibraryTypeNames.Clips, cancellationToken)
+            anyClipLibrary |= await db.Libraries.AnyAsync(l => chunk.Contains(l.Id) && fillerTypes.Contains(l.Type), cancellationToken)
                 .ConfigureAwait(false);
         }
         if (anyClipLibrary)
@@ -449,25 +460,29 @@ public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, Tim
         set.Add(itemId);
     }
 
-    private static bool KindFits(ScheduleSourceKind source, ItemKind kind) => source switch
+    /// <summary>The stored source kinds mapped to roles (D165): what an entry of <paramref name="source"/> may play.</summary>
+    private static bool KindFits(IItemKinds kinds, ScheduleSourceKind source, ItemKind kind) => (source, kinds.Describe(kind)) switch
     {
-        ScheduleSourceKind.Movie => kind == ItemKind.Movie,
-        ScheduleSourceKind.Episode or ScheduleSourceKind.Season or ScheduleSourceKind.Show => kind == ItemKind.Episode,
-        ScheduleSourceKind.Playlist => kind is ItemKind.Movie or ItemKind.Episode,
+        (_, null) => false,
+        (ScheduleSourceKind.Movie, { } d) => d.Role == ItemKindRole.Standalone && d.Flags.HasFlag(ItemKindFlags.Listed),
+        (ScheduleSourceKind.Episode or ScheduleSourceKind.Season or ScheduleSourceKind.Show, { } d) => d.Role == ItemKindRole.SeriesEntry,
+        (ScheduleSourceKind.Playlist, { } d) => d.Role.IsPlayable() && d.Flags.HasFlag(ItemKindFlags.Progress),
         _ => false,
     };
 
     private static RatedItem Rated(ItemRow row) => new(row.Id, row.LibraryId, row.AgeRating);
 
-    private static SourceItem ToSourceItem(ItemRow row, PlayableVersion version, IReadOnlyList<VersionChapter> chapters) => new(
-        row.Id, version.VersionId, row.Kind, row.ShowId, row.SeasonNumber, row.Episode, row.Title, row.ShowTitle, version.RuntimeMs,
+    private static SourceItem ToSourceItem(IItemKinds kinds, ItemRow row, PlayableVersion version, IReadOnlyList<VersionChapter> chapters) => new(
+        row.Id, version.VersionId, row.Kind, kinds.RoleOf(row.Kind), row.ShowId, row.SeasonNumber, row.Episode, row.Title, row.ShowTitle, version.RuntimeMs,
         row.CreatedAt, [.. chapters.Select(c => c.StartTicks / TimeSpan.TicksPerMillisecond)]);
 
     /// <summary>
-    /// Items and episodes with their season and show. EF composes filters on the member-init projection, so callers
+    /// Items and series entries with their group and series. EF composes filters on the member-init projection, so callers
     /// filter by <see cref="ItemRow.ParentId"/> or <see cref="ItemRow.ShowId"/>.
     /// </summary>
-    private static IQueryable<ItemRow> Rows(SnugshelfDbContext db) =>
+    private static IQueryable<ItemRow> Rows(SnugshelfDbContext db, IItemKinds kinds) => Rows(db, kinds.WithRole(ItemKindRole.SeriesEntry));
+
+    private static IQueryable<ItemRow> Rows(SnugshelfDbContext db, IReadOnlyList<ItemKind> entries) =>
         from i in db.Items.AsNoTracking()
         join s in db.Items on i.ParentId equals (Guid?)s.Id into seasons
         from s in seasons.DefaultIfEmpty()
@@ -479,10 +494,10 @@ public sealed class ChannelRatingCalculator(IItemVisibilityCache visibility, Tim
             Kind = i.Kind,
             LibraryId = i.LibraryId,
             ParentId = i.ParentId,
-            ShowId = i.Kind == ItemKind.Episode ? (Guid?)sh.Id : null,
-            ShowTitle = i.Kind == ItemKind.Episode ? sh.Title : null,
-            SeasonNumber = i.Kind == ItemKind.Episode ? s.IndexNumber ?? i.ParentIndexNumber : null,
-            Episode = i.Kind == ItemKind.Episode ? i.IndexNumber : null,
+            ShowId = entries.Contains(i.Kind) ? (Guid?)sh.Id : null,
+            ShowTitle = entries.Contains(i.Kind) ? sh.Title : null,
+            SeasonNumber = entries.Contains(i.Kind) ? s.IndexNumber ?? i.ParentIndexNumber : null,
+            Episode = entries.Contains(i.Kind) ? i.IndexNumber : null,
             Title = i.Title,
             SortKey = i.SortKey,
             AgeRating = i.EffectiveAgeRating,

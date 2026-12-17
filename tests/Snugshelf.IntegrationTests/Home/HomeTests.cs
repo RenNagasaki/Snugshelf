@@ -9,6 +9,7 @@ using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Home;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Tests;
@@ -50,16 +51,16 @@ public sealed class HomeTests(PostgresFixture postgres)
             new SeedItem("New", AddedAt: At(5), AgeRating: 12),
             new SeedItem("Adult", AddedAt: At(9), AgeRating: 18),
             new SeedItem("Gone", AddedAt: At(10), AgeRating: 0, RemovedAt: DateTimeOffset.UtcNow));
-        var dark = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Dark", ItemKind.Show, AddedAt: At(0), AgeRating: 12)))[0];
-        var lost = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Lost", ItemKind.Show, AddedAt: At(8), AgeRating: 12)))[0];
-        var darkSeason = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("S1", ItemKind.Season, ParentId: dark.Id, Index: 1, AgeRating: 12)))[0];
-        var lostSeason = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("S1", ItemKind.Season, ParentId: lost.Id, Index: 1, AgeRating: 12)))[0];
+        var dark = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Dark", VideoKinds.Show, AddedAt: At(0), AgeRating: 12)))[0];
+        var lost = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Lost", VideoKinds.Show, AddedAt: At(8), AgeRating: 12)))[0];
+        var darkSeason = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("S1", VideoKinds.Season, ParentId: dark.Id, Index: 1, AgeRating: 12)))[0];
+        var lostSeason = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("S1", VideoKinds.Season, ParentId: lost.Id, Index: 1, AgeRating: 12)))[0];
         // Dark hat die jüngste Episode (Stunde 7), Lost nur eine ältere (Stunde 2): Dark vor Lost, trotz AddedAt der Serien.
         await BrowseSeed.AddAsync(host, shows.Id,
-            new SeedItem("D1", ItemKind.Episode, ParentId: darkSeason.Id, Index: 1, AddedAt: At(3), AgeRating: 12),
-            new SeedItem("D2", ItemKind.Episode, ParentId: darkSeason.Id, Index: 2, AddedAt: At(7), AgeRating: 12),
-            new SeedItem("L1", ItemKind.Episode, ParentId: lostSeason.Id, Index: 1, AddedAt: At(2), AgeRating: 12),
-            new SeedItem("L2", ItemKind.Episode, ParentId: lostSeason.Id, Index: 2, AddedAt: At(20), AgeRating: 12, RemovedAt: DateTimeOffset.UtcNow));
+            new SeedItem("D1", VideoKinds.Episode, ParentId: darkSeason.Id, Index: 1, AddedAt: At(3), AgeRating: 12),
+            new SeedItem("D2", VideoKinds.Episode, ParentId: darkSeason.Id, Index: 2, AddedAt: At(7), AgeRating: 12),
+            new SeedItem("L1", VideoKinds.Episode, ParentId: lostSeason.Id, Index: 1, AddedAt: At(2), AgeRating: 12),
+            new SeedItem("L2", VideoKinds.Episode, ParentId: lostSeason.Id, Index: 2, AddedAt: At(20), AgeRating: 12, RemovedAt: DateTimeOffset.UtcNow));
         await BrowseSeed.AddAsync(host, hidden.Id, new SeedItem("Secret", AddedAt: At(30), AgeRating: 0));
         await BrowseSeed.AddAsync(host, deleting.Id, new SeedItem("Doomed", AddedAt: At(30), AgeRating: 0));
         await BrowseSeed.AddAsync(host, onlyAdult.Id, new SeedItem("Only adult", AddedAt: At(30), AgeRating: 18));

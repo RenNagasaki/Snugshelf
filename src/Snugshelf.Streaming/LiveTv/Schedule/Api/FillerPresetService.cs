@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
-using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Data;
 using Snugshelf.Data.LiveTv;
@@ -28,6 +28,7 @@ public sealed partial class FillerPresetService(
     ChannelEvents events,
     IChannelScheduleRequests requests,
     IItemVisibilityCache visibility,
+    IItemKinds kinds,
     TimeProvider time,
     ILogger<FillerPresetService> logger) : IFillerPresets
 {
@@ -245,7 +246,7 @@ public sealed partial class FillerPresetService(
     }
 
     /// <summary>Copies and checks <paramref name="input"/>; <paramref name="owner"/> is the view whose library access counts.</summary>
-    private static async Task<FieldError?> ApplyAsync(SnugshelfDbContext db, FillerPreset preset, FillerPresetInput input, ItemViewer owner, bool isNew,
+    private async Task<FieldError?> ApplyAsync(SnugshelfDbContext db, FillerPreset preset, FillerPresetInput input, ItemViewer owner, bool isNew,
         CancellationToken cancellationToken)
     {
         var name = input.Name?.Trim() ?? "";
@@ -285,7 +286,8 @@ public sealed partial class FillerPresetService(
             return new("clipLibraryId", "A clip library, a clip tag or both.");
         if (input.ClipLibraryId is { } libraryId && (isNew || libraryId != preset.ClipLibraryId))
         {
-            var clips = await db.Libraries.AsNoTracking().AnyAsync(l => l.Id == libraryId && l.Type == LibraryTypeNames.Clips && l.DeletingAt == null,
+            var fillerTypes = kinds.LibraryTypesWith(ItemKindFlags.FillerCapable);
+            var clips = await db.Libraries.AsNoTracking().AnyAsync(l => l.Id == libraryId && fillerTypes.Contains(l.Type) && l.DeletingAt == null,
                 cancellationToken).ConfigureAwait(false);
             if (!clips || !(owner.IsAdmin || owner.LibraryIds.Contains(libraryId)))
                 return new("clipLibraryId", "Must be a clips library the owner can access.");

@@ -11,6 +11,7 @@ using Snugshelf.Core.Security;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Users;
 
 namespace Snugshelf.IntegrationTests.Cleanup;
@@ -32,7 +33,7 @@ public sealed class CleanupApiTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var removed = await host.AddItemAsync(library.Id, ItemKind.Movie, "Weg");
+        var removed = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Weg");
         var candidate = new CleanupCandidate
         {
             ItemId = removed.Id, LibraryId = library.Id, State = CleanupCandidateState.Deleted, DeleteAt = T0, Action = CleanupAction.MoveToTrash,
@@ -60,7 +61,7 @@ public sealed class CleanupApiTests(PostgresFixture postgres)
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var movies = new List<Item>();
         for (var n = 0; n < 3; n++)
-            movies.Add(await host.AddItemAsync(library.Id, ItemKind.Movie, "Film " + n));
+            movies.Add(await host.AddItemAsync(library.Id, VideoKinds.Movie, "Film " + n));
         var user = await host.AddUserAsync();
         Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, $"/users/{user}/libraries", new { libraryIds = new[] { library.Id } })).StatusCode);
         var rule = new CleanupRule { Name = "Alt", NameKey = User.NormalizeName("Alt"), Action = CleanupAction.MoveToTrash, Scope = CleanupScope.Movie, CreatedAt = T0, ChangedAt = T0 };

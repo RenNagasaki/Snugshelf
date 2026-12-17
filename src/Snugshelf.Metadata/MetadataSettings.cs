@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
@@ -74,15 +75,17 @@ public static class EpisodeOrderings
 }
 
 /// <summary>Prüft die Einstellungen aus <see cref="LibrarySettingKeys"/> (400 <c>item.ordering_unavailable</c> bzw. <c>item.setting_invalid</c>).</summary>
-public sealed class MetadataSettingsValidator : ISettingsValidator
+public sealed class MetadataSettingsValidator(IItemKinds kinds) : ISettingsValidator
 {
+    private readonly IItemKinds _kinds = kinds ?? throw new ArgumentNullException(nameof(kinds));
+
     public SettingsError? ValidateLibrarySettings(string libraryType, JsonObject settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
         if (settings[LibrarySettingKeys.Language] is { } language
             && (LibrarySettingKeys.ReadString(settings, LibrarySettingKeys.Language) is not { } text || !MetadataLanguages.IsValid(text)))
             return new SettingsError(ItemErrors.SettingInvalid, $"Language '{language}' is not a language tag like de-DE.");
-        var isShows = libraryType == LibraryTypeNames.Shows;
+        var isShows = _kinds.ForLibraryType(libraryType).Any(d => d.Role == ItemKindRole.Series);
         if (Ordering(settings, isShows) is { } error)
             return error;
         if (settings[LibrarySettingKeys.FileNumbering] is { } numbering)
@@ -98,7 +101,7 @@ public sealed class MetadataSettingsValidator : ISettingsValidator
     public SettingsError? ValidateItemSettings(ItemKind kind, JsonObject extra)
     {
         ArgumentNullException.ThrowIfNull(extra);
-        return Ordering(extra, kind == ItemKind.Show);
+        return Ordering(extra, _kinds.RoleOf(kind) == ItemKindRole.Series);
     }
 
     private static SettingsError? Ordering(JsonObject settings, bool allowed)

@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Data;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Benchmarks;
 
@@ -153,7 +154,7 @@ internal static class BenchItems
             context.ChangeTracker.AutoDetectChangesEnabled = false;
             var show = new Item
             {
-                LibraryId = libraryId, Kind = ItemKind.Show, Title = $"Show {s}", SortTitle = $"show {s}", AddedAt = now, CreatedAt = now, UpdatedAt = now,
+                LibraryId = libraryId, Kind = VideoKinds.Show, Title = $"Show {s}", SortTitle = $"show {s}", AddedAt = now, CreatedAt = now, UpdatedAt = now,
                 EffectiveAgeRating = rating,
             };
             context.Items.Add(show);
@@ -163,7 +164,7 @@ internal static class BenchItems
             {
                 var season = new Item
                 {
-                    LibraryId = libraryId, ParentId = show.Id, Kind = ItemKind.Season, IndexNumber = n, Title = $"Season {n}", SortTitle = $"season {n}",
+                    LibraryId = libraryId, ParentId = show.Id, Kind = VideoKinds.Season, IndexNumber = n, Title = $"Season {n}", SortTitle = $"season {n}",
                     AddedAt = now, CreatedAt = now, UpdatedAt = now, EffectiveAgeRating = rating,
                 };
                 context.Items.Add(season);
@@ -172,7 +173,7 @@ internal static class BenchItems
                 {
                     var episode = new Item
                     {
-                        LibraryId = libraryId, ParentId = season.Id, Kind = ItemKind.Episode, IndexNumber = e, Title = $"E{e}", SortTitle = $"e{e}",
+                        LibraryId = libraryId, ParentId = season.Id, Kind = VideoKinds.Episode, IndexNumber = e, Title = $"E{e}", SortTitle = $"e{e}",
                         AddedAt = now, CreatedAt = now, UpdatedAt = now, EffectiveAgeRating = rating,
                     };
                     var version = new MediaVersion { ItemId = episode.Id };

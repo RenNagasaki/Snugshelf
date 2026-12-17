@@ -6,6 +6,7 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
 using Snugshelf.Data.History;
@@ -34,6 +35,7 @@ public sealed partial class ProgressSink(
     IDbContextFactory<SnugshelfDbContext> contexts,
     IPlayCountRebuilder rebuilder,
     IEventBus bus,
+    IItemKinds kinds,
     SnugshelfSettings settings,
     TimeProvider time,
     ILogger<ProgressSink> logger) : IPlaybackProgressSink
@@ -47,7 +49,7 @@ public sealed partial class ProgressSink(
     private PlaybackSettings Playback => settings.Playback;
 
     /// <summary>Laufzeit und Eltern des Items einer Session (für Schwelle und <c>item-state</c>).</summary>
-    private sealed record ItemInfo(Guid? VersionId, TimeSpan? Runtime, IReadOnlyList<Guid> Containers, bool IsClip, bool FromChannel);
+    private sealed record ItemInfo(Guid? VersionId, TimeSpan? Runtime, IReadOnlyList<Guid> Containers, bool NoProgress, bool FromChannel);
 
     private sealed class SessionMemory
     {
@@ -76,9 +78,9 @@ public sealed partial class ProgressSink(
             info = await LoadInfoAsync(progress, cancellationToken).ConfigureAwait(false);
             memory.Info = info;
         }
-        if (info.IsClip)
+        if (info.NoProgress)
         {
-            // A clip is never watched and has no resume point (LIVE_TV "Sessions and history").
+            // A kind without the progress flag (a clip) is never watched and has no resume point (LIVE_TV "Sessions and history").
             bus.Publish(new ProgressClientEvent(progress.UserId, progress.SessionId, progress.ItemId, progress.PositionTicks, progress.Paused, false));
             if (progress.Stopped)
                 _sessions.TryRemove(progress.SessionId, out _);
@@ -125,7 +127,8 @@ public sealed partial class ProgressSink(
         var fromChannel = await db.PlaybackSessions.AsNoTracking().AnyAsync(s => s.Id == sessionId && s.ChannelId != null, cancellationToken)
             .ConfigureAwait(false);
         // Laufzeit der abgespielten Version zuerst (ein Director's Cut ist länger als die TMDB-Laufzeit), sonst die des Items.
-        return new ItemInfo(progress.MediaVersionId, versionRuntime ?? item?.Runtime, containers, item?.Kind == ItemKind.Clip, fromChannel);
+        return new ItemInfo(progress.MediaVersionId, versionRuntime ?? item?.Runtime, containers,
+            item is not null && !kinds.Has(item.Kind, ItemKindFlags.Progress), fromChannel);
     }
 
     /// <summary>

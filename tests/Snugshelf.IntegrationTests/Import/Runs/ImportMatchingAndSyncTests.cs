@@ -12,6 +12,7 @@ using Snugshelf.Import.Sync;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Import.Runs;
 
@@ -38,14 +39,14 @@ public sealed class ImportMatchingAndSyncTests(PostgresFixture postgres)
             LibraryId = library.Id, Kind = kind, Title = title, SortTitle = title, ParentId = parent, IndexNumber = index,
             ParentIndexNumber = season, AddedAt = now, CreatedAt = now, UpdatedAt = now,
         };
-        var show = New(ItemKind.Show, "Firefly", null, null, null);
-        var seasonItem = New(ItemKind.Season, "Season 1", show.Id, 1, null);
+        var show = New(VideoKinds.Show, "Firefly", null, null, null);
+        var seasonItem = New(VideoKinds.Season, "Season 1", show.Id, 1, null);
         db.Items.AddRange(show, seasonItem);
         db.ExternalIds.AddRange(new ExternalId { ItemId = show.Id, Provider = "tvdb", Value = FireflyTvdb }, new ExternalId { ItemId = show.Id, Provider = "tmdb", Value = "1437" });
         var episodes = new Dictionary<(int, int), Guid>();
         foreach (var number in new[] { 1, 11, 23 })
         {
-            var episode = New(ItemKind.Episode, $"E{number}", seasonItem.Id, number, 1);
+            var episode = New(VideoKinds.Episode, $"E{number}", seasonItem.Id, number, 1);
             db.Items.Add(episode);
             episodes[(1, number)] = episode.Id;
             var file = number == 23 && doubleEpisodeFile is not null ? doubleEpisodeFile : $"Firefly/Season 01/S01E{number:00}.mkv";
@@ -60,7 +61,7 @@ public sealed class ImportMatchingAndSyncTests(PostgresFixture postgres)
     }
 
     private static SourceSnapshot Episode(int number, string? numbering, string? ordering, Dictionary<string, string>? ids = null, string? path = null) =>
-        new("2", ItemKind.Episode, ids ?? [], new SourceEpisode(new Dictionary<string, string> { ["tvdb"] = FireflyTvdb }, 1, number, numbering, ordering), path);
+        new("2", ImportItemKind.Episode, ids ?? [], new SourceEpisode(new Dictionary<string, string> { ["tvdb"] = FireflyTvdb }, 1, number, numbering, ordering), path);
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
@@ -91,7 +92,7 @@ public sealed class ImportMatchingAndSyncTests(PostgresFixture postgres)
         Assert.Empty(skipped.Candidates);
 
         // Kein Kreuz-Treffer Film/Serie.
-        var movie = await matcher.MatchAsync(db, new SourceSnapshot("2", ItemKind.Movie, new Dictionary<string, string> { ["tmdb"] = "1437" }, null, null), scope, Ct);
+        var movie = await matcher.MatchAsync(db, new SourceSnapshot("2", ImportItemKind.Movie, new Dictionary<string, string> { ["tmdb"] = "1437" }, null, null), scope, Ct);
         Assert.Equal(ImportMatchStatus.Unmatched, movie.Status);
     }
 
@@ -107,9 +108,9 @@ public sealed class ImportMatchingAndSyncTests(PostgresFixture postgres)
             db.ImportSourceLibraries.Add(new ImportSourceLibrary { ImportSourceId = h.SourceId, SourceLibraryKey = "2", LibraryId = shows.LibraryId });
             await db.SaveChangesAsync(Ct);
         }
-        h.Fake.Libraries.Add(new SourceLibrary("2", "Shows", ItemKind.Show, T0.AddYears(-1)));
+        h.Fake.Libraries.Add(new SourceLibrary("2", "Shows", ImportItemKind.Show, T0.AddYears(-1)));
         var path = Path.Combine(shows.Folder, "Firefly/Season 01/S01E23-E24.mkv");
-        SourceItem Part(int number) => new($"2:e{number}", "2", ItemKind.Episode, new Dictionary<string, string>(),
+        SourceItem Part(int number) => new($"2:e{number}", "2", ImportItemKind.Episode, new Dictionary<string, string>(),
             new SourceEpisode(new Dictionary<string, string> { ["tvdb"] = FireflyTvdb }, 1, number, EpisodeOrderingRules.File, null), path, $"E{number}", null, null, false);
         h.Fake.Items.AddRange([Part(24), Part(23)]);
         var user = await h.AddAccountAsync("a");

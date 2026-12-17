@@ -10,6 +10,7 @@ using Snugshelf.Core.Paths;
 using Snugshelf.Import;
 using Snugshelf.Import.Runs;
 using Snugshelf.IntegrationTests.Metadata;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Import.Runs;
 
@@ -36,7 +37,7 @@ internal static class RunHarness
 
     public static async Task<Item> AddMovieAsync(this ImportHarness h, string title, string? tmdb, string? file = null, Guid? libraryId = null)
     {
-        var item = await h.Host.AddItemAsync(libraryId ?? h.LibraryId, ItemKind.Movie, title, file: file is null ? null : Path.Combine(h.Folder, file));
+        var item = await h.Host.AddItemAsync(libraryId ?? h.LibraryId, VideoKinds.Movie, title, file: file is null ? null : Path.Combine(h.Folder, file));
         if (tmdb is not null)
             await h.AddExternalIdAsync(item.Id, "tmdb", tmdb);
         // Wie ein Scan ohne belastbare Quelle (der Standard des Enums wäre Import).
@@ -53,7 +54,7 @@ internal static class RunHarness
     }
 
     public static SourceItem Movie(string key, string? tmdb, string? path = null, DateTimeOffset? addedAt = null, bool reliable = true, string library = "1") =>
-        new(key, library, ItemKind.Movie, tmdb is null ? new Dictionary<string, string>() : new Dictionary<string, string> { ["tmdb"] = tmdb },
+        new(key, library, ImportItemKind.Movie, tmdb is null ? new Dictionary<string, string>() : new Dictionary<string, string> { ["tmdb"] = tmdb },
             null, path, "Film " + key, 1999, addedAt, reliable);
 
     /// <summary>Account der Fake-Quelle mit eigenem User und Zuordnung.</summary>

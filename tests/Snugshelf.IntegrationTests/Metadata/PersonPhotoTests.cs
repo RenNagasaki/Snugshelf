@@ -11,6 +11,7 @@ using Snugshelf.Core.Security;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.People;
@@ -280,8 +281,8 @@ public sealed class PersonPhotoTests(PostgresFixture postgres)
         });
         var shared = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var other = await host.CreateLibraryAsync("Hidden", ItemHost.Movies, host.Folder("hidden"));
-        var visible = await host.AddItemAsync(shared.Id, ItemKind.Movie, "Visible");
-        var hidden = await host.AddItemAsync(other.Id, ItemKind.Movie, "Hidden");
+        var visible = await host.AddItemAsync(shared.Id, VideoKinds.Movie, "Visible");
+        var hidden = await host.AddItemAsync(other.Id, VideoKinds.Movie, "Hidden");
         var pia = new Person { Name = "Pia Photo", NameKey = "pia photo", ProfilePath = "/p.jpg" };
         var nils = new Person { Name = "Nils NoPhoto", NameKey = "nils nophoto" };
         var quinn = new Person { Name = "Quinn Failing", NameKey = "quinn failing", ProfilePath = "/q.jpg" };
@@ -365,7 +366,7 @@ public sealed class PersonPhotoTests(PostgresFixture postgres)
     private static async Task<Guid> MovieAsync(ItemHost host, string libraryName, int tmdbId)
     {
         var library = await host.CreateLibraryAsync(libraryName, ItemHost.Movies, host.Folder(libraryName.ToLowerInvariant()));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Unknown");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Unknown");
         await using var context = await host.ContextAsync();
         context.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = "tmdb", Value = tmdbId.ToString(System.Globalization.CultureInfo.InvariantCulture) });
         await context.SaveChangesAsync(Ct);
@@ -383,11 +384,11 @@ public sealed class PersonPhotoTests(PostgresFixture postgres)
         Directory.CreateDirectory(seasonFolder);
         await File.WriteAllTextAsync(Path.Combine(showFolder, "tvshow.nfo"),
             """<tvshow><title>Game of Thrones</title><uniqueid type="tmdb">1399</uniqueid></tvshow>""", Ct);
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Game of Thrones");
-        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Game of Thrones");
+        var season = await host.AddItemAsync(library.Id, VideoKinds.Season, "Season 1", show.Id, index: 1);
         var file = Path.Combine(seasonFolder, "Game of Thrones - S01E01.mkv");
         await File.WriteAllTextAsync(file, "", Ct);
-        var episode = await host.AddItemAsync(library.Id, ItemKind.Episode, "Episode 1", season.Id, file, 1, library.Folders[0].Id);
+        var episode = await host.AddItemAsync(library.Id, VideoKinds.Episode, "Episode 1", season.Id, file, 1, library.Folders[0].Id);
         return (library.Id, show.Id, episode.Id);
     }
 }

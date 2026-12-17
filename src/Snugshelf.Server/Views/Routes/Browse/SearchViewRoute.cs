@@ -1,12 +1,13 @@
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Localization;
 using Snugshelf.Server.Search;
-using Snugshelf.Server.Views.Engine.Blocks;
 using Snugshelf.Server.Views.Engine;
+using Snugshelf.Server.Views.Engine.Blocks;
 
 namespace Snugshelf.Server.Views.Routes.Browse;
 
@@ -15,7 +16,7 @@ namespace Snugshelf.Server.Views.Routes.Browse;
 /// section per result kind (movies, shows, episodes, people) over <c>search</c>. Without a valid query a hint, without
 /// hits an empty state.
 /// </summary>
-public sealed class SearchViewRoute(SearchReader search, ViewModels models, IServerTexts texts) : IViewRoute
+public sealed class SearchViewRoute(SearchReader search, ViewModels models, IServerTexts texts, IItemKinds kinds) : IViewRoute
 {
     public const string Route = "search";
 
@@ -67,8 +68,8 @@ public sealed class SearchViewRoute(SearchReader search, ViewModels models, ISer
                 sections.Add(ViewBlocks.Section(id, ViewBlocks.ListOf("posterGrid", ViewBlocks.ItemCard()), texts.Format(language, titleKey), models.List("ItemCard", cards, source), staleOn));
         }
 
-        Cards("movies", TextKeys.BrowseSearchMovies, [.. result.Items.Where(c => c.Kind == ItemKind.Movie)]);
-        Cards("shows", TextKeys.BrowseSearchShows, [.. result.Items.Where(c => c.Kind != ItemKind.Movie)]);
+        Cards("movies", TextKeys.BrowseSearchMovies, [.. result.Items.Where(c => kinds.RoleOf(c.Kind) == ItemKindRole.Standalone)]);
+        Cards("shows", TextKeys.BrowseSearchShows, [.. result.Items.Where(c => kinds.RoleOf(c.Kind) != ItemKindRole.Standalone)]);
         Cards("episodes", TextKeys.BrowseSearchEpisodes, result.Episodes);
         if (result.People.Count > 0)
         {

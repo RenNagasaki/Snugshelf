@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.Social;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Providers;
@@ -28,7 +30,7 @@ public sealed record ItemExtrasView(IReadOnlyList<DiscoverVideoView> Trailers, I
 /// </summary>
 public sealed partial class ItemExtrasService(
     IDbContextFactory<SnugshelfDbContext> contexts, ITmdbClientProvider tmdb, ITitleDetailsCache detailsCache, CandidatePosters posters,
-    ILogger<ItemExtrasService> logger)
+    IItemKinds kinds, ILogger<ItemExtrasService> logger)
 {
     public async Task<ItemExtrasView?> GetAsync(ItemViewer viewer, Guid id, CancellationToken cancellationToken)
     {
@@ -39,7 +41,7 @@ public sealed partial class ItemExtrasService(
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (item is null)
             return null;
-        var kind = item.Kind switch { ItemKind.Movie => DiscoverKind.Movie, ItemKind.Show => DiscoverKind.Show, _ => (DiscoverKind?)null };
+        var kind = kinds.DiscoverKindOf(item.Kind);
         if (kind is null || !DiscoverService.IsTmdbId(item.TmdbId) || tmdb.Client is not { } client)
             return ItemExtrasView.Empty;
         var tmdbId = item.TmdbId!.Trim();

@@ -11,6 +11,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Import;
 using Snugshelf.IntegrationTests.Import.Rematch;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Benchmarks;
 
@@ -54,15 +55,15 @@ public sealed class RematchBenchmark(PostgresFixture postgres)
             {
                 var item = new Item
                 {
-                    LibraryId = h.LibraryId, Kind = ItemKind.Movie, Title = "Movie " + i, SortTitle = "Movie " + i,
+                    LibraryId = h.LibraryId, Kind = VideoKinds.Movie, Title = "Movie " + i, SortTitle = "Movie " + i,
                     AddedAt = now, CreatedAt = now, UpdatedAt = now,
                 };
                 db.Items.Add(item);
                 items.Add(item.Id);
-                var snapshot = new SourceSnapshot("1", ItemKind.Movie, new Dictionary<string, string> { ["tmdb"] = "t" + i }, null, null);
+                var snapshot = new SourceSnapshot("1", ImportItemKind.Movie, new Dictionary<string, string> { ["tmdb"] = "t" + i }, null, null);
                 var source = new ImportSourceItem
                 {
-                    ImportSourceId = h.SourceId, SourceItemKey = "k" + i, SourceLibraryKey = "1", Kind = ItemKind.Movie,
+                    ImportSourceId = h.SourceId, SourceItemKey = "k" + i, SourceLibraryKey = "1", Kind = ImportItemKind.Movie,
                     Status = ImportMatchStatus.Unmatched, SourceExternalIds = snapshot.ExternalIdsJson(), IdentityHash = snapshot.IdentityHash(),
                     Title = "Film " + i, Year = 2000,
                 };

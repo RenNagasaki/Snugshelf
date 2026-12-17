@@ -6,6 +6,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Metadata;
 
@@ -47,7 +48,7 @@ public sealed class OriginalLanguageTests(PostgresFixture postgres)
             var file = Path.Combine(folder, $"Movie {id}.mkv");
             await File.WriteAllTextAsync(file, "", Ct);
             await File.WriteAllTextAsync(Path.Combine(folder, $"Movie {id}.nfo"), $"""<movie><uniqueid type="tmdb" default="true">{id}</uniqueid></movie>""", Ct);
-            movies.Add(await host.AddItemAsync(library.Id, ItemKind.Movie, $"Movie {id}", file: file, folderId: library.Folders[0].Id));
+            movies.Add(await host.AddItemAsync(library.Id, VideoKinds.Movie, $"Movie {id}", file: file, folderId: library.Folders[0].Id));
         }
 
         foreach (var movie in movies)
@@ -72,11 +73,11 @@ public sealed class OriginalLanguageTests(PostgresFixture postgres)
         var seasonFolder = Path.Combine(showFolder, "Season 01");
         Directory.CreateDirectory(seasonFolder);
         await File.WriteAllTextAsync(Path.Combine(showFolder, "tvshow.nfo"), """<tvshow><uniqueid type="tmdb">1399</uniqueid></tvshow>""", Ct);
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Ranma");
-        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Ranma");
+        var season = await host.AddItemAsync(library.Id, VideoKinds.Season, "Season 1", show.Id, index: 1);
         var file = Path.Combine(seasonFolder, "Ranma - S01E01.mkv");
         await File.WriteAllTextAsync(file, "", Ct);
-        await host.AddItemAsync(library.Id, ItemKind.Episode, "Episode 1", season.Id, file, 1, library.Folders[0].Id);
+        await host.AddItemAsync(library.Id, VideoKinds.Episode, "Episode 1", season.Id, file, 1, library.Folders[0].Id);
 
         // The state of an item refreshed before the upgrade: matched, external ids stored, no original language.
         await host.RefreshItemAsync(show.Id);

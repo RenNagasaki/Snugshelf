@@ -14,6 +14,7 @@ using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Libraries;
 using Snugshelf.Server.Startup;
@@ -202,7 +203,7 @@ public sealed class LibraryTests(PostgresFixture postgres)
         Guid fileId;
         await using (var context = await running.ContextAsync())
         {
-            var item = new Item { LibraryId = library.Id, Kind = ItemKind.Movie, Title = "X", SortTitle = "x", AddedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow };
+            var item = new Item { LibraryId = library.Id, Kind = VideoKinds.Movie, Title = "X", SortTitle = "x", AddedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow };
             var version = new MediaVersion { ItemId = item.Id };
             var file = new MediaFile { MediaVersionId = version.Id, LibraryFolderId = dropFolder, Path = drop + "/X.mkv", MTime = DateTimeOffset.UtcNow };
             context.AddRange(item, version, file);
@@ -283,7 +284,7 @@ public sealed class LibraryTests(PostgresFixture postgres)
         var user = await running.AddUserAsync();
         var now = DateTimeOffset.UtcNow;
         Item NewItem(Guid library, string title, DateTimeOffset? removedAt = null) =>
-            new() { LibraryId = library, Kind = ItemKind.Movie, Title = title, SortTitle = title, AddedAt = now, UpdatedAt = now, RemovedAt = removedAt };
+            new() { LibraryId = library, Kind = VideoKinds.Movie, Title = title, SortTitle = title, AddedAt = now, UpdatedAt = now, RemovedAt = removedAt };
         var film = NewItem(movies.Id, "Film");
         var gone = NewItem(movies.Id, "Gone", now);
         var cartoon = NewItem(kids.Id, "Cartoon");
@@ -377,8 +378,8 @@ public sealed class LibraryTests(PostgresFixture postgres)
         var library = await running.CreateAsync("Shows", running.Folder("shows"));
         var now = DateTimeOffset.UtcNow;
         Item NewItem(ItemKind k, Guid? parent) => new() { LibraryId = library.Id, ParentId = parent, Kind = k, Title = k.ToString(), SortTitle = k.ToString(), AddedAt = now, UpdatedAt = now };
-        var show = NewItem(ItemKind.Show, null);
-        var season = NewItem(ItemKind.Season, show.Id);
+        var show = NewItem(VideoKinds.Show, null);
+        var season = NewItem(VideoKinds.Season, show.Id);
         var version = new MediaVersion { ItemId = season.Id };
         var file = new MediaFile { MediaVersionId = version.Id, Path = "/x/s01.mkv", MTime = now };
         var stream = new MediaStream { MediaFileId = file.Id, Index = 0, Type = MediaStreamType.Video };

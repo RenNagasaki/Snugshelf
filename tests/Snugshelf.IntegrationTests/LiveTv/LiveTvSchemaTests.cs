@@ -7,6 +7,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.LiveTv;
 
@@ -51,7 +52,7 @@ public sealed class LiveTvSchemaTests(PostgresFixture postgres)
 
     private static Item NewMovie(Guid libraryId, string title) => new()
     {
-        LibraryId = libraryId, Kind = ItemKind.Movie, Title = title, SortTitle = title, AddedAt = T0, CreatedAt = T0, UpdatedAt = T0,
+        LibraryId = libraryId, Kind = VideoKinds.Movie, Title = title, SortTitle = title, AddedAt = T0, CreatedAt = T0, UpdatedAt = T0,
     };
 
     private static Channel NewChannel(Guid ownerId, int number) => new()
@@ -99,7 +100,7 @@ public sealed class LiveTvSchemaTests(PostgresFixture postgres)
         db.Libraries.AddRange(library, clipLibrary);
         var movie = NewMovie(library.Id, "Movie");
         var other = NewMovie(library.Id, "Other");
-        var clip = new Item { LibraryId = library.Id, Kind = ItemKind.Clip, Title = "Ident", SortTitle = "Ident", AddedAt = T0, CreatedAt = T0, UpdatedAt = T0 };
+        var clip = new Item { LibraryId = library.Id, Kind = VideoKinds.Clip, Title = "Ident", SortTitle = "Ident", AddedAt = T0, CreatedAt = T0, UpdatedAt = T0 };
         db.Items.AddRange(movie, other, clip);
         var version = new MediaVersion { ItemId = movie.Id };
         var otherVersion = new MediaVersion { ItemId = other.Id };

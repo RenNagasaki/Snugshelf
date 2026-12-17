@@ -13,6 +13,7 @@ using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Libraries;
 
 namespace Snugshelf.IntegrationTests.Cleanup.Actions;
@@ -119,7 +120,7 @@ internal sealed class ActionFixture : IAsyncDisposable
         var now = DateTimeOffset.UtcNow;
         var item = new Item
         {
-            LibraryId = LibraryId, Kind = ItemKind.Movie, Title = title, SortTitle = title, AddedAt = now, AddedAtSource = AddedAtSource.Scan,
+            LibraryId = LibraryId, Kind = VideoKinds.Movie, Title = title, SortTitle = title, AddedAt = now, AddedAtSource = AddedAtSource.Scan,
             CreatedAt = now, UpdatedAt = now,
         };
         var version = new MediaVersion { ItemId = item.Id };

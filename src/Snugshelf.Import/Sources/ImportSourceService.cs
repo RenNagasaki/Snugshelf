@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Paths;
@@ -40,7 +41,8 @@ public sealed class ImportSourceService(
     ISourceInstanceGuard guard,
     IJobScheduler scheduler,
     TimeProvider time,
-    Watchlists.SourceCapabilities capabilities)
+    Watchlists.SourceCapabilities capabilities,
+    IItemKinds kinds)
 {
     /// <summary>Largest account picture taken for an invitation preset (the avatar upload limit is above it).</summary>
     public const int MaxPictureBytes = 10 * 1024 * 1024;
@@ -124,7 +126,7 @@ public sealed class ImportSourceService(
         source.ConfigEncrypted = connections.Protect(stored);
 
         db.ImportSources.Add(source);
-        if (await ReplaceLibrariesAsync(db, source.Id, input.Libraries ?? [], cancellationToken).ConfigureAwait(false) is { } libraryError)
+        if (await ReplaceLibrariesAsync(db, kinds, source.Id, input.Libraries ?? [], cancellationToken).ConfigureAwait(false) is { } libraryError)
             return Fail<ImportSourceView>(libraryError.Status, libraryError.Code, libraryError.Message);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return ImportResult<ImportSourceView>.Ok(await ViewAsync(db, source, cancellationToken).ConfigureAwait(false), StatusCodes.Status201Created);
@@ -194,7 +196,7 @@ public sealed class ImportSourceService(
             source.PathMappings = mappings.Json;
         }
         if (input.Libraries is not null
-            && await ReplaceLibrariesAsync(db, source.Id, input.Libraries, cancellationToken).ConfigureAwait(false) is { } libraryError)
+            && await ReplaceLibrariesAsync(db, kinds, source.Id, input.Libraries, cancellationToken).ConfigureAwait(false) is { } libraryError)
             return Fail<ImportSourceView>(libraryError.Status, libraryError.Code, libraryError.Message);
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -501,8 +503,11 @@ public sealed class ImportSourceService(
     public static IReadOnlyList<PathMapping> ReadMappings(string json) =>
         JsonSerializer.Deserialize<List<PathMapping>>(json, Json) ?? [];
 
-    /// <summary>Ersetzt die Bibliotheks-Zuordnung. Doppelte Quell-Bibliothek → 409, unbekannte Bibliothek → 400.</summary>
-    private static async Task<Failure?> ReplaceLibrariesAsync(SnugshelfDbContext db, Guid sourceId, IReadOnlyList<ImportSourceLibraryView> libraries, CancellationToken cancellationToken)
+    /// <summary>
+    /// Ersetzt die Bibliotheks-Zuordnung. Doppelte Quell-Bibliothek → 409, unbekannte Bibliothek → 400. Import targets need a
+    /// library type with a <see cref="ItemKindFlags.Listed"/> kind (D165, today clips are refused); YouTube keeps its own refusal.
+    /// </summary>
+    private static async Task<Failure?> ReplaceLibrariesAsync(SnugshelfDbContext db, IItemKinds kinds, Guid sourceId, IReadOnlyList<ImportSourceLibraryView> libraries, CancellationToken cancellationToken)
     {
         if (libraries.Any(l => l is null || string.IsNullOrWhiteSpace(l.SourceLibraryKey)))
             return new(StatusCodes.Status400BadRequest, BadRequestCode, "Every library mapping needs a sourceLibraryKey and a libraryId.");
@@ -513,7 +518,8 @@ public sealed class ImportSourceService(
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         if (types.Count != ids.Count)
             return new(StatusCodes.Status400BadRequest, BadRequestCode, "Unknown library in the mapping.");
-        if (types.Contains(LibraryTypeNames.Clips))
+        var targets = kinds.LibraryTypesWith(ItemKindFlags.Listed);
+        if (types.Any(t => t != LibraryTypeNames.YouTube && !targets.Contains(t, StringComparer.Ordinal)))
             return new(StatusCodes.Status400BadRequest, BadRequestCode, "A clips library cannot receive imported history.");
         if (types.Contains(LibraryTypeNames.YouTube))
             return new(StatusCodes.Status400BadRequest, BadRequestCode, "A YouTube library cannot receive imported history.");

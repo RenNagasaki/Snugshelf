@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Avatars;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Users;
 using Snugshelf.Data.Items;
@@ -19,7 +20,7 @@ public sealed record ItemReviewList(IReadOnlyList<ItemReviewView> Items, bool Ca
 /// neither guests nor disabled, edited and deleted by the author, deleted by admins. Reviews of users the viewer blocked
 /// are hidden for the viewer (<see cref="SocialBlocks"/>), and others can report a review to the admins.
 /// </summary>
-public sealed class ReviewService(IDbContextFactory<SnugshelfDbContext> contexts, IUserAvatarUrls avatars, IAdminNotices notices, TimeProvider time)
+public sealed class ReviewService(IDbContextFactory<SnugshelfDbContext> contexts, IUserAvatarUrls avatars, IAdminNotices notices, IItemKinds kinds, TimeProvider time)
 {
     public async Task<SocialResult<ItemReviewList>> ListAsync(ItemViewer viewer, Guid itemId, CancellationToken cancellationToken)
     {
@@ -146,13 +147,13 @@ public sealed class ReviewService(IDbContextFactory<SnugshelfDbContext> contexts
         db.Users.AsNoTracking().AnyAsync(u => u.Id == userId && !u.IsGuest && !u.Disabled && !u.IsSystem, cancellationToken);
 
     /// <summary>The item must be a movie or show the viewer sees; <c>null</c> = fine.</summary>
-    private static async Task<SocialResult<bool>?> CheckItemAsync(SnugshelfDbContext db, ItemViewer viewer, Guid itemId, CancellationToken cancellationToken)
+    private async Task<SocialResult<bool>?> CheckItemAsync(SnugshelfDbContext db, ItemViewer viewer, Guid itemId, CancellationToken cancellationToken)
     {
         var item = await db.VisibleItemsFor(viewer).Where(i => i.Id == itemId).Select(i => new { i.Kind })
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (item is null)
             return SocialResult<bool>.Fail(404, SocialErrors.ItemNotFound, "Item not found.");
-        return item.Kind is ItemKind.Movie or ItemKind.Show
+        return kinds.DiscoverKindOf(item.Kind) is not null
             ? null
             : SocialResult<bool>.Fail(400, SocialErrors.ReviewKindUnsupported, "Only movies and shows have reviews.");
     }

@@ -12,6 +12,7 @@ using Snugshelf.IntegrationTests.Benchmarks;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using static Snugshelf.IntegrationTests.Cleanup.Rules.RuleHostExtensions;
 
 namespace Snugshelf.IntegrationTests.Cleanup.Rules;
@@ -155,12 +156,12 @@ public sealed class CleanupPreviewBenchmark(PostgresFixture postgres)
             await using var db = await host.ContextAsync();
             foreach (var (folder, tvdb, seasons) in chunk)
             {
-                var show = NewItem(ItemKind.Show, folder);
+                var show = NewItem(VideoKinds.Show, folder);
                 db.AddRange(show, new ExternalId { ItemId = show.Id, Provider = "tvdb", Value = tvdb });
                 foreach (var number in seasons)
                 {
-                    var season = NewItem(ItemKind.Season, $"Season {number}", show.Id, number);
-                    var episode = NewItem(ItemKind.Episode, "Episode 1", season.Id, 1);
+                    var season = NewItem(VideoKinds.Season, $"Season {number}", show.Id, number);
+                    var episode = NewItem(VideoKinds.Episode, "Episode 1", season.Id, 1);
                     var version = new MediaVersion { ItemId = episode.Id };
                     var path = Path.Combine(tv, folder, $"Season {number:D2}", $"{folder} - S{number:D2}E01.mkv");
                     db.AddRange(season, episode, version, new MediaFile { MediaVersionId = version.Id, Path = path, Size = 1_000, MTime = now });

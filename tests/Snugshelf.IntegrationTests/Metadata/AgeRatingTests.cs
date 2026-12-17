@@ -11,6 +11,7 @@ using Snugshelf.Core.Security;
 using Snugshelf.Data.Items;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Refresh;
@@ -66,7 +67,7 @@ public sealed class AgeRatingTests(PostgresFixture postgres)
 
     private static async Task<Item> MovieWithTmdbIdAsync(ItemHost host, Guid libraryId, string title, string tmdbId)
     {
-        var movie = await host.AddItemAsync(libraryId, ItemKind.Movie, title);
+        var movie = await host.AddItemAsync(libraryId, VideoKinds.Movie, title);
         await using var context = await host.ContextAsync();
         context.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = "tmdb", Value = tmdbId });
         await context.SaveChangesAsync(Ct);
@@ -82,11 +83,11 @@ public sealed class AgeRatingTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Mixed", ItemHost.Shows, host.Folder("mixed"));
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Show");
-        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Show S1", show.Id, index: 1);
-        var episode = await host.AddItemAsync(library.Id, ItemKind.Episode, "Show S1E1", season.Id, index: 1);
-        var unrated = await host.AddItemAsync(library.Id, ItemKind.Show, "Unrated");
-        var adult = await host.AddItemAsync(library.Id, ItemKind.Show, "Adult");
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Show");
+        var season = await host.AddItemAsync(library.Id, VideoKinds.Season, "Show S1", show.Id, index: 1);
+        var episode = await host.AddItemAsync(library.Id, VideoKinds.Episode, "Show S1E1", season.Id, index: 1);
+        var unrated = await host.AddItemAsync(library.Id, VideoKinds.Show, "Unrated");
+        var adult = await host.AddItemAsync(library.Id, VideoKinds.Show, "Adult");
 
         // PATCH /items bewertet über die Tabelle (Präfix-Land, sonst das Land der Bibliothek) und vererbt an Staffel und Episode.
         await PatchItemAsync(host, show.Id, "US:TV-14");
@@ -141,11 +142,11 @@ public sealed class AgeRatingTests(PostgresFixture postgres)
         var seasonFolder = Path.Combine(showFolder, "Season 01");
         Directory.CreateDirectory(seasonFolder);
         await File.WriteAllTextAsync(Path.Combine(showFolder, "tvshow.nfo"), "<tvshow><title>Show</title><mpaa>DE:FSK 16</mpaa></tvshow>", Ct);
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Show");
-        var season = await host.AddItemAsync(library.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Show");
+        var season = await host.AddItemAsync(library.Id, VideoKinds.Season, "Season 1", show.Id, index: 1);
         var file = Path.Combine(seasonFolder, "Show - S01E01.mkv");
         await File.WriteAllTextAsync(file, "", Ct);
-        var episode = await host.AddItemAsync(library.Id, ItemKind.Episode, "Episode 1", season.Id, file, 1, library.Folders[0].Id);
+        var episode = await host.AddItemAsync(library.Id, VideoKinds.Episode, "Episode 1", season.Id, file, 1, library.Folders[0].Id);
         var kid = await UserAsync(host, library.Id, new { maxAge = 12, unratedPolicy = "show" });
         var cache = host.Host.Services.GetRequiredService<IItemVisibilityCache>();
         Assert.True(await cache.CanSeeItemAsync(kid, episode.Id, Ct));
@@ -208,7 +209,7 @@ public sealed class AgeRatingTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Film");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Film");
         await PatchItemAsync(host, movie.Id, "PG-13");
         Assert.Equal(new Ratings("PG-13", 12, 12), await RatingsAsync(host, movie.Id));
 
@@ -236,7 +237,7 @@ public sealed class AgeRatingTests(PostgresFixture postgres)
         await File.WriteAllTextAsync(file, "", Ct);
         await File.WriteAllTextAsync(Path.Combine(folder, "Film (2001).nfo"), "<movie><title>Film</title><mpaa>Rated R</mpaa></movie>", Ct);
         await File.WriteAllBytesAsync(Path.Combine(folder, "poster.jpg"), FakeWeb.Png(200, 300, SKColors.Red), Ct);
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Film", file: file, folderId: library.Folders[0].Id);
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Film", file: file, folderId: library.Folders[0].Id);
         await host.RefreshItemAsync(movie.Id);
         Assert.Equal(18, (await RatingsAsync(host, movie.Id)).EffectiveAgeRating);
         var poster = Assert.Single((await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}"))).Images);
@@ -298,7 +299,7 @@ public sealed class AgeRatingTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Film");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Film");
         await PatchItemAsync(host, movie.Id, "DE:6");
         var kid = await UserAsync(host, library.Id, new { maxAge = 12 });
         var cache = host.Host.Services.GetRequiredService<IItemVisibilityCache>();
@@ -332,7 +333,7 @@ public sealed class AgeRatingTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Film");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Film");
         var user = await UserAsync(host, library.Id);
         var cache = host.Host.Services.GetRequiredService<IItemVisibilityCache>();
         Assert.True(await cache.CanSeeItemAsync(user, movie.Id, Ct));

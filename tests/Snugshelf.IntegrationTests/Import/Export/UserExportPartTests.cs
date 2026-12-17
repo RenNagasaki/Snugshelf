@@ -136,9 +136,9 @@ public sealed class UserExportPartTests(PostgresFixture postgres)
     [Fact]
     public void Reserved_and_duplicate_keys_are_refused()
     {
-        Assert.Throws<InvalidOperationException>(() => new UserExporter(null!, null!, TimeProvider.System, [new Part("items", UserExportPartScope.History)]));
+        Assert.Throws<InvalidOperationException>(() => new UserExporter(null!, null!, TimeProvider.System, [new Part("items", UserExportPartScope.History)], null!));
         Assert.Throws<InvalidOperationException>(() => new UserExporter(null!, null!, TimeProvider.System,
-            [new Part("keeps", UserExportPartScope.History), new Part("Keeps", UserExportPartScope.Full)]));
+            [new Part("keeps", UserExportPartScope.History), new Part("Keeps", UserExportPartScope.Full)], null!));
     }
 
     [Theory]

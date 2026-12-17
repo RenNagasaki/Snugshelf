@@ -6,6 +6,7 @@ using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Scheduling;
@@ -46,7 +47,8 @@ public sealed class CleanupRuleService(
     CleanupMatcher matcher,
     CleanupQueries queries,
     IEventBus events,
-    TimeProvider time)
+    TimeProvider time,
+    IItemKinds kinds)
 {
     /// <summary>Höchstzahl der Items einer Vorschau, darüber <c>Truncated</c>.</summary>
     public const int PreviewLimit = 200;
@@ -302,16 +304,19 @@ public sealed class CleanupRuleService(
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         if (types.Count != libraries.Count)
             return Fail(CleanupErrors.RuleLibraryInvalid, "A library does not exist or is being deleted.");
-        if (types.Contains(LibraryTypeNames.Clips) || types.Contains(LibraryTypeNames.YouTube))
+        if (types.Any(t => !kinds.ForLibraryType(t).Any(d => d.Flags.HasFlag(ItemKindFlags.Listed))))
             return Fail(CleanupErrors.RuleLibraryInvalid, "Clips and YouTube libraries have no deletion rules.");
-        var wanted = scope switch
+        Func<ItemKindDescriptor, bool>? wanted = scope switch
         {
-            CleanupScope.Movie => LibraryTypeNames.Movies,
-            CleanupScope.Show or CleanupScope.Season or CleanupScope.Episode => LibraryTypeNames.Shows,
+            CleanupScope.Movie => d => d.Role == ItemKindRole.Standalone && d.Flags.HasFlag(ItemKindFlags.Listed),
+            CleanupScope.Show or CleanupScope.Season or CleanupScope.Episode => d => d.Role == ItemKindRole.Series,
             _ => null,
         };
-        if (wanted is not null && types.Any(t => t != wanted))
-            return Fail(CleanupErrors.RuleScopeInvalid, $"Scope {scope} needs libraries of type {wanted}.");
+        if (wanted is not null && types.Any(t => !kinds.ForLibraryType(t).Any(wanted)))
+        {
+            var needs = scope == CleanupScope.Movie ? "standalone titles" : "series";
+            return Fail(CleanupErrors.RuleScopeInvalid, $"Scope {scope} needs libraries with {needs}.");
+        }
 
         var userSet = input.UserSet ?? rule.UserSet;
         var ruleUsers = input.Users is { } given

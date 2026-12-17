@@ -9,6 +9,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Themes;
 using Snugshelf.Server.Settings;
@@ -55,7 +56,7 @@ public sealed class ThemeSourceTests(PostgresFixture postgres)
         Directory.CreateDirectory(movieFolder);
         await File.WriteAllTextAsync(Path.Combine(movieFolder, "The Matrix (1999).nfo"),
             """<movie><title>The Matrix</title><uniqueid type="tmdb" default="true">603</uniqueid></movie>""", Ct);
-        var movie = await host.AddItemAsync(movieLibrary.Id, ItemKind.Movie, "The Matrix", file: Path.Combine(movieFolder, "The Matrix (1999).mkv"));
+        var movie = await host.AddItemAsync(movieLibrary.Id, VideoKinds.Movie, "The Matrix", file: Path.Combine(movieFolder, "The Matrix (1999).mkv"));
         await using (var context = await host.ContextAsync())
             await context.Items.Where(i => i.Id == movie.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.OriginalLanguage, "fr"), Ct);
 
@@ -66,11 +67,11 @@ public sealed class ThemeSourceTests(PostgresFixture postgres)
         Directory.CreateDirectory(seasonFolder);
         await File.WriteAllTextAsync(Path.Combine(showFolder, "tvshow.nfo"),
             """<tvshow><title>Game of Thrones</title><uniqueid type="tvdb">121361</uniqueid><uniqueid type="tmdb">1399</uniqueid></tvshow>""", Ct);
-        var show = await host.AddItemAsync(showLibrary.Id, ItemKind.Show, "Game of Thrones");
-        var season = await host.AddItemAsync(showLibrary.Id, ItemKind.Season, "Season 1", show.Id, index: 1);
+        var show = await host.AddItemAsync(showLibrary.Id, VideoKinds.Show, "Game of Thrones");
+        var season = await host.AddItemAsync(showLibrary.Id, VideoKinds.Season, "Season 1", show.Id, index: 1);
         var episode = Path.Combine(seasonFolder, "Game of Thrones - S01E01.mkv");
         await File.WriteAllTextAsync(episode, "", Ct);
-        await host.AddItemAsync(showLibrary.Id, ItemKind.Episode, "Episode 1", season.Id, episode, 1, showLibrary.Folders[0].Id);
+        await host.AddItemAsync(showLibrary.Id, VideoKinds.Episode, "Episode 1", season.Id, episode, 1, showLibrary.Folders[0].Id);
         return (movieLibrary.Id, movie.Id, show.Id);
     }
 

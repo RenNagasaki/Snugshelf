@@ -7,6 +7,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Migrations;
 
@@ -24,9 +25,9 @@ public sealed class PeopleThemeLanguagesMigrationTests(PostgresFixture postgres)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static Item Movie(Guid libraryId, string title, int hour, ItemKind kind = ItemKind.Movie) => new()
+    private static Item Movie(Guid libraryId, string title, int hour, ItemKind? kind = null) => new()
     {
-        LibraryId = libraryId, Kind = kind, Title = title, SortTitle = title, AddedAt = T0, CreatedAt = T0.AddHours(hour),
+        LibraryId = libraryId, Kind = kind ?? VideoKinds.Movie, Title = title, SortTitle = title, AddedAt = T0, CreatedAt = T0.AddHours(hour),
     };
 
     private static readonly string[] DubColumns = ["DubFetchedAt", "Language", "OriginalLanguage", "WikidataId"];
@@ -51,8 +52,8 @@ public sealed class PeopleThemeLanguagesMigrationTests(PostgresFixture postgres)
         var contexts = database.CreateContexts();
         var library = new Library { Name = "Mixed", Type = LibraryTypeNames.Movies, CreatedAt = T0 };
         var local = Movie(library.Id, "Local", 1);
-        var downloaded = Movie(library.Id, "Downloaded", 2, ItemKind.Show);
-        var missing = Movie(library.Id, "Missing", 3, ItemKind.Show);
+        var downloaded = Movie(library.Id, "Downloaded", 2, VideoKinds.Show);
+        var missing = Movie(library.Id, "Missing", 3, VideoKinds.Show);
         var none = Movie(library.Id, "None", 4);
         var german = new User { Name = "Anna", NameKey = "ANNA", Locale = "de", CreatedAt = T0 };
         await using (var db = contexts.CreateDbContext())
@@ -108,9 +109,9 @@ public sealed class PeopleThemeLanguagesMigrationTests(PostgresFixture postgres)
         using var database = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         var contexts = database.CreateContexts();
         var library = new Library { Name = "Shows", Type = LibraryTypeNames.Shows, CreatedAt = T0 };
-        var both = Movie(library.Id, "Both", 1, ItemKind.Show);
-        var tvthemes = Movie(library.Id, "TvThemes", 2, ItemKind.Show);
-        var languageOnly = Movie(library.Id, "LanguageOnly", 3, ItemKind.Show);
+        var both = Movie(library.Id, "Both", 1, VideoKinds.Show);
+        var tvthemes = Movie(library.Id, "TvThemes", 2, VideoKinds.Show);
+        var languageOnly = Movie(library.Id, "LanguageOnly", 3, VideoKinds.Show);
         var user = new User { Name = "Ben", NameKey = "BEN", CreatedAt = T0 };
         await using (var db = contexts.CreateDbContext())
         {

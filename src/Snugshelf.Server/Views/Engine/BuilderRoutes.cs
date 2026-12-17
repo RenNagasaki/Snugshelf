@@ -1,4 +1,5 @@
 using Snugshelf.Addons.Abstractions.Views;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Libraries;
 
@@ -34,7 +35,8 @@ public sealed class ItemViewRoute(ItemService items, IEnumerable<IItemViewBuilde
 /// <c>library/{id}</c> and <c>library/{id}/{*sub}</c>: load the library for the user and dispatch to the
 /// <see cref="ILibraryViewBuilder"/> of its type; a library without views (<see cref="LibraryPages"/>) is 404.
 /// </summary>
-public abstract class LibraryViewRouteBase(LibraryService libraries, IEnumerable<ILibraryViewBuilder> builders, DefaultLibraryViewBuilder fallback) : IViewRoute
+public abstract class LibraryViewRouteBase(
+    LibraryService libraries, IEnumerable<ILibraryViewBuilder> builders, DefaultLibraryViewBuilder fallback, IItemKinds kinds) : IViewRoute
 {
     public abstract string Pattern { get; }
 
@@ -52,20 +54,20 @@ public abstract class LibraryViewRouteBase(LibraryService libraries, IEnumerable
     {
         ArgumentNullException.ThrowIfNull(request);
         var library = await libraries.GetAsync(request.Id(), request.UserId, request.IsAdmin, cancellationToken).ConfigureAwait(false);
-        return library is null || !LibraryPages.Has(library.Type) ? null : new LibraryViewRequest(request, library, request.Values.GetValueOrDefault("sub"));
+        return library is null || !LibraryPages.Has(library.Type, kinds) ? null : new LibraryViewRequest(request, library, request.Values.GetValueOrDefault("sub"));
     }
 
     private ILibraryViewBuilder Builder(LibraryViewRequest request) => builders.FirstOrDefault(b => b.CanBuild(request.Library.Type)) ?? fallback;
 }
 
-public sealed class LibraryViewRoute(LibraryService libraries, IEnumerable<ILibraryViewBuilder> builders, DefaultLibraryViewBuilder fallback)
-    : LibraryViewRouteBase(libraries, builders, fallback)
+public sealed class LibraryViewRoute(LibraryService libraries, IEnumerable<ILibraryViewBuilder> builders, DefaultLibraryViewBuilder fallback, IItemKinds kinds)
+    : LibraryViewRouteBase(libraries, builders, fallback, kinds)
 {
     public override string Pattern => "library/{id:guid}";
 }
 
-public sealed class LibrarySubViewRoute(LibraryService libraries, IEnumerable<ILibraryViewBuilder> builders, DefaultLibraryViewBuilder fallback)
-    : LibraryViewRouteBase(libraries, builders, fallback)
+public sealed class LibrarySubViewRoute(LibraryService libraries, IEnumerable<ILibraryViewBuilder> builders, DefaultLibraryViewBuilder fallback, IItemKinds kinds)
+    : LibraryViewRouteBase(libraries, builders, fallback, kinds)
 {
     public override string Pattern => "library/{id:guid}/{*sub}";
 }

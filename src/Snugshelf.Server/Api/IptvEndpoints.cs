@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Snugshelf.Core.Configuration;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Data;
 using Snugshelf.Metadata.Items;
@@ -106,11 +107,12 @@ public static class IptvEndpoints
     }
 
     private static async Task<Results<PushStreamHttpResult, ProblemHttpResult>> GuideAsync(
-        HttpContext context, ItemService items, ILiveTvChannels channels, SnugshelfSettings settings, TimeProvider time, CancellationToken cancellationToken)
+        HttpContext context, ItemService items, IItemKinds kinds, ILiveTvChannels channels, SnugshelfSettings settings, TimeProvider time,
+        CancellationToken cancellationToken)
     {
         if (await ChannelEndpoints.ViewerAsync(context.User, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
-        var guide = await IptvGuideReader.ReadAsync(channels, items, viewer, time.GetUtcNow(), settings.LiveTv.HorizonHours, cancellationToken);
+        var guide = await IptvGuideReader.ReadAsync(channels, items, kinds, viewer, time.GetUtcNow(), settings.LiveTv.HorizonHours, cancellationToken);
         if (!guide.Succeeded)
             return ChannelEndpoints.Problem(guide);
         var urls = Urls(context, settings);

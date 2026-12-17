@@ -21,7 +21,7 @@ public sealed class Item : Entity, IVersioned
     /// <summary>Show → Season → Episode. FK <c>RESTRICT</c>, Eltern löscht nur der Purger nach den Kindern.</summary>
     public Guid? ParentId { get; set; }
 
-    public ItemKind Kind { get; set; }
+    public required ItemKind Kind { get; set; }
 
     public required string Title { get; set; }
 
@@ -106,16 +106,6 @@ public enum SeriesStatus
 {
     Continuing,
     Ended,
-}
-
-/// <summary>Phase 1: Filme und Serien. Spätere Typen hängen Werte an (als Text gespeichert, keine Migration nötig).</summary>
-public enum ItemKind
-{
-    Movie,
-    Show,
-    Season,
-    Episode,
-    Clip,
 }
 
 /// <summary>Herkunft von <see cref="Item.AddedAt"/> (D19, ARCHITECTURE §5 „Rangfolge statt Minimum“).</summary>

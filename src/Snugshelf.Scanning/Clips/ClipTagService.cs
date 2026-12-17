@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
@@ -27,7 +28,7 @@ public sealed record ClipResult<T>(T? Value, int Status, string? Code = null, st
 /// for admins and channel creators (<see cref="ChannelAccess.CanCreate"/>) and reads clips only through
 /// <c>VisibleItemsFor</c> and <see cref="ClipQueries.Matching"/>.
 /// </summary>
-public sealed class ClipTagService(IDbContextFactory<SnugshelfDbContext> contexts, IEventBus events, IItemVisibilityCache visibility)
+public sealed class ClipTagService(IDbContextFactory<SnugshelfDbContext> contexts, IEventBus events, IItemVisibilityCache visibility, IItemKinds kinds)
 {
     /// <summary>Like <c>ProblemCodes.BadRequest</c>, which Scanning cannot reference.</summary>
     public const string BadRequestCode = "request.invalid";
@@ -114,7 +115,7 @@ public sealed class ClipTagService(IDbContextFactory<SnugshelfDbContext> context
             requested.Add(tag);
         }
 
-        var clips = ClipQueries.Matching(db.VisibleItemsFor(viewer), db.ClipTags, null, null);
+        var clips = ClipQueries.Matching(db.VisibleItemsFor(viewer), db.ClipTags, kinds, null, null);
         var libraryId = await clips.Where(i => i.Id == itemId).Select(i => (Guid?)i.LibraryId)
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (libraryId is not { } library)
@@ -175,7 +176,7 @@ public sealed class ClipTagService(IDbContextFactory<SnugshelfDbContext> context
         if (!string.IsNullOrEmpty(cursor) && (after = ClipCursor.Decode(cursor)) is null)
             return ClipResult<ClipPage>.Fail(400, BadRequestCode, "The cursor is invalid.");
 
-        var clips = ClipQueries.Matching(db.VisibleItemsFor(viewer), db.ClipTags, libraryId, normalizedTag);
+        var clips = ClipQueries.Matching(db.VisibleItemsFor(viewer), db.ClipTags, kinds, libraryId, normalizedTag);
         if (!string.IsNullOrEmpty(text) && TextKeys.Fold(text) is { Length: > 0 } folded)
             clips = clips.Where(i => i.SearchText.Contains(folded));
         if (after is not null)
@@ -213,7 +214,7 @@ public sealed class ClipTagService(IDbContextFactory<SnugshelfDbContext> context
         if (viewer is null)
             return ClipResult<IReadOnlyList<ClipTagCount>>.Fail(status, code!, message!);
 
-        var clips = ClipQueries.Matching(db.VisibleItemsFor(viewer), db.ClipTags, libraryId, null);
+        var clips = ClipQueries.Matching(db.VisibleItemsFor(viewer), db.ClipTags, kinds, libraryId, null);
         var counts = await db.ClipTags.AsNoTracking()
             .Where(t => clips.Any(c => c.Id == t.ItemId))
             .GroupBy(t => t.Tag)

@@ -11,6 +11,7 @@ using Snugshelf.Data.Notifications;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Scanning;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Notifications;
 
@@ -36,8 +37,8 @@ public sealed class EpisodeOnShelfTests(PostgresFixture postgres)
         Guid watcher, blind, late;
         await using (var db = await h.ContextAsync())
         {
-            show = await db.Items.Where(i => i.Kind == ItemKind.Show).Select(i => i.Id).SingleAsync(Ct);
-            firstEpisode = await db.Items.Where(i => i.Kind == ItemKind.Episode).Select(i => i.Id).SingleAsync(Ct);
+            show = await db.Items.Where(i => i.Kind == VideoKinds.Show).Select(i => i.Id).SingleAsync(Ct);
+            firstEpisode = await db.Items.Where(i => i.Kind == VideoKinds.Episode).Select(i => i.Id).SingleAsync(Ct);
             watcher = AddUser(db, library.Id);
             blind = AddUser(db, null);
             late = AddUser(db, library.Id);
@@ -62,7 +63,7 @@ public sealed class EpisodeOnShelfTests(PostgresFixture postgres)
 
         Guid secondEpisode;
         await using (var db = await h.ContextAsync())
-            secondEpisode = await db.Items.Where(i => i.Kind == ItemKind.Episode && i.Id != firstEpisode).Select(i => i.Id).SingleAsync(Ct);
+            secondEpisode = await db.Items.Where(i => i.Kind == VideoKinds.Episode && i.Id != firstEpisode).Select(i => i.Id).SingleAsync(Ct);
         Assert.Equal([(watcher, NotificationKinds.EpisodeOnShelf, $"episode:{secondEpisode:D}", (Guid?)secondEpisode, (Guid?)library.Id)],
             rows.Select(r => (r.UserId, r.Kind, r.DedupeKey, r.TargetItemId, r.TargetLibraryId)));
 

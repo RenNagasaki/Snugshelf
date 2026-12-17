@@ -7,6 +7,7 @@ using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Items;
 
 namespace Snugshelf.IntegrationTests.Admin;
@@ -57,9 +58,9 @@ public sealed class AdminContentTests(PostgresFixture postgres)
             new SeedItem("Delta", Year: 2001, AddedAt: t.AddDays(2)),
             new SeedItem("Gone", Year: 2000, RemovedAt: t));
         var (alpha, bravo, charlie, delta) = (seeded[0], seeded[1], seeded[2], seeded[3]);
-        var show = (await BrowseSeed.AddAsync(host, other.Id, new SeedItem("Echo", ItemKind.Show, Year: 2011, AddedAt: t)))[0];
-        var season = (await BrowseSeed.AddAsync(host, other.Id, new SeedItem("Season 1", ItemKind.Season, ParentId: show.Id, Index: 1)))[0];
-        await BrowseSeed.AddAsync(host, other.Id, new SeedItem("Pilot", ItemKind.Episode, ParentId: season.Id, Index: 1));
+        var show = (await BrowseSeed.AddAsync(host, other.Id, new SeedItem("Echo", VideoKinds.Show, Year: 2011, AddedAt: t)))[0];
+        var season = (await BrowseSeed.AddAsync(host, other.Id, new SeedItem("Season 1", VideoKinds.Season, ParentId: show.Id, Index: 1)))[0];
+        await BrowseSeed.AddAsync(host, other.Id, new SeedItem("Pilot", VideoKinds.Episode, ParentId: season.Id, Index: 1));
         await IdsAsync(host, alpha.Id, ("tmdb", "603"), ("imdb", "tt0133093"));
         await IdsAsync(host, bravo.Id, ("imdb", "tt0000001"));
         await IdsAsync(host, delta.Id, ("tmdb", "99"));
@@ -96,7 +97,7 @@ public sealed class AdminContentTests(PostgresFixture postgres)
             ],
             page.Items.Select(r => (r.Title, r.Year, r.MatchState, r.TmdbId)));
         var alpha = page.Items[0];
-        Assert.Equal((s.Alpha.Id, s.Movies, ItemKind.Movie, BrowseSeed.Base.AddDays(3)), (alpha.Id, alpha.LibraryId, alpha.Kind, alpha.AddedAt));
+        Assert.Equal((s.Alpha.Id, s.Movies, VideoKinds.Movie, BrowseSeed.Base.AddDays(3)), (alpha.Id, alpha.LibraryId, alpha.Kind, alpha.AddedAt));
         Assert.Equal(ImageKind.Poster, alpha.Poster!.Kind);
         Assert.Matches(@"^api/v1/images/[0-9a-f-]{36}\?st=.+$", alpha.Poster.Url);
         Assert.All(page.Items.Skip(1), r => Assert.Null(r.Poster));
@@ -104,7 +105,7 @@ public sealed class AdminContentTests(PostgresFixture postgres)
         // Without a library: every library, top-level movies and shows only (no season, no episode).
         var all = await ListAsync(host, "");
         Assert.Equal(["Alpha", "Bravo", "Charlie Amélie", "Delta", "Echo"], all.Items.Select(r => r.Title));
-        Assert.Equal((ItemKind.Show, AdminMatchState.Matched, "1399"), (all.Items[4].Kind, all.Items[4].MatchState, all.Items[4].TmdbId));
+        Assert.Equal((VideoKinds.Show, AdminMatchState.Matched, "1399"), (all.Items[4].Kind, all.Items[4].MatchState, all.Items[4].TmdbId));
     }
 
     [Theory]

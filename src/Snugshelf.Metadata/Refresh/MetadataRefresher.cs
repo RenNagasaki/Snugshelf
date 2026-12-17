@@ -6,14 +6,17 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.LiveTv;
+using Snugshelf.Data.Social;
 using Snugshelf.Metadata.AgeRatings;
 using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Images;
+using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Providers;
 using Snugshelf.Metadata.Themes;
 
@@ -83,6 +86,7 @@ public sealed partial class MetadataRefresher(
     ThemeFiles themes,
     IThemeSourceProvider themeSources,
     SnugshelfSettings settings,
+    IItemKinds kinds,
     TimeProvider time,
     ILogger<MetadataRefresher> logger)
 {
@@ -101,11 +105,13 @@ public sealed partial class MetadataRefresher(
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(item);
+        if (kinds.Describe(item.Kind) is null)
+            return RefreshOutcome.Empty;
         request ??= new RefreshRequest(Explicit: false, new HashSet<string>(StringComparer.Ordinal) { JobLockKeys.Scan(library.Id) });
         var run = await NewRunAsync(db, library, request, remote ?? new RemoteCalls { AllowLive = true }, prefetch: false, cancellationToken).ConfigureAwait(false);
-        if (item.Kind == ItemKind.Clip)
+        if (kinds.WithoutCatalogue(item.Kind))
             RefreshClip(run, item);
-        else if (item.Kind == ItemKind.Show)
+        else if (kinds.Is(item.Kind, ItemKindRole.Series))
             await RefreshShowAsync(run, item, cancellationToken).ConfigureAwait(false);
         else
             await RefreshMovieAsync(run, item, cancellationToken).ConfigureAwait(false);
@@ -135,10 +141,10 @@ public sealed partial class MetadataRefresher(
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(remote);
-        if (item.Kind == ItemKind.Clip)
+        if (kinds.Describe(item.Kind) is null || kinds.WithoutCatalogue(item.Kind))
             return;
         var run = await NewRunAsync(db, library, request, remote, prefetch: true, cancellationToken).ConfigureAwait(false);
-        if (item.Kind == ItemKind.Show)
+        if (kinds.Is(item.Kind, ItemKindRole.Series))
             await RefreshShowAsync(run, item, cancellationToken).ConfigureAwait(false);
         else
             await RefreshMovieAsync(run, item, cancellationToken).ConfigureAwait(false);
@@ -259,7 +265,8 @@ public sealed partial class MetadataRefresher(
         ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(movieIds);
         var libraryId = library.Id;
-        var targets = await db.Items.Where(i => movieIds.Contains(i.Id) && i.LibraryId == libraryId && i.Kind == ItemKind.Movie && i.RemovedAt == null)
+        var movieKinds = kinds.TitlesOf(DiscoverKind.Movie);
+        var targets = await db.Items.Where(i => movieIds.Contains(i.Id) && i.LibraryId == libraryId && movieKinds.Contains(i.Kind) && i.RemovedAt == null)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         if (targets.Count == 0)
             return [];
@@ -323,7 +330,7 @@ public sealed partial class MetadataRefresher(
 
         var ordering = EpisodeOrderings.Effective(run.Settings, LibrarySettingKeys.Parse(show.ExtraJson));
         var showTmdb = wanted.GetValueOrDefault("tmdb");
-        foreach (var season in seasons.Where(s => s.Kind == ItemKind.Season))
+        foreach (var season in seasons.Where(s => kinds.Is(s.Kind, ItemKindRole.SeriesGroup)))
         {
             var number = season.IndexNumber ?? 0;
             var children = episodes.Where(e => e.ParentId == season.Id).ToList();
@@ -536,7 +543,7 @@ public sealed partial class MetadataRefresher(
         ApplyAgeRating(run, item, parentEffective);
         if (record.Runtime is { } runtime)
             item.Runtime = runtime;
-        if (item.Kind == ItemKind.Show && record.SeriesStatus is { } seriesStatus)
+        if (kinds.Is(item.Kind, ItemKindRole.Series) && record.SeriesStatus is { } seriesStatus)
             item.SeriesStatus = seriesStatus;
         if (record.OriginalLanguage is { } originalLanguage)
             item.OriginalLanguage = originalLanguage;
@@ -622,7 +629,7 @@ public sealed partial class MetadataRefresher(
     private async Task<IReadOnlyDictionary<string, StoredImage>?> PersonPhotosAsync(
         Run run, Item item, IReadOnlyList<CreditRecord> credits, CancellationToken cancellationToken)
     {
-        if (item.Kind is not (ItemKind.Movie or ItemKind.Show))
+        if (kinds.DiscoverKindOf(item.Kind) is null)
             return null;
         var paths = MetadataLinks.Stored(credits).Select(c => c.ProfilePath).Where(PersonPhotoFiles.IsProfilePath).OfType<string>()
             .Distinct(StringComparer.Ordinal).ToList();

@@ -186,7 +186,7 @@ public sealed class CleanupEvaluatorTests
     [Fact]
     public void Show_with_an_episode_above_the_child_age_counts_as_watched_by_the_child()
     {
-        var show = new CleanupItemSnapshot(Guid.CreateVersion7(), Lib, ItemKind.Show, "Serie", Now.AddDays(-400), EffectiveAgeRating: 12);
+        var show = new CleanupItemSnapshot(Guid.CreateVersion7(), Lib, TestKinds.Show, "Serie", Now.AddDays(-400), EffectiveAgeRating: 12);
         var e1 = Episode("E1", 12);
         var e2 = Episode("E2", 16);
         var e3 = Episode("E3", 12);
@@ -206,7 +206,7 @@ public sealed class CleanupEvaluatorTests
     [Fact]
     public void User_who_sees_no_episode_drops_out_of_the_show()
     {
-        var show = new CleanupItemSnapshot(Guid.CreateVersion7(), Lib, ItemKind.Show, "Serie", Now.AddDays(-400), EffectiveAgeRating: 6);
+        var show = new CleanupItemSnapshot(Guid.CreateVersion7(), Lib, TestKinds.Show, "Serie", Now.AddDays(-400), EffectiveAgeRating: 6);
         var e1 = Episode("E1", 18);
         var anna = User("anna");
         var kid = User("kid", maxAge: 12);
@@ -317,7 +317,7 @@ public sealed class CleanupEvaluatorTests
         var states = States((film, anna, Seen(3)));
         Assert.Equal(CleanupHoldReasons.ActivePlayback, Evaluate(Rule(), AllWatched, Unit(film), [anna], states, activePlayback: true).Held);
 
-        var show = new CleanupItemSnapshot(Guid.CreateVersion7(), Lib, ItemKind.Show, "Serie", Now.AddDays(-400), SeriesStatus: SeriesStatus.Continuing);
+        var show = new CleanupItemSnapshot(Guid.CreateVersion7(), Lib, TestKinds.Show, "Serie", Now.AddDays(-400), SeriesStatus: SeriesStatus.Continuing);
         var episode = Episode("E1");
         var unit = new CleanupUnit(episode, [episode], [show]);
         var rule = Rule(CleanupScope.Episode);
@@ -373,7 +373,7 @@ public sealed class CleanupEvaluatorTests
     [Fact]
     public void Tag_exclusion_and_genre_compare_case_insensitive_including_the_series()
     {
-        var show = new CleanupItemSnapshot(Guid.CreateVersion7(), Lib, ItemKind.Show, "Serie", Now.AddDays(-400), Tags: CleanupNames.Keys("Archiv"));
+        var show = new CleanupItemSnapshot(Guid.CreateVersion7(), Lib, TestKinds.Show, "Serie", Now.AddDays(-400), Tags: CleanupNames.Keys("Archiv"));
         var episode = Episode("E1");
         var unit = new CleanupUnit(episode, [episode], [show]);
         var conditions = And(Leaf(CleanupConditionFields.AddedDaysAgo, CleanupConditionOps.Greater, 30),

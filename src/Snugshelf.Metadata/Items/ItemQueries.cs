@@ -6,6 +6,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Metadata.Collections;
@@ -99,12 +100,14 @@ public static class ItemQueries
         : value.Length == 1 && char.ToUpperInvariant(value[0]) is >= 'A' and <= 'Z' and var c ? c.ToString() : null;
 
     /// <summary>Alle Filter von <paramref name="query"/> außer Cursor und <c>startAt</c> (gleich für Liste und Facetten).</summary>
-    public static IQueryable<Item> Filter(SnugshelfDbContext db, ItemViewer viewer, IQueryable<Item> items, ItemQuery query)
+    public static IQueryable<Item> Filter(SnugshelfDbContext db, IItemKinds kinds, ItemViewer viewer, IQueryable<Item> items, ItemQuery query)
     {
         ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(kinds);
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(query);
-        items = items.Where(i => i.Kind != ItemKind.Clip);
+        var listed = kinds.WithFlag(ItemKindFlags.Listed);
+        items = items.Where(i => listed.Contains(i.Kind));
         if (query.LibraryId is { } libraryId)
             items = items.Where(i => i.LibraryId == libraryId);
         if (query.Kind is { } kind)
@@ -126,7 +129,7 @@ public static class ItemQueries
         if (query.YearTo is { } to)
             items = items.Where(i => i.Year <= to);
         if (query.Watched is { } watched)
-            items = items.Where(WatchedFilter(db, viewer, watched));
+            items = items.Where(WatchedFilter(db, kinds, viewer, watched));
         if (query.Resolution is { } resolution)
             items = ResolutionFilter(db, items, resolution);
         var userId = viewer.UserId;
@@ -136,9 +139,9 @@ public static class ItemQueries
             items = items.Where(i => db.UserItemStates.Any(s => s.UserId == userId && s.ItemId == i.Id && s.WatchlistAddedAt != null) == watchlist);
         if (query.PersonIds is { Count: > 0 } personIds)
         {
-            var kinds = PersonRoles.KindsOf(query.Role);
+            var creditKinds = PersonRoles.KindsOf(query.Role);
             foreach (var personId in personIds.Distinct())
-                items = items.Where(i => db.Credits.Any(c => c.ItemId == i.Id && c.PersonId == personId && kinds.Contains(c.Kind)));
+                items = items.Where(i => db.Credits.Any(c => c.ItemId == i.Id && c.PersonId == personId && creditKinds.Contains(c.Kind)));
         }
         return items;
     }
@@ -151,9 +154,11 @@ public static class ItemQueries
     /// season or episode (show title) and a changed cleanup candidate (<c>DeleteAt</c>). <paramref name="all"/> are the
     /// item rows without any visibility filter, from a direct reader (<c>ItemService</c>).
     /// </summary>
-    public static IQueryable<Item> ChangedSince(SnugshelfDbContext db, ItemViewer viewer, IQueryable<Item> items, IQueryable<Item> all, DateTimeOffset since)
+    public static IQueryable<Item> ChangedSince(SnugshelfDbContext db, IItemKinds kinds, ItemViewer viewer, IQueryable<Item> items, IQueryable<Item> all,
+        DateTimeOffset since)
     {
         ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(kinds);
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(all);
@@ -161,24 +166,28 @@ public static class ItemQueries
         var states = db.UserItemStates.Where(s => s.UserId == userId && s.UpdatedAt > since);
         var candidates = db.CleanupCandidates.Where(c => c.ChangedAt > since);
         var changed = all.Where(c => c.UpdatedAt > since || states.Any(s => s.ItemId == c.Id));
+        var series = kinds.WithRole(ItemKindRole.Series);
+        var groups = kinds.WithRole(ItemKindRole.SeriesGroup);
+        var entries = kinds.WithRole(ItemKindRole.SeriesEntry);
         return items.Where(i => i.UpdatedAt > since
             || states.Any(s => s.ItemId == i.Id)
             || candidates.Any(c => c.ItemId == i.Id)
-            || (i.Kind == ItemKind.Season && (changed.Any(e => e.ParentId == i.Id) || all.Any(p => p.Id == i.ParentId && p.UpdatedAt > since)))
-            || (i.Kind == ItemKind.Show && (changed.Any(s => s.ParentId == i.Id)
+            || (groups.Contains(i.Kind) && (changed.Any(e => e.ParentId == i.Id) || all.Any(p => p.Id == i.ParentId && p.UpdatedAt > since)))
+            || (series.Contains(i.Kind) && (changed.Any(s => s.ParentId == i.Id)
                 || all.Any(s => s.ParentId == i.Id && changed.Any(e => e.ParentId == s.Id))))
-            || (i.Kind == ItemKind.Episode && all.Any(s => s.Id == i.ParentId && all.Any(p => p.Id == s.ParentId && p.UpdatedAt > since))));
+            || (entries.Contains(i.Kind) && all.Any(s => s.Id == i.ParentId && all.Any(p => p.Id == s.ParentId && p.UpdatedAt > since))));
     }
 
     /// <summary>
     /// <see cref="Filter"/> plus the collection filter (<see cref="ItemQuery.CollectionId"/>, D155): members of a collection
     /// the viewer sees (a smart one through its saved filter); an unknown or hidden collection matches nothing.
     /// </summary>
-    public static async Task<IQueryable<Item>> FilterAsync(SnugshelfDbContext db, ItemViewer viewer, IQueryable<Item> items, ItemQuery query, CancellationToken cancellationToken)
+    public static async Task<IQueryable<Item>> FilterAsync(SnugshelfDbContext db, IItemKinds kinds, ItemViewer viewer, IQueryable<Item> items, ItemQuery query,
+        CancellationToken cancellationToken)
     {
-        var filtered = Filter(db, viewer, items, query);
+        var filtered = Filter(db, kinds, viewer, items, query);
         return query.CollectionId is { } collectionId
-            ? await CollectionMembers.RestrictAsync(db, viewer, filtered, collectionId, null, cancellationToken).ConfigureAwait(false)
+            ? await CollectionMembers.RestrictAsync(db, kinds, viewer, filtered, collectionId, null, cancellationToken).ConfigureAwait(false)
             : filtered;
     }
 
@@ -186,17 +195,21 @@ public static class ItemQueries
     /// Gesehen aus dem <c>UserItemState</c> des Aufrufers. Serie und Staffel gelten als gesehen, wenn keine sichtbare
     /// Episode darunter ungesehen ist (<c>UnwatchedCount = 0</c>, dieselbe Zählung wie <c>UserStates</c>).
     /// </summary>
-    private static Expression<Func<Item, bool>> WatchedFilter(SnugshelfDbContext db, ItemViewer viewer, bool watched)
+    private static Expression<Func<Item, bool>> WatchedFilter(SnugshelfDbContext db, IItemKinds kinds, ItemViewer viewer, bool watched)
     {
         var userId = viewer.UserId;
         var visible = db.VisibleItemsFor(viewer);
-        var unwatched = visible.Where(e => e.Kind == ItemKind.Episode
+        var progress = kinds.WithFlag(ItemKindFlags.Progress);
+        var series = kinds.WithRole(ItemKindRole.Series);
+        var groups = kinds.WithRole(ItemKindRole.SeriesGroup);
+        var entries = kinds.WithRole(ItemKindRole.SeriesEntry);
+        var unwatched = visible.Where(e => entries.Contains(e.Kind)
             && !db.UserItemStates.Any(s => s.UserId == userId && s.ItemId == e.Id && s.Watched));
-        var seasons = visible.Where(s => s.Kind == ItemKind.Season);
+        var seasons = visible.Where(s => groups.Contains(s.Kind));
         Expression<Func<Item, bool>> isWatched = i =>
-            ((i.Kind == ItemKind.Movie || i.Kind == ItemKind.Episode) && db.UserItemStates.Any(s => s.UserId == userId && s.ItemId == i.Id && s.Watched))
-            || (i.Kind == ItemKind.Season && !unwatched.Any(e => e.ParentId == i.Id))
-            || (i.Kind == ItemKind.Show && !unwatched.Any(e => seasons.Any(s => s.Id == e.ParentId && s.ParentId == i.Id)));
+            (progress.Contains(i.Kind) && db.UserItemStates.Any(s => s.UserId == userId && s.ItemId == i.Id && s.Watched))
+            || (groups.Contains(i.Kind) && !unwatched.Any(e => e.ParentId == i.Id))
+            || (series.Contains(i.Kind) && !unwatched.Any(e => seasons.Any(s => s.Id == e.ParentId && s.ParentId == i.Id)));
         return watched ? isWatched : Expression.Lambda<Func<Item, bool>>(Expression.Not(isWatched.Body), isWatched.Parameters);
     }
 
@@ -352,7 +365,8 @@ public static class ItemQueries
     /// Facetten über dieselben Filter wie die Liste: Gesamtzahl, Genres, Tags, Collections und Jahre mit Anzahl (meiste zuerst bzw. neueste
     /// zuerst), Anfangsbuchstaben von <c>SortKey</c> (<see cref="OtherLetter"/> zuerst, dann A bis Z, nur mit Treffern).
     /// </summary>
-    public static async Task<ItemFacets> FacetsAsync(SnugshelfDbContext db, ItemViewer viewer, IQueryable<Item> filtered, ItemQuery query, CancellationToken cancellationToken)
+    public static async Task<ItemFacets> FacetsAsync(SnugshelfDbContext db, IItemKinds kinds, ItemViewer viewer, IQueryable<Item> filtered, ItemQuery query,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(viewer);
@@ -365,7 +379,7 @@ public static class ItemQueries
         var rulesScope = query.FacetScope == ItemFacetScope.Rules;
         var linked = await NamesAsync(filtered, db.ItemCollections.Join(CollectionAccess.Listed(db, viewer, rulesScope), l => l.CollectionId, g => g.Id,
             (l, g) => new NameLink { ItemId = l.ItemId, Id = g.Id, Name = g.Name }), cancellationToken).ConfigureAwait(false);
-        var smart = await CollectionMembers.SmartCountsAsync(db, viewer, filtered, query.LibraryId, rulesScope, cancellationToken).ConfigureAwait(false);
+        var smart = await CollectionMembers.SmartCountsAsync(db, kinds, viewer, filtered, query.LibraryId, rulesScope, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<FacetCount> collections = [.. linked.Concat(smart).OrderByDescending(g => g.Count).ThenBy(g => g.Value, StringComparer.Ordinal)];
         var years = await filtered.Where(i => i.Year != null).GroupBy(i => i.Year!.Value).Select(g => new { Year = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken).ConfigureAwait(false);

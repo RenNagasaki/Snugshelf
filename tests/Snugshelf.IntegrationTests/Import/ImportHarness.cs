@@ -110,7 +110,7 @@ internal sealed class ImportHarness : IAsyncDisposable
         ImportSourceId = SourceId,
         SourceItemKey = key,
         SourceLibraryKey = "1",
-        Kind = ItemKind.Movie,
+        Kind = ImportItemKind.Movie,
         ItemId = itemId,
         Status = itemId is null ? ImportMatchStatus.Unmatched : ImportMatchStatus.Matched,
         IdentityHash = "h-" + key,
@@ -174,7 +174,7 @@ public sealed class FakeWatchHistorySource : IWatchHistorySource
 
     public SourcePlatform Platform { get; set; } = SourcePlatform.Posix;
 
-    public List<SourceLibrary> Libraries { get; } = [new SourceLibrary("1", "Movies", ItemKind.Movie, ImportHarness.T0.AddYears(-1))];
+    public List<SourceLibrary> Libraries { get; } = [new SourceLibrary("1", "Movies", ImportItemKind.Movie, ImportHarness.T0.AddYears(-1))];
 
     public List<SourceAccount> Accounts { get; } = [];
 

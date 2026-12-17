@@ -4,11 +4,12 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
-using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Metadata.Anime;
 using Snugshelf.Metadata.Collections;
 using Snugshelf.Metadata.Items;
+using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Libraries;
 using Snugshelf.Server.Localization;
 using Snugshelf.Server.Views.Engine;
@@ -19,7 +20,8 @@ using Snugshelf.Server.Views.Routes.Browse;
 namespace Snugshelf.Server.Views.Kinds.Library;
 
 /// <summary>
-/// The library views of movie and show libraries (VIEWS.md 8.2, D155): a <c>tabs</c> document whose first section
+/// The library views of types with a listed top-level kind, today movie and show libraries (VIEWS.md 8.2, D155, D165): a
+/// <c>tabs</c> document whose first section
 /// switches Start, Stoebern (with a catalogue provider only), Regal, Kollektionen and Genres. <c>library/{id}</c> is the
 /// Start tab; <c>library/{id}/browse</c> without the Stoebern tab redirects to Start; an unknown sub-route is 404. Clip
 /// libraries have no views (decision 2026-12-16, <see cref="LibraryPages"/>).
@@ -32,7 +34,8 @@ public sealed class ShelfLibraryViewBuilder(
     ViewFeatures features,
     ViewModels models,
     IServerTexts texts,
-    IDbContextFactory<SnugshelfDbContext> contexts) : ILibraryViewBuilder
+    IDbContextFactory<SnugshelfDbContext> contexts,
+    IItemKinds kinds) : ILibraryViewBuilder
 {
     public const string Start = "start";
     public const string Browse = "browse";
@@ -52,8 +55,7 @@ public sealed class ShelfLibraryViewBuilder(
 
     private static readonly string[] Sorts = ["title", "addedAt", "year", "rating", "releaseDate"];
 
-    public bool CanBuild(string libraryType) =>
-        libraryType is LibraryTypeNames.Movies or LibraryTypeNames.Shows;
+    public bool CanBuild(string libraryType) => TopKind(libraryType) is not null;
 
     public async Task<ViewDocument?> BuildAsync(LibraryViewRequest request, CancellationToken cancellationToken)
     {
@@ -80,7 +82,11 @@ public sealed class ShelfLibraryViewBuilder(
     private static bool Anime(LibraryView library) =>
         library.Settings[AnimeLibrarySetting.Key] is JsonValue value && value.GetValueKind() == JsonValueKind.True;
 
-    private static string TopKind(LibraryView library) => library.Type == LibraryTypeNames.Movies ? "movie" : "show";
+    /// <summary>The type's first top-level kind with <see cref="ItemKindFlags.Listed"/>: the kind of the Regal grid and the Genres rows.</summary>
+    private ItemKindDescriptor? TopKind(string libraryType) =>
+        kinds.ForLibraryType(libraryType).FirstOrDefault(d => d.Role.IsTopLevel() && d.Flags.HasFlag(ItemKindFlags.Listed));
+
+    private ItemKind TopKind(LibraryView library) => TopKind(library.Type)!.Kind;
 
     private ViewSection Tabs(string language, LibraryView library, string selected, bool hasBrowse)
     {
@@ -105,7 +111,7 @@ public sealed class ShelfLibraryViewBuilder(
 
     private async Task<IReadOnlyList<ViewSection>> BrowseAsync(ViewRequest view, LibraryView library, CancellationToken cancellationToken)
     {
-        var rows = await discover.BuildAsync(view.Viewer, view.Language, DiscoverRows.ForLibrary(library.Type, Anime(library)), withCategory: false, cancellationToken)
+        var rows = await discover.BuildAsync(view.Viewer, view.Language, DiscoverRows.ForLibrary(TopKind(library.Type)?.ContentKind, Anime(library)), withCategory: false, cancellationToken)
             .ConfigureAwait(false);
         return rows.Count > 0 ? rows : [BrowseBlocks.EmptySection("unavailable", ViewBlocks.EmptyState(texts.Format(view.Language, TextKeys.BrowseDiscoverUnavailable)))];
     }
@@ -114,19 +120,20 @@ public sealed class ShelfLibraryViewBuilder(
     {
         var language = view.Language;
         string Text(string key) => texts.Format(language, key);
-        var kind = TopKind(library);
+        var topKind = TopKind(library);
+        var kind = AddonItemQuery.KindName(topKind);
         var sort = view.QueryValue("sort") is { } s && Sorts.Contains(s) ? s : "title";
         var desc = view.QueryValue("desc") == "true";
         var watched = view.QueryValue("watched") switch { "true" => true, "false" => (bool?)false, _ => null };
         var resolution = view.QueryValue("resolution") is "sd" or "hd" or "uhd" ? view.QueryValue("resolution") : null;
-        var facets = (await items.FacetsAsync(view.Viewer, new ItemQuery(library.Id, KindOf(kind), null, null, null, false, null, null), cancellationToken)
+        var facets = (await items.FacetsAsync(view.Viewer, new ItemQuery(library.Id, topKind, null, null, null, false, null, null), cancellationToken)
             .ConfigureAwait(false)).Value;
         var genre = view.QueryValue("genre") is { Length: > 0 } g && facets?.Genres.Any(f => f.Value == g) == true ? g : null;
         var startAt = sort == "title" && view.QueryValue("startAt") is { Length: 1 } letter && (letter == "#" || char.IsAsciiLetterUpper(letter[0])) ? letter : null;
 
         var limit = ViewResolver.MaxInlineEntries;
         var parsedSort = Enum.Parse<ItemSort>(sort, ignoreCase: true);
-        var query = new ItemQuery(library.Id, KindOf(kind), null, genre, null, false, null, limit, Watched: watched, Resolution: resolution, Sort: parsedSort,
+        var query = new ItemQuery(library.Id, topKind, null, genre, null, false, null, limit, Watched: watched, Resolution: resolution, Sort: parsedSort,
             Desc: desc, StartAt: startAt);
         var page = (await items.ListAsync(view.Viewer, query, cancellationToken).ConfigureAwait(false)).Value;
         var path = SourceLink.WithQuery("items", SourceLink.Query(("libraryId", library.Id), ("kind", kind), ("sort", sort), ("desc", desc ? true : null),
@@ -168,8 +175,6 @@ public sealed class ShelfLibraryViewBuilder(
     private static JsonObject Filter(string name, string label, string? value, IEnumerable<(string? Value, string Label)> options) =>
         new() { ["name"] = name, ["label"] = label, ["options"] = ViewBlocks.Options(options), ["value"] = value ?? string.Empty };
 
-    private static ItemKind KindOf(string kind) => Enum.Parse<ItemKind>(kind, ignoreCase: true);
-
     private async Task<IReadOnlyList<ViewSection>> CollectionsAsync(ViewRequest view, LibraryView library, CancellationToken cancellationToken)
     {
         string Text(string key) => texts.Format(view.Language, key);
@@ -203,13 +208,14 @@ public sealed class ShelfLibraryViewBuilder(
 
     private async Task<IReadOnlyList<ViewSection>> GenresAsync(ViewRequest view, LibraryView library, CancellationToken cancellationToken)
     {
-        var kind = TopKind(library);
-        var facets = (await items.FacetsAsync(view.Viewer, new ItemQuery(library.Id, KindOf(kind), null, null, null, false, null, null), cancellationToken)
+        var topKind = TopKind(library);
+        var kind = AddonItemQuery.KindName(topKind);
+        var facets = (await items.FacetsAsync(view.Viewer, new ItemQuery(library.Id, topKind, null, null, null, false, null, null), cancellationToken)
             .ConfigureAwait(false)).Value;
         var sections = new List<ViewSection>();
         foreach (var (genre, index) in (facets?.Genres ?? []).Where(f => f.Count > 0).Take(MaxGenreRows).Select((g, i) => (g, i)))
         {
-            var query = new ItemQuery(library.Id, KindOf(kind), null, genre.Value, null, false, null, GenreRowLimit);
+            var query = new ItemQuery(library.Id, topKind, null, genre.Value, null, false, null, GenreRowLimit);
             var page = (await items.ListAsync(view.Viewer, query, cancellationToken).ConfigureAwait(false)).Value;
             if (page is not { Items.Count: > 0 })
                 continue;

@@ -10,6 +10,7 @@ using Snugshelf.Data.Items;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Images;
 
 namespace Snugshelf.IntegrationTests.Benchmarks;
@@ -118,7 +119,7 @@ public sealed class ImageBenchmark(PostgresFixture postgres)
         List<(Guid Id, int? Rating, Guid LibraryId)> shows;
         await using (var context = await host.ContextAsync())
         {
-            shows = [.. (await context.Items.AsNoTracking().Where(i => i.Kind == ItemKind.Show).OrderBy(i => i.SortTitle)
+            shows = [.. (await context.Items.AsNoTracking().Where(i => i.Kind == VideoKinds.Show).OrderBy(i => i.SortTitle)
                 .Select(i => new { i.Id, i.EffectiveAgeRating, i.LibraryId }).ToListAsync(Ct)).Select(i => (i.Id, i.EffectiveAgeRating, i.LibraryId))];
         }
         var visibleShows = shows.Where(s => s.LibraryId == allowed.Id && VisibleAt12(s.Rating)).Take(Posters).ToList();

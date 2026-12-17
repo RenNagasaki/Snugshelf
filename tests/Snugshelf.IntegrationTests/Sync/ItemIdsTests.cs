@@ -6,6 +6,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Http;
 
@@ -31,11 +32,11 @@ public sealed class ItemIdsTests(PostgresFixture postgres)
         var movies = await host.CreateLibraryAsync("Movies", LibraryTypeNames.Movies, host.Folder("movies"));
         var shows = await host.CreateLibraryAsync("Shows", LibraryTypeNames.Shows, host.Folder("shows"));
         var m = await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Kept"), new SeedItem("Removed later"), new SeedItem("Rated 16", AgeRating: 16),
-            new SeedItem("Already removed", RemovedAt: SyncRig.Start), new SeedItem("A clip", ItemKind.Clip));
+            new SeedItem("Already removed", RemovedAt: SyncRig.Start), new SeedItem("A clip", VideoKinds.Clip));
         var (kept, removedLater, rated, alreadyRemoved, clip) = (m[0], m[1], m[2], m[3], m[4]);
-        var show = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Show", ItemKind.Show)))[0];
-        var season = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Season 1", ItemKind.Season, ParentId: show.Id, Index: 1)))[0];
-        var episode = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("E1", ItemKind.Episode, ParentId: season.Id, Index: 1)))[0];
+        var show = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Show", VideoKinds.Show)))[0];
+        var season = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Season 1", VideoKinds.Season, ParentId: show.Id, Index: 1)))[0];
+        var episode = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("E1", VideoKinds.Episode, ParentId: season.Id, Index: 1)))[0];
         var anna = await BrowseSeed.UserAsync(host, movies.Id, shows.Id);
 
         var all = await rig.GetAsync("/items/ids", anna);

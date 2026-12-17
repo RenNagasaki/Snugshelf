@@ -1,10 +1,14 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Snugshelf.Cleanup;
+using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data.Items;
@@ -109,6 +113,8 @@ public static class SnugshelfHost
         services.AddSingleton<IRatingCountryCatalog>(NoRatingCountries.Instance);
         // Fachmodule (M1): jedes trägt seine Dienste in seiner eigenen Methode ein, nicht hier.
         services.AddSnugshelfVideoLibraries();
+        // Item kinds of every library type handler (D165); resolved in UseSnugshelf, so a conflict fails the start.
+        services.AddSingleton<IItemKinds, ItemKindRegistry>();
         services.AddSnugshelfScanning();
         services.AddSnugshelfMetadata();
         services.AddSnugshelfIntegrations();
@@ -167,7 +173,7 @@ public static class SnugshelfHost
             // Kein Server-Eintrag: Die Adresse hängt vom Betreiber ab (Reverse Proxy, Http:BaseUrl).
             document.Servers = [];
             return Task.CompletedTask;
-        }));
+        }).DocumentItemKind());
 
         return builder;
     }
@@ -175,6 +181,7 @@ public static class SnugshelfHost
     public static WebApplication UseSnugshelf(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
+        _ = app.Services.GetRequiredService<IItemKinds>();
         // Zuerst die Client-Adresse (§11), alles danach sieht die echte: Log, Limits, Admin-Netze, HSTS.
         app.UseSnugshelfForwardedHeaders();
         app.UseSnugshelfTrafficCounting();
@@ -282,4 +289,29 @@ public static class SnugshelfHost
 
         return app;
     }
+
+    /// <summary>
+    /// The component <c>ItemKind</c> as an enum of the registered kinds in <see cref="IItemKinds.All"/> order (D165); the
+    /// generator alone emits an empty schema for the value type.
+    /// </summary>
+    private static OpenApiOptions DocumentItemKind(this OpenApiOptions options)
+    {
+        var defaultReferenceId = options.CreateSchemaReferenceId;
+        options.CreateSchemaReferenceId = info => IsItemKind(info.Type) ? nameof(ItemKind) : defaultReferenceId(info);
+        options.AddSchemaTransformer((schema, context, _) =>
+        {
+            if (!IsItemKind(context.JsonTypeInfo.Type))
+                return Task.CompletedTask;
+            schema.Type = null;
+            schema.Format = null;
+            schema.Pattern = null;
+            schema.Properties?.Clear();
+            schema.Required?.Clear();
+            schema.Enum = [.. context.ApplicationServices.GetRequiredService<IItemKinds>().All.Select(k => (JsonNode)JsonValue.Create(k.Value))];
+            return Task.CompletedTask;
+        });
+        return options;
+    }
+
+    private static bool IsItemKind(Type type) => (Nullable.GetUnderlyingType(type) ?? type) == typeof(ItemKind);
 }

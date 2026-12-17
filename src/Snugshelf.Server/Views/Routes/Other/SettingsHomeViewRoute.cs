@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Metadata.Home;
 using Snugshelf.Server.Libraries;
@@ -21,7 +22,8 @@ public sealed class SettingsHomeViewRoute(
     UserAdminService users,
     LibraryService libraries,
     IDbContextFactory<SnugshelfDbContext> contexts,
-    IServerTexts texts) : IViewRoute
+    IServerTexts texts,
+    IItemKinds kinds) : IViewRoute
 {
     public const string Key = "home";
     public const string CarouselSection = "carousel";
@@ -35,7 +37,7 @@ public sealed class SettingsHomeViewRoute(
             return null;
         List<Guid> selectable;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
-            selectable = await RecentlyAddedHub.VisibleLibrariesAsync(db, request.Viewer, cancellationToken).ConfigureAwait(false);
+            selectable = await RecentlyAddedHub.VisibleLibrariesAsync(db, kinds, request.Viewer, cancellationToken).ConfigureAwait(false);
         var shelves = (await libraries.ListAsync(request.UserId, request.IsAdmin, cancellationToken).ConfigureAwait(false))
             .Where(l => selectable.Contains(l.Id))
             .Select(l => ((string?)l.Id.ToString(), l.Name))

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items.Kinds;
 
 namespace Snugshelf.Core.Libraries;
 
@@ -40,6 +41,12 @@ public interface ILibraryTypeHandler
     /// <c>library.no_items</c> and no trigger starts them; the type serves its own pages (YouTube).
     /// </summary>
     bool HasItems => true;
+
+    /// <summary>
+    /// The item kinds libraries of this type hold, each with its neutral role, flags and content kind (D165). Core
+    /// features decide by these, never by kind or type name. Empty for a type without items.
+    /// </summary>
+    IReadOnlyList<ItemKindDescriptor> Kinds => [];
 }
 
 /// <summary>

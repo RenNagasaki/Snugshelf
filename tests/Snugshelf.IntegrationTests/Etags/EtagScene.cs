@@ -1,3 +1,4 @@
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Views.Catalogue;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
@@ -98,11 +99,11 @@ internal sealed class EtagScene : IAsyncDisposable
         var shows = await Host.CreateLibraryAsync("Shows", ItemHost.Shows, Host.Folder("shows"));
         MovieLibraryId = movies.Id;
         ShowLibraryId = shows.Id;
-        var movie = await Host.AddItemAsync(movies.Id, ItemKind.Movie, "The Matrix", file: Path.Combine(Host.Folder("movies"), "matrix.mkv"));
-        var reloaded = await Host.AddItemAsync(movies.Id, ItemKind.Movie, "The Matrix Reloaded");
-        var show = await Host.AddItemAsync(shows.Id, ItemKind.Show, "Dark");
-        var season = await Host.AddItemAsync(shows.Id, ItemKind.Season, "Season 1", parentId: show.Id, index: 1);
-        await Host.AddItemAsync(shows.Id, ItemKind.Episode, "Secrets", parentId: season.Id, index: 1, file: Path.Combine(Host.Folder("shows"), "dark.mkv"));
+        var movie = await Host.AddItemAsync(movies.Id, VideoKinds.Movie, "The Matrix", file: Path.Combine(Host.Folder("movies"), "matrix.mkv"));
+        var reloaded = await Host.AddItemAsync(movies.Id, VideoKinds.Movie, "The Matrix Reloaded");
+        var show = await Host.AddItemAsync(shows.Id, VideoKinds.Show, "Dark");
+        var season = await Host.AddItemAsync(shows.Id, VideoKinds.Season, "Season 1", parentId: show.Id, index: 1);
+        await Host.AddItemAsync(shows.Id, VideoKinds.Episode, "Secrets", parentId: season.Id, index: 1, file: Path.Combine(Host.Folder("shows"), "dark.mkv"));
         MovieId = movie.Id;
         ShowId = show.Id;
         var friend = await Host.AddUserAsync();

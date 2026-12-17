@@ -14,6 +14,7 @@ using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Housekeeping;
 using Snugshelf.Streaming.Ffmpeg;
 using Snugshelf.Streaming.Trickplay;
@@ -38,7 +39,7 @@ public sealed class TrickplayTests(PostgresFixture postgres)
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, root);
         var clip = await TestMedia.CreateAsync(root, new TestMediaSpec(Seconds: 10, Width: 640, Height: 360), Ct);
         var (movie, version) = await AddMovieAsync(host, library.Id, clip.Path, TimeSpan.FromSeconds(10));
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Show");
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Show");
         var viewer = await BrowseSeed.UserAsync(host, library.Id);
         var stranger = await host.AddUserAsync();
 
@@ -150,8 +151,8 @@ public sealed class TrickplayTests(PostgresFixture postgres)
         Directory.CreateDirectory(themes);
         foreach (var name in new[] { "1.mp3", "2.mp3", "3.mp3" })
             await File.WriteAllBytesAsync(Path.Combine(themes, name), [1], Ct);
-        var withTheme = await host.AddItemAsync(library.Id, ItemKind.Show, "Show");
-        var removedWithTheme = await host.AddItemAsync(library.Id, ItemKind.Show, "Gone show", removedAt: DateTimeOffset.UtcNow);
+        var withTheme = await host.AddItemAsync(library.Id, VideoKinds.Show, "Show");
+        var removedWithTheme = await host.AddItemAsync(library.Id, VideoKinds.Show, "Gone show", removedAt: DateTimeOffset.UtcNow);
         await using (var context = await host.ContextAsync())
         {
             context.ItemThemes.AddRange(
@@ -181,7 +182,7 @@ public sealed class TrickplayTests(PostgresFixture postgres)
             Assert.Skip("ffmpeg not found (tools/install-jellyfin-ffmpeg.sh or PATH).");
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Heat");
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Heat");
 
         host.Host.Services.GetRequiredService<IEventBus>().Publish(new ItemsScanned(library.Id, [movie.Id]));
 
@@ -211,7 +212,7 @@ public sealed class TrickplayTests(PostgresFixture postgres)
 
     private static async Task<(Guid Item, Guid Version)> AddMovieAsync(ItemHost host, Guid libraryId, string path, TimeSpan? runtime)
     {
-        var item = await host.AddItemAsync(libraryId, ItemKind.Movie, Path.GetFileNameWithoutExtension(path));
+        var item = await host.AddItemAsync(libraryId, VideoKinds.Movie, Path.GetFileNameWithoutExtension(path));
         var info = new FileInfo(path);
         await using var context = await host.ContextAsync();
         var version = new MediaVersion { ItemId = item.Id, Runtime = runtime, Height = 360 };

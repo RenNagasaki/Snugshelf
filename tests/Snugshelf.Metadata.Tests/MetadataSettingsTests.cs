@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Metadata.Providers;
@@ -8,7 +9,15 @@ namespace Snugshelf.Metadata.Tests;
 
 public sealed class MetadataSettingsTests
 {
-    private static readonly MetadataSettingsValidator Validator = new();
+    private static readonly MetadataSettingsValidator Validator = new(new ItemKindRegistry([
+        new KindsHandler(LibraryTypeNames.Movies, [new(TestKinds.Movie, ItemKindRole.Standalone, ItemKindFlags.Progress | ItemKindFlags.Listed, ContentKind.Movie)]),
+        new KindsHandler(LibraryTypeNames.Shows,
+        [
+            new(TestKinds.Show, ItemKindRole.Series, ItemKindFlags.Listed, ContentKind.Series),
+            new(TestKinds.Season, ItemKindRole.SeriesGroup, ItemKindFlags.Listed, null),
+            new(TestKinds.Episode, ItemKindRole.SeriesEntry, ItemKindFlags.Progress | ItemKindFlags.Listed, null),
+        ]),
+    ]));
 
     [Fact]
     public void Show_libraries_accept_known_orderings_and_pairs()
@@ -32,9 +41,9 @@ public sealed class MetadataSettingsTests
     [Fact]
     public void Ordering_per_item_only_on_shows()
     {
-        Assert.Null(Validator.ValidateItemSettings(ItemKind.Show, new JsonObject { ["EpisodeOrdering"] = "file" }));
-        Assert.Equal(ItemErrors.SettingInvalid, Validator.ValidateItemSettings(ItemKind.Movie, new JsonObject { ["EpisodeOrdering"] = "file" })?.Code);
-        Assert.Equal(ItemErrors.OrderingUnavailable, Validator.ValidateItemSettings(ItemKind.Show, new JsonObject { ["EpisodeOrdering"] = "x" })?.Code);
+        Assert.Null(Validator.ValidateItemSettings(TestKinds.Show, new JsonObject { ["EpisodeOrdering"] = "file" }));
+        Assert.Equal(ItemErrors.SettingInvalid, Validator.ValidateItemSettings(TestKinds.Movie, new JsonObject { ["EpisodeOrdering"] = "file" })?.Code);
+        Assert.Equal(ItemErrors.OrderingUnavailable, Validator.ValidateItemSettings(TestKinds.Show, new JsonObject { ["EpisodeOrdering"] = "x" })?.Code);
     }
 
     [Fact]
@@ -86,5 +95,19 @@ public sealed class MetadataSettingsTests
         Assert.Equal(root, LocalFiles.ShowFolder(files));
         Assert.True(LocalFiles.IsSeasonFolder("Staffel 3"));
         Assert.False(LocalFiles.IsSeasonFolder("Show (2020)"));
+    }
+
+    /// <summary>The video kinds the validator sees in the host, without referencing the video module.</summary>
+    private sealed class KindsHandler(string libraryType, IReadOnlyList<ItemKindDescriptor> kinds) : ILibraryTypeHandler
+    {
+        public string LibraryType => libraryType;
+
+        public IReadOnlyList<ItemKindDescriptor> Kinds => kinds;
+
+        public IdentityImpact SettingsAffectIdentity(JsonObject? oldSettings, JsonObject? newSettings) => IdentityImpact.None;
+
+        public IdentityImpact ItemSettingsAffectIdentity(JsonObject? oldExtra, JsonObject? newExtra) => IdentityImpact.None;
+
+        public ParsedMediaPath? ParsePath(string relativePath) => null;
     }
 }

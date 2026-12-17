@@ -7,6 +7,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Requests;
@@ -184,6 +185,7 @@ public sealed class UserAdminService(
     IEventBus events,
     IUserAvatarUrls avatars,
     IAvatarStore avatarStore,
+    IItemKinds kinds,
     TimeProvider time)
 {
     private static readonly string[] NoLibraries = [];
@@ -436,7 +438,7 @@ public sealed class UserAdminService(
 
     private async Task<UserView> OwnViewAsync(SnugshelfDbContext db, User user, ItemViewer viewer, CancellationToken cancellationToken)
     {
-        var selectable = await RecentlyAddedHub.VisibleLibrariesAsync(db, viewer, cancellationToken).ConfigureAwait(false);
+        var selectable = await RecentlyAddedHub.VisibleLibrariesAsync(db, kinds, viewer, cancellationToken).ConfigureAwait(false);
         var language = await LanguageViewAsync(db, user.Locale, cancellationToken).ConfigureAwait(false);
         return View(user, withPlaybackPrefs: true, HomeCarouselChoice.Of(user, selectable))
             with { Language = language.Language, EffectiveLanguage = language.EffectiveLanguage };
@@ -538,7 +540,7 @@ public sealed class UserAdminService(
             return UserResult<HomeCarouselChoice>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest,
                 $"libraryIds holds at most {User.MaxHomeCarouselLibraries} libraries.");
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
-        var selectable = await RecentlyAddedHub.VisibleLibrariesAsync(db, viewer, cancellationToken).ConfigureAwait(false);
+        var selectable = await RecentlyAddedHub.VisibleLibrariesAsync(db, kinds, viewer, cancellationToken).ConfigureAwait(false);
         if (ids.FindIndex(id => !selectable.Contains(id)) is var unknown and >= 0)
             return UserResult<HomeCarouselChoice>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"Unknown library {ids[unknown]}.");
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem && !u.Disabled, cancellationToken).ConfigureAwait(false);

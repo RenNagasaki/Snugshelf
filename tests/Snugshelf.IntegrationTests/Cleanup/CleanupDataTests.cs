@@ -14,6 +14,7 @@ using Snugshelf.Data.Lifecycle;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Cleanup;
 
@@ -91,7 +92,7 @@ public sealed class CleanupDataTests(PostgresFixture postgres)
     {
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
-        var movie = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
+        var movie = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
         var version = await VersionAsync(host, movie.Id);
         var user = await host.AddUserAsync();
         var rule = Rule("Old movies");
@@ -123,10 +124,10 @@ public sealed class CleanupDataTests(PostgresFixture postgres)
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
         var purger = host.Host.Services.GetRequiredService<IItemPurger>();
-        var show = await host.AddItemAsync(f.LibraryId, ItemKind.Show, "Show", removedAt: T0);
-        var season = await host.AddItemAsync(f.LibraryId, ItemKind.Season, "Season 1", show.Id, index: 1, removedAt: T0);
-        var episode = await host.AddItemAsync(f.LibraryId, ItemKind.Episode, "Pilot", season.Id, Path.Combine(f.Folder, "p.mkv"), 1, removedAt: T0);
-        var movie = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"), removedAt: T0);
+        var show = await host.AddItemAsync(f.LibraryId, VideoKinds.Show, "Show", removedAt: T0);
+        var season = await host.AddItemAsync(f.LibraryId, VideoKinds.Season, "Season 1", show.Id, index: 1, removedAt: T0);
+        var episode = await host.AddItemAsync(f.LibraryId, VideoKinds.Episode, "Pilot", season.Id, Path.Combine(f.Folder, "p.mkv"), 1, removedAt: T0);
+        var movie = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"), removedAt: T0);
         var arr = await ArrInstanceAsync(host);
         var executing = Candidate(f, movie.Id, CleanupCandidateState.Executing);
         var audit = new CleanupAuditEntry { CandidateId = executing.Id, Action = CleanupAuditAction.Deleted, At = T0 };
@@ -160,7 +161,7 @@ public sealed class CleanupDataTests(PostgresFixture postgres)
         await using var host = f.Host;
         var purger = host.Host.Services.GetRequiredService<IItemPurger>();
         var other = await host.CreateLibraryAsync("Other", ItemHost.Movies, host.Folder("other"));
-        var movie = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
+        var movie = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
         var arr = await ArrInstanceAsync(host);
         var only = Rule("Only this");
         var both = Rule("Both");
@@ -223,8 +224,8 @@ public sealed class CleanupDataTests(PostgresFixture postgres)
     {
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
-        var target = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
-        var source = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(f.Folder, "b.mkv"));
+        var target = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
+        var source = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(f.Folder, "b.mkv"));
         var anna = await host.AddUserAsync();
         var ben = await host.AddUserAsync();
         var early = Candidate(f, target.Id, deleteAt: T0.AddDays(3));
@@ -272,8 +273,8 @@ public sealed class CleanupDataTests(PostgresFixture postgres)
     {
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
-        var movie = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
-        var other = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Other", file: Path.Combine(f.Folder, "b.mkv"));
+        var movie = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Film", file: Path.Combine(f.Folder, "a.mkv"));
+        var other = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Other", file: Path.Combine(f.Folder, "b.mkv"));
         var admin = await host.AddUserAsync(UserRole.Admin);
         var rule = Rule("Fixed", userSet: CleanupUserSet.Explicit);
         var pending = Candidate(f, other.Id);
@@ -315,8 +316,8 @@ public sealed class CleanupDataTests(PostgresFixture postgres)
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
         var now = T0.AddDays(400);
-        var done = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Done", file: Path.Combine(f.Folder, "a.mkv"));
-        var active = await host.AddItemAsync(f.LibraryId, ItemKind.Movie, "Active", file: Path.Combine(f.Folder, "b.mkv"));
+        var done = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Done", file: Path.Combine(f.Folder, "a.mkv"));
+        var active = await host.AddItemAsync(f.LibraryId, VideoKinds.Movie, "Active", file: Path.Combine(f.Folder, "b.mkv"));
         var doneVersion = await VersionAsync(host, done.Id);
         var activeVersion = await VersionAsync(host, active.Id);
         var finished = Candidate(f, done.Id, CleanupCandidateState.Deleted, versionId: doneVersion);

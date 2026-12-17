@@ -9,6 +9,7 @@ using Snugshelf.Data.Items;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.ItemState;
 
@@ -27,7 +28,7 @@ public sealed class ItemStateTests(PostgresFixture postgres)
     {
         var folder = host.Folder("movies");
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, folder);
-        var movie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Film", file: Path.Combine(folder, "a.mkv"));
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Film", file: Path.Combine(folder, "a.mkv"));
         return (library.Id, movie);
     }
 
@@ -140,13 +141,13 @@ public sealed class ItemStateTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var folder = host.Folder("shows");
         var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, folder);
-        var show = await host.AddItemAsync(library.Id, ItemKind.Show, "Dark");
-        var s1 = await host.AddItemAsync(library.Id, ItemKind.Season, "Staffel 1", show.Id, index: 1);
-        var s2 = await host.AddItemAsync(library.Id, ItemKind.Season, "Staffel 2", show.Id, index: 2);
-        var e1 = await host.AddItemAsync(library.Id, ItemKind.Episode, "E1", s1.Id, Path.Combine(folder, "e1.mkv"), 1);
-        var e2 = await host.AddItemAsync(library.Id, ItemKind.Episode, "E2", s1.Id, Path.Combine(folder, "e2.mkv"), 2);
-        var e3 = await host.AddItemAsync(library.Id, ItemKind.Episode, "E3", s2.Id, Path.Combine(folder, "e3.mkv"), 1);
-        var adult = await host.AddItemAsync(library.Id, ItemKind.Episode, "E4", s2.Id, Path.Combine(folder, "e4.mkv"), 2);
+        var show = await host.AddItemAsync(library.Id, VideoKinds.Show, "Dark");
+        var s1 = await host.AddItemAsync(library.Id, VideoKinds.Season, "Staffel 1", show.Id, index: 1);
+        var s2 = await host.AddItemAsync(library.Id, VideoKinds.Season, "Staffel 2", show.Id, index: 2);
+        var e1 = await host.AddItemAsync(library.Id, VideoKinds.Episode, "E1", s1.Id, Path.Combine(folder, "e1.mkv"), 1);
+        var e2 = await host.AddItemAsync(library.Id, VideoKinds.Episode, "E2", s1.Id, Path.Combine(folder, "e2.mkv"), 2);
+        var e3 = await host.AddItemAsync(library.Id, VideoKinds.Episode, "E3", s2.Id, Path.Combine(folder, "e3.mkv"), 1);
+        var adult = await host.AddItemAsync(library.Id, VideoKinds.Episode, "E4", s2.Id, Path.Combine(folder, "e4.mkv"), 2);
         // Freigabe 12 für alles, eine Episode 16: unsichtbar für MaxAge 12.
         await using (var db = await host.ContextAsync())
         {

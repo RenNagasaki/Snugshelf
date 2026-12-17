@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Items.Kinds;
 
 namespace Snugshelf.Metadata.Refresh;
 
@@ -27,7 +28,7 @@ public sealed partial class MetadataRefresher
         Run run, Item item, IReadOnlyDictionary<string, string> stored, IReadOnlyDictionary<string, string> wanted, Dictionary<string, string> safe,
         IReadOnlySet<string> locked, CancellationToken cancellationToken)
     {
-        if (run.Prefetch || run.Merging || item.ParentId is not null || item.Kind is not (ItemKind.Movie or ItemKind.Show) || item.RemovedAt is not null)
+        if (run.Prefetch || run.Merging || item.ParentId is not null || kinds.DiscoverKindOf(item.Kind) is null || item.RemovedAt is not null)
             return false;
         var db = run.Db;
         AddLockedIds(safe, wanted, locked);

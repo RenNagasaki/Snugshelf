@@ -7,6 +7,7 @@ using Snugshelf.Data.Search;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using static Snugshelf.IntegrationTests.Backup.BackupTestSupport;
 
 namespace Snugshelf.IntegrationTests.Search;
@@ -33,9 +34,9 @@ public sealed class SearchIndexTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var folder = host.Folder("movies");
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, folder);
-        var amelie = await host.AddItemAsync(library.Id, ItemKind.Movie, "Die fabelhafte Welt der Amélie", file: Path.Combine(folder, "a.mkv"));
-        await host.AddItemAsync(library.Id, ItemKind.Movie, "The Matrix", file: Path.Combine(folder, "m.mkv"));
-        var gone = await host.AddItemAsync(library.Id, ItemKind.Movie, "Straßenfeger", file: Path.Combine(folder, "s.mkv"));
+        var amelie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Die fabelhafte Welt der Amélie", file: Path.Combine(folder, "a.mkv"));
+        await host.AddItemAsync(library.Id, VideoKinds.Movie, "The Matrix", file: Path.Combine(folder, "m.mkv"));
+        var gone = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Straßenfeger", file: Path.Combine(folder, "s.mkv"));
 
         Assert.Equal(["Die fabelhafte Welt der Amélie"], await SearchAsync(host, "amelie"));
         Assert.Equal(["Die fabelhafte Welt der Amélie"], await SearchAsync(host, "AMÉL fabel"));
@@ -67,8 +68,8 @@ public sealed class SearchIndexTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var folder = host.Folder("movies");
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, folder);
-        await host.AddItemAsync(library.Id, ItemKind.Movie, "Ärger im Paradies", file: Path.Combine(folder, "a.mkv"));
-        await host.AddItemAsync(library.Id, ItemKind.Movie, " ", file: Path.Combine(folder, "b.mkv"));
+        await host.AddItemAsync(library.Id, VideoKinds.Movie, "Ärger im Paradies", file: Path.Combine(folder, "a.mkv"));
+        await host.AddItemAsync(library.Id, VideoKinds.Movie, " ", file: Path.Combine(folder, "b.mkv"));
         // Stand vor AddPlayHistory: Schlüssel leer, Index ohne Text.
         await using (var db = await host.ContextAsync())
             await db.Items.ExecuteUpdateAsync(u => u.SetProperty(i => i.SortKey, "").SetProperty(i => i.SearchText, ""), Ct);
@@ -90,8 +91,8 @@ public sealed class SearchIndexTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var folder = host.Folder("movies");
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, folder);
-        await host.AddItemAsync(library.Id, ItemKind.Movie, "Matrix", file: Path.Combine(folder, "m.mkv"));
-        await host.AddItemAsync(library.Id, ItemKind.Movie, "Alien", file: Path.Combine(folder, "a.mkv"));
+        await host.AddItemAsync(library.Id, VideoKinds.Movie, "Matrix", file: Path.Combine(folder, "m.mkv"));
+        await host.AddItemAsync(library.Id, VideoKinds.Movie, "Alien", file: Path.Combine(folder, "a.mkv"));
 
         foreach (var query in new[] { "\"", "*", "matrix OR alien", "NEAR(matrix alien)", "SearchText:matrix", "^matrix", "'; DROP TABLE \"Item\"; --", "& | ! :* ( )", "" })
         {
@@ -118,7 +119,7 @@ public sealed class SearchIndexTests(PostgresFixture postgres)
                 for (var i = 0; i < 50; i++)
                 {
                     var now = DateTimeOffset.UtcNow;
-                    db.Items.Add(new Item { LibraryId = library.Id, Kind = ItemKind.Movie, Title = $"Film {i:00} Überschrift", SortTitle = $"Film {i:00}", AddedAt = now, CreatedAt = now, UpdatedAt = now });
+                    db.Items.Add(new Item { LibraryId = library.Id, Kind = VideoKinds.Movie, Title = $"Film {i:00} Überschrift", SortTitle = $"Film {i:00}", AddedAt = now, CreatedAt = now, UpdatedAt = now });
                 }
                 await db.SaveChangesAsync(Ct);
                 // Lücken in den rowids, damit VACUUM sie neu vergeben könnte.

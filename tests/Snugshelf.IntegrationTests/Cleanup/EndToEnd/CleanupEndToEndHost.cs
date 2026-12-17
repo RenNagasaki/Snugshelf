@@ -16,6 +16,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Scanning;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Scanning.Probing;
 using Snugshelf.Server.Libraries;
 using Snugshelf.Server.Startup;
@@ -177,7 +178,7 @@ internal sealed class CleanupEndToEndHost : IAsyncDisposable
     public async Task<(Item Item, MediaFile File)> MovieAsync(string title)
     {
         await using var db = await ContextAsync();
-        var item = await db.Items.AsNoTracking().SingleAsync(i => i.Kind == ItemKind.Movie && i.Title == title, Ct);
+        var item = await db.Items.AsNoTracking().SingleAsync(i => i.Kind == VideoKinds.Movie && i.Title == title, Ct);
         var file = await (from version in db.MediaVersions
                           join media in db.MediaFiles on version.Id equals media.MediaVersionId
                           where version.ItemId == item.Id

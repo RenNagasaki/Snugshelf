@@ -91,9 +91,9 @@ internal static partial class ShowPathParser
         }
 
         var ids = fromFile is null ? show.ExternalIds : VideoNames.MergeIds(show.ExternalIds, fromFile.ExternalIds);
-        var showItem = new ParsedItem(ItemKind.Show, show.Title, show.Year, ExternalIds: ids.Count > 0 ? ids : null);
+        var showItem = new ParsedItem(VideoKinds.Show, show.Title, show.Year, ExternalIds: ids.Count > 0 ? ids : null);
         var seasonNumber = episode.Season;
-        var seasonItem = new ParsedItem(ItemKind.Season, seasonNumber == 0 ? "Specials" : $"Season {seasonNumber}",
+        var seasonItem = new ParsedItem(VideoKinds.Season, seasonNumber == 0 ? "Specials" : $"Season {seasonNumber}",
             IndexNumber: seasonNumber);
 
         Dictionary<string, int>? extra = null;
@@ -102,7 +102,7 @@ internal static partial class ShowPathParser
         if (episode.Absolute)
             (extra ??= new(StringComparer.Ordinal))[AbsoluteNumbering] = 1;
         var title = EpisodeTitle(stem[episode.Stop..]);
-        var episodeItem = new ParsedItem(ItemKind.Episode,
+        var episodeItem = new ParsedItem(VideoKinds.Episode,
             string.IsNullOrEmpty(title) ? $"Episode {episode.Number}" : title,
             IndexNumber: episode.Number, ParentIndexNumber: seasonNumber, Extra: extra);
         return new ParsedMediaPath([showItem, seasonItem, episodeItem], anchor);

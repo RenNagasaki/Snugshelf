@@ -65,7 +65,7 @@ public sealed partial class ChannelTriggerProcessor(ChannelTriggerQueue queue, I
         }
         if (batch.LibraryIds.Count > 0 || batch.AnyClipLibrary)
         {
-            var collapsed = await ChannelRatingCalculator.AffectedChannelsOfLibrariesAsync(db, batch.LibraryIds, batch.AnyClipLibrary, cancellationToken)
+            var collapsed = await calculator.AffectedChannelsOfLibrariesAsync(db, batch.LibraryIds, batch.AnyClipLibrary, cancellationToken)
                 .ConfigureAwait(false);
             foreach (var channel in collapsed)
                 affected[channel.ChannelId] = channel;

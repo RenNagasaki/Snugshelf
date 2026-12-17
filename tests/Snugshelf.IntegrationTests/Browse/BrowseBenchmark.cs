@@ -5,12 +5,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Home;
 using Snugshelf.IntegrationTests.Benchmarks;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Home;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Api;
@@ -68,7 +70,7 @@ public sealed class BrowseBenchmark(PostgresFixture postgres)
                 var title = $"{(char)('A' + random.Next(26))}movie {n.ToString(CultureInfo.InvariantCulture)}";
                 var item = new Item
                 {
-                    LibraryId = library.Id, Kind = ItemKind.Movie, Title = title, SortTitle = title, Year = random.Next(10) == 0 ? null : 1950 + random.Next(75),
+                    LibraryId = library.Id, Kind = VideoKinds.Movie, Title = title, SortTitle = title, Year = random.Next(10) == 0 ? null : 1950 + random.Next(75),
                     Rating = random.Next(4) == 0 ? null : random.Next(101), AddedAt = added, CreatedAt = added, UpdatedAt = added,
                 };
                 db.Items.Add(item);
@@ -136,14 +138,14 @@ public sealed class BrowseBenchmark(PostgresFixture postgres)
             for (var n = batch; n < batch + 500; n++)
             {
                 var title = $"Show {n.ToString(CultureInfo.InvariantCulture)}";
-                var show = new Item { LibraryId = shows.Id, Kind = ItemKind.Show, Title = title, SortTitle = title, AddedAt = added, CreatedAt = added, UpdatedAt = added };
+                var show = new Item { LibraryId = shows.Id, Kind = VideoKinds.Show, Title = title, SortTitle = title, AddedAt = added, CreatedAt = added, UpdatedAt = added };
                 db.Items.Add(show);
                 for (var s = 1; s <= SeasonsPerShow; s++)
                 {
-                    var season = new Item { LibraryId = shows.Id, Kind = ItemKind.Season, ParentId = show.Id, IndexNumber = s, Title = $"S{s}", SortTitle = $"S{s}", AddedAt = added, CreatedAt = added, UpdatedAt = added };
+                    var season = new Item { LibraryId = shows.Id, Kind = VideoKinds.Season, ParentId = show.Id, IndexNumber = s, Title = $"S{s}", SortTitle = $"S{s}", AddedAt = added, CreatedAt = added, UpdatedAt = added };
                     db.Items.Add(season);
                     for (var e = 1; e <= EpisodesPerSeason; e++)
-                        db.Items.Add(new Item { LibraryId = shows.Id, Kind = ItemKind.Episode, ParentId = season.Id, IndexNumber = e, Title = $"E{e}", SortTitle = $"E{e}", AddedAt = added, CreatedAt = added, UpdatedAt = added });
+                        db.Items.Add(new Item { LibraryId = shows.Id, Kind = VideoKinds.Episode, ParentId = season.Id, IndexNumber = e, Title = $"E{e}", SortTitle = $"E{e}", AddedAt = added, CreatedAt = added, UpdatedAt = added });
                 }
             }
             await db.SaveChangesAsync(Ct);
@@ -166,10 +168,10 @@ public sealed class BrowseBenchmark(PostgresFixture postgres)
             await using (var db = await host.ContextAsync())
             {
                 var part = Stopwatch.StartNew();
-                var movieIds = await FeaturedHub.MovieCandidatesAsync(db, viewer, [movies, shows.Id], Ct);
+                var movieIds = await FeaturedHub.MovieCandidatesAsync(db, host.Host.Services.GetRequiredService<IItemKinds>(), viewer, [movies, shows.Id], Ct);
                 var movieMs = part.Elapsed.TotalMilliseconds;
                 part.Restart();
-                var showIds = await FeaturedHub.ShowCandidatesAsync(db, viewer, [movies, shows.Id], Ct);
+                var showIds = await FeaturedHub.ShowCandidatesAsync(db, host.Host.Services.GetRequiredService<IItemKinds>(), viewer, [movies, shows.Id], Ct);
                 var showMs = part.Elapsed.TotalMilliseconds;
                 part.Restart();
                 RandomPick.Take([.. movieIds, .. showIds], FeaturedHub.Limit, round);
@@ -216,7 +218,7 @@ public sealed class BrowseBenchmark(PostgresFixture postgres)
         }
         int candidates;
         await using (var db = await host.ContextAsync())
-            candidates = (await FeaturedHub.CandidatesAsync(db, viewer, [movies, shows.Id], Ct)).Count;
+            candidates = (await FeaturedHub.CandidatesAsync(db, host.Host.Services.GetRequiredService<IItemKinds>(), viewer, [movies, shows.Id], Ct)).Count;
         Assert.Equal(Movies + Shows, candidates);
         await Bench.ReportAsync($"Random carousel {kind}: {candidates} candidates ({Movies} movies, {Shows} shows with {Shows * SeasonsPerShow * EpisodesPerSeason} episodes), "
             + $"{Rounds} seeds: hub p50 {Bench.Ms(Bench.Percentile(hubTimes, 50))}, p95 {Bench.Ms(Bench.Percentile(hubTimes, 95))}; "

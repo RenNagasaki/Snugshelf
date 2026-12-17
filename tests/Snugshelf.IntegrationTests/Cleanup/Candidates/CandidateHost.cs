@@ -15,6 +15,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Tests;
 
@@ -150,11 +151,11 @@ internal sealed class CandidateHost : IAsyncDisposable
         return library;
     }
 
-    public async Task<Item> AddItemAsync(Guid libraryId, string title, ItemKind kind = ItemKind.Movie, Guid? parentId = null, int? ageRating = null)
+    public async Task<Item> AddItemAsync(Guid libraryId, string title, ItemKind? kind = null, Guid? parentId = null, int? ageRating = null)
     {
         var item = new Item
         {
-            LibraryId = libraryId, ParentId = parentId, Kind = kind, Title = title, SortTitle = title, AddedAt = Now, AddedAtSource = AddedAtSource.Scan,
+            LibraryId = libraryId, ParentId = parentId, Kind = kind ?? VideoKinds.Movie, Title = title, SortTitle = title, AddedAt = Now, AddedAtSource = AddedAtSource.Scan,
             CreatedAt = Now, UpdatedAt = Now, EffectiveAgeRating = ageRating,
         };
         await using var db = await ContextAsync();

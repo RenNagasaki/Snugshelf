@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Avatars;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Notifications;
 using Snugshelf.Core.Users;
@@ -50,6 +51,7 @@ public sealed class RecommendationService(
     INotificationPublisher notifications,
     IUserAvatarUrls avatars,
     IAdminNotices notices,
+    IItemKinds kinds,
     TimeProvider time)
 {
     public const int MaxRecipients = 50;
@@ -80,11 +82,10 @@ public sealed class RecommendationService(
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (item is null)
             return SocialResult<RecommendationTarget>.Fail(404, SocialErrors.ItemNotFound, "Item not found.");
-        if (item.Kind is not (ItemKind.Movie or ItemKind.Show))
+        if (kinds.DiscoverKindOf(item.Kind) is not { } kind)
             return SocialResult<RecommendationTarget>.Fail(400, SocialErrors.RecommendationKindUnsupported, "Only movies and shows can be recommended.");
         if (string.IsNullOrWhiteSpace(item.TmdbId))
             return SocialResult<RecommendationTarget>.Fail(400, SocialErrors.RecommendationNoTmdbId, "The item has no TMDB id.");
-        var kind = item.Kind == ItemKind.Movie ? DiscoverKind.Movie : DiscoverKind.Show;
         return SocialResult<RecommendationTarget>.Ok(new RecommendationTarget(kind, item.TmdbId.Trim(), item.Title, item.EffectiveAgeRating, true));
     }
 
@@ -314,11 +315,11 @@ public sealed class RecommendationService(
     {
         var users = await db.Users.AsNoTracking().Where(u => !u.IsSystem && !u.Disabled && u.Id != senderId)
             .Select(u => new { u.Id, u.Name, u.NameKey, u.AvatarFile }).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var itemKind = target.Kind == DiscoverKind.Movie ? ItemKind.Movie : ItemKind.Show;
+        var titleKinds = kinds.TitlesOf(target.Kind);
         var tmdbId = target.TmdbId;
         // The system view (every library not being deleted); each user's own view is applied in memory below.
         var items = await db.VisibleItemsFor(ItemViewer.Admin(Guid.Empty))
-            .Where(i => i.ParentId == null && i.Kind == itemKind && db.ExternalIds.Any(e => e.ItemId == i.Id && e.Provider == "tmdb" && e.Value == tmdbId))
+            .Where(i => i.ParentId == null && titleKinds.Contains(i.Kind) && db.ExternalIds.Any(e => e.ItemId == i.Id && e.Provider == "tmdb" && e.Value == tmdbId))
             .OrderBy(i => i.Id).Select(i => new { i.Id, i.LibraryId, i.EffectiveAgeRating })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
@@ -336,20 +337,21 @@ public sealed class RecommendationService(
     }
 
     /// <summary>Per (kind, TMDB id) the top-level movies and shows the viewer sees, by id.</summary>
-    private static async Task<Dictionary<(DiscoverKind, string), List<(Guid Id, Guid LibraryId)>>> VisibleTitlesAsync(SnugshelfDbContext db, ItemViewer viewer,
+    private async Task<Dictionary<(DiscoverKind, string), List<(Guid Id, Guid LibraryId)>>> VisibleTitlesAsync(SnugshelfDbContext db, ItemViewer viewer,
         IReadOnlyList<(DiscoverKind Kind, string TmdbId)> titles, CancellationToken cancellationToken)
     {
         var result = new Dictionary<(DiscoverKind, string), List<(Guid, Guid)>>();
         var tmdbIds = titles.Select(t => t.TmdbId).Distinct(StringComparer.Ordinal).ToList();
         if (tmdbIds.Count == 0)
             return result;
-        var rows = await db.VisibleItemsFor(viewer).Where(i => i.ParentId == null && (i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show))
+        var titleKinds = kinds.Titles();
+        var rows = await db.VisibleItemsFor(viewer).Where(i => i.ParentId == null && titleKinds.Contains(i.Kind))
             .Join(db.ExternalIds.Where(e => e.Provider == "tmdb" && tmdbIds.Contains(e.Value)), i => i.Id, e => e.ItemId,
                 (i, e) => new { i.Id, i.Kind, i.LibraryId, e.Value })
             .OrderBy(r => r.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         foreach (var row in rows)
         {
-            var key = (row.Kind == ItemKind.Movie ? DiscoverKind.Movie : DiscoverKind.Show, row.Value);
+            var key = (kinds.DiscoverKindOf(row.Kind)!.Value, row.Value);
             if (!result.TryGetValue(key, out var list))
                 result[key] = list = [];
             list.Add((row.Id, row.LibraryId));

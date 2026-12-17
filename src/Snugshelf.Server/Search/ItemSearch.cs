@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Search;
+using Snugshelf.Metadata.Items;
 
 namespace Snugshelf.Server.Search;
 
@@ -34,18 +36,18 @@ public static class ItemSearch
     public static int Limit(int? limit) => Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit);
 
     /// <summary>
-    /// IDs der besten Treffer, die <paramref name="viewer"/> sehen darf, in der Reihenfolge der Antwort: Filme und Serien,
-    /// mit <paramref name="episodes"/> nur Episoden (D124, getrennte Gruppen der Antwort).
+    /// IDs der besten Treffer, die <paramref name="viewer"/> sehen darf, in der Reihenfolge der Antwort: listed top-level titles
+    /// (movies, shows), mit <paramref name="episodes"/> nur listed series entries (D124, getrennte Gruppen der Antwort, D165).
     /// </summary>
-    public static async Task<List<Guid>> FindAsync(SnugshelfDbContext db, ISearchIndex index, ItemViewer viewer, string query, int limit,
+    public static async Task<List<Guid>> FindAsync(SnugshelfDbContext db, ISearchIndex index, IItemKinds kinds, ItemViewer viewer, string query, int limit,
         bool episodes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(index);
+        ArgumentNullException.ThrowIfNull(kinds);
         ArgumentNullException.ThrowIfNull(viewer);
-        var visible = episodes
-            ? db.VisibleItemsFor(viewer).Where(i => i.Kind == ItemKind.Episode)
-            : db.VisibleItemsFor(viewer).Where(i => i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show);
+        var wanted = episodes ? kinds.ListedWithRole(ItemKindRole.SeriesEntry) : kinds.ListedTopLevel();
+        var visible = db.VisibleItemsFor(viewer).Where(i => wanted.Contains(i.Kind));
         return await visible.Join(index.Match(db, query), i => i.Id, h => h.ItemId, (i, h) => new { i.Id, i.SortKey, h.Rank })
             .OrderByDescending(x => x.Rank).ThenBy(x => x.SortKey).ThenBy(x => x.Id)
             .Take(limit).Select(x => x.Id).ToListAsync(cancellationToken).ConfigureAwait(false);

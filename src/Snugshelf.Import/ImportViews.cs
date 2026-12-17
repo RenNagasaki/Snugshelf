@@ -63,7 +63,7 @@ public sealed record ImportSourceUpdate(
 public sealed record ImportSourceReactivate(string Url, string? Token, bool AcceptNewInstance = false);
 
 /// <summary>Eine Bibliothek der Quelle im Test, mit vorhandener Zuordnung.</summary>
-public sealed record SourceLibraryView(string Key, string Name, ItemKind Kind, Guid? MappedLibraryId);
+public sealed record SourceLibraryView(string Key, string Name, ImportItemKind Kind, Guid? MappedLibraryId);
 
 /// <summary>Ergebnis von <c>POST /import/sources/{id}/test</c>.</summary>
 /// <param name="InstanceMatches"><c>false</c> = anderer Server hinter der URL (D46).</param>
@@ -130,7 +130,7 @@ public sealed record ImportRunLibraryReport(string SourceLibraryKey, Guid? Libra
 public sealed record ImportRunUnmatchedItem(
     string SourceItemKey,
     string SourceLibraryKey,
-    ItemKind Kind,
+    ImportItemKind Kind,
     string? Title,
     int? Year,
     ImportMatchStatus Status,
@@ -205,7 +205,7 @@ public sealed record ImportSourceItemView(
     Guid Id,
     string SourceItemKey,
     string SourceLibraryKey,
-    ItemKind Kind,
+    ImportItemKind Kind,
     ImportMatchStatus Status,
     ImportMatchedBy MatchedBy,
     Guid? ItemId,

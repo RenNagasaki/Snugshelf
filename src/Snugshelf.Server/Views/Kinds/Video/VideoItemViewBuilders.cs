@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Entities;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Core.Events;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Localization;
@@ -17,7 +18,7 @@ namespace Snugshelf.Server.Views.Kinds.Video;
 /// </summary>
 public sealed class MovieViewBuilder(VideoSections video, SimilarSection similar) : IItemViewBuilder
 {
-    public bool CanBuild(ItemKind kind) => kind == ItemKind.Movie;
+    public bool CanBuild(ItemKind kind) => kind == VideoKinds.Movie;
 
     public async Task<ViewDocument?> BuildAsync(ItemViewRequest request, CancellationToken cancellationToken)
     {
@@ -57,7 +58,7 @@ public sealed class MovieViewBuilder(VideoSections video, SimilarSection similar
 /// </summary>
 public sealed class ShowViewBuilder(VideoSections video, IServerTexts texts) : IItemViewBuilder
 {
-    public bool CanBuild(ItemKind kind) => kind == ItemKind.Show;
+    public bool CanBuild(ItemKind kind) => kind == VideoKinds.Show;
 
     public async Task<ViewDocument?> BuildAsync(ItemViewRequest request, CancellationToken cancellationToken)
     {
@@ -114,7 +115,7 @@ public sealed class ShowViewBuilder(VideoSections video, IServerTexts texts) : I
 /// </summary>
 public sealed class SeasonViewBuilder(VideoSections video, ItemService items) : IItemViewBuilder
 {
-    public bool CanBuild(ItemKind kind) => kind == ItemKind.Season;
+    public bool CanBuild(ItemKind kind) => kind == VideoKinds.Season;
 
     public async Task<ViewDocument?> BuildAsync(ItemViewRequest request, CancellationToken cancellationToken)
     {
@@ -138,17 +139,17 @@ public sealed class SeasonViewBuilder(VideoSections video, ItemService items) : 
 /// </summary>
 public sealed class EpisodeViewBuilder(VideoSections video) : IItemViewBuilder
 {
-    public bool CanBuild(ItemKind kind) => kind is ItemKind.Episode or ItemKind.Clip;
+    public bool CanBuild(ItemKind kind) => kind == VideoKinds.Episode || kind == VideoKinds.Clip;
 
     public async Task<ViewDocument?> BuildAsync(ItemViewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var (view, item) = (request.View, request.Item);
         var (target, _) = await video.PlayTargetAsync(view, item.Id, cancellationToken).ConfigureAwait(false);
-        var actions = new VideoActions(PlayItemId: target?.ItemId, Resume: target?.Resume ?? false, Favorite: item.Kind == ItemKind.Clip);
+        var actions = new VideoActions(PlayItemId: target?.ItemId, Resume: target?.Resume ?? false, Favorite: item.Kind == VideoKinds.Clip);
         List<ViewSection?> sections =
         [
-            video.Header(view, item, target, subtitle: item.Kind == ItemKind.Episode),
+            video.Header(view, item, target, subtitle: item.Kind == VideoKinds.Episode),
             video.Actions(view, item, actions),
             video.Versions(view, item),
         ];

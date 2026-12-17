@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data;
 using Snugshelf.Import.Runs;
@@ -15,7 +16,7 @@ namespace Snugshelf.Import.Rematch;
 /// <c>ImportMatchEndpoints</c>. Prüft synchron und stellt <c>import-rematch</c> ein (<c>202 { jobId }</c>), wartet nie auf
 /// den Lock. Erlaubt auch bei archivierten Quellen. Vorschläge nur über Titel + Jahr, nie automatisch übernommen.
 /// </summary>
-public sealed class ImportMatchService(IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler)
+public sealed class ImportMatchService(IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, IItemKinds kinds)
 {
     public const int DefaultLimit = 100;
     public const int MaxLimit = 500;
@@ -50,7 +51,7 @@ public sealed class ImportMatchService(IDbContextFactory<SnugshelfDbContext> con
         if (rows.Count > take)
             rows.RemoveAt(take);
 
-        var suggestions = await SuggestAsync(db, sourceId, rows.Where(r => r.Status != ImportMatchStatus.Matched && r.Title is { Length: > 0 }).ToList(), cancellationToken)
+        var suggestions = await SuggestAsync(db, kinds, sourceId, rows.Where(r => r.Status != ImportMatchStatus.Matched && r.Title is { Length: > 0 }).ToList(), cancellationToken)
             .ConfigureAwait(false);
         var views = rows.Select(r => new ImportSourceItemView(r.Id, r.SourceItemKey, r.SourceLibraryKey, r.Kind, r.Status, r.MatchedBy, r.ItemId, r.Title, r.Year,
             r.SourcePath, RematchJson.ParseObject(r.SourceExternalIds) ?? [],
@@ -66,7 +67,7 @@ public sealed class ImportMatchService(IDbContextFactory<SnugshelfDbContext> con
         if (await RowAsync(db, sourceId, sourceItemId, cancellationToken).ConfigureAwait(false) is not { } row)
             return NotFound<JobEnqueueResult>();
         var scope = (await SourceScope.LoadAsync(db, sourceId, cancellationToken).ConfigureAwait(false))!;
-        if (await ImportRematchJob.CheckAssignmentAsync(db, scope, row, itemId, cancellationToken).ConfigureAwait(false) is { } code)
+        if (await ImportRematchJob.CheckAssignmentAsync(db, kinds, scope, row, itemId, cancellationToken).ConfigureAwait(false) is { } code)
             return Reject<JobEnqueueResult>(code);
         return ImportResult<JobEnqueueResult>.Ok(await EnqueueAsync(new ImportRematchJobParameters(Assignments: [new ManualMatchAssignment(sourceItemId, itemId)]),
             cancellationToken).ConfigureAwait(false), StatusCodes.Status202Accepted);
@@ -113,7 +114,7 @@ public sealed class ImportMatchService(IDbContextFactory<SnugshelfDbContext> con
         {
             if (!rows.TryGetValue(entry.SourceItemId, out var row))
                 errors.Add(new ManualMatchBatchError(entry.SourceItemId, ImportErrors.SourceItemNotFound));
-            else if (await ImportRematchJob.CheckAssignmentAsync(db, scope, row, entry.ItemId, cancellationToken).ConfigureAwait(false) is { } code)
+            else if (await ImportRematchJob.CheckAssignmentAsync(db, kinds, scope, row, entry.ItemId, cancellationToken).ConfigureAwait(false) is { } code)
                 errors.Add(new ManualMatchBatchError(entry.SourceItemId, code));
         }
         if (errors.Count > 0)
@@ -143,7 +144,7 @@ public sealed class ImportMatchService(IDbContextFactory<SnugshelfDbContext> con
         };
 
     /// <summary>Vorschläge: aktive Items gleicher Art in der abgebildeten Bibliothek, Titel gleich (ohne Groß-/Kleinschreibung), Jahr gleich, wenn bekannt.</summary>
-    private static async Task<Dictionary<Guid, IReadOnlyList<Guid>>> SuggestAsync(SnugshelfDbContext db, Guid sourceId, List<ImportSourceItem> rows,
+    private static async Task<Dictionary<Guid, IReadOnlyList<Guid>>> SuggestAsync(SnugshelfDbContext db, IItemKinds kinds, Guid sourceId, List<ImportSourceItem> rows,
         CancellationToken cancellationToken)
     {
         var result = new Dictionary<Guid, IReadOnlyList<Guid>>();
@@ -162,7 +163,7 @@ public sealed class ImportMatchService(IDbContextFactory<SnugshelfDbContext> con
         foreach (var row in rows)
         {
             var library = scope.LibraryOf(row.SourceLibraryKey)?.LibraryId;
-            var found = items.Where(i => i.LibraryId == library && i.Kind == row.Kind
+            var found = items.Where(i => i.LibraryId == library && kinds.ImportKindOf(i.Kind) == row.Kind
                     && string.Equals(i.Title, row.Title, StringComparison.OrdinalIgnoreCase) && (row.Year is null || i.Year is null || i.Year == row.Year))
                 .OrderBy(i => i.Id).Take(MaxSuggestions).Select(i => i.Id).ToList();
             if (found.Count > 0)

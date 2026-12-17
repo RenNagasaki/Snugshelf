@@ -17,6 +17,7 @@ using Snugshelf.Data.Playback;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Api;
 
 namespace Snugshelf.IntegrationTests.LiveTv;
@@ -114,8 +115,8 @@ public sealed class LiveTvParticipantTests(PostgresFixture postgres)
     {
         var folder = rig.Host.Folder("movies");
         var library = await rig.Host.CreateLibraryAsync("Movies", ItemHost.Movies, folder);
-        var a = await rig.Host.AddItemAsync(library.Id, ItemKind.Movie, "A", file: Path.Combine(folder, "a.mkv"), removedAt: removeA ? rig.Now : null);
-        var b = await rig.Host.AddItemAsync(library.Id, ItemKind.Movie, "B", file: Path.Combine(folder, "b.mkv"));
+        var a = await rig.Host.AddItemAsync(library.Id, VideoKinds.Movie, "A", file: Path.Combine(folder, "a.mkv"), removedAt: removeA ? rig.Now : null);
+        var b = await rig.Host.AddItemAsync(library.Id, VideoKinds.Movie, "B", file: Path.Combine(folder, "b.mkv"));
         await using var db = await rig.Host.ContextAsync();
         var versions = await db.MediaVersions.Where(v => v.ItemId == a.Id || v.ItemId == b.Id).ToDictionaryAsync(v => v.ItemId, v => v.Id, Ct);
         return new Movies(library.Id, a, versions[a.Id], b, versions[b.Id]);

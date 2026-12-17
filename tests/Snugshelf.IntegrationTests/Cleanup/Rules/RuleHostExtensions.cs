@@ -6,6 +6,7 @@ using Snugshelf.Cleanup.Rules;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Entities;
 using Snugshelf.IntegrationTests.Metadata;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Tests;
 
 namespace Snugshelf.IntegrationTests.Cleanup.Rules;
@@ -58,7 +59,7 @@ internal static class RuleHostExtensions
             var title = $"{prefix} {n:D5}";
             var item = new Item
             {
-                LibraryId = libraryId, Kind = ItemKind.Movie, Title = title, SortTitle = title, AddedAt = added, AddedAtSource = AddedAtSource.Scan,
+                LibraryId = libraryId, Kind = VideoKinds.Movie, Title = title, SortTitle = title, AddedAt = added, AddedAtSource = AddedAtSource.Scan,
                 CreatedAt = added, UpdatedAt = added,
             };
             var version = new MediaVersion { ItemId = item.Id, Width = 1920, Height = 1080 };

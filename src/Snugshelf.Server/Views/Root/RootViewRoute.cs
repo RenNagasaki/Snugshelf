@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Notifications;
 using Snugshelf.Server.Appearance;
@@ -27,7 +28,8 @@ public sealed class RootViewRoute(
     NotificationService notifications,
     ViewFeatures features,
     AppearanceService appearance,
-    IServerTexts texts) : IViewRoute
+    IServerTexts texts,
+    IItemKinds kinds) : IViewRoute
 {
     public const string Route = "root";
 
@@ -47,7 +49,7 @@ public sealed class RootViewRoute(
             entries.Add(new("discover", "discover", Text(TextKeys.ViewRootDiscover)));
         if (await features.LiveTvAsync(request.Viewer, cancellationToken).ConfigureAwait(false))
             entries.Add(new("livetv", "livetv", Text(TextKeys.ViewRootLiveTv)));
-        foreach (var library in (await libraries.ListAsync(request.UserId, request.IsAdmin, cancellationToken).ConfigureAwait(false)).Where(l => LibraryPages.Has(l.Type)))
+        foreach (var library in (await libraries.ListAsync(request.UserId, request.IsAdmin, cancellationToken).ConfigureAwait(false)).Where(l => LibraryPages.Has(l.Type, kinds)))
             entries.Add(new($"library:{library.Id}", $"library/{library.Id}", library.Name));
         entries.Add(new("watchlist", "watchlist", Text(TextKeys.ViewRootWatchlist)));
         entries.Add(new("favorites", "favorites", Text(TextKeys.ViewRootFavorites), "heart"));

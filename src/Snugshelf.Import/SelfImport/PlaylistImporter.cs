@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 
@@ -15,7 +16,7 @@ public sealed record PlaylistImportOutcome(long Playlists, long Entries, long Un
 /// matched source items the user sees (movies and episodes), in source order, each once, at most
 /// <see cref="Playlist.MaxEntries"/>.
 /// </summary>
-public sealed class PlaylistImporter(IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility, TimeProvider time)
+public sealed class PlaylistImporter(IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility, TimeProvider time, IItemKinds kinds)
 {
     public async Task<PlaylistImportOutcome> ImportAsync(
         Guid userId, IReadOnlyList<(string ImportKey, SourcePlaylist Playlist)> playlists, IReadOnlyDictionary<string, Guid> targets, CancellationToken cancellationToken)
@@ -27,11 +28,12 @@ public sealed class PlaylistImporter(IDbContextFactory<SnugshelfDbContext> conte
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var candidates = playlists.SelectMany(p => p.Playlist.SourceItemKeys).Select(k => targets.TryGetValue(k, out var id) ? id : (Guid?)null)
             .OfType<Guid>().Distinct().ToList();
+        var entryKinds = kinds.Playable.Where(k => kinds.Has(k, ItemKindFlags.Listed)).ToArray();
         var visible = new HashSet<Guid>();
         foreach (var chunk in candidates.Chunk(500))
         {
             var items = db.VisibleItemsFor(viewer);
-            visible.UnionWith(await items.Where(i => chunk.Contains(i.Id) && (i.Kind == ItemKind.Movie || i.Kind == ItemKind.Episode))
+            visible.UnionWith(await items.Where(i => chunk.Contains(i.Id) && entryKinds.Contains(i.Kind))
                 .Select(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false));
         }
 

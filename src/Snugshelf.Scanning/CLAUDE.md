@@ -32,10 +32,10 @@ Flow and decisions: `docs/ARCHITECTURE.md` section 5 "Implementation (M1 `m1-sca
 
 ## Clips (M6 `m6-clips`, LIVE_TV "Item kind and library type")
 - Handler `ClipsHandler`/`ClipPathParser`/`ClipSettingsValidator` in `src/Snugshelf.LibraryTypes.Video/`: every video file is one top-level `Clip`, anchor = whole relative path, only system and dot folders skipped (`VideoNames.IsSystemFolder`); rules shared with Metadata in `Data/LiveTv/ClipRules` (`FolderTags`, `TagSourcePath`, `DefaultAgeRating`, `Effective`).
-- Scan hook: `CommitAsync` calls `ClipTagService.ApplyScanAsync` for clips libraries before `SaveChanges` (same batch transaction): effective rating of every touched clip, folder tags from `TagSourcePath` (smallest present file, else smallest missing, no file = keep), rows via `ClipTagSync.Plan` (the one rule for scan and PUT), existing rows read in blocks of 500 ids (SQLite variable limit). `ClipTagsChanged` after the commit only for clips whose tag set changed (a source flip alone does not count).
+- Scan hook: `CommitAsync` calls `ClipTagService.ApplyScanAsync` for library types with a `filler-capable` kind (D165, only for items of such a kind) before `SaveChanges` (same batch transaction): effective rating of every touched clip, folder tags from `TagSourcePath` (smallest present file, else smallest missing, no file = keep), rows via `ClipTagSync.Plan` (the one rule for scan and PUT), existing rows read in blocks of 500 ids (SQLite variable limit). `ClipTagsChanged` after the commit only for clips whose tag set changed (a source flip alone does not count).
 - A moved clip is a new item; its manual tags stay with the old one and are lost (decided 2026-12-02).
 - Clip API in `Clips/ClipTagService` (`PUT /clips/{id}/tags`, `GET /clips`, `GET /clips/tags`, results as `ClipResult<T>`, checks 401 -> 403 `ChannelAccess.CanCreate` -> 400 -> 404), clips only via `VisibleItemsFor` + `ClipQueries.Matching`; own keyset cursor `Clips/ClipCursor` (Scanning cannot use the Metadata item cursor). A PUT racing a scan retries once on `DbUpdateException`.
-- Tests: `Scanning.Tests/Clips` (sync rule, cursor), `IntegrationTests/LiveTv/ClipScanTests` (own small host, not `ScanHarness`), `ClipTagApiTests`.
+- Tests: `Scanning.Tests/Clips` (sync rule, cursor), `IntegrationTests/LiveTv/ClipScanTests` (own small host, not `ScanHarness`), `ClipTagApiTests`; by role with test types `Kinds/RoleScanTests`, unregistered kind present `Kinds/OrphanKindTests`.
 
 ## From the root pointer line
 

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 
@@ -94,8 +95,9 @@ public static class PlayTargetRules
 public sealed partial class ItemService
 {
     /// <summary>
-    /// Film, Episode und Clip: das Item selbst, wenn eine Datei da ist. Staffel und Serie: <see cref="PlayTargetRules.Pick"/> über
-    /// die sichtbaren Folgen mit Datei. Unsichtbar oder entfernt → 404, nichts abspielbar → 409 <c>item.nothing_to_play</c>
+    /// By role (D165): a playable role (film, episode, clip) is the item itself when a file is there. A group or series:
+    /// <see cref="PlayTargetRules.Pick"/> over the visible entries with a file. Unsichtbar, entfernt oder eine Art ohne
+    /// Beschreibung → 404, nichts abspielbar → 409 <c>item.nothing_to_play</c>
     /// (for a show with <see cref="PlayTargetResult.OpenSeasonId"/>). The target carries season, numbers, resume state,
     /// position and runtime, a show also the season to open.
     /// </summary>
@@ -105,23 +107,25 @@ public sealed partial class ItemService
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var readable = Readable(db, viewer, includeRemoved: false);
         var item = await readable.Where(i => i.Id == id).Select(i => new { i.Id, i.Kind }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        if (item is null)
+        if (item is null || kinds.RoleOf(item.Kind) is not { } role)
             return new PlayTargetResult(null, StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
         var userId = viewer.UserId;
         var playable = ItemQueries.WithPresentFile(db, readable);
         Guid? targetId;
-        if (item.Kind is ItemKind.Movie or ItemKind.Episode or ItemKind.Clip)
+        if (role.IsPlayable())
         {
             targetId = await playable.AnyAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false) ? id : null;
         }
         else
         {
-            var seasons = item.Kind == ItemKind.Season
+            var groups = kinds.WithRole(ItemKindRole.SeriesGroup);
+            var entries = kinds.WithRole(ItemKindRole.SeriesEntry);
+            var seasons = role == ItemKindRole.SeriesGroup
                 ? readable.Where(s => s.Id == id)
-                : readable.Where(s => s.ParentId == id && s.Kind == ItemKind.Season);
+                : readable.Where(s => s.ParentId == id && groups.Contains(s.Kind));
             var candidates = await (from e in playable
                                     join s in seasons on e.ParentId equals s.Id
-                                    where e.Kind == ItemKind.Episode
+                                    where entries.Contains(e.Kind)
                                     select new PlayCandidate(e.Id, s.IndexNumber, e.IndexNumber,
                                         db.UserItemStates.Any(st => st.UserId == userId && st.ItemId == e.Id && st.Watched)))
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -129,7 +133,7 @@ public sealed partial class ItemService
         }
 
         var target = targetId is { } found ? await TargetAsync(db, viewer, readable, found, cancellationToken).ConfigureAwait(false) : null;
-        var openSeason = item.Kind == ItemKind.Show
+        var openSeason = role == ItemKindRole.Series
             ? await OpenSeasonAsync(db, readable, userId, id, target?.SeasonId, cancellationToken).ConfigureAwait(false)
             : null;
         return target is null
@@ -144,8 +148,10 @@ public sealed partial class ItemService
         if (target is null)
             return null;
         var card = (await CardsAsync(db, viewer, [target], cancellationToken).ConfigureAwait(false))[0];
-        var season = target.Kind == ItemKind.Episode && target.ParentId is { } parentId
-            ? await readable.Where(s => s.Id == parentId && s.Kind == ItemKind.Season).Select(s => new { s.Id, s.IndexNumber })
+        var isEntry = kinds.RoleOf(target.Kind) == ItemKindRole.SeriesEntry;
+        var groups = kinds.WithRole(ItemKindRole.SeriesGroup);
+        var season = isEntry && target.ParentId is { } parentId
+            ? await readable.Where(s => s.Id == parentId && groups.Contains(s.Kind)).Select(s => new { s.Id, s.IndexNumber })
                 .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             : null;
         var state = card.UserState;
@@ -153,7 +159,7 @@ public sealed partial class ItemService
             target.Id,
             season?.Id,
             season?.IndexNumber,
-            target.Kind == ItemKind.Episode ? target.IndexNumber : null,
+            isEntry ? target.IndexNumber : null,
             PlayTargetRules.Resumable(state.PositionTicks, state.Watched),
             state.PositionTicks,
             card.RuntimeSeconds,
@@ -164,10 +170,12 @@ public sealed partial class ItemService
     /// <see cref="PlayTargetRules.OpenSeason"/> over the visible seasons of <paramref name="showId"/> in the order of
     /// <see cref="ChildrenAsync"/> and the season of the visible episode the user played last.
     /// </summary>
-    private static async Task<Guid?> OpenSeasonAsync(SnugshelfDbContext db, IQueryable<Item> readable, Guid userId, Guid showId, Guid? targetSeasonId,
+    private async Task<Guid?> OpenSeasonAsync(SnugshelfDbContext db, IQueryable<Item> readable, Guid userId, Guid showId, Guid? targetSeasonId,
         CancellationToken cancellationToken)
     {
-        var seasons = await readable.Where(s => s.ParentId == showId && s.Kind == ItemKind.Season)
+        var groups = kinds.WithRole(ItemKindRole.SeriesGroup);
+        var entries = kinds.WithRole(ItemKindRole.SeriesEntry);
+        var seasons = await readable.Where(s => s.ParentId == showId && groups.Contains(s.Kind))
             .OrderBy(s => s.IndexNumber).ThenBy(s => s.SortKey).ThenBy(s => s.Id)
             .Select(s => new SeasonCandidate(s.Id, s.IndexNumber))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -176,7 +184,7 @@ public sealed partial class ItemService
         var lastPlayed = await (from episode in readable
                                 join season in readable on episode.ParentId equals season.Id
                                 join state in db.UserItemStates.AsNoTracking() on episode.Id equals state.ItemId
-                                where season.ParentId == showId && season.Kind == ItemKind.Season && episode.Kind == ItemKind.Episode
+                                where season.ParentId == showId && groups.Contains(season.Kind) && entries.Contains(episode.Kind)
                                       && state.UserId == userId && state.LastPlayedAt != null
                                 orderby state.LastPlayedAt descending
                                 select (Guid?)season.Id)

@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Home;
 using Snugshelf.Data.Items;
+using Snugshelf.Metadata.Items;
 
 namespace Snugshelf.Metadata.Home;
 
@@ -16,7 +18,7 @@ namespace Snugshelf.Metadata.Home;
 /// <see cref="IFeaturedCandidateCache"/>, which matches <see cref="CandidatesAsync"/> on the database (D154). With
 /// <see cref="HomeContext.LibraryId"/> both modes draw only from that library (library Start tab, D155).
 /// </summary>
-public sealed class FeaturedHub(IFeaturedCandidateCache candidateCache) : IHomeHub
+public sealed class FeaturedHub(IFeaturedCandidateCache candidateCache, IItemKinds kinds) : IHomeHub
 {
     public const string Key = "featured";
 
@@ -33,7 +35,7 @@ public sealed class FeaturedHub(IFeaturedCandidateCache candidateCache) : IHomeH
             .SingleAsync(cancellationToken).ConfigureAwait(false);
         var choice = await db.Users.AsNoTracking().Where(u => u.Id == viewer.UserId)
             .Select(u => new { u.HomeCarouselRandom, u.HomeCarouselLibraryIds }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        var libraries = await RecentlyAddedHub.VisibleLibrariesAsync(db, viewer, cancellationToken).ConfigureAwait(false);
+        var libraries = await RecentlyAddedHub.VisibleLibrariesAsync(db, kinds, viewer, cancellationToken).ConfigureAwait(false);
         if (context.LibraryId is { } only)
         {
             if (!libraries.Contains(only))
@@ -50,39 +52,48 @@ public sealed class FeaturedHub(IFeaturedCandidateCache candidateCache) : IHomeH
         }
         var entries = new List<RecentlyAddedHub.Entry>();
         foreach (var libraryId in defaults)
-            entries.AddRange(await RecentlyAddedHub.NewestAsync(db, viewer, libraryId, Limit, cancellationToken).ConfigureAwait(false));
+            entries.AddRange(await RecentlyAddedHub.NewestAsync(db, kinds, viewer, libraryId, Limit, cancellationToken).ConfigureAwait(false));
         var items = RecentlyAddedHub.NewestFirst(entries).Take(Limit).Select(e => e.Id).ToList();
         return items.Count == 0 ? [] : [new HomeHubResult(Key, null, items, HomeCarouselModes.Newest)];
     }
 
     /// <summary>Visible movies and visible series with at least one visible episode (the rule of <see cref="RecentlyAddedHub.NewestAsync"/>) in <paramref name="libraries"/>.</summary>
-    public static async Task<List<Guid>> CandidatesAsync(SnugshelfDbContext db, ItemViewer viewer, IReadOnlyCollection<Guid> libraries, CancellationToken cancellationToken)
+    public static async Task<List<Guid>> CandidatesAsync(SnugshelfDbContext db, IItemKinds kinds, ItemViewer viewer, IReadOnlyCollection<Guid> libraries,
+        CancellationToken cancellationToken)
     {
-        var movies = await MovieCandidatesAsync(db, viewer, libraries, cancellationToken).ConfigureAwait(false);
-        var shows = await ShowCandidatesAsync(db, viewer, libraries, cancellationToken).ConfigureAwait(false);
+        var movies = await MovieCandidatesAsync(db, kinds, viewer, libraries, cancellationToken).ConfigureAwait(false);
+        var shows = await ShowCandidatesAsync(db, kinds, viewer, libraries, cancellationToken).ConfigureAwait(false);
         return [.. movies, .. shows];
     }
 
-    public static async Task<List<Guid>> MovieCandidatesAsync(SnugshelfDbContext db, ItemViewer viewer, IReadOnlyCollection<Guid> libraries, CancellationToken cancellationToken)
+    public static async Task<List<Guid>> MovieCandidatesAsync(SnugshelfDbContext db, IItemKinds kinds, ItemViewer viewer, IReadOnlyCollection<Guid> libraries,
+        CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(kinds);
         ArgumentNullException.ThrowIfNull(libraries);
         if (libraries.Count == 0)
             return [];
-        return await Visible(db, viewer, libraries).Where(i => i.Kind == ItemKind.Movie).Select(i => i.Id)
+        var standalone = kinds.ListedWithRole(ItemKindRole.Standalone);
+        return await Visible(db, viewer, libraries).Where(i => standalone.Contains(i.Kind)).Select(i => i.Id)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>An <c>EXISTS</c> per series stops at its first visible episode instead of joining every episode.</summary>
-    public static async Task<List<Guid>> ShowCandidatesAsync(SnugshelfDbContext db, ItemViewer viewer, IReadOnlyCollection<Guid> libraries, CancellationToken cancellationToken)
+    public static async Task<List<Guid>> ShowCandidatesAsync(SnugshelfDbContext db, IItemKinds kinds, ItemViewer viewer, IReadOnlyCollection<Guid> libraries,
+        CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(kinds);
         ArgumentNullException.ThrowIfNull(libraries);
         if (libraries.Count == 0)
             return [];
+        var series = kinds.WithRole(ItemKindRole.Series);
+        var groups = kinds.WithRole(ItemKindRole.SeriesGroup);
+        var entries = kinds.WithRole(ItemKindRole.SeriesEntry);
         var visible = Visible(db, viewer, libraries);
         return await visible
-            .Where(show => show.Kind == ItemKind.Show
-                && visible.Any(s => s.ParentId == show.Id && s.Kind == ItemKind.Season
-                    && visible.Any(e => e.ParentId == s.Id && e.Kind == ItemKind.Episode)))
+            .Where(show => series.Contains(show.Kind)
+                && visible.Any(s => s.ParentId == show.Id && groups.Contains(s.Kind)
+                    && visible.Any(e => e.ParentId == s.Id && entries.Contains(e.Kind))))
             .Select(show => show.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 

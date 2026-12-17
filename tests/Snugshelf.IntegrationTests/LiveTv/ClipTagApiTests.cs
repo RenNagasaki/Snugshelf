@@ -11,6 +11,7 @@ using Snugshelf.Core.LiveTv;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Tests;
 
 namespace Snugshelf.IntegrationTests.LiveTv;
@@ -87,7 +88,7 @@ public sealed class ClipTagApiTests(PostgresFixture postgres)
         var (deleting, deletingFolder) = await AddLibraryAsync(h, LibraryTypeNames.Clips, "deleting", deletingAt: T0);
         var clip = await AddClipAsync(h, library, folder, "ads/spot.mkv", "Spot", effective: 16, tags: [("ads", ClipTagSource.Folder)]);
         var otherClip = await AddClipAsync(h, other, otherFolder, "x.mkv", "Elsewhere");
-        var movie = await AddClipAsync(h, movies, moviesFolder, "Heat (1995).mkv", "Heat", ItemKind.Movie);
+        var movie = await AddClipAsync(h, movies, moviesFolder, "Heat (1995).mkv", "Heat", VideoKinds.Movie);
         var removed = await AddClipAsync(h, library, folder, "gone.mkv", "Gone", removedAt: T0);
         var inDeleting = await AddClipAsync(h, deleting, deletingFolder, "d.mkv", "Deleting");
         var plainUser = await AddUserAsync(h, canCreate: false, [library.Id]);
@@ -136,7 +137,7 @@ public sealed class ClipTagApiTests(PostgresFixture postgres)
             contentRating: "DE:12", ageRating: 12, tags: [("ads", ClipTagSource.Folder), ("night", ClipTagSource.Manual), ("xmas", ClipTagSource.Folder)]);
         var logo = await AddClipAsync(h, library, folder, "idents/logo.mp4", "Logo", effective: 16, tags: [("idents", ClipTagSource.Folder)]);
         var root = await AddClipAsync(h, library, folder, "root.mkv", "Root", effective: 16);
-        await AddClipAsync(h, movies, moviesFolder, "Spot (2001).mkv", "Spot Movie", ItemKind.Movie);
+        await AddClipAsync(h, movies, moviesFolder, "Spot (2001).mkv", "Spot Movie", VideoKinds.Movie);
 
         var first = await h.ReadAsync<ClipPage>(await h.SendAsync(HttpMethod.Get, $"/clips?libraryId={library.Id}&limit=2"));
         Assert.Equal([logo, root], first.Items.Select(i => i.Id));
@@ -240,13 +241,13 @@ public sealed class ClipTagApiTests(PostgresFixture postgres)
         return (library, folder);
     }
 
-    private static async Task<Guid> AddClipAsync(ItemHost h, Library library, LibraryFolder? folder, string path, string title, ItemKind kind = ItemKind.Clip,
+    private static async Task<Guid> AddClipAsync(ItemHost h, Library library, LibraryFolder? folder, string path, string title, ItemKind? kind = null,
         int? effective = null, TimeSpan? runtime = null, string? contentRating = null, int? ageRating = null, DateTimeOffset? missingSince = null,
         DateTimeOffset? removedAt = null, (string Tag, ClipTagSource Source)[]? tags = null)
     {
         var item = new Item
         {
-            LibraryId = library.Id, Kind = kind, Title = title, SortTitle = title, AddedAt = T0, CreatedAt = T0, UpdatedAt = T0, RemovedAt = removedAt,
+            LibraryId = library.Id, Kind = kind ?? VideoKinds.Clip, Title = title, SortTitle = title, AddedAt = T0, CreatedAt = T0, UpdatedAt = T0, RemovedAt = removedAt,
             EffectiveAgeRating = effective, AgeRating = ageRating, ContentRating = contentRating, Runtime = runtime,
         };
         var version = new MediaVersion { ItemId = item.Id };

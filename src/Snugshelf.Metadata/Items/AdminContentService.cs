@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
@@ -52,7 +53,7 @@ public sealed record AdminContentQuery(
 /// Admin content overview (D155 (8)): the movies and shows of <c>VisibleItemsFor(ItemViewer.Admin)</c> (not removed, library
 /// not being deleted, no clips) with search over the folded titles, the unmatched filter, sort and page-number paging.
 /// </summary>
-public sealed class AdminContentService(IDbContextFactory<SnugshelfDbContext> contexts, ItemService items)
+public sealed class AdminContentService(IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, IItemKinds kinds)
 {
     public const int DefaultPageSize = 50;
     public const int MaxPageSize = 200;
@@ -76,7 +77,8 @@ public sealed class AdminContentService(IDbContextFactory<SnugshelfDbContext> co
             return ItemResult<AdminContentPage>.Fail(StatusCodes.Status404NotFound, ItemService.LibraryNotFoundCode, "Library not found.");
 
         var viewer = ItemViewer.Admin(adminId);
-        var filtered = db.VisibleItemsFor(viewer).Where(i => i.ParentId == null && (i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show));
+        var titles = kinds.ListedTopLevel();
+        var filtered = db.VisibleItemsFor(viewer).Where(i => i.ParentId == null && titles.Contains(i.Kind));
         if (query.LibraryId is { } library)
             filtered = filtered.Where(i => i.LibraryId == library);
         if (!string.IsNullOrEmpty(text) && TextKeys.Fold(text) is { Length: > 0 } folded)

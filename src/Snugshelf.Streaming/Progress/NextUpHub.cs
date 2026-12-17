@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Home;
 using Snugshelf.Data.Items;
@@ -50,7 +51,7 @@ public static class NextUpRules
 /// <c>VisibleItemsFor</c>, Specials (Staffel 0) zählen weder als zuletzt gesehen noch als nächste. With
 /// <see cref="HomeContext.LibraryId"/> only shows of that library.
 /// </summary>
-public sealed class NextUpHub : IHomeHub
+public sealed class NextUpHub(IItemKinds kinds) : IHomeHub
 {
     public const string Key = "next-up";
 
@@ -68,13 +69,15 @@ public sealed class NextUpHub : IHomeHub
         ArgumentNullException.ThrowIfNull(context);
         var userId = viewer.UserId;
         var visible = context.InLibrary(db.VisibleItemsFor(viewer));
+        var entries = kinds.WithRole(ItemKindRole.SeriesEntry);
+        var groups = kinds.WithRole(ItemKindRole.SeriesGroup);
 
         // Je gesehener Folge (nicht Staffel 0) das jüngste Session- oder Manual-Event.
         var seen = await (from e in db.PlayEvents.AsNoTracking()
                           where e.UserId == userId && (e.Origin == PlayOrigin.Session || e.Origin == PlayOrigin.Manual)
                           join ep in visible on e.ItemId equals ep.Id
                           join s in visible on ep.ParentId equals s.Id
-                          where ep.Kind == ItemKind.Episode && s.Kind == ItemKind.Season && s.ParentId != null && s.IndexNumber != 0
+                          where entries.Contains(ep.Kind) && groups.Contains(s.Kind) && s.ParentId != null && s.IndexNumber != 0
                           group e by new { ShowId = s.ParentId!.Value, EpisodeId = ep.Id, Season = s.IndexNumber, Number = ep.IndexNumber } into g
                           select new Seen(g.Key.ShowId, g.Key.EpisodeId, g.Key.Season, g.Key.Number, g.Max(e => e.PlayedAt)))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -90,14 +93,14 @@ public sealed class NextUpHub : IHomeHub
             })
             .OrderByDescending(s => s.At).ThenByDescending(s => s.ShowId).ToList();
 
-        var continuing = (await ContinueWatchingHub.ItemsAsync(db, viewer, context, cancellationToken).ConfigureAwait(false)).ToHashSet();
+        var continuing = (await ContinueWatchingHub.ItemsAsync(db, kinds, viewer, context, cancellationToken).ConfigureAwait(false)).ToHashSet();
         var result = new List<Guid>();
         foreach (var batch in shows.Chunk(ShowBatch))
         {
             var showIds = batch.Select(s => s.ShowId).ToList();
             var episodes = (await (from ep in visible
                                    join s in visible on ep.ParentId equals s.Id
-                                   where ep.Kind == ItemKind.Episode && s.Kind == ItemKind.Season && s.ParentId != null && showIds.Contains(s.ParentId.Value)
+                                   where entries.Contains(ep.Kind) && groups.Contains(s.Kind) && s.ParentId != null && showIds.Contains(s.ParentId.Value)
                                    select new NextUpEpisode(
                                        ep.Id,
                                        s.ParentId!.Value,

@@ -1,7 +1,9 @@
 using System.Globalization;
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Entities;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data.Social;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Configuration;
@@ -41,7 +43,8 @@ public sealed class VideoSections(
     ViewModels models,
     IServerTexts texts,
     ILabelFormatter labels,
-    SettingsLoadResult loaded)
+    SettingsLoadResult loaded,
+    IItemKinds kinds)
 {
     public const string HeaderSection = "header";
     public const string ActionsSection = "actions";
@@ -243,14 +246,14 @@ public sealed class VideoSections(
 
     /// <summary>Whether the item can be recommended: a movie or show with a TMDB id.</summary>
     internal static bool Recommendable(ItemView item) =>
-        item.Kind is ItemKind.Movie or ItemKind.Show && item.ExternalIds.ContainsKey("tmdb");
+        (item.Kind == VideoKinds.Movie || item.Kind == VideoKinds.Show) && item.ExternalIds.ContainsKey("tmdb");
 
-    /// <summary>"Staffel 2 – Folge 3" on a show, "Folge 3" on a season; <c>null</c> on other kinds or without the numbers.</summary>
-    private string? Caption(string language, ItemKind kind, PlayTargetView target) => kind switch
+    /// <summary>"Staffel 2 – Folge 3" on a series, "Folge 3" on a series group; <c>null</c> on other roles or without the numbers.</summary>
+    private string? Caption(string language, ItemKind kind, PlayTargetView target) => kinds.RoleOf(kind) switch
     {
-        ItemKind.Show when target is { SeasonNumber: { } season, EpisodeNumber: { } episode } =>
+        ItemKindRole.Series when target is { SeasonNumber: { } season, EpisodeNumber: { } episode } =>
             texts.Format(language, TextKeys.ViewItemsTargetSeasonEpisode, new Dictionary<string, object?> { ["season"] = season, ["episode"] = episode }),
-        ItemKind.Season when target.EpisodeNumber is { } episode =>
+        ItemKindRole.SeriesGroup when target.EpisodeNumber is { } episode =>
             texts.Format(language, TextKeys.ViewItemsTargetEpisode, new Dictionary<string, object?> { ["episode"] = episode }),
         _ => null,
     };

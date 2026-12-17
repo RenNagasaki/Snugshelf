@@ -6,6 +6,7 @@ using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Home;
 using Snugshelf.Server.Api;
 
@@ -43,9 +44,9 @@ public sealed class LibraryHomeTests(PostgresFixture postgres)
         await Add(movies.Id, new SeedItem("Old", AddedAt: At(1)));
         var fresh = await Add(movies.Id, new SeedItem("New", AddedAt: At(5)));
         var seen = await Add(movies.Id, new SeedItem("Seen", AddedAt: At(3)));
-        var dark = await Add(shows.Id, new SeedItem("Dark", ItemKind.Show, AddedAt: At(0)));
-        var season = await Add(shows.Id, new SeedItem("S1", ItemKind.Season, ParentId: dark, Index: 1));
-        await Add(shows.Id, new SeedItem("E1", ItemKind.Episode, ParentId: season, Index: 1, AddedAt: At(2)));
+        var dark = await Add(shows.Id, new SeedItem("Dark", VideoKinds.Show, AddedAt: At(0)));
+        var season = await Add(shows.Id, new SeedItem("S1", VideoKinds.Season, ParentId: dark, Index: 1));
+        await Add(shows.Id, new SeedItem("E1", VideoKinds.Episode, ParentId: season, Index: 1, AddedAt: At(2)));
         var secret = await Add(hidden.Id, new SeedItem("Secret", AddedAt: At(9)));
 
         var user = await BrowseSeed.UserAsync(host, movies.Id, shows.Id);

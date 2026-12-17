@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
@@ -29,6 +30,7 @@ namespace Snugshelf.Streaming.Playback;
 public sealed class DecideFlow(
     IDbContextFactory<SnugshelfDbContext> contexts,
     IItemVisibilityCache visibility,
+    IItemKinds kinds,
     IPlaybackDecider decider,
     ISessionRegistry sessions,
     IEnumerable<IStreamUrlFactory> urlFactories,
@@ -86,7 +88,8 @@ public sealed class DecideFlow(
                 .Select(i => new { i.Id, i.Kind, i.ParentId }).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (item is null)
             return Fail(404, ItemErrors.NotFound, "Item not found.");
-        if (item.Kind is not (ItemKind.Movie or ItemKind.Episode or ItemKind.Clip))
+        var role = kinds.RoleOf(item.Kind);
+        if (role?.IsPlayable() != true)
             return Fail(409, PlaybackErrors.NotPlayable, "Only movies, episodes and clips can be played.");
 
         var requestedVersionId = request.MediaVersionId;
@@ -127,7 +130,7 @@ public sealed class DecideFlow(
         if ((request.AudioStreamId is not null && audio is null) || (request.SubtitleStreamId is not null && subtitle is null))
             return Fail(400, PlaybackErrors.StreamNotFound, "The requested track does not belong to this version.");
 
-        var showId = item.Kind == ItemKind.Episode && program is null ? await ShowIdAsync(db, item.ParentId, cancellationToken).ConfigureAwait(false) : null;
+        var showId = role == ItemKindRole.SeriesEntry && program is null ? await ShowIdAsync(db, item.ParentId, cancellationToken).ConfigureAwait(false) : null;
         ShowPlaybackPrefs? show = null;
         if (showId is { } sid)
         {
@@ -268,17 +271,19 @@ public sealed class DecideFlow(
     private static Task<string> ServerLanguageAsync(SnugshelfDbContext db, CancellationToken cancellationToken) =>
         db.ServerSettings.AsNoTracking().Where(s => s.Id == ServerSettings.SingletonId).Select(s => s.MetadataLanguage).SingleAsync(cancellationToken);
 
-    /// <summary>Episode → Staffel → Serie (ARCHITECTURE §1), ohne Sichtbarkeitsprüfung: das Episoden-Item war sichtbar.</summary>
-    private static async Task<Guid?> ShowIdAsync(SnugshelfDbContext db, Guid? seasonId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Entry → group → series (ARCHITECTURE §1, roles of D165), ohne Sichtbarkeitsprüfung: das Episoden-Item war sichtbar.
+    /// </summary>
+    private async Task<Guid?> ShowIdAsync(SnugshelfDbContext db, Guid? seasonId, CancellationToken cancellationToken)
     {
         if (seasonId is null)
             return null;
         var parent = await db.Items.AsNoTracking().Where(i => i.Id == seasonId).Select(i => new { i.Kind, i.ParentId })
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        return parent switch
+        return (parent is null ? null : kinds.RoleOf(parent.Kind)) switch
         {
-            { Kind: ItemKind.Show } => seasonId,
-            { Kind: ItemKind.Season, ParentId: { } showId } => showId,
+            ItemKindRole.Series => seasonId,
+            ItemKindRole.SeriesGroup => parent!.ParentId,
             _ => null,
         };
     }

@@ -1,4 +1,5 @@
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items.Kinds;
 
 namespace Snugshelf.Streaming.LiveTv.Schedule.Engine;
 
@@ -26,12 +27,14 @@ public sealed record EngineEntry(
 
 /// <summary>
 /// An eligible item of a source (or a clip of a filler rule) with the version it plays. <see cref="ChapterStartsMs"/>
-/// are chapter starts on the version axis (<c>VersionChapters</c>).
+/// are chapter starts on the version axis (<c>VersionChapters</c>). <see cref="Role"/> is the role of the item's kind (D165),
+/// null for a kind no library type registers.
 /// </summary>
 public sealed record SourceItem(
     Guid ItemId,
     Guid VersionId,
     ItemKind Kind,
+    ItemKindRole? Role,
     Guid? ShowId,
     int? Season,
     int? Episode,

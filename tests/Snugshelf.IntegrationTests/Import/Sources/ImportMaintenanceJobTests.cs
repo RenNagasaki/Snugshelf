@@ -6,6 +6,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Cli;
 using Snugshelf.Server.Startup;
@@ -23,7 +24,7 @@ public sealed class ImportMaintenanceJobTests(PostgresFixture postgres)
     {
         await using var h = await SourcesHarness.StartSourcesAsync(kind, postgres);
         var userId = await h.AddUserAsync("anna", h.LibraryId);
-        var movie = await h.Host.AddItemAsync(h.LibraryId, ItemKind.Movie, "Movie");
+        var movie = await h.Host.AddItemAsync(h.LibraryId, VideoKinds.Movie, "Movie");
         await h.AddImportedAsync(userId, movie.Id, "kept", events: 1, offset: 0);
         await h.AddUnmatchedAsync(userId, "parked", parked: 2, firstEvent: 10);
         await using (var db = await h.Host.ContextAsync())
@@ -54,8 +55,8 @@ public sealed class ImportMaintenanceJobTests(PostgresFixture postgres)
     {
         await using var h = await SourcesHarness.StartSourcesAsync(kind, postgres);
         var userId = await h.AddUserAsync("anna", h.LibraryId);
-        var movie = await h.Host.AddItemAsync(h.LibraryId, ItemKind.Movie, "Movie");
-        var other = await h.Host.AddItemAsync(h.LibraryId, ItemKind.Movie, "Other");
+        var movie = await h.Host.AddItemAsync(h.LibraryId, VideoKinds.Movie, "Movie");
+        var other = await h.Host.AddItemAsync(h.LibraryId, VideoKinds.Movie, "Other");
         await h.AddImportedAsync(userId, movie.Id, "m1", events: 2, offset: 3);
         await using (var db = await h.Host.ContextAsync())
         {

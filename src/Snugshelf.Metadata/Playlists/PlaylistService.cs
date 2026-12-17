@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
@@ -38,7 +39,7 @@ public sealed record PlaylistOrder(IReadOnlyList<Guid>? EntryIds);
 /// fallen unsichtbare Einträge weg, bleiben aber gespeichert. Jede Änderung setzt <see cref="Playlist.UpdatedAt"/>, so
 /// erkennt <see cref="Playlist.Version"/> gleichzeitige Änderungen (409 <c>playlist.conflict</c>).
 /// </summary>
-public sealed class PlaylistService(IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, TimeProvider time)
+public sealed class PlaylistService(IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, IItemKinds kinds, TimeProvider time)
 {
     public const string NotFoundCode = "playlist.not_found";
     public const string EntryNotFoundCode = "playlist.entry_not_found";
@@ -192,7 +193,7 @@ public sealed class PlaylistService(IDbContextFactory<SnugshelfDbContext> contex
     }
 
     /// <summary>Hängt die aufgelösten Items an (im Kontext, ungespeichert). Fehler: 404 unbekanntes Item, 400 zu viele.</summary>
-    private static async Task<ItemResult<PlaylistView>?> AppendAsync(SnugshelfDbContext db, ItemViewer viewer, Playlist playlist,
+    private async Task<ItemResult<PlaylistView>?> AppendAsync(SnugshelfDbContext db, ItemViewer viewer, Playlist playlist,
         IReadOnlyList<Guid> itemIds, DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (itemIds.Count > Playlist.MaxEntries)
@@ -212,23 +213,25 @@ public sealed class PlaylistService(IDbContextFactory<SnugshelfDbContext> contex
     }
 
     /// <summary>Filme und Episoden direkt, Serie und Staffel als ihre Episoden mit Datei. <c>null</c>, wenn ein Item fehlt.</summary>
-    private static async Task<List<Guid>?> ResolveAsync(SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<Guid> itemIds, CancellationToken cancellationToken)
+    private async Task<List<Guid>?> ResolveAsync(SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<Guid> itemIds, CancellationToken cancellationToken)
     {
         var visible = db.VisibleItemsFor(viewer);
         var ids = itemIds.Distinct().ToList();
         var found = await visible.Where(i => ids.Contains(i.Id)).Select(i => new { i.Id, i.Kind })
             .ToDictionaryAsync(i => i.Id, i => i.Kind, cancellationToken).ConfigureAwait(false);
-        if (found.Count != ids.Count || found.ContainsValue(ItemKind.Clip))
+        if (found.Count != ids.Count || found.Values.Any(k => !kinds.Has(k, ItemKindFlags.Listed)))
             return null;
-        var shows = found.Where(f => f.Value == ItemKind.Show).Select(f => (Guid?)f.Key).ToList();
-        var seasonIds = found.Where(f => f.Value == ItemKind.Season).Select(f => f.Key).ToList();
+        var shows = found.Where(f => kinds.RoleOf(f.Value) == ItemKindRole.Series).Select(f => (Guid?)f.Key).ToList();
+        var seasonIds = found.Where(f => kinds.RoleOf(f.Value) == ItemKindRole.SeriesGroup).Select(f => f.Key).ToList();
         var expanded = new Dictionary<Guid, List<Guid>>();
         if (shows.Count > 0 || seasonIds.Count > 0)
         {
-            var seasons = await visible.Where(s => s.Kind == ItemKind.Season && (shows.Contains(s.ParentId) || seasonIds.Contains(s.Id)))
+            var groups = kinds.WithRole(ItemKindRole.SeriesGroup);
+            var entries = kinds.WithRole(ItemKindRole.SeriesEntry);
+            var seasons = await visible.Where(s => groups.Contains(s.Kind) && (shows.Contains(s.ParentId) || seasonIds.Contains(s.Id)))
                 .Select(s => new { s.Id, s.ParentId, s.IndexNumber }).ToListAsync(cancellationToken).ConfigureAwait(false);
             var allSeasons = seasons.Select(s => (Guid?)s.Id).ToList();
-            var episodes = await ItemQueries.WithPresentFile(db, visible).Where(e => e.Kind == ItemKind.Episode && allSeasons.Contains(e.ParentId))
+            var episodes = await ItemQueries.WithPresentFile(db, visible).Where(e => entries.Contains(e.Kind) && allSeasons.Contains(e.ParentId))
                 .Select(e => new { e.Id, e.ParentId, e.IndexNumber }).ToListAsync(cancellationToken).ConfigureAwait(false);
             var seasonOf = seasons.ToDictionary(s => s.Id);
             var ordered = episodes

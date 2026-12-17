@@ -1,6 +1,7 @@
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Localization;
 using Snugshelf.Server.Views.Engine.Blocks;
@@ -10,10 +11,10 @@ namespace Snugshelf.Server.Views.Engine;
 
 /// <summary>
 /// The core item view for kinds no <see cref="IItemViewBuilder"/> claims, free of library type terms: a
-/// <c>detailHeader</c> over <c>getItem</c>, a play button when the item has a media version (the playable role) and a
-/// list of its children over <c>getItemChildren</c>.
+/// <c>detailHeader</c> over <c>getItem</c>, a play button for a playable role with a media version and, for a container
+/// role, a list of its children over <c>getItemChildren</c> (D165).
 /// </summary>
-public sealed class DefaultItemViewBuilder(ItemService items, ViewModels models, IServerTexts texts) : IItemViewBuilder
+public sealed class DefaultItemViewBuilder(ItemService items, ViewModels models, IServerTexts texts, IItemKinds kinds) : IItemViewBuilder
 {
     public bool CanBuild(ItemKind kind) => true;
 
@@ -39,7 +40,8 @@ public sealed class DefaultItemViewBuilder(ItemService items, ViewModels models,
                 data: models.Single("ItemView", item, SourceLink.For("getItem", $"items/{item.Id}")),
                 staleOn: [$"{ClientEventTypes.Item}:{item.Id}"]),
         };
-        if (item.Versions.Count > 0)
+        var role = kinds.RoleOf(item.Kind);
+        if (role?.IsPlayable() == true && item.Versions.Count > 0)
         {
             var play = ViewBlocks.Button(
                 texts.Format(view.Language, TextKeys.ViewPlay),
@@ -53,8 +55,10 @@ public sealed class DefaultItemViewBuilder(ItemService items, ViewModels models,
                 focus: SectionFocus.Initial));
         }
 
-        var children = await items.ChildrenAsync(view.Viewer, item.Id, includeRemoved: false, updatedSince: null, cancellationToken).ConfigureAwait(false);
-        if (children.Value is { Count: > 0 } cards)
+        var children = role?.IsContainer() == true
+            ? await items.ChildrenAsync(view.Viewer, item.Id, includeRemoved: false, updatedSince: null, cancellationToken).ConfigureAwait(false)
+            : null;
+        if (children?.Value is { Count: > 0 } cards)
         {
             sections.Add(ViewBlocks.Section(
                 "children",

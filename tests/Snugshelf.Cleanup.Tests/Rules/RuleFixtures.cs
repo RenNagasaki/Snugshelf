@@ -29,9 +29,9 @@ internal static class RuleFixtures
 
     public static CleanupItemSnapshot Movie(string title = "Film", int? age = null, DateTimeOffset? added = null, DateTimeOffset? reactivated = null,
         Guid? library = null) =>
-        new(Guid.CreateVersion7(), library ?? Lib, ItemKind.Movie, title, added ?? Now.AddDays(-400), reactivated, EffectiveAgeRating: age);
+        new(Guid.CreateVersion7(), library ?? Lib, TestKinds.Movie, title, added ?? Now.AddDays(-400), reactivated, EffectiveAgeRating: age);
 
-    public static CleanupItemSnapshot Episode(string title, int? age = null) => new(Guid.CreateVersion7(), Lib, ItemKind.Episode, title, Now.AddDays(-400),
+    public static CleanupItemSnapshot Episode(string title, int? age = null) => new(Guid.CreateVersion7(), Lib, TestKinds.Episode, title, Now.AddDays(-400),
         EffectiveAgeRating: age);
 
     /// <summary>Ein User mit Sicht: <paramref name="libraries"/> = Bibliothekszugriff (leer = <see cref="Lib"/>).</summary>

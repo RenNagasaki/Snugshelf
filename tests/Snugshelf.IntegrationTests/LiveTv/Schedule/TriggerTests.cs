@@ -11,6 +11,7 @@ using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Streaming.LiveTv.Schedule;
 using Snugshelf.Streaming.LiveTv.Schedule.Triggers;
 
@@ -96,9 +97,9 @@ public sealed class TriggerTests(PostgresFixture postgres)
     {
         var seed = new ScheduleSeed();
         var shows = seed.Library(LibraryTypeNames.Shows);
-        var show = seed.Item(shows, ItemKind.Show, "Show");
-        var season = seed.Item(shows, ItemKind.Season, "Season 1", show, 1);
-        seed.Playable(shows, ItemKind.Episode, "E1", season, 1, rating: 12);
+        var show = seed.Item(shows, VideoKinds.Show, "Show");
+        var season = seed.Item(shows, VideoKinds.Season, "Season 1", show, 1);
+        seed.Playable(shows, VideoKinds.Episode, "E1", season, 1, rating: 12);
         var channel = seed.Channel(ownerId ?? rig.Host.AdminId, 1, ageRating: 12);
         seed.Entry(channel, ScheduleSourceKind.Show, show.Id);
         await rig.SaveAsync(seed);
@@ -108,7 +109,7 @@ public sealed class TriggerTests(PostgresFixture postgres)
     private static async Task<Item> AddEpisodeAsync(Rig rig, ShowScene scene, int? rating)
     {
         var seed = new ScheduleSeed();
-        var episode = seed.Item(scene.Shows, ItemKind.Episode, "E2", scene.Season, 2, rating);
+        var episode = seed.Item(scene.Shows, VideoKinds.Episode, "E2", scene.Season, 2, rating);
         seed.Version(episode);
         await rig.SaveAsync(seed);
         return episode;
@@ -231,7 +232,7 @@ public sealed class TriggerTests(PostgresFixture postgres)
         var scene = await ShowChannelAsync(rig);
         var seed = new ScheduleSeed();
         var movies = seed.Library(LibraryTypeNames.Movies);
-        var movie = seed.Playable(movies, ItemKind.Movie, "Movie", rating: 18);
+        var movie = seed.Playable(movies, VideoKinds.Movie, "Movie", rating: 18);
         await rig.SaveAsync(seed);
 
         rig.Bus.Publish(new ItemsChanged(movies.Id, [movie.Id]));
@@ -249,9 +250,9 @@ public sealed class TriggerTests(PostgresFixture postgres)
         await using var rig = await Rig.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
         var movies = seed.Library(LibraryTypeNames.Movies);
-        var removed = seed.Item(movies, ItemKind.Movie, "Removed", rating: 18, removedAt: ScheduleSeed.T0);
-        var listed = seed.Playable(movies, ItemKind.Movie, "Listed", rating: 6);
-        var scheduled = seed.Playable(movies, ItemKind.Movie, "Scheduled", rating: 6);
+        var removed = seed.Item(movies, VideoKinds.Movie, "Removed", rating: 18, removedAt: ScheduleSeed.T0);
+        var listed = seed.Playable(movies, VideoKinds.Movie, "Listed", rating: 6);
+        var scheduled = seed.Playable(movies, VideoKinds.Movie, "Scheduled", rating: 6);
         var byEntry = seed.Channel(rig.Host.AdminId, 1, ageRating: 12);
         seed.Entry(byEntry, ScheduleSourceKind.Movie, removed.Id);
         var byPlaylist = seed.Channel(rig.Host.AdminId, 2, ageRating: 12);
@@ -315,7 +316,7 @@ public sealed class TriggerTests(PostgresFixture postgres)
         var seed = new ScheduleSeed();
         var movies = seed.Library(LibraryTypeNames.Movies);
         var unrelated = seed.Channel(rig.Host.AdminId, 2, ageRating: 18, hasUnrated: true);
-        seed.Entry(unrelated, ScheduleSourceKind.Movie, seed.Playable(movies, ItemKind.Movie, "M").Id);
+        seed.Entry(unrelated, ScheduleSourceKind.Movie, seed.Playable(movies, VideoKinds.Movie, "M").Id);
         await rig.SaveAsync(seed);
         await using (var db = await rig.Host.ContextAsync())
         {

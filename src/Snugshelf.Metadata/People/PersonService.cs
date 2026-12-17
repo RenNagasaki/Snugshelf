@@ -2,9 +2,10 @@ using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
+using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Search;
@@ -35,7 +36,7 @@ public sealed record PersonView(
 /// </summary>
 public sealed partial class PersonService(
     IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, CandidatePosters posters, PersonPhotoService photos, ITmdbClientProvider tmdb,
-    DiscoverService discover,
+    DiscoverService discover, IItemKinds itemKinds,
     TimeProvider time, ILogger<PersonService> logger)
 {
     /// <summary>So lange gelten Biografie und Lebensdaten, danach fragt die nächste Personenseite TMDB erneut (D127).</summary>
@@ -154,7 +155,7 @@ public sealed partial class PersonService(
     /// The person with the visible movies and shows of their acting, directing and writing credits, newest year first (no year
     /// last), then sort title; <c>null</c> when unknown or without such an item, unless Discover has seen the TMDB person (D149).
     /// </summary>
-    private static async Task<(Person Person, List<Guid> ItemIds)?> FindAsync(
+    private async Task<(Person Person, List<Guid> ItemIds)?> FindAsync(
         SnugshelfDbContext db, ItemViewer viewer, Guid personId, CancellationToken cancellationToken)
     {
         var person = await db.People.AsNoTracking().SingleOrDefaultAsync(p => p.Id == personId, cancellationToken).ConfigureAwait(false);
@@ -189,21 +190,25 @@ public sealed partial class PersonService(
     /// Je Person die sichtbaren Filme und Serien mit einem Credit einer der <paramref name="kinds"/> (ohne Doppel). Credits an
     /// Episoden zählen für die Serie über die Staffel, beide müssen sichtbar sein.
     /// </summary>
-    private static async Task<List<(Guid PersonId, Guid TopId)>> CreditedAsync(
+    private async Task<List<(Guid PersonId, Guid TopId)>> CreditedAsync(
         SnugshelfDbContext db, ItemViewer viewer, IQueryable<Guid> personIds, CreditKind[] kinds, CancellationToken cancellationToken)
     {
         var visible = db.VisibleItemsFor(viewer);
+        var titles = itemKinds.ListedTopLevel();
+        var entries = itemKinds.WithRole(ItemKindRole.SeriesEntry);
+        var groups = itemKinds.WithRole(ItemKindRole.SeriesGroup);
+        var series = itemKinds.WithRole(ItemKindRole.Series);
         var rows = await (from c in db.Credits
                           where kinds.Contains(c.Kind) && personIds.Contains(c.PersonId)
                           join i in visible on c.ItemId equals i.Id
-                          where i.Kind == ItemKind.Movie || i.Kind == ItemKind.Show || i.Kind == ItemKind.Episode
+                          where titles.Contains(i.Kind) || entries.Contains(i.Kind)
                           select new { c.PersonId, i.Id, i.Kind, i.ParentId })
             .Distinct().ToListAsync(cancellationToken).ConfigureAwait(false);
-        var seasonIds = rows.Where(r => r.Kind == ItemKind.Episode && r.ParentId is not null).Select(r => r.ParentId!.Value).Distinct().ToList();
+        var seasonIds = rows.Where(r => entries.Contains(r.Kind) && r.ParentId is not null).Select(r => r.ParentId!.Value).Distinct().ToList();
         var showOfSeason = new Dictionary<Guid, Guid>();
         foreach (var chunk in seasonIds.Chunk(IdChunk))
         {
-            foreach (var season in await visible.Where(i => chunk.Contains(i.Id) && i.Kind == ItemKind.Season && i.ParentId != null)
+            foreach (var season in await visible.Where(i => chunk.Contains(i.Id) && groups.Contains(i.Kind) && i.ParentId != null)
                          .Select(i => new { i.Id, i.ParentId }).ToListAsync(cancellationToken).ConfigureAwait(false))
                 showOfSeason[season.Id] = season.ParentId!.Value;
         }
@@ -211,13 +216,13 @@ public sealed partial class PersonService(
         var visibleShows = new HashSet<Guid>();
         foreach (var chunk in showIds.Chunk(IdChunk))
         {
-            visibleShows.UnionWith(await visible.Where(i => chunk.Contains(i.Id) && i.Kind == ItemKind.Show).Select(i => i.Id)
+            visibleShows.UnionWith(await visible.Where(i => chunk.Contains(i.Id) && series.Contains(i.Kind)).Select(i => i.Id)
                 .ToListAsync(cancellationToken).ConfigureAwait(false));
         }
         var result = new HashSet<(Guid, Guid)>();
         foreach (var row in rows)
         {
-            if (row.Kind != ItemKind.Episode)
+            if (!entries.Contains(row.Kind))
                 result.Add((row.PersonId, row.Id));
             else if (row.ParentId is { } seasonId && showOfSeason.TryGetValue(seasonId, out var showId) && visibleShows.Contains(showId))
                 result.Add((row.PersonId, showId));

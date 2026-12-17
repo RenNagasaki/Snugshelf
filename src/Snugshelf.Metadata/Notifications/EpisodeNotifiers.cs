@@ -3,11 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Notifications;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Notifications;
+using Snugshelf.Data.Social;
 
 namespace Snugshelf.Metadata.Notifications;
 
@@ -17,7 +19,8 @@ namespace Snugshelf.Metadata.Notifications;
 /// guest, disabled or without the right hears nothing). The target is the visible local title when there is one, the
 /// Discover title always.
 /// </summary>
-public sealed class RequestAvailableNotifier(IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility, INotificationPublisher publisher)
+public sealed class RequestAvailableNotifier(
+    IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility, INotificationPublisher publisher, IItemKinds kinds)
 {
     public async Task<bool> NotifyAsync(RequestBecameAvailable available, CancellationToken cancellationToken)
     {
@@ -28,10 +31,10 @@ public sealed class RequestAvailableNotifier(IDbContextFactory<SnugshelfDbContex
             return false;
         if (await visibility.GetViewerAsync(user.Id, cancellationToken).ConfigureAwait(false) is not { } viewer)
             return false;
-        var kind = available.Kind == DiscoverKind.Movie ? ItemKind.Movie : ItemKind.Show;
+        var titleKinds = kinds.TitlesOf(available.Kind);
         var tmdbId = available.TmdbId;
         var items = db.VisibleItemsFor(viewer);
-        var local = await items.Where(i => i.Kind == kind && i.ParentId == null
+        var local = await items.Where(i => titleKinds.Contains(i.Kind) && i.ParentId == null
                 && db.ExternalIds.Any(e => e.ItemId == i.Id && e.Provider == "tmdb" && e.Value == tmdbId))
             .OrderBy(i => i.Id).Select(i => new { i.Id, i.LibraryId }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var quality = available.Is4K ? "4k" : "standard";
@@ -52,7 +55,8 @@ public sealed class RequestAvailableNotifier(IDbContextFactory<SnugshelfDbContex
 /// reactivated one never counts) notifies every user with its show on the watchlist since before the episode's
 /// <c>CreatedAt</c>, when that user can see the episode (dedupe <c>episode:&lt;itemId&gt;</c>).
 /// </summary>
-public sealed class EpisodeOnShelfNotifier(IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility, INotificationPublisher publisher)
+public sealed class EpisodeOnShelfNotifier(
+    IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility, INotificationPublisher publisher, IItemKinds kinds)
 {
     private const int IdChunk = 500;
 
@@ -66,9 +70,11 @@ public sealed class EpisodeOnShelfNotifier(IDbContextFactory<SnugshelfDbContext>
         {
             // The system view (every library not being deleted); each watcher's own view is checked per episode below.
             var items = db.VisibleItemsFor(ItemViewer.Admin(Guid.Empty));
+            var entries = kinds.WithRole(ItemKindRole.SeriesEntry);
+            var groups = kinds.WithRole(ItemKindRole.SeriesGroup);
             foreach (var chunk in created.ItemIds.Chunk(IdChunk))
             {
-                var rows = await items.Where(i => chunk.Contains(i.Id) && i.Kind == ItemKind.Episode && i.ParentId != null)
+                var rows = await items.Where(i => chunk.Contains(i.Id) && entries.Contains(i.Kind) && i.ParentId != null)
                     .Select(i => new { i.Id, SeasonId = i.ParentId!.Value, i.LibraryId, i.CreatedAt, i.EffectiveAgeRating })
                     .ToListAsync(cancellationToken).ConfigureAwait(false);
                 episodes.AddRange(rows.Select(r => (r.Id, r.SeasonId, r.LibraryId, r.CreatedAt, r.EffectiveAgeRating)));
@@ -77,7 +83,7 @@ public sealed class EpisodeOnShelfNotifier(IDbContextFactory<SnugshelfDbContext>
                 return 0;
             foreach (var chunk in episodes.Select(e => e.SeasonId).Distinct().Chunk(IdChunk))
             {
-                var seasons = await items.Where(i => chunk.Contains(i.Id) && i.Kind == ItemKind.Season && i.ParentId != null)
+                var seasons = await items.Where(i => chunk.Contains(i.Id) && groups.Contains(i.Kind) && i.ParentId != null)
                     .Select(i => new { i.Id, ShowId = i.ParentId!.Value }).ToListAsync(cancellationToken).ConfigureAwait(false);
                 foreach (var season in seasons)
                     showOf[season.Id] = season.ShowId;

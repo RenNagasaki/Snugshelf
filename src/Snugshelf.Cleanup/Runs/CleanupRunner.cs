@@ -2,11 +2,13 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Cleanup.Actions;
+using Snugshelf.Cleanup.Rules;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Import;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
@@ -44,6 +46,7 @@ public sealed partial class CleanupRunner(
     ILibraryVolumes volumes,
     IEventBus events,
     TimeProvider time,
+    IItemKinds kinds,
     ILogger<CleanupRunner> logger) : IJobHandler
 {
     public string Kind => JobKinds.CleanupRun;
@@ -319,7 +322,7 @@ public sealed partial class CleanupRunner(
 
         var scopes = await ScopesAsync(due, cancellationToken).ConfigureAwait(false);
         var planned = new List<(CleanupCandidate Candidate, ICleanupAction Action, CleanupPlan Plan)>();
-        foreach (var candidate in due)
+        foreach (var candidate in due.Where(c => !Inert(c, scopes)))
         {
             var action = actions.For(candidate.Action);
             var plan = await action.PrepareAsync(Execution(candidate, scopes, cache), cancellationToken).ConfigureAwait(false);
@@ -428,7 +431,7 @@ public sealed partial class CleanupRunner(
         var heldBack = await HeldBackOnResumeAsync([.. resumable.Where(Untouched)], held, cancellationToken).ConfigureAwait(false);
 
         var scopes = await ScopesAsync(resumable, cancellationToken).ConfigureAwait(false);
-        foreach (var candidate in resumable)
+        foreach (var candidate in resumable.Where(c => !Inert(c, scopes)))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (heldBack.Contains(candidate.Id))
@@ -607,7 +610,7 @@ public sealed partial class CleanupRunner(
     /// <c>Pending</c> → <c>Executing</c> in eigener Transaktion, direkt davor die Ausnahmen (eine Markierung → <c>Kept</c>).
     /// Gleichzeitiges Behalten (Review M-2) → <c>DbUpdateConcurrencyException</c> → überspringen, der nächste Lauf liest neu.
     /// </summary>
-    private async Task<CleanupExecution?> BeginAsync(CleanupCandidate candidate, Guid runId, IReadOnlyDictionary<Guid, CleanupScope> scopes,
+    private async Task<CleanupExecution?> BeginAsync(CleanupCandidate candidate, Guid runId, IReadOnlyDictionary<Guid, CleanupScope?> scopes,
         CleanupRunCache cache, Dictionary<string, long> counters, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
@@ -746,25 +749,26 @@ public sealed partial class CleanupRunner(
         return await db.CleanupRules.AsNoTracking().SingleOrDefaultAsync(r => r.Id == ruleId, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Scope der Ausführung aus der Art des Items (Version → <c>MediaVersion</c>), Direktleser von <c>db.Items</c>.</summary>
-    private async Task<Dictionary<Guid, CleanupScope>> ScopesAsync(IReadOnlyCollection<CleanupCandidate> list, CancellationToken cancellationToken)
+    /// <summary>
+    /// Scope der Ausführung aus der Rolle des Items (Version → <c>MediaVersion</c>, <see cref="CleanupScopeKinds.ScopeOf"/>), Direktleser
+    /// von <c>db.Items</c>. <c>null</c> = a kind no item scope chooses (unregistered, D165): the runner skips the candidate.
+    /// </summary>
+    private async Task<Dictionary<Guid, CleanupScope?>> ScopesAsync(IReadOnlyCollection<CleanupCandidate> list, CancellationToken cancellationToken)
     {
         var ids = list.Select(c => c.ItemId).Distinct().ToList();
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var kinds = await db.Items.AsNoTracking().Where(i => ids.Contains(i.Id)).Select(i => new { i.Id, i.Kind })
+        var found = await db.Items.AsNoTracking().Where(i => ids.Contains(i.Id)).Select(i => new { i.Id, i.Kind })
             .ToDictionaryAsync(i => i.Id, i => i.Kind, cancellationToken).ConfigureAwait(false);
-        return kinds.ToDictionary(k => k.Key, k => k.Value switch
-        {
-            ItemKind.Show => CleanupScope.Show,
-            ItemKind.Season => CleanupScope.Season,
-            ItemKind.Episode => CleanupScope.Episode,
-            _ => CleanupScope.Movie,
-        });
+        return found.ToDictionary(k => k.Key, k => kinds.ScopeOf(k.Value));
     }
 
-    private static CleanupExecution Execution(CleanupCandidate candidate, IReadOnlyDictionary<Guid, CleanupScope> scopes, CleanupRunCache cache) =>
+    /// <summary>An item-level candidate whose item kind maps to no scope (D165: unregistered kinds are inert).</summary>
+    private static bool Inert(CleanupCandidate candidate, IReadOnlyDictionary<Guid, CleanupScope?> scopes) =>
+        candidate.MediaVersionId is null && scopes.TryGetValue(candidate.ItemId, out var scope) && scope is null;
+
+    private static CleanupExecution Execution(CleanupCandidate candidate, IReadOnlyDictionary<Guid, CleanupScope?> scopes, CleanupRunCache cache) =>
         new(candidate.Id, candidate.ItemId, candidate.MediaVersionId, candidate.LibraryId,
-            candidate.MediaVersionId is not null ? CleanupScope.MediaVersion : scopes.GetValueOrDefault(candidate.ItemId, CleanupScope.Movie),
+            candidate.MediaVersionId is not null ? CleanupScope.MediaVersion : scopes.GetValueOrDefault(candidate.ItemId) ?? CleanupScope.Movie,
             candidate.Step, CleanupFiles.Read(candidate.FilesDeleted), cache);
 
     private async Task<CandidateChange> InTransactionAsync(Func<SnugshelfDbContext, Task<CandidateChange>> transition, CancellationToken cancellationToken)

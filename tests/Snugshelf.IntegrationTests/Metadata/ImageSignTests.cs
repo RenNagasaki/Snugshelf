@@ -5,6 +5,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Images;
 
 namespace Snugshelf.IntegrationTests.Metadata;
@@ -33,8 +34,8 @@ public sealed class ImageSignTests(PostgresFixture postgres)
         var host = await ItemHost.StartAsync(kind, postgres, s => s.AddSingleton<TimeProvider>(time));
         var shared = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var other = await host.CreateLibraryAsync("Other", ItemHost.Movies, host.Folder("other"));
-        var visible = await host.AddItemAsync(shared.Id, ItemKind.Movie, "Visible");
-        var hidden = await host.AddItemAsync(other.Id, ItemKind.Movie, "Hidden");
+        var visible = await host.AddItemAsync(shared.Id, VideoKinds.Movie, "Visible");
+        var hidden = await host.AddItemAsync(other.Id, VideoKinds.Movie, "Hidden");
         var visiblePoster = new ItemImage { ItemId = visible.Id, Kind = ImageKind.Poster, Path = "posters/visible.jpg" };
         var hiddenPoster = new ItemImage { ItemId = hidden.Id, Kind = ImageKind.Poster, Path = "posters/hidden.jpg" };
         await using (var db = await host.ContextAsync())

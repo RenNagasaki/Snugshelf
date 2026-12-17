@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
@@ -23,6 +24,7 @@ public sealed partial class TrickplayJobHandler(
     IDbContextFactory<SnugshelfDbContext> contexts,
     TrickplayFiles files,
     TrickplayExtractor extractor,
+    IItemKinds kinds,
     TimeProvider time,
     ILogger<TrickplayJobHandler> logger) : IJobHandler
 {
@@ -89,7 +91,8 @@ public sealed partial class TrickplayJobHandler(
     private async Task<List<Guid>> ItemIdsAsync(IJobContext context, TrickplayJobParameters parameters, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var items = db.VisibleItemsFor(ItemViewer.Admin(Guid.Empty)).Where(i => i.Kind == ItemKind.Movie || i.Kind == ItemKind.Episode);
+        var progress = kinds.WithFlag(ItemKindFlags.Progress);
+        var items = db.VisibleItemsFor(ItemViewer.Admin(Guid.Empty)).Where(i => progress.Contains(i.Kind));
         if (context.TargetType == JobTargetTypes.Library && context.TargetId is { } libraryId)
             items = items.Where(i => i.LibraryId == libraryId);
         if (parameters.ItemIds is null)

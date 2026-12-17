@@ -3,9 +3,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.Social;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Providers;
@@ -19,7 +21,8 @@ namespace Snugshelf.Metadata.Similar;
 /// item per TMDB id (the oldest), in TMDB order, at most <see cref="MaxItems"/>. The TMDB answer is cached per kind, TMDB id
 /// and server language for <see cref="DiscoverService.CacheFor"/>; the mapping runs per viewer.
 /// </summary>
-public sealed class SimilarItemsService(IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, ITmdbClientProvider tmdb, TimeProvider time)
+public sealed class SimilarItemsService(
+    IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, ITmdbClientProvider tmdb, IItemKinds kinds, TimeProvider time)
 {
     public const int MaxItems = 20;
 
@@ -36,7 +39,7 @@ public sealed class SimilarItemsService(IDbContextFactory<SnugshelfDbContext> co
     public async Task<ItemResult<IReadOnlyList<ItemCard>>> GetAsync(ItemViewer viewer, Guid id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(viewer);
-        ItemKind itemKind;
+        DiscoverKind titleKind;
         string tmdbId;
         string language;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
@@ -46,16 +49,16 @@ public sealed class SimilarItemsService(IDbContextFactory<SnugshelfDbContext> co
                 .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
             if (item is null)
                 return ItemResult<IReadOnlyList<ItemCard>>.Fail(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
-            if (item.Kind is not (ItemKind.Movie or ItemKind.Show) || !DiscoverService.IsTmdbId(item.TmdbId))
+            if (kinds.DiscoverKindOf(item.Kind) is not { } found || !DiscoverService.IsTmdbId(item.TmdbId))
                 return Empty();
-            itemKind = item.Kind;
+            titleKind = found;
             tmdbId = item.TmdbId!.Trim();
             language = MetadataLanguages.Resolve(null, await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false));
         }
 
         if (tmdb.Client is not { } client)
             return Unavailable();
-        var key = new Key(itemKind == ItemKind.Show ? DiscoverKind.Show : DiscoverKind.Movie, tmdbId, language);
+        var key = new Key(titleKind, tmdbId, language);
         var now = time.GetUtcNow();
         IReadOnlyList<string> recommended;
         if (_recommendations.TryGetValue(key, out var cached) && cached.ExpiresAt > now)
@@ -80,18 +83,22 @@ public sealed class SimilarItemsService(IDbContextFactory<SnugshelfDbContext> co
         var wanted = recommended.Where(r => r != tmdbId).ToList();
         if (wanted.Count == 0)
             return Empty();
-        var ids = await ItemIdsAsync(viewer, itemKind, id, wanted, cancellationToken).ConfigureAwait(false);
+        var ids = await ItemIdsAsync(viewer, titleKind, id, wanted, cancellationToken).ConfigureAwait(false);
         return new ItemResult<IReadOnlyList<ItemCard>>(await items.CardsAsync(viewer, ids, cancellationToken).ConfigureAwait(false), StatusCodes.Status200OK);
     }
 
-    /// <summary>The visible items of <paramref name="kind"/> for <paramref name="tmdbIds"/>, in that order, the oldest per TMDB id, at most <see cref="MaxItems"/>.</summary>
-    private async Task<List<Guid>> ItemIdsAsync(ItemViewer viewer, ItemKind kind, Guid self, List<string> tmdbIds, CancellationToken cancellationToken)
+    /// <summary>
+    /// The visible titles of the content kind of <paramref name="kind"/> for <paramref name="tmdbIds"/>, in that order, the oldest
+    /// per TMDB id, at most <see cref="MaxItems"/>.
+    /// </summary>
+    private async Task<List<Guid>> ItemIdsAsync(ItemViewer viewer, DiscoverKind kind, Guid self, List<string> tmdbIds, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var titleKinds = kinds.TitlesOf(kind);
         var rows = await (from e in db.ExternalIds
                           where e.Provider == "tmdb" && tmdbIds.Contains(e.Value)
                           join i in db.VisibleItemsFor(viewer) on e.ItemId equals i.Id
-                          where i.RemovedAt == null && i.Kind == kind && i.Id != self
+                          where i.RemovedAt == null && titleKinds.Contains(i.Kind) && i.Id != self
                           select new { e.Value, i.Id, i.CreatedAt })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var byTmdbId = new Dictionary<string, Guid>(StringComparer.Ordinal);
