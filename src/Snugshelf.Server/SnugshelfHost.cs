@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Snugshelf.Cleanup;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
@@ -173,7 +174,7 @@ public static class SnugshelfHost
             // Kein Server-Eintrag: Die Adresse hängt vom Betreiber ab (Reverse Proxy, Http:BaseUrl).
             document.Servers = [];
             return Task.CompletedTask;
-        }).DocumentItemKind());
+        }).DocumentItemKind().DocumentCatalogueId());
 
         return builder;
     }
@@ -314,4 +315,31 @@ public static class SnugshelfHost
     }
 
     private static bool IsItemKind(Type type) => (Nullable.GetUnderlyingType(type) ?? type) == typeof(ItemKind);
+
+    /// <summary>
+    /// The component <c>CatalogueId</c> as one string <c>provider:key</c> with its pattern (D166); the generator alone emits an
+    /// object with <c>provider</c> and <c>key</c> for the value type although its converter writes a string.
+    /// </summary>
+    private static OpenApiOptions DocumentCatalogueId(this OpenApiOptions options)
+    {
+        var defaultReferenceId = options.CreateSchemaReferenceId;
+        options.CreateSchemaReferenceId = info => IsCatalogueId(info.Type) ? nameof(CatalogueId) : defaultReferenceId(info);
+        options.AddSchemaTransformer((schema, context, _) =>
+        {
+            if (!IsCatalogueId(context.JsonTypeInfo.Type))
+                return Task.CompletedTask;
+            schema.Type = JsonSchemaType.String;
+            schema.Format = null;
+            schema.Enum = null;
+            schema.Properties?.Clear();
+            schema.Required?.Clear();
+            schema.Pattern = CatalogueId.Pattern;
+            schema.Examples = [JsonValue.Create("tmdb:603")];
+            schema.Description = "A catalogue title: <provider>:<key>, the provider id (lower case) and its key.";
+            return Task.CompletedTask;
+        });
+        return options;
+    }
+
+    private static bool IsCatalogueId(Type type) => (Nullable.GetUnderlyingType(type) ?? type) == typeof(CatalogueId);
 }

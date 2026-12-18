@@ -36,7 +36,7 @@ export function DiscoverCard({ entry }: { readonly entry: DiscoverEntry }) {
     <article className="discover-card">
       <div className="discover-media">
         {entry.itemId === null ? (
-          <Link to="/discover/$kind/$tmdbId" params={{ kind: entry.kind, tmdbId: entry.tmdbId }} tabIndex={-1} aria-hidden="true">
+          <Link to="/discover/$kind/$catalogueId" params={{ kind: entry.kind, catalogueId: entry.catalogueId }} tabIndex={-1} aria-hidden="true">
             <Poster entry={entry} />
           </Link>
         ) : (
@@ -60,7 +60,7 @@ export function DiscoverCard({ entry }: { readonly entry: DiscoverEntry }) {
       </div>
       <h3 className="discover-title">
         {entry.itemId === null ? (
-          <Link to="/discover/$kind/$tmdbId" params={{ kind: entry.kind, tmdbId: entry.tmdbId }}>
+          <Link to="/discover/$kind/$catalogueId" params={{ kind: entry.kind, catalogueId: entry.catalogueId }}>
             {entry.title}
           </Link>
         ) : (
@@ -73,7 +73,7 @@ export function DiscoverCard({ entry }: { readonly entry: DiscoverEntry }) {
       ) : (
         entry.itemId !== null && <Tag tone="ok">{t('discover.onShelf')}</Tag>
       )}
-      <CardRequestButton kind={entry.kind} tmdbId={entry.tmdbId} title={entry.title} availability={entry.availability} />
+      <CardRequestButton kind={entry.kind} catalogueId={entry.catalogueId} title={entry.title} availability={entry.availability} />
       {entry.overview !== null && <p className="discover-overview">{entry.overview}</p>}
       <ErrorText error={toggle.error} />
     </article>

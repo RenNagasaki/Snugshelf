@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Notifications;
@@ -193,11 +194,11 @@ public sealed class EpisodeAiredDetails : INotificationDetailSource
         var items = db.VisibleItemsFor(viewer);
         var shows = await items.Where(i => showIds.Contains(i.Id)).Select(i => new { i.Id, i.Title })
             .ToDictionaryAsync(i => i.Id, i => i.Title, cancellationToken).ConfigureAwait(false);
-        var tmdbIds = rows.Where(r => r.TargetItemId is null).Select(r => r.TargetTmdbId).OfType<string>().Distinct().ToList();
+        var targetKeys = rows.Where(r => r.TargetItemId is null).Select(r => r.TargetCatalogueKey).OfType<string>().Distinct().ToList();
         var wishes = await db.WatchlistWishes.AsNoTracking()
-            .Where(w => w.UserId == viewer.UserId && w.Kind == DiscoverKind.Show && tmdbIds.Contains(w.TmdbId))
-            .Select(w => new { w.TmdbId, w.Title }).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var wishTitles = wishes.GroupBy(w => w.TmdbId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Title, StringComparer.Ordinal);
+            .Where(w => w.UserId == viewer.UserId && w.Kind == DiscoverKind.Show && targetKeys.Contains(w.CatalogueKey))
+            .Select(w => new { w.CatalogueProvider, w.CatalogueKey, w.Title }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var wishTitles = wishes.GroupBy(w => CatalogueId.FromStored(w.CatalogueProvider, w.CatalogueKey)).ToDictionary(g => g.Key, g => g.First().Title);
 
         var result = new Dictionary<Guid, NotificationDetail>();
         foreach (var row in rows)
@@ -219,7 +220,7 @@ public sealed class EpisodeAiredDetails : INotificationDetailSource
                 title = showTitle;
                 details[NotificationDetailKeys.ShowId] = showId.ToString("D");
             }
-            else if (row.TargetTmdbId is { } tmdbId && wishTitles.TryGetValue(tmdbId, out var wishTitle))
+            else if (CatalogueId.FromStoredOrNull(row.TargetCatalogueProvider, row.TargetCatalogueKey) is { } target && wishTitles.TryGetValue(target, out var wishTitle))
             {
                 title = wishTitle;
             }

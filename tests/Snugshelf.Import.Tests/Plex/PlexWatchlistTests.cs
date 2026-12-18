@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using System.Net;
 using System.Text.Json.Nodes;
 using Snugshelf.Core.Entities;
@@ -83,12 +84,12 @@ public sealed class PlexWatchlistTests
         Assert.False(read.Private);
         Assert.Equal(2, read.Entries.Count);
         var movie = read.Entries[0];
-        Assert.Equal((DiscoverKind.Movie, "Moor", 2001, "501"), (movie.Kind, movie.Title, movie.Year, movie.TmdbId));
+        Assert.Equal((DiscoverKind.Movie, "Moor", 2001, "tmdb:501"), (movie.Kind, movie.Title, movie.Year, movie.CatalogueId?.ToString()));
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_700_000_000), movie.AddedAt);
         var show = read.Entries[1];
         Assert.Equal(DiscoverKind.Show, show.Kind);
         Assert.Equal(["9001", "9002"], show.ExternalIds.Where(i => i.Provider == "tvdb").Select(i => i.Value));
-        Assert.Equal("902", show.TmdbId);
+        Assert.Equal(TransitionalCatalogue.Tmdb("902"), show.CatalogueId);
         Assert.Null(show.AddedAt);
         Assert.All(server.Requests.Where(r => r.Host != PlexFakeServer.Url.Host), r => Assert.Equal(OwnerToken, r.Token));
     }
@@ -102,7 +103,7 @@ public sealed class PlexWatchlistTests
         var read = await Source(server).ReadAsync(Connection, Owner, Ct);
 
         var entry = Assert.Single(read.Entries);
-        Assert.Null(entry.TmdbId);
+        Assert.Null(entry.CatalogueId);
         Assert.Equal([new WatchlistExternalId("imdb", "tt0000777")], entry.ExternalIds);
     }
 
@@ -132,7 +133,7 @@ public sealed class PlexWatchlistTests
         var read = await Source(server).ReadAsync(Connection, Friend, Ct);
 
         var entry = Assert.Single(read.Entries);
-        Assert.Equal((DiscoverKind.Movie, "Ufer", "777"), (entry.Kind, entry.Title, entry.TmdbId));
+        Assert.Equal((DiscoverKind.Movie, "Ufer", "tmdb:777"), (entry.Kind, entry.Title, entry.CatalogueId?.ToString()));
         var call = Assert.Single(server.Requests, r => r.Host == "community.plex.tv");
         Assert.Equal(OwnerToken, call.Token);
     }

@@ -28,7 +28,7 @@ export const requestKeys = {
 };
 
 /** The title detail lives under `discover`, so a request change also refreshes the cards. */
-export const titleKey = (kind: RequestKind, tmdbId: string) => ['discover', 'title', kind, tmdbId] as const;
+export const titleKey = (kind: RequestKind, catalogueId: string) => ['discover', 'title', kind, catalogueId] as const;
 
 /** Live *arr values; kept outside `requests` so a `request-changed` event does not ask the instances again. */
 export const optionsKey = (kind: RequestKind, is4K: boolean) => ['request-options', kind, is4K] as const;
@@ -53,17 +53,17 @@ export function usePendingCount(enabled: boolean) {
   });
 }
 
-export function titleQuery(api: ApiClient, kind: RequestKind, tmdbId: string) {
+export function titleQuery(api: ApiClient, kind: RequestKind, catalogueId: string) {
   return queryOptions({
-    queryKey: titleKey(kind, tmdbId),
-    queryFn: async () => unwrap(await api.GET('/api/v1/discover/{kind}/{tmdbId}', { params: { path: { kind, tmdbId } } })),
+    queryKey: titleKey(kind, catalogueId),
+    queryFn: async () => unwrap(await api.GET('/api/v1/discover/{kind}/{catalogueId}', { params: { path: { kind, catalogueId } } })),
     staleTime: 0,
   });
 }
 
-export function useDiscoverTitle(kind: RequestKind, tmdbId: string, enabled = true) {
+export function useDiscoverTitle(kind: RequestKind, catalogueId: string, enabled = true) {
   const { api } = useServices();
-  return useQuery({ ...titleQuery(api, kind, tmdbId), enabled });
+  return useQuery({ ...titleQuery(api, kind, catalogueId), enabled });
 }
 
 export function useRequestOptions(kind: RequestKind, is4K: boolean, enabled: boolean) {
@@ -99,7 +99,7 @@ const quickDetailFreshMs = 30_000;
  * Send state of one request button: a quick request (title detail, local check, POST with the default request target)
  * or the dialog's body. One send at a time; the last outcome stays until the next send.
  */
-export function useSendRequest(kind: RequestKind, tmdbId: string) {
+export function useSendRequest(kind: RequestKind, catalogueId: string) {
   const { api } = useServices();
   const queries = useQueryClient();
   const { mutateAsync } = useCreateRequest();
@@ -129,11 +129,11 @@ export function useSendRequest(kind: RequestKind, tmdbId: string) {
   const quick = useCallback(
     (quality: Quality) =>
       run(quality, async () => {
-        const view = await queries.query({ ...titleQuery(api, kind, tmdbId), staleTime: quickDetailFreshMs });
+        const view = await queries.query({ ...titleQuery(api, kind, catalogueId), staleTime: quickDetailFreshMs });
         const draft = quickDraft(view, quality);
         return outcomeOfLocal(validateRequestDraft(draft, view), quality) ?? toRequestCreate(draft, undefined);
       }),
-    [run, queries, api, kind, tmdbId],
+    [run, queries, api, kind, catalogueId],
   );
 
   const submit = useCallback((body: RequestCreate, quality: Quality) => run(quality, () => Promise.resolve(body)), [run]);

@@ -7,6 +7,7 @@ using Snugshelf.Core.Notices;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Integrations.Arr;
+using Snugshelf.Integrations.Requests;
 
 namespace Snugshelf.Integrations.Sync;
 
@@ -193,7 +194,7 @@ public sealed partial class RequestSync(
         var present = false;
         if (request.Kind == DiscoverKind.Movie || RequestSyncRules.AiredEpisodes(request) is not null)
         {
-            var presence = await availability.PresenceAsync(null, request.Kind, request.TmdbId, request.Is4K,
+            var presence = await availability.PresenceAsync(null, request.Kind, RequestTitleIds.Of(request), request.Is4K,
                 request.Kind == DiscoverKind.Movie ? null : RequestSyncRules.AiredEpisodes(request), cancellationToken).ConfigureAwait(false);
             present = RequestSyncRules.LocallyPresent(request, presence);
         }
@@ -215,7 +216,7 @@ public sealed partial class RequestSync(
             return;
         counts.Available++;
         events.Publish(new RequestChangedClientEvent(request.UserId, request.Id, RequestChangedClientEvent.StatusOf(MediaRequestStatus.Available)));
-        events.Publish(new RequestBecameAvailable(request.Id, request.UserId, request.Kind, request.TmdbId, request.Is4K));
+        events.Publish(new RequestBecameAvailable(request.Id, request.UserId, request.Kind, RequestTitleIds.Of(request), request.Is4K));
     }
 
     /// <summary>New aired episodes from TMDB for a season without any, at most daily; TMDB down keeps the old data.</summary>
@@ -224,7 +225,7 @@ public sealed partial class RequestSync(
         var now = Now();
         if (!RequestSyncRules.NeedsAiredRefresh(request, now, options.Value.AiredRefresh))
             return request;
-        var title = await titles.GetTitleAsync(DiscoverKind.Show, request.TmdbId, includeAiredEpisodes: true, cancellationToken).ConfigureAwait(false);
+        var title = await titles.GetTitleAsync(DiscoverKind.Show, RequestTitleIds.Of(request), includeAiredEpisodes: true, cancellationToken).ConfigureAwait(false);
         if (title.Value is not { } show)
             return request;
         var aired = request.Seasons!.ToDictionary(s => s, s => show.Seasons.FirstOrDefault(t => t.Number == s)?.AiredEpisodes?.Order().ToList() ?? []);

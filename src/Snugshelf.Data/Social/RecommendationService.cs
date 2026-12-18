@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Avatars;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
@@ -12,10 +13,10 @@ using Snugshelf.Data.Items;
 namespace Snugshelf.Data.Social;
 
 /// <summary>
-/// The title of a recommendation: kind, TMDB id, display title and age rating stage. <see cref="OnShelf"/> = recommended
+/// The title of a recommendation: kind, catalogue id, display title and age rating stage. <see cref="OnShelf"/> = recommended
 /// from a library item, so a recipient must see a library item of that title; a Discover title only needs the age rating.
 /// </summary>
-public sealed record RecommendationTarget(DiscoverKind Kind, string TmdbId, string Title, int? AgeRating, bool OnShelf);
+public sealed record RecommendationTarget(DiscoverKind Kind, CatalogueId CatalogueId, string Title, int? AgeRating, bool OnShelf);
 
 /// <summary>A possible recipient; <see cref="AlreadyRecommended"/> = the caller's earlier recommendation of this title is still open.</summary>
 public sealed record RecommendationRecipientView(UserBrief User, bool AlreadyRecommended);
@@ -27,7 +28,7 @@ public sealed record RecommendationSendResult(Guid UserId, string? Code, Guid? R
 public sealed record RecommendationSendView(IReadOnlyList<RecommendationSendResult> Results);
 
 /// <summary>An open recommendation to the caller; <see cref="ItemId"/> = the library item the caller sees for it, else a Discover title.</summary>
-public sealed record RecommendationEntry(Guid Id, UserBrief From, string? Note, DateTimeOffset CreatedAt, DiscoverKind Kind, string TmdbId, Guid? ItemId);
+public sealed record RecommendationEntry(Guid Id, UserBrief From, string? Note, DateTimeOffset CreatedAt, DiscoverKind Kind, CatalogueId CatalogueId, Guid? ItemId);
 
 /// <summary>Payload keys of <c>recommendation</c> notifications.</summary>
 public static class RecommendationPayloadKeys
@@ -66,7 +67,7 @@ public sealed class RecommendationService(
     /// <summary>Dedupe key of the <c>recommendation</c> notification of a row.</summary>
     public static string DedupeKey(Guid recommendationId) => $"rec:{recommendationId:D}";
 
-    /// <summary>The title of a library item the sender sees: a movie or show with a TMDB id.</summary>
+    /// <summary>The title of a library item the sender sees: a movie or show with an external id of the catalogue provider.</summary>
     public async Task<SocialResult<RecommendationTarget>> ItemTargetAsync(ItemViewer sender, Guid itemId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(sender);
@@ -77,16 +78,16 @@ public sealed class RecommendationService(
                 i.Kind,
                 i.Title,
                 i.EffectiveAgeRating,
-                TmdbId = db.ExternalIds.Where(e => e.ItemId == i.Id && e.Provider == "tmdb").Select(e => e.Value).FirstOrDefault(),
+                CatalogueKey = db.ExternalIds.Where(e => e.ItemId == i.Id && e.Provider == TransitionalCatalogue.TmdbProviderId).Select(e => e.Value).FirstOrDefault(),
             })
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (item is null)
             return SocialResult<RecommendationTarget>.Fail(404, SocialErrors.ItemNotFound, "Item not found.");
         if (kinds.DiscoverKindOf(item.Kind) is not { } kind)
             return SocialResult<RecommendationTarget>.Fail(400, SocialErrors.RecommendationKindUnsupported, "Only movies and shows can be recommended.");
-        if (string.IsNullOrWhiteSpace(item.TmdbId))
-            return SocialResult<RecommendationTarget>.Fail(400, SocialErrors.RecommendationNoTmdbId, "The item has no TMDB id.");
-        return SocialResult<RecommendationTarget>.Ok(new RecommendationTarget(kind, item.TmdbId.Trim(), item.Title, item.EffectiveAgeRating, true));
+        if (!CatalogueId.TryCreate(TransitionalCatalogue.TmdbProviderId, item.CatalogueKey?.Trim(), out var catalogueId))
+            return SocialResult<RecommendationTarget>.Fail(400, SocialErrors.RecommendationNoTmdbId, "The item has no catalogue id.");
+        return SocialResult<RecommendationTarget>.Ok(new RecommendationTarget(kind, catalogueId, item.Title, item.EffectiveAgeRating, true));
     }
 
     /// <summary>Every active user except the sender who can see the title, by name.</summary>
@@ -160,7 +161,7 @@ public sealed class RecommendationService(
                 TargetItemId: candidate.ItemId,
                 TargetLibraryId: null,
                 TargetKind: target.Kind,
-                TargetTmdbId: target.TmdbId,
+                TargetCatalogueId: target.CatalogueId,
                 TargetAgeRating: target.AgeRating), cancellationToken).ConfigureAwait(false);
         }
         return SocialResult<RecommendationSendView>.Ok(new RecommendationSendView(results));
@@ -180,7 +181,7 @@ public sealed class RecommendationService(
             .Join(db.Users.AsNoTracking(), r => r.FromUserId, u => u.Id, (r, u) => new { Row = r, u.Name, u.AvatarFile })
             .OrderByDescending(r => r.Row.CreatedAt).ThenByDescending(r => r.Row.Id).Take(MaxScanned)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var local = await VisibleTitlesAsync(db, viewer, [.. rows.Select(r => (r.Row.Kind, r.Row.TmdbId))], cancellationToken).ConfigureAwait(false);
+        var local = await VisibleTitlesAsync(db, viewer, [.. rows.Select(r => (r.Row.Kind, CatalogueOf(r.Row)))], cancellationToken).ConfigureAwait(false);
 
         var result = new List<RecommendationEntry>();
         foreach (var row in rows)
@@ -188,7 +189,7 @@ public sealed class RecommendationService(
             if (!TryResolve(viewer, row.Row, local, libraryId, out var itemId))
                 continue;
             result.Add(new RecommendationEntry(row.Row.Id, new UserBrief(row.Row.FromUserId, row.Name, avatars.For(row.Row.FromUserId, row.AvatarFile)),
-                row.Row.Note, row.Row.CreatedAt, row.Row.Kind, row.Row.TmdbId, itemId));
+                row.Row.Note, row.Row.CreatedAt, row.Row.Kind, CatalogueOf(row.Row), itemId));
             if (result.Count == MaxListed)
                 break;
         }
@@ -213,11 +214,11 @@ public sealed class RecommendationService(
             .ConfigureAwait(false);
         if (!shown)
             return NotFound();
-        var local = await VisibleTitlesAsync(db, viewer, [(row.Kind, row.TmdbId)], cancellationToken).ConfigureAwait(false);
+        var local = await VisibleTitlesAsync(db, viewer, [(row.Kind, CatalogueOf(row))], cancellationToken).ConfigureAwait(false);
         if (!TryResolve(viewer, row, local, null, out _))
             return NotFound();
         await ContentReports.RaiseAsync(notices, db, $"recommendation:{recommendationId:D}",
-            $"the note of recommendation {recommendationId:D} ({(row.Kind == DiscoverKind.Movie ? "movie" : "show")} TMDB {row.TmdbId})", viewer.UserId, row.FromUserId,
+            $"the note of recommendation {recommendationId:D} ({(row.Kind == DiscoverKind.Movie ? "movie" : "show")} {CatalogueOf(row)})", viewer.UserId, row.FromUserId,
             row.Note, cancellationToken).ConfigureAwait(false);
         return SocialResult<bool>.Ok(true);
 
@@ -240,10 +241,10 @@ public sealed class RecommendationService(
     /// Whether the viewer sees the row and as which item: a visible library item of the title (in <paramref name="libraryId"/>
     /// when given), else a Discover title not sent from the shelf within the viewer's age rating.
     /// </summary>
-    private static bool TryResolve(ItemViewer viewer, Recommendation row, Dictionary<(DiscoverKind, string), List<(Guid Id, Guid LibraryId)>> local, Guid? libraryId,
+    private static bool TryResolve(ItemViewer viewer, Recommendation row, Dictionary<(DiscoverKind, CatalogueId), List<(Guid Id, Guid LibraryId)>> local, Guid? libraryId,
         out Guid? itemId)
     {
-        var items = local.GetValueOrDefault((row.Kind, row.TmdbId)) ?? [];
+        var items = local.GetValueOrDefault((row.Kind, CatalogueOf(row))) ?? [];
         itemId = null;
         if (libraryId is { } library)
         {
@@ -278,7 +279,8 @@ public sealed class RecommendationService(
             FromUserId = fromUserId,
             ToUserId = toUserId,
             Kind = target.Kind,
-            TmdbId = target.TmdbId,
+            CatalogueProvider = target.CatalogueId.Provider,
+            CatalogueKey = target.CatalogueId.Key,
             Note = note,
             AgeRating = target.AgeRating,
             FromShelf = target.OnShelf,
@@ -299,14 +301,22 @@ public sealed class RecommendationService(
         }
     }
 
-    private static Task<bool> OpenExistsAsync(SnugshelfDbContext db, Guid fromUserId, Guid toUserId, RecommendationTarget target, CancellationToken cancellationToken) =>
-        db.Recommendations.AnyAsync(r => r.FromUserId == fromUserId && r.ToUserId == toUserId && r.Kind == target.Kind && r.TmdbId == target.TmdbId
-            && r.DismissedAt == null, cancellationToken);
+    private static Task<bool> OpenExistsAsync(SnugshelfDbContext db, Guid fromUserId, Guid toUserId, RecommendationTarget target, CancellationToken cancellationToken)
+    {
+        var (provider, key) = (target.CatalogueId.Provider, target.CatalogueId.Key);
+        return db.Recommendations.AnyAsync(r => r.FromUserId == fromUserId && r.ToUserId == toUserId && r.Kind == target.Kind && r.CatalogueProvider == provider
+            && r.CatalogueKey == key && r.DismissedAt == null, cancellationToken);
+    }
 
-    private static async Task<HashSet<Guid>> OpenFromAsync(SnugshelfDbContext db, Guid fromUserId, RecommendationTarget target, CancellationToken cancellationToken) =>
-        [.. await db.Recommendations.AsNoTracking()
-            .Where(r => r.FromUserId == fromUserId && r.Kind == target.Kind && r.TmdbId == target.TmdbId && r.DismissedAt == null)
+    private static async Task<HashSet<Guid>> OpenFromAsync(SnugshelfDbContext db, Guid fromUserId, RecommendationTarget target, CancellationToken cancellationToken)
+    {
+        var (provider, key) = (target.CatalogueId.Provider, target.CatalogueId.Key);
+        return [.. await db.Recommendations.AsNoTracking()
+            .Where(r => r.FromUserId == fromUserId && r.Kind == target.Kind && r.CatalogueProvider == provider && r.CatalogueKey == key && r.DismissedAt == null)
             .Select(r => r.ToUserId).ToListAsync(cancellationToken).ConfigureAwait(false)];
+    }
+
+    private static CatalogueId CatalogueOf(Recommendation row) => CatalogueId.FromStored(row.CatalogueProvider, row.CatalogueKey);
 
     private sealed record Candidate(Guid Id, string Name, string NameKey, string? AvatarFile, Guid? ItemId);
 
@@ -316,10 +326,10 @@ public sealed class RecommendationService(
         var users = await db.Users.AsNoTracking().Where(u => !u.IsSystem && !u.Disabled && u.Id != senderId)
             .Select(u => new { u.Id, u.Name, u.NameKey, u.AvatarFile }).ToListAsync(cancellationToken).ConfigureAwait(false);
         var titleKinds = kinds.TitlesOf(target.Kind);
-        var tmdbId = target.TmdbId;
+        var (provider, key) = (target.CatalogueId.Provider, target.CatalogueId.Key);
         // The system view (every library not being deleted); each user's own view is applied in memory below.
         var items = await db.VisibleItemsFor(ItemViewer.Admin(Guid.Empty))
-            .Where(i => i.ParentId == null && titleKinds.Contains(i.Kind) && db.ExternalIds.Any(e => e.ItemId == i.Id && e.Provider == "tmdb" && e.Value == tmdbId))
+            .Where(i => i.ParentId == null && titleKinds.Contains(i.Kind) && db.ExternalIds.Any(e => e.ItemId == i.Id && e.Provider == provider && e.Value == key))
             .OrderBy(i => i.Id).Select(i => new { i.Id, i.LibraryId, i.EffectiveAgeRating })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
@@ -336,22 +346,23 @@ public sealed class RecommendationService(
         return result;
     }
 
-    /// <summary>Per (kind, TMDB id) the top-level movies and shows the viewer sees, by id.</summary>
-    private async Task<Dictionary<(DiscoverKind, string), List<(Guid Id, Guid LibraryId)>>> VisibleTitlesAsync(SnugshelfDbContext db, ItemViewer viewer,
-        IReadOnlyList<(DiscoverKind Kind, string TmdbId)> titles, CancellationToken cancellationToken)
+    /// <summary>Per (kind, catalogue id) the top-level movies and shows the viewer sees, by id.</summary>
+    private async Task<Dictionary<(DiscoverKind, CatalogueId), List<(Guid Id, Guid LibraryId)>>> VisibleTitlesAsync(SnugshelfDbContext db, ItemViewer viewer,
+        IReadOnlyList<(DiscoverKind Kind, CatalogueId CatalogueId)> titles, CancellationToken cancellationToken)
     {
-        var result = new Dictionary<(DiscoverKind, string), List<(Guid, Guid)>>();
-        var tmdbIds = titles.Select(t => t.TmdbId).Distinct(StringComparer.Ordinal).ToList();
-        if (tmdbIds.Count == 0)
+        var result = new Dictionary<(DiscoverKind, CatalogueId), List<(Guid, Guid)>>();
+        var keys = titles.Select(t => t.CatalogueId.Key).Distinct(StringComparer.Ordinal).ToList();
+        if (keys.Count == 0)
             return result;
+        var providers = titles.Select(t => t.CatalogueId.Provider).Distinct(StringComparer.Ordinal).ToList();
         var titleKinds = kinds.Titles();
         var rows = await db.VisibleItemsFor(viewer).Where(i => i.ParentId == null && titleKinds.Contains(i.Kind))
-            .Join(db.ExternalIds.Where(e => e.Provider == "tmdb" && tmdbIds.Contains(e.Value)), i => i.Id, e => e.ItemId,
-                (i, e) => new { i.Id, i.Kind, i.LibraryId, e.Value })
+            .Join(db.ExternalIds.Where(e => providers.Contains(e.Provider) && keys.Contains(e.Value)), i => i.Id, e => e.ItemId,
+                (i, e) => new { i.Id, i.Kind, i.LibraryId, e.Provider, e.Value })
             .OrderBy(r => r.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         foreach (var row in rows)
         {
-            var key = (kinds.DiscoverKindOf(row.Kind)!.Value, row.Value);
+            var key = (kinds.DiscoverKindOf(row.Kind)!.Value, CatalogueId.FromStored(row.Provider, row.Value));
             if (!result.TryGetValue(key, out var list))
                 result[key] = list = [];
             list.Add((row.Id, row.LibraryId));

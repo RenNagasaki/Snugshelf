@@ -29,18 +29,18 @@ const both = () => me({ canRequest4K: true });
 const withUhd = (over: Partial<DiscoverTitleView> = {}) => titleView({ rights: rights({ canRequest4K: true, hasDefault4KTarget: true }), ...over });
 
 function card(availability: Availability | undefined = { standard: { state: 'none' }, uhd: { state: 'none' } }, kind: 'movie' | 'show' = 'movie') {
-  const tmdbId = kind === 'movie' ? '603' : '1399';
+  const catalogueId = kind === 'movie' ? 'tmdb:603' : 'tmdb:1399';
   const title = kind === 'movie' ? 'The Matrix' : 'Game of Thrones';
   return function Page() {
-    return <CardRequestButton kind={kind} tmdbId={tmdbId} title={title} availability={availability} />;
+    return <CardRequestButton kind={kind} catalogueId={catalogueId} title={title} availability={availability} />;
   };
 }
 
 /** A card whose availability comes from the title detail, as the Discover list refreshes after a request. */
 function liveCard() {
   return function Page() {
-    const detail = useDiscoverTitle('movie', '603');
-    return <CardRequestButton kind="movie" tmdbId="603" title="The Matrix" availability={detail.data?.availability} />;
+    const detail = useDiscoverTitle('movie', 'tmdb:603');
+    return <CardRequestButton kind="movie" catalogueId="tmdb:603" title="The Matrix" availability={detail.data?.availability} />;
   };
 }
 
@@ -54,7 +54,7 @@ async function openMenu(name?: string) {
 
 describe('request menu', () => {
   it('lists Standard, 4K and Custom and closes on Escape and on a click outside', async () => {
-    renderWith(card(), { routes: { '/api/v1/users/me': both(), [titlePath('movie', '603')]: withUhd() } });
+    renderWith(card(), { routes: { '/api/v1/users/me': both(), [titlePath('movie', 'tmdb:603')]: withUhd() } });
     const button = await toggle();
     expect(button.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(button);
@@ -74,7 +74,7 @@ describe('request menu', () => {
 
   it('hides 4K once the detail shows no 4K default request target, and disables a requested quality', async () => {
     renderWith(card(), {
-      routes: { '/api/v1/users/me': both(), [titlePath('movie', '603')]: titleView({ availability: { standard: { state: 'requested' }, uhd: { state: 'none' } }, rights: rights({ canRequest4K: true }) }) },
+      routes: { '/api/v1/users/me': both(), [titlePath('movie', 'tmdb:603')]: titleView({ availability: { standard: { state: 'requested' }, uhd: { state: 'none' } }, rights: rights({ canRequest4K: true }) }) },
     });
     await openMenu();
     await waitFor(() => {
@@ -89,7 +89,7 @@ describe('request menu', () => {
 describe('quick request', () => {
   it('requests a movie in standard with the default request target and shows that it waits for approval', async () => {
     const { calls } = renderWith(card(), {
-      routes: { '/api/v1/users/me': me(), [titlePath('movie', '603')]: titleView() },
+      routes: { '/api/v1/users/me': me(), [titlePath('movie', 'tmdb:603')]: titleView() },
       handler: created(requestView({ status: 'pending' })),
     });
     await openMenu();
@@ -98,20 +98,20 @@ describe('quick request', () => {
     expect(await toggle('Waiting for approval The Matrix')).toBeDefined();
     expect(screen.getByRole('status').textContent).toBe('Waiting for approval');
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(writes(calls)).toEqual([{ method: 'POST', path: '/api/v1/requests', body: { kind: 'movie', tmdbId: '603', is4K: false } }]);
+    expect(writes(calls)).toEqual([{ method: 'POST', path: '/api/v1/requests', body: { kind: 'movie', catalogueId: 'tmdb:603', is4K: false } }]);
   });
 
   it('requests a show in 4K with its open seasons above 0', async () => {
-    const view = withUhd({ kind: 'show', tmdbId: '1399', title: 'Game of Thrones', seasons: [season(0, 'none'), season(1, 'none', 'available'), season(2, 'none')] });
+    const view = withUhd({ kind: 'show', catalogueId: 'tmdb:1399', title: 'Game of Thrones', seasons: [season(0, 'none'), season(1, 'none', 'available'), season(2, 'none')] });
     const { calls } = renderWith(card(undefined, 'show'), {
-      routes: { '/api/v1/users/me': both(), [titlePath('show', '1399')]: view },
+      routes: { '/api/v1/users/me': both(), [titlePath('show', 'tmdb:1399')]: view },
       handler: created(requestView({ kind: 'show', is4K: true, status: 'sent', seasons: [2] })),
     });
     await openMenu('Request Game of Thrones');
     fireEvent.click(screen.getByRole('button', { name: '4K' }));
 
     expect(await toggle('Requested in 4K Game of Thrones')).toBeDefined();
-    expect(writes(calls)).toEqual([{ method: 'POST', path: '/api/v1/requests', body: { kind: 'show', tmdbId: '1399', is4K: true, seasons: [2] } }]);
+    expect(writes(calls)).toEqual([{ method: 'POST', path: '/api/v1/requests', body: { kind: 'show', catalogueId: 'tmdb:1399', is4K: true, seasons: [2] } }]);
   });
 
   it('is busy from the click until the answer, sends once and keeps the focus', async () => {
@@ -119,7 +119,7 @@ describe('quick request', () => {
     const post = held();
     const { calls } = renderWith(card(), {
       routes: { '/api/v1/users/me': me() },
-      handler: (call) => (call.path === titlePath('movie', '603') ? detail.response : isPost(call) ? post.response : undefined),
+      handler: (call) => (call.path === titlePath('movie', 'tmdb:603') ? detail.response : isPost(call) ? post.response : undefined),
     });
     await openMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Standard' }));
@@ -146,14 +146,14 @@ describe('quick request', () => {
   });
 
   it('shows "already requested" and "already there" as states, not as errors', async () => {
-    renderWith(card(), { routes: { '/api/v1/users/me': me(), [titlePath('movie', '603')]: titleView() }, handler: refused('media_request.duplicate') });
+    renderWith(card(), { routes: { '/api/v1/users/me': me(), [titlePath('movie', 'tmdb:603')]: titleView() }, handler: refused('media_request.duplicate') });
     await openMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Standard' }));
     expect(await toggle('Already requested The Matrix')).toBeDefined();
     expect(screen.queryByRole('alert')).toBeNull();
     cleanup();
 
-    renderWith(card(), { routes: { '/api/v1/users/me': me(), [titlePath('movie', '603')]: titleView() }, handler: refused('media_request.already_available') });
+    renderWith(card(), { routes: { '/api/v1/users/me': me(), [titlePath('movie', 'tmdb:603')]: titleView() }, handler: refused('media_request.already_available') });
     await openMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Standard' }));
     expect(await toggle('Already on your shelf The Matrix')).toBeDefined();
@@ -166,7 +166,7 @@ describe('quick request', () => {
     ['a failed send without a code', created(requestView({ status: 'failed', failureCode: null })), 'Sending failed. An admin takes a look.'],
     ['a lost connection', (call: Call) => (isPost(call) ? Promise.reject(new TypeError('Failed to fetch')) : undefined), 'The server cannot be reached. Check the connection and reload the page.'],
   ])('shows the red cross and the text of %s below the button', async (_name, handler, text) => {
-    renderWith(card(), { routes: { '/api/v1/users/me': me(), [titlePath('movie', '603')]: titleView() }, handler });
+    renderWith(card(), { routes: { '/api/v1/users/me': me(), [titlePath('movie', 'tmdb:603')]: titleView() }, handler });
     await openMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Standard' }));
     expect((await screen.findByRole('alert')).textContent).toBe(text);
@@ -177,7 +177,7 @@ describe('quick request', () => {
   it('posts nothing when the title cannot be loaded or the quota does not cover the open seasons', async () => {
     const first = renderWith(card(), {
       routes: { '/api/v1/users/me': me() },
-      handler: (call) => (call.path === titlePath('movie', '603') ? problem(503, 'metadata.provider_unavailable') : undefined),
+      handler: (call) => (call.path === titlePath('movie', 'tmdb:603') ? problem(503, 'metadata.provider_unavailable') : undefined),
     });
     fireEvent.click(await toggle());
     fireEvent.click(await screen.findByRole('button', { name: 'Standard' }));
@@ -185,8 +185,8 @@ describe('quick request', () => {
     expect(writes(first.calls)).toEqual([]);
     cleanup();
 
-    const view = titleView({ kind: 'show', tmdbId: '1399', seasons: [season(1, 'none'), season(2, 'none'), season(3, 'none')], rights: rights({ showQuotaRemaining: 2 }) });
-    const second = renderWith(card(undefined, 'show'), { routes: { '/api/v1/users/me': me(), [titlePath('show', '1399')]: view } });
+    const view = titleView({ kind: 'show', catalogueId: 'tmdb:1399', seasons: [season(1, 'none'), season(2, 'none'), season(3, 'none')], rights: rights({ showQuotaRemaining: 2 }) });
+    const second = renderWith(card(undefined, 'show'), { routes: { '/api/v1/users/me': me(), [titlePath('show', 'tmdb:1399')]: view } });
     await openMenu('Request Game of Thrones');
     fireEvent.click(screen.getByRole('button', { name: 'Standard' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Your quota does not cover this. Wait until older requests leave the period.');
@@ -199,7 +199,7 @@ describe('quick request', () => {
     renderWith(liveCard(), {
       routes: { '/api/v1/users/me': both() },
       handler: (call) => {
-        if (call.path === titlePath('movie', '603')) return json(view());
+        if (call.path === titlePath('movie', 'tmdb:603')) return json(view());
         if (!isPost(call)) return undefined;
         requested = true;
         return json(requestView({ status: 'sent' }));
@@ -223,7 +223,7 @@ describe('quick request', () => {
     renderWith(liveCard(), {
       routes: { '/api/v1/users/me': me() },
       handler: (call) => {
-        if (call.path === titlePath('movie', '603')) return json(titleView({ availability: { standard: { state: requested ? 'requested' : 'none' }, uhd: { state: 'none' } } }));
+        if (call.path === titlePath('movie', 'tmdb:603')) return json(titleView({ availability: { standard: { state: requested ? 'requested' : 'none' }, uhd: { state: 'none' } } }));
         if (!isPost(call)) return undefined;
         requested = true;
         return json(requestView({ status: 'pending' }));
@@ -242,9 +242,9 @@ describe('quick request', () => {
 
 describe('custom request', () => {
   it('opens the dialog, sends its submit through the button and closes', async () => {
-    const view = titleView({ kind: 'show', tmdbId: '1399', title: 'Game of Thrones', seasons: [season(1, 'none'), season(2, 'none')] });
+    const view = titleView({ kind: 'show', catalogueId: 'tmdb:1399', title: 'Game of Thrones', seasons: [season(1, 'none'), season(2, 'none')] });
     const { calls } = renderWith(card(undefined, 'show'), {
-      routes: { '/api/v1/users/me': me(), [titlePath('show', '1399')]: view },
+      routes: { '/api/v1/users/me': me(), [titlePath('show', 'tmdb:1399')]: view },
       handler: created(requestView({ kind: 'show', status: 'pending', seasons: [2] })),
     });
     await openMenu('Request Game of Thrones');
@@ -255,12 +255,12 @@ describe('custom request', () => {
 
     expect(await toggle('Waiting for approval Game of Thrones')).toBeDefined();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(writes(calls)).toEqual([{ method: 'POST', path: '/api/v1/requests', body: { kind: 'show', tmdbId: '1399', is4K: false, seasons: [2] } }]);
+    expect(writes(calls)).toEqual([{ method: 'POST', path: '/api/v1/requests', body: { kind: 'show', catalogueId: 'tmdb:1399', is4K: false, seasons: [2] } }]);
   });
 
   it('keeps the dialog open on a local error and sends nothing', async () => {
-    const view = titleView({ kind: 'show', tmdbId: '1399', title: 'Game of Thrones', seasons: [season(1, 'none'), season(2, 'none')] });
-    const { calls } = renderWith(card(undefined, 'show'), { routes: { '/api/v1/users/me': me(), [titlePath('show', '1399')]: view } });
+    const view = titleView({ kind: 'show', catalogueId: 'tmdb:1399', title: 'Game of Thrones', seasons: [season(1, 'none'), season(2, 'none')] });
+    const { calls } = renderWith(card(undefined, 'show'), { routes: { '/api/v1/users/me': me(), [titlePath('show', 'tmdb:1399')]: view } });
     await openMenu('Request Game of Thrones');
     fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
     const form = await screen.findByRole('dialog', { name: 'Request Game of Thrones' });
@@ -279,7 +279,7 @@ describe('Discover card', () => {
       return (
         <>
           <AvailabilityBadges availability={availability} />
-          <CardRequestButton kind="movie" tmdbId="603" title="The Matrix" availability={availability} />
+          <CardRequestButton kind="movie" catalogueId="tmdb:603" title="The Matrix" availability={availability} />
         </>
       );
     }
@@ -306,9 +306,9 @@ describe('Discover card', () => {
 describe('item page slot', () => {
   const item = (over: Partial<ItemDetail>): ItemDetail => ({
     id: 'i1', libraryId: 'l1', parentId: null, kind: 'movie', title: 'The Matrix', sortTitle: 'Matrix', originalTitle: null, year: 1999,
-    indexNumber: null, parentIndexNumber: null, addedAt: '2026-12-01T00:00:00Z', addedAtSource: null, updatedAt: '2026-12-01T00:00:00Z',
+    indexNumber: null, parentIndexNumber: null, addedAt: '2026-12-01T00:00:00Z', addedAtSource: null, addedAtProvider: null, updatedAt: '2026-12-01T00:00:00Z',
     releaseDate: null, summary: null, rating: null, contentRating: null, ageRating: null, effectiveAgeRating: null, runtimeSeconds: null,
-    removedAt: null, reactivatedAt: null, externalIds: { tmdb: '603' }, genres: [], tags: [], collections: [], credits: [], images: [],
+    removedAt: null, reactivatedAt: null, externalIds: { tmdb: '603' }, catalogueId: 'tmdb:603', genres: [], tags: [], collections: [], credits: [], images: [],
     versions: [{ id: 'v1', name: null, width: 1920, height: 1080, videoRange: null }],
     userState: { watched: false, playCount: 0, favorite: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null, watchlist: false },
     lockedFields: null, episodeOrdering: null, version: 1, ...over,
@@ -320,7 +320,7 @@ describe('item page slot', () => {
 
   it('offers a Discover title without a library item from its availability', async () => {
     function Page() {
-      return <ItemRequestAction title={{ kind: 'movie', tmdbId: '603', name: 'The Matrix', availability: { standard: { state: 'available' }, uhd: { state: 'none' } } }} />;
+      return <ItemRequestAction title={{ kind: 'movie', catalogueId: 'tmdb:603', name: 'The Matrix', availability: { standard: { state: 'available' }, uhd: { state: 'none' } } }} />;
     }
     renderWith(Page, { routes: { '/api/v1/users/me': both() } });
     await openMenu('Request The Matrix');
@@ -349,16 +349,16 @@ describe('item page slot', () => {
     expect(menuEntries().map((b) => b.textContent)).toEqual(['Standard', '4K', 'Custom']);
   });
 
-  it('shows no button for a 4K movie without the standard right, without the 4K right, without a TMDB id or for a guest', async () => {
+  it('shows no button for a 4K movie without the standard right, without the 4K right, without a catalogue id or for a guest', async () => {
     for (const [detail, user] of [
       [item({ versions: [{ id: 'v2', name: null, width: 3840, height: 1600, videoRange: null }] }), me({ canRequest: false, canRequest4K: true })],
       [item({}), me({ canRequest4K: false })],
-      [item({ externalIds: {} }), both()],
+      [item({ externalIds: {}, catalogueId: null }), both()],
       [item({ kind: 'show' }), me({ isGuest: true, canRequest: true, canRequest4K: true })],
     ] as const) {
       const { calls } = renderWith(slot(detail), { routes: { '/api/v1/users/me': user } });
       await waitFor(() => {
-        expect(calls.some((c) => c.path === '/api/v1/users/me') || detail.externalIds.tmdb === undefined).toBe(true);
+        expect(calls.some((c) => c.path === '/api/v1/users/me') || detail.catalogueId === null).toBe(true);
       });
       expect(screen.queryByRole('button', { name: /^Request/ })).toBeNull();
       cleanup();

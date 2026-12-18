@@ -52,7 +52,7 @@ function renderWith(node: ReactNode, handler: Handler, auth: { userId?: string; 
   const root = createRootRoute({ component: () => <Outlet /> });
   const home = createRoute({ getParentRoute: () => root, path: '/', component: () => node });
   const item = createRoute({ getParentRoute: () => root, path: '/item/$id', component: () => <h2>item page</h2> });
-  const discover = createRoute({ getParentRoute: () => root, path: '/discover/$kind/$tmdbId', component: () => <h2>discover page</h2> });
+  const discover = createRoute({ getParentRoute: () => root, path: '/discover/$kind/$catalogueId', component: () => <h2>discover page</h2> });
   const router = createRouter({ routeTree: root.addChildren([home, item, discover]), history: createMemoryHistory({ initialEntries: ['/'] }) });
   render(
     <ServicesProvider services={services}>
@@ -88,11 +88,11 @@ describe('model', () => {
   });
 
   it('recommends a library item by id, a Discover title by kind and TMDB id, nothing else', () => {
-    expect(recommendTarget({ kind: 'movie', tmdbId: '949', itemId: 'item-1' })).toEqual({ itemId: 'item-1' });
-    expect(recommendTarget({ kind: 'show', tmdbId: '1399' })).toEqual({ kind: 'show', tmdbId: '1399' });
+    expect(recommendTarget({ kind: 'movie', catalogueId: 'tmdb:949', itemId: 'item-1' })).toEqual({ itemId: 'item-1' });
+    expect(recommendTarget({ kind: 'show', catalogueId: 'tmdb:1399' })).toEqual({ kind: 'show', catalogueId: 'tmdb:1399' });
     expect(recommendTarget({ kind: 'movie', itemId: 'item-1' })).toBeNull();
-    expect(recommendTarget({ kind: 'movie', tmdbId: '', itemId: 'item-1' })).toBeNull();
-    expect(recommendTarget({ kind: 'episode', tmdbId: '5', itemId: 'ep' })).toBeNull();
+    expect(recommendTarget({ kind: 'movie', catalogueId: '', itemId: 'item-1' })).toBeNull();
+    expect(recommendTarget({ kind: 'episode', catalogueId: 'tmdb:5', itemId: 'ep' })).toBeNull();
   });
 
   it('names every per-recipient outcome', () => {
@@ -108,7 +108,7 @@ describe('model', () => {
 
 describe('ItemReviews', () => {
   it('renders nothing for a Discover title or an episode', () => {
-    const { container } = render(<ItemReviews title={{ kind: 'movie', tmdbId: '603' }} />);
+    const { container } = render(<ItemReviews title={{ kind: 'movie', catalogueId: 'tmdb:603' }} />);
     expect(container.innerHTML).toBe('');
     const episode = render(<ItemReviews item={{ ...heat, kind: 'episode' }} title={{ kind: 'episode' }} />);
     expect(episode.container.innerHTML).toBe('');
@@ -116,7 +116,7 @@ describe('ItemReviews', () => {
 
   it('lists reviews with author and stars, and writes the own review', async () => {
     const list = { items: [review('r1', 'ben', 'Ben', 'A classic.', 80)], canWrite: true };
-    const { calls } = renderWith(<ItemReviews item={heat} title={{ kind: 'movie', itemId: 'item-1', tmdbId: '949' }} />, (call) => {
+    const { calls } = renderWith(<ItemReviews item={heat} title={{ kind: 'movie', itemId: 'item-1', catalogueId: 'tmdb:949' }} />, (call) => {
       if (call.method === 'GET' && call.path === '/api/v1/items/item-1/reviews') return json(list);
       if (call.method === 'PUT') {
         list.items = [review('r2', 'me', 'Me', 'Long but good.'), ...list.items];
@@ -195,7 +195,7 @@ describe('RecommendButton', () => {
       { user: { id: 'ben', name: 'Ben', avatarUrl: null }, alreadyRecommended: true },
       { user: { id: 'cleo', name: 'Cleo', avatarUrl: null }, alreadyRecommended: false },
     ];
-    const { calls } = renderWith(<RecommendButton title={{ kind: 'show', tmdbId: '1399', name: 'Dark' }} />, (call) => {
+    const { calls } = renderWith(<RecommendButton title={{ kind: 'show', catalogueId: 'tmdb:1399', name: 'Dark' }} />, (call) => {
       if (call.method === 'GET' && call.path === '/api/v1/recommendations/recipients') return json(recipients);
       if (call.method === 'POST')
         return json({ results: [{ userId: 'anna', code: null, recommendationId: 'rec-1' }, { userId: 'cleo', code: 'recommendation.duplicate', recommendationId: null }] });
@@ -218,9 +218,9 @@ describe('RecommendButton', () => {
     const status = await screen.findByRole('status');
     expect(within(status).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Sent to Anna.', 'Cleo already has your recommendation.']);
     expect(writes(calls)).toEqual([
-      { method: 'POST', path: '/api/v1/recommendations', body: { itemId: null, kind: 'show', tmdbId: '1399', userIds: ['anna', 'cleo'], note: 'Watch season 1 first.' } },
+      { method: 'POST', path: '/api/v1/recommendations', body: { itemId: null, kind: 'show', catalogueId: 'tmdb:1399', userIds: ['anna', 'cleo'], note: 'Watch season 1 first.' } },
     ]);
-    expect(calls.find((c) => c.path === '/api/v1/recommendations/recipients')?.search).toBe('?kind=show&tmdbId=1399');
+    expect(calls.find((c) => c.path === '/api/v1/recommendations/recipients')?.search).toBe('?kind=show&catalogueId=tmdb%3A1399');
   });
 });
 
@@ -232,7 +232,7 @@ describe('RecommendationsBlock', () => {
     note: null,
     createdAt: '2026-12-10T10:00:00Z',
     kind: 'movie',
-    tmdbId: '949',
+    catalogueId: 'tmdb:949',
     item: null,
     title: null,
     ...over,
@@ -253,8 +253,8 @@ describe('RecommendationsBlock', () => {
         id: 'rec-2',
         from: { id: 'ben', name: 'Ben', avatarUrl: null },
         kind: 'movie',
-        tmdbId: '603',
-        title: { kind: 'movie', tmdbId: '603', title: 'The Matrix', year: 1999, overview: null, posterUrl: null, rating: null, itemId: null, watchlist: false },
+        catalogueId: 'tmdb:603',
+        title: { kind: 'movie', catalogueId: 'tmdb:603', title: 'The Matrix', year: 1999, overview: null, posterUrl: null, rating: null, itemId: null, watchlist: false },
       }),
     ];
     const { calls, emit } = renderWith(<RecommendationsBlock />, (call) => {
@@ -268,7 +268,7 @@ describe('RecommendationsBlock', () => {
 
     const section = await screen.findByRole('region', { name: 'Recommended for you' });
     expect(within(section).getByRole('link', { name: 'Heat' }).getAttribute('href')).toBe('/item/item-1');
-    expect(within(section).getByRole('link', { name: 'The Matrix' }).getAttribute('href')).toBe('/discover/movie/603');
+    expect(within(section).getByRole('link', { name: 'The Matrix' }).getAttribute('href')).toBe('/discover/movie/tmdb%3A603');
     expect(within(section).getByText('From Anna')).toBeTruthy();
     expect(within(section).getByText('Long but worth it.')).toBeTruthy();
 
@@ -346,8 +346,8 @@ describe('Report and block (VIEWS.md 8.2)', () => {
   it('reports and blocks from a recommendation and reloads on user-blocks', async () => {
     let open: Recommendation[] = [
       {
-        id: 'rec-1', from: { id: 'anna', name: 'Anna', avatarUrl: null }, note: 'Rude note.', createdAt: '2026-12-10T10:00:00Z', kind: 'movie', tmdbId: '603',
-        item: null, title: { kind: 'movie', tmdbId: '603', title: 'The Matrix', year: 1999, overview: null, posterUrl: null, rating: null, itemId: null, watchlist: false },
+        id: 'rec-1', from: { id: 'anna', name: 'Anna', avatarUrl: null }, note: 'Rude note.', createdAt: '2026-12-10T10:00:00Z', kind: 'movie', catalogueId: 'tmdb:603',
+        item: null, title: { kind: 'movie', catalogueId: 'tmdb:603', title: 'The Matrix', year: 1999, overview: null, posterUrl: null, rating: null, itemId: null, watchlist: false },
       },
     ];
     const { calls, emit } = renderWith(<RecommendationsBlock />, (call) => {

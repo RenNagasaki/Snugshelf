@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -79,7 +80,7 @@ public sealed class EpisodeAirCheckTests(PostgresFixture postgres)
         // 23:30 UTC on the 11th is the 12th in Berlin: the episode of the 11th aired before this wish.
         db.WatchlistWishes.Add(new WatchlistWish
         {
-            UserId = wisher, Kind = DiscoverKind.Show, TmdbId = "200", Title = "Wished", AddedAt = new DateTimeOffset(2026, 12, 11, 23, 30, 0, TimeSpan.Zero),
+            UserId = wisher, Kind = DiscoverKind.Show, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "200", Title = "Wished", AddedAt = new DateTimeOffset(2026, 12, 11, 23, 30, 0, TimeSpan.Zero),
         });
         await db.SaveChangesAsync(Ct);
         return (show.Id, library.Id, watcher, wisher);
@@ -136,7 +137,7 @@ public sealed class EpisodeAirCheckTests(PostgresFixture postgres)
             (wisher, "aired:200:1x2", (Guid?)null, (Guid?)null, "200"),
             (watcher, "aired:95396:2x2", (Guid?)show, (Guid?)library, "95396"),
             (watcher, "aired:95396:2x3", (Guid?)show, (Guid?)library, "95396"),
-        ], rows.Select(r => (r.UserId, r.DedupeKey, r.TargetItemId, r.TargetLibraryId, r.TargetTmdbId!)));
+        ], rows.Select(r => (r.UserId, r.DedupeKey, r.TargetItemId, r.TargetLibraryId, r.TargetCatalogueKey!)));
         Assert.All(rows, r => Assert.Equal((NotificationKinds.EpisodeAired, (DiscoverKind?)DiscoverKind.Show), (r.Kind, r.TargetKind)));
         Assert.Equal((3L, 2L), (counters["notifications"], counters["shows"]));
         Assert.Equal(new DateOnly(2026, 12, 12), await CheckedThroughAsync(host));
@@ -155,6 +156,47 @@ public sealed class EpisodeAirCheckTests(PostgresFixture postgres)
         var again = await job.CheckAsync(Ct);
         Assert.Equal(0, again["notifications"]);
         Assert.Equal(3, await db.UserNotifications.CountAsync(Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Aired_notifications_from_before_the_upgrade_are_not_created_again(DatabaseKind kind)
+    {
+        var web = Tmdb();
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
+        var (show, library, watcher, wisher) = await SeedAsync(host);
+        var before = new DateTimeOffset(2026, 12, 11, 6, 0, 0, TimeSpan.Zero);
+        // The rows as the CatalogueIds migration leaves them: today's dedupe key and payload, target tmdb plus the old TargetTmdbId.
+        UserNotification Old(Guid user, string dedupeKey, Guid? item, Guid? lib, string key, int season, int episode, DateTimeOffset? readAt, DateTimeOffset? deletedAt) => new()
+        {
+            UserId = user, Kind = NotificationKinds.EpisodeAired, DedupeKey = dedupeKey, TargetItemId = item, TargetLibraryId = lib, TargetKind = DiscoverKind.Show,
+            TargetCatalogueProvider = "tmdb", TargetCatalogueKey = key, CreatedAt = before, ReadAt = readAt, DeletedAt = deletedAt,
+            PayloadJson = $$"""{"tmdbId":"{{key}}","season":{{season}},"episode":{{episode}},"airDate":"2026-12-10"}""",
+        };
+        await using (var db = await host.ContextAsync())
+        {
+            db.UserNotifications.AddRange(
+                Old(watcher, "aired:95396:2x2", show, library, "95396", 2, 2, readAt: before, deletedAt: null),
+                Old(watcher, "aired:95396:2x3", show, library, "95396", 2, 3, readAt: null, deletedAt: before),
+                Old(wisher, "aired:200:1x2", null, null, "200", 1, 2, readAt: null, deletedAt: null));
+            await db.SaveChangesAsync(Ct);
+        }
+        await SetCheckedThroughAsync(host, new DateOnly(2026, 12, 8));
+
+        var counters = await Job(host, new FakeTimeProvider(Now), "Europe/Berlin").CheckAsync(Ct);
+
+        Assert.Equal(0, counters["notifications"]);
+        await using var check = await host.ContextAsync();
+        var rows = await check.UserNotifications.AsNoTracking().OrderBy(n => n.DedupeKey).ToListAsync(Ct);
+        Assert.Equal(
+        [
+            (wisher, "aired:200:1x2", before, (DateTimeOffset?)null, (DateTimeOffset?)null),
+            (watcher, "aired:95396:2x2", before, (DateTimeOffset?)before, (DateTimeOffset?)null),
+            (watcher, "aired:95396:2x3", before, (DateTimeOffset?)null, (DateTimeOffset?)before),
+        ], rows.Select(r => (r.UserId, r.DedupeKey, r.CreatedAt, r.ReadAt, r.DeletedAt)));
+        var viewer = await host.Host.Services.GetRequiredService<IItemVisibilityCache>().GetViewerAsync(watcher, Ct);
+        var page = await host.Host.Services.GetRequiredService<NotificationService>().ListAsync(viewer!, null, 30, Ct);
+        Assert.Equal([("Severance", "2", "2", "tmdb:95396")], page!.Items.Select(i => (i.Title!, i.Details["season"], i.Details["episode"], i.Target.CatalogueId?.ToString())));
     }
 
     [Theory]

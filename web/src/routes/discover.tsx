@@ -11,7 +11,7 @@ import { rootRoute, type NavEntry } from './root';
 /**
  * Bereich `discover` (D127): `/discover?category=&list=&kind=`, Seitenleiste (Liste) order 6, Bausteine in `src/discover/`
  * (auch der Abschnitt „Noch nicht im Regal“ der Merkliste), Texte `locales/<sprache>/discover.json`. Detailseite
- * `/discover/$kind/$tmdbId` (D149).
+ * `/discover/$kind/$catalogueId` (D149).
  */
 const discoverRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -33,19 +33,19 @@ const discoverRoute = createRoute({
   },
 });
 
-/** Detail page of a TMDB title (D149), `kind` movie or show; any other kind is the 404 state of the page. */
+/** Detail page of a catalogue title (D149, D166), `kind` movie or show; any other kind is the 404 state of the page. */
 const discoverDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/discover/$kind/$tmdbId',
-  loader: ({ context, cause, params: { kind, tmdbId } }) =>
+  path: '/discover/$kind/$catalogueId',
+  loader: ({ context, cause, params: { kind, catalogueId } }) =>
     isDiscoverKind(kind)
-      ? preload(context, cause, (client, api) => client.query({ ...discoverDetailsQuery(api, kind, tmdbId), staleTime: 'static' }))
+      ? preload(context, cause, (client, api) => client.query({ ...discoverDetailsQuery(api, kind, catalogueId), staleTime: 'static' }))
       : undefined,
   component: function DiscoverDetailRoute() {
-    const { kind, tmdbId } = discoverDetailRoute.useParams();
+    const { kind, catalogueId } = discoverDetailRoute.useParams();
     return (
       <RequireAuth skeleton={<DiscoverDetailSkeleton />}>
-        <DiscoverDetailPage key={`${kind}-${tmdbId}`} kind={kind} tmdbId={tmdbId} />
+        <DiscoverDetailPage key={`${kind}-${catalogueId}`} kind={kind} catalogueId={catalogueId} />
       </RequireAuth>
     );
   },

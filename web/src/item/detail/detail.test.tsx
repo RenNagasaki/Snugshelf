@@ -20,7 +20,7 @@ function detail(over: Record<string, unknown>) {
     id: 'x', libraryId: 'lib', parentId: null, kind: 'movie', title: 'X', sortTitle: 'X', originalTitle: null, year: null, indexNumber: null,
     parentIndexNumber: null, addedAt: '2026-01-01T00:00:00Z', addedAtSource: null, updatedAt: '2026-01-01T00:00:00Z', releaseDate: null,
     summary: null, rating: null, contentRating: null, ageRating: null, effectiveAgeRating: null, runtimeSeconds: null, removedAt: null,
-    reactivatedAt: null, externalIds: {}, genres: [], tags: [], collections: [], credits: [], images: [], versions: [], userState,
+    reactivatedAt: null, externalIds: {}, catalogueId: null, genres: [], tags: [], collections: [], credits: [], images: [], versions: [], userState,
     lockedFields: null, episodeOrdering: null, version: 1, ...over,
   };
 }
@@ -137,17 +137,17 @@ describe('Detailseite', () => {
     expect(router.state.location.href).toBe('/search?q=bunny');
   });
 
-  it('a movie with a TMDB id shows trailers, gallery and the TMDB rating from its extras, and the slots get item and title', async () => {
+  it('a movie with a catalogue id shows trailers, gallery and the TMDB rating from its extras, and the slots get item and title', async () => {
     const seen: ItemSlotProps[] = [];
     const Probe = (props: ItemSlotProps) => {
       seen.push(props);
-      return <p>probe {props.title.tmdbId}</p>;
+      return <p>probe {props.title.catalogueId}</p>;
     };
     const requests: string[] = [];
     renderAt(
       '/item/m',
       services({
-        '/api/v1/items/m': detail({ id: 'm', title: 'Big Buck Bunny', rating: 72, externalIds: { tmdb: '10378' } }),
+        '/api/v1/items/m': detail({ id: 'm', title: 'Big Buck Bunny', rating: 72, externalIds: { tmdb: '10378' }, catalogueId: 'tmdb:10378' }),
         '/api/v1/items/m/extras': {
           trailers: [{ key: 'trailer-de1', name: 'Deutscher Trailer', type: 'Trailer', language: 'de' }],
           gallery: [{ kind: 'backdrop', thumbUrl: 'api/v1/images/tmdb/b1.jpg?st=1&size=w300', url: 'api/v1/images/tmdb/b1.jpg?st=1&size=w1280', width: 1920, height: 1080 }],
@@ -163,20 +163,20 @@ describe('Detailseite', () => {
     expect(rating).toBe('6.4 (1,234 votes)');
     expect(screen.queryByText('72 / 100')).toBeNull();
     expect(screen.getByRole('button', { name: 'Open image 1 of 1' })).toBeDefined();
-    expect(screen.getAllByText('probe 10378')).toHaveLength(3);
+    expect(screen.getAllByText('probe tmdb:10378')).toHaveLength(3);
     const last = seen.at(-1);
     expect([last?.item?.id, last?.title.kind, last?.title.itemId, last?.title.name]).toEqual(['m', 'movie', 'm', 'Big Buck Bunny']);
     expect(requests.filter((r) => r.startsWith('/api/v1/items/m/extras'))).toEqual(['/api/v1/items/m/extras']);
   });
 
-  it('without a TMDB id no extras are asked for; failing extras keep the page with the own rating', async () => {
+  it('without a catalogue id no extras are asked for; failing extras keep the page with the own rating', async () => {
     const requests: string[] = [];
     renderAt('/item/a', services({ '/api/v1/items/a': detail({ id: 'a', title: 'Home video', rating: 50 }) }, requests));
     expect(await screen.findByText('50 / 100')).toBeDefined();
     expect(requests.filter((r) => r.includes('/extras'))).toEqual([]);
     cleanup();
 
-    renderAt('/item/b', services({ '/api/v1/items/b': detail({ id: 'b', title: 'Broken extras', rating: 61, externalIds: { tmdb: '1' } }) }));
+    renderAt('/item/b', services({ '/api/v1/items/b': detail({ id: 'b', title: 'Broken extras', rating: 61, externalIds: { tmdb: '1' }, catalogueId: 'tmdb:1' }) }));
     expect(await screen.findByRole('heading', { name: 'Broken extras' })).toBeDefined();
     expect(await screen.findByText('61 / 100')).toBeDefined();
     expect(screen.queryByRole('region', { name: 'Trailers' })).toBeNull();

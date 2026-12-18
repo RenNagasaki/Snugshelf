@@ -389,7 +389,7 @@ export interface paths {
         };
         /**
          * A person with signed photoUrl and the visible movies and shows they act in, direct or write (one entry per item, an episode credit counts for its show), newest year first, then by sort title. ETag over the content.
-         * @description 404 person.not_found: unknown person, or no visible movie or show unless Discover has seen the person (TMDB id and discoverSeenAt set, then items is empty).
+         * @description 404 person.not_found: unknown person, or no visible movie or show unless Discover has seen the person (a catalogue provider key and catalogueSeenAt set, then items is empty).
          */
         get: operations["getPerson"];
         put?: never;
@@ -912,7 +912,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Collections of a library, by name: TMDB/NFO collections with a title the user sees there, the library's shared collections and the user's own personal ones (manual or smart). itemCount and preview (up to 4 cards) count only titles the user sees.
+         * Collections of a library, by name: provider collections (kind provider: from the metadata provider, field provider, or an NFO set with provider null) with a title the user sees there, the library's shared collections and the user's own personal ones (manual or smart). itemCount and preview (up to 4 cards) count only titles the user sees.
          * @description itemId: manual collections report containsItem for that title. 404 library.not_found (unknown, not accessible or being deleted).
          */
         get: operations["listLibraryCollections"];
@@ -972,8 +972,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Admin content overview (D155): movies and shows that are not removed, of one library (libraryId) or of all, with poster, title, year, match state, TMDB id and added date. Fix a row with POST /items/{id}/match.
-         * @description matchState: unmatched (no tmdb, imdb or tvdb id), matched (id from the scan or the refresh), manual (fix-match, external ids locked). query searches the folded titles (title, original and sort title). unmatched=true keeps only unmatched rows. sort = title|year|matchState|tmdbId|addedAt (default title), desc; rows without a value come last in both directions. page from 1, pageSize 1 to 200 (default 50); total counts every matching row. 400 item.field_invalid. 404 library.not_found.
+         * Admin content overview (D155): movies and shows that are not removed, of one library (libraryId) or of all, with poster, title, year, match state, catalogue id (catalogueId, tmdb:603) and added date. Fix a row with POST /items/{id}/match.
+         * @description matchState: unmatched (no tmdb, imdb or tvdb id), matched (id from the scan or the refresh), manual (fix-match, external ids locked). query searches the folded titles (title, original and sort title). unmatched=true keeps only unmatched rows. sort = title|year|matchState|catalogueId|addedAt (default title), desc; rows without a value come last in both directions. page from 1, pageSize 1 to 200 (default 50); total counts every matching row. 400 item.field_invalid. 404 library.not_found.
          */
         get: operations["listAdminContent"];
         put?: never;
@@ -2344,7 +2344,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/discover/{kind}/{tmdbId}": {
+    "/api/v1/discover/{kind}/{catalogueId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2352,8 +2352,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One TMDB title for the request dialog (D146): title data, seasons with their state per quality, availability per quality, the viewer's request rights, remaining quota and whether a default request target exists per quality.
-         * @description kind = movie|show. Seasons and their state follow the exact rule: a season is available in a quality when every aired episode (TMDB air date up to today) has a local version of it; season 0 is listed but never counts for the title. Requested and downloading come from open requests of any user, from titles a Sonarr/Radarr instance with a request target already holds (matched by TMDB or TVDB id; a season only when it is held) and the *arr queue, on an instance shared by both qualities only for the requested or held one. Movie and show quota remaining are null when unlimited. 400 discover.id_invalid, 404 discover.not_found, 503 metadata.provider_unavailable.
+         * One catalogue title for the request dialog (D146): title data, seasons with their state per quality, availability per quality, the viewer's request rights, remaining quota and whether a default request target exists per quality.
+         * @description kind = movie|show, catalogueId = <provider>:<key> (tmdb:603). Seasons and their state follow the exact rule: a season is available in a quality when every aired episode (TMDB air date up to today) has a local version of it; season 0 is listed but never counts for the title. Requested and downloading come from open requests of any user, from titles a Sonarr/Radarr instance with a request target already holds (matched by TMDB or TVDB id; a season only when it is held) and the *arr queue, on an instance shared by both qualities only for the requested or held one. Movie and show quota remaining are null when unlimited. 400 discover.id_invalid (malformed catalogueId or a tmdb key that is no positive number), 404 discover.not_found (also a provider no catalogue serves), 503 metadata.provider_unavailable.
          */
         get: operations["discoverTitle"];
         put?: never;
@@ -2364,7 +2364,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/discover/{kind}/{tmdbId}/details": {
+    "/api/v1/discover/{kind}/{catalogueId}/details": {
         parameters: {
             query?: never;
             header?: never;
@@ -2372,8 +2372,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The Discover detail page of a TMDB title (D149): texts in the server language (English fallback), facts, gallery, trailers, cast and crew with local person ids, and itemId, watchlist and availability as in the Discover lists.
-         * @description kind = movie|show. contentRating is the raw certification of the Discover region (from the server language xx-YY the country YY, otherwise US), ageRating its age level (null when the country has no table or the value is unknown). rating 0 to 100 and voteCount from TMDB, runtimeMinutes from the movie runtime or the first episode run time of a show. posterUrl (w780), backdropUrl (w1280) and gallery (up to 20 backdrops with thumbUrl w300 and url w1280, then up to 10 posters with thumbUrl w185 and url w780) are signed Snugshelf URLs. trailers: YouTube trailers and teasers ranked by the viewer's trailer languages (audio language of the playback settings when set, server language, English, the original language; no language last), then official, then newest, at most 10; key is the YouTube video id. A client that embeds a trailer must send a Referer (YouTube refuses embeds without one; the WebUI uses referrerpolicy strict-origin-when-cross-origin on the youtube-nocookie.com frame). cast: up to 20 by TMDB order; crew: up to 10, movies directors then writers, shows the creators (kind writer, role Creator) first, then directors and writers by episode count, one entry per person with the jobs joined in role. Every listed person exists locally (personId for GET /people/{id}). TMDB data is cached for 30 minutes per set of trailer languages. 400 discover.id_invalid, 404 discover.not_found (also for a title TMDB marks adult), 503 metadata.provider_unavailable.
+         * The Discover detail page of a catalogue title (D149): texts in the server language (English fallback), facts, gallery, trailers, cast and crew with local person ids, and itemId, watchlist and availability as in the Discover lists.
+         * @description kind = movie|show, catalogueId = <provider>:<key> (tmdb:603). contentRating is the raw certification of the Discover region (from the server language xx-YY the country YY, otherwise US), ageRating its age level (null when the country has no table or the value is unknown). rating 0 to 100 and voteCount from TMDB, runtimeMinutes from the movie runtime or the first episode run time of a show. posterUrl (w780), backdropUrl (w1280) and gallery (up to 20 backdrops with thumbUrl w300 and url w1280, then up to 10 posters with thumbUrl w185 and url w780) are signed Snugshelf URLs. trailers: YouTube trailers and teasers ranked by the viewer's trailer languages (audio language of the playback settings when set, server language, English, the original language; no language last), then official, then newest, at most 10; key is the YouTube video id. A client that embeds a trailer must send a Referer (YouTube refuses embeds without one; the WebUI uses referrerpolicy strict-origin-when-cross-origin on the youtube-nocookie.com frame). cast: up to 20 by TMDB order; crew: up to 10, movies directors then writers, shows the creators (kind writer, role Creator) first, then directors and writers by episode count, one entry per person with the jobs joined in role. Every listed person exists locally (personId for GET /people/{id}). TMDB data is cached for 30 minutes per set of trailer languages. 400 discover.id_invalid, 404 discover.not_found (also for a title TMDB marks adult and a provider no catalogue serves), 503 metadata.provider_unavailable.
          */
         get: operations["discoverTitleDetails"];
         put?: never;
@@ -2394,8 +2394,8 @@ export interface paths {
         /** Own watchlist entries for titles that are in no visible library, newest first. A title that arrived in a library becomes the watchlist mark of its item (keeping the time) and leaves this list. */
         get: operations["listWishes"];
         /**
-         * Put a TMDB title on the own watchlist. If it is in a visible library the item is marked (like PUT /items/{id}/state), otherwise a wish with title, year and poster from TMDB is stored. Again keeps the time.
-         * @description 400 discover.id_invalid, 404 discover.not_found (TMDB does not know it), 503 metadata.provider_unavailable.
+         * Put a catalogue title (kind, catalogueId tmdb:603) on the own watchlist. If it is in a visible library the item is marked (like PUT /items/{id}/state), otherwise a wish with title, year and poster from the catalogue is stored. Again keeps the time.
+         * @description 400 discover.id_invalid (malformed catalogueId or a tmdb key that is no positive number), 404 discover.not_found (the catalogue does not know it, or no catalogue serves its provider), 503 metadata.provider_unavailable.
          */
         put: operations["addWish"];
         post?: never;
@@ -2405,7 +2405,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/discover/watchlist/{kind}/{tmdbId}": {
+    "/api/v1/discover/watchlist/{kind}/{catalogueId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2415,7 +2415,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove an own wish (kind = movie|show). A missing wish is no error; the mark of an item goes through PUT /items/{id}/state. */
+        /** Remove an own wish (kind = movie|show, catalogueId tmdb:603). A missing wish is no error; the mark of an item goes through PUT /items/{id}/state. */
         delete: operations["removeWish"];
         options?: never;
         head?: never;
@@ -3892,8 +3892,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Users the caller can recommend a title to, by name: active users except the caller who can see it. For a library item (itemId) they must see a library item of that title, for a Discover title (kind, tmdbId) its age rating must fit them. alreadyRecommended = the caller's earlier recommendation to that user is still open.
-         * @description 400 request.invalid: neither itemId nor kind and tmdbId. 400 discover.id_invalid: bad kind or tmdbId. 400 recommendation.no_tmdb_id: the item has no TMDB id. 400 recommendation.kind_unsupported: not a movie or show. 404 item.not_found, 404 discover.not_found: unknown or not visible. 503 metadata.provider_unavailable: TMDB cannot be reached.
+         * Users the caller can recommend a title to, by name: active users except the caller who can see it. For a library item (itemId) they must see a library item of that title, for a Discover title (kind, catalogueId) its age rating must fit them. alreadyRecommended = the caller's earlier recommendation to that user is still open.
+         * @description 400 request.invalid: neither itemId nor kind and catalogueId. 400 discover.id_invalid: bad kind or catalogueId. 400 recommendation.no_tmdb_id: the item has no TMDB id. 400 recommendation.kind_unsupported: not a movie or show. 404 item.not_found, 404 discover.not_found: unknown, not visible or a provider no catalogue serves. 503 metadata.provider_unavailable: TMDB cannot be reached.
          */
         get: operations["listRecommendationRecipients"];
         put?: never;
@@ -3916,7 +3916,7 @@ export interface paths {
         put?: never;
         /**
          * Recommend a library item or a Discover title to 1 to 50 users with an optional note (trimmed, at most 500 characters). One result per distinct user: code null = sent (recommendationId), recommendation.recipient_invalid = unknown, the caller or cannot see the title, recommendation.duplicate = the caller's earlier recommendation of this title to that user is still open. Each recipient gets a notification of kind recommendation.
-         * @description 400 request.invalid: neither itemId nor kind and tmdbId. 400 recommendation.targets_invalid: no users or too many. 400 recommendation.note_invalid: note too long. 400 discover.id_invalid, 400 recommendation.no_tmdb_id, 400 recommendation.kind_unsupported, 404 item.not_found, 404 discover.not_found, 503 metadata.provider_unavailable as for the recipients.
+         * @description 400 request.invalid: neither itemId nor kind and catalogueId. 400 recommendation.targets_invalid: no users or too many. 400 recommendation.note_invalid: note too long. 400 discover.id_invalid, 400 recommendation.no_tmdb_id, 400 recommendation.kind_unsupported, 404 item.not_found, 404 discover.not_found, 503 metadata.provider_unavailable as for the recipients.
          */
         post: operations["sendRecommendation"];
         delete?: never;
@@ -4155,22 +4155,22 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A collection with a page of the titles the user sees, in the collection's order (manual: as arranged, TMDB/NFO: by year, smart: by title, its filter evaluated now). cursor from nextCursor, limit 1 to 500 (default 100). libraryId narrows a TMDB/NFO collection to one library.
-         * @description 400 item.cursor_invalid. 404 collection.not_found (unknown, another user's personal collection, a library without access, or a TMDB/NFO collection without a visible title).
+         * A collection with a page of the titles the user sees, in the collection's order (manual: as arranged, provider: by year, smart: by title, its filter evaluated now). cursor from nextCursor, limit 1 to 500 (default 100). libraryId narrows a provider collection to one library.
+         * @description 400 item.cursor_invalid. 404 collection.not_found (unknown, another user's personal collection, a library without access, or a provider collection without a visible title).
          */
         get: operations["getCollection"];
         put?: never;
         post?: never;
         /**
          * Delete a manual or smart collection; the titles stay on the shelf.
-         * @description 403 collection.forbidden. 404 collection.not_found. 409 collection.read_only (TMDB/NFO).
+         * @description 403 collection.forbidden. 404 collection.not_found. 409 collection.read_only (kind provider).
          */
         delete: operations["deleteCollection"];
         options?: never;
         head?: never;
         /**
          * Rename a collection or replace the filter of a smart one; missing fields stay. Personal collections by their owner, shared ones by admins.
-         * @description 400 collection.name_invalid, collection.filter_invalid, collection.kind_invalid (filter on a manual collection). 403 collection.forbidden. 404 collection.not_found. 409 collection.read_only (TMDB/NFO).
+         * @description 400 collection.name_invalid, collection.filter_invalid, collection.kind_invalid (filter on a manual collection). 403 collection.forbidden. 404 collection.not_found. 409 collection.read_only (kind provider).
          */
         patch: operations["updateCollection"];
         trace?: never;
@@ -4205,7 +4205,7 @@ export interface paths {
         get?: never;
         /**
          * Change the titles of a manual collection, in this order: remove takes titles out (unknown ones ignored), add appends movies and shows of the collection's library (present ones stay), order is the new order of every title you see afterwards (titles you cannot see keep their places). Returns the collection.
-         * @description 400 collection.wrong_library (a title of another library), collection.item_invalid (not a movie or show), collection.order_invalid, collection.too_large. 403 collection.forbidden. 404 collection.not_found, item.not_found. 409 collection.read_only (TMDB/NFO), collection.not_manual (smart), collection.conflict (concurrent change).
+         * @description 400 collection.wrong_library (a title of another library), collection.item_invalid (not a movie or show), collection.order_invalid, collection.too_large. 403 collection.forbidden. 404 collection.not_found, item.not_found. 409 collection.read_only (kind provider), collection.not_manual (smart), collection.conflict (concurrent change).
          */
         put: operations["changeCollectionItems"];
         post?: never;
@@ -4700,7 +4700,7 @@ export interface components {
             episodeNumber?: null | number | string;
         };
         /** @enum {unknown} */
-        AddedAtSource: "import" | "arr" | "nfo" | "mTime" | "scan" | null;
+        AddedAtSource: "import" | "provider" | "mTime" | "scan" | null;
         AddonListView: {
             restartAllowed: boolean;
             restartPending: boolean;
@@ -4749,7 +4749,7 @@ export interface components {
             year: null | number | string;
             poster: null | components["schemas"]["ItemImageView"];
             matchState: components["schemas"]["AdminMatchState"];
-            tmdbId: null | string;
+            catalogueId: null | components["schemas"]["CatalogueId"];
             /** Format: date-time */
             addedAt: string;
         };
@@ -5083,6 +5083,11 @@ export interface components {
             type: "toast";
             text: string;
         };
+        /**
+         * @description A catalogue title: <provider>:<key>, the provider id (lower case) and its key.
+         * @example tmdb:603
+         */
+        CatalogueId: string;
         ChangePasswordRequest: {
             currentPassword: null | string;
             newPassword: null | string;
@@ -5572,7 +5577,7 @@ export interface components {
             order?: null | string[];
         };
         /** @enum {unknown} */
-        CollectionKind: "tmdb" | "manual" | "smart";
+        CollectionKind: "provider" | "manual" | "smart";
         CollectionPage: {
             collection: components["schemas"]["CollectionView"];
             items: components["schemas"]["ItemCard"][];
@@ -5587,6 +5592,7 @@ export interface components {
             id: string;
             name: string;
             kind: components["schemas"]["CollectionKind"];
+            provider: null | string;
             shared: boolean;
             /** Format: uuid */
             libraryId: null | string;
@@ -5742,7 +5748,7 @@ export interface components {
         };
         DiscoverDetailsView: {
             kind: components["schemas"]["DiscoverKind"];
-            tmdbId: string;
+            catalogueId: components["schemas"]["CatalogueId"];
             title: string;
             originalTitle: null | string;
             /** Format: int32 */
@@ -5777,7 +5783,7 @@ export interface components {
         };
         DiscoverEntry: {
             kind: components["schemas"]["DiscoverKind"];
-            tmdbId: string;
+            catalogueId: components["schemas"]["CatalogueId"];
             title: string;
             /** Format: int32 */
             year: null | number | string;
@@ -5826,7 +5832,7 @@ export interface components {
         };
         DiscoverTitleView: {
             kind: components["schemas"]["DiscoverKind"];
-            tmdbId: string;
+            catalogueId: components["schemas"]["CatalogueId"];
             title: string;
             /** Format: int32 */
             year: null | number | string;
@@ -6427,6 +6433,7 @@ export interface components {
             /** Format: date-time */
             addedAt: string;
             addedAtSource: null | components["schemas"]["AddedAtSource"];
+            addedAtProvider: null | string;
             /** Format: date-time */
             updatedAt: string;
             /** Format: date */
@@ -6448,6 +6455,7 @@ export interface components {
             externalIds: {
                 [key: string]: string;
             };
+            catalogueId: null | components["schemas"]["CatalogueId"];
             genres: string[];
             tags: string[];
             collections: string[];
@@ -6723,7 +6731,7 @@ export interface components {
             /** Format: uuid */
             libraryId: null | string;
             kind: null | components["schemas"]["DiscoverKind"];
-            tmdbId: null | string;
+            catalogueId: null | components["schemas"]["CatalogueId"];
         };
         NotificationView: {
             /** Format: uuid */
@@ -6958,7 +6966,7 @@ export interface components {
             /** Format: uuid */
             itemId: null | string;
             kind: null | string;
-            tmdbId: null | string;
+            catalogueId: null | string;
             userIds: null | string[];
             note: null | string;
         };
@@ -6984,7 +6992,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             kind: components["schemas"]["DiscoverKind"];
-            tmdbId: string;
+            catalogueId: components["schemas"]["CatalogueId"];
             item: null | components["schemas"]["ItemCard"];
             title: null | components["schemas"]["DiscoverEntry"];
             /** @description Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header. */
@@ -6998,7 +7006,7 @@ export interface components {
         };
         RequestCreate: {
             kind: components["schemas"]["DiscoverKind"];
-            tmdbId: string;
+            catalogueId: string;
             is4K: boolean;
             seasons?: null | (number | string)[];
             /** Format: uuid */
@@ -7074,7 +7082,7 @@ export interface components {
             userId: string;
             userName: null | string;
             kind: components["schemas"]["DiscoverKind"];
-            tmdbId: string;
+            catalogueId: components["schemas"]["CatalogueId"];
             title: string;
             /** Format: int32 */
             year: null | number | string;
@@ -7800,7 +7808,7 @@ export interface components {
         };
         WishRequest: {
             kind: components["schemas"]["DiscoverKind"];
-            tmdbId: string;
+            catalogueId: string;
         };
         YouTubeAccountView: {
             linkAvailable: boolean;
@@ -15212,7 +15220,7 @@ export interface operations {
             };
             path: {
                 kind: string;
-                tmdbId: string;
+                catalogueId: string;
             };
             cookie?: never;
         };
@@ -15290,7 +15298,7 @@ export interface operations {
             };
             path: {
                 kind: string;
-                tmdbId: string;
+                catalogueId: string;
             };
             cookie?: never;
         };
@@ -15485,7 +15493,7 @@ export interface operations {
             header?: never;
             path: {
                 kind: string;
-                tmdbId: string;
+                catalogueId: string;
             };
             cookie?: never;
         };
@@ -21024,7 +21032,7 @@ export interface operations {
             query?: {
                 itemId?: string;
                 kind?: string;
-                tmdbId?: string;
+                catalogueId?: string;
             };
             header?: never;
             path?: never;

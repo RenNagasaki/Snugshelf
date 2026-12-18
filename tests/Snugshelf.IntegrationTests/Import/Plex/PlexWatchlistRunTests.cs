@@ -63,9 +63,9 @@ public sealed class PlexWatchlistRunTests(PostgresFixture postgres)
         var skipped = Assert.Single(report.Skipped);
         Assert.Equal(("1", "Ohne Kennung", 1999, DiscoverKind.Movie), (skipped.SourceAccountKey, skipped.Title, skipped.Year, skipped.Kind));
         await using var db = await host.ContextAsync();
-        var wishes = await db.WatchlistWishes.AsNoTracking().OrderBy(w => w.TmdbId).Select(w => new { w.UserId, w.TmdbId, w.Kind, w.AddedAt }).ToListAsync(Ct);
-        Assert.Equal([(host.AdminId, "6601", DiscoverKind.Movie), (friend, "6601", DiscoverKind.Movie), (friend, "6602", DiscoverKind.Show)],
-            wishes.Select(w => (w.UserId, w.TmdbId, w.Kind)).OrderBy(w => w.TmdbId).ThenBy(w => w.UserId == host.AdminId ? 0 : 1));
+        var wishes = await db.WatchlistWishes.AsNoTracking().OrderBy(w => w.CatalogueKey).Select(w => new { w.UserId, w.CatalogueProvider, w.CatalogueKey, w.Kind, w.AddedAt }).ToListAsync(Ct);
+        Assert.Equal([(host.AdminId, "tmdb", "6601", DiscoverKind.Movie), (friend, "tmdb", "6601", DiscoverKind.Movie), (friend, "tmdb", "6602", DiscoverKind.Show)],
+            wishes.Select(w => (w.UserId, w.CatalogueProvider, w.CatalogueKey, w.Kind)).OrderBy(w => w.CatalogueKey).ThenBy(w => w.UserId == host.AdminId ? 0 : 1));
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_700_000_000), wishes.Single(w => w.UserId == host.AdminId).AddedAt);
         Assert.False(await db.WatchlistWishes.AnyAsync(w => w.UserId == home, Ct));
     }

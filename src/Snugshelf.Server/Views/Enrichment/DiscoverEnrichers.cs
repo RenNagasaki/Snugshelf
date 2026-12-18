@@ -13,7 +13,7 @@ internal static class DiscoverValues
     public static string? Year(JsonObject entry) =>
         Long(entry, "year") is { } year ? year.ToString(CultureInfo.InvariantCulture) : null;
 
-    public static string? Route(JsonObject entry) => ModelRoutes.Discover(String(entry, "kind")?.ToLowerInvariant(), String(entry, "tmdbId"));
+    public static string? Route(JsonObject entry) => ModelRoutes.Discover(String(entry, "kind")?.ToLowerInvariant(), String(entry, "catalogueId"));
 
     public static QualityState State(string? text) =>
         Enum.TryParse<QualityState>(text, ignoreCase: true, out var state) && Enum.IsDefined(state) ? state : QualityState.None;

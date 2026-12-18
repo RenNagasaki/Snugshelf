@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using System.Data.Common;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
@@ -51,9 +52,9 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var movie = (await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Speed", Year: 1994)))[0];
         var user = await BrowseSeed.UserAsync(host, movies.Id);
-        var reeves = new Person { Name = "Keanu Reeves", NameKey = "keanu reeves", TmdbId = "6384" };
+        var reeves = new Person { Name = "Keanu Reeves", NameKey = "keanu reeves", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "6384" };
         var local = new Person { Name = "Local Actor", NameKey = "local actor" };
-        var gone = new Person { Name = "Gone", NameKey = "gone", TmdbId = "999" };
+        var gone = new Person { Name = "Gone", NameKey = "gone", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "999" };
         await using (var db = await host.ContextAsync())
         {
             db.People.AddRange(reeves, local, gone);
@@ -121,11 +122,11 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         Assert.All(page.Items, i => Assert.False(i.Watchlist));
 
         // Ein Titel im Regal wird am Item gemerkt, einer außerhalb als Eintrag mit den Angaben von TMDB.
-        var atItem = await host.ReadAsync<DiscoverEntry>(await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "movie", tmdbId = "603" }, user));
+        var atItem = await host.ReadAsync<DiscoverEntry>(await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "movie", catalogueId = "tmdb:603" }, user));
         Assert.Equal(matrix.Id, atItem.ItemId);
-        var wish = await host.ReadAsync<DiscoverEntry>(await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "movie", tmdbId = "550" }, user));
+        var wish = await host.ReadAsync<DiscoverEntry>(await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "movie", catalogueId = "tmdb:550" }, user));
         Assert.Equal(("Fight Club", 1999, (Guid?)null), (wish.Title, wish.Year, wish.ItemId));
-        var again = await host.ReadAsync<DiscoverEntry>(await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "movie", tmdbId = "550" }, user));
+        var again = await host.ReadAsync<DiscoverEntry>(await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "movie", catalogueId = "tmdb:550" }, user));
         Assert.Equal(wish.AddedAt, again.AddedAt);
         await using (var db = await host.ContextAsync())
             Assert.Equal(DiscoverKind.Movie, (await db.WatchlistWishes.SingleAsync(Ct)).Kind);
@@ -173,9 +174,9 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         var hidden = await host.CreateLibraryAsync("Hidden", ItemHost.Movies, host.Folder("hidden"));
         var user = await BrowseSeed.UserAsync(host, movies.Id);
         var outsider = await BrowseSeed.UserAsync(host, hidden.Id);
-        var wish = await host.ReadAsync<DiscoverEntry>(await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "movie", tmdbId = "550" }, user));
-        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "movie", tmdbId = "550" }, outsider)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "show", tmdbId = "550" }, user)).StatusCode);
+        var wish = await host.ReadAsync<DiscoverEntry>(await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "movie", catalogueId = "tmdb:550" }, user));
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "movie", catalogueId = "tmdb:550" }, outsider)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "show", catalogueId = "tmdb:550" }, user)).StatusCode);
         var fight = (await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Fight Club", Year: 1999)))[0];
 
         var marked = new TaskCompletionSource<IReadOnlyList<Guid>>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -209,14 +210,14 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
         var user = await host.AddUserAsync();
 
-        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "show", tmdbId = "1399" }, user)).StatusCode);
-        Assert.Equal("discover.not_found", await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "movie", tmdbId = "1399" }, user)));
-        Assert.Equal("discover.id_invalid", await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "show", tmdbId = "../1" }, user)));
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "show", catalogueId = "tmdb:1399" }, user)).StatusCode);
+        Assert.Equal("discover.not_found", await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "movie", catalogueId = "tmdb:1399" }, user)));
+        Assert.Equal("discover.id_invalid", await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "show", catalogueId = "tmdb:../1" }, user)));
         Assert.Equal("request.invalid", await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Get, "/discover?list=everything", userId: user)));
 
-        Assert.Equal(HttpStatusCode.NoContent, (await host.SendAsync(HttpMethod.Delete, "/discover/watchlist/movie/1399", userId: user)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await host.SendAsync(HttpMethod.Delete, "/discover/watchlist/movie/tmdb:1399", userId: user)).StatusCode);
         Assert.Single(await host.ReadAsync<List<DiscoverEntry>>(await host.SendAsync(HttpMethod.Get, "/discover/watchlist", userId: user)));
-        Assert.Equal(HttpStatusCode.NoContent, (await host.SendAsync(HttpMethod.Delete, "/discover/watchlist/show/1399", userId: user)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await host.SendAsync(HttpMethod.Delete, "/discover/watchlist/show/tmdb:1399", userId: user)).StatusCode);
         Assert.Empty(await host.ReadAsync<List<DiscoverEntry>>(await host.SendAsync(HttpMethod.Get, "/discover/watchlist", userId: user)));
 
         web.Down = true;
@@ -315,7 +316,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         Guid? instance = null, int? entry = null, List<int>? seasons = null) =>
         new()
         {
-            UserId = userId, Kind = kind, TmdbId = tmdbId, Title = "T" + tmdbId, Is4K = is4K, Status = status, CreatedAt = createdAt,
+            UserId = userId, Kind = kind, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = tmdbId, Title = "T" + tmdbId, Is4K = is4K, Status = status, CreatedAt = createdAt,
             ArrInstanceId = instance, ArrEntryId = entry, Seasons = seasons,
         };
 
@@ -424,7 +425,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
             page.Items.Select(i => States(i.Availability)));
         Assert.Equal(0.42, page.Items[1].Availability!.Standard.Progress);
         Assert.Null(page.Items[1].Availability!.Uhd.Progress);
-        var detail = await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/movie/31", userId: user));
+        var detail = await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/movie/tmdb:31", userId: user));
         Assert.Equal((QualityState.Requested, QualityState.None), States(detail.Availability));
     }
 
@@ -445,7 +446,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         var user = await BrowseSeed.UserAsync(host, shows.Id);
         await HoldAsync(host, Held(sonarr, 41, DiscoverKind.Show, null, tvdbId: "121361", seasons: [1, 2], profile: 8));
 
-        var view = await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/show/1399", userId: user));
+        var view = await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/show/tmdb:1399", userId: user));
 
         // Season 1 is present in 4K, so held changes only season 2 in 4K; season 3 is not held.
         Assert.Equal(
@@ -479,7 +480,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         var start = DateTimeOffset.UtcNow.AddDays(-1);
         await using (var db = await host.ContextAsync())
         {
-            db.WatchlistWishes.AddRange(ids.Select((id, i) => new WatchlistWish { UserId = user, Kind = DiscoverKind.Movie, TmdbId = id, Title = "T" + id, AddedAt = start.AddSeconds(i) }));
+            db.WatchlistWishes.AddRange(ids.Select((id, i) => new WatchlistWish { UserId = user, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = id, Title = "T" + id, AddedAt = start.AddSeconds(i) }));
             db.MediaRequests.Add(RequestRow(user, DiscoverKind.Movie, ids[0], true, MediaRequestStatus.Pending, start));
             await db.SaveChangesAsync(Ct);
         }
@@ -488,7 +489,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         var wishes = await host.ReadAsync<List<DiscoverEntry>>(await host.SendAsync(HttpMethod.Get, "/discover/watchlist", userId: user));
 
         Assert.Equal(1200, wishes.Count);
-        var states = wishes.ToDictionary(w => w.TmdbId, w => States(w.Availability));
+        var states = wishes.ToDictionary(w => w.CatalogueId.Key, w => States(w.Availability));
         Assert.Equal((QualityState.None, QualityState.Requested), states[ids[0]]);
         Assert.Equal((QualityState.Requested, QualityState.None), states[ids[1]]);
         Assert.Equal((QualityState.None, QualityState.None), states[ids[1198]]);
@@ -575,7 +576,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
             db.MediaRequests.AddRange(small.Concat(large).Select(id => RequestRow(user, DiscoverKind.Movie, id.ToString(System.Globalization.CultureInfo.InvariantCulture), true, MediaRequestStatus.Pending, DateTimeOffset.UtcNow)));
             await db.SaveChangesAsync(Ct);
         }
-        bool IsHeld(DiscoverEntry entry) => heldOnly.Contains(int.Parse(entry.TmdbId, System.Globalization.CultureInfo.InvariantCulture));
+        bool IsHeld(DiscoverEntry entry) => heldOnly.Contains(int.Parse(entry.CatalogueId.Key, System.Globalization.CultureInfo.InvariantCulture));
         var discover = host.Host.Services.GetRequiredService<DiscoverService>();
         var viewer = (await host.Host.Services.GetRequiredService<ItemService>().ViewerAsync(user, false, Ct))!;
 
@@ -648,7 +649,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
             await db.SaveChangesAsync(Ct);
         }
 
-        var view = await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/show/1399", userId: user));
+        var view = await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/show/tmdb:1399", userId: user));
 
         Assert.Equal(("Game of Thrones", 2011, "Winter.", showId, false), (view.Title, view.Year, view.Overview, view.ItemId, view.Watchlist));
         Assert.StartsWith("api/v1/images/tmdb/got.jpg?st=", view.PosterUrl, StringComparison.Ordinal);
@@ -666,13 +667,13 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         Assert.Equal(new RequestRightsView(true, true, false, true, false, null, 3, true, false), view.Rights);
 
         // An admin has every right and no quota; an unknown id is 404, a bad one 400, TMDB down 503.
-        var admin = await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/show/1399"));
+        var admin = await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/show/tmdb:1399"));
         Assert.Equal(new RequestRightsView(true, true, true, true, true, null, null, true, false), admin.Rights);
-        Assert.Equal("discover.not_found", await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Get, "/discover/show/42", userId: user)));
+        Assert.Equal("discover.not_found", await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Get, "/discover/show/tmdb:42", userId: user)));
         Assert.Equal("discover.id_invalid", await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Get, "/discover/episode/1399", userId: user)));
-        Assert.Equal("discover.id_invalid", await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Get, "/discover/show/0", userId: user)));
+        Assert.Equal("discover.id_invalid", await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Get, "/discover/show/tmdb:0", userId: user)));
         web.Down = true;
-        Assert.Equal("metadata.provider_unavailable", await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Get, "/discover/movie/603", userId: user)));
+        Assert.Equal("metadata.provider_unavailable", await ItemHost.CodeAsync(await host.SendAsync(HttpMethod.Get, "/discover/movie/tmdb:603", userId: user)));
     }
 
     [Theory]
@@ -691,7 +692,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
             await db.SaveChangesAsync(Ct);
         }
 
-        var view = await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/movie/603", userId: guest));
+        var view = await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/movie/tmdb:603", userId: guest));
 
         Assert.Equal(("The Matrix", 1999), (view.Title, view.Year));
         Assert.Empty(view.Seasons);
@@ -699,7 +700,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         Assert.Equal(new RequestRightsView(false, false, false, false, false, 2, null, false, false), view.Rights);
         // The second call comes from memory.
         var calls = web.Calls;
-        await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/movie/603", userId: guest));
+        await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/movie/tmdb:603", userId: guest));
         Assert.Equal(calls, web.Calls);
     }
 
@@ -718,19 +719,19 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         var viewer = await host.Host.Services.GetRequiredService<ItemService>().ViewerAsync(user, false, Ct);
         var aired = new Dictionary<int, IReadOnlyCollection<int>> { [1] = [1, 2], [2] = [1, 2] };
 
-        var mine = await check.PresenceAsync(viewer, DiscoverKind.Show, "1399", true, aired, Ct);
-        var system = await check.PresenceAsync(null, DiscoverKind.Show, "1399", true, aired, Ct);
-        var systemStandard = await check.PresenceAsync(null, DiscoverKind.Show, "1399", false, aired, Ct);
-        var card = await check.PresenceAsync(viewer, DiscoverKind.Show, "1399", false, null, Ct);
+        var mine = await check.PresenceAsync(viewer, DiscoverKind.Show, TransitionalCatalogue.Tmdb("1399"), true, aired, Ct);
+        var system = await check.PresenceAsync(null, DiscoverKind.Show, TransitionalCatalogue.Tmdb("1399"), true, aired, Ct);
+        var systemStandard = await check.PresenceAsync(null, DiscoverKind.Show, TransitionalCatalogue.Tmdb("1399"), false, aired, Ct);
+        var card = await check.PresenceAsync(viewer, DiscoverKind.Show, TransitionalCatalogue.Tmdb("1399"), false, null, Ct);
 
         Assert.Equal((LocalPresence.None, visibleShow), (mine.Title, mine.ItemId!.Value));
         Assert.Equal((LocalPresence.Partial, LocalPresence.Full, LocalPresence.Partial), (system.Title, system.Seasons[1], system.Seasons[2]));
         Assert.Equal((LocalPresence.Partial, LocalPresence.Full, LocalPresence.None), (systemStandard.Title, systemStandard.Seasons[1], systemStandard.Seasons[2]));
         Assert.Equal((LocalPresence.Full, LocalPresence.Full), (card.Title, card.Seasons[1]));
-        Assert.Equal(LocalPresence.None, (await check.PresenceAsync(viewer, DiscoverKind.Movie, "603", false, null, Ct)).Title);
-        Assert.Equal(LocalPresence.Full, (await check.PresenceAsync(null, DiscoverKind.Movie, "603", false, null, Ct)).Title);
-        Assert.Equal(LocalPresence.None, (await check.PresenceAsync(null, DiscoverKind.Movie, "603", true, null, Ct)).Title);
-        Assert.Equal(TitlePresence.None.Title, (await check.PresenceAsync(null, DiscoverKind.Show, "603", false, null, Ct)).Title);
+        Assert.Equal(LocalPresence.None, (await check.PresenceAsync(viewer, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), false, null, Ct)).Title);
+        Assert.Equal(LocalPresence.Full, (await check.PresenceAsync(null, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), false, null, Ct)).Title);
+        Assert.Equal(LocalPresence.None, (await check.PresenceAsync(null, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), true, null, Ct)).Title);
+        Assert.Equal(TitlePresence.None.Title, (await check.PresenceAsync(null, DiscoverKind.Show, TransitionalCatalogue.Tmdb("603"), false, null, Ct)).Title);
     }
 
     [Theory]
@@ -743,21 +744,21 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         var user = await BrowseSeed.UserAsync(host, movies.Id);
         var writer = host.Host.Services.GetRequiredService<IWatchlistWriter>();
         var viewer = (await host.Host.Services.GetRequiredService<ItemService>().ViewerAsync(user, false, Ct))!;
-        var wishTitle = new DiscoverTitle(DiscoverKind.Show, "1399", "Game of Thrones", 2011, null, "/got.jpg", "121361", false, []);
+        var wishTitle = new DiscoverTitle(DiscoverKind.Show, TransitionalCatalogue.Tmdb("1399"), "Game of Thrones", 2011, null, "/got.jpg", new Dictionary<string, string> { ["tvdb"] = "121361" }, false, []);
 
         await writer.AddAsync(viewer, wishTitle, Ct);
-        await writer.AddAsync(viewer, new DiscoverTitle(DiscoverKind.Movie, "603", "The Matrix", 1999, null, null, null, false, []), Ct);
+        await writer.AddAsync(viewer, new DiscoverTitle(DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), "The Matrix", 1999, null, null, null, false, []), Ct);
         DateTimeOffset wishedAt, markedAt;
         await using (var db = await host.ContextAsync())
         {
             var wish = await db.WatchlistWishes.AsNoTracking().SingleAsync(Ct);
-            Assert.Equal((user, DiscoverKind.Show, "1399", "Game of Thrones", (int?)2011, "/got.jpg"), (wish.UserId, wish.Kind, wish.TmdbId, wish.Title, wish.Year, wish.PosterPath));
+            Assert.Equal((user, DiscoverKind.Show, "1399", "Game of Thrones", (int?)2011, "/got.jpg"), (wish.UserId, wish.Kind, wish.CatalogueKey, wish.Title, wish.Year, wish.PosterPath));
             wishedAt = wish.AddedAt;
             markedAt = (await db.UserItemStates.AsNoTracking().SingleAsync(s => s.UserId == user && s.ItemId == matrix, Ct)).WatchlistAddedAt!.Value;
         }
 
         await writer.AddAsync(viewer, wishTitle with { Title = "Renamed" }, Ct);
-        await writer.AddAsync(viewer, new DiscoverTitle(DiscoverKind.Movie, "603", "The Matrix", 1999, null, null, null, false, []), Ct);
+        await writer.AddAsync(viewer, new DiscoverTitle(DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), "The Matrix", 1999, null, null, null, false, []), Ct);
         await using (var db = await host.ContextAsync())
         {
             var wish = await db.WatchlistWishes.AsNoTracking().SingleAsync(Ct);

@@ -26,7 +26,9 @@ public sealed class UserNotification : Entity
 
     public DiscoverKind? TargetKind { get; set; }
 
-    public string? TargetTmdbId { get; set; }
+    public string? TargetCatalogueProvider { get; set; }
+
+    public string? TargetCatalogueKey { get; set; }
 
     /// <summary>Age rating of a Discover target, compared with the viewer like a Discover title.</summary>
     public int? TargetAgeRating { get; set; }

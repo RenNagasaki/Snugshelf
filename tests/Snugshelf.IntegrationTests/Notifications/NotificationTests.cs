@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -28,7 +29,7 @@ public sealed class NotificationTests(PostgresFixture postgres)
 
     private static NotificationDraft Draft(Guid user, string key, string kind = NotificationKinds.RequestAvailable, Guid? item = null, Guid? library = null,
         string? tmdbId = null, int? ageRating = null) =>
-        new(user, kind, key, TargetItemId: item, TargetLibraryId: library, TargetKind: tmdbId is null ? null : DiscoverKind.Movie, TargetTmdbId: tmdbId,
+        new(user, kind, key, TargetItemId: item, TargetLibraryId: library, TargetKind: tmdbId is null ? null : DiscoverKind.Movie, TargetCatalogueId: tmdbId is null ? null : TransitionalCatalogue.Tmdb(tmdbId),
             TargetAgeRating: ageRating);
 
     private static async Task<NotificationPage> ListAsync(ItemHost host, Guid user, string query = "") =>
@@ -166,7 +167,10 @@ public sealed class NotificationTests(PostgresFixture postgres)
         var page = await ListAsync(host, user);
 
         Assert.Equal(1, page.Unread);
-        Assert.Equal(["12"], page.Items.Select(i => i.Target.TmdbId));
+        Assert.Equal(["tmdb:12"], page.Items.Select(i => i.Target.CatalogueId?.ToString()));
+        using var wire = JsonDocument.Parse(await (await host.SendAsync(HttpMethod.Get, "/notifications", userId: user)).Content.ReadAsStringAsync(Ct));
+        var target = wire.RootElement.GetProperty("items")[0].GetProperty("target");
+        Assert.Equal(("movie", "tmdb:12", false), (target.GetProperty("kind").GetString(), target.GetProperty("catalogueId").GetString(), target.TryGetProperty("tmdbId", out _)));
     }
 
     [Theory]

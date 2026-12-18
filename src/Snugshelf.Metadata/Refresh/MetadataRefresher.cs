@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
@@ -416,7 +417,7 @@ public sealed partial class MetadataRefresher(
         var title = local.Title ?? parsed?.Title ?? item.Title;
         var year = local.Year ?? (parsed is null ? item.Year : parsed.Year);
         var language = run.Language;
-        var query = MatchQueryOf(title, year);
+        var query = MatchKeyOf(title, year);
         Task<string?> SearchAsync() => CallAsync(run, RemoteCalls.CacheKey("search", isShow, title, year, language),
             () => client.SearchAsync(isShow, title, year, language, cancellationToken));
         try
@@ -432,7 +433,7 @@ public sealed partial class MetadataRefresher(
                         wanted[provider] = value;
                     wanted["tmdb"] = again;
                 }
-                SetMatchQuery(run, item, query);
+                SetMatchKey(run, item, query);
             }
             if (!wanted.ContainsKey("tmdb") && !locked.Contains(LockedFields.ExternalIds))
             {
@@ -451,7 +452,7 @@ public sealed partial class MetadataRefresher(
                 {
                     found = await SearchAsync().ConfigureAwait(false);
                     if (found is not null)
-                        SetMatchQuery(run, item, query);
+                        SetMatchKey(run, item, query);
                 }
                 if (found is not null)
                     wanted["tmdb"] = found;
@@ -489,19 +490,19 @@ public sealed partial class MetadataRefresher(
     /// </summary>
     private static bool Rematch(Item item, Dictionary<string, string> wanted, IReadOnlySet<string> locked, Dictionary<string, string> safe, string query) =>
         wanted.ContainsKey("tmdb") && !locked.Contains(LockedFields.ExternalIds) && !IdentityProviders.Any(safe.ContainsKey)
-        && item.MatchQuery != query;
+        && item.MatchKey != query;
 
-    private static string MatchQueryOf(string title, int? year)
+    private static string MatchKeyOf(string title, int? year)
     {
         var query = title + "|" + year?.ToString(CultureInfo.InvariantCulture);
-        return query.Length > Item.MaxMatchQueryLength ? query[..Item.MaxMatchQueryLength] : query;
+        return query.Length > Item.MaxMatchKeyLength ? query[..Item.MaxMatchKeyLength] : query;
     }
 
     /// <summary>Nur in der Transaktion, der Vorlauf schreibt nichts.</summary>
-    private static void SetMatchQuery(Run run, Item item, string query)
+    private static void SetMatchKey(Run run, Item item, string query)
     {
         if (!run.Prefetch)
-            item.MatchQuery = query;
+            item.MatchKey = query;
     }
 
     private async Task ApplyAsync(
@@ -657,7 +658,8 @@ public sealed partial class MetadataRefresher(
         foreach (var chunk in tmdbIds.Chunk(MetadataRefreshJobHandler.IdChunk))
         {
             var rows = await db.People.AsNoTracking()
-                .Where(p => p.TmdbId != null && chunk.Contains(p.TmdbId) && p.ProfilePath != null && p.PhotoPath != null && p.PhotoBlurHash != null)
+                .Where(p => p.ProviderId == TransitionalCatalogue.TmdbProviderId && p.ProviderKey != null && chunk.Contains(p.ProviderKey)
+                    && p.ProfilePath != null && p.PhotoPath != null && p.PhotoBlurHash != null)
                 .Select(p => new { p.ProfilePath, p.PhotoPath, p.PhotoBlurHash }).ToListAsync(cancellationToken).ConfigureAwait(false);
             foreach (var row in rows.Where(r => r.PhotoPath == ImageStore.PersonPhotoPathFor(r.ProfilePath!)))
                 known.TryAdd(row.ProfilePath!, row.PhotoBlurHash!);

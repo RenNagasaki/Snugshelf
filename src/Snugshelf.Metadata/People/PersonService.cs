@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
@@ -31,7 +32,7 @@ public sealed record PersonView(
 /// <summary>
 /// Personen in Suche und Personenseite (D124, D149). Die Suche zählt nur Rollen (<see cref="CreditKind.Actor"/>), die Seite
 /// auch Regie und Buch, jeweils an Items, die der Aufrufer über <c>VisibleItemsFor</c> sieht; ein Credit in einer Episode zählt
-/// für ihre Serie, wenn er die Serie sieht. Personen, die Discover gesehen hat (<c>DiscoverSeenAt</c>), haben eine Seite auch ohne Item.
+/// für ihre Serie, wenn er die Serie sieht. Personen, die Discover gesehen hat (<c>CatalogueSeenAt</c>), haben eine Seite auch ohne Item.
 /// Namen passen, wenn jedes Suchwort (<see cref="SearchTerms.Split"/>) ein Wort des Namens beginnt (<c>Person.SearchKey</c>).
 /// </summary>
 public sealed partial class PersonService(
@@ -119,7 +120,7 @@ public sealed partial class PersonService(
             person = found.Person;
             language = MetadataLanguages.Resolve(null, await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false));
         }
-        if (person.TmdbId is not { } tmdbId)
+        if (TmdbKeyOf(person) is not { } tmdbId)
             return new ItemResult<IReadOnlyList<DiscoverEntry>>([], StatusCodes.Status200OK);
         if (tmdb.Client is not { } client)
             return Unavailable();
@@ -182,7 +183,10 @@ public sealed partial class PersonService(
             ? photos.UrlFor(viewer.UserId, generation, person.Id, person.ProfilePath, person.PhotoPath)
             : posters.ProfileUrlFor(viewer.UserId, generation, person.ProfilePath);
 
-    private static bool IsDiscoverPerson(Person person) => person.TmdbId is not null && person.DiscoverSeenAt is not null;
+    private static bool IsDiscoverPerson(Person person) => person.ProviderKey is not null && person.CatalogueSeenAt is not null;
+
+    /// <summary>The TMDB key of a person of the TMDB catalogue, else <c>null</c>.</summary>
+    private static string? TmdbKeyOf(Person person) => person.ProviderId == TransitionalCatalogue.TmdbProviderId ? person.ProviderKey : null;
 
     private static ItemResult<T> NotFound<T>() => ItemResult<T>.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Person not found.");
 
@@ -237,7 +241,7 @@ public sealed partial class PersonService(
     /// </summary>
     private async Task<Person> WithDetailsAsync(SnugshelfDbContext db, Person person, CancellationToken cancellationToken)
     {
-        if (person.TmdbId is not { } tmdbId || tmdb.Client is not { } client)
+        if (TmdbKeyOf(person) is not { } tmdbId || tmdb.Client is not { } client)
             return person;
         var language = MetadataLanguages.Resolve(null, await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false));
         var now = time.GetUtcNow();

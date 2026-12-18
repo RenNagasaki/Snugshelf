@@ -26,19 +26,19 @@ public static class DiscoverEndpoints
             .WithDescription("Titles and posters in the server language. itemId = a visible movie or show with this TMDB id, watchlist = on the own watchlist (at the item or as a wish). availability = state per quality (standard, uhd): available or partial from local versions in visible libraries (a show by its local episodes), requested from open requests of any user and from titles a Sonarr/Radarr instance with a request target already holds (monitored or complete, matched by TMDB id), downloading with progress from the *arr queue of a request or a held title. Lists are cached for 30 minutes. onTheAir (TMDB tv/on_the_air, also what nowPlaying means for shows) and airingToday (tv/airing_today in Server:TimeZone) exist for shows and for anime with kind show (TMDB discover/tv with the anime filter: an episode within the next 7 days, or an episode on today's date in Server:TimeZone), otherwise the page is empty. currentSeason exists only for anime: the AniList current season (December counts as WINTER of the next year) by popularity, matched to TMDB through the Fribb/anime-lists mapping, else by a TMDB search for the English or romaji title with the exact start year; unmatched titles are left out, duplicates merged; one page, cached for 6 hours; AniList refusing (429) or unreachable gives 503 metadata.provider_unavailable. 400 request.invalid (unknown category, list or kind), 503 metadata.provider_unavailable (no TMDB key or TMDB down).")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
-        discover.MapGet("/{kind}/{tmdbId}", TitleAsync)
+        discover.MapGet("/{kind}/{catalogueId}", TitleAsync)
             .WithName("discoverTitle")
             .Produces(StatusCodes.Status304NotModified)
-            .WithSummary("One TMDB title for the request dialog (D146): title data, seasons with their state per quality, availability per quality, the viewer's request rights, remaining quota and whether a default request target exists per quality.")
-            .WithDescription("kind = movie|show. Seasons and their state follow the exact rule: a season is available in a quality when every aired episode (TMDB air date up to today) has a local version of it; season 0 is listed but never counts for the title. Requested and downloading come from open requests of any user, from titles a Sonarr/Radarr instance with a request target already holds (matched by TMDB or TVDB id; a season only when it is held) and the *arr queue, on an instance shared by both qualities only for the requested or held one. Movie and show quota remaining are null when unlimited. 400 discover.id_invalid, 404 discover.not_found, 503 metadata.provider_unavailable.")
+            .WithSummary("One catalogue title for the request dialog (D146): title data, seasons with their state per quality, availability per quality, the viewer's request rights, remaining quota and whether a default request target exists per quality.")
+            .WithDescription("kind = movie|show, catalogueId = <provider>:<key> (tmdb:603). Seasons and their state follow the exact rule: a season is available in a quality when every aired episode (TMDB air date up to today) has a local version of it; season 0 is listed but never counts for the title. Requested and downloading come from open requests of any user, from titles a Sonarr/Radarr instance with a request target already holds (matched by TMDB or TVDB id; a season only when it is held) and the *arr queue, on an instance shared by both qualities only for the requested or held one. Movie and show quota remaining are null when unlimited. 400 discover.id_invalid (malformed catalogueId or a tmdb key that is no positive number), 404 discover.not_found (also a provider no catalogue serves), 503 metadata.provider_unavailable.")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
-        discover.MapGet("/{kind}/{tmdbId}/details", DetailsAsync)
+        discover.MapGet("/{kind}/{catalogueId}/details", DetailsAsync)
             .WithName("discoverTitleDetails")
             .Produces(StatusCodes.Status304NotModified)
-            .WithSummary("The Discover detail page of a TMDB title (D149): texts in the server language (English fallback), facts, gallery, trailers, cast and crew with local person ids, and itemId, watchlist and availability as in the Discover lists.")
-            .WithDescription("kind = movie|show. contentRating is the raw certification of the Discover region (from the server language xx-YY the country YY, otherwise US), ageRating its age level (null when the country has no table or the value is unknown). rating 0 to 100 and voteCount from TMDB, runtimeMinutes from the movie runtime or the first episode run time of a show. posterUrl (w780), backdropUrl (w1280) and gallery (up to 20 backdrops with thumbUrl w300 and url w1280, then up to 10 posters with thumbUrl w185 and url w780) are signed Snugshelf URLs. trailers: YouTube trailers and teasers ranked by the viewer's trailer languages (audio language of the playback settings when set, server language, English, the original language; no language last), then official, then newest, at most 10; key is the YouTube video id. A client that embeds a trailer must send a Referer (YouTube refuses embeds without one; the WebUI uses referrerpolicy strict-origin-when-cross-origin on the youtube-nocookie.com frame). cast: up to 20 by TMDB order; crew: up to 10, movies directors then writers, shows the creators (kind writer, role Creator) first, then directors and writers by episode count, one entry per person with the jobs joined in role. Every listed person exists locally (personId for GET /people/{id}). TMDB data is cached for 30 minutes per set of trailer languages. 400 discover.id_invalid, 404 discover.not_found (also for a title TMDB marks adult), 503 metadata.provider_unavailable.")
+            .WithSummary("The Discover detail page of a catalogue title (D149): texts in the server language (English fallback), facts, gallery, trailers, cast and crew with local person ids, and itemId, watchlist and availability as in the Discover lists.")
+            .WithDescription("kind = movie|show, catalogueId = <provider>:<key> (tmdb:603). contentRating is the raw certification of the Discover region (from the server language xx-YY the country YY, otherwise US), ageRating its age level (null when the country has no table or the value is unknown). rating 0 to 100 and voteCount from TMDB, runtimeMinutes from the movie runtime or the first episode run time of a show. posterUrl (w780), backdropUrl (w1280) and gallery (up to 20 backdrops with thumbUrl w300 and url w1280, then up to 10 posters with thumbUrl w185 and url w780) are signed Snugshelf URLs. trailers: YouTube trailers and teasers ranked by the viewer's trailer languages (audio language of the playback settings when set, server language, English, the original language; no language last), then official, then newest, at most 10; key is the YouTube video id. A client that embeds a trailer must send a Referer (YouTube refuses embeds without one; the WebUI uses referrerpolicy strict-origin-when-cross-origin on the youtube-nocookie.com frame). cast: up to 20 by TMDB order; crew: up to 10, movies directors then writers, shows the creators (kind writer, role Creator) first, then directors and writers by episode count, one entry per person with the jobs joined in role. Every listed person exists locally (personId for GET /people/{id}). TMDB data is cached for 30 minutes per set of trailer languages. 400 discover.id_invalid, 404 discover.not_found (also for a title TMDB marks adult and a provider no catalogue serves), 503 metadata.provider_unavailable.")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
@@ -48,14 +48,14 @@ public static class DiscoverEndpoints
             .WithSummary("Own watchlist entries for titles that are in no visible library, newest first. A title that arrived in a library becomes the watchlist mark of its item (keeping the time) and leaves this list.");
         discover.MapPut("/watchlist", AddAsync)
             .WithName("addWish")
-            .WithSummary("Put a TMDB title on the own watchlist. If it is in a visible library the item is marked (like PUT /items/{id}/state), otherwise a wish with title, year and poster from TMDB is stored. Again keeps the time.")
-            .WithDescription("400 discover.id_invalid, 404 discover.not_found (TMDB does not know it), 503 metadata.provider_unavailable.")
+            .WithSummary("Put a catalogue title (kind, catalogueId tmdb:603) on the own watchlist. If it is in a visible library the item is marked (like PUT /items/{id}/state), otherwise a wish with title, year and poster from the catalogue is stored. Again keeps the time.")
+            .WithDescription("400 discover.id_invalid (malformed catalogueId or a tmdb key that is no positive number), 404 discover.not_found (the catalogue does not know it, or no catalogue serves its provider), 503 metadata.provider_unavailable.")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
-        discover.MapDelete("/watchlist/{kind}/{tmdbId}", RemoveAsync)
+        discover.MapDelete("/watchlist/{kind}/{catalogueId}", RemoveAsync)
             .WithName("removeWish")
-            .WithSummary("Remove an own wish (kind = movie|show). A missing wish is no error; the mark of an item goes through PUT /items/{id}/state.")
+            .WithSummary("Remove an own wish (kind = movie|show, catalogueId tmdb:603). A missing wish is no error; the mark of an item goes through PUT /items/{id}/state.")
             .ProducesProblem(StatusCodes.Status400BadRequest);
         return api;
     }
@@ -77,25 +77,25 @@ public static class DiscoverEndpoints
 
     private static async Task<Results<Ok<DiscoverTitleView>, StatusCodeHttpResult, ProblemHttpResult>> TitleAsync(
         HttpContext context,
-        string kind, string tmdbId, ClaimsPrincipal user, ItemService items, DiscoverService discover, CancellationToken cancellationToken)
+        string kind, string catalogueId, ClaimsPrincipal user, ItemService items, DiscoverService discover, CancellationToken cancellationToken)
     {
-        if (!Enum.TryParse<DiscoverKind>(kind, true, out var k) || !Enum.IsDefined(k) || !DiscoverService.IsTmdbId(tmdbId))
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, DiscoverService.TmdbIdInvalidCode, "kind is movie or show, tmdbId a positive number.");
+        if (!DiscoverService.TryParseTitle(kind, catalogueId, out var k, out var id))
+            return InvalidTitle();
         if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
-        var result = await discover.TitleAsync(viewer, SnugshelfClaims.IsAdmin(user), k, tmdbId, cancellationToken);
+        var result = await discover.TitleAsync(viewer, SnugshelfClaims.IsAdmin(user), k, id, cancellationToken);
         return result.Value is { } view ? ImageEtag.Cached(context, view) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 
     private static async Task<Results<Ok<DiscoverDetailsView>, StatusCodeHttpResult, ProblemHttpResult>> DetailsAsync(
         HttpContext context,
-        string kind, string tmdbId, ClaimsPrincipal user, ItemService items, DiscoverService discover, CancellationToken cancellationToken)
+        string kind, string catalogueId, ClaimsPrincipal user, ItemService items, DiscoverService discover, CancellationToken cancellationToken)
     {
-        if (!Enum.TryParse<DiscoverKind>(kind, true, out var k) || !Enum.IsDefined(k) || !DiscoverService.IsTmdbId(tmdbId))
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, DiscoverService.TmdbIdInvalidCode, "kind is movie or show, tmdbId a positive number.");
+        if (!DiscoverService.TryParseTitle(kind, catalogueId, out var k, out var id))
+            return InvalidTitle();
         if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
-        var result = await discover.DetailsAsync(viewer, k, tmdbId, cancellationToken);
+        var result = await discover.DetailsAsync(viewer, k, id, cancellationToken);
         return result.Value is { } view ? ImageEtag.Cached(context, view) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 
@@ -117,15 +117,18 @@ public static class DiscoverEndpoints
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> RemoveAsync(
-        string kind, string tmdbId, ClaimsPrincipal user, DiscoverService discover, CancellationToken cancellationToken)
+        string kind, string catalogueId, ClaimsPrincipal user, DiscoverService discover, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } userId)
             return ApiProblem.NotSignedIn();
-        if (!Enum.TryParse<DiscoverKind>(kind, true, out var k) || !Enum.IsDefined(k) || !DiscoverService.IsTmdbId(tmdbId))
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, DiscoverService.TmdbIdInvalidCode, "kind is movie or show, tmdbId a positive number.");
-        await discover.RemoveAsync(userId, k, tmdbId.Trim(), cancellationToken);
+        if (!DiscoverService.TryParseTitle(kind, catalogueId, out var k, out var id))
+            return InvalidTitle();
+        await discover.RemoveAsync(userId, k, id, cancellationToken);
         return TypedResults.NoContent();
     }
+
+    private static ProblemHttpResult InvalidTitle() =>
+        ApiProblem.Create(StatusCodes.Status400BadRequest, DiscoverService.IdInvalidCode, "kind is movie or show, catalogueId <provider>:<key> (tmdb:<positive number>).");
 
     private static async ValueTask<ItemViewer?> ViewerAsync(ClaimsPrincipal user, ItemService items, CancellationToken cancellationToken) =>
         SnugshelfClaims.UserId(user) is { } userId ? await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) : null;

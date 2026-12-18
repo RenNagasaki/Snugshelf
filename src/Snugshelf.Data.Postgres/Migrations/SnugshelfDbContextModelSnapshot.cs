@@ -1272,8 +1272,10 @@ namespace Snugshelf.Data.Postgres.Migrations
 
                     b.Property<string>("Kind")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasMaxLength(16)
-                        .HasColumnType("character varying(16)");
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Provider");
 
                     b.Property<Guid?>("LibraryId")
                         .HasColumnType("uuid");
@@ -1291,7 +1293,11 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<Guid?>("OwnerUserId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("TmdbId")
+                    b.Property<string>("ProviderId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("ProviderKey")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
@@ -1301,11 +1307,11 @@ namespace Snugshelf.Data.Postgres.Migrations
 
                     b.HasIndex("OwnerUserId");
 
-                    b.HasIndex("TmdbId")
-                        .IsUnique()
-                        .HasFilter("\"Kind\" = 'Tmdb'");
-
                     b.HasIndex("LibraryId", "OwnerUserId");
+
+                    b.HasIndex("ProviderId", "ProviderKey")
+                        .IsUnique()
+                        .HasFilter("\"Kind\" = 'Provider'");
 
                     b.ToTable("Collection", (string)null);
                 });
@@ -1961,6 +1967,10 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<DateTimeOffset>("AddedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("AddedAtProvider")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("AddedAtSource")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -2000,7 +2010,7 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
-                    b.Property<string>("MatchQuery")
+                    b.Property<string>("MatchKey")
                         .HasMaxLength(520)
                         .HasColumnType("character varying(520)");
 
@@ -2538,6 +2548,10 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<DateTimeOffset?>("AiredEpisodesAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("AlternateIds")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
                     b.Property<int?>("ArrEntryId")
                         .HasColumnType("integer");
 
@@ -2546,6 +2560,16 @@ namespace Snugshelf.Data.Postgres.Migrations
 
                     b.Property<DateTimeOffset?>("AvailableAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CatalogueKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("CatalogueProvider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -2610,15 +2634,6 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
-                    b.Property<string>("TmdbId")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<string>("TvdbId")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
@@ -2639,9 +2654,9 @@ namespace Snugshelf.Data.Postgres.Migrations
 
                     b.HasIndex("TargetId");
 
-                    b.HasIndex("Kind", "TmdbId");
-
                     b.HasIndex("UserId", "CreatedAt");
+
+                    b.HasIndex("Kind", "CatalogueProvider", "CatalogueKey");
 
                     b.ToTable("MediaRequest", (string)null);
                 });
@@ -2823,6 +2838,9 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<DateTimeOffset?>("CatalogueSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateOnly?>("DeathDate")
                         .HasColumnType("date");
 
@@ -2832,9 +2850,6 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<string>("DetailsLanguage")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
-
-                    b.Property<DateTimeOffset?>("DiscoverSeenAt")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("KnownFor")
                         .HasMaxLength(50)
@@ -2862,20 +2877,24 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("ProviderId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("ProviderKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("SearchKey")
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
-                    b.Property<string>("TmdbId")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
                     b.HasKey("Id");
 
                     b.HasIndex("NameKey");
 
-                    b.HasIndex("TmdbId")
+                    b.HasIndex("ProviderId", "ProviderKey")
                         .IsUnique();
 
                     b.ToTable("Person", (string)null);
@@ -3109,6 +3128,16 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<int?>("AgeRating")
                         .HasColumnType("integer");
 
+                    b.Property<string>("CatalogueKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("CatalogueProvider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3130,11 +3159,6 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
-                    b.Property<string>("TmdbId")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
                     b.Property<Guid>("ToUserId")
                         .HasColumnType("uuid");
 
@@ -3142,7 +3166,7 @@ namespace Snugshelf.Data.Postgres.Migrations
 
                     b.HasIndex("ToUserId", "DismissedAt");
 
-                    b.HasIndex(new[] { "FromUserId", "ToUserId", "Kind", "TmdbId" }, "IX_Recommendation_OpenPerTitle")
+                    b.HasIndex(new[] { "FromUserId", "ToUserId", "Kind", "CatalogueProvider", "CatalogueKey" }, "IX_Recommendation_OpenPerTitle")
                         .IsUnique()
                         .HasFilter("\"DismissedAt\" IS NULL");
 
@@ -3846,6 +3870,14 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<int?>("TargetAgeRating")
                         .HasColumnType("integer");
 
+                    b.Property<string>("TargetCatalogueKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("TargetCatalogueProvider")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<Guid?>("TargetItemId")
                         .HasColumnType("uuid");
 
@@ -3856,10 +3888,6 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<Guid?>("TargetLibraryId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("TargetTmdbId")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
@@ -3869,9 +3897,9 @@ namespace Snugshelf.Data.Postgres.Migrations
 
                     b.HasIndex("TargetLibraryId");
 
-                    b.HasIndex("TargetKind", "TargetTmdbId");
-
                     b.HasIndex("UserId", "CreatedAt");
+
+                    b.HasIndex("TargetKind", "TargetCatalogueProvider", "TargetCatalogueKey");
 
                     b.HasIndex("UserId", "Kind", "DedupeKey")
                         .IsUnique();
@@ -3914,6 +3942,16 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<DateTimeOffset>("AddedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("CatalogueKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("CatalogueProvider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -3928,11 +3966,6 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
-                    b.Property<string>("TmdbId")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
@@ -3941,9 +3974,9 @@ namespace Snugshelf.Data.Postgres.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Kind", "TmdbId");
+                    b.HasIndex("Kind", "CatalogueProvider", "CatalogueKey");
 
-                    b.HasIndex("UserId", "Kind", "TmdbId")
+                    b.HasIndex("UserId", "Kind", "CatalogueProvider", "CatalogueKey")
                         .IsUnique();
 
                     b.ToTable("WatchlistWish", (string)null);

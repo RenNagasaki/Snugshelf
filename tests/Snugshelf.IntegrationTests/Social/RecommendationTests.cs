@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
@@ -90,7 +91,7 @@ public sealed class RecommendationTests(PostgresFixture postgres)
             (disabled, "recommendation.recipient_invalid"), (sender, "recommendation.recipient_invalid")], result.Results.Select(r => (r.UserId, r.Code)));
         await using var db = await host.ContextAsync();
         var row = await db.Recommendations.SingleAsync(Ct);
-        Assert.Equal((sender, reader, DiscoverKind.Movie, "949", (int?)16, true), (row.FromUserId, row.ToUserId, row.Kind, row.TmdbId, row.AgeRating, row.FromShelf));
+        Assert.Equal((sender, reader, DiscoverKind.Movie, "949", (int?)16, true), (row.FromUserId, row.ToUserId, row.Kind, row.CatalogueKey, row.AgeRating, row.FromShelf));
     }
 
     [Theory]
@@ -105,16 +106,116 @@ public sealed class RecommendationTests(PostgresFixture postgres)
         await ChangeUserAsync(host, twelve, u => u.MaxAge = 12);
         await ChangeUserAsync(host, six, u => u.MaxAge = 6);
 
-        Assert.Equal(await ByNameKeyAsync(host, host.AdminId, twelve), await RecipientsAsync(host, sender, "kind=movie&tmdbId=603"));
+        Assert.Equal(await ByNameKeyAsync(host, host.AdminId, twelve), await RecipientsAsync(host, sender, "kind=movie&catalogueId=tmdb:603"));
+        Assert.Equal(await ByNameKeyAsync(host, host.AdminId, twelve), await RecipientsAsync(host, sender, "kind=movie&catalogueId=tmdb%3A603"));
 
-        var result = await SendAsync(host, sender, new { kind = "movie", tmdbId = "603", userIds = new[] { twelve, six }, note = "  Watch it.  " });
+        var result = await SendAsync(host, sender, new { kind = "movie", catalogueId = "tmdb:603", userIds = new[] { twelve, six }, note = "  Watch it.  " });
         Assert.Equal([(twelve, (string?)null), (six, "recommendation.recipient_invalid")], result.Results.Select(r => (r.UserId, r.Code)));
         await using var db = await host.ContextAsync();
         var row = await db.Recommendations.SingleAsync(Ct);
-        Assert.Equal(("603", (int?)12, "Watch it.", false), (row.TmdbId, row.AgeRating, row.Note, row.FromShelf));
+        Assert.Equal(("tmdb", "603", (int?)12, "Watch it.", false), (row.CatalogueProvider, row.CatalogueKey, row.AgeRating, row.Note, row.FromShelf));
         var listed = Assert.Single(await ListAsync(host, twelve));
         Assert.Null(listed.Item);
-        Assert.Equal(("The Matrix", (Guid?)null), (listed.Title!.Title, listed.Title.ItemId));
+        Assert.Equal(("tmdb:603", "The Matrix", (Guid?)null), (listed.CatalogueId.ToString(), listed.Title!.Title, listed.Title.ItemId));
+        var wire = JsonNode.Parse(await (await host.SendAsync(HttpMethod.Get, "/recommendations", userId: twelve)).Content.ReadAsStringAsync(Ct))!.AsArray();
+        Assert.Equal(("movie", "tmdb:603"), (wire[0]!["kind"]!.GetValue<string>(), wire[0]!["catalogueId"]!.GetValue<string>()));
+        var notification = Assert.Single((await host.ReadAsync<NotificationPage>(await host.SendAsync(HttpMethod.Get, "/notifications", userId: twelve))).Items);
+        Assert.Equal(("recommendation", "tmdb:603", (Guid?)null), (notification.Kind, notification.Target.CatalogueId?.ToString(), notification.Target.ItemId));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_library_item_is_recommended_and_listed_by_its_catalogue_id(DatabaseKind kind)
+    {
+        var web = new FakeWeb().Json("/3/movie/603", MatrixJson);
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
+        var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var matrix = await MovieAsync(host, library.Id, "The Matrix", "603");
+        var sender = await BrowseSeed.UserAsync(host, library.Id);
+        var reader = await BrowseSeed.UserAsync(host, library.Id);
+
+        Assert.Null(Assert.Single((await SendAsync(host, sender, new { itemId = matrix.Id, userIds = new[] { reader } })).Results).Code);
+        var byCatalogue = await host.ReadAsync<List<RecommendationRecipientView>>(
+            await host.SendAsync(HttpMethod.Get, "/recommendations/recipients?kind=movie&catalogueId=tmdb:603", userId: sender));
+
+        await using var db = await host.ContextAsync();
+        var row = await db.Recommendations.SingleAsync(Ct);
+        Assert.Equal((DiscoverKind.Movie, "tmdb", "603", true), (row.Kind, row.CatalogueProvider, row.CatalogueKey, row.FromShelf));
+        Assert.True(byCatalogue.Single(r => r.User.Id == reader).AlreadyRecommended);
+        var listed = Assert.Single(await ListAsync(host, reader));
+        Assert.Equal(("tmdb:603", matrix.Id), (listed.CatalogueId.ToString(), listed.Item!.Id));
+        var duplicate = Assert.Single((await SendAsync(host, sender, new { kind = "movie", catalogueId = "tmdb:603", userIds = new[] { reader } })).Results);
+        Assert.Equal("recommendation.duplicate", duplicate.Code);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Invalid_catalogue_ids_answer_400_and_an_unserved_provider_404(DatabaseKind kind)
+    {
+        var web = new FakeWeb().Json("/3/movie/603", MatrixJson);
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
+        var sender = await host.AddUserAsync();
+        var reader = await host.AddUserAsync();
+
+        var cases = new (string CatalogueId, HttpStatusCode Status, string Code)[]
+        {
+            ("tmdb:abc", HttpStatusCode.BadRequest, "discover.id_invalid"),
+            ("603", HttpStatusCode.BadRequest, "discover.id_invalid"),
+            ("tmdb:", HttpStatusCode.BadRequest, "discover.id_invalid"),
+            ("tmdb:0603", HttpStatusCode.BadRequest, "discover.id_invalid"),
+            ("TMDB:603", HttpStatusCode.BadRequest, "discover.id_invalid"),
+            ("tmdb:6 03", HttpStatusCode.BadRequest, "discover.id_invalid"),
+            ("other:603", HttpStatusCode.NotFound, "discover.not_found"),
+        };
+        foreach (var (catalogueId, status, code) in cases)
+        {
+            var sent = await host.SendAsync(HttpMethod.Post, "/recommendations", new { kind = "movie", catalogueId, userIds = new[] { reader } }, sender);
+            Assert.Equal((catalogueId, status, code), (catalogueId, sent.StatusCode, await ItemHost.CodeAsync(sent)));
+            var listed = await host.SendAsync(HttpMethod.Get, $"/recommendations/recipients?kind=movie&catalogueId={Uri.EscapeDataString(catalogueId)}", userId: sender);
+            Assert.Equal((catalogueId, status, code), (catalogueId, listed.StatusCode, await ItemHost.CodeAsync(listed)));
+        }
+        var noKind = await host.SendAsync(HttpMethod.Get, "/recommendations/recipients?catalogueId=tmdb:603", userId: sender);
+        Assert.Equal((HttpStatusCode.BadRequest, "discover.id_invalid"), (noKind.StatusCode, await ItemHost.CodeAsync(noKind)));
+        Assert.Equal(0, web.Calls);
+        await using var db = await host.ContextAsync();
+        Assert.Equal(0, await db.Recommendations.CountAsync(Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task The_database_allows_one_open_recommendation_per_users_kind_and_catalogue_id(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres);
+        var sender = await host.AddUserAsync();
+        var reader = await host.AddUserAsync();
+        var other = await host.AddUserAsync();
+        var t0 = new DateTimeOffset(2026, 12, 18, 10, 0, 0, TimeSpan.Zero);
+        Recommendation Row(Guid to, DiscoverKind titleKind, string provider, string key, DateTimeOffset? dismissedAt = null) => new()
+        {
+            FromUserId = sender, ToUserId = to, Kind = titleKind, CatalogueProvider = provider, CatalogueKey = key, CreatedAt = t0, DismissedAt = dismissedAt,
+        };
+
+        await using (var db = await host.ContextAsync())
+        {
+            db.Recommendations.AddRange(
+                Row(reader, DiscoverKind.Movie, "tmdb", "603", dismissedAt: t0),
+                Row(reader, DiscoverKind.Movie, "tmdb", "603"),
+                Row(reader, DiscoverKind.Show, "tmdb", "603"),
+                Row(reader, DiscoverKind.Movie, "other", "603"),
+                Row(reader, DiscoverKind.Movie, "tmdb", "604"),
+                Row(other, DiscoverKind.Movie, "tmdb", "603"));
+            await db.SaveChangesAsync(Ct);
+        }
+        await using (var db = await host.ContextAsync())
+        {
+            db.Recommendations.Add(Row(reader, DiscoverKind.Movie, "tmdb", "603"));
+            await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(Ct));
+        }
+
+        await using var check = await host.ContextAsync();
+        Assert.Equal(6, await check.Recommendations.CountAsync(Ct));
+        Assert.Equal(1, await check.Recommendations.CountAsync(r => r.ToUserId == reader && r.Kind == DiscoverKind.Movie && r.CatalogueProvider == "tmdb"
+            && r.CatalogueKey == "603" && r.DismissedAt == null, Ct));
     }
 
     [Theory]
@@ -183,7 +284,7 @@ public sealed class RecommendationTests(PostgresFixture postgres)
             (new { itemId = heat.Id, userIds = Enumerable.Range(0, 51).Select(_ => Guid.NewGuid()).ToArray() }, HttpStatusCode.BadRequest, "recommendation.targets_invalid"),
             (new { itemId = heat.Id, userIds = new[] { reader }, note = new string('n', 501) }, HttpStatusCode.BadRequest, "recommendation.note_invalid"),
             (new { itemId = Guid.NewGuid(), userIds = new[] { reader } }, HttpStatusCode.NotFound, "item.not_found"),
-            (new { kind = "episode", tmdbId = "1", userIds = new[] { reader } }, HttpStatusCode.BadRequest, "discover.id_invalid"),
+            (new { kind = "episode", catalogueId = "tmdb:1", userIds = new[] { reader } }, HttpStatusCode.BadRequest, "discover.id_invalid"),
             (new { userIds = new[] { reader } }, HttpStatusCode.BadRequest, "request.invalid"),
         };
         foreach (var (body, status, code) in cases)
@@ -218,7 +319,7 @@ public sealed class RecommendationTests(PostgresFixture postgres)
         {
             var page = await host.ReadAsync<NotificationPage>(await host.SendAsync(HttpMethod.Get, "/notifications", userId: result.UserId));
             var entry = Assert.Single(page.Items);
-            Assert.Equal(("recommendation", "Heat", heat.Id, "949"), (entry.Kind, entry.Title, entry.Target.ItemId, entry.Target.TmdbId));
+            Assert.Equal(("recommendation", "Heat", heat.Id, "949"), (entry.Kind, entry.Title, entry.Target.ItemId, entry.Target.CatalogueId?.Key));
             Assert.Equal((sender.ToString("D"), senderName, "Long but worth it.", result.RecommendationId!.Value.ToString("D")),
                 (entry.Details["fromUserId"], entry.Details["fromName"], entry.Details["note"], entry.Details["recommendationId"]));
             Assert.Equal(1, page.Unread);

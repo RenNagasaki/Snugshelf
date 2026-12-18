@@ -5,7 +5,9 @@ Moved from the root `CLAUDE.md` (M1 wave 2.0). Rules: `src/CLAUDE.md`; check com
 ## Sub-files (read before working there)
 | Area | File |
 |---|---|
-| Item API for users, item events, user state (`PUT /items/{id}/state`), search (`GET /search`, `Search/`, `Events/ItemEventPublisher`), Live TV routes (`Channel`/`Guide`/`FillerPreset`/`Clip` endpoints, settings `LiveTv`) | `Api/CLAUDE.md` |
+| Item API for users, item events, user state (`PUT /items/{id}/state`), search (`GET /search`, `Search/`, `Events/ItemEventPublisher`) | `Api/CLAUDE.md` |
+| Live TV routes (`Channel`/`Guide`/`FillerPreset`/`Clip` endpoints, settings `LiveTv`) | `Api/livetv.CLAUDE.md` |
+| Start-up and restore extension points, visibility wiring, test clocks (D63) | `extensions.CLAUDE.md` |
 | ETags on every image list (endpoint table, exceptions, coverage test) and `POST /images/sign` (D157 (6), (7)) | `Api/etags.CLAUDE.md` |
 | Jobs: `housekeeping`, nightly chain, `db-maintenance`, `Job.Result`, `LibraryAccessService` | `Jobs/CLAUDE.md` |
 | Backup/restore | `Backup/CLAUDE.md` |
@@ -38,7 +40,4 @@ Moved from the root `CLAUDE.md` (M1 wave 2.0). Rules: `src/CLAUDE.md`; check com
 - `dotnet run` uses the profile `snugshelf` (port 8420, folders under `.local/`, gitignored).
 
 ## Extension points (M1 wave 2.0, D63)
-- `StartupSequence.RunModuleStepsAsync` calls the `IStartupStep`s after step 10 and before 13 (slots 11, 12 and 20 for addons, within a slot by `Name`). `RestoreFollowUp` calls the `IRestoreFollowUpStep`s after sign-ins and jobs, before `DeleteMarkerAsync`, and their `IAfterCommit`s after the commit. `housekeeping` (plan `m1-nightly`) calls the `IHousekeepingStep`s per call in its own transaction. Order, transaction and audit stay in the host, plans do not change these methods.
-- Visibility: `EventVisibility` gets `IItemVisibilityCache` via DI, `GET /events` prefills a user's view on connect. `AuthRevocation.Apply/ApplyAll` discards it together with the auth cache. `IRatingCountryCatalog` is registered by the host as `NoRatingCountries` before the modules, a module overrides it with a later registration.
-- **Test clocks:** `FakeTimeProvider` in harnesses (`AuthHost`, `HousekeepingHost`, `CandidateHost`) starts on a us boundary (`SnugshelfDbContext.TruncateToMicroseconds(DateTimeOffset.UtcNow)`). The DB truncates on save, the Linux clock of the CI delivers 100 ns, macOS only us: untruncated green locally, red in the CI.
-- **No `PeriodicTimer` on the injected `TimeProvider` in hosted services with a short tick:** `FakeTimeProvider.Advance` catches up on every missed period individually (tests jump by 91 days, at 2 s that is 3.9 million passes, under Linux ~28 min per test, pipeline in timeout). Instead `Task.Delay(intervall, time, ct)` per round (pattern `Monitoring/ResourceMonitor`, test `A_clock_jump_takes_one_sample_not_one_per_missed_interval`). The same holds for the module services `CleanupScheduleService`, `ScanTriggerService` and `ImportScheduleService` (since 2026-11-30, tests `A_clock_jump_takes_one_round_not_one_per_missed_interval` count timer firings with the shared `tests/Snugshelf.Scanning.Tests/TimerCountingTimeProvider`).
+In `extensions.CLAUDE.md` (startup and restore steps, visibility, test clocks); read it before adding a start-up step or touching `StartupSequence`.

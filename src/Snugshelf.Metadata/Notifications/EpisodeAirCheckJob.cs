@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
@@ -76,7 +77,9 @@ public sealed partial class EpisodeAirCheckJob(
         foreach (var (tmdbId, showWatchers) in watchers)
         {
             counters["shows"]++;
-            var title = await titles.GetTitleAsync(DiscoverKind.Show, tmdbId, includeAiredEpisodes: false, cancellationToken).ConfigureAwait(false);
+            var title = CatalogueId.TryCreate(TransitionalCatalogue.TmdbProviderId, tmdbId, out var catalogueId)
+                ? await titles.GetTitleAsync(DiscoverKind.Show, catalogueId, includeAiredEpisodes: false, cancellationToken).ConfigureAwait(false)
+                : RequestResult<DiscoverTitle>.Fail(400, CatalogueErrors.IdInvalid, "Not a TMDB id.");
             if (title.Value is not { } show)
             {
                 if (title.Status == 404 || title.Status == 400)
@@ -128,7 +131,7 @@ public sealed partial class EpisodeAirCheckJob(
         TargetItemId: watcher.ShowId,
         TargetLibraryId: watcher.LibraryId,
         TargetKind: DiscoverKind.Show,
-        TargetTmdbId: tmdbId);
+        TargetCatalogueId: TransitionalCatalogue.Tmdb(tmdbId));
 
     /// <summary>Watchers per TMDB id: local shows the watcher can see, and wishes; one entry per user and show.</summary>
     private async Task<Dictionary<string, List<Watcher>>> WatchersAsync(CancellationToken cancellationToken)
@@ -142,11 +145,11 @@ public sealed partial class EpisodeAirCheckJob(
                            join i in items on s.ItemId equals i.Id
                            where series.Contains(i.Kind)
                            join e in db.ExternalIds.AsNoTracking() on i.Id equals e.ItemId
-                           where e.Provider == "tmdb"
+                           where e.Provider == TransitionalCatalogue.TmdbProviderId
                            select new { s.UserId, Since = s.WatchlistAddedAt!.Value, ShowId = i.Id, i.LibraryId, i.EffectiveAgeRating, TmdbId = e.Value })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var wishes = await db.WatchlistWishes.AsNoTracking().Where(w => w.Kind == DiscoverKind.Show)
-            .Select(w => new { w.UserId, w.TmdbId, w.AddedAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var wishes = await db.WatchlistWishes.AsNoTracking().Where(w => w.Kind == DiscoverKind.Show && w.CatalogueProvider == TransitionalCatalogue.TmdbProviderId)
+            .Select(w => new { w.UserId, TmdbId = w.CatalogueKey, w.AddedAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
 
         var result = new Dictionary<string, List<Watcher>>(StringComparer.Ordinal);
         var seen = new HashSet<(string, Guid)>();

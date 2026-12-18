@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
@@ -15,12 +16,11 @@ namespace Snugshelf.Metadata.Discover;
 public sealed class RequestAvailabilityCheck(IDbContextFactory<SnugshelfDbContext> contexts, IItemKinds kinds) : IRequestAvailabilityCheck
 {
     public async Task<TitlePresence> PresenceAsync(
-        ItemViewer? viewer, DiscoverKind kind, string tmdbId, bool is4K,
+        ItemViewer? viewer, DiscoverKind kind, CatalogueId catalogueId, bool is4K,
         IReadOnlyDictionary<int, IReadOnlyCollection<int>>? airedEpisodes, CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(tmdbId);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var key = (kind, tmdbId.Trim());
+        var key = (kind, catalogueId);
         var local = await LocalTitles.ReadAsync(db, kinds, viewer ?? ItemViewer.Admin(Guid.Empty), [key], cancellationToken).ConfigureAwait(false);
         return local.GetValueOrDefault(key, LocalTitle.None(kind)).Presence(is4K, airedEpisodes);
     }

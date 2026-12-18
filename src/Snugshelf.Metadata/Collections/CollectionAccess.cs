@@ -24,8 +24,8 @@ public static class CollectionAccess
         var userId = viewer.UserId;
         var collections = db.Collections.AsNoTracking();
         return rulesScope
-            ? collections.Where(c => c.Kind == CollectionKind.Tmdb || c.OwnerUserId == null)
-            : collections.Where(c => c.Kind == CollectionKind.Tmdb || c.OwnerUserId == null || c.OwnerUserId == userId);
+            ? collections.Where(c => c.Kind == CollectionKind.Provider || c.OwnerUserId == null)
+            : collections.Where(c => c.Kind == CollectionKind.Provider || c.OwnerUserId == null || c.OwnerUserId == userId);
     }
 
     /// <summary>A manual or smart collection is visible: its library is accessible and not being deleted, and it is shared or the viewer's own.</summary>
@@ -33,7 +33,7 @@ public static class CollectionAccess
     {
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(collection);
-        if (collection.Kind == CollectionKind.Tmdb)
+        if (collection.Kind == CollectionKind.Provider)
             return true;
         if (collection.LibraryId is not { } libraryId || !libraryLive)
             return false;
@@ -47,7 +47,7 @@ public static class CollectionAccess
     {
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(collection);
-        if (collection.Kind == CollectionKind.Tmdb)
+        if (collection.Kind == CollectionKind.Provider)
             return false;
         return collection.OwnerUserId is { } owner ? owner == viewer.UserId : viewer.IsAdmin;
     }
@@ -62,7 +62,7 @@ public static class CollectionAccess
         var collection = await db.Collections.AsNoTracking().SingleOrDefaultAsync(c => c.Id == collectionId, cancellationToken).ConfigureAwait(false);
         if (collection is null)
             return null;
-        if (collection.Kind == CollectionKind.Tmdb)
+        if (collection.Kind == CollectionKind.Provider)
             return collection;
         var live = collection.LibraryId is { } libraryId
             && await db.Libraries.AnyAsync(l => l.Id == libraryId && l.DeletingAt == null, cancellationToken).ConfigureAwait(false);

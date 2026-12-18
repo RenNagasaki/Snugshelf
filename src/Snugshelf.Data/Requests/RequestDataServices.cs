@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Data.Export;
 using Snugshelf.Data.Users;
 
@@ -57,7 +58,7 @@ public sealed class RequestExportPart : IUserExportPart
             {
                 ["title"] = request.Title,
                 ["kind"] = request.Kind.ToString().ToLowerInvariant(),
-                ["tmdbId"] = request.TmdbId,
+                ["catalogueId"] = CatalogueId.FromStored(request.CatalogueProvider, request.CatalogueKey).ToString(),
                 ["quality"] = request.Is4K ? "4k" : "standard",
                 ["seasons"] = seasons,
                 ["status"] = request.Status.ToString().ToLowerInvariant(),

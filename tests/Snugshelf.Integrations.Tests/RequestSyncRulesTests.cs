@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Entities;
@@ -15,14 +16,15 @@ public sealed class RequestSyncRulesTests
     private static MediaRequest Show(List<int> seasons, Dictionary<int, List<int>>? aired = null, DateTimeOffset? airedAt = null) => new()
     {
         Kind = DiscoverKind.Show,
-        TmdbId = "1399",
+        CatalogueProvider = TransitionalCatalogue.TmdbProviderId,
+        CatalogueKey = "1399",
         Title = "Show",
         Seasons = seasons,
         AiredEpisodes = aired,
         AiredEpisodesAt = airedAt,
     };
 
-    private static MediaRequest Movie() => new() { Kind = DiscoverKind.Movie, TmdbId = "603", Title = "Movie" };
+    private static MediaRequest Movie() => new() { Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "603", Title = "Movie" };
 
     private static ArrSeries Series(params (int Number, int Count, int Files)[] seasons) => new(41, "Show", "/tv/Show", null)
     {

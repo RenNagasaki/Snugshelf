@@ -1,5 +1,5 @@
 /** Sort columns of `GET /admin/content` (server `AdminContentSort`). */
-export const adminContentSorts = ['title', 'year', 'matchState', 'tmdbId', 'addedAt'] as const;
+export const adminContentSorts = ['title', 'year', 'matchState', 'catalogueId', 'addedAt'] as const;
 export type AdminContentSort = (typeof adminContentSorts)[number];
 
 /** Search of `/admin/content` (D155): library, title search `q`, the unmatched filter, sort and page (from 1). */

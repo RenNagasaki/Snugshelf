@@ -24,8 +24,8 @@ export const json = (body: unknown, status = 200) =>
 export const problem = (status: number, code: string) =>
   new Response(JSON.stringify({ status, code, title: code }), { status, headers: { 'Content-Type': 'application/problem+json' } });
 
-/** Path of the title detail `GET /discover/{kind}/{tmdbId}`. */
-export const titlePath = (kind: string, id: string) => `/api/v1/discover/${kind}/${id}`;
+/** Path of the title detail `GET /discover/{kind}/{catalogueId}`. */
+export const titlePath = (kind: string, id: string) => `/api/v1/discover/${kind}/${encodeURIComponent(id)}`;
 
 export type Handler = (call: Call) => Response | Promise<Response> | undefined;
 
@@ -51,14 +51,14 @@ export function rights(over: Partial<RequestRightsView> = {}): RequestRightsView
 
 export function titleView(over: Partial<DiscoverTitleView> = {}): DiscoverTitleView {
   return {
-    kind: 'movie', tmdbId: '603', title: 'The Matrix', year: 1999, overview: null, posterUrl: null, itemId: null, watchlist: false,
+    kind: 'movie', catalogueId: 'tmdb:603', title: 'The Matrix', year: 1999, overview: null, posterUrl: null, itemId: null, watchlist: false,
     availability: { standard: { state: 'none' }, uhd: { state: 'none' } }, seasons: [], rights: rights(), ...over,
   };
 }
 
 export function requestView(over: Partial<RequestView> = {}): RequestView {
   return {
-    id: 'r1', userId: 'u1', userName: 'alice', kind: 'movie', tmdbId: '603', title: 'The Matrix', year: 1999, posterUrl: null, is4K: false,
+    id: 'r1', userId: 'u1', userName: 'alice', kind: 'movie', catalogueId: 'tmdb:603', title: 'The Matrix', year: 1999, posterUrl: null, is4K: false,
     seasons: null, status: 'pending', targetId: 't1', targetName: 'Movies HD', targetFallback: false, qualityProfileId: null,
     rootFolderPath: null, tags: null, failureCode: null, decidedByUserId: null, decidedAt: null, declineReason: null,
     createdAt: '2026-12-07T10:00:00Z', sentAt: null, availableAt: null, progress: null, visibleToYou: true, version: 1, ...over,

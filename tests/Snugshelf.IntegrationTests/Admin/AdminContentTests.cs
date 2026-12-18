@@ -95,7 +95,7 @@ public sealed class AdminContentTests(PostgresFixture postgres)
                 ("Charlie Amélie", 2005, AdminMatchState.Unmatched, null),
                 ("Delta", 2001, AdminMatchState.Matched, "99"),
             ],
-            page.Items.Select(r => (r.Title, r.Year, r.MatchState, r.TmdbId)));
+            page.Items.Select(r => (r.Title, r.Year, r.MatchState, r.CatalogueId?.Key)));
         var alpha = page.Items[0];
         Assert.Equal((s.Alpha.Id, s.Movies, VideoKinds.Movie, BrowseSeed.Base.AddDays(3)), (alpha.Id, alpha.LibraryId, alpha.Kind, alpha.AddedAt));
         Assert.Equal(ImageKind.Poster, alpha.Poster!.Kind);
@@ -105,7 +105,7 @@ public sealed class AdminContentTests(PostgresFixture postgres)
         // Without a library: every library, top-level movies and shows only (no season, no episode).
         var all = await ListAsync(host, "");
         Assert.Equal(["Alpha", "Bravo", "Charlie Amélie", "Delta", "Echo"], all.Items.Select(r => r.Title));
-        Assert.Equal((VideoKinds.Show, AdminMatchState.Matched, "1399"), (all.Items[4].Kind, all.Items[4].MatchState, all.Items[4].TmdbId));
+        Assert.Equal((VideoKinds.Show, AdminMatchState.Matched, "1399"), (all.Items[4].Kind, all.Items[4].MatchState, all.Items[4].CatalogueId?.Key));
     }
 
     [Theory]
@@ -141,8 +141,14 @@ public sealed class AdminContentTests(PostgresFixture postgres)
         Assert.Equal(["C", "A", "D", "B"], await TitlesAsync("matchState", false));
         Assert.Equal(["B", "A", "D", "C"], await TitlesAsync("matchState", true));
         // 99 before 603: by number, not by text; rows without a TMDB id last.
-        Assert.Equal(["D", "A", "B", "C"], await TitlesAsync("tmdbId", false));
-        Assert.Equal(["A", "D", "B", "C"], await TitlesAsync("tmdbId", true));
+        Assert.Equal(["D", "A", "B", "C"], await TitlesAsync("catalogueId", false));
+        var raw = await host.SendAsync(HttpMethod.Get, $"/admin/content?libraryId={s.Movies}&sort=catalogueId");
+        using (var page = System.Text.Json.JsonDocument.Parse(await raw.Content.ReadAsStringAsync(Ct)))
+        {
+            Assert.Equal(["tmdb:99", "tmdb:603", null, null],
+                page.RootElement.GetProperty("items").EnumerateArray().Select(r => r.GetProperty("catalogueId").GetString()));
+        }
+        Assert.Equal(["A", "D", "B", "C"], await TitlesAsync("catalogueId", true));
         Assert.Equal(["B", "D", "A", "C"], await TitlesAsync("addedAt", false));
         Assert.Equal(["C", "A", "D", "B"], await TitlesAsync("addedAt", true));
         Assert.Equal(["D", "C", "B", "A"], await TitlesAsync("title", true));
@@ -155,7 +161,7 @@ public sealed class AdminContentTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var s = await SeedAsync(host);
 
-        foreach (var query in new[] { "page=0", "pageSize=0", "pageSize=201", "sort=rating", "sort=1", "query=" + new string('x', 201) })
+        foreach (var query in new[] { "page=0", "pageSize=0", "pageSize=201", "sort=rating", "sort=1", "sort=tmdbId", "query=" + new string('x', 201) })
         {
             var response = await host.SendAsync(HttpMethod.Get, "/admin/content?" + query);
             Assert.Equal((HttpStatusCode.BadRequest, "item.field_invalid"), (response.StatusCode, await ItemHost.CodeAsync(response)));
@@ -179,7 +185,7 @@ public sealed class AdminContentTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
 
         var row = (await ListAsync(host, $"libraryId={s.Movies}&query=amelie")).Items.Single();
-        Assert.Equal((AdminMatchState.Manual, "194"), (row.MatchState, row.TmdbId));
+        Assert.Equal((AdminMatchState.Manual, "194"), (row.MatchState, row.CatalogueId?.Key));
         Assert.Equal(0, (await ListAsync(host, $"libraryId={s.Movies}&unmatched=true")).Total);
     }
 }

@@ -26,7 +26,7 @@ public static class HousekeepingPeriods
     /// <summary>Abgelaufene oder eingelöste <c>PasswordResetCode</c>s und <c>Invitation</c>s, <c>DeviceCode</c>s after their <c>ExpiresAt</c>.</summary>
     public static readonly TimeSpan UsedOrExpiredCodes = TimeSpan.FromDays(30);
 
-    /// <summary>A <c>Person</c> without credits stays while its <c>DiscoverSeenAt</c> is younger than this (D149).</summary>
+    /// <summary>A <c>Person</c> without credits stays while its <c>CatalogueSeenAt</c> is younger than this (D149).</summary>
     public static readonly TimeSpan DiscoverPeople = TimeSpan.FromDays(30);
 }
 

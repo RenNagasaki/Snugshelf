@@ -68,7 +68,7 @@ public sealed record ItemsCreated(Guid LibraryId, IReadOnlyList<Guid> ItemIds) :
 public sealed record ThemeFilesChanged(Guid LibraryId, IReadOnlyList<Guid> ItemIds) : IDomainEvent;
 
 /// <summary>A media request turned <c>Available</c> (after the commit, D155). Subscriber: the <c>request-available</c> notification.</summary>
-public sealed record RequestBecameAvailable(Guid RequestId, Guid UserId, Snugshelf.Core.Entities.DiscoverKind Kind, string TmdbId, bool Is4K) : IDomainEvent;
+public sealed record RequestBecameAvailable(Guid RequestId, Guid UserId, Snugshelf.Core.Entities.DiscoverKind Kind, Snugshelf.Core.Catalogue.CatalogueId CatalogueId, bool Is4K) : IDomainEvent;
 
 /// <summary>
 /// Items were hard deleted (after the commit of their batch): <c>item-purge</c> or one batch of <c>library-delete</c>.

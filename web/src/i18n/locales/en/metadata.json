@@ -49,7 +49,7 @@
         "title": "Title",
         "year": "Year",
         "matchState": "Match",
-        "tmdbId": "TMDB ID",
+        "catalogueId": "Catalogue ID",
         "addedAt": "Added",
         "actions": "Actions"
       },

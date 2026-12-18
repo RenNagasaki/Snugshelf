@@ -24,21 +24,21 @@ public static class AddedAtRules
     /// <param name="nfoDateAdded"><c>&lt;dateadded&gt;</c> der NFO.</param>
     /// <param name="mtime">MTime der Datei.</param>
     /// <param name="initialScan">Der Ordner hat noch kein <c>InitialScanCompletedAt</c>.</param>
-    public static (DateTimeOffset At, AddedAtSource Source) Resolve(
+    public static AddedAtValue Resolve(
         DateTimeOffset now, DateTimeOffset? arrDateAdded, DateTimeOffset? nfoDateAdded, DateTimeOffset mtime, bool initialScan)
     {
         if (Reliable(now, arrDateAdded, nfoDateAdded) is { } reliable)
             return reliable;
         if (initialScan && IsPlausible(mtime, now))
-            return (mtime, AddedAtSource.MTime);
-        return (now, AddedAtSource.Scan);
+            return new(mtime, AddedAtSource.MTime);
+        return new(now, AddedAtSource.Scan);
     }
 
     /// <summary>
     /// Für ein vorhandenes Item: Eine belastbare Quelle, die später dazukommt (*arr verknüpft, NFO geschrieben),
     /// ersetzt einen Wert mit Quelle <c>MTime</c> oder <c>Scan</c> in beide Richtungen. Belastbare Werte bleiben.
     /// </summary>
-    public static (DateTimeOffset At, AddedAtSource Source)? Reapply(
+    public static AddedAtValue? Reapply(
         AddedAtSource current, DateTimeOffset now, DateTimeOffset? arrDateAdded, DateTimeOffset? nfoDateAdded)
     {
         if (current is not (AddedAtSource.MTime or AddedAtSource.Scan))
@@ -48,31 +48,43 @@ public static class AddedAtRules
 
     /// <summary>
     /// <c>AddedAt</c> aus einem Import (D19, D92). Belastbar (Fundzeitpunkt der Quelle) wirkt wie <see cref="AddedAtSource.Import"/>:
-    /// ersetzt <c>MTime</c>/<c>Scan</c> in beide Richtungen, <c>Arr</c>/<c>Nfo</c>/<c>Import</c> nur, wenn früher. Nicht
+    /// ersetzt <c>MTime</c>/<c>Scan</c> in beide Richtungen, <c>Provider</c>/<c>Import</c> nur, wenn früher. Nicht
     /// belastbar (Dateizeit, die die Quelle übernommen hat) wirkt wie die eigene MTime: ersetzt nur einen <c>Scan</c>-Wert
     /// und nur, wenn früher. Unplausible Werte (vor 1990, in der Zukunft) ändern nie etwas. <c>null</c> = unverändert.
     /// </summary>
-    public static (DateTimeOffset At, AddedAtSource Source)? ApplyImport(
+    public static AddedAtValue? ApplyImport(
         DateTimeOffset current, AddedAtSource currentSource, DateTimeOffset imported, bool reliable, DateTimeOffset now)
     {
         if (!IsPlausible(imported, now))
             return null;
         if (!reliable)
-            return currentSource == AddedAtSource.Scan && imported < current ? (imported, AddedAtSource.MTime) : null;
+            return currentSource == AddedAtSource.Scan && imported < current ? new AddedAtValue(imported, AddedAtSource.MTime) : null;
         if (currentSource is AddedAtSource.MTime or AddedAtSource.Scan)
-            return (imported, AddedAtSource.Import);
-        return imported < current ? (imported, AddedAtSource.Import) : null;
+            return new AddedAtValue(imported, AddedAtSource.Import);
+        return imported < current ? new AddedAtValue(imported, AddedAtSource.Import) : null;
     }
 
     /// <summary>Das Minimum der plausiblen belastbaren Quellen, bei Gleichstand *arr.</summary>
-    private static (DateTimeOffset, AddedAtSource)? Reliable(DateTimeOffset now, DateTimeOffset? arr, DateTimeOffset? nfo)
+    private static AddedAtValue? Reliable(DateTimeOffset now, DateTimeOffset? arr, DateTimeOffset? nfo)
     {
         var arrOk = arr is { } a && IsPlausible(a, now);
         var nfoOk = nfo is { } n && IsPlausible(n, now);
         if (arrOk && (!nfoOk || arr!.Value <= nfo!.Value))
-            return (arr!.Value, AddedAtSource.Arr);
+            return new AddedAtValue(arr!.Value, AddedAtSource.Provider, TransitionalAddedAtProviders.Arr);
         if (nfoOk)
-            return (nfo!.Value, AddedAtSource.Nfo);
+            return new AddedAtValue(nfo!.Value, AddedAtSource.Provider, TransitionalAddedAtProviders.Nfo);
         return null;
     }
+}
+
+/// <summary>An <c>Item.AddedAt</c> with its source; <see cref="Provider"/> is set exactly when the source is <c>Provider</c>.</summary>
+public readonly record struct AddedAtValue(DateTimeOffset At, AddedAtSource Source, string? Provider = null);
+
+// Transitional: the addon ids the first-party *arr and NFO addons will carry, so their plans change no stored value
+// (D166); they move into those addons.
+public static class TransitionalAddedAtProviders
+{
+    public const string Arr = "snugshelf.arr";
+
+    public const string Nfo = "snugshelf.nfo";
 }

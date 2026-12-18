@@ -19,7 +19,7 @@ export function isNotificationKind(kind: string): kind is NotificationKind {
 /** Where an entry leads: a local item, a Discover title, a YouTube video, or nowhere. */
 export type NotificationLink =
   | { readonly to: 'item'; readonly id: string }
-  | { readonly to: 'discover'; readonly kind: 'movie' | 'show'; readonly tmdbId: string }
+  | { readonly to: 'discover'; readonly kind: 'movie' | 'show'; readonly catalogueId: string }
   | { readonly to: 'youtube'; readonly libraryId: string; readonly videoId: string }
   | null;
 
@@ -42,7 +42,7 @@ function targetLink(view: NotificationView): NotificationLink {
     return view.target.libraryId !== null && videoId ? { to: 'youtube', libraryId: view.target.libraryId, videoId } : null;
   }
   if (view.target.itemId !== null) return { to: 'item', id: view.target.itemId };
-  if (view.target.kind !== null && view.target.tmdbId !== null) return { to: 'discover', kind: view.target.kind, tmdbId: view.target.tmdbId };
+  if (view.target.kind !== null && view.target.catalogueId !== null) return { to: 'discover', kind: view.target.kind, catalogueId: view.target.catalogueId };
   return null;
 }
 
@@ -56,7 +56,7 @@ function groupKey(view: NotificationView, timeZone: string | undefined): string 
     return show === undefined ? null : `shelf:${show}:${localDay(view.createdAt, timeZone)}`;
   }
   if (view.kind === 'episode-aired') {
-    const show = view.target.tmdbId ?? view.details.showId;
+    const show = view.target.catalogueId ?? view.details.showId;
     const day = view.details.airDate;
     return show === undefined || day === undefined ? null : `aired:${show}:${day}`;
   }

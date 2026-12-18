@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -50,12 +51,12 @@ public sealed partial class RawRequestEnrichmentTests(PostgresFixture postgres)
         var user = await rig.UserAsync("jane", u => (u.CanRequest4K, u.AutoApprove4K, u.CanRequestAdvanced) = (true, true, true), movies);
         rig.Tmdb.Json("/3/movie/popular", """{"page": 1, "total_pages": 1, "results": [{"id": 603, "title": "The Matrix"}]}""");
         rig.Tmdb.Json("/3/person/500/combined_credits", """{"id": 500, "cast": [{"id": 603, "media_type": "movie", "title": "The Matrix", "release_date": "1999-03-31"}], "crew": []}""");
-        var request = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(user, new { kind = "movie", tmdbId = "603", is4K = true, qualityProfileId = 9, rootFolderPath = "/movies", tags = new[] { 3 } }));
+        var request = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(user, new { kind = "movie", catalogueId = "tmdb:603", is4K = true, qualityProfileId = 9, rootFolderPath = "/movies", tags = new[] { 3 } }));
         Assert.Equal(MediaRequestStatus.Sent, request.Status);
         var row = await rig.RowAsync(request.Id);
         rig.Scenario("radarr4k.test").Queue.Add(new JsonObject { ["id"] = 1, ["movieId"] = row.ArrEntryId, ["size"] = 1000, ["sizeleft"] = 600 });
         await rig.Sync.RunAsync(Ct);
-        var person = new Person { Name = "Keanu", NameKey = "keanu", TmdbId = "500", DiscoverSeenAt = RequestRig.Start };
+        var person = new Person { Name = "Keanu", NameKey = "keanu", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "500", CatalogueSeenAt = RequestRig.Start };
         await using (var db = await rig.ContextAsync())
         {
             db.People.Add(person);
@@ -88,7 +89,7 @@ public sealed partial class RawRequestEnrichmentTests(PostgresFixture postgres)
             expected[field] = null;
         expected["targetFallback"] = false;
         expected["labels"] = new JsonObject { ["status"] = "Angefragt", ["quality"] = "4K" };
-        expected["view"] = new JsonObject { ["route"] = "discover/movie/603", ["poster"] = raw["posterUrl"]!.GetValue<string>() };
+        expected["view"] = new JsonObject { ["route"] = "discover/movie/tmdb:603", ["poster"] = raw["posterUrl"]!.GetValue<string>() };
         Assert.True(JsonNode.DeepEquals(expected, list["items"]![0]), list["items"]![0]!.ToJsonString());
         Assert.True(JsonNode.DeepEquals(expected, single), single.ToJsonString());
         Assert.Equal((plain["page"]!.ToJsonString(), plain["total"]!.ToJsonString()), (list["page"]!.ToJsonString(), list["total"]!.ToJsonString()));
@@ -172,7 +173,7 @@ public sealed partial class RawRequestEnrichmentTests(PostgresFixture postgres)
 
         using var german = await SendAsync(scene.Client, HttpMethod.Get, "/requests", auth, unknown, "de");
         using var english = await SendAsync(scene.Client, HttpMethod.Get, "/requests", auth, unknown, "en");
-        using var write = await SendAsync(scene.Client, HttpMethod.Post, "/requests", auth, unknown, content: Body(new { kind = "movie", tmdbId = "550" }));
+        using var write = await SendAsync(scene.Client, HttpMethod.Post, "/requests", auth, unknown, content: Body(new { kind = "movie", catalogueId = "tmdb:550" }));
 
         var problem = await JsonAsync(german, HttpStatusCode.Conflict);
         Assert.Equal((ClientCatalogueProblems.CatalogueUnknown, "Der Server kennt den Katalog der App nicht mehr. Die App meldet ihn neu an, versuch es dann noch einmal."),
@@ -214,7 +215,7 @@ public sealed partial class RawRequestEnrichmentTests(PostgresFixture postgres)
         var auth = TestAuth.User(scene.User);
         var apple = await RegisterAsync(scene.Client, auth, ClientCatalogueValues.StorePolicyApple);
         var friend = await scene.Rig.UserAsync("bob");
-        using (var sent = await scene.Rig.AsUserAsync(friend, HttpMethod.Post, "/recommendations", new { kind = "movie", tmdbId = "603", userIds = new[] { scene.User } }))
+        using (var sent = await scene.Rig.AsUserAsync(friend, HttpMethod.Post, "/recommendations", new { kind = "movie", catalogueId = "tmdb:603", userIds = new[] { scene.User } }))
             Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
 
         var answers = new Dictionary<string, (JsonNode Plain, JsonNode Apple)>(StringComparer.Ordinal);
@@ -226,14 +227,14 @@ public sealed partial class RawRequestEnrichmentTests(PostgresFixture postgres)
         {
             "/discover?category=movies&list=popular" => answer["items"]![0]!,
             "/recommendations" => answer[0]!["title"]!,
-            _ => answer.AsArray().Single(e => e!["tmdbId"]!.GetValue<string>() == "603")!,
+            _ => answer.AsArray().Single(e => e!["catalogueId"]!.GetValue<string>() == "tmdb:603")!,
         };
         foreach (var (url, (plain, appleAnswer)) in answers)
         {
             var before = Entry(url, plain)["availability"]!["uhd"]!;
             var after = Entry(url, appleAnswer);
             Assert.Equal((url, "downloading", 0.4), (url, before["state"]!.GetValue<string>(), before["progress"]!.GetValue<double>()));
-            Assert.Equal((url, "requested", (JsonNode?)null, "Requested in 4K", "discover/movie/603"),
+            Assert.Equal((url, "requested", (JsonNode?)null, "Requested in 4K", "discover/movie/tmdb:603"),
                 (url, after["availability"]!["uhd"]!["state"]!.GetValue<string>(), after["availability"]!["uhd"]!["progress"],
                  after["labels"]!["availability"]!.GetValue<string>(), after["view"]!["route"]!.GetValue<string>()));
             Assert.DoesNotContain(Labels(appleAnswer), l => Banned().IsMatch(l));

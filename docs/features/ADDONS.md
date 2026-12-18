@@ -114,10 +114,10 @@ The core names no type, provider or source. The current exceptions are replaced 
 | `ILibraryTypeHandler.ArrKind` and `arrKind` on library views | `ContentKind` (`movie`, `series`, or none) per library type; media managers declare which content kinds they serve |
 | `ArrKind` in core entities | the media manager's own kind string in its service row (section 6.3) |
 | `NotificationKinds.YouTubeVideo` | notification kinds registered by addons (`snugshelf.youtube:video`); core kinds stay (`recommendation`, `request-available`, `episode-on-shelf`, `episode-aired`) |
-| TMDB ids as identity of Discover titles (`WatchlistWish`, `MediaRequest`, `Recommendation`, `ArrLibraryEntry`) | catalogue ids: provider id plus id (`tmdb`, `12345`) |
-| `CollectionKind.Tmdb` | `CollectionKind.Provider` with the provider id |
-| `Person.TmdbId`, `Person.DiscoverSeenAt` | `Person.ProviderId` plus `Person.ProviderKey`, `Person.CatalogueSeenAt` |
-| `AddedAtSource.Arr`, `AddedAtSource.Nfo` | `AddedAtSource.Provider` plus the providing addon id |
+| TMDB ids as identity of Discover titles (`WatchlistWish`, `MediaRequest`, `Recommendation`, `UserNotification` targets, `ArrLibraryEntry`) | catalogue ids: provider id plus id (`tmdb`, `12345`), API `catalogueId` `tmdb:12345`; built for all but `ArrLibraryEntry` (D166, `ExternalHolding` follows) |
+| `CollectionKind.Tmdb` | `CollectionKind.Provider` with the provider id (built, D166; NFO sets carry no provider id) |
+| `Person.TmdbId`, `Person.DiscoverSeenAt` | `Person.ProviderId` plus `Person.ProviderKey`, `Person.CatalogueSeenAt` (built, D166) |
+| `AddedAtSource.Arr`, `AddedAtSource.Nfo` | `AddedAtSource.Provider` plus the providing addon id (built, D166: `AddedAtProvider` `snugshelf.arr`, `snugshelf.nfo`) |
 | `CleanupAction.DeleteViaArr`, condition `inArrMonitored`, `ArrUnmonitorKind` | `DeleteViaManager` and condition `managerMonitored` from the media manager extension point; unmonitor kinds as the manager's action kind strings in `ExternalPendingAction`; the API keeps today's values for the *arr addon |
 | `SecurityAuditKind.ArrWebhookSecretIssued` | the *arr addon's audit kind `snugshelf.arr:webhook-secret-issued` |
 | lock key `arr-request:{kind}:{tmdbId}` | `request-send:{serviceId}:{catalogueId}` in the core request workflow |
@@ -126,7 +126,7 @@ The core names no type, provider or source. The current exceptions are replaced 
 
 `FeedSource`, `FeedFollow` and `FeedEntry` (section 6.3) lose their YouTube rows with D164: YouTube stores no
 channels, follows or videos any more; the tables stay the target for feed sources that need stored entries (podcasts).
-| `RequestBecameAvailable.TmdbId` | catalogue id |
+| `RequestBecameAvailable.TmdbId` | catalogue id (built, D166) |
 | `IArrClient`, `ArrOwnershipResolver`, `ArrPaths`, `ArrLibraryRules` in `Snugshelf.Core` | move into the *arr addon behind the media manager and request backend interfaces of the contract |
 
 `ItemKind` as strings is a data-only migration of `Item.Kind` (lowercased values, no schema change, both providers); the API keeps today's values, so
@@ -459,22 +459,22 @@ Core table `AddonData`: addon id, scope (`global`, `library`, `item`, `user`, `u
 | `ArrRequestTarget` | `ExternalServiceTarget` (service, content kind, name, quality `standard`/`uhd`, default, settings JSON with profile, root folder, tags, anime fields, search on add, user tag) | quality instead of `Is4K` |
 | `ArrLibraryEntry` | `ExternalHolding` (service, external entry key, content kind, catalogue ids, quality key, held seasons, `SyncedAt`) | D148 rules unchanged |
 | `ArrUnmonitorPending` | `ExternalPendingAction` (service, action kind string, payload JSON, library, candidate, attempts, last error) | the deletion tables keep their FK semantics |
-| `MediaRequest` *arr columns (`ArrInstanceId`, `ArrEntryId`, `QualityProfileId`, `RootFolderPath`, `Tags`) and `TmdbId`/`TvdbId` | `ServiceId`, `ExternalEntryKey`, `TargetSettings` JSON, catalogue ids | the request workflow stays core (section 9.1) |
+| `MediaRequest` *arr columns (`ArrInstanceId`, `ArrEntryId`, `QualityProfileId`, `RootFolderPath`, `Tags`) and `TmdbId`/`TvdbId` | `ServiceId`, `ExternalEntryKey`, `TargetSettings` JSON, catalogue ids | the request workflow stays core (section 9.1); catalogue ids built (D166: `CatalogueProvider`, `CatalogueKey`, `AlternateIds` with `tvdb`), the *arr columns follow |
 | none (YouTube dropped its channel, follow and video tables with D164) | `FeedSource` (addon id, external id, title, thumbnail, fetch state JSON, last fetched, failed runs), `FeedFollow` (user, library, feed source), `FeedEntry` (feed source, external id, title, published, thumbnail, fetched, unavailable) | for feed sources with stored entries (podcasts later) |
 | `YouTubeAccountLink` (D164) | user-scoped addon secret: wave 2 extends `IAddonSecrets` with a user scope (deleted with the user, never exported); state, reason and channel title in the addon store, user scope; Data Protection purpose `youtube-account` kept | |
 | `YouTubeChannelMute`, `YouTubeSeenVideo` (D164) | addon store, user scope | |
 | `YouTubeVideoState` | `FeedEntryState` keyed by (user, source kind, external id), with watched, position and updated | no entry row needed |
 | `ImportSource`, `ImportSourceLibrary`, `ImportAccountMap`, `ImportSourceItem`, `ImportSourceItemKey`, `ImportRecord`, `ImportRun` | unchanged | already source-neutral: source keys are opaque text built by the source (D90, D91) |
-| `WatchlistWish`, `Recommendation` (TMDB title ids) | catalogue ids | |
-| `UserNotification` | unchanged, `Kind` from the registered kinds | |
+| `WatchlistWish`, `Recommendation` (TMDB title ids) | catalogue ids | built (D166) |
+| `UserNotification` | target title as catalogue id (`TargetCatalogueProvider`, `TargetCatalogueKey`, built D166), `Kind` from the registered kinds | |
 | `ServerSettings.YouTubeOAuthClientId`, `YouTubeOAuthClientSecretEncrypted` | YouTube addon settings (global store, secrets) | the API key went with D164 |
 | `ServerSettings.PlexClientIdentifier` | Plex addon global store | |
 | `ServerSettings.TrailerEmbedEnabled`, `EpisodeAirCheckedThrough` | TMDB addon settings and global store | |
 | `ServerSettings.ArrOwnershipCheckedAt` | *arr addon global store | |
 | `User.CanRequest`, `CanRequest4K`, `CanRequestAdvanced`, `AutoApprove`, `AutoApprove4K`, quotas | unchanged (core request rights; "4K" reads as quality `uhd`) | |
-| `Item` series status and match key from TMDB | neutral names (`SeriesStatus`, `MatchKey`) filled by the metadata provider | |
-| `Person.TmdbId`, `Person.DiscoverSeenAt` | `ProviderId`/`ProviderKey`, `CatalogueSeenAt` | |
-| `Collection.Kind = Tmdb`, `Collection.TmdbId` | `Provider` kind plus provider key | |
+| `Item` series status and match key from TMDB | neutral names (`SeriesStatus`, `MatchKey`) filled by the metadata provider | built (D166) |
+| `Person.TmdbId`, `Person.DiscoverSeenAt` | `ProviderId`/`ProviderKey`, `CatalogueSeenAt` | built (D166) |
+| `Collection.Kind = Tmdb`, `Collection.TmdbId` | `Provider` kind plus provider key | built (D166); NFO sets without provider id and key |
 | `ItemKind` | registered kind strings with role, flags and content kind (section 2.2, D165); `Item.Kind` stores the lowercase kind, an item of an unregistered kind is inert | `ImportSourceItem.Kind` keeps the import vocabulary `ImportItemKind` (D165) |
 | Library setting `Anime` | video addon library setting (already validated by it) | |
 

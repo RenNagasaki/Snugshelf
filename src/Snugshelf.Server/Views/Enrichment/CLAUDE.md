@@ -11,7 +11,7 @@ A request with a known `Snugshelf-Catalogue` hash gets two optional properties o
 without the engine), `actions`; null fields left out). Without the header the
 answer is byte for byte the answer of before (no `labels`, no `view`, no `Vary`, the operation's own ETag).
 Label separator `" · "` (same as the WebUI). Routes: `item/{id}`, `person/{id}`, `collection/{id}`,
-`playlist/{id}`, `discover/{movie|show}/{tmdbId}`, `livetv/channels/{id}` (editor, only `canEdit`; `ModelRoutes`).
+`playlist/{id}`, `discover/{movie|show}/{catalogueId}`, `livetv/channels/{id}` (editor, only `canEdit`; `ModelRoutes`).
 
 | Schema | labels | view |
 |---|---|---|

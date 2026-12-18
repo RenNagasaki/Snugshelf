@@ -14,7 +14,9 @@ public sealed class Item : Entity, IVersioned
 
     public const int MaxSearchTextLength = 3000;
 
-    public const int MaxMatchQueryLength = 520;
+    public const int MaxMatchKeyLength = 520;
+
+    public const int MaxAddedAtProviderLength = 100;
 
     public Guid LibraryId { get; set; }
 
@@ -56,6 +58,9 @@ public sealed class Item : Entity, IVersioned
 
     public AddedAtSource AddedAtSource { get; set; }
 
+    /// <summary>Addon id that provided <see cref="AddedAt"/>, set exactly when <see cref="AddedAtSource"/> is <c>Provider</c>.</summary>
+    public string? AddedAtProvider { get; set; }
+
     public DateTimeOffset UpdatedAt { get; set; }
 
     public DateOnly? ReleaseDate { get; set; }
@@ -86,14 +91,14 @@ public sealed class Item : Entity, IVersioned
 
     public DateTimeOffset? ReactivatedAt { get; set; }
 
-    /// <summary>Nur Serien, aus TMDB (Ausnahme „Laufende Serie“ der Lösch-Regeln, D106). Leer = unbekannt.</summary>
+    /// <summary>Nur Serien, vom Metadaten-Anbieter (Ausnahme „Laufende Serie“ der Lösch-Regeln, D106). Leer = unbekannt.</summary>
     public SeriesStatus? SeriesStatus { get; set; }
 
     /// <summary>
-    /// Titel und Jahr, mit denen der Refresh die TMDB-ID zuletzt gesucht hat (<c>Titel|Jahr</c>, D119). Ändert sich der
-    /// Suchbegriff (Parser, NFO), sucht der nächste Refresh neu. Leer = nie gesucht (Match über sichere ID oder vor D119).
+    /// Titel und Jahr, mit denen der Refresh den Titel zuletzt beim Metadaten-Anbieter gesucht hat (<c>Titel|Jahr</c>,
+    /// D119). Ändert sich der Suchbegriff (Parser, NFO), sucht der nächste Refresh neu. Leer = nie gesucht.
     /// </summary>
-    public string? MatchQuery { get; set; }
+    public string? MatchKey { get; set; }
 
     /// <summary>Original language of the work (ISO 639-1, <c>UiLanguages.ToIso6391</c>), <c>null</c> = unknown.</summary>
     public string? OriginalLanguage { get; set; }
@@ -112,8 +117,9 @@ public enum SeriesStatus
 public enum AddedAtSource
 {
     Import,
-    Arr,
-    Nfo,
+
+    /// <summary>A reliable date of a provider (addon id in <c>Item.AddedAtProvider</c>): *arr <c>dateAdded</c>, NFO.</summary>
+    Provider,
     MTime,
     Scan,
 }

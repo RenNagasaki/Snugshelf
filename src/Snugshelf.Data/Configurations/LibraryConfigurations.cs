@@ -61,12 +61,13 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         builder.Property(i => i.SearchText).HasMaxLength(Item.MaxSearchTextLength);
         builder.Property(i => i.OriginalTitle).HasMaxLength(Item.MaxTitleLength);
         builder.Property(i => i.AddedAtSource).HasConversion<string>().HasMaxLength(16);
+        builder.Property(i => i.AddedAtProvider).HasMaxLength(Item.MaxAddedAtProviderLength);
         builder.Property(i => i.Summary).HasMaxLength(20000);
         builder.Property(i => i.ContentRating).HasMaxLength(64);
         builder.Property(i => i.LockedFields).HasMaxLength(4000);
         builder.Property(i => i.ExtraJson).HasMaxLength(20000);
         builder.Property(i => i.SeriesStatus).HasConversion<string>().HasMaxLength(16);
-        builder.Property(i => i.MatchQuery).HasMaxLength(Item.MaxMatchQueryLength);
+        builder.Property(i => i.MatchKey).HasMaxLength(Item.MaxMatchKeyLength);
         builder.Property(i => i.OriginalLanguage).HasMaxLength(UiLanguages.MaxCodeLength);
         builder.HasOne<Library>().WithMany().HasForeignKey(i => i.LibraryId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Item>().WithMany().HasForeignKey(i => i.ParentId).OnDelete(DeleteBehavior.Restrict);

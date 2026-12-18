@@ -12,7 +12,7 @@ describe('item slot users without a library item (Discover title, D155)', () => 
   const users = { CleanupBanner, KeepAction, ItemEditAction, ItemStateActions, PlayAction, ShowPrefsPanel, PlaylistAction };
 
   it.each(Object.entries(users))('%s renders nothing', (_name, Slot: (props: ItemSlotProps) => React.ReactNode) => {
-    const { container } = render(<Slot title={{ kind: 'movie', tmdbId: '603', name: 'The Matrix' }} />);
+    const { container } = render(<Slot title={{ kind: 'movie', catalogueId: 'tmdb:603', name: 'The Matrix' }} />);
     expect(container.innerHTML).toBe('');
   });
 });

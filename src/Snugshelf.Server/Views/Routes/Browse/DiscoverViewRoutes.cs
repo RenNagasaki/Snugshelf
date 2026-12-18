@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using Snugshelf.Addons.Abstractions.Views;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Requests;
@@ -40,16 +41,15 @@ public sealed class DiscoverViewRoute(DiscoverRows rows, ViewFeatures features, 
     }
 }
 
-/// <summary>The kind and TMDB id of a Discover route, <c>null</c> when malformed.</summary>
+/// <summary>The kind and catalogue id of a Discover route, <c>null</c> when malformed (D166).</summary>
 internal static class DiscoverRouteValues
 {
-    public static (DiscoverKind Kind, string TmdbId)? Parse(ViewRequest request, string idName)
+    public static (DiscoverKind Kind, CatalogueId CatalogueId)? Parse(ViewRequest request, string idName)
     {
         var kind = request.Values["kind"];
-        var id = request.Values[idName];
-        if (kind is not ("movie" or "show") || !DiscoverService.IsTmdbId(id))
+        if (kind is not ("movie" or "show") || !DiscoverService.TryParseTitle(kind, request.Values[idName], out var discoverKind, out var id))
             return null;
-        return (kind == "movie" ? DiscoverKind.Movie : DiscoverKind.Show, id);
+        return (discoverKind, id);
     }
 }
 
@@ -74,17 +74,17 @@ public sealed class DiscoverTitleViewRoute(DiscoverService discover, IRequestSer
         ArgumentNullException.ThrowIfNull(request);
         if (!features.CatalogueProvider || DiscoverRouteValues.Parse(request, "catalogueId") is not { } parsed)
             return null;
-        var (kind, tmdbId) = parsed;
+        var (kind, catalogueId) = parsed;
         var language = request.Language;
         string Text(string key) => texts.Format(language, key);
-        var title = await discover.TitleAsync(request.Viewer, request.IsAdmin, kind, tmdbId, cancellationToken).ConfigureAwait(false);
-        var details = await discover.DetailsAsync(request.Viewer, kind, tmdbId, cancellationToken).ConfigureAwait(false);
+        var title = await discover.TitleAsync(request.Viewer, request.IsAdmin, kind, catalogueId, cancellationToken).ConfigureAwait(false);
+        var details = await discover.DetailsAsync(request.Viewer, kind, catalogueId, cancellationToken).ConfigureAwait(false);
         if (title.Status == StatusCodes.Status404NotFound || details.Status == StatusCodes.Status404NotFound)
             return null;
         if (title.Value is not { } view || details.Value is not { } info)
             return request.Document(null, ViewKind.Page, [BrowseBlocks.EmptySection("unavailable", ViewBlocks.EmptyState(Text(TextKeys.BrowseTitleUnavailable)))]);
 
-        var api = $"discover/{request.Values["kind"]}/{tmdbId}";
+        var api = $"discover/{request.Values["kind"]}/{catalogueId}";
         var sections = new List<ViewSection>
         {
             ViewBlocks.Section(
@@ -108,12 +108,12 @@ public sealed class DiscoverTitleViewRoute(DiscoverService discover, IRequestSer
         var buttons = new List<Block>();
         if (view.Rights.CanRequest || view.Rights.CanRequest4K)
             buttons.Add(ViewBlocks.Button(Text(TextKeys.BrowseTitleRequest), new PresentAction { Route = api + "/request" }, style: "primary"));
-        var wish = ValueMap.Of(("kind", request.Values["kind"]), ("tmdbId", tmdbId));
+        var wish = ValueMap.Of(("kind", request.Values["kind"]), ("catalogueId", catalogueId.ToString()));
         buttons.Add(ViewBlocks.Button(Text(TextKeys.BrowseTitleWatchlist), new ToggleAction
         {
             Bind = "watchlist",
             On = new CallAction { Operation = "addWish", Method = "PUT", Url = SourceLink.Api("discover/watchlist"), Body = wish },
-            Off = new CallAction { Operation = "removeWish", Method = "DELETE", Url = SourceLink.Api($"discover/watchlist/{request.Values["kind"]}/{tmdbId}") },
+            Off = new CallAction { Operation = "removeWish", Method = "DELETE", Url = SourceLink.Api($"discover/watchlist/{request.Values["kind"]}/{catalogueId}") },
         }));
         if (info.Trailers.FirstOrDefault() is { } trailer)
         {
@@ -122,7 +122,7 @@ public sealed class DiscoverTitleViewRoute(DiscoverService discover, IRequestSer
             buttons.Add(ViewBlocks.Button(Text(TextKeys.BrowseTitleTrailer), play, icon: "play"));
         }
         var own = await OwnRequests.AllAsync(requests, request.UserId, request.IsAdmin, cancellationToken).ConfigureAwait(false);
-        foreach (var open in own.Where(r => r.Kind == kind && r.TmdbId == tmdbId && RequestEnricher.CanCancel(own: true, r.Status, adminCapable: false)))
+        foreach (var open in own.Where(r => r.Kind == kind && r.CatalogueId == catalogueId && RequestEnricher.CanCancel(own: true, r.Status, adminCapable: false)))
         {
             // The action bar's data is the one DiscoverTitleView, which holds no RequestView entry to bind view.actions.cancel
             // to; the URL is the cancelRequest path of the entry, the rule is the enricher's.
@@ -173,7 +173,7 @@ public sealed class DiscoverTitleViewRoute(DiscoverService discover, IRequestSer
 }
 
 /// <summary>
-/// <c>discover/{kind}/{tmdbId}/request</c> (sheet, VIEWS.md 8.2): a <c>requestForm</c> over <c>requestOptions</c> that
+/// <c>discover/{kind}/{catalogueId}/request</c> (sheet, VIEWS.md 8.2): a <c>requestForm</c> over <c>requestOptions</c> that
 /// submits <c>createRequest</c>: the quality the user may request, the seasons of a show, and the advanced fields
 /// (request target, quality profile, root folder, tags) only with <c>CanRequestAdvanced</c>, marked admin-only and
 /// store-hidden. Without any request right an empty state.
@@ -182,17 +182,17 @@ public sealed class RequestSheetViewRoute(DiscoverService discover, IRequestServ
 {
     public const string FormSection = "request";
 
-    public string Pattern => "discover/{kind}/{tmdbId}/request";
+    public string Pattern => "discover/{kind}/{catalogueId}/request";
 
     public async Task<ViewDocument?> BuildAsync(ViewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!features.CatalogueProvider || DiscoverRouteValues.Parse(request, "tmdbId") is not { } parsed)
+        if (!features.CatalogueProvider || DiscoverRouteValues.Parse(request, "catalogueId") is not { } parsed)
             return null;
-        var (kind, tmdbId) = parsed;
+        var (kind, catalogueId) = parsed;
         var language = request.Language;
         string Text(string key) => texts.Format(language, key);
-        var result = await discover.TitleAsync(request.Viewer, request.IsAdmin, kind, tmdbId, cancellationToken).ConfigureAwait(false);
+        var result = await discover.TitleAsync(request.Viewer, request.IsAdmin, kind, catalogueId, cancellationToken).ConfigureAwait(false);
         if (result.Status == StatusCodes.Status404NotFound)
             return null;
         if (result.Value is not { } view)
@@ -206,7 +206,7 @@ public sealed class RequestSheetViewRoute(DiscoverService discover, IRequestServ
         var fields = new List<Block>();
         if (rights.CanRequest && rights.CanRequest4K)
             fields.Add(FormBlocks.Field("toggle", new FieldProps { Name = "is4K", Label = Text(TextKeys.LabelsQualityUhd) }));
-        var values = new JsonObject { ["kind"] = request.Values["kind"], ["tmdbId"] = tmdbId, ["is4K"] = is4K };
+        var values = new JsonObject { ["kind"] = request.Values["kind"], ["catalogueId"] = catalogueId.ToString(), ["is4K"] = is4K };
         if (kind == DiscoverKind.Show)
         {
             var seasons = view.Seasons.Where(s => s.Number > 0).ToList();

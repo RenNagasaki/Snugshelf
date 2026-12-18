@@ -28,9 +28,9 @@ public sealed class LibraryRowsPurgeParticipant : IItemPurgeParticipant
         if (batch.Reason != PurgeReason.LibraryDelete || !batch.IsFinal)
             return counters;
         var libraryId = batch.LibraryId;
-        var collections = db.Collections.Where(c => c.LibraryId == libraryId && c.Kind != CollectionKind.Tmdb).Select(c => c.Id);
+        var collections = db.Collections.Where(c => c.LibraryId == libraryId && c.Kind != CollectionKind.Provider).Select(c => c.Id);
         await db.ItemCollections.Where(m => collections.Contains(m.CollectionId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-        var deletedCollections = await db.Collections.Where(c => c.LibraryId == libraryId && c.Kind != CollectionKind.Tmdb)
+        var deletedCollections = await db.Collections.Where(c => c.LibraryId == libraryId && c.Kind != CollectionKind.Provider)
             .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         if (deletedCollections > 0)
             counters["library.collections"] = deletedCollections;

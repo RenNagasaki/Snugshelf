@@ -1,11 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Data.Configurations;
 
 // Metadaten-Tabellen (M1 Welle 1). Zuordnungen hängen als Bestandteile am Item (CASCADE, DATA_MODEL „FKs auf Item“),
-// Stammzeilen sind über NameKey bzw. TmdbId eindeutig.
+// Stammzeilen sind über NameKey bzw. Anbieter-ID und -Schlüssel eindeutig.
 
 internal sealed class GenreConfiguration : IEntityTypeConfiguration<Genre>
 {
@@ -62,7 +63,8 @@ internal sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
         builder.Property(p => p.NameKey).HasMaxLength(Person.MaxNameLength);
         builder.Property(p => p.ProfilePath).HasMaxLength(Person.MaxProfilePathLength);
         builder.Property(p => p.SearchKey).HasMaxLength(Person.MaxSearchKeyLength);
-        builder.Property(p => p.TmdbId).HasMaxLength(ExternalId.MaxValueLength);
+        builder.Property(p => p.ProviderId).HasMaxLength(CatalogueId.MaxProviderLength);
+        builder.Property(p => p.ProviderKey).HasMaxLength(ExternalId.MaxValueLength);
         builder.Property(p => p.Biography).HasMaxLength(Person.MaxBiographyLength);
         builder.Property(p => p.BirthPlace).HasMaxLength(Person.MaxPlaceLength);
         builder.Property(p => p.KnownFor).HasMaxLength(Person.MaxDepartmentLength);
@@ -70,7 +72,7 @@ internal sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
         builder.Property(p => p.PhotoPath).HasMaxLength(Person.MaxPhotoPathLength);
         builder.Property(p => p.PhotoBlurHash).HasMaxLength(Person.MaxPhotoBlurHashLength);
         builder.HasIndex(p => p.NameKey);
-        builder.HasIndex(p => p.TmdbId).IsUnique();
+        builder.HasIndex(p => new { p.ProviderId, p.ProviderKey }).IsUnique();
     }
 }
 
@@ -95,18 +97,20 @@ internal sealed class CollectionConfiguration : IEntityTypeConfiguration<Collect
         builder.ToTable("Collection");
         builder.Property(c => c.Name).HasMaxLength(Collection.MaxNameLength);
         builder.Property(c => c.NameKey).HasMaxLength(Collection.MaxNameLength);
-        builder.Property(c => c.TmdbId).HasMaxLength(ExternalId.MaxValueLength);
-        builder.Property(c => c.Kind).HasConversion<string>().HasMaxLength(16);
+        builder.Property(c => c.ProviderId).HasMaxLength(CatalogueId.MaxProviderLength);
+        builder.Property(c => c.ProviderKey).HasMaxLength(ExternalId.MaxValueLength);
+        // Provider is the CLR default, so EF leaves it to this DB default and always writes Manual and Smart.
+        builder.Property(c => c.Kind).HasConversion<string>().HasMaxLength(16).HasDefaultValue(CollectionKind.Provider);
         builder.Property(c => c.FilterJson).HasMaxLength(Collection.MaxFilterJsonLength);
         builder.HasIndex(c => c.NameKey);
-        // TMDB id and name identify only TMDB/NFO collections (D155 (k)); manual and smart ones may share a name.
-        builder.HasIndex(c => c.TmdbId).IsUnique().HasFilter(TmdbKindFilter);
+        // Provider key and name identify only provider/NFO collections (D155 (k), D166); manual and smart ones may share a name.
+        builder.HasIndex(c => new { c.ProviderId, c.ProviderKey }).IsUnique().HasFilter(ProviderKindFilter);
         builder.HasIndex(c => new { c.LibraryId, c.OwnerUserId });
         builder.HasOne<User>().WithMany().HasForeignKey(c => c.OwnerUserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Library>().WithMany().HasForeignKey(c => c.LibraryId).OnDelete(DeleteBehavior.Cascade);
     }
 
-    internal const string TmdbKindFilter = "\"Kind\" = 'Tmdb'";
+    internal const string ProviderKindFilter = "\"Kind\" = 'Provider'";
 }
 
 internal sealed class ItemCollectionConfiguration : IEntityTypeConfiguration<ItemCollection>

@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Views.Catalogue;
 using System.Net;
@@ -110,7 +111,7 @@ internal sealed class EtagScene : IAsyncDisposable
         var blocked = await Host.AddUserAsync();
         Assert.Equal(HttpStatusCode.OK, (await Host.SendAsync(HttpMethod.Put, $"/users/{friend}/libraries", new { libraryIds = new[] { movies.Id } })).StatusCode);
 
-        var person = new Person { Name = "Keanu Reeves", NameKey = "keanu reeves", TmdbId = "500", ProfilePath = "/keanu.jpg" };
+        var person = new Person { Name = "Keanu Reeves", NameKey = "keanu reeves", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "500", ProfilePath = "/keanu.jpg" };
         var channel = new Channel
         {
             Number = 1, Name = "Channel 1", OwnerUserId = Host.AdminId, Visibility = ChannelVisibility.AllUsers, Playback = ChannelPlayback.Default,
@@ -119,7 +120,7 @@ internal sealed class EtagScene : IAsyncDisposable
         };
         var request = new MediaRequest
         {
-            UserId = Host.AdminId, Kind = DiscoverKind.Movie, TmdbId = "603", Title = "The Matrix", Year = 1999, PosterPath = "/matrix.jpg",
+            UserId = Host.AdminId, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "603", Title = "The Matrix", Year = 1999, PosterPath = "/matrix.jpg",
             Status = MediaRequestStatus.Pending, CreatedAt = Start,
         };
         await using (var db = await Host.ContextAsync())
@@ -140,7 +141,7 @@ internal sealed class EtagScene : IAsyncDisposable
             db.MediaRequests.Add(request);
             db.WatchlistWishes.Add(new WatchlistWish
             {
-                UserId = Host.AdminId, Kind = DiscoverKind.Movie, TmdbId = "550", Title = "Fight Club", Year = 1999, PosterPath = "/fight.jpg", AddedAt = Start,
+                UserId = Host.AdminId, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "550", Title = "Fight Club", Year = 1999, PosterPath = "/fight.jpg", AddedAt = Start,
             });
             db.Channels.Add(channel);
             await db.SaveChangesAsync(Ct);

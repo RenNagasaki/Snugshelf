@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
@@ -22,9 +23,9 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
     private static readonly (int? W, int? H) Hd = (1920, 1080);
     private static readonly (int? W, int? H) Uhd = (3840, 1600);
 
-    private static object Movie(string tmdbId, bool is4K = false) => new { kind = "movie", tmdbId, is4K };
+    private static object Movie(string tmdbId, bool is4K = false) => new { kind = "movie", catalogueId = "tmdb:" + tmdbId, is4K };
 
-    private static object Show(bool is4K, params int[] seasons) => new { kind = "show", tmdbId = "1399", is4K, seasons };
+    private static object Show(bool is4K, params int[] seasons) => new { kind = "show", catalogueId = "tmdb:1399", is4K, seasons };
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
@@ -112,7 +113,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
 
         // A standard request for a title the shared instance holds in 4K is already available; nothing is stored or sent.
         var standard = await rig.UserAsync("standard");
-        await rig.AddRowAsync(uhdUser, r => (r.TmdbId, r.Title, r.Is4K, r.Status, r.ArrInstanceId, r.ArrEntryId) = ("550", "Fight Club", true, MediaRequestStatus.Sent, radarr, 32));
+        await rig.AddRowAsync(uhdUser, r => (r.CatalogueKey, r.Title, r.Is4K, r.Status, r.ArrInstanceId, r.ArrEntryId) = ("550", "Fight Club", true, MediaRequestStatus.Sent, radarr, 32));
         rig.Arr.Log.Clear();
         var before = (await rig.RowsAsync()).Count;
         Assert.Equal((HttpStatusCode.Conflict, RequestErrors.AlreadyAvailable), await RequestRig.ProblemAsync(await rig.CreateAsync(standard, Movie("550"))));
@@ -219,7 +220,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
 
         Assert.Equal((HttpStatusCode.Conflict, RequestErrors.NoTarget), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Movie("603"))));
         Assert.Empty(await rig.RowsAsync());
-        Assert.Equal((HttpStatusCode.Conflict, RequestErrors.NoTvdb), await RequestRig.ProblemAsync(await rig.CreateAsync(user, new { kind = "show", tmdbId = "2000", is4K = false, seasons = new[] { 1 } })));
+        Assert.Equal((HttpStatusCode.Conflict, RequestErrors.NoTvdb), await RequestRig.ProblemAsync(await rig.CreateAsync(user, new { kind = "show", catalogueId = "tmdb:2000", is4K = false, seasons = new[] { 1 } })));
         Assert.Equal((HttpStatusCode.BadRequest, RequestErrors.SeasonInvalid), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Show(false, 7))));
         Assert.Equal((HttpStatusCode.BadRequest, RequestErrors.SeasonInvalid), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Show(false))));
         Assert.Equal((HttpStatusCode.NotFound, "discover.not_found"), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Movie("42"))));
@@ -233,7 +234,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         Assert.Equal((MediaRequestStatus.Failed, RequestErrors.ArrUnreachable), (failed.Status, failed.FailureCode));
         Assert.Equal([failed.Id.ToString("D")], await rig.NoticeScopesAsync());
         Assert.Equal((HttpStatusCode.Conflict, RequestErrors.InvalidState),
-            await RequestRig.ProblemAsync(await rig.AsAdminAsync(HttpMethod.Post, $"/requests/{(await rig.AddRowAsync(user, r => r.TmdbId = "550")).Id}/retry")));
+            await RequestRig.ProblemAsync(await rig.AsAdminAsync(HttpMethod.Post, $"/requests/{(await rig.AddRowAsync(user, r => r.CatalogueKey = "550")).Id}/retry")));
 
         rig.Arr.DownHosts.Clear();
         rig.Arr.Log.Clear();
@@ -257,7 +258,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         var chosen = await rig.TargetAsync(radarr, new { name = "Other", qualityProfileId = 9, rootFolderPath = "/movies", tags = new[] { 5 } });
         var advanced = await rig.UserAsync("adv", u => u.CanRequestAdvanced = true);
         var pending = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(advanced,
-            new { kind = "movie", tmdbId = "603", is4K = false, targetId = chosen, qualityProfileId = 9, tags = new[] { 5 } }));
+            new { kind = "movie", catalogueId = "tmdb:603", is4K = false, targetId = chosen, qualityProfileId = 9, tags = new[] { 5 } }));
         Assert.Equal((MediaRequestStatus.Pending, chosen, "Other", false, 9, "[5]"),
             (pending.Status, pending.TargetId, pending.TargetName, pending.TargetFallback, pending.QualityProfileId, System.Text.Json.JsonSerializer.Serialize(pending.Tags)));
 
@@ -311,7 +312,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         var added = new DateTimeOffset(2026, 11, 1, 8, 0, 0, TimeSpan.Zero);
         await using (var db = await rig.ContextAsync())
         {
-            db.WatchlistWishes.Add(new WatchlistWish { UserId = user, Kind = DiscoverKind.Show, TmdbId = "1399", Title = "Old title", AddedAt = added });
+            db.WatchlistWishes.Add(new WatchlistWish { UserId = user, Kind = DiscoverKind.Show, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "1399", Title = "Old title", AddedAt = added });
             await db.SaveChangesAsync(Ct);
         }
 
@@ -320,8 +321,8 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(user, Show(false, 1)));
 
         await using var check = await rig.ContextAsync();
-        var wishes = await check.WatchlistWishes.AsNoTracking().Where(w => w.UserId == user).OrderBy(w => w.TmdbId).ToListAsync(Ct);
-        Assert.Equal([("1399", "Old title", added), ("603", "The Matrix", RequestRig.Start)], wishes.Select(w => (w.TmdbId, w.Title, w.AddedAt)));
+        var wishes = await check.WatchlistWishes.AsNoTracking().Where(w => w.UserId == user).OrderBy(w => w.CatalogueKey).ToListAsync(Ct);
+        Assert.Equal([("1399", "Old title", added), ("603", "The Matrix", RequestRig.Start)], wishes.Select(w => (w.CatalogueKey, w.Title, w.AddedAt)));
         var state = await check.UserItemStates.AsNoTracking().SingleAsync(s => s.UserId == user && s.ItemId == visible, Ct);
         Assert.Equal(RequestRig.Start, state.WatchlistAddedAt);
     }

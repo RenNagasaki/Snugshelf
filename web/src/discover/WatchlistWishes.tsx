@@ -14,7 +14,7 @@ export function WatchlistWishes() {
       <h3 id="wishes-title">{t('discover.wishes')}</h3>
       <ul className="discover-grid" aria-labelledby="wishes-title">
         {wishes.data.map((entry) => (
-          <li key={`${entry.kind}-${entry.tmdbId}`}>
+          <li key={`${entry.kind}-${entry.catalogueId}`}>
             <DiscoverCard entry={entry} />
           </li>
         ))}

@@ -3,8 +3,8 @@ import { parseAdminContentSearch, sortBy } from './adminContentSearch';
 
 describe('admin content search', () => {
   it('keeps only valid values and drops the defaults', () => {
-    expect(parseAdminContentSearch({ library: 'l1', q: 'matrix', unmatched: '1', sort: 'tmdbId', desc: 'true', page: '3' })).toEqual({
-      library: 'l1', q: 'matrix', unmatched: true, sort: 'tmdbId', desc: true, page: 3,
+    expect(parseAdminContentSearch({ library: 'l1', q: 'matrix', unmatched: '1', sort: 'catalogueId', desc: 'true', page: '3' })).toEqual({
+      library: 'l1', q: 'matrix', unmatched: true, sort: 'catalogueId', desc: true, page: 3,
     });
     expect(parseAdminContentSearch({ library: '', q: '  ', unmatched: 'no', sort: 'title', desc: false, page: 1 })).toEqual({});
     expect(parseAdminContentSearch({ sort: 'rating', page: '2.5' })).toEqual({});

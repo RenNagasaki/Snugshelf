@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Data;
 using Snugshelf.Metadata.Providers;
@@ -8,8 +9,8 @@ namespace Snugshelf.Metadata.Discover;
 
 /// <summary>
 /// People of a Discover detail page as local <see cref="Person"/> rows (D149), so the cast opens person pages. Inserts only
-/// missing people (by TMDB id), never renames a row, fills <see cref="Person.ProfilePath"/> only where it is empty, and stamps
-/// <see cref="Person.DiscoverSeenAt"/> at most once per <see cref="StampEvery"/>; a repeat view within it writes nothing.
+/// missing people (by TMDB key of <see cref="Person.ProviderKey"/>), never renames a row, fills <see cref="Person.ProfilePath"/>
+/// only where it is empty, and stamps <see cref="Person.CatalogueSeenAt"/> at most once per <see cref="StampEvery"/>; a repeat view within it writes nothing.
 /// </summary>
 internal static class DiscoverPeople
 {
@@ -17,7 +18,7 @@ internal static class DiscoverPeople
 
     private const int IdChunk = 500;
 
-    private sealed record Row(Guid Id, string? ProfilePath, DateTimeOffset? DiscoverSeenAt);
+    private sealed record Row(Guid Id, string? ProfilePath, DateTimeOffset? CatalogueSeenAt);
 
     /// <summary>Local person id per TMDB id of <paramref name="credits"/>.</summary>
     public static async Task<Dictionary<string, Guid>> UpsertAsync(
@@ -40,14 +41,14 @@ internal static class DiscoverPeople
         }
 
         var cutoff = now - StampEvery;
-        var due = rows.Where(r => !inserted.Contains(r.Key) && (r.Value.DiscoverSeenAt is null || r.Value.DiscoverSeenAt < cutoff)).ToList();
+        var due = rows.Where(r => !inserted.Contains(r.Key) && (r.Value.CatalogueSeenAt is null || r.Value.CatalogueSeenAt < cutoff)).ToList();
         if (due.Count > 0)
         {
             var stamped = 0;
             foreach (var chunk in due.Select(r => r.Value.Id).Chunk(IdChunk))
             {
-                stamped += await db.People.Where(p => chunk.Contains(p.Id) && (p.DiscoverSeenAt == null || p.DiscoverSeenAt < cutoff))
-                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.DiscoverSeenAt, now), cancellationToken).ConfigureAwait(false);
+                stamped += await db.People.Where(p => chunk.Contains(p.Id) && (p.CatalogueSeenAt == null || p.CatalogueSeenAt < cutoff))
+                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.CatalogueSeenAt, now), cancellationToken).ConfigureAwait(false);
             }
             if (stamped < due.Count)
             {
@@ -111,8 +112,8 @@ internal static class DiscoverPeople
 
         void Inserted(Person person)
         {
-            rows[person.TmdbId!] = new Row(person.Id, person.ProfilePath, person.DiscoverSeenAt);
-            inserted.Add(person.TmdbId!);
+            rows[person.ProviderKey!] = new Row(person.Id, person.ProfilePath, person.CatalogueSeenAt);
+            inserted.Add(person.ProviderKey!);
         }
 
         void Merge(Dictionary<string, Row> found)
@@ -128,7 +129,11 @@ internal static class DiscoverPeople
     private static Person New(TmdbCredit credit, DateTimeOffset now)
     {
         var name = credit.Name.Length > Person.MaxNameLength ? credit.Name[..Person.MaxNameLength] : credit.Name;
-        return new Person { Name = name, NameKey = MetadataLinks.Key(name), TmdbId = credit.TmdbId, ProfilePath = Photo(credit), DiscoverSeenAt = now };
+        return new Person
+        {
+            Name = name, NameKey = MetadataLinks.Key(name), ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = credit.TmdbId,
+            ProfilePath = Photo(credit), CatalogueSeenAt = now,
+        };
     }
 
     private static string? Photo(TmdbCredit credit) =>
@@ -139,10 +144,11 @@ internal static class DiscoverPeople
         var rows = new Dictionary<string, Row>(StringComparer.Ordinal);
         foreach (var chunk in tmdbIds.Chunk(IdChunk))
         {
-            var found = await db.People.AsNoTracking().Where(p => p.TmdbId != null && chunk.Contains(p.TmdbId))
-                .Select(p => new { p.TmdbId, p.Id, p.ProfilePath, p.DiscoverSeenAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
+            var found = await db.People.AsNoTracking()
+                .Where(p => p.ProviderId == TransitionalCatalogue.TmdbProviderId && p.ProviderKey != null && chunk.Contains(p.ProviderKey))
+                .Select(p => new { p.ProviderKey, p.Id, p.ProfilePath, p.CatalogueSeenAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
             foreach (var p in found)
-                rows[p.TmdbId!] = new Row(p.Id, p.ProfilePath, p.DiscoverSeenAt);
+                rows[p.ProviderKey!] = new Row(p.Id, p.ProfilePath, p.CatalogueSeenAt);
         }
         return rows;
     }

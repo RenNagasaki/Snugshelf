@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
@@ -240,7 +241,7 @@ public sealed class PersonPhotoTests(PostgresFixture postgres)
     public async Task Library_photo_urls_use_the_photo_route_and_a_discover_only_person_keeps_the_pass_through(DatabaseKind kind)
     {
         await using var scene = await SceneAsync(kind, new FakeWeb());
-        var discoverOnly = new Person { Name = "Dora Discover", NameKey = "dora discover", TmdbId = "77", ProfilePath = "/dora.jpg", DiscoverSeenAt = Start };
+        var discoverOnly = new Person { Name = "Dora Discover", NameKey = "dora discover", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "77", ProfilePath = "/dora.jpg", CatalogueSeenAt = Start };
         await using (var db = await scene.Host.ContextAsync())
         {
             db.People.Add(discoverOnly);
@@ -335,7 +336,7 @@ public sealed class PersonPhotoTests(PostgresFixture postgres)
     private static async Task<Dictionary<string, Person>> PeopleAsync(ItemHost host)
     {
         await using var db = await host.ContextAsync();
-        return await db.People.AsNoTracking().Where(p => p.TmdbId != null).ToDictionaryAsync(p => p.TmdbId!, Ct);
+        return await db.People.AsNoTracking().Where(p => p.ProviderKey != null).ToDictionaryAsync(p => p.ProviderKey!, Ct);
     }
 
     /// <summary>
@@ -371,7 +372,7 @@ public sealed class PersonPhotoTests(PostgresFixture postgres)
         context.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = "tmdb", Value = tmdbId.ToString(System.Globalization.CultureInfo.InvariantCulture) });
         await context.SaveChangesAsync(Ct);
         // Search term as after the match (D119), otherwise the refresh searches once more first.
-        await context.Items.Where(i => i.Id == movie.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.MatchQuery, "Unknown|"), Ct);
+        await context.Items.Where(i => i.Id == movie.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.MatchKey, "Unknown|"), Ct);
         return movie.Id;
     }
 

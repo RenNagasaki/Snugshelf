@@ -7,19 +7,19 @@ const view = (id: string, kind: string, createdAt: string, extra: Partial<Notifi
   createdAt,
   read: false,
   title: 'Dark',
-  target: { itemId: null, libraryId: null, kind: null, tmdbId: null },
+  target: { itemId: null, libraryId: null, kind: null, catalogueId: null },
   details: {},
   ...extra,
 });
 
 const shelf = (id: string, createdAt: string, show: string, read = false) =>
-  view(id, 'episode-on-shelf', createdAt, { read, target: { itemId: `ep-${id}`, libraryId: 'lib', kind: null, tmdbId: null }, details: { showId: show, season: '1', episode: id } });
+  view(id, 'episode-on-shelf', createdAt, { read, target: { itemId: `ep-${id}`, libraryId: 'lib', kind: null, catalogueId: null }, details: { showId: show, season: '1', episode: id } });
 
 describe('groupNotifications', () => {
   it('groups the episodes of one show on one local day and keeps the order of the newest entry', () => {
     const items = [
       shelf('3', '2026-12-12T09:00:00Z', 'dark'),
-      view('r', 'request-available', '2026-12-12T08:00:00Z', { target: { itemId: null, libraryId: null, kind: 'movie', tmdbId: '603' } }),
+      view('r', 'request-available', '2026-12-12T08:00:00Z', { target: { itemId: null, libraryId: null, kind: 'movie', catalogueId: 'tmdb:603' } }),
       shelf('2', '2026-12-12T07:00:00Z', 'dark', true),
       shelf('x', '2026-12-12T06:00:00Z', 'andor'),
       shelf('1', '2026-12-11T09:00:00Z', 'dark'),
@@ -35,7 +35,7 @@ describe('groupNotifications', () => {
     ]);
     expect(groups.map((g) => g.link)).toEqual([
       { to: 'item', id: 'dark' },
-      { to: 'discover', kind: 'movie', tmdbId: '603' },
+      { to: 'discover', kind: 'movie', catalogueId: 'tmdb:603' },
       { to: 'item', id: 'ep-x' },
       { to: 'item', id: 'ep-1' },
     ]);
@@ -49,18 +49,18 @@ describe('groupNotifications', () => {
   });
 
   it('groups aired episodes by show and air date, leading to the local show or the Discover title', () => {
-    const aired = (id: string, airDate: string, tmdbId: string, showId?: string) =>
+    const aired = (id: string, airDate: string, catalogueId: string, showId?: string) =>
       view(id, 'episode-aired', '2026-12-12T05:00:00Z', {
-        target: { itemId: showId ?? null, libraryId: null, kind: 'show', tmdbId },
+        target: { itemId: showId ?? null, libraryId: null, kind: 'show', catalogueId },
         details: { season: '2', episode: id, airDate, ...(showId === undefined ? {} : { showId }) },
       });
 
-    const groups = groupNotifications([aired('2', '2026-12-10', '95396', 'local'), aired('3', '2026-12-10', '95396', 'local'), aired('1', '2026-12-09', '95396', 'local'), aired('9', '2026-12-10', '200')]);
+    const groups = groupNotifications([aired('2', '2026-12-10', 'tmdb:95396', 'local'), aired('3', '2026-12-10', 'tmdb:95396', 'local'), aired('1', '2026-12-09', 'tmdb:95396', 'local'), aired('9', '2026-12-10', 'tmdb:200')]);
 
     expect(groups.map((g) => [g.entries.map((e) => e.id), g.link])).toEqual([
       [['2', '3'], { to: 'item', id: 'local' }],
       [['1'], { to: 'item', id: 'local' }],
-      [['9'], { to: 'discover', kind: 'show', tmdbId: '200' }],
+      [['9'], { to: 'discover', kind: 'show', catalogueId: 'tmdb:200' }],
     ]);
   });
 

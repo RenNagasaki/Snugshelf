@@ -468,28 +468,30 @@ public sealed partial class ImportRunJob(
         {
             var list = chunk.ToList();
             var items = await db.Items.AsNoTracking().Where(i => list.Contains(i.Id))
-                .Select(i => new { i.Id, i.LibraryId, i.AddedAt, i.AddedAtSource }).ToListAsync(cancellationToken).ConfigureAwait(false);
+                .Select(i => new { i.Id, i.LibraryId, i.AddedAt, i.AddedAtSource, i.AddedAtProvider }).ToListAsync(cancellationToken).ConfigureAwait(false);
             foreach (var item in items)
             {
-                var at = item.AddedAt;
-                var source = item.AddedAtSource;
+                var value = new AddedAtValue(item.AddedAt, item.AddedAtSource, item.AddedAtProvider);
                 foreach (var import in imports.Where(i => i.ItemId == item.Id))
                 {
-                    if (AddedAtRules.ApplyImport(at, source, ImportedSourceState.Seconds(import.AddedAt)!.Value, import.Reliable, now) is { } next)
-                        (at, source) = next;
+                    if (AddedAtRules.ApplyImport(value.At, value.Source, ImportedSourceState.Seconds(import.AddedAt)!.Value, import.Reliable, now) is { } next)
+                        value = next;
                 }
-                if (at == item.AddedAt && source == item.AddedAtSource)
+                if (value.At == item.AddedAt && value.Source == item.AddedAtSource && value.Provider == item.AddedAtProvider)
                     continue;
                 if (!dryRun)
                 {
                     var readAt = item.AddedAt;
                     var readSource = item.AddedAtSource;
-                    var newAt = SnugshelfDbContext.TruncateToMicroseconds(at);
-                    var newSource = source;
+                    var readProvider = item.AddedAtProvider;
+                    var newAt = SnugshelfDbContext.TruncateToMicroseconds(value.At);
+                    var newSource = value.Source;
+                    var newProvider = value.Provider;
                     // Past SaveChanges, so the statement stamps UpdatedAt itself (D157 (1)).
                     var stamp = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
-                    var updated = await db.Items.Where(i => i.Id == item.Id && i.AddedAt == readAt && i.AddedAtSource == readSource)
+                    var updated = await db.Items.Where(i => i.Id == item.Id && i.AddedAt == readAt && i.AddedAtSource == readSource && i.AddedAtProvider == readProvider)
                         .ExecuteUpdateAsync(u => u.SetProperty(i => i.AddedAt, newAt).SetProperty(i => i.AddedAtSource, newSource)
+                            .SetProperty(i => i.AddedAtProvider, newProvider)
                             .SetProperty(i => i.UpdatedAt, stamp).SetProperty(i => i.Version, i => i.Version + 1), cancellationToken).ConfigureAwait(false);
                     if (updated == 0)
                         continue;

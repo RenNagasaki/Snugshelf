@@ -20,7 +20,9 @@ public sealed class WatchlistWish : Entity
 
     public DiscoverKind Kind { get; set; }
 
-    public required string TmdbId { get; set; }
+    public required string CatalogueProvider { get; set; }
+
+    public required string CatalogueKey { get; set; }
 
     public required string Title { get; set; }
 

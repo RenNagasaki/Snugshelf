@@ -19,10 +19,9 @@ export function itemExtrasQuery(api: ApiClient, id: string) {
   });
 }
 
-/** Whether the server can have extras for the item: a movie or show with a TMDB id. Others never ask. */
+/** Whether the server can have extras for the item: a movie or show with a catalogue id. Others never ask. */
 export function hasExtras(item: ItemDetail): boolean {
-  const tmdb = item.externalIds.tmdb;
-  return (item.kind === 'movie' || item.kind === 'show') && tmdb !== undefined && tmdb !== '';
+  return (item.kind === 'movie' || item.kind === 'show') && item.catalogueId !== null;
 }
 
 export function useItemExtras(item: ItemDetail) {

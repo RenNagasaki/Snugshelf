@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
@@ -25,22 +26,22 @@ public sealed class RecommendationReader(ItemService items, DiscoverService disc
         ArgumentNullException.ThrowIfNull(viewer);
         var entries = await recommendations.ListAsync(viewer, libraryId, cancellationToken).ConfigureAwait(false);
         var cards = (await items.CardsAsync(viewer, [.. entries.Select(e => e.ItemId).OfType<Guid>()], cancellationToken).ConfigureAwait(false)).ToDictionary(c => c.Id);
-        var discoverOnly = entries.Where(e => e.ItemId is null).Select(e => (e.Kind, e.TmdbId)).Distinct().ToList();
+        var discoverOnly = entries.Where(e => e.ItemId is null).Select(e => (e.Kind, e.CatalogueId)).Distinct().ToList();
         var fetched = new TmdbDiscoverItem?[discoverOnly.Count];
         await Parallel.ForEachAsync(Enumerable.Range(0, discoverOnly.Count),
             new ParallelOptions { MaxDegreeOfParallelism = MaxParallelTitles, CancellationToken = cancellationToken },
             async (index, token) =>
             {
-                var (kind, tmdbId) = discoverOnly[index];
-                var title = await titles.GetTitleAsync(kind, tmdbId, false, token).ConfigureAwait(false);
-                if (title.Value is { } t)
-                    fetched[index] = new TmdbDiscoverItem(kind, tmdbId, t.Title, t.Year, t.Overview, t.PosterPath, null);
+                var (kind, catalogueId) = discoverOnly[index];
+                var title = await titles.GetTitleAsync(kind, catalogueId, false, token).ConfigureAwait(false);
+                if (title.Value is { } t && TransitionalCatalogue.IsTmdb(catalogueId))
+                    fetched[index] = new TmdbDiscoverItem(kind, catalogueId.Key, t.Title, t.Year, t.Overview, t.PosterPath, null);
             }).ConfigureAwait(false);
         var annotated = await discover.AnnotateAsync(viewer, [.. fetched.OfType<TmdbDiscoverItem>()], cancellationToken).ConfigureAwait(false);
-        var discoverEntries = annotated.ToDictionary(e => (e.Kind, e.TmdbId));
+        var discoverEntries = annotated.ToDictionary(e => (e.Kind, e.CatalogueId));
         return [.. entries.Select(e => new RecommendationView(
-            e.Id, e.From, e.Note, e.CreatedAt, e.Kind, e.TmdbId,
+            e.Id, e.From, e.Note, e.CreatedAt, e.Kind, e.CatalogueId,
             e.ItemId is { } id ? cards.GetValueOrDefault(id) : null,
-            e.ItemId is null ? discoverEntries.GetValueOrDefault((e.Kind, e.TmdbId)) : null))];
+            e.ItemId is null ? discoverEntries.GetValueOrDefault((e.Kind, e.CatalogueId)) : null))];
     }
 }

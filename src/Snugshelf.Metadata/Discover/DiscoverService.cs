@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
@@ -23,17 +24,17 @@ using Snugshelf.Metadata.Refresh;
 namespace Snugshelf.Metadata.Discover;
 
 /// <summary>
-/// Ein Titel in Discover oder auf der Merkliste (D127). <see cref="ItemId"/>: sichtbares Item mit dieser TMDB-ID (Film bzw.
-/// Serie), dann gilt dessen Merkliste. <see cref="Watchlist"/>: gemerkt, am Item oder als Eintrag ohne Item.
+/// Ein Titel in Discover oder auf der Merkliste (D127). <see cref="ItemId"/>: sichtbares Item mit dieser Katalog-ID (Film bzw.
+/// Serie, über <c>ExternalId</c> desselben Anbieters, D166), dann gilt dessen Merkliste. <see cref="Watchlist"/>: gemerkt, am Item oder als Eintrag ohne Item.
 /// </summary>
 public sealed record DiscoverEntry(
-    DiscoverKind Kind, string TmdbId, string Title, int? Year, string? Overview, string? PosterUrl, int? Rating, Guid? ItemId, bool Watchlist,
+    DiscoverKind Kind, CatalogueId CatalogueId, string Title, int? Year, string? Overview, string? PosterUrl, int? Rating, Guid? ItemId, bool Watchlist,
     DateTimeOffset? AddedAt = null, Availability? Availability = null);
 
 public sealed record DiscoverView(IReadOnlyList<DiscoverEntry> Items, int Page, int TotalPages);
 
-/// <summary>Body von <c>PUT /discover/watchlist</c>.</summary>
-public sealed record WishRequest(DiscoverKind Kind, string TmdbId);
+/// <summary>Body von <c>PUT /discover/watchlist</c>; <see cref="CatalogueId"/> prüft der Dienst (400 <c>discover.id_invalid</c>).</summary>
+public sealed record WishRequest(DiscoverKind Kind, string CatalogueId);
 
 /// <summary>
 /// Discover und die Merkliste für Titel, die noch nicht im Regal stehen (D127). Listen kommen von TMDB in der Sprache des
@@ -50,8 +51,8 @@ public sealed partial class DiscoverService(
 {
     private const int IdChunk = 500;
 
-    public const string NotFoundCode = "discover.not_found";
-    public const string TmdbIdInvalidCode = "discover.id_invalid";
+    public const string NotFoundCode = CatalogueErrors.NotFound;
+    public const string IdInvalidCode = CatalogueErrors.IdInvalid;
 
     public static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(30);
     private const int MaxCached = 300;
@@ -150,58 +151,58 @@ public sealed partial class DiscoverService(
         if (wishes.Count == 0)
             return [];
         var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
-        var availability = await AvailabilityAsync(db, viewer, wishes.Select(w => (w.Kind, w.TmdbId)).ToList(), cancellationToken).ConfigureAwait(false);
+        var availability = await AvailabilityAsync(db, viewer, wishes.Select(w => (w.Kind, CatalogueOf(w))).ToList(), cancellationToken).ConfigureAwait(false);
         return [.. wishes.OrderByDescending(w => w.AddedAt).ThenBy(w => w.Id)
-            .Select(w => EntryOf(w, viewer.UserId, generation) with { Availability = availability[(w.Kind, w.TmdbId)] })];
+            .Select(w => EntryOf(w, viewer.UserId, generation) with { Availability = availability[(w.Kind, CatalogueOf(w))] })];
     }
 
     /// <summary>
-    /// Nach <c>ItemIdentityChanged</c>: Einträge aller User, deren TMDB-ID eines der Items trägt, werden zum Merker am Item, wenn der
-    /// User es sieht. Items ohne TMDB-ID oder nicht mehr vorhandene (zusammengeführt) ändern nichts.
+    /// Nach <c>ItemIdentityChanged</c>: Einträge aller User, deren Katalog-ID eines der Items trägt, werden zum Merker am Item, wenn
+    /// der User es sieht. Items ohne Katalog-ID oder nicht mehr vorhandene (zusammengeführt) ändern nichts.
     /// </summary>
     public async Task AdoptArrivedAsync(IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(itemIds);
-        var wishedBy = new Dictionary<Guid, HashSet<string>>();
+        var wishedBy = new Dictionary<Guid, HashSet<CatalogueId>>();
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
             if (itemIds.Count == 0 || !await db.WatchlistWishes.AnyAsync(cancellationToken).ConfigureAwait(false))
                 return;
             var values = new HashSet<string>(StringComparer.Ordinal);
             foreach (var chunk in itemIds.Distinct().Chunk(IdChunk))
-                values.UnionWith(await db.ExternalIds.Where(e => e.Provider == "tmdb" && chunk.Contains(e.ItemId)).Select(e => e.Value)
+                values.UnionWith(await db.ExternalIds.Where(e => e.Provider == TransitionalCatalogue.TmdbProviderId && chunk.Contains(e.ItemId)).Select(e => e.Value)
                     .ToListAsync(cancellationToken).ConfigureAwait(false));
             foreach (var chunk in values.Chunk(IdChunk))
             {
-                var wishes = await db.WatchlistWishes.Where(w => chunk.Contains(w.TmdbId)).Select(w => new { w.UserId, w.TmdbId })
-                    .ToListAsync(cancellationToken).ConfigureAwait(false);
+                var wishes = await db.WatchlistWishes.Where(w => w.CatalogueProvider == TransitionalCatalogue.TmdbProviderId && chunk.Contains(w.CatalogueKey))
+                    .Select(w => new { w.UserId, w.CatalogueProvider, w.CatalogueKey }).ToListAsync(cancellationToken).ConfigureAwait(false);
                 foreach (var wish in wishes)
                 {
                     if (!wishedBy.TryGetValue(wish.UserId, out var ids))
-                        wishedBy[wish.UserId] = ids = new HashSet<string>(StringComparer.Ordinal);
-                    ids.Add(wish.TmdbId);
+                        wishedBy[wish.UserId] = ids = [];
+                    ids.Add(CatalogueId.FromStored(wish.CatalogueProvider, wish.CatalogueKey));
                 }
             }
         }
-        foreach (var (userId, tmdbIds) in wishedBy)
+        foreach (var (userId, catalogueIds) in wishedBy)
         {
             if (await visibility.GetViewerAsync(userId, cancellationToken).ConfigureAwait(false) is { } viewer)
-                await AdoptAsync(viewer, tmdbIds, cancellationToken).ConfigureAwait(false);
+                await AdoptAsync(viewer, catalogueIds, cancellationToken).ConfigureAwait(false);
         }
     }
 
     /// <summary>
-    /// Wandelt Einträge des Users (alle oder nur die mit <paramref name="tmdbIds"/>), deren Titel er inzwischen sieht, in den Merker
+    /// Wandelt Einträge des Users (alle oder nur die mit <paramref name="catalogueIds"/>), deren Titel er inzwischen sieht, in den Merker
     /// am Item: der frühere Zeitpunkt gilt, der Eintrag verschwindet. Danach <c>item-state</c> für die geänderten Items.
     /// </summary>
-    private async Task AdoptAsync(ItemViewer viewer, IReadOnlyCollection<string>? tmdbIds, CancellationToken cancellationToken)
+    private async Task AdoptAsync(ItemViewer viewer, IReadOnlyCollection<CatalogueId>? catalogueIds, CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
         {
             List<Guid> changed;
             try
             {
-                changed = await AdoptOnceAsync(viewer, tmdbIds, cancellationToken).ConfigureAwait(false);
+                changed = await AdoptOnceAsync(viewer, catalogueIds, cancellationToken).ConfigureAwait(false);
             }
             catch (DbUpdateException) when (attempt == 1)
             {
@@ -214,26 +215,31 @@ public sealed partial class DiscoverService(
         }
     }
 
-    private async Task<List<Guid>> AdoptOnceAsync(ItemViewer viewer, IReadOnlyCollection<string>? tmdbIds, CancellationToken cancellationToken)
+    private async Task<List<Guid>> AdoptOnceAsync(ItemViewer viewer, IReadOnlyCollection<CatalogueId>? catalogueIds, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var query = db.WatchlistWishes.Where(w => w.UserId == viewer.UserId);
-        if (tmdbIds is not null)
-            query = query.Where(w => tmdbIds.Contains(w.TmdbId));
+        if (catalogueIds is not null)
+        {
+            var keys = catalogueIds.Select(c => c.Key).Distinct().ToList();
+            query = query.Where(w => keys.Contains(w.CatalogueKey));
+        }
         var wishes = await query.ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (catalogueIds is not null)
+            wishes.RemoveAll(w => !catalogueIds.Contains(CatalogueOf(w)));
         if (wishes.Count == 0)
             return [];
-        var items = await ItemsAsync(db, viewer, wishes.Select(w => (w.Kind, w.TmdbId)).ToList(), cancellationToken).ConfigureAwait(false);
-        var arrived = wishes.Where(w => items.ContainsKey((w.Kind, w.TmdbId))).ToList();
+        var items = await ItemsAsync(db, viewer, wishes.Select(w => (w.Kind, CatalogueOf(w))).ToList(), cancellationToken).ConfigureAwait(false);
+        var arrived = wishes.Where(w => items.ContainsKey((w.Kind, CatalogueOf(w)))).ToList();
         if (arrived.Count == 0)
             return [];
-        var itemIds = arrived.Select(w => items[(w.Kind, w.TmdbId)]).Distinct().ToList();
+        var itemIds = arrived.Select(w => items[(w.Kind, CatalogueOf(w))]).Distinct().ToList();
         var rows = await db.UserItemStates.Where(s => s.UserId == viewer.UserId && itemIds.Contains(s.ItemId))
             .ToDictionaryAsync(s => s.ItemId, cancellationToken).ConfigureAwait(false);
         var changed = new HashSet<Guid>();
         foreach (var wish in arrived)
         {
-            var itemId = items[(wish.Kind, wish.TmdbId)];
+            var itemId = items[(wish.Kind, CatalogueOf(wish))];
             if (!rows.TryGetValue(itemId, out var row))
             {
                 row = new UserItemState { UserId = viewer.UserId, ItemId = itemId };
@@ -259,12 +265,11 @@ public sealed partial class DiscoverService(
     {
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(request);
-        if (!IsTmdbId(request.TmdbId))
-            return ItemResult<DiscoverEntry>.Fail(StatusCodes.Status400BadRequest, TmdbIdInvalidCode, "tmdbId is a positive number.");
-        var tmdbId = request.TmdbId.Trim();
+        if (CheckTitle<DiscoverEntry>(request.CatalogueId?.Trim(), out var catalogueId) is { } refused)
+            return refused;
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var items = await ItemsAsync(db, viewer, [(request.Kind, tmdbId)], cancellationToken).ConfigureAwait(false);
-        if (items.TryGetValue((request.Kind, tmdbId), out var itemId))
+        var items = await ItemsAsync(db, viewer, [(request.Kind, catalogueId)], cancellationToken).ConfigureAwait(false);
+        if (items.TryGetValue((request.Kind, catalogueId), out var itemId))
         {
             var state = await states.SetAsync(viewer, itemId, new StatePatch(null, null, null, null, Watchlist: true), cancellationToken).ConfigureAwait(false);
             if (state.State is null)
@@ -272,11 +277,10 @@ public sealed partial class DiscoverService(
             var item = await db.VisibleItemsFor(viewer).AsNoTracking().Where(i => i.Id == itemId).Select(i => new { i.Title, i.Year })
                 .SingleAsync(cancellationToken).ConfigureAwait(false);
             return new ItemResult<DiscoverEntry>(
-                new DiscoverEntry(request.Kind, tmdbId, item.Title, item.Year, null, null, null, itemId, true), StatusCodes.Status200OK);
+                new DiscoverEntry(request.Kind, catalogueId, item.Title, item.Year, null, null, null, itemId, true), StatusCodes.Status200OK);
         }
 
-        var existing = await db.WatchlistWishes.SingleOrDefaultAsync(w => w.UserId == viewer.UserId && w.Kind == request.Kind && w.TmdbId == tmdbId, cancellationToken)
-            .ConfigureAwait(false);
+        var existing = await WishesOf(db, viewer.UserId, request.Kind, catalogueId).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (existing is null)
         {
             if (tmdb.Client is not { } client)
@@ -285,7 +289,7 @@ public sealed partial class DiscoverService(
             TmdbDiscoverItem? found;
             try
             {
-                found = await client.GetDiscoverItemAsync(request.Kind, tmdbId, language, cancellationToken).ConfigureAwait(false);
+                found = await client.GetDiscoverItemAsync(request.Kind, catalogueId.Key, language, cancellationToken).ConfigureAwait(false);
             }
             catch (TmdbUnavailableException)
             {
@@ -293,7 +297,7 @@ public sealed partial class DiscoverService(
             }
             if (found is null)
                 return ItemResult<DiscoverEntry>.Fail(StatusCodes.Status404NotFound, NotFoundCode, "TMDB does not know this title.");
-            existing = await InsertWishAsync(db, viewer.UserId, request.Kind, tmdbId, found.Title, found.Year, found.PosterPath, cancellationToken).ConfigureAwait(false);
+            existing = await InsertWishAsync(db, viewer.UserId, request.Kind, catalogueId, found.Title, found.Year, found.PosterPath, cancellationToken).ConfigureAwait(false);
         }
         var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
         return new ItemResult<DiscoverEntry>(EntryOf(existing, viewer.UserId, generation), StatusCodes.Status200OK);
@@ -308,22 +312,22 @@ public sealed partial class DiscoverService(
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(title);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var items = await ItemsAsync(db, viewer, [(title.Kind, title.TmdbId)], cancellationToken).ConfigureAwait(false);
-        if (items.TryGetValue((title.Kind, title.TmdbId), out var itemId))
+        var items = await ItemsAsync(db, viewer, [(title.Kind, title.CatalogueId)], cancellationToken).ConfigureAwait(false);
+        if (items.TryGetValue((title.Kind, title.CatalogueId), out var itemId))
         {
             await states.SetAsync(viewer, itemId, new StatePatch(null, null, null, null, Watchlist: true), cancellationToken).ConfigureAwait(false);
             return;
         }
-        if (!await db.WatchlistWishes.AnyAsync(w => w.UserId == viewer.UserId && w.Kind == title.Kind && w.TmdbId == title.TmdbId, cancellationToken).ConfigureAwait(false))
-            await InsertWishAsync(db, viewer.UserId, title.Kind, title.TmdbId, title.Title, title.Year, title.PosterPath, cancellationToken).ConfigureAwait(false);
+        if (!await WishesOf(db, viewer.UserId, title.Kind, title.CatalogueId).AnyAsync(cancellationToken).ConfigureAwait(false))
+            await InsertWishAsync(db, viewer.UserId, title.Kind, title.CatalogueId, title.Title, title.Year, title.PosterPath, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<WatchlistWish> InsertWishAsync(
-        SnugshelfDbContext db, Guid userId, DiscoverKind kind, string tmdbId, string title, int? year, string? posterPath, CancellationToken cancellationToken)
+        SnugshelfDbContext db, Guid userId, DiscoverKind kind, CatalogueId catalogueId, string title, int? year, string? posterPath, CancellationToken cancellationToken)
     {
         var wish = new WatchlistWish
         {
-            UserId = userId, Kind = kind, TmdbId = tmdbId,
+            UserId = userId, Kind = kind, CatalogueProvider = catalogueId.Provider, CatalogueKey = catalogueId.Key,
             Title = title.Length <= WatchlistWish.MaxTitleLength ? title : title[..WatchlistWish.MaxTitleLength],
             Year = year, PosterPath = posterPath, AddedAt = time.GetUtcNow(),
         };
@@ -337,34 +341,58 @@ public sealed partial class DiscoverService(
         {
             // Gleichzeitig gemerkt: der andere Eintrag gilt.
             db.ChangeTracker.Clear();
-            return await db.WatchlistWishes.AsNoTracking()
-                .SingleAsync(w => w.UserId == userId && w.Kind == kind && w.TmdbId == tmdbId, cancellationToken).ConfigureAwait(false);
+            return await WishesOf(db, userId, kind, catalogueId).AsNoTracking().SingleAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
+    private static IQueryable<WatchlistWish> WishesOf(SnugshelfDbContext db, Guid userId, DiscoverKind kind, CatalogueId catalogueId)
+    {
+        var (provider, key) = (catalogueId.Provider, catalogueId.Key);
+        return db.WatchlistWishes.Where(w => w.UserId == userId && w.Kind == kind && w.CatalogueProvider == provider && w.CatalogueKey == key);
+    }
+
+    private static CatalogueId CatalogueOf(WatchlistWish wish) => CatalogueId.FromStored(wish.CatalogueProvider, wish.CatalogueKey);
+
     /// <summary>
-    /// <c>GET /discover/{kind}/{tmdbId}</c> (D146): the TMDB title with aired episodes, the state per quality of the title and
+    /// A catalogue title id from a client (D166): <c>null</c> when served, else the refusal: 400 <c>discover.id_invalid</c>
+    /// for a malformed id or a TMDB key that is no positive number, 404 <c>discover.not_found</c> for a provider no catalogue serves.
+    /// </summary>
+    internal static ItemResult<T>? CheckTitle<T>(string? value, out CatalogueId catalogueId) =>
+        TransitionalCatalogue.CheckTitle(value, out catalogueId) switch
+        {
+            CatalogueTitleCheck.Served => null,
+            CatalogueTitleCheck.NotServed => ItemResult<T>.Fail(StatusCodes.Status404NotFound, NotFoundCode, "No catalogue serves this title."),
+            _ => ItemResult<T>.Fail(StatusCodes.Status400BadRequest, IdInvalidCode, "catalogueId is tmdb:<positive number>."),
+        };
+
+    /// <summary>The TMDB keys of the titles of the TMDB catalogue, for the *arr tables that keep TMDB ids until the plan "Neutral core tables".</summary>
+    private static List<(DiscoverKind Kind, string TmdbId)> TmdbKeys(IEnumerable<(DiscoverKind Kind, CatalogueId CatalogueId)> keys) =>
+        [.. keys.Where(k => TransitionalCatalogue.IsTmdb(k.CatalogueId)).Select(k => (k.Kind, k.CatalogueId.Key))];
+
+    /// <summary>
+    /// <c>GET /discover/{kind}/{catalogueId}</c> (D146): the catalogue title with aired episodes, the state per quality of the title and
     /// each season for the viewer, and the viewer's request rights. <paramref name="isAdmin"/> is the effective role (D138).
     /// </summary>
-    public async Task<ItemResult<DiscoverTitleView>> TitleAsync(ItemViewer viewer, bool isAdmin, DiscoverKind kind, string tmdbId, CancellationToken cancellationToken)
+    public async Task<ItemResult<DiscoverTitleView>> TitleAsync(ItemViewer viewer, bool isAdmin, DiscoverKind kind, CatalogueId catalogueId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(viewer);
-        if (!IsTmdbId(tmdbId) || !Enum.IsDefined(kind))
-            return ItemResult<DiscoverTitleView>.Fail(StatusCodes.Status400BadRequest, TmdbIdInvalidCode, "kind is movie or show, tmdbId a positive number.");
-        var found = await titles.GetTitleAsync(kind, tmdbId.Trim(), kind == DiscoverKind.Show, cancellationToken).ConfigureAwait(false);
+        var found = await titles.GetTitleAsync(kind, catalogueId, kind == DiscoverKind.Show, cancellationToken).ConfigureAwait(false);
         if (found.Value is not { } title)
             return ItemResult<DiscoverTitleView>.Fail(found.Status, found.Code!, found.Message!);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var key = (title.Kind, title.TmdbId);
+        var key = (title.Kind, title.CatalogueId);
         var local = (await LocalTitles.ReadAsync(db, kinds, viewer, [key], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(key, LocalTitle.None(kind));
         var requests = (await LocalTitles.OpenRequestsAsync(db, [key], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(key) ?? [];
-        var held = await ArrLibraryQueries.HeldForTitleAsync(db, title.Kind, title.TmdbId, title.TvdbId, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        var tvdbId = title.AlternateIds is not null && title.AlternateIds.TryGetValue("tvdb", out var tvdb) ? tvdb : null;
+        var held = TransitionalCatalogue.IsTmdb(title.CatalogueId)
+            ? await ArrLibraryQueries.HeldForTitleAsync(db, title.Kind, title.CatalogueId.Key, tvdbId, time.GetUtcNow(), cancellationToken).ConfigureAwait(false)
+            : [];
         var (availability, seasons) = DiscoverStates.Title(local, title.Seasons, requests, [.. downloads.Current], held);
-        var entry = (await EntriesAsync(db, viewer, [(new TmdbDiscoverItem(kind, title.TmdbId, title.Title, title.Year, title.Overview, title.PosterPath, null), null)],
+        var entry = (await EntriesAsync(db, viewer, [(new TmdbDiscoverItem(kind, title.CatalogueId.Key, title.Title, title.Year, title.Overview, title.PosterPath, null), null)],
             false, cancellationToken).ConfigureAwait(false))[0];
         var rights = await RightsAsync(db, viewer.UserId, isAdmin, kind, cancellationToken).ConfigureAwait(false);
         return new ItemResult<DiscoverTitleView>(
-            new DiscoverTitleView(kind, title.TmdbId, title.Title, title.Year, title.Overview, entry.PosterUrl, entry.ItemId, entry.Watchlist, availability, seasons, rights),
+            new DiscoverTitleView(kind, title.CatalogueId, title.Title, title.Year, title.Overview, entry.PosterUrl, entry.ItemId, entry.Watchlist, availability, seasons, rights),
             StatusCodes.Status200OK);
     }
 
@@ -393,31 +421,43 @@ public sealed partial class DiscoverService(
     }
 
     /// <summary>Card state per quality of the titles (D146), with a fixed number of queries for any number of titles.</summary>
-    private async Task<Dictionary<(DiscoverKind, string), Availability>> AvailabilityAsync(
-        SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<(DiscoverKind Kind, string TmdbId)> keys, CancellationToken cancellationToken)
+    private async Task<Dictionary<(DiscoverKind, CatalogueId), Availability>> AvailabilityAsync(
+        SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<(DiscoverKind Kind, CatalogueId CatalogueId)> keys, CancellationToken cancellationToken)
     {
         var local = await LocalTitles.ReadAsync(db, kinds, viewer, keys, cancellationToken).ConfigureAwait(false);
         var requests = await LocalTitles.OpenRequestsAsync(db, keys, cancellationToken).ConfigureAwait(false);
-        var held = await ArrLibraryQueries.HeldAsync(db, keys, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        var held = await ArrLibraryQueries.HeldAsync(db, TmdbKeys(keys), time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         var current = downloads.Current;
-        var result = new Dictionary<(DiscoverKind, string), Availability>();
+        var result = new Dictionary<(DiscoverKind, CatalogueId), Availability>();
         foreach (var key in keys.Distinct())
         {
             result[key] = DiscoverStates.Card(
-                local.GetValueOrDefault(key, LocalTitle.None(key.Kind)), requests.GetValueOrDefault(key) ?? [], current, held.GetValueOrDefault(key) ?? []);
+                local.GetValueOrDefault(key, LocalTitle.None(key.Kind)), requests.GetValueOrDefault(key) ?? [], current,
+                (TransitionalCatalogue.IsTmdb(key.CatalogueId) ? held.GetValueOrDefault((key.Kind, key.CatalogueId.Key)) : null) ?? []);
         }
         return result;
     }
 
     /// <summary>Entfernt den Eintrag ohne Item (ein Merker am Item geht über <c>PUT /items/{id}/state</c>). Fehlt er, ist das kein Fehler.</summary>
-    public async Task RemoveAsync(Guid userId, DiscoverKind kind, string tmdbId, CancellationToken cancellationToken)
+    public async Task RemoveAsync(Guid userId, DiscoverKind kind, CatalogueId catalogueId, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        await db.WatchlistWishes.Where(w => w.UserId == userId && w.Kind == kind && w.TmdbId == tmdbId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await WishesOf(db, userId, kind, catalogueId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public static bool IsTmdbId(string? value) =>
-        value is not null && value.Trim() is { Length: > 0 and <= 12 } id && id.All(char.IsAsciiDigit) && id[0] != '0';
+    /// <summary>
+    /// A title from a route or query (D166): kind <c>movie</c>/<c>show</c> and a catalogue id that is not <see cref="CatalogueTitleCheck.Invalid"/>
+    /// (else 400 <c>discover.id_invalid</c>). A provider no catalogue serves passes; the operation answers it like an unknown title.
+    /// </summary>
+    public static bool TryParseTitle(string? kind, string? catalogueId, out DiscoverKind discoverKind, out CatalogueId id)
+    {
+        id = default;
+        return Enum.TryParse(kind, true, out discoverKind) && Enum.IsDefined(discoverKind)
+            && TransitionalCatalogue.CheckTitle(catalogueId, out id) != CatalogueTitleCheck.Invalid;
+    }
+
+    /// <summary>A raw TMDB id of an item's external ids (not a catalogue title id): a positive number, surrounding blanks allowed.</summary>
+    public static bool IsTmdbNumber(string? value) => value is not null && TransitionalCatalogue.IsTmdbKey(value.Trim());
 
     /// <summary>Region für „im Kino“ und „demnächst“: aus <c>de-DE</c> wird <c>DE</c>, ohne Region <c>US</c>.</summary>
     internal static string RegionOf(string language) =>
@@ -427,7 +467,7 @@ public sealed partial class DiscoverService(
         SnugshelfDbContext db, ItemViewer viewer, List<(TmdbDiscoverItem Item, DateTimeOffset? AddedAt)> found, bool withAvailability,
         CancellationToken cancellationToken)
     {
-        var keys = found.Select(f => (f.Item.Kind, f.Item.TmdbId)).ToList();
+        var keys = found.Select(f => (f.Item.Kind, TransitionalCatalogue.Tmdb(f.Item.TmdbId))).ToList();
         var availability = withAvailability ? await AvailabilityAsync(db, viewer, keys, cancellationToken).ConfigureAwait(false) : null;
         var items = await ItemsAsync(db, viewer, keys, cancellationToken).ConfigureAwait(false);
         var watchlisted = new HashSet<Guid>();
@@ -437,47 +477,54 @@ public sealed partial class DiscoverService(
                 .Where(s => s.UserId == viewer.UserId && chunk.Contains(s.ItemId) && s.WatchlistAddedAt != null)
                 .Select(s => s.ItemId).ToListAsync(cancellationToken).ConfigureAwait(false));
         }
-        var wished = new HashSet<(DiscoverKind, string)>();
-        foreach (var chunk in keys.Select(k => k.TmdbId).Distinct().Chunk(IdChunk))
+        var wished = new HashSet<(DiscoverKind, CatalogueId)>();
+        foreach (var chunk in keys.Select(k => k.Item2.Key).Distinct().Chunk(IdChunk))
         {
-            wished.UnionWith((await db.WatchlistWishes.AsNoTracking().Where(w => w.UserId == viewer.UserId && chunk.Contains(w.TmdbId))
-                .Select(w => new { w.Kind, w.TmdbId }).ToListAsync(cancellationToken).ConfigureAwait(false)).Select(w => (w.Kind, w.TmdbId)));
+            wished.UnionWith((await db.WatchlistWishes.AsNoTracking()
+                .Where(w => w.UserId == viewer.UserId && w.CatalogueProvider == TransitionalCatalogue.TmdbProviderId && chunk.Contains(w.CatalogueKey))
+                .Select(w => new { w.Kind, w.CatalogueProvider, w.CatalogueKey }).ToListAsync(cancellationToken).ConfigureAwait(false))
+                .Select(w => (w.Kind, CatalogueId.FromStored(w.CatalogueProvider, w.CatalogueKey))));
         }
         var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
         return [.. found.Select(f =>
         {
-            var k = (f.Item.Kind, f.Item.TmdbId);
+            var k = (f.Item.Kind, TransitionalCatalogue.Tmdb(f.Item.TmdbId));
             Guid? itemId = items.TryGetValue(k, out var id) ? id : null;
             var watchlist = itemId is { } i ? watchlisted.Contains(i) : wished.Contains(k);
-            return new DiscoverEntry(f.Item.Kind, f.Item.TmdbId, f.Item.Title, f.Item.Year, f.Item.Overview,
+            return new DiscoverEntry(f.Item.Kind, k.Item2, f.Item.Title, f.Item.Year, f.Item.Overview,
                 posters.DiscoverUrlFor(viewer.UserId, generation, f.Item.PosterPath), f.Item.Rating, itemId, watchlist, f.AddedAt,
                 availability?.GetValueOrDefault(k));
         })];
     }
 
-    /// <summary>Sichtbare Filme bzw. Serien (oberste Ebene, nicht entfernt) je (Art, TMDB-ID), bei Doppeln das älteste.</summary>
-    private async Task<Dictionary<(DiscoverKind, string), Guid>> ItemsAsync(
-        SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<(DiscoverKind Kind, string TmdbId)> keys, CancellationToken cancellationToken)
+    /// <summary>Sichtbare Filme bzw. Serien (oberste Ebene, nicht entfernt) je (Art, Katalog-ID), bei Doppeln das älteste.</summary>
+    private async Task<Dictionary<(DiscoverKind, CatalogueId), Guid>> ItemsAsync(
+        SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<(DiscoverKind Kind, CatalogueId CatalogueId)> keys, CancellationToken cancellationToken)
     {
-        var result = new Dictionary<(DiscoverKind, string), Guid>();
-        var rows = new List<(string Value, ItemKind Kind, Guid Id, DateTimeOffset CreatedAt)>();
+        var result = new Dictionary<(DiscoverKind, CatalogueId), Guid>();
+        var rows = new List<(CatalogueId CatalogueId, ItemKind Kind, Guid Id, DateTimeOffset CreatedAt)>();
         var titleKinds = kinds.Titles();
-        foreach (var ids in keys.Select(k => k.TmdbId).Distinct().Chunk(IdChunk))
+        foreach (var byProvider in keys.GroupBy(k => k.CatalogueId.Provider, StringComparer.Ordinal))
         {
-            rows.AddRange((await (from e in db.ExternalIds
-                                  where e.Provider == "tmdb" && ids.Contains(e.Value)
-                                  join i in db.VisibleItemsFor(viewer) on e.ItemId equals i.Id
-                                  where i.RemovedAt == null && titleKinds.Contains(i.Kind)
-                                  select new { e.Value, i.Kind, i.Id, i.CreatedAt }).ToListAsync(cancellationToken).ConfigureAwait(false))
-                .Select(r => (r.Value, r.Kind, r.Id, r.CreatedAt)));
+            // A catalogue id joins its items over ExternalId of the same provider id (D166).
+            var provider = byProvider.Key;
+            foreach (var ids in byProvider.Select(k => k.CatalogueId.Key).Distinct().Chunk(IdChunk))
+            {
+                rows.AddRange((await (from e in db.ExternalIds
+                                      where e.Provider == provider && ids.Contains(e.Value)
+                                      join i in db.VisibleItemsFor(viewer) on e.ItemId equals i.Id
+                                      where i.RemovedAt == null && titleKinds.Contains(i.Kind)
+                                      select new { e.Value, i.Kind, i.Id, i.CreatedAt }).ToListAsync(cancellationToken).ConfigureAwait(false))
+                    .Select(r => (CatalogueId.FromStored(provider, r.Value), r.Kind, r.Id, r.CreatedAt)));
+            }
         }
         foreach (var row in rows.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id))
-            result.TryAdd((kinds.DiscoverKindOf(row.Kind)!.Value, row.Value), row.Id);
+            result.TryAdd((kinds.DiscoverKindOf(row.Kind)!.Value, row.CatalogueId), row.Id);
         return result;
     }
 
     private DiscoverEntry EntryOf(WatchlistWish wish, Guid userId, long generation) =>
-        new(wish.Kind, wish.TmdbId, wish.Title, wish.Year, null, posters.DiscoverUrlFor(userId, generation, wish.PosterPath), null, null, true, wish.AddedAt);
+        new(wish.Kind, CatalogueOf(wish), wish.Title, wish.Year, null, posters.DiscoverUrlFor(userId, generation, wish.PosterPath), null, null, true, wish.AddedAt);
 
     private static ItemResult<DiscoverView> Unavailable() => Unavailable<DiscoverView>();
 

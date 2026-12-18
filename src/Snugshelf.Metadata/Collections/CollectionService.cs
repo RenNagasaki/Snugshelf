@@ -16,12 +16,14 @@ namespace Snugshelf.Metadata.Collections;
 /// (TMDB/NFO collections count as shared), else the viewer's own personal one. <see cref="ItemCount"/> and
 /// <see cref="Preview"/> (up to four cards in the collection's order) count only members the viewer sees, in the library
 /// asked for. <see cref="Filter"/> only for smart collections. <see cref="ContainsItem"/> only for manual collections when
-/// the list was asked with <c>itemId</c>.
+/// the list was asked with <c>itemId</c>. <see cref="Provider"/>: the metadata provider of a <c>provider</c> collection
+/// (<c>tmdb</c>), <c>null</c> for an NFO set and for manual and smart collections (D166).
 /// </summary>
 public sealed record CollectionView(
     Guid Id,
     string Name,
     CollectionKind Kind,
+    string? Provider,
     bool Shared,
     Guid? LibraryId,
     bool CanEdit,
@@ -96,8 +98,8 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
         var userId = viewer.UserId;
         var visible = Top(db.VisibleItemsFor(viewer)).Where(i => i.LibraryId == libraryId);
         var candidates = db.Collections.AsNoTracking().Where(c =>
-            (c.Kind == CollectionKind.Tmdb && db.ItemCollections.Any(l => l.CollectionId == c.Id && visible.Any(i => i.Id == l.ItemId)))
-            || (c.Kind != CollectionKind.Tmdb && c.LibraryId == libraryId && (c.OwnerUserId == null || c.OwnerUserId == userId)));
+            (c.Kind == CollectionKind.Provider && db.ItemCollections.Any(l => l.CollectionId == c.Id && visible.Any(i => i.Id == l.ItemId)))
+            || (c.Kind != CollectionKind.Provider && c.LibraryId == libraryId && (c.OwnerUserId == null || c.OwnerUserId == userId)));
         var collections = await candidates.ToListAsync(cancellationToken).ConfigureAwait(false);
         var linked = candidates.Where(c => c.Kind != CollectionKind.Smart).Select(c => c.Id);
         var rows = await (from l in db.ItemCollections
@@ -151,10 +153,10 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
         var collection = await CollectionAccess.FindAsync(db, viewer, id, cancellationToken).ConfigureAwait(false);
         if (collection is null)
             return NotFound<CollectionPage>();
-        var scope = collection.Kind == CollectionKind.Tmdb ? libraryId : null;
+        var scope = collection.Kind == CollectionKind.Provider ? libraryId : null;
         var members = await CollectionMembers.RestrictAsync(db, kinds, viewer, db.VisibleItemsFor(viewer), collection, scope, cancellationToken).ConfigureAwait(false);
         var count = await members.CountAsync(cancellationToken).ConfigureAwait(false);
-        if (collection.Kind == CollectionKind.Tmdb && count == 0)
+        if (collection.Kind == CollectionKind.Provider && count == 0)
             return NotFound<CollectionPage>();
         var ids = await Ordered(db, collection, members).Skip(offset).Take(take + 1).Select(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var next = ids.Count > take ? (offset + take).ToString(CultureInfo.InvariantCulture) : null;
@@ -340,7 +342,7 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
         var collection = await CollectionAccess.FindAsync(db, viewer, id, cancellationToken).ConfigureAwait(false);
         if (collection is null)
             return new(null, NotFound<T>());
-        if (collection.Kind == CollectionKind.Tmdb)
+        if (collection.Kind == CollectionKind.Provider)
             return new(null, ItemResult<T>.Fail(StatusCodes.Status409Conflict, ReadOnlyCode, "TMDB and NFO collections follow the metadata and cannot be changed."));
         if (!CollectionAccess.CanEdit(viewer, collection))
             return new(null, Forbidden<T>("Only admins change shared collections."));
@@ -396,7 +398,7 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
                 join l in db.ItemCollections.Where(l => l.CollectionId == id) on i.Id equals l.ItemId
                 orderby l.Position == null, l.Position, i.SortKey, i.Id
                 select i,
-            CollectionKind.Tmdb => members.OrderBy(i => i.Year == null).ThenBy(i => i.Year).ThenBy(i => i.SortKey).ThenBy(i => i.Id),
+            CollectionKind.Provider => members.OrderBy(i => i.Year == null).ThenBy(i => i.Year).ThenBy(i => i.SortKey).ThenBy(i => i.Id),
             _ => members.OrderBy(i => i.SortKey).ThenBy(i => i.Id),
         };
     }
@@ -415,6 +417,7 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
         collection.Id,
         collection.Name,
         collection.Kind,
+        collection.Kind == CollectionKind.Provider ? collection.ProviderId : null,
         collection.OwnerUserId is null,
         collection.LibraryId,
         CollectionAccess.CanEdit(viewer, collection),

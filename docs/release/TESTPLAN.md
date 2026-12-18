@@ -659,3 +659,41 @@ An open WebUI tab of the old image keeps working after the rollout: the API valu
 - [x] Roles, not names: `Kinds/Role*Tests` (test library types `testfilms`, `testserien`, `testschnipsel`) and `Kinds/OrphanKindTests` green on both providers in the origin/main pipeline of 47d3c0da (2026-12-18)
 - [x] Import hashes unchanged: `Import.Tests/SourceSnapshotTests` (golden `IdentityHash` values) green in the origin/main pipeline of 47d3c0da (2026-12-18)
 - [ ] By hand on `:edge` after the rollout: a movie, a show with seasons and episodes and a clip library browse, play, resume and schedule as before; a Plex import run finds no new unmatched items
+
+## 31. M8 wave 2: catalogue ids (plan `m8-catalogue-ids`, D166)
+
+Goes live with `:edge`: migration `CatalogueIds` (both providers; TMDB ids of requests, wishes, recommendations and
+notification targets become catalogue ids `tmdb` plus key, `MediaRequest.TvdbId` moves into `AlternateIds`, people and
+TMDB collections get `ProviderId`/`ProviderKey`, `Collection.Kind` `Tmdb` becomes `Provider`, `AddedAtSource` `Arr`/`Nfo`
+become `Provider` with `AddedAtProvider` `snugshelf.arr`/`snugshelf.nfo`, `MatchQuery` becomes `MatchKey`, changed items
+get a new `UpdatedAt`; after going live only reversible by a restore) and the breaking API change to `catalogueId`
+(`tmdb:603`) in routes, query and sort values and ten schemas, `CollectionKind` `provider` and `AddedAtSource`
+`provider` with `addedAtProvider`, item views with `catalogueId`.
+
+Mixed states (image x database):
+
+| Image | Database | Result | Evidence |
+|---|---|---|---|
+| old | old (before `CatalogueIds`) | today's state | previous releases |
+| new | old | the start backs up, then migrates; every id keeps its value under the new columns | `Migrations/CatalogueIdsMigrationTests`, `BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema` |
+| new | new | normal operation | the whole IntegrationTests project |
+| old | new (migrated) | not supported: the start refuses the unknown migration (D50) and touches nothing; roll back by pinning the old digest and restoring the pre-upgrade backup | `Database/StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it` |
+
+Mixed states (client x API, breaking change):
+
+| Client | Result | Evidence |
+|---|---|---|
+| WebUI tab of the old image, open during the rollout | Discover reads (`/discover/{kind}/603`) and writes (wish, request, recommendation with `tmdbId`) answer 400 `discover.id_invalid` until the page is reloaded; nothing is stored | `RequestCatalogueIdTests.Malformed_ids_answer_400_and_a_provider_no_catalogue_serves_answers_404` |
+| Bookmarks and shared links `/discover/{kind}/{number}` | the new WebUI shows the 400 error of the title; no redirect (D166 (7)) | not checkable automatically (by hand on `:edge`) |
+| API-key clients and view clients holding `discover/movie/603` | 400 on the raw API, `view.not_found` on the view route | `DiscoverViewTests.Discover_and_the_title_page_pass_the_kit_and_carry_the_store_policy` |
+| Delta sync clients | items whose added-at source changed come with the next delta (`UpdatedAt` set by the migration) | `Migrations/CatalogueIdsMigrationTests` |
+| Consumers of the user export | keys `catalogueId`/`targetCatalogueId` instead of `tmdbId`/`targetTmdbId`; aired notification payloads keep `tmdbId` | `Purge/SocialRowsTests.Full_export_lists_only_the_own_social_rows`, `Requests/RequestExportTests` |
+
+- [ ] Migration on a populated DB: `tools/check-migrations.sh` green, `Migrations/CatalogueIdsMigrationTests` (exact values after `Up` and `Down`, NFO set without provider, `UpdatedAt`, SQLite search triggers intact, `Down` refuses foreign providers) green on both providers in the origin/main pipeline of the merge commit
+- [ ] Older image refuses the newer schema (D50): `Database/StartupTests` green in the origin/main pipeline of the merge commit; the restore rollback itself not checked (by hand)
+- [ ] Value type and contract: `Core.Tests/Catalogue/CatalogueIdTests`, `Server.Tests/OpenApiCatalogueIdTests` and `ArchitectureTests/CatalogueLiterals` (scan for `"tmdb"` in Core and Data) green in the origin/main pipeline of the merge commit; `openapi:breaking` reports the intended break
+- [ ] Discover, wishes and requests: `Requests/RequestCatalogueIdTests`, `Metadata/DiscoverDetailsTests`, `Views/Routes/Browse/DiscoverViewTests`, `Arr/ArrRequestSenderTests` (tvdb id from `AlternateIds`) green on both providers in the origin/main pipeline of the merge commit
+- [ ] Recommendations, notifications and export: `Social/RecommendationTests`, `Notifications/EpisodeAirCheckTests` (aired notification not repeated over the upgrade), `Purge/SocialRowsTests` green in the origin/main pipeline of the merge commit
+- [ ] People, collections, added at, items, admin content: `Metadata/ProviderLinkTests`, `Items/ItemCatalogueIdTests`, `Collections/CollectionTests`, `Scanning/ScanTests`, `Import/Runs/ImportRunTests`, `Admin/AdminContentTests` green on both providers in the origin/main pipeline of the merge commit
+- [ ] WebUI: `test:web` and `e2e` (discover detail on `/discover/movie/tmdb:603`, a11y) green in the origin/main pipeline of the merge commit
+- [ ] By hand on `:edge` after the rollout: Discover detail, wish, request (movie and show with Sonarr), recommendation and a request-available notification work with `tmdb:` ids; a TMDB collection shows as provider collection; an old bookmark `/discover/movie/603` shows the error, a reload of an open old tab works

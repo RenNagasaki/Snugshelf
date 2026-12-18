@@ -60,7 +60,7 @@ function season(number: number, standard: QualityState, uhd: QualityState = 'non
 function view(over: Partial<DiscoverTitleView> = {}): DiscoverTitleView {
   return {
     kind: 'movie',
-    tmdbId: '603',
+    catalogueId: 'tmdb:603',
     title: 'The Matrix',
     year: 1999,
     overview: null,
@@ -74,7 +74,7 @@ function view(over: Partial<DiscoverTitleView> = {}): DiscoverTitleView {
   };
 }
 
-const show = (seasons: DiscoverSeasonView[], over: Partial<DiscoverTitleView> = {}) => view({ kind: 'show', tmdbId: '1399', seasons, ...over });
+const show = (seasons: DiscoverSeasonView[], over: Partial<DiscoverTitleView> = {}) => view({ kind: 'show', catalogueId: 'tmdb:1399', seasons, ...over });
 
 describe('availability badges', () => {
   it('lists the states other than none per quality, standard first, with the download progress in percent', () => {
@@ -219,7 +219,7 @@ describe('season selection', () => {
 });
 
 describe('dialog validation with the API codes', () => {
-  const draft = (over: Partial<RequestDraft>): RequestDraft => ({ kind: 'movie', tmdbId: '603', quality: 'standard', seasons: [], advanced: null, ...over });
+  const draft = (over: Partial<RequestDraft>): RequestDraft => ({ kind: 'movie', catalogueId: 'tmdb:603', quality: 'standard', seasons: [], advanced: null, ...over });
 
   it('accepts a movie in an open quality', () => {
     expect(validateRequestDraft(draft({}), view())).toEqual([]);
@@ -267,10 +267,10 @@ describe('request body', () => {
   const target: TargetDefaults = { targetId: 't1', isDefault: true, qualityProfileId: 4, rootFolderPath: '/movies', tags: [3, 1] };
 
   it('sends kind, id and quality; seasons only for shows; no overrides for an untouched draft', () => {
-    expect(toRequestCreate({ kind: 'movie', tmdbId: '603', quality: 'uhd', seasons: [], advanced: null }, undefined)).toEqual({ kind: 'movie', tmdbId: '603', is4K: true });
-    expect(toRequestCreate({ kind: 'show', tmdbId: '1399', quality: 'standard', seasons: [1, 3], advanced: null }, undefined)).toEqual({
+    expect(toRequestCreate({ kind: 'movie', catalogueId: 'tmdb:603', quality: 'uhd', seasons: [], advanced: null }, undefined)).toEqual({ kind: 'movie', catalogueId: 'tmdb:603', is4K: true });
+    expect(toRequestCreate({ kind: 'show', catalogueId: 'tmdb:1399', quality: 'standard', seasons: [1, 3], advanced: null }, undefined)).toEqual({
       kind: 'show',
-      tmdbId: '1399',
+      catalogueId: 'tmdb:1399',
       is4K: false,
       seasons: [1, 3],
     });
@@ -411,9 +411,9 @@ describe('quick request', () => {
   });
 
   it('drafts a movie without seasons and a show with its open seasons above 0', () => {
-    expect(quickDraft(view({}), 'uhd')).toEqual({ kind: 'movie', tmdbId: '603', quality: 'uhd', seasons: [], advanced: null });
-    const show = view({ kind: 'show', tmdbId: '1399', seasons: [season(0, 'none'), season(1, 'available'), season(2, 'requested'), season(3, 'none')] });
-    expect(quickDraft(show, 'standard')).toEqual({ kind: 'show', tmdbId: '1399', quality: 'standard', seasons: [3], advanced: null });
+    expect(quickDraft(view({}), 'uhd')).toEqual({ kind: 'movie', catalogueId: 'tmdb:603', quality: 'uhd', seasons: [], advanced: null });
+    const show = view({ kind: 'show', catalogueId: 'tmdb:1399', seasons: [season(0, 'none'), season(1, 'available'), season(2, 'requested'), season(3, 'none')] });
+    expect(quickDraft(show, 'standard')).toEqual({ kind: 'show', catalogueId: 'tmdb:1399', quality: 'standard', seasons: [3], advanced: null });
   });
 
   it('lists the offered qualities and refines them by the title detail', () => {

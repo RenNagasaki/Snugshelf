@@ -13,7 +13,7 @@ import './discover.css';
 export function uniqueEntries(entries: readonly DiscoverEntry[]): DiscoverEntry[] {
   const seen = new Set<string>();
   return entries.filter((e) => {
-    const key = `${e.kind}-${e.tmdbId}`;
+    const key = `${e.kind}-${e.catalogueId}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -47,7 +47,7 @@ export function DiscoverResults({
       {unique.length > 0 && (
         <ul className="discover-grid" aria-label={t('discover.results')}>
           {unique.map((entry) => (
-            <li key={`${entry.kind}-${entry.tmdbId}`}>
+            <li key={`${entry.kind}-${entry.catalogueId}`}>
               <DiscoverCard entry={entry} />
             </li>
           ))}

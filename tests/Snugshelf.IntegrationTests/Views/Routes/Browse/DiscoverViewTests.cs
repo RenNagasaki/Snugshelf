@@ -42,7 +42,7 @@ public sealed class DiscoverViewTests(PostgresFixture postgres)
         var bob = await rig.UserAsync("bob", u => u.CanRequest = true, movies);
         rig.Tmdb.Json("/3/movie/popular", """{"page": 1, "total_pages": 1, "results": [{"id": 603, "title": "The Matrix"}]}""");
         var request = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(jane,
-            new { kind = "movie", tmdbId = "603", is4K = true, qualityProfileId = 9, rootFolderPath = "/movies", tags = new[] { 3 } }));
+            new { kind = "movie", catalogueId = "tmdb:603", is4K = true, qualityProfileId = 9, rootFolderPath = "/movies", tags = new[] { 3 } }));
         var row = await rig.RowAsync(request.Id);
         rig.Scenario("radarr4k.test").Queue.Add(new JsonObject { ["id"] = 1, ["movieId"] = row.ArrEntryId, ["size"] = 1000, ["sizeleft"] = 600 });
         await rig.Sync.RunAsync(Ct);
@@ -96,7 +96,7 @@ public sealed class DiscoverViewTests(PostgresFixture postgres)
     {
         var scene = await StartAsync(kind, postgres);
         await using var rig = scene.Rig;
-        using var own = await rig.AsAdminAsync(HttpMethod.Post, "/requests", new { kind = "movie", tmdbId = "550", is4K = true, qualityProfileId = 9 });
+        using var own = await rig.AsAdminAsync(HttpMethod.Post, "/requests", new { kind = "movie", catalogueId = "tmdb:550", is4K = true, qualityProfileId = 9 });
         Assert.Equal(HttpStatusCode.OK, own.StatusCode);
 
         var withoutAdmin = Section(await scene.Kit.GetAsync(RequestsViewRoute.Route, KitCatalogue.Primitive, scene.Admin), RequestsViewRoute.MineSection);
@@ -125,20 +125,21 @@ public sealed class DiscoverViewTests(PostgresFixture postgres)
         var appleState = Section(discover[KitCatalogue.Apple], "movies-popular")["data"]!["items"]![0]!["availability"]!["uhd"]!;
         Assert.Equal(("requested", null), (appleState["state"]!.GetValue<string>(), appleState["progress"]?.ToJsonString()));
 
-        var title = await scene.Kit.AssertRouteAsync("discover/movie/603", scene.Jane);
+        var title = await scene.Kit.AssertRouteAsync("discover/movie/tmdb:603", scene.Jane);
         var page = title[KitCatalogue.Full];
         Assert.Equal("The Matrix", page["title"]!.GetValue<string>());
         Assert.Equal([DiscoverTitleViewRoute.HeaderSection, DiscoverTitleViewRoute.ActionsSection], SectionIds(page));
         var buttons = Section(page, DiscoverTitleViewRoute.ActionsSection)["block"]!["children"]!.AsArray();
         Assert.Equal(["Anfragen", "Merkregal"], buttons.Select(b => b!["props"]!["label"]!.GetValue<string>()));
-        Assert.Equal("discover/movie/603/request", buttons[0]!["action"]!["route"]!.GetValue<string>());
+        Assert.Equal("discover/movie/tmdb:603/request", buttons[0]!["action"]!["route"]!.GetValue<string>());
         Assert.Equal(("addWish", "removeWish"), (buttons[1]!["action"]!["on"]!["operation"]!.GetValue<string>(), buttons[1]!["action"]!["off"]!["operation"]!.GetValue<string>()));
 
-        var bobPage = await scene.Kit.GetAsync("discover/movie/603", KitCatalogue.Full, scene.Bob);
+        var bobPage = await scene.Kit.GetAsync("discover/movie/tmdb:603", KitCatalogue.Full, scene.Bob);
         Assert.Equal(["Anfragen", "Merkregal"], Section(bobPage, DiscoverTitleViewRoute.ActionsSection)["block"]!["children"]!.AsArray()
             .Select(b => b!["props"]!["label"]!.GetValue<string>()));
 
-        foreach (var route in new[] { "discover/film/603", "discover/movie/abc", "discover/movie/603/request/x" })
+        foreach (var route in new[] { "discover/film/603", "discover/movie/abc", "discover/movie/tmdb:603/request/x", "discover/movie/603", "discover/movie/603/request",
+                     "discover/movie/tmdb:abc", "discover/movie/other:603", "discover/movie/other:603/request" })
         {
             using var bad = await scene.Kit.SendAsync(route, KitCatalogue.Full, scene.Jane.Auth);
             Assert.Equal(HttpStatusCode.NotFound, bad.StatusCode);
@@ -151,16 +152,16 @@ public sealed class DiscoverViewTests(PostgresFixture postgres)
     {
         var scene = await StartAsync(kind, postgres);
         await using var rig = scene.Rig;
-        var pending = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(scene.Bob.Id, new { kind = "movie", tmdbId = "550", is4K = false }));
+        var pending = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(scene.Bob.Id, new { kind = "movie", catalogueId = "tmdb:550", is4K = false }));
         Assert.Equal(MediaRequestStatus.Pending, pending.Status);
 
-        var page = (await scene.Kit.AssertRouteAsync("discover/movie/550", scene.Bob))[KitCatalogue.Full];
+        var page = (await scene.Kit.AssertRouteAsync("discover/movie/tmdb:550", scene.Bob))[KitCatalogue.Full];
         var withdraw = Section(page, DiscoverTitleViewRoute.ActionsSection)["block"]!["children"]!.AsArray().Last()!;
         Assert.Equal("Anfrage zurückziehen", withdraw["props"]!["label"]!.GetValue<string>());
         Assert.Equal(("cancelRequest", "DELETE", $"/api/v1/requests/{pending.Id}", "Die Anfrage für Fight Club zurückziehen?"),
             (withdraw["action"]!["operation"]!.GetValue<string>(), withdraw["action"]!["method"]!.GetValue<string>(),
              withdraw["action"]!["url"]!.GetValue<string>(), withdraw["action"]!["confirm"]!["message"]!.GetValue<string>()));
-        var janePage = await scene.Kit.GetAsync("discover/movie/550", KitCatalogue.Full, scene.Jane);
+        var janePage = await scene.Kit.GetAsync("discover/movie/tmdb:550", KitCatalogue.Full, scene.Jane);
         Assert.DoesNotContain("Anfrage zurückziehen", janePage.ToJsonString(), StringComparison.Ordinal);
     }
 
@@ -171,23 +172,23 @@ public sealed class DiscoverViewTests(PostgresFixture postgres)
         var scene = await StartAsync(kind, postgres);
         await using var rig = scene.Rig;
         var older = RequestRig.Start.AddDays(-1);
-        var pending = await rig.AddRowAsync(scene.Bob.Id, r => (r.Status, r.TmdbId, r.CreatedAt) = (MediaRequestStatus.Pending, "550", older));
-        var failed = await rig.AddRowAsync(scene.Bob.Id, r => (r.Status, r.TmdbId, r.CreatedAt) = (MediaRequestStatus.Failed, "550", older));
-        await rig.AddRowAsync(scene.Bob.Id, r => (r.Status, r.TmdbId, r.CreatedAt) = (MediaRequestStatus.Approved, "550", older));
-        await rig.AddRowAsync(scene.Bob.Id, r => (r.Status, r.TmdbId, r.CreatedAt) = (MediaRequestStatus.Pending, "551", older));
-        await rig.AddRowAsync(scene.Bob.Id, r => (r.Kind, r.Status, r.TmdbId, r.CreatedAt) = (DiscoverKind.Show, MediaRequestStatus.Pending, "550", older));
-        var janes = await rig.AddRowAsync(scene.Jane.Id, r => (r.Status, r.TmdbId, r.CreatedAt) = (MediaRequestStatus.Pending, "550", older));
+        var pending = await rig.AddRowAsync(scene.Bob.Id, r => (r.Status, r.CatalogueKey, r.CreatedAt) = (MediaRequestStatus.Pending, "550", older));
+        var failed = await rig.AddRowAsync(scene.Bob.Id, r => (r.Status, r.CatalogueKey, r.CreatedAt) = (MediaRequestStatus.Failed, "550", older));
+        await rig.AddRowAsync(scene.Bob.Id, r => (r.Status, r.CatalogueKey, r.CreatedAt) = (MediaRequestStatus.Approved, "550", older));
+        await rig.AddRowAsync(scene.Bob.Id, r => (r.Status, r.CatalogueKey, r.CreatedAt) = (MediaRequestStatus.Pending, "551", older));
+        await rig.AddRowAsync(scene.Bob.Id, r => (r.Kind, r.Status, r.CatalogueKey, r.CreatedAt) = (DiscoverKind.Show, MediaRequestStatus.Pending, "550", older));
+        var janes = await rig.AddRowAsync(scene.Jane.Id, r => (r.Status, r.CatalogueKey, r.CreatedAt) = (MediaRequestStatus.Pending, "550", older));
         for (var i = 0; i < 50; i++)
-            await rig.AddRowAsync(scene.Bob.Id, r => (r.Status, r.TmdbId) = (MediaRequestStatus.Approved, "1"));
+            await rig.AddRowAsync(scene.Bob.Id, r => (r.Status, r.CatalogueKey) = (MediaRequestStatus.Approved, "1"));
 
         static List<string> Withdraws(JsonObject page) =>
             [.. Section(page, DiscoverTitleViewRoute.ActionsSection)["block"]!["children"]!.AsArray()
                 .Where(b => b!["action"]?["operation"]?.GetValue<string>() == "cancelRequest")
                 .Select(b => b!["action"]!["url"]!.GetValue<string>())];
-        var bob = (await scene.Kit.AssertRouteAsync("discover/movie/550", scene.Bob))[KitCatalogue.Full];
+        var bob = (await scene.Kit.AssertRouteAsync("discover/movie/tmdb:550", scene.Bob))[KitCatalogue.Full];
         Assert.Equal(new[] { $"/api/v1/requests/{pending.Id}", $"/api/v1/requests/{failed.Id}" }.Order(), Withdraws(bob).Order());
-        Assert.Equal([$"/api/v1/requests/{janes.Id}"], Withdraws(await scene.Kit.GetAsync("discover/movie/550", KitCatalogue.Full, scene.Jane)));
-        Assert.Empty(Withdraws(await scene.Kit.GetAsync("discover/movie/550", KitCatalogue.Full, scene.Admin)));
+        Assert.Equal([$"/api/v1/requests/{janes.Id}"], Withdraws(await scene.Kit.GetAsync("discover/movie/tmdb:550", KitCatalogue.Full, scene.Jane)));
+        Assert.Empty(Withdraws(await scene.Kit.GetAsync("discover/movie/tmdb:550", KitCatalogue.Full, scene.Admin)));
     }
 
     [Theory]
@@ -196,7 +197,7 @@ public sealed class DiscoverViewTests(PostgresFixture postgres)
     {
         var scene = await StartAsync(kind, postgres);
         await using var rig = scene.Rig;
-        var pending = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(scene.Bob.Id, new { kind = "movie", tmdbId = "550", is4K = false }));
+        var pending = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(scene.Bob.Id, new { kind = "movie", catalogueId = "tmdb:550", is4K = false }));
 
         var bob = Section((await scene.Kit.AssertRouteAsync(RequestsViewRoute.Route, scene.Bob))[KitCatalogue.Full], RequestsViewRoute.MineSection);
         var jane = Section(await scene.Kit.GetAsync(RequestsViewRoute.Route, KitCatalogue.Full, scene.Jane), RequestsViewRoute.MineSection);
@@ -214,6 +215,21 @@ public sealed class DiscoverViewTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task The_request_sheet_of_movie_tmdb_603_submits_the_catalogue_id(DatabaseKind kind)
+    {
+        var scene = await StartAsync(kind, postgres);
+        await using var rig = scene.Rig;
+
+        var sheet = (await scene.Kit.AssertRouteAsync("discover/movie/tmdb:603/request", scene.Bob))[KitCatalogue.Full];
+
+        Assert.Equal("The Matrix anfragen", sheet["title"]!.GetValue<string>());
+        var form = Section(sheet, RequestSheetViewRoute.FormSection)["block"]!;
+        Assert.Equal(("createRequest", "/api/v1/requests"), (form["action"]!["operation"]!.GetValue<string>(), form["action"]!["url"]!.GetValue<string>()));
+        Assert.Equal("""{"kind":"movie","catalogueId":"tmdb:603","is4K":false}""", form["props"]!["values"]!.ToJsonString());
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task The_request_sheet_carries_advanced_fields_only_for_an_admin_capable_admin_and_never_under_apple(DatabaseKind kind)
     {
         var scene = await StartAsync(kind, postgres);
@@ -222,7 +238,7 @@ public sealed class DiscoverViewTests(PostgresFixture postgres)
             [.. Section(document, RequestSheetViewRoute.FormSection)["block"]!["children"]!.AsArray().Select(f => f!["props"]!["name"]!.GetValue<string>())];
         string[] advanced = ["targetId", "qualityProfileId", "rootFolderPath", "tags"];
 
-        var admin = await scene.Kit.AssertRouteAsync("discover/movie/550/request", scene.Admin);
+        var admin = await scene.Kit.AssertRouteAsync("discover/movie/tmdb:550/request", scene.Admin);
         var full = admin[KitCatalogue.Full];
         Assert.Equal("sheet", full["kind"]!.GetValue<string>());
         Assert.Equal("Fight Club anfragen", full["title"]!.GetValue<string>());
@@ -231,15 +247,15 @@ public sealed class DiscoverViewTests(PostgresFixture postgres)
         Assert.Equal(("requestForm", "createRequest", "POST", "/api/v1/requests"),
             (form["type"]!.GetValue<string>(), form["action"]!["operation"]!.GetValue<string>(), form["action"]!["method"]!.GetValue<string>(),
              form["action"]!["url"]!.GetValue<string>()));
-        Assert.Equal(("movie", "550", false),
-            (form["props"]!["values"]!["kind"]!.GetValue<string>(), form["props"]!["values"]!["tmdbId"]!.GetValue<string>(), form["props"]!["values"]!["is4K"]!.GetValue<bool>()));
+        Assert.Equal(("movie", "tmdb:550", false),
+            (form["props"]!["values"]!["kind"]!.GetValue<string>(), form["props"]!["values"]!["catalogueId"]!.GetValue<string>(), form["props"]!["values"]!["is4K"]!.GetValue<bool>()));
         Assert.Equal("HD (Vorgabe)", Section(full, RequestSheetViewRoute.FormSection)["block"]!["children"]![1]!["props"]!["options"]![0]!["label"]!.GetValue<string>());
         foreach (var catalogue in new[] { KitCatalogue.Apple, KitCatalogue.Tv, KitCatalogue.Primitive })
             Assert.Equal(["is4K"], Fields(admin[catalogue]));
 
-        var jane = await scene.Kit.AssertRouteAsync("discover/movie/550/request", scene.Jane);
+        var jane = await scene.Kit.AssertRouteAsync("discover/movie/tmdb:550/request", scene.Jane);
         Assert.Equal(["is4K"], Fields(jane[KitCatalogue.Full]));
-        var bob = await scene.Kit.GetAsync("discover/movie/550/request", KitCatalogue.Full, scene.Bob);
+        var bob = await scene.Kit.GetAsync("discover/movie/tmdb:550/request", KitCatalogue.Full, scene.Bob);
         Assert.Empty(Fields(bob));
         Assert.False(Section(bob, RequestSheetViewRoute.FormSection)["block"]!["props"]!["values"]!["is4K"]!.GetValue<bool>());
         await using (var db = await rig.ContextAsync())
@@ -248,7 +264,7 @@ public sealed class DiscoverViewTests(PostgresFixture postgres)
             (row!.CanRequest, row.CanRequest4K) = (false, true);
             await db.SaveChangesAsync(Ct);
         }
-        var uhdOnly = await scene.Kit.GetAsync("discover/movie/550/request", KitCatalogue.Full, scene.Bob);
+        var uhdOnly = await scene.Kit.GetAsync("discover/movie/tmdb:550/request", KitCatalogue.Full, scene.Bob);
         Assert.Empty(Fields(uhdOnly));
         Assert.True(Section(uhdOnly, RequestSheetViewRoute.FormSection)["block"]!["props"]!["values"]!["is4K"]!.GetValue<bool>());
 
@@ -258,7 +274,7 @@ public sealed class DiscoverViewTests(PostgresFixture postgres)
             row!.CanRequest4K = false;
             await db.SaveChangesAsync(Ct);
         }
-        var none = await scene.Kit.GetAsync("discover/movie/550/request", KitCatalogue.Full, scene.Bob);
+        var none = await scene.Kit.GetAsync("discover/movie/tmdb:550/request", KitCatalogue.Full, scene.Bob);
         Assert.Equal(["forbidden"], SectionIds(none));
         Assert.Equal("Du darfst diesen Titel nicht anfragen.", Section(none, "forbidden")["block"]!["props"]!["title"]!.GetValue<string>());
     }

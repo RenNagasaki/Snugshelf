@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
@@ -39,7 +40,9 @@ public sealed record MediaVersionView(Guid Id, string? Name, int? Width, int? He
 /// <see cref="LockedFields"/>) sind für User <c>null</c> (M2 Welle 0b). <see cref="Credits"/> einer Episode: erst die
 /// Darsteller der Serie, dann die eigenen Gastrollen, dann der Stab der Folge (D124). <see cref="ThemeUrl"/> (D125):
 /// signierte Titelmusik des Films bzw. der Serie (auch für Staffeln und Episoden), leer ohne Datei oder wenn der Server sie
-/// abgeschaltet hat.
+/// abgeschaltet hat. <see cref="CatalogueId"/> (D166): der Katalog-Titel eines Films bzw. einer Serie aus der externen ID des
+/// Katalog-Anbieters, sonst <c>null</c>; Clients bauen ihn nie selbst. <see cref="AddedAtProvider"/>: Addon-ID bei Quelle
+/// <c>provider</c> (Admin-Feld).
 /// </summary>
 public sealed record ItemView(
     Guid Id,
@@ -54,6 +57,7 @@ public sealed record ItemView(
     int? ParentIndexNumber,
     DateTimeOffset AddedAt,
     AddedAtSource? AddedAtSource,
+    string? AddedAtProvider,
     DateTimeOffset UpdatedAt,
     DateOnly? ReleaseDate,
     string? Summary,
@@ -65,6 +69,7 @@ public sealed record ItemView(
     DateTimeOffset? RemovedAt,
     DateTimeOffset? ReactivatedAt,
     IReadOnlyDictionary<string, string> ExternalIds,
+    CatalogueId? CatalogueId,
     IReadOnlyList<string> Genres,
     IReadOnlyList<string> Tags,
     IReadOnlyList<string> Collections,
@@ -739,6 +744,14 @@ public sealed partial class ItemService(
         return parent.ParentId is { } showId && rows.TryGetValue(showId, out var show) && kinds.Is(show.Kind, ItemKindRole.Series) ? show : null;
     }
 
+    /// <summary>The catalogue title of a movie or show: its external id of the catalogue provider (D166), <c>null</c> for other kinds.</summary>
+    private CatalogueId? CatalogueIdOf(ItemKind kind, IEnumerable<ExternalId> externalIds) =>
+        kinds.DiscoverKindOf(kind) is not null
+        && externalIds.FirstOrDefault(e => e.Provider == TransitionalCatalogue.TmdbProviderId) is { } external
+        && CatalogueId.TryCreate(external.Provider, external.Value, out var id)
+            ? id
+            : null;
+
     /// <summary>A group or an entry: an item whose card and guide entry name the series above it.</summary>
     private bool BelowSeries(ItemKind kind) => kinds.RoleOf(kind) is ItemKindRole.SeriesGroup or ItemKindRole.SeriesEntry;
 
@@ -776,10 +789,11 @@ public sealed partial class ItemService(
 
         return [.. items.Select(i => new ItemView(
             i.Id, i.LibraryId, i.ParentId, i.Kind, i.Title, i.SortTitle, i.OriginalTitle, i.Year, i.IndexNumber, i.ParentIndexNumber,
-            i.AddedAt, admin ? i.AddedAtSource : null, i.UpdatedAt, i.ReleaseDate, i.Summary, i.Rating, i.ContentRating,
+            i.AddedAt, admin ? i.AddedAtSource : null, admin ? i.AddedAtProvider : null, i.UpdatedAt, i.ReleaseDate, i.Summary, i.Rating, i.ContentRating,
             i.AgeRating, i.EffectiveAgeRating,
             i.Runtime is { } runtime ? (long)runtime.TotalSeconds : null, admin ? i.RemovedAt : null, admin ? i.ReactivatedAt : null,
             externalIds[i.Id].ToDictionary(e => e.Provider, e => e.Value, StringComparer.Ordinal),
+            CatalogueIdOf(i.Kind, externalIds[i.Id]),
             [.. genres[i.Id].Order(StringComparer.Ordinal)],
             [.. tags[i.Id].Order(StringComparer.Ordinal)],
             [.. collections[i.Id].Order(StringComparer.Ordinal)],

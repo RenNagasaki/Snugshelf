@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
@@ -14,7 +15,7 @@ using Snugshelf.Data.Requests;
 namespace Snugshelf.Integrations.Requests;
 
 /// <summary>
-/// The request flow (D146, REQUESTS "Request flow"). The TMDB title is read before any lock; the create step holds
+/// The request flow (D146, REQUESTS "Request flow"). The catalogue title is read before any lock; the create step holds
 /// <c>media-request-user</c> and <c>arr-request</c> around the rights, quota, duplicate and presence checks and the insert;
 /// sending holds only <c>arr-request</c> (the sending protocol): re-read under the lock, commit <c>Approved</c> before the
 /// *arr call, then a conditional update to <c>Sent</c> or <c>Failed</c>. <c>request-changed</c> goes out after the locks are
@@ -44,8 +45,10 @@ public sealed partial class RequestService(
     {
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(input);
-        if (!Enum.IsDefined(input.Kind) || string.IsNullOrWhiteSpace(input.TmdbId))
-            return Invalid<RequestView>("kind is movie or show and tmdbId is required.");
+        if (!Enum.IsDefined(input.Kind) || string.IsNullOrWhiteSpace(input.CatalogueId))
+            return Invalid<RequestView>("kind is movie or show and catalogueId is required.");
+        if (!CatalogueId.TryParse(input.CatalogueId.Trim(), out var catalogueId))
+            return Fail<RequestView>(StatusCodes.Status400BadRequest, CatalogueErrors.IdInvalid, "catalogueId is <provider>:<key>.");
         if (input.Kind == DiscoverKind.Movie && input.Seasons is not null)
             return Invalid<RequestView>("A movie request has no seasons.");
         if (OverridesInvalid(input.QualityProfileId, input.RootFolderPath, input.Tags) is { } invalid)
@@ -58,7 +61,7 @@ public sealed partial class RequestService(
         if (advanced && !RequestRights.MayUseAdvanced(principal))
             return Fail<RequestView>(StatusCodes.Status403Forbidden, RequestErrors.AdvancedForbidden, "Choosing the request target, profile, root folder or tags needs the advanced right.");
 
-        var found = await titles.GetTitleAsync(input.Kind, input.TmdbId.Trim(), input.Kind == DiscoverKind.Show, cancellationToken).ConfigureAwait(false);
+        var found = await titles.GetTitleAsync(input.Kind, catalogueId, input.Kind == DiscoverKind.Show, cancellationToken).ConfigureAwait(false);
         if (found.Value is not { } title)
             return Fail<RequestView>(found.Status, found.Code ?? RequestErrors.NotFound, found.Message ?? "The title cannot be read.");
         IReadOnlyList<int>? asked = null;
@@ -67,12 +70,12 @@ public sealed partial class RequestService(
             asked = RequestSeasons.Normalize(input.Seasons, [.. title.Seasons.Select(s => s.Number)]);
             if (asked is null)
                 return Fail<RequestView>(StatusCodes.Status400BadRequest, RequestErrors.SeasonInvalid, "List at least one season that exists at TMDB.");
-            if (string.IsNullOrWhiteSpace(title.TvdbId))
+            if (RequestTitleIds.TvdbOf(title.AlternateIds) is null)
                 return Fail<RequestView>(StatusCodes.Status409Conflict, RequestErrors.NoTvdb, "TMDB knows no TVDB id for this show, Sonarr cannot add it.");
         }
 
         Created created;
-        await using (await locks.AcquireAllAsync([JobLockKeys.MediaRequestUser(actor.UserId), JobLockKeys.ArrRequest(title.Kind, title.TmdbId)], cancellationToken)
+        await using (await locks.AcquireAllAsync([JobLockKeys.MediaRequestUser(actor.UserId), RequestTitleIds.LockKey(title.Kind, title.CatalogueId)], cancellationToken)
             .ConfigureAwait(false))
         {
             var result = await CreateLockedAsync(actor, input, title, asked, cancellationToken).ConfigureAwait(false);
@@ -86,7 +89,7 @@ public sealed partial class RequestService(
         if (await ViewerAsync(actor, cancellationToken).ConfigureAwait(false) is { } viewer)
             await watchlist.AddAsync(viewer, title, cancellationToken).ConfigureAwait(false);
         if (created.Status == MediaRequestStatus.Approved)
-            return (await SendWithLockAsync(created.Id, title.Kind, title.TmdbId, created.Version, title.IsAnime, actor, cancellationToken).ConfigureAwait(false)).View!;
+            return (await SendWithLockAsync(created.Id, title.Kind, title.CatalogueId, created.Version, title.IsAnime, actor, cancellationToken).ConfigureAwait(false)).View!;
         return await ViewAsync(actor, created.Id, cancellationToken).ConfigureAwait(false);
     }
 
@@ -115,13 +118,13 @@ public sealed partial class RequestService(
             if (target is null)
                 return NoTarget<Created>(input.Is4K);
         }
-        var held = await HeldAsync(db, title.Kind, title.TmdbId, title.TvdbId, cancellationToken).ConfigureAwait(false);
-        if (!input.Is4K && await HeldIn4KAsync(db, title.Kind, title.TmdbId, target.ArrInstanceId, held, cancellationToken).ConfigureAwait(false))
+        var held = await HeldAsync(db, title.Kind, title.CatalogueId, title.AlternateIds, cancellationToken).ConfigureAwait(false);
+        if (!input.Is4K && await HeldIn4KAsync(db, title.Kind, title.CatalogueId, target.ArrInstanceId, held, cancellationToken).ConfigureAwait(false))
             return AlreadyAvailable<Created>();
         var heldInQuality = held.Where(h => h.Is4K == input.Is4K).ToList();
 
         var open = await db.MediaRequests.AsNoTracking().WhereOpen()
-            .Where(r => r.Kind == title.Kind && r.TmdbId == title.TmdbId && r.Is4K == input.Is4K)
+            .WhereTitle(title.Kind, title.CatalogueId).Where(r => r.Is4K == input.Is4K)
             .Select(r => r.Seasons).ToListAsync(cancellationToken).ConfigureAwait(false);
         List<int>? seasons = null;
         Dictionary<int, List<int>>? aired = null;
@@ -129,7 +132,7 @@ public sealed partial class RequestService(
         {
             if (open.Count > 0)
                 return Duplicate<Created>();
-            var presence = await availability.PresenceAsync(null, DiscoverKind.Movie, title.TmdbId, input.Is4K, null, cancellationToken).ConfigureAwait(false);
+            var presence = await availability.PresenceAsync(null, DiscoverKind.Movie, title.CatalogueId, input.Is4K, null, cancellationToken).ConfigureAwait(false);
             if (presence.Title == LocalPresence.Full)
                 return AlreadyAvailable<Created>();
             if (heldInQuality.Count > 0)
@@ -138,7 +141,7 @@ public sealed partial class RequestService(
         else
         {
             var airedAsked = AiredOf(title, asked!);
-            var presence = await availability.PresenceAsync(null, DiscoverKind.Show, title.TmdbId, input.Is4K,
+            var presence = await availability.PresenceAsync(null, DiscoverKind.Show, title.CatalogueId, input.Is4K,
                 airedAsked.ToDictionary(e => e.Key, e => (IReadOnlyCollection<int>)e.Value), cancellationToken).ConfigureAwait(false);
             var present = presence.Seasons.Where(s => s.Value == LocalPresence.Full).Select(s => s.Key).ToHashSet();
             var requested = open.SelectMany(s => s ?? []).Concat(heldInQuality.SelectMany(h => h.Seasons ?? [])).ToHashSet();
@@ -166,8 +169,11 @@ public sealed partial class RequestService(
         {
             UserId = actor.UserId,
             Kind = title.Kind,
-            TmdbId = title.TmdbId,
-            TvdbId = title.Kind == DiscoverKind.Show ? title.TvdbId!.Trim() : null,
+            CatalogueProvider = title.CatalogueId.Provider,
+            CatalogueKey = title.CatalogueId.Key,
+            AlternateIds = title.Kind == DiscoverKind.Show && title.AlternateIds is { Count: > 0 } alternate
+                ? alternate.Where(e => !string.IsNullOrWhiteSpace(e.Value)).ToDictionary(e => e.Key, e => e.Value.Trim(), StringComparer.Ordinal)
+                : null,
             Title = title.Title.Length <= MediaRequest.MaxTitleLength ? title.Title : title.Title[..MediaRequest.MaxTitleLength],
             Year = title.Year,
             PosterPath = title.PosterPath,
@@ -205,7 +211,7 @@ public sealed partial class RequestService(
         DiscoverTitle? title = null;
         if (current.Kind == DiscoverKind.Show)
         {
-            var found = await titles.GetTitleAsync(DiscoverKind.Show, current.TmdbId, input.Seasons is not null, cancellationToken).ConfigureAwait(false);
+            var found = await titles.GetTitleAsync(DiscoverKind.Show, RequestTitleIds.Of(current), input.Seasons is not null, cancellationToken).ConfigureAwait(false);
             if (found.Value is not { } show)
                 return Fail<RequestView>(found.Status, found.Code ?? RequestErrors.NotFound, found.Message ?? "The title cannot be read.");
             title = show;
@@ -220,7 +226,7 @@ public sealed partial class RequestService(
 
         SendOutcome outcome;
         RequestResult<RequestView> view;
-        await using (await locks.AcquireAsync(JobLockKeys.ArrRequest(current.Kind, current.TmdbId), cancellationToken).ConfigureAwait(false))
+        await using (await locks.AcquireAsync(RequestTitleIds.LockKey(current.Kind, RequestTitleIds.Of(current)), cancellationToken).ConfigureAwait(false))
         {
             var approved = await ApproveLockedAsync(actor, requestId, input, title, seasons, cancellationToken).ConfigureAwait(false);
             if (approved.Value is not { } version)
@@ -278,7 +284,7 @@ public sealed partial class RequestService(
         if (seasons is not null && !seasons.SequenceEqual(request.Seasons ?? []))
         {
             var others = await db.MediaRequests.AsNoTracking().WhereOpen()
-                .Where(r => r.Id != request.Id && r.Kind == request.Kind && r.TmdbId == request.TmdbId && r.Is4K == request.Is4K)
+                .WhereTitle(request.Kind, RequestTitleIds.Of(request)).Where(r => r.Id != request.Id && r.Is4K == request.Is4K)
                 .Select(r => r.Seasons).ToListAsync(cancellationToken).ConfigureAwait(false);
             if (others.SelectMany(s => s ?? []).Intersect(seasons).Any())
                 return Fail<long?>(StatusCodes.Status409Conflict, RequestErrors.Duplicate, "Another open request already holds one of these seasons in this quality.");
@@ -314,7 +320,7 @@ public sealed partial class RequestService(
         var anime = false;
         if (current.Kind == DiscoverKind.Show)
         {
-            var found = await titles.GetTitleAsync(DiscoverKind.Show, current.TmdbId, false, cancellationToken).ConfigureAwait(false);
+            var found = await titles.GetTitleAsync(DiscoverKind.Show, RequestTitleIds.Of(current), false, cancellationToken).ConfigureAwait(false);
             if (found.Value is not { } show)
                 return Fail<RequestView>(found.Status, found.Code ?? RequestErrors.NotFound, found.Message ?? "The title cannot be read.");
             anime = show.IsAnime;
@@ -322,7 +328,7 @@ public sealed partial class RequestService(
 
         SendOutcome outcome;
         RequestResult<RequestView> view;
-        await using (await locks.AcquireAsync(JobLockKeys.ArrRequest(current.Kind, current.TmdbId), cancellationToken).ConfigureAwait(false))
+        await using (await locks.AcquireAsync(RequestTitleIds.LockKey(current.Kind, RequestTitleIds.Of(current)), cancellationToken).ConfigureAwait(false))
         {
             long version;
             await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
@@ -365,12 +371,12 @@ public sealed partial class RequestService(
         if (current.Kind == DiscoverKind.Show)
         {
             // Without TMDB the anime rule is unknown: the request stays Approved for the next run.
-            var found = await titles.GetTitleAsync(DiscoverKind.Show, current.TmdbId, false, cancellationToken).ConfigureAwait(false);
+            var found = await titles.GetTitleAsync(DiscoverKind.Show, RequestTitleIds.Of(current), false, cancellationToken).ConfigureAwait(false);
             if (found.Value is not { } show)
                 return MediaRequestStatus.Approved;
             anime = show.IsAnime;
         }
-        return (await SendWithLockAsync(requestId, current.Kind, current.TmdbId, current.Version, anime, null, cancellationToken).ConfigureAwait(false)).Status;
+        return (await SendWithLockAsync(requestId, current.Kind, RequestTitleIds.Of(current), current.Version, anime, null, cancellationToken).ConfigureAwait(false)).Status;
     }
 
     /// <summary>
@@ -378,11 +384,11 @@ public sealed partial class RequestService(
     /// still under the lock (a cancel waiting for the lock cannot remove the row before), then the event.
     /// </summary>
     private async Task<(MediaRequestStatus? Status, RequestResult<RequestView>? View)> SendWithLockAsync(
-        Guid requestId, DiscoverKind kind, string tmdbId, long version, bool anime, RequestActor? viewer, CancellationToken cancellationToken)
+        Guid requestId, DiscoverKind kind, CatalogueId catalogueId, long version, bool anime, RequestActor? viewer, CancellationToken cancellationToken)
     {
         SendOutcome outcome;
         RequestResult<RequestView>? view = null;
-        await using (await locks.AcquireAsync(JobLockKeys.ArrRequest(kind, tmdbId), cancellationToken).ConfigureAwait(false))
+        await using (await locks.AcquireAsync(RequestTitleIds.LockKey(kind, catalogueId), cancellationToken).ConfigureAwait(false))
         {
             outcome = await SendLockedAsync(requestId, version, anime, cancellationToken).ConfigureAwait(false);
             if (viewer is not null)
@@ -518,7 +524,7 @@ public sealed partial class RequestService(
         var current = await ReadAsync(requestId, cancellationToken).ConfigureAwait(false);
         if (current is null || (!actor.IsAdmin && current.UserId != actor.UserId))
             return NotFound<bool>();
-        await using (await locks.AcquireAsync(JobLockKeys.ArrRequest(current.Kind, current.TmdbId), cancellationToken).ConfigureAwait(false))
+        await using (await locks.AcquireAsync(RequestTitleIds.LockKey(current.Kind, RequestTitleIds.Of(current)), cancellationToken).ConfigureAwait(false))
         {
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             var request = await db.MediaRequests.AsNoTracking().SingleOrDefaultAsync(r => r.Id == requestId, cancellationToken).ConfigureAwait(false);
@@ -632,20 +638,24 @@ public sealed partial class RequestService(
     /// (D148): a standard request there would only monitor the 4K entry again, so it counts as available (D146).
     /// </summary>
     private static async Task<bool> HeldIn4KAsync(
-        SnugshelfDbContext db, DiscoverKind kind, string tmdbId, Guid instanceId, IReadOnlyCollection<HeldTitle> held, CancellationToken cancellationToken) =>
+        SnugshelfDbContext db, DiscoverKind kind, CatalogueId catalogueId, Guid instanceId, IReadOnlyCollection<HeldTitle> held, CancellationToken cancellationToken) =>
         held.Any(h => h.Is4K && h.InstanceId == instanceId)
-        || await db.MediaRequests.AnyAsync(r => r.Kind == kind && r.TmdbId == tmdbId && r.Is4K && r.ArrInstanceId == instanceId
+        || await db.MediaRequests.WhereTitle(kind, catalogueId).AnyAsync(r => r.Is4K && r.ArrInstanceId == instanceId
             && (r.Status == MediaRequestStatus.Sent || r.Status == MediaRequestStatus.Available), cancellationToken).ConfigureAwait(false);
 
     private async Task<bool> HeldIn4KAsync(SnugshelfDbContext db, MediaRequest request, Guid instanceId, CancellationToken cancellationToken)
     {
-        var held = await HeldAsync(db, request.Kind, request.TmdbId, request.TvdbId, cancellationToken).ConfigureAwait(false);
-        return await HeldIn4KAsync(db, request.Kind, request.TmdbId, instanceId, held, cancellationToken).ConfigureAwait(false);
+        var catalogueId = RequestTitleIds.Of(request);
+        var held = await HeldAsync(db, request.Kind, catalogueId, request.AlternateIds, cancellationToken).ConfigureAwait(false);
+        return await HeldIn4KAsync(db, request.Kind, catalogueId, instanceId, held, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The held titles (D148) of one title, by TMDB id or TVDB id.</summary>
-    private Task<List<HeldTitle>> HeldAsync(SnugshelfDbContext db, DiscoverKind kind, string tmdbId, string? tvdbId, CancellationToken cancellationToken) =>
-        ArrLibraryQueries.HeldForTitleAsync(db, kind, tmdbId, string.IsNullOrWhiteSpace(tvdbId) ? null : tvdbId.Trim(), time.GetUtcNow(), cancellationToken);
+    /// <summary>The held titles (D148) of one title, by TMDB key or TVDB id; none for a title outside the TMDB catalogue.</summary>
+    private async Task<List<HeldTitle>> HeldAsync(
+        SnugshelfDbContext db, DiscoverKind kind, CatalogueId catalogueId, IReadOnlyDictionary<string, string>? alternateIds, CancellationToken cancellationToken) =>
+        RequestTitleIds.TmdbKey(catalogueId) is { } tmdbKey
+            ? await ArrLibraryQueries.HeldForTitleAsync(db, kind, tmdbKey, RequestTitleIds.TvdbOf(alternateIds), time.GetUtcNow(), cancellationToken).ConfigureAwait(false)
+            : [];
 
     private static Dictionary<int, List<int>> AiredOf(DiscoverTitle title, IEnumerable<int> seasons) =>
         seasons.ToDictionary(s => s, s => title.Seasons.FirstOrDefault(t => t.Number == s)?.AiredEpisodes?.Distinct().Order().ToList() ?? []);

@@ -28,7 +28,7 @@ import './requests.css';
 
 export interface RequestDialogProps {
   readonly kind: RequestKind;
-  readonly tmdbId: string;
+  readonly catalogueId: string;
   readonly title: string;
   /** Quality to start with when it can be requested (the request button passes its first open quality). */
   readonly preferred?: Quality;
@@ -41,9 +41,9 @@ export interface RequestDialogProps {
  * Request dialog (D146): quality, seasons of a show, advanced choices with the right and the remaining quota. "Custom"
  * of the request button opens it; the button sends the submitted body.
  */
-export function RequestDialog({ kind, tmdbId, title, preferred, onSubmit, onClose }: RequestDialogProps) {
+export function RequestDialog({ kind, catalogueId, title, preferred, onSubmit, onClose }: RequestDialogProps) {
   const { t } = useTranslation();
-  const detail = useDiscoverTitle(kind, tmdbId);
+  const detail = useDiscoverTitle(kind, catalogueId);
   return (
     <Modal title={t('requests.dialogTitle', { title })} onClose={onClose}>
       <div className="request-dialog">
@@ -127,7 +127,7 @@ function RequestForm({
 
   const kind = view.kind;
   const effective = advancedOpen ? effectiveAdvanced(advanced, options.data?.targets) : null;
-  const draft = { kind, tmdbId: view.tmdbId, quality, seasons, advanced: effective };
+  const draft = { kind, catalogueId: view.catalogueId, quality, seasons, advanced: effective };
   const problems = choices.length === 0 ? ['media_request.forbidden'] : quality === null ? [] : validateRequestDraft(draft, view);
   const remaining = quotaRemaining(view.rights, kind);
   const autoApprove = quality === 'uhd' ? view.rights.autoApprove4K : view.rights.autoApprove;

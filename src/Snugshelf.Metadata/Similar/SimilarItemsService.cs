@@ -49,7 +49,7 @@ public sealed class SimilarItemsService(
                 .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
             if (item is null)
                 return ItemResult<IReadOnlyList<ItemCard>>.Fail(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
-            if (kinds.DiscoverKindOf(item.Kind) is not { } found || !DiscoverService.IsTmdbId(item.TmdbId))
+            if (kinds.DiscoverKindOf(item.Kind) is not { } found || !DiscoverService.IsTmdbNumber(item.TmdbId))
                 return Empty();
             titleKind = found;
             tmdbId = item.TmdbId!.Trim();

@@ -57,7 +57,7 @@ public sealed class RematchTests(PostgresFixture postgres)
         await using var context = await host.ContextAsync();
         var item = await context.Items.SingleAsync(i => i.Id == show.Id, Ct);
         var ids = await context.ExternalIds.Where(e => e.Provider == "tmdb" && (e.ItemId == show.Id || e.ItemId == episode.Id)).ToListAsync(Ct);
-        return (ids.SingleOrDefault(e => e.ItemId == show.Id)?.Value, ids.SingleOrDefault(e => e.ItemId == episode.Id)?.Value, item.Title, item.MatchQuery);
+        return (ids.SingleOrDefault(e => e.ItemId == show.Id)?.Value, ids.SingleOrDefault(e => e.ItemId == episode.Id)?.Value, item.Title, item.MatchKey);
     }
 
     [Theory]

@@ -13,8 +13,8 @@ export function reviewStars(rating: number | string | null): number | null {
 
 /** What the recommend button sends: the library item when there is one, else the Discover title; `null` = not recommendable. */
 export function recommendTarget(title: ItemSlotTitle): RecommendTarget | null {
-  if ((title.kind !== 'movie' && title.kind !== 'show') || title.tmdbId === undefined || title.tmdbId === '') return null;
-  return title.itemId === undefined ? { kind: title.kind, tmdbId: title.tmdbId } : { itemId: title.itemId };
+  if ((title.kind !== 'movie' && title.kind !== 'show') || title.catalogueId === undefined || title.catalogueId === '') return null;
+  return title.itemId === undefined ? { kind: title.kind, catalogueId: title.catalogueId } : { itemId: title.itemId };
 }
 
 /** Text key of one per-recipient result of `POST /recommendations`. */

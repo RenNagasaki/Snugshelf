@@ -17,14 +17,14 @@ public class AddedAtRulesTests
     public void MTime_2019_with_arr_date_added_today_gives_today()
     {
         var arrToday = Today.AddHours(-1);
-        Assert.Equal((arrToday, AddedAtSource.Arr), AddedAtRules.Resolve(Today, arrToday, null, MTime2019, initialScan: true));
-        Assert.Equal((arrToday, AddedAtSource.Arr), AddedAtRules.Resolve(Today, arrToday, null, MTime2019, initialScan: false));
+        Assert.Equal(new AddedAtValue(arrToday, AddedAtSource.Provider, TransitionalAddedAtProviders.Arr), AddedAtRules.Resolve(Today, arrToday, null, MTime2019, initialScan: true));
+        Assert.Equal(new AddedAtValue(arrToday, AddedAtSource.Provider, TransitionalAddedAtProviders.Arr), AddedAtRules.Resolve(Today, arrToday, null, MTime2019, initialScan: false));
     }
 
     [Fact]
     public void File_found_by_a_later_scan_with_mtime_2019_gives_the_time_found()
     {
-        Assert.Equal((Today, AddedAtSource.Scan), AddedAtRules.Resolve(Today, null, null, MTime2019, initialScan: false));
+        Assert.Equal(new AddedAtValue(Today, AddedAtSource.Scan), AddedAtRules.Resolve(Today, null, null, MTime2019, initialScan: false));
     }
 
     [Theory]
@@ -34,8 +34,8 @@ public class AddedAtRulesTests
     public void Unpacked_release_with_old_mtime_counts_only_in_the_initial_scan(string evidence)
     {
         Assert.False(string.IsNullOrEmpty(evidence));
-        Assert.Equal((MTime2019, AddedAtSource.MTime), AddedAtRules.Resolve(Today, null, null, MTime2019, initialScan: true));
-        Assert.Equal((Today, AddedAtSource.Scan), AddedAtRules.Resolve(Today, null, null, MTime2019, initialScan: false));
+        Assert.Equal(new AddedAtValue(MTime2019, AddedAtSource.MTime), AddedAtRules.Resolve(Today, null, null, MTime2019, initialScan: true));
+        Assert.Equal(new AddedAtValue(Today, AddedAtSource.Scan), AddedAtRules.Resolve(Today, null, null, MTime2019, initialScan: false));
     }
 
     [Fact]
@@ -43,8 +43,8 @@ public class AddedAtRulesTests
     {
         var nfo = new DateTimeOffset(2021, 1, 2, 0, 0, 0, TimeSpan.Zero);
         var arr = new DateTimeOffset(2022, 5, 6, 0, 0, 0, TimeSpan.Zero);
-        Assert.Equal((nfo, AddedAtSource.Nfo), AddedAtRules.Resolve(Today, arr, nfo, MTime2019, initialScan: true));
-        Assert.Equal((arr, AddedAtSource.Arr), AddedAtRules.Resolve(Today, arr, null, MTime2019, initialScan: true));
+        Assert.Equal(new AddedAtValue(nfo, AddedAtSource.Provider, TransitionalAddedAtProviders.Nfo), AddedAtRules.Resolve(Today, arr, nfo, MTime2019, initialScan: true));
+        Assert.Equal(new AddedAtValue(arr, AddedAtSource.Provider, TransitionalAddedAtProviders.Arr), AddedAtRules.Resolve(Today, arr, null, MTime2019, initialScan: true));
     }
 
     [Fact]
@@ -52,17 +52,17 @@ public class AddedAtRulesTests
     {
         var future = Today.AddDays(3);
         var ancient = new DateTimeOffset(1985, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        Assert.Equal((Today, AddedAtSource.Scan), AddedAtRules.Resolve(Today, future, ancient, ancient, initialScan: true));
-        Assert.Equal((Today, AddedAtSource.Scan), AddedAtRules.Resolve(Today, null, null, future, initialScan: true));
+        Assert.Equal(new AddedAtValue(Today, AddedAtSource.Scan), AddedAtRules.Resolve(Today, future, ancient, ancient, initialScan: true));
+        Assert.Equal(new AddedAtValue(Today, AddedAtSource.Scan), AddedAtRules.Resolve(Today, null, null, future, initialScan: true));
     }
 
     [Fact]
     public void Reapply_replaces_mtime_and_scan_in_both_directions_but_keeps_reliable_sources()
     {
         var arr = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
-        Assert.Equal((arr, AddedAtSource.Arr), AddedAtRules.Reapply(AddedAtSource.MTime, Today, arr, null));
-        Assert.Equal((arr, AddedAtSource.Arr), AddedAtRules.Reapply(AddedAtSource.Scan, Today, arr, null));
-        Assert.Null(AddedAtRules.Reapply(AddedAtSource.Nfo, Today, arr, null));
+        Assert.Equal(new AddedAtValue(arr, AddedAtSource.Provider, TransitionalAddedAtProviders.Arr), AddedAtRules.Reapply(AddedAtSource.MTime, Today, arr, null));
+        Assert.Equal(new AddedAtValue(arr, AddedAtSource.Provider, TransitionalAddedAtProviders.Arr), AddedAtRules.Reapply(AddedAtSource.Scan, Today, arr, null));
+        Assert.Null(AddedAtRules.Reapply(AddedAtSource.Provider, Today, arr, null));
         Assert.Null(AddedAtRules.Reapply(AddedAtSource.Import, Today, arr, null));
         Assert.Null(AddedAtRules.Reapply(AddedAtSource.Scan, Today, null, null));
     }
@@ -71,8 +71,8 @@ public class AddedAtRulesTests
     public void Reliable_import_replaces_mtime_and_scan_in_both_directions()
     {
         var plex = new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero);
-        Assert.Equal((plex, AddedAtSource.Import), AddedAtRules.ApplyImport(MTime2019, AddedAtSource.MTime, plex, reliable: true, Today));
-        Assert.Equal((plex, AddedAtSource.Import), AddedAtRules.ApplyImport(Today, AddedAtSource.Scan, plex, reliable: true, Today));
+        Assert.Equal(new AddedAtValue(plex, AddedAtSource.Import), AddedAtRules.ApplyImport(MTime2019, AddedAtSource.MTime, plex, reliable: true, Today));
+        Assert.Equal(new AddedAtValue(plex, AddedAtSource.Import), AddedAtRules.ApplyImport(Today, AddedAtSource.Scan, plex, reliable: true, Today));
     }
 
     [Fact]
@@ -80,17 +80,17 @@ public class AddedAtRulesTests
     {
         var arr = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var earlier = arr.AddDays(-10);
-        Assert.Equal((earlier, AddedAtSource.Import), AddedAtRules.ApplyImport(arr, AddedAtSource.Arr, earlier, reliable: true, Today));
-        Assert.Null(AddedAtRules.ApplyImport(arr, AddedAtSource.Arr, arr.AddDays(10), reliable: true, Today));
+        Assert.Equal(new AddedAtValue(earlier, AddedAtSource.Import), AddedAtRules.ApplyImport(arr, AddedAtSource.Provider, earlier, reliable: true, Today));
+        Assert.Null(AddedAtRules.ApplyImport(arr, AddedAtSource.Provider, arr.AddDays(10), reliable: true, Today));
         Assert.Null(AddedAtRules.ApplyImport(arr, AddedAtSource.Import, arr, reliable: true, Today));
     }
 
     [Fact]
     public void File_time_from_the_source_only_replaces_a_later_scan_value()
     {
-        Assert.Equal((MTime2019, AddedAtSource.MTime), AddedAtRules.ApplyImport(Today, AddedAtSource.Scan, MTime2019, reliable: false, Today));
+        Assert.Equal(new AddedAtValue(MTime2019, AddedAtSource.MTime), AddedAtRules.ApplyImport(Today, AddedAtSource.Scan, MTime2019, reliable: false, Today));
         Assert.Null(AddedAtRules.ApplyImport(MTime2019.AddDays(1), AddedAtSource.MTime, MTime2019, reliable: false, Today));
-        Assert.Null(AddedAtRules.ApplyImport(Today, AddedAtSource.Arr, MTime2019, reliable: false, Today));
+        Assert.Null(AddedAtRules.ApplyImport(Today, AddedAtSource.Provider, MTime2019, reliable: false, Today));
         Assert.Null(AddedAtRules.ApplyImport(MTime2019.AddDays(-1), AddedAtSource.Scan, MTime2019, reliable: false, Today));
     }
 

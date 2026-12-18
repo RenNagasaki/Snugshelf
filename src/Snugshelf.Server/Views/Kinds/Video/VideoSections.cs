@@ -244,9 +244,9 @@ public sealed class VideoSections(
         return (social.ReviewButton(request, itemId, list), social.ReviewSections(request, itemId, list));
     }
 
-    /// <summary>Whether the item can be recommended: a movie or show with a TMDB id.</summary>
+    /// <summary>Whether the item can be recommended: a movie or show with a catalogue id (D166).</summary>
     internal static bool Recommendable(ItemView item) =>
-        (item.Kind == VideoKinds.Movie || item.Kind == VideoKinds.Show) && item.ExternalIds.ContainsKey("tmdb");
+        (item.Kind == VideoKinds.Movie || item.Kind == VideoKinds.Show) && item.CatalogueId is not null;
 
     /// <summary>"Staffel 2 – Folge 3" on a series, "Folge 3" on a series group; <c>null</c> on other roles or without the numbers.</summary>
     private string? Caption(string language, ItemKind kind, PlayTargetView target) => kinds.RoleOf(kind) switch

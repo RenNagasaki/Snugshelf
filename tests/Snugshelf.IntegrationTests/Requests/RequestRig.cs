@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
@@ -249,7 +250,7 @@ internal sealed class RequestRig : IAsyncDisposable
     /// <summary>A request row written directly (history for quotas, states the API reaches only through *arr).</summary>
     public async Task<MediaRequest> AddRowAsync(Guid user, Action<MediaRequest> setup)
     {
-        var request = new MediaRequest { UserId = user, Kind = DiscoverKind.Movie, TmdbId = "1", Title = "Row", Status = MediaRequestStatus.Pending, CreatedAt = Clock.GetUtcNow() };
+        var request = new MediaRequest { UserId = user, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "1", Title = "Row", Status = MediaRequestStatus.Pending, CreatedAt = Clock.GetUtcNow() };
         setup(request);
         await using var db = await ContextAsync();
         db.MediaRequests.Add(request);

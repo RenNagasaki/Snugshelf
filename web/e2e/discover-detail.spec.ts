@@ -16,7 +16,7 @@ const inItemsProject = () => test.info().project.name.endsWith('-items');
 
 const details = {
   kind: 'movie',
-  tmdbId: '603',
+  catalogueId: 'tmdb:603',
   title: 'Trailer Probe',
   originalTitle: null,
   year: 1999,
@@ -80,7 +80,7 @@ async function measure(): Promise<Measure> {
 const position = () => page.locator('.trailer-position');
 
 test('shows one large trailer at a time and pages to the second', async () => {
-  await page.goto('discover/movie/603');
+  await page.goto('discover/movie/tmdb:603');
   await expect(page.getByRole('heading', { level: 2, name: 'Trailer Probe' })).toBeVisible();
   await expect(position()).toHaveText('1 of 2');
   await expect(page.getByRole('button', { name: 'Previous trailer' })).toBeDisabled();
@@ -100,7 +100,7 @@ test('shows one large trailer at a time and pages to the second', async () => {
 
 test('spans the content width at 390 px without horizontal page scroll', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('discover/movie/603');
+  await page.goto('discover/movie/tmdb:603');
   await expect(position()).toHaveText('1 of 2');
   const narrow = await measure();
   test.info().annotations.push({ type: 'slide width 390', description: `${String(narrow.slide)} px of ${String(narrow.content)} px content` });
@@ -137,7 +137,7 @@ test('opened directly, back goes to the library of the item and to Discover for 
   await page.getByRole('link', { name: 'Back' }).click();
   await expect(page).toHaveURL(/\/library\/[0-9a-f-]+($|\?)/);
 
-  await page.goto('discover/movie/603');
+  await page.goto('discover/movie/tmdb:603');
   await expect(page.getByRole('heading', { level: 2, name: 'Trailer Probe' })).toBeVisible();
   await page.getByRole('link', { name: 'Back' }).click();
   await expect(page).toHaveURL(/\/discover$/);

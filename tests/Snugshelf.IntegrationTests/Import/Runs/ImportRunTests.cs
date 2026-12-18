@@ -1,10 +1,12 @@
 using System.Net;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
+using Snugshelf.Core.Items;
 using Snugshelf.Core.Paths;
 using Snugshelf.Core.Security;
 using Snugshelf.Data.History;
@@ -91,6 +93,39 @@ public sealed class ImportRunTests(PostgresFixture postgres)
         Assert.Equal(6, (await h.StateAsync(user, movie.Id))!.PlayCount);
         await h.RunAsync();
         Assert.Equal(6, (await h.StateAsync(user, movie.Id))!.PlayCount);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task An_earlier_import_replaces_a_provider_date_and_clears_the_provider(DatabaseKind kind)
+    {
+        await using var h = await RunHarness.StartAsync(kind, postgres);
+        await h.MarkScannedAsync();
+        var matrix = await h.AddMovieAsync("Matrix", "603");
+        var heat = await h.AddMovieAsync("Heat", "949");
+        await using (var db = await h.Host.ContextAsync())
+        {
+            foreach (var (id, at) in new[] { (matrix.Id, T0.AddYears(-1)), (heat.Id, T0.AddYears(-5)) })
+            {
+                await db.Items.Where(i => i.Id == id).ExecuteUpdateAsync(u => u.SetProperty(i => i.AddedAt, at)
+                    .SetProperty(i => i.AddedAtSource, AddedAtSource.Provider).SetProperty(i => i.AddedAtProvider, TransitionalAddedAtProviders.Arr), Ct);
+            }
+        }
+        h.Fake.Items.AddRange([RunHarness.Movie("m1", "603", addedAt: T0.AddYears(-5)), RunHarness.Movie("m2", "949", addedAt: T0.AddYears(-1))]);
+        await h.AddAccountAsync("a");
+        h.SetStates("a", RunHarness.State("m1", 1, [1]), RunHarness.State("m2", 1, [2]));
+
+        var (_, run) = await h.RunAsync();
+
+        Assert.Equal(ImportRunStatus.Succeeded, run!.Status);
+        await using (var db = await h.Host.ContextAsync())
+        {
+            var items = await db.Items.Where(i => i.Id == matrix.Id || i.Id == heat.Id).ToDictionaryAsync(i => i.Title, Ct);
+            Assert.Equal((T0.AddYears(-5), AddedAtSource.Import, (string?)null), (items["Matrix"].AddedAt, items["Matrix"].AddedAtSource, items["Matrix"].AddedAtProvider));
+            Assert.Equal((T0.AddYears(-5), AddedAtSource.Provider, TransitionalAddedAtProviders.Arr), (items["Heat"].AddedAt, items["Heat"].AddedAtSource, items["Heat"].AddedAtProvider));
+        }
+        var view = JsonDocument.Parse(await (await h.Host.SendAsync(HttpMethod.Get, $"/items/{matrix.Id}")).Content.ReadAsStringAsync(Ct)).RootElement;
+        Assert.Equal(("import", JsonValueKind.Null), (view.GetProperty("addedAtSource").GetString(), view.GetProperty("addedAtProvider").ValueKind));
     }
 
     [Theory]

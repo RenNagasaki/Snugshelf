@@ -24,12 +24,12 @@ interface Submitted {
   readonly quality: string;
 }
 
-function dialog(props: { kind?: 'movie' | 'show'; tmdbId?: string; preferred?: 'standard' | 'uhd'; submitted?: Submitted[]; closed?: { count: number } } = {}) {
+function dialog(props: { kind?: 'movie' | 'show'; catalogueId?: string; preferred?: 'standard' | 'uhd'; submitted?: Submitted[]; closed?: { count: number } } = {}) {
   return function Page() {
     return (
       <RequestDialog
         kind={props.kind ?? 'movie'}
-        tmdbId={props.tmdbId ?? '603'}
+        catalogueId={props.catalogueId ?? 'tmdb:603'}
         title={props.kind === 'show' ? 'Game of Thrones' : 'The Matrix'}
         {...(props.preferred === undefined ? {} : { preferred: props.preferred })}
         onSubmit={(body, quality) => {
@@ -54,14 +54,14 @@ describe('request dialog', () => {
   it('hands a standard movie request to the button and closes', async () => {
     const submitted: Submitted[] = [];
     const closed = { count: 0 };
-    const { calls } = renderWith(dialog({ submitted, closed }), { routes: { [titlePath('movie', '603')]: titleView() } });
+    const { calls } = renderWith(dialog({ submitted, closed }), { routes: { [titlePath('movie', 'tmdb:603')]: titleView() } });
     const form = await loaded('Request The Matrix');
     expect(within(form).getByRole<HTMLInputElement>('radio', { name: 'Standard' }).checked).toBe(true);
     expect(within(form).queryByRole('radio', { name: '4K' })).toBeNull();
     expect(within(form).getByText('An admin approves it first.')).toBeDefined();
     fireEvent.click(within(form).getByRole('button', { name: 'Request' }));
 
-    expect(submitted).toEqual([{ body: { kind: 'movie', tmdbId: '603', is4K: false }, quality: 'standard' }]);
+    expect(submitted).toEqual([{ body: { kind: 'movie', catalogueId: 'tmdb:603', is4K: false }, quality: 'standard' }]);
     expect(closed.count).toBe(1);
     expect(writes(calls)).toEqual([]);
   });
@@ -69,7 +69,7 @@ describe('request dialog', () => {
   it('offers 4K only with the right and a 4K default, starts at the preferred quality and tells auto-approval', async () => {
     const view = titleView({ availability: { standard: { state: 'available' }, uhd: { state: 'none' } }, rights: rights({ canRequest4K: true, hasDefault4KTarget: true, autoApprove4K: true }) });
     const submitted: Submitted[] = [];
-    renderWith(dialog({ preferred: 'uhd', submitted }), { routes: { [titlePath('movie', '603')]: view } });
+    renderWith(dialog({ preferred: 'uhd', submitted }), { routes: { [titlePath('movie', 'tmdb:603')]: view } });
     const form = await loaded('Request The Matrix');
     const standard = within(form).getByRole<HTMLInputElement>('radio', { name: /^Standard/ });
     expect(standard.disabled).toBe(true);
@@ -78,11 +78,11 @@ describe('request dialog', () => {
     expect(within(form).getByText('It gets added right away.')).toBeDefined();
     fireEvent.click(within(form).getByRole('button', { name: 'Request' }));
 
-    expect(submitted).toEqual([{ body: { kind: 'movie', tmdbId: '603', is4K: true }, quality: 'uhd' }]);
+    expect(submitted).toEqual([{ body: { kind: 'movie', catalogueId: 'tmdb:603', is4K: true }, quality: 'uhd' }]);
   });
 
   it('hides 4K without a 4K default request target', async () => {
-    renderWith(dialog({ preferred: 'uhd' }), { routes: { [titlePath('movie', '603')]: titleView({ rights: rights({ canRequest4K: true, hasDefault4KTarget: false }) }) } });
+    renderWith(dialog({ preferred: 'uhd' }), { routes: { [titlePath('movie', 'tmdb:603')]: titleView({ rights: rights({ canRequest4K: true, hasDefault4KTarget: false }) }) } });
     const form = await loaded('Request The Matrix');
     expect(within(form).getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual(['standard']);
   });
@@ -90,12 +90,12 @@ describe('request dialog', () => {
   it('disables present and requested seasons, preselects all open seasons above 0 and sends the ticked ones', async () => {
     const view = titleView({
       kind: 'show',
-      tmdbId: '1399',
+      catalogueId: 'tmdb:1399',
       title: 'Game of Thrones',
       seasons: [season(0, 'none'), season(1, 'available'), season(2, 'requested'), season(3, 'none'), season(4, 'partial')],
     });
     const submitted: Submitted[] = [];
-    renderWith(dialog({ kind: 'show', tmdbId: '1399', submitted }), { routes: { [titlePath('show', '1399')]: view } });
+    renderWith(dialog({ kind: 'show', catalogueId: 'tmdb:1399', submitted }), { routes: { [titlePath('show', 'tmdb:1399')]: view } });
     const form = await loaded('Request Game of Thrones');
     const box = (name: RegExp) => within(form).getByRole<HTMLInputElement>('checkbox', { name });
     expect([box(/^Season 1/).disabled, box(/^Season 2/).disabled, box(/^Season 3/).disabled, box(/^Season 4/).disabled]).toEqual([true, true, false, false]);
@@ -108,13 +108,13 @@ describe('request dialog', () => {
     fireEvent.click(box(/^Specials/));
     fireEvent.click(within(form).getByRole('button', { name: 'Request' }));
 
-    expect(submitted).toEqual([{ body: { kind: 'show', tmdbId: '1399', is4K: false, seasons: [0, 3] }, quality: 'standard' }]);
+    expect(submitted).toEqual([{ body: { kind: 'show', catalogueId: 'tmdb:1399', is4K: false, seasons: [0, 3] }, quality: 'standard' }]);
   });
 
   it('"All seasons" unticks every open season, and no season blocks sending with season_invalid', async () => {
-    const view = titleView({ kind: 'show', tmdbId: '1399', seasons: [season(1, 'none'), season(2, 'none')] });
+    const view = titleView({ kind: 'show', catalogueId: 'tmdb:1399', seasons: [season(1, 'none'), season(2, 'none')] });
     const submitted: Submitted[] = [];
-    const { calls } = renderWith(dialog({ kind: 'show', tmdbId: '1399', submitted }), { routes: { [titlePath('show', '1399')]: view } });
+    const { calls } = renderWith(dialog({ kind: 'show', catalogueId: 'tmdb:1399', submitted }), { routes: { [titlePath('show', 'tmdb:1399')]: view } });
     const form = await loaded('Request Game of Thrones');
     fireEvent.click(within(form).getByRole('checkbox', { name: 'All seasons' }));
     expect(within(form).getAllByRole<HTMLInputElement>('checkbox').map((c) => c.checked)).toEqual([false, false, false]);
@@ -127,8 +127,8 @@ describe('request dialog', () => {
   });
 
   it('shows the remaining quota and blocks a request beyond it', async () => {
-    const view = titleView({ kind: 'show', tmdbId: '1399', seasons: [season(1, 'none'), season(2, 'none'), season(3, 'none')], rights: rights({ showQuotaRemaining: 2 }) });
-    renderWith(dialog({ kind: 'show', tmdbId: '1399' }), { routes: { [titlePath('show', '1399')]: view } });
+    const view = titleView({ kind: 'show', catalogueId: 'tmdb:1399', seasons: [season(1, 'none'), season(2, 'none'), season(3, 'none')], rights: rights({ showQuotaRemaining: 2 }) });
+    renderWith(dialog({ kind: 'show', catalogueId: 'tmdb:1399' }), { routes: { [titlePath('show', 'tmdb:1399')]: view } });
     const form = await loaded('Request Game of Thrones');
     expect(within(form).getByText('Your quota allows 2 more seasons.')).toBeDefined();
     expect(within(form).getByRole('alert').textContent).toBe('Your quota does not cover this. Wait until older requests leave the period.');
@@ -139,7 +139,7 @@ describe('request dialog', () => {
   });
 
   it('says so when nothing is left to request', async () => {
-    renderWith(dialog(), { routes: { [titlePath('movie', '603')]: titleView({ availability: { standard: { state: 'requested' }, uhd: { state: 'none' } } }) } });
+    renderWith(dialog(), { routes: { [titlePath('movie', 'tmdb:603')]: titleView({ availability: { standard: { state: 'requested' }, uhd: { state: 'none' } } }) } });
     const form = await loaded('Request The Matrix');
     expect(within(form).getByText('There is nothing left to request here.')).toBeDefined();
     expect(within(form).queryByRole('button', { name: 'Request' })).toBeNull();
@@ -147,7 +147,7 @@ describe('request dialog', () => {
 
   it('shows why the title cannot be loaded', async () => {
     const closed = { count: 0 };
-    renderWith(dialog({ closed }), { handler: (call) => (call.path === titlePath('movie', '603') ? problem(503, 'metadata.provider_unavailable') : undefined) });
+    renderWith(dialog({ closed }), { handler: (call) => (call.path === titlePath('movie', 'tmdb:603') ? problem(503, 'metadata.provider_unavailable') : undefined) });
     const form = await screen.findByRole('dialog', { name: 'Request The Matrix' });
     expect((await within(form).findByRole('alert')).textContent).toBe('A metadata provider cannot be reached.');
     const close = within(form).getByRole('button', { name: 'Close' });
@@ -168,7 +168,7 @@ describe('advanced choices', () => {
     const options = { targets: [target({}), target({ targetId: 't2', name: 'Kids', isDefault: false, rootFolderPath: '/kids', tags: [2] })] };
     const submitted: Submitted[] = [];
     const { calls } = renderWith(dialog({ submitted }), {
-      routes: { [titlePath('movie', '603')]: titleView({ rights: rights({ canRequestAdvanced: true }) }), '/api/v1/requests/options': options },
+      routes: { [titlePath('movie', 'tmdb:603')]: titleView({ rights: rights({ canRequestAdvanced: true }) }), '/api/v1/requests/options': options },
     });
     const form = await loaded('Request The Matrix');
     fireEvent.click(within(form).getByText('More choices'));
@@ -181,13 +181,13 @@ describe('advanced choices', () => {
     fireEvent.click(within(form).getByRole('button', { name: 'Request' }));
 
     expect(calls.find((c) => c.path === '/api/v1/requests/options')?.search).toBe('?kind=movie&is4K=false');
-    expect(submitted).toEqual([{ body: { kind: 'movie', tmdbId: '603', is4K: false, targetId: 't2', qualityProfileId: 7 }, quality: 'standard' }]);
+    expect(submitted).toEqual([{ body: { kind: 'movie', catalogueId: 'tmdb:603', is4K: false, targetId: 't2', qualityProfileId: 7 }, quality: 'standard' }]);
   });
 
   it('shows the arr error of a request target whose instance does not answer', async () => {
     renderWith(dialog(), {
       routes: {
-        [titlePath('movie', '603')]: titleView({ rights: rights({ canRequestAdvanced: true }) }),
+        [titlePath('movie', 'tmdb:603')]: titleView({ rights: rights({ canRequestAdvanced: true }) }),
         '/api/v1/requests/options': { targets: [target({ error: 'arr.unreachable', qualityProfiles: [], rootFolders: [], availableTags: [] })] },
       },
     });

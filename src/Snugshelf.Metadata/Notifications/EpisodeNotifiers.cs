@@ -32,10 +32,11 @@ public sealed class RequestAvailableNotifier(
         if (await visibility.GetViewerAsync(user.Id, cancellationToken).ConfigureAwait(false) is not { } viewer)
             return false;
         var titleKinds = kinds.TitlesOf(available.Kind);
-        var tmdbId = available.TmdbId;
+        var (provider, key) = (available.CatalogueId.Provider, available.CatalogueId.Key);
         var items = db.VisibleItemsFor(viewer);
+        // A catalogue id joins its items over ExternalId of the same provider id (D166).
         var local = await items.Where(i => titleKinds.Contains(i.Kind) && i.ParentId == null
-                && db.ExternalIds.Any(e => e.ItemId == i.Id && e.Provider == "tmdb" && e.Value == tmdbId))
+                && db.ExternalIds.Any(e => e.ItemId == i.Id && e.Provider == provider && e.Value == key))
             .OrderBy(i => i.Id).Select(i => new { i.Id, i.LibraryId }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var quality = available.Is4K ? "4k" : "standard";
         return await publisher.PublishAsync(new NotificationDraft(
@@ -46,7 +47,7 @@ public sealed class RequestAvailableNotifier(
             TargetItemId: local?.Id,
             TargetLibraryId: local?.LibraryId,
             TargetKind: available.Kind,
-            TargetTmdbId: tmdbId), cancellationToken).ConfigureAwait(false);
+            TargetCatalogueId: available.CatalogueId), cancellationToken).ConfigureAwait(false);
     }
 }
 

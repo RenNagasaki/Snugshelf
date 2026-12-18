@@ -23,7 +23,7 @@ const card = (id: string): ItemCard => ({
   showTitle: null, poster: null, userState,
 });
 const collection = (over: Partial<CollectionView> = {}): CollectionView => ({
-  id: 'c1', name: 'Evening', kind: 'manual', shared: false, libraryId: 'lib', canEdit: true, itemCount: 0, preview: [], ...over,
+  id: 'c1', name: 'Evening', kind: 'manual', provider: null, shared: false, libraryId: 'lib', canEdit: true, itemCount: 0, preview: [], ...over,
 });
 
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
@@ -126,7 +126,7 @@ describe('CollectionPage', () => {
   });
 
   it('shows a TMDB collection read-only without arranging, renaming or deleting', async () => {
-    await renderRouted(() => json(page({ kind: 'tmdb', shared: true, canEdit: false }, ['a', 'b'])), () => <CollectionPage id="c1" />);
+    await renderRouted(() => json(page({ kind: 'provider', provider: 'tmdb', shared: true, canEdit: false }, ['a', 'b'])), () => <CollectionPage id="c1" />);
     expect(await screen.findByText(/comes from the metadata/)).toBeDefined();
     expect(screen.queryByRole('button', { name: /Move/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete collection' })).toBeNull();
@@ -175,7 +175,7 @@ describe('AddToCollectionMenu', () => {
         collection({ id: 'm1', name: 'Mine', containsItem: true }),
         collection({ id: 'm2', name: 'Shared', shared: true, containsItem: false }),
         collection({ id: 's1', name: 'Smart one', kind: 'smart' }),
-        collection({ id: 't1', name: 'Saga', kind: 'tmdb', canEdit: false }),
+        collection({ id: 't1', name: 'Saga', kind: 'provider', provider: 'tmdb', canEdit: false }),
         collection({ id: 'r1', name: 'Read only', canEdit: false }),
       ]);
     }, <AddToCollectionMenu libraryId="lib" itemIds={['a']} label="Add Title a to a collection" />);

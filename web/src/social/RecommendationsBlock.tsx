@@ -90,7 +90,7 @@ function RecommendationCard({ recommendation, busy, onDismiss }: { readonly reco
           {label}
         </Link>
       ) : (
-        <Link to="/discover/$kind/$tmdbId" params={{ kind: recommendation.kind, tmdbId: recommendation.tmdbId }} className="poster-link">
+        <Link to="/discover/$kind/$catalogueId" params={{ kind: recommendation.kind, catalogueId: recommendation.catalogueId }} className="poster-link">
           {label}
         </Link>
       )}

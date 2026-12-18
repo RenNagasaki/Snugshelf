@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
@@ -67,11 +68,11 @@ public sealed class ArrRequestSenderTests(PostgresFixture postgres)
     }
 
     private static MediaRequest Movie(string tmdbId, bool is4K = false) =>
-        new() { UserId = UserId, Kind = DiscoverKind.Movie, TmdbId = tmdbId, Title = "Movie " + tmdbId, Is4K = is4K, Status = MediaRequestStatus.Approved };
+        new() { UserId = UserId, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = tmdbId, Title = "Movie " + tmdbId, Is4K = is4K, Status = MediaRequestStatus.Approved };
 
     private static MediaRequest Show(string tvdbId, params int[] seasons) => new()
     {
-        UserId = UserId, Kind = DiscoverKind.Show, TmdbId = "1" + tvdbId, TvdbId = tvdbId, Title = "Show " + tvdbId, Seasons = [.. seasons],
+        UserId = UserId, Kind = DiscoverKind.Show, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "1" + tvdbId, AlternateIds = new Dictionary<string, string> { ["tvdb"] = tvdbId }, Title = "Show " + tvdbId, Seasons = [.. seasons],
         Status = MediaRequestStatus.Approved,
     };
 
@@ -252,15 +253,16 @@ public sealed class ArrRequestSenderTests(PostgresFixture postgres)
         await using var rig = await Rig.StartAsync(postgres, "sonarr.test");
         var sonarr = await rig.InstanceAsync(ArrKind.Sonarr, "sonarr.test");
         var target = await rig.TargetAsync(sonarr, new { name = "HD", isDefault = true, qualityProfileId = 4, rootFolderPath = "/tv", tags = new[] { 7 }, seasonFolders = false, animeQualityProfileId = 8, animeRootFolderPath = "/anime", animeTags = new[] { 2 } });
-        rig.Scenario("sonarr.test").Lookups.Add(SeriesLookup(81189, 3));
+        rig.Scenario("sonarr.test").Lookups.Add(SeriesLookup(121361, 3));
 
-        var result = await rig.SendAsync(Show("81189", 3, 1), target);
+        var result = await rig.SendAsync(Show("121361", 3, 1), target);
 
         Assert.Equal(RequestSendResult.Sent(sonarr, 9001), result);
         Assert.Equal(
-            ["GET sonarr.test/api/v3/series?tvdbId=81189", "GET sonarr.test/api/v3/series/lookup?term=tvdb:81189", "POST sonarr.test/api/v3/series"],
+            ["GET sonarr.test/api/v3/series?tvdbId=121361", "GET sonarr.test/api/v3/series/lookup?term=tvdb:121361", "POST sonarr.test/api/v3/series"],
             rig.Calls());
         var body = rig.Body(HttpMethod.Post, "/api/v3/series");
+        Assert.Equal(121361, (int)body["tvdbId"]!);
         Assert.Equal("""[{"seasonNumber":0,"monitored":false},{"seasonNumber":1,"monitored":true},{"seasonNumber":2,"monitored":false},{"seasonNumber":3,"monitored":true}]""",
             body["seasons"]!.ToJsonString());
         Assert.Equal((4, "/tv", "[7]", false, "standard", true), ((int)body["qualityProfileId"]!, (string?)body["rootFolderPath"], body["tags"]!.ToJsonString(),
@@ -274,6 +276,15 @@ public sealed class ArrRequestSenderTests(PostgresFixture postgres)
         Assert.True((await rig.SendAsync(Show("300000", 1), target, anime: true)).Success);
         var anime = rig.Body(HttpMethod.Post, "/api/v3/series");
         Assert.Equal((8, "/anime", "[2]", "anime"), ((int)anime["qualityProfileId"]!, (string?)anime["rootFolderPath"], anime["tags"]!.ToJsonString(), (string?)anime["seriesType"]));
+
+        // Without the tvdb alternate id Sonarr cannot add the show: refused before any call, nothing stored.
+        var stored = rig.Scenario("sonarr.test").Series.Count;
+        var bare = Show("121361", 1);
+        bare.AlternateIds = null;
+        var withoutTvdb = await rig.SendAsync(bare, target);
+        Assert.Equal((false, RequestErrors.ArrRefused, "The request has no valid TVDB id."), (withoutTvdb.Success, withoutTvdb.FailureCode, withoutTvdb.Message));
+        Assert.Empty(rig.Calls());
+        Assert.Equal(stored, rig.Scenario("sonarr.test").Series.Count);
     }
 
     [Fact]

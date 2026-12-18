@@ -26,7 +26,7 @@ public sealed partial class ModelActionTests
     private static JsonNode? Body(JsonObject entry, string name) => Actions(entry)?[name]?["body"];
 
     private static JsonObject RequestEntry(Guid owner, string status) => Parse($$"""
-        {"id": "{{EntryId}}", "userId": "{{owner}}", "userName": "jane", "kind": "movie", "tmdbId": "603", "title": "The Matrix", "year": 1999,
+        {"id": "{{EntryId}}", "userId": "{{owner}}", "userName": "jane", "kind": "movie", "catalogueId": "tmdb:603", "title": "The Matrix", "year": 1999,
          "posterUrl": null, "is4K": false, "seasons": null, "status": "{{status}}", "targetId": null, "targetName": null, "targetFallback": false,
          "qualityProfileId": null, "rootFolderPath": null, "tags": null, "failureCode": null, "decidedByUserId": null, "decidedAt": null,
          "declineReason": null, "createdAt": "2027-01-01T10:00:00+00:00", "sentAt": null, "availableAt": null, "progress": null,
@@ -87,9 +87,9 @@ public sealed partial class ModelActionTests
 
     private static JsonObject Recommendation(Guid from, string? itemTitle, string? discoverTitle, string? fromName = "Kim") => Parse($$"""
         {"id": "{{EntryId}}", "from": {"id": "{{from}}", "name": {{(fromName is null ? "null" : $"\"{fromName}\"")}}, "avatarUrl": null}, "note": "Schau mal",
-         "createdAt": "2027-01-01T11:00:00+00:00", "kind": "movie", "tmdbId": "438631",
+         "createdAt": "2027-01-01T11:00:00+00:00", "kind": "movie", "catalogueId": "tmdb:438631",
          "item": {{(itemTitle is null ? "null" : $$"""{"id": "{{ItemId}}", "kind": "movie", "title": "{{itemTitle}}", "year": 2021, "poster": null}""")}},
-         "title": {{(discoverTitle is null ? "null" : $$"""{"kind": "movie", "tmdbId": "438631", "title": "{{discoverTitle}}", "year": 2021, "posterUrl": "/api/v1/discover/images/x"}""")}}}
+         "title": {{(discoverTitle is null ? "null" : $$"""{"kind": "movie", "catalogueId": "tmdb:438631", "title": "{{discoverTitle}}", "year": 2021, "posterUrl": "/api/v1/discover/images/x"}""")}}}
         """);
 
     [Theory]
@@ -120,7 +120,7 @@ public sealed partial class ModelActionTests
 
     private static JsonObject Notification(string kind, bool read, string? title, string details = "{}") => Parse($$"""
         {"id": "{{EntryId}}", "kind": "{{kind}}", "createdAt": "2027-01-01T11:00:00+00:00", "read": {{(read ? "true" : "false")}},
-         "title": {{(title is null ? "null" : $"\"{title}\"")}}, "target": {"itemId": "{{ItemId}}", "libraryId": null, "kind": null, "tmdbId": null},
+         "title": {{(title is null ? "null" : $"\"{title}\"")}}, "target": {"itemId": "{{ItemId}}", "libraryId": null, "kind": null, "catalogueId": null},
          "details": {{details}}}
         """);
 

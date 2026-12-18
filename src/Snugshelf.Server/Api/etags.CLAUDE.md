@@ -20,7 +20,7 @@ Every JSON `GET` whose answer carries a signed image URL (item images, TMDB pass
 | `/playlists/{id}` | `PlaylistEndpoints` | yes |
 | `/admin/content` | `AdminContentEndpoints` | yes |
 | `/users/me`, `/users`, `/users/{id}` (`avatarUrl`) | `UserEndpoints` | yes |
-| `/discover`, `/discover/{kind}/{tmdbId}`, `/discover/{kind}/{tmdbId}/details`, `/discover/watchlist` | `DiscoverEndpoints` | yes |
+| `/discover`, `/discover/{kind}/{catalogueId}`, `/discover/{kind}/{catalogueId}/details`, `/discover/watchlist` | `DiscoverEndpoints` | yes |
 | `/requests`, `/requests/{id}` | `RequestEndpoints` | yes |
 | `/items/{id}/reviews` | `ReviewEndpoints` | yes |
 | `/recommendations/recipients`, `/recommendations` | `RecommendationEndpoints` | yes |

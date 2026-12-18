@@ -1262,8 +1262,10 @@ namespace Snugshelf.Data.Sqlite.Migrations
 
                     b.Property<string>("Kind")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasMaxLength(16)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Provider");
 
                     b.Property<Guid?>("LibraryId")
                         .HasColumnType("TEXT");
@@ -1281,7 +1283,11 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<Guid?>("OwnerUserId")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("TmdbId")
+                    b.Property<string>("ProviderId")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderKey")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
@@ -1291,11 +1297,11 @@ namespace Snugshelf.Data.Sqlite.Migrations
 
                     b.HasIndex("OwnerUserId");
 
-                    b.HasIndex("TmdbId")
-                        .IsUnique()
-                        .HasFilter("\"Kind\" = 'Tmdb'");
-
                     b.HasIndex("LibraryId", "OwnerUserId");
+
+                    b.HasIndex("ProviderId", "ProviderKey")
+                        .IsUnique()
+                        .HasFilter("\"Kind\" = 'Provider'");
 
                     b.ToTable("Collection", (string)null);
                 });
@@ -1951,6 +1957,10 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<long>("AddedAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("AddedAtProvider")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("AddedAtSource")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -1990,7 +2000,7 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("MatchQuery")
+                    b.Property<string>("MatchKey")
                         .HasMaxLength(520)
                         .HasColumnType("TEXT");
 
@@ -2511,6 +2521,10 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<long?>("AiredEpisodesAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("AlternateIds")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("ArrEntryId")
                         .HasColumnType("INTEGER");
 
@@ -2519,6 +2533,16 @@ namespace Snugshelf.Data.Sqlite.Migrations
 
                     b.Property<long?>("AvailableAt")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("CatalogueKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CatalogueProvider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
 
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
@@ -2583,15 +2607,6 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("TmdbId")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("TvdbId")
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
                     b.Property<Guid>("UserId")
                         .HasColumnType("TEXT");
 
@@ -2612,9 +2627,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
 
                     b.HasIndex("TargetId");
 
-                    b.HasIndex("Kind", "TmdbId");
-
                     b.HasIndex("UserId", "CreatedAt");
+
+                    b.HasIndex("Kind", "CatalogueProvider", "CatalogueKey");
 
                     b.ToTable("MediaRequest", (string)null);
                 });
@@ -2796,6 +2811,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("CatalogueSeenAt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateOnly?>("DeathDate")
                         .HasColumnType("TEXT");
 
@@ -2805,9 +2823,6 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<string>("DetailsLanguage")
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
-
-                    b.Property<long?>("DiscoverSeenAt")
-                        .HasColumnType("INTEGER");
 
                     b.Property<string>("KnownFor")
                         .HasMaxLength(50)
@@ -2835,20 +2850,24 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ProviderId")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("SearchKey")
                         .IsRequired()
                         .HasMaxLength(300)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("TmdbId")
-                        .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
                     b.HasIndex("NameKey");
 
-                    b.HasIndex("TmdbId")
+                    b.HasIndex("ProviderId", "ProviderKey")
                         .IsUnique();
 
                     b.ToTable("Person", (string)null);
@@ -3082,6 +3101,16 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<int?>("AgeRating")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("CatalogueKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CatalogueProvider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
 
@@ -3103,11 +3132,6 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("TmdbId")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
                     b.Property<Guid>("ToUserId")
                         .HasColumnType("TEXT");
 
@@ -3115,7 +3139,7 @@ namespace Snugshelf.Data.Sqlite.Migrations
 
                     b.HasIndex("ToUserId", "DismissedAt");
 
-                    b.HasIndex(new[] { "FromUserId", "ToUserId", "Kind", "TmdbId" }, "IX_Recommendation_OpenPerTitle")
+                    b.HasIndex(new[] { "FromUserId", "ToUserId", "Kind", "CatalogueProvider", "CatalogueKey" }, "IX_Recommendation_OpenPerTitle")
                         .IsUnique()
                         .HasFilter("\"DismissedAt\" IS NULL");
 
@@ -3819,6 +3843,14 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<int?>("TargetAgeRating")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("TargetCatalogueKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TargetCatalogueProvider")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid?>("TargetItemId")
                         .HasColumnType("TEXT");
 
@@ -3827,10 +3859,6 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("TargetLibraryId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("TargetTmdbId")
-                        .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("UserId")
@@ -3842,9 +3870,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
 
                     b.HasIndex("TargetLibraryId");
 
-                    b.HasIndex("TargetKind", "TargetTmdbId");
-
                     b.HasIndex("UserId", "CreatedAt");
+
+                    b.HasIndex("TargetKind", "TargetCatalogueProvider", "TargetCatalogueKey");
 
                     b.HasIndex("UserId", "Kind", "DedupeKey")
                         .IsUnique();
@@ -3887,6 +3915,16 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<long>("AddedAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("CatalogueKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CatalogueProvider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -3901,11 +3939,6 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("TmdbId")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
                     b.Property<Guid>("UserId")
                         .HasColumnType("TEXT");
 
@@ -3914,9 +3947,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Kind", "TmdbId");
+                    b.HasIndex("Kind", "CatalogueProvider", "CatalogueKey");
 
-                    b.HasIndex("UserId", "Kind", "TmdbId")
+                    b.HasIndex("UserId", "Kind", "CatalogueProvider", "CatalogueKey")
                         .IsUnique();
 
                     b.ToTable("WatchlistWish", (string)null);

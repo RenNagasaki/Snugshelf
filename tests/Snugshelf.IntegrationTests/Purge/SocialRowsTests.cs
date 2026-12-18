@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
@@ -174,8 +175,8 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
                 new ItemCollection { ItemId = movie.Id, CollectionId = personal.Id, AddedByUserId = gone });
             db.ItemReviews.AddRange(Review(gone, movie.Id, "gone", DateTimeOffset.UtcNow), Review(other, movie.Id, "stays", DateTimeOffset.UtcNow));
             db.Recommendations.AddRange(
-                new Recommendation { FromUserId = gone, ToUserId = other, Kind = DiscoverKind.Movie, TmdbId = "1", CreatedAt = DateTimeOffset.UtcNow },
-                new Recommendation { FromUserId = other, ToUserId = gone, Kind = DiscoverKind.Movie, TmdbId = "2", CreatedAt = DateTimeOffset.UtcNow });
+                new Recommendation { FromUserId = gone, ToUserId = other, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "1", CreatedAt = DateTimeOffset.UtcNow },
+                new Recommendation { FromUserId = other, ToUserId = gone, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "2", CreatedAt = DateTimeOffset.UtcNow });
             db.UserNotifications.AddRange(
                 new UserNotification { UserId = gone, Kind = "recommendation", DedupeKey = "a", CreatedAt = DateTimeOffset.UtcNow },
                 new UserNotification { UserId = other, Kind = "recommendation", DedupeKey = "a", CreatedAt = DateTimeOffset.UtcNow });
@@ -193,7 +194,7 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         Assert.Equal([otherChannel], await check.YouTubeChannelMutes.Select(m => m.ChannelId).ToListAsync(Ct));
         Assert.Equal([other], await check.YouTubeSeenVideos.Select(v => v.UserId).ToListAsync(Ct));
         Assert.Equal([other], await check.YouTubeVideoStates.Select(s => s.UserId).ToListAsync(Ct));
-        Assert.Equal([shared.Id], await check.Collections.Where(c => c.Kind != CollectionKind.Tmdb).Select(c => c.Id).ToListAsync(Ct));
+        Assert.Equal([shared.Id], await check.Collections.Where(c => c.Kind != CollectionKind.Provider).Select(c => c.Id).ToListAsync(Ct));
         var membership = await check.ItemCollections.SingleAsync(Ct);
         Assert.Equal((shared.Id, (Guid?)null), (membership.CollectionId, membership.AddedByUserId));
         Assert.False(File.Exists(path));
@@ -231,7 +232,7 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         var youtube = await CreateYouTubeLibraryAsync(host);
         var user = await host.AddUserAsync();
         await AddLinkRowsAsync(host, user);
-        var tmdb = new Collection { Name = "Saga", NameKey = "saga", TmdbId = "10" };
+        var tmdb = new Collection { Name = "Saga", NameKey = "saga", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "10" };
         var manual = new Collection { Name = "Manual", NameKey = "manual", Kind = CollectionKind.Manual, LibraryId = library.Id, CreatedAt = DateTimeOffset.UtcNow };
         var smart = new Collection { Name = "Smart", NameKey = "smart", Kind = CollectionKind.Smart, LibraryId = library.Id, FilterJson = "{}", CreatedAt = DateTimeOffset.UtcNow };
         var elsewhere = new Collection { Name = "Elsewhere", NameKey = "elsewhere", Kind = CollectionKind.Manual, LibraryId = other.Id, CreatedAt = DateTimeOffset.UtcNow };
@@ -276,9 +277,14 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
             db.Collections.AddRange(mine, theirs);
             db.ItemCollections.Add(new ItemCollection { ItemId = movie.Id, CollectionId = mine.Id, Position = 1 });
             db.ItemReviews.AddRange(Review(user, movie.Id, "mine", DateTimeOffset.UtcNow), Review(other, movie.Id, "theirs", DateTimeOffset.UtcNow));
-            db.Recommendations.Add(new Recommendation { FromUserId = other, ToUserId = user, Kind = DiscoverKind.Show, TmdbId = "7", CreatedAt = DateTimeOffset.UtcNow });
+            db.Recommendations.Add(new Recommendation { FromUserId = other, ToUserId = user, Kind = DiscoverKind.Show, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "603", CreatedAt = DateTimeOffset.UtcNow });
             db.UserNotifications.AddRange(
-                new UserNotification { UserId = user, Kind = "recommendation", DedupeKey = "a", CreatedAt = DateTimeOffset.UtcNow },
+                new UserNotification
+                {
+                    UserId = user, Kind = "recommendation", DedupeKey = "a", CreatedAt = DateTimeOffset.UtcNow, TargetKind = DiscoverKind.Movie,
+                    TargetCatalogueProvider = TransitionalCatalogue.TmdbProviderId, TargetCatalogueKey = "603",
+                },
+                new UserNotification { UserId = user, Kind = "request-available", DedupeKey = "c", CreatedAt = DateTimeOffset.UtcNow.AddSeconds(1) },
                 new UserNotification { UserId = user, Kind = "recommendation", DedupeKey = "b", CreatedAt = DateTimeOffset.UtcNow, DeletedAt = DateTimeOffset.UtcNow },
                 new UserNotification { UserId = other, Kind = "recommendation", DedupeKey = "a", CreatedAt = DateTimeOffset.UtcNow });
             db.YouTubeVideoStates.AddRange(new YouTubeVideoState { UserId = user, VideoId = "v1", PositionSeconds = 30 }, new YouTubeVideoState { UserId = other, VideoId = "v2" });
@@ -292,9 +298,14 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         Assert.Equal([], keys.Where(history.ContainsKey));
         Assert.Equal(["mine"], full["reviews"]!.AsArray().Select(r => r!["text"]!.GetValue<string>()));
         var recommendation = Assert.Single(full["recommendations"]!.AsArray())!;
-        Assert.Equal(("received", other.ToString("D"), "show"), (recommendation["direction"]!.GetValue<string>(), recommendation["otherUserId"]!.GetValue<string>(), recommendation["kind"]!.GetValue<string>()));
+        Assert.Equal(("received", other.ToString("D"), "show", "tmdb:603"), (recommendation["direction"]!.GetValue<string>(), recommendation["otherUserId"]!.GetValue<string>(),
+            recommendation["kind"]!.GetValue<string>(), recommendation["catalogueId"]!.GetValue<string>()));
+        Assert.False(recommendation.AsObject().ContainsKey("tmdbId"));
         Assert.Equal(["youtube-video"], full["notifications"]!["off"]!.AsArray().Select(k => k!.GetValue<string>()));
-        Assert.Single(full["notifications"]!["entries"]!.AsArray());
+        var entries = full["notifications"]!["entries"]!.AsArray();
+        Assert.Equal([("recommendation", "movie", "tmdb:603"), ("request-available", (string?)null, (string?)null)],
+            entries.Select(e => (e!["kind"]!.GetValue<string>(), e["targetKind"]?.GetValue<string>(), e["targetCatalogueId"]?.GetValue<string>())));
+        Assert.All(entries, e => Assert.True(e!.AsObject().ContainsKey("targetCatalogueId") && !e.AsObject().ContainsKey("targetTmdbId")));
         var collection = Assert.Single(full["collections"]!.AsArray())!;
         Assert.Equal(("Mine", movie.Id.ToString("D")), (collection["name"]!.GetValue<string>(), collection["itemIds"]![0]!.GetValue<string>()));
         var youTube = full["youTube"]!;

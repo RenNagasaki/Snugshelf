@@ -43,7 +43,7 @@ public sealed class NotificationEnricher(ILabelFormatter labels, IServerTexts te
     {
         var target = Object(entry, "target");
         var route = target is null ? null
-            : ModelRoutes.Item(String(target, "itemId")) ?? ModelRoutes.Discover(String(target, "kind")?.ToLowerInvariant(), String(target, "tmdbId"));
+            : ModelRoutes.Item(String(target, "itemId")) ?? ModelRoutes.Discover(String(target, "kind")?.ToLowerInvariant(), String(target, "catalogueId"));
         var id = String(entry, "id");
         EnrichmentScope.Write(entry,
             new LabelSet()
@@ -97,7 +97,7 @@ public sealed class RecommendationEnricher(ILabelFormatter labels, IServerTexts 
         var item = Object(entry, "item");
         var title = Object(entry, "title");
         var route = (item is null ? null : ModelRoutes.Item(String(item, "id")))
-            ?? ModelRoutes.Discover(String(entry, "kind")?.ToLowerInvariant(), String(entry, "tmdbId"));
+            ?? ModelRoutes.Discover(String(entry, "kind")?.ToLowerInvariant(), String(entry, "catalogueId"));
         var poster = ItemValues.PosterUrl(item) ?? (title is null ? null : String(title, "posterUrl"));
         var name = (item is null ? null : String(item, "title")) ?? (title is null ? null : String(title, "title"));
         var from = Object(entry, "from");

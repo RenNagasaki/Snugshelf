@@ -161,7 +161,7 @@ export function AdminContentPage({ search }: { readonly search: AdminContentSear
               <SortHeader column="title" label={t('admin.content.columns.title')} search={search} onSort={go} />
               <SortHeader column="year" label={t('admin.content.columns.year')} search={search} onSort={go} />
               <SortHeader column="matchState" label={t('admin.content.columns.matchState')} search={search} onSort={go} />
-              <SortHeader column="tmdbId" label={t('admin.content.columns.tmdbId')} search={search} onSort={go} />
+              <SortHeader column="catalogueId" label={t('admin.content.columns.catalogueId')} search={search} onSort={go} />
               <SortHeader column="addedAt" label={t('admin.content.columns.addedAt')} search={search} onSort={go} />
               <th scope="col">{t('admin.content.columns.actions')}</th>
             </tr>
@@ -180,7 +180,7 @@ export function AdminContentPage({ search }: { readonly search: AdminContentSear
                 </th>
                 <td className="year-cell">{row.year ?? '–'}</td>
                 <td className="matchState-cell">{t(`admin.content.states.${row.matchState}`)}</td>
-                <td className="tmdb-cell">{row.tmdbId ?? '–'}</td>
+                <td className="tmdb-cell">{row.catalogueId ?? '–'}</td>
                 <td className="added-cell">{formatDay(row.addedAt, i18n.language)}</td>
                 <td className="actions">
                   <button

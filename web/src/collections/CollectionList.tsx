@@ -19,7 +19,7 @@ export function CollectionMarks({ collection }: { readonly collection: Pick<Coll
   return (
     <span className="collection-marks">
       <Tag>{t(`collections.kinds.${collection.kind}`)}</Tag>
-      {collection.kind !== 'tmdb' && (collection.shared ? <Tag tone="info">{t('collections.shared')}</Tag> : <Tag>{t('collections.personal')}</Tag>)}
+      {collection.kind !== 'provider' && (collection.shared ? <Tag tone="info">{t('collections.shared')}</Tag> : <Tag>{t('collections.personal')}</Tag>)}
     </span>
   );
 }

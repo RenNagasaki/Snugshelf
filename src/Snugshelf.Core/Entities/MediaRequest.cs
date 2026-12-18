@@ -1,9 +1,9 @@
 namespace Snugshelf.Core.Entities;
 
 /// <summary>
-/// A user's request of a TMDB title for an *arr instance (D146, REQUESTS). It references the title by TMDB id, never an
-/// item, so it needs no purge or merge participant. Title, year and poster are copied from TMDB like
-/// <see cref="WatchlistWish"/>.
+/// A user's request of a catalogue title for an *arr instance (D146, REQUESTS). It references the title by kind and
+/// catalogue id (D166), never an item, so it needs no purge or merge participant. Title, year and poster are copied from
+/// the catalogue like <see cref="WatchlistWish"/>.
 /// </summary>
 public sealed class MediaRequest : Entity, IVersioned
 {
@@ -17,10 +17,12 @@ public sealed class MediaRequest : Entity, IVersioned
 
     public DiscoverKind Kind { get; set; }
 
-    public required string TmdbId { get; set; }
+    public required string CatalogueProvider { get; set; }
 
-    /// <summary>Shows only; Sonarr adds by tvdb id.</summary>
-    public string? TvdbId { get; set; }
+    public required string CatalogueKey { get; set; }
+
+    /// <summary>Further ids of the same title, provider id to key (shows: <c>tvdb</c>, Sonarr adds by it); <c>null</c> = none.</summary>
+    public Dictionary<string, string>? AlternateIds { get; set; }
 
     public required string Title { get; set; }
 

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
@@ -77,13 +78,13 @@ public sealed class WatchlistApplier(
             foreach (var row in await db.UserItemStates.Where(s => s.UserId == userId && chunk.Contains(s.ItemId)).ToListAsync(cancellationToken).ConfigureAwait(false))
                 rows[row.ItemId] = row;
         }
-        var tmdbIds = entries.Select(e => e.TmdbId).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
-        var wishes = new HashSet<(DiscoverKind, string)>();
-        foreach (var chunk in tmdbIds.Chunk(Chunk))
+        var catalogueKeys = entries.Select(e => e.CatalogueId?.Key).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        var wishes = new HashSet<(DiscoverKind, CatalogueId)>();
+        foreach (var chunk in catalogueKeys.Chunk(Chunk))
         {
-            foreach (var wish in await db.WatchlistWishes.AsNoTracking().Where(w => w.UserId == userId && chunk.Contains(w.TmdbId))
-                .Select(w => new { w.Kind, w.TmdbId }).ToListAsync(cancellationToken).ConfigureAwait(false))
-                wishes.Add((wish.Kind, wish.TmdbId));
+            foreach (var wish in await db.WatchlistWishes.AsNoTracking().Where(w => w.UserId == userId && chunk.Contains(w.CatalogueKey))
+                .Select(w => new { w.Kind, w.CatalogueProvider, w.CatalogueKey }).ToListAsync(cancellationToken).ConfigureAwait(false))
+                wishes.Add((wish.Kind, CatalogueId.FromStored(wish.CatalogueProvider, wish.CatalogueKey)));
         }
 
         var changed = new HashSet<Guid>();
@@ -108,12 +109,12 @@ public sealed class WatchlistApplier(
                     outcome.OnShelf++;
                 continue;
             }
-            if (entry.TmdbId is not { } tmdbId)
+            if (entry.CatalogueId is not { } catalogueId)
             {
                 outcome.Skipped.Add(new WatchlistSkipped(entry.Title, entry.Year, entry.Kind));
                 continue;
             }
-            if (!wishes.Add((entry.Kind, tmdbId)))
+            if (!wishes.Add((entry.Kind, catalogueId)))
             {
                 outcome.Unchanged++;
                 continue;
@@ -122,7 +123,8 @@ public sealed class WatchlistApplier(
             {
                 UserId = userId,
                 Kind = entry.Kind,
-                TmdbId = tmdbId,
+                CatalogueProvider = catalogueId.Provider,
+                CatalogueKey = catalogueId.Key,
                 Title = entry.Title.Length <= WatchlistWish.MaxTitleLength ? entry.Title : entry.Title[..WatchlistWish.MaxTitleLength],
                 Year = entry.Year,
                 AddedAt = addedAt,

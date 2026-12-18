@@ -87,7 +87,7 @@ public sealed class CastTests(PostgresFixture postgres)
         Assert.StartsWith($"api/v1/people/{view.Credits![0].PersonId}/photo?st=", view.Credits![0].PhotoUrl, StringComparison.Ordinal);
         Assert.StartsWith($"api/v1/people/{view.Credits![1].PersonId}/photo?st=", view.Credits![1].PhotoUrl, StringComparison.Ordinal);
         await using var db = await host.ContextAsync();
-        var paths = await db.People.Where(p => p.TmdbId == "1" || p.TmdbId == "2").OrderBy(p => p.TmdbId).Select(p => p.ProfilePath).ToListAsync(Ct);
+        var paths = await db.People.Where(p => p.ProviderKey == "1" || p.ProviderKey == "2").OrderBy(p => p.ProviderKey).Select(p => p.ProfilePath).ToListAsync(Ct);
         Assert.Equal(["/emilia2.jpg", "/kit.jpg"], paths);
     }
 

@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
@@ -32,10 +33,11 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
 
         public ConcurrentQueue<(string TmdbId, IReadOnlyDictionary<int, IReadOnlyCollection<int>>? Aired)> Calls { get; } = new();
 
-        public Task<TitlePresence> PresenceAsync(ItemViewer? viewer, DiscoverKind kind, string tmdbId, bool is4K,
+        public Task<TitlePresence> PresenceAsync(ItemViewer? viewer, DiscoverKind kind, CatalogueId catalogueId, bool is4K,
             IReadOnlyDictionary<int, IReadOnlyCollection<int>>? airedEpisodes, CancellationToken cancellationToken)
         {
             Assert.Null(viewer);
+            var tmdbId = catalogueId.Key;
             Calls.Enqueue((tmdbId, airedEpisodes));
             return Task.FromResult(Titles.GetValueOrDefault((tmdbId, is4K), TitlePresence.None));
         }
@@ -47,8 +49,9 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
 
         public ConcurrentQueue<string> Calls { get; } = new();
 
-        public Task<RequestResult<DiscoverTitle>> GetTitleAsync(DiscoverKind kind, string tmdbId, bool includeAiredEpisodes, CancellationToken cancellationToken)
+        public Task<RequestResult<DiscoverTitle>> GetTitleAsync(DiscoverKind kind, CatalogueId catalogueId, bool includeAiredEpisodes, CancellationToken cancellationToken)
         {
+            var tmdbId = catalogueId.Key;
             Assert.True(includeAiredEpisodes);
             Calls.Enqueue(tmdbId);
             return Task.FromResult(Shows.TryGetValue(tmdbId, out var title)
@@ -150,7 +153,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         {
             var request = new MediaRequest
             {
-                UserId = Running.AdminId, Kind = DiscoverKind.Movie, TmdbId = "1", Title = "Title", Status = MediaRequestStatus.Sent,
+                UserId = Running.AdminId, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "1", Title = "Title", Status = MediaRequestStatus.Sent,
                 CreatedAt = Clock.GetUtcNow(), SentAt = Clock.GetUtcNow(),
             };
             setup(request);
@@ -203,12 +206,12 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         scenario.Movies.Add(MovieEntry(33, 1003, hasFile: true));
         scenario.Queue.Add(new JsonObject { ["id"] = 1, ["movieId"] = 31, ["size"] = 1000, ["sizeleft"] = 580, ["estimatedCompletionTime"] = "2026-12-07T13:00:00Z" });
         scenario.Queue.Add(new JsonObject { ["id"] = 2, ["movieId"] = 99, ["size"] = 1000, ["sizeleft"] = 10 });
-        var downloading = await rig.AddAsync(r => (r.TmdbId, r.ArrInstanceId, r.ArrEntryId) = ("1001", radarr, 31));
-        var present = await rig.AddAsync(r => (r.TmdbId, r.ArrInstanceId, r.ArrEntryId, r.Is4K) = ("1002", radarr, 32, true));
-        var missing = await rig.AddAsync(r => (r.TmdbId, r.ArrInstanceId, r.ArrEntryId) = ("1003", radarr, 33));
-        var gone = await rig.AddAsync(r => (r.TmdbId, r.ArrInstanceId, r.ArrEntryId) = ("1004", radarr, 34));
-        var orphan = await rig.AddAsync(r => (r.TmdbId, r.ArrInstanceId, r.ArrEntryId) = ("1005", null, 35));
-        var pending = await rig.AddAsync(r => (r.TmdbId, r.Status) = ("1006", MediaRequestStatus.Pending));
+        var downloading = await rig.AddAsync(r => (r.CatalogueKey, r.ArrInstanceId, r.ArrEntryId) = ("1001", radarr, 31));
+        var present = await rig.AddAsync(r => (r.CatalogueKey, r.ArrInstanceId, r.ArrEntryId, r.Is4K) = ("1002", radarr, 32, true));
+        var missing = await rig.AddAsync(r => (r.CatalogueKey, r.ArrInstanceId, r.ArrEntryId) = ("1003", radarr, 33));
+        var gone = await rig.AddAsync(r => (r.CatalogueKey, r.ArrInstanceId, r.ArrEntryId) = ("1004", radarr, 34));
+        var orphan = await rig.AddAsync(r => (r.CatalogueKey, r.ArrInstanceId, r.ArrEntryId) = ("1005", null, 35));
+        var pending = await rig.AddAsync(r => (r.CatalogueKey, r.Status) = ("1006", MediaRequestStatus.Pending));
         rig.Presence.Titles[("1002", true)] = Full;
         rig.Presence.Titles[("1003", true)] = Full;
         rig.Arr.Log.Clear();
@@ -256,7 +259,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
         rig.Scenario("radarr.test").Movies.Add(MovieEntry(31, 1001, hasFile: false));
         rig.Scenario("radarr.test").Queue.Add(new JsonObject { ["movieId"] = 31, ["size"] = 200, ["sizeleft"] = 50 });
-        var request = await rig.AddAsync(r => (r.TmdbId, r.ArrInstanceId, r.ArrEntryId) = ("1001", radarr, 31));
+        var request = await rig.AddAsync(r => (r.CatalogueKey, r.ArrInstanceId, r.ArrEntryId) = ("1001", radarr, 31));
         await rig.Sync.RunAsync(Ct);
         Assert.Equal([0.75], rig.Downloads.Current.Select(d => d.Progress));
 
@@ -284,12 +287,13 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         scenario.Series.Add(SeriesEntry(41, 81189, (1, 2, 2), (2, 0, 0)));
         var request = await rig.AddAsync(r =>
         {
-            (r.Kind, r.TmdbId, r.TvdbId, r.Seasons, r.ArrInstanceId, r.ArrEntryId) = (DiscoverKind.Show, "1399", "81189", [1, 2], sonarr, 41);
+            (r.Kind, r.CatalogueKey, r.Seasons, r.ArrInstanceId, r.ArrEntryId) = (DiscoverKind.Show, "1399", [1, 2], sonarr, 41);
+            r.AlternateIds = new Dictionary<string, string> { ["tvdb"] = "81189" };
             r.AiredEpisodes = new Dictionary<int, List<int>> { [1] = [1, 2], [2] = [] };
         });
         var allSeasons = new TitlePresence(LocalPresence.Full, new Dictionary<int, LocalPresence> { [1] = LocalPresence.Full, [2] = LocalPresence.Full }, null);
         rig.Presence.Titles[("1399", false)] = allSeasons;
-        rig.Titles.Shows["1399"] = new DiscoverTitle(DiscoverKind.Show, "1399", "Show", 2021, null, null, "81189", false,
+        rig.Titles.Shows["1399"] = new DiscoverTitle(DiscoverKind.Show, TransitionalCatalogue.Tmdb("1399"), "Show", 2021, null, null, new Dictionary<string, string> { ["tvdb"] = "81189" }, false,
             [new DiscoverSeason(1, null, 2, null, [1, 2]), new DiscoverSeason(2, null, 8, null, [])]);
 
         // Season 2 has no aired episode: TMDB is asked once a day, the request stays sent.
@@ -328,7 +332,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
             new { name = "HD", isDefault = true, qualityProfileId = 6, rootFolderPath = "/movies" }), HttpStatusCode.Created);
         var request = await rig.AddAsync(r =>
         {
-            (r.TmdbId, r.Status, r.TargetId) = ("603", MediaRequestStatus.Approved, target.Id);
+            (r.CatalogueKey, r.Status, r.TargetId) = ("603", MediaRequestStatus.Approved, target.Id);
             r.SentAt = null;
         });
         rig.Arr.Log.Clear();
@@ -365,7 +369,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         await using var rig = await Rig.StartAsync(postgres, kind, loop: true);
         var created = await rig.Running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr.test");
         rig.Scenario("radarr.test").Movies.Add(MovieEntry(31, 1001, hasFile: false));
-        await rig.AddAsync(r => (r.TmdbId, r.ArrInstanceId, r.ArrEntryId) = ("1001", created.Instance.Id, 31));
+        await rig.AddAsync(r => (r.CatalogueKey, r.ArrInstanceId, r.ArrEntryId) = ("1001", created.Instance.Id, 31));
         var service = rig.Running.Host.Services.GetRequiredService<RequestSyncService>();
         var runs = 0;
         var ran = new SemaphoreSlim(0);
@@ -431,13 +435,13 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
             {
                 context.MediaRequests.Add(new MediaRequest
                 {
-                    UserId = rig.Running.AdminId, Kind = DiscoverKind.Movie, TmdbId = (10_000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    UserId = rig.Running.AdminId, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = (10_000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture),
                     Title = "M", Status = MediaRequestStatus.Sent, ArrInstanceId = radarr, ArrEntryId = i, CreatedAt = rig.Clock.GetUtcNow(),
                 });
                 context.MediaRequests.Add(new MediaRequest
                 {
-                    UserId = rig.Running.AdminId, Kind = DiscoverKind.Show, TmdbId = (30_000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    TvdbId = (20_000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture), Seasons = [1],
+                    UserId = rig.Running.AdminId, Kind = DiscoverKind.Show, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = (30_000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    AlternateIds = new Dictionary<string, string> { ["tvdb"] = (20_000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture) }, Seasons = [1],
                     AiredEpisodes = new Dictionary<int, List<int>> { [1] = [.. Enumerable.Range(1, 10)] }, Title = "S", Status = MediaRequestStatus.Sent,
                     ArrInstanceId = sonarr, ArrEntryId = i, CreatedAt = rig.Clock.GetUtcNow(),
                 });

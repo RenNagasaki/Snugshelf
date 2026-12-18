@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Data.Configurations;
@@ -36,11 +37,12 @@ internal sealed class WatchlistWishConfiguration : IEntityTypeConfiguration<Watc
     {
         builder.ToTable("WatchlistWish");
         builder.Property(w => w.Kind).HasConversion<string>().HasMaxLength(10);
-        builder.Property(w => w.TmdbId).HasMaxLength(ExternalId.MaxValueLength);
+        builder.Property(w => w.CatalogueProvider).HasMaxLength(CatalogueId.MaxProviderLength);
+        builder.Property(w => w.CatalogueKey).HasMaxLength(ExternalId.MaxValueLength);
         builder.Property(w => w.Title).HasMaxLength(WatchlistWish.MaxTitleLength);
         builder.Property(w => w.PosterPath).HasMaxLength(Person.MaxProfilePathLength);
         builder.HasOne<User>().WithMany().HasForeignKey(w => w.UserId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasIndex(w => new { w.UserId, w.Kind, w.TmdbId }).IsUnique();
-        builder.HasIndex(w => new { w.Kind, w.TmdbId });
+        builder.HasIndex(w => new { w.UserId, w.Kind, w.CatalogueProvider, w.CatalogueKey }).IsUnique();
+        builder.HasIndex(w => new { w.Kind, w.CatalogueProvider, w.CatalogueKey });
     }
 }

@@ -30,17 +30,17 @@ export function DiscoverDetailSkeleton() {
 }
 
 /**
- * `/discover/$kind/$tmdbId` (D149, D155 (11)): a TMDB title on the shared detail layout, with request status, watchlist
+ * `/discover/$kind/$catalogueId` (D149, D155 (11)): a TMDB title on the shared detail layout, with request status, watchlist
  * toggle, the item slots (request button), trailers, gallery, cast and crew and, for shows, the seasons. An unknown kind
  * is the 404 state, without a call.
  */
-export function DiscoverDetailPage({ kind, tmdbId }: { readonly kind: string; readonly tmdbId: string }) {
-  return isDiscoverKind(kind) ? <LoadedDetail kind={kind} tmdbId={tmdbId} /> : <DetailError notFound error={null} />;
+export function DiscoverDetailPage({ kind, catalogueId }: { readonly kind: string; readonly catalogueId: string }) {
+  return isDiscoverKind(kind) ? <LoadedDetail kind={kind} catalogueId={catalogueId} /> : <DetailError notFound error={null} />;
 }
 
-function LoadedDetail({ kind, tmdbId }: { readonly kind: DiscoverKind; readonly tmdbId: string }) {
+function LoadedDetail({ kind, catalogueId }: { readonly kind: DiscoverKind; readonly catalogueId: string }) {
   const { api } = useServices();
-  const details = useQuery(discoverDetailsQuery(api, kind, tmdbId));
+  const details = useQuery(discoverDetailsQuery(api, kind, catalogueId));
   useRequestEvents();
   if (details.isPending) return <DiscoverDetailSkeleton />;
   if (details.isError) return <DetailError notFound={details.error instanceof ApiError && details.error.problem.status === 404} error={details.error} />;
@@ -80,7 +80,7 @@ function DetailView({ details }: { readonly details: DiscoverDetails }) {
       slotProps={{
         title: {
           kind: details.kind,
-          tmdbId: details.tmdbId,
+          catalogueId: details.catalogueId,
           itemId: details.itemId ?? undefined,
           name: details.title,
           availability: details.availability,
@@ -127,7 +127,7 @@ function DetailView({ details }: { readonly details: DiscoverDetails }) {
       gallery={details.gallery}
       cast={details.cast}
       crew={details.crew}
-      seasons={details.kind === 'show' ? <DiscoverSeasons tmdbId={details.tmdbId} /> : null}
+      seasons={details.kind === 'show' ? <DiscoverSeasons catalogueId={details.catalogueId} /> : null}
       footer={<p className="discover-source">{t('discover.detail.source')}</p>}
     />
   );

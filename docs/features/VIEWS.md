@@ -193,7 +193,7 @@ A data section carries its first page inline and a **source** for everything aft
   `GuideChannel`, `ProgramView`, `YouTubeVideoView`, `YouTubeSubscriptionView`, `YouTubePlaylistSummary`, `DeviceView`, `ApiKeyView`,
   `BlockedUserView`. Wrappers (`HomeView`, `ItemCardPage`, `SearchResult`, `RequestPage`, `NotificationPage`, ...) are
   walked, never labelled. `view.route` is one of `item/{id}`, `person/{id}`, `collection/{id}`, `playlist/{id}`,
-  `discover/{kind}/{tmdbId}`, on a `ChannelSummary` the caller may edit, `livetv/channels/{id}` (the channel editor), and
+  `discover/{kind}/{catalogueId}`, on a `ChannelSummary` the caller may edit, `livetv/channels/{id}` (the channel editor), and
   on YouTube subscriptions and playlists `library/{id}/channel/{channelId}` and `library/{id}/playlist/{playlistId}`;
   `view.progress` is rounded to 3 decimals; null fields are left out. The OpenAPI document shows `labels` (object of strings) and `view` (schema `ModelView`) as optional on
   every enriched schema; nothing in them is required.
@@ -596,8 +596,8 @@ under "More", decided by the client from the order.
 | `item/{id}/recommend` (sheet) | `form`: recipients (`multiSelect`), note | `listRecommendationRecipients` | `submit` `sendRecommendation` |
 | `item/{id}/review` (sheet) | `form`: rating, text | `listItemReviews` (own) | `submit` `saveOwnItemReview`, `call` `deleteOwnItemReview` |
 | `discover` | (Store: quality state) `searchField`, `hubRow` per list | `discover` | `navigate` |
-| `discover/{kind}/{catalogueId}` | `detailHeader`, `actionBar` (request, watchlist, trailer), seasons with availability (Store: quality state), `castRow` | `discoverTitle`, `discoverTitleDetails`, `requestOptions` | `present` `discover/{kind}/{tmdbId}/request`, `toggle` watchlist (`addWish`/`removeWish`), `call` `cancelRequest` per own pending or failed request of the title (withdraw, confirm, then refresh) |
-| `discover/{kind}/{tmdbId}/request` (sheet) | `requestForm` (advanced fields: request target, quality profile, root folder, tags, only for an admin with `CanRequestAdvanced` in a client with the admin capability, D163 decision 2026-12-16; never under store policy `apple`) | `requestOptions` | `submit` `createRequest` |
+| `discover/{kind}/{catalogueId}` | `detailHeader`, `actionBar` (request, watchlist, trailer), seasons with availability (Store: quality state), `castRow` | `discoverTitle`, `discoverTitleDetails`, `requestOptions` | `present` `discover/{kind}/{catalogueId}/request`, `toggle` watchlist (`addWish`/`removeWish`), `call` `cancelRequest` per own pending or failed request of the title (withdraw, confirm, then refresh) |
+| `discover/{kind}/{catalogueId}/request` (sheet) | `requestForm` (advanced fields: request target, quality profile, root folder, tags, only for an admin with `CanRequestAdvanced` in a client with the admin capability, D163 decision 2026-12-16; never under store policy `apple`) | `requestOptions` | `submit` `createRequest` |
 | `requests` | `list` of `requestCard` (Store: `RequestView` fields), own requests only, never `scope=all` | `listRequests` | `call` `cancelRequest` through `view.actions.cancel` (confirm, then refresh) |
 | `surprise` (and `surprise?libraryId=`, D163) | no sections: a document with `redirect: item/<id>` of the pick, or an `emptyState` when nothing fits; the closed action set cannot navigate to a call result, so "Surprise me" navigates here | `getSurprise` | none |
 | `search` | `searchField`, result sections per kind (movies, shows, episodes, people, collections, addon kinds) | `search` | `navigate` |
@@ -827,15 +827,15 @@ to a 4K target; the client sees neither, and as a sent request it cannot be with
                       "then": { "type": "refresh", "sections": ["mine"] },
                       "confirm": { "title": "Anfrage zurueckziehen", "message": "Diese Anfrage zurueckziehen?", "confirmLabel": "Ja, zurueckziehen", "destructive": true } } } ] } },
       "data": { "model": "RequestView", "items": [
-          { "id": "0195d1", "kind": "movie", "tmdbId": "693134", "title": "Dune: Part Two", "year": 2024, "is4K": true, "status": "sent",
+          { "id": "0195d1", "kind": "movie", "catalogueId": "tmdb:693134", "title": "Dune: Part Two", "year": 2024, "is4K": true, "status": "sent",
             "targetId": null, "targetName": null, "targetFallback": false, "qualityProfileId": null, "rootFolderPath": null, "tags": null,
             "failureCode": null, "progress": null,
-            "view": { "route": "discover/movie/693134" },
+            "view": { "route": "discover/movie/tmdb:693134" },
             "labels": { "status": "Angefragt", "quality": "4K" } },
-          { "id": "0195d2", "kind": "movie", "tmdbId": "945961", "title": "Alien: Romulus", "year": 2024, "is4K": false, "status": "pending",
+          { "id": "0195d2", "kind": "movie", "catalogueId": "tmdb:945961", "title": "Alien: Romulus", "year": 2024, "is4K": false, "status": "pending",
             "targetId": null, "targetName": null, "targetFallback": false, "qualityProfileId": null, "rootFolderPath": null, "tags": null,
             "failureCode": null, "progress": null,
-            "view": { "route": "discover/movie/945961", "actions": { "cancel": { "url": "/api/v1/requests/0195d2" } } },
+            "view": { "route": "discover/movie/tmdb:945961", "actions": { "cancel": { "url": "/api/v1/requests/0195d2" } } },
             "labels": { "status": "Angefragt", "quality": "Standard" } } ],
           "source": { "operation": "listRequests", "url": "/api/v1/requests?page=1", "next": null, "etag": "\"r1\"" } },
       "staleOn": ["request-changed"] }

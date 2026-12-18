@@ -20,7 +20,7 @@ public static class PersonEndpoints
             .WithTags("People")
             .WithName("getPerson")
             .WithSummary("A person with signed photoUrl and the visible movies and shows they act in, direct or write (one entry per item, an episode credit counts for its show), newest year first, then by sort title. ETag over the content.")
-            .WithDescription("404 person.not_found: unknown person, or no visible movie or show unless Discover has seen the person (TMDB id and discoverSeenAt set, then items is empty).")
+            .WithDescription("404 person.not_found: unknown person, or no visible movie or show unless Discover has seen the person (a catalogue provider key and catalogueSeenAt set, then items is empty).")
             .RequireAuthorization()
             .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status401Unauthorized)

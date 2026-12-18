@@ -349,7 +349,7 @@ public sealed partial class MetadataRefresher
         {
             // Beide bestanden: das frühere AddedAt je Paar (D75), samt Herkunft.
             foreach (var (from, intoItem) in pairs.Where(p => p.From.AddedAt < p.Into.AddedAt))
-                (intoItem.AddedAt, intoItem.AddedAtSource) = (from.AddedAt, from.AddedAtSource);
+                (intoItem.AddedAt, intoItem.AddedAtSource, intoItem.AddedAtProvider) = (from.AddedAt, from.AddedAtSource, from.AddedAtProvider);
         }
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 

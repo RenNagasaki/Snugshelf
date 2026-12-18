@@ -57,13 +57,13 @@ function StateIcon({ outcome }: { readonly outcome: QuickOutcome | null }) {
  */
 function RequestButton({
   kind,
-  tmdbId,
+  catalogueId,
   title,
   offered,
   className,
 }: {
   readonly kind: RequestKind;
-  readonly tmdbId: string;
+  readonly catalogueId: string;
   readonly title: string;
   readonly offered: readonly Quality[];
   readonly className?: string;
@@ -72,8 +72,8 @@ function RequestButton({
   const errorMessage = useErrorMessage();
   const { open, menuId, boxRef, toggleRef, onKeyDown, onToggle } = useDisclosure();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const { quick, submit, outcome, sending } = useSendRequest(kind, tmdbId);
-  const detail = useDiscoverTitle(kind, tmdbId, open || outcome !== null);
+  const { quick, submit, outcome, sending } = useSendRequest(kind, catalogueId);
+  const detail = useDiscoverTitle(kind, catalogueId, open || outcome !== null);
   if (offered.length === 0 && outcome === null) return null;
 
   const shown = qualities.filter((q) => offered.includes(q) || outcome?.quality === q);
@@ -147,7 +147,7 @@ function RequestButton({
       {dialogOpen && (
         <RequestDialog
           kind={kind}
-          tmdbId={tmdbId}
+          catalogueId={catalogueId}
           title={title}
           {...(firstOpen === undefined ? {} : { preferred: firstOpen })}
           onSubmit={(body, quality) => {
@@ -169,13 +169,13 @@ function RequestButton({
  */
 export function CardRequestButton({
   kind,
-  tmdbId,
+  catalogueId,
   title,
   availability,
   variant = 'card',
 }: {
   readonly kind: RequestKind;
-  readonly tmdbId: string;
+  readonly catalogueId: string;
   readonly title: string;
   readonly availability: Availability | null | undefined;
   readonly variant?: 'card' | 'detail';
@@ -185,22 +185,22 @@ export function CardRequestButton({
   if (!rights.canRequest && !rights.canRequest4K) return null;
   const offered = cardOffer(rights, availability);
   return variant === 'card' ? (
-    <RequestButton kind={kind} tmdbId={tmdbId} title={title} offered={offered} className="request-card-button" />
+    <RequestButton kind={kind} catalogueId={catalogueId} title={title} offered={offered} className="request-card-button" />
   ) : (
-    <RequestButton kind={kind} tmdbId={tmdbId} title={title} offered={offered} />
+    <RequestButton kind={kind} catalogueId={catalogueId} title={title} offered={offered} />
   );
 }
 
-/** Item slot `actions` of a movie or show with a TMDB id: the same button, offering what the shelf lacks. */
+/** Item slot `actions` of a movie or show with a catalogue id: the same button, offering what the shelf lacks. */
 export function ItemRequestAction({ item, title }: ItemSlotProps) {
   const me = useMe();
   if (item === undefined) {
-    if (title.tmdbId === undefined || title.tmdbId === '' || (title.kind !== 'movie' && title.kind !== 'show')) return null;
-    return <CardRequestButton kind={title.kind} tmdbId={title.tmdbId} title={title.name ?? ''} availability={title.availability} variant="detail" />;
+    if (title.catalogueId === undefined || title.catalogueId === '' || (title.kind !== 'movie' && title.kind !== 'show')) return null;
+    return <CardRequestButton kind={title.kind} catalogueId={title.catalogueId} title={title.name ?? ''} availability={title.availability} variant="detail" />;
   }
-  const tmdbId = item.externalIds.tmdb;
-  if (tmdbId === undefined || tmdbId === '' || (item.kind !== 'movie' && item.kind !== 'show')) return null;
+  const catalogueId = item.catalogueId;
+  if (catalogueId === null || (item.kind !== 'movie' && item.kind !== 'show')) return null;
   const rights = userRequestRights(me.data);
   if (!rights.canRequest && !rights.canRequest4K) return null;
-  return <RequestButton kind={item.kind} tmdbId={tmdbId} title={item.title} offered={itemOffer(rights, item.kind, item.versions)} />;
+  return <RequestButton kind={item.kind} catalogueId={catalogueId} title={item.title} offered={itemOffer(rights, item.kind, item.versions)} />;
 }

@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
@@ -21,10 +22,13 @@ public enum RequestScope
     All,
 }
 
-/// <summary><c>POST /requests</c>. Target, profile, root folder and tags need the advanced right.</summary>
+/// <summary>
+/// <c>POST /requests</c>. Target, profile, root folder and tags need the advanced right. <see cref="CatalogueId"/> is
+/// parsed by the service (invalid: 400 <c>discover.id_invalid</c>).
+/// </summary>
 public sealed record RequestCreate(
     DiscoverKind Kind,
-    string TmdbId,
+    string CatalogueId,
     bool Is4K,
     IReadOnlyList<int>? Seasons = null,
     Guid? TargetId = null,
@@ -53,7 +57,7 @@ public sealed record RequestView(
     Guid UserId,
     string? UserName,
     DiscoverKind Kind,
-    string TmdbId,
+    CatalogueId CatalogueId,
     string Title,
     int? Year,
     string? PosterUrl,
@@ -178,28 +182,34 @@ public interface IRequestAvailabilityCheck
     /// rule; without it a show follows the card rule.
     /// </summary>
     Task<TitlePresence> PresenceAsync(
-        ItemViewer? viewer, DiscoverKind kind, string tmdbId, bool is4K,
+        ItemViewer? viewer, DiscoverKind kind, CatalogueId catalogueId, bool is4K,
         IReadOnlyDictionary<int, IReadOnlyCollection<int>>? airedEpisodes, CancellationToken cancellationToken);
 }
 
 public sealed record DiscoverSeason(int Number, string? Name, int EpisodeCount, DateOnly? AirDate, IReadOnlyList<int>? AiredEpisodes = null);
 
-/// <summary>A TMDB title for a request; <see cref="IsAnime"/> follows the Discover anime rule (genre 16, Japanese).</summary>
+/// <summary>
+/// A catalogue title for a request; <see cref="AlternateIds"/> are further ids of the title (provider id to key, shows:
+/// <c>tvdb</c>), <c>null</c> = none. <see cref="IsAnime"/> follows the Discover anime rule (genre 16, Japanese).
+/// </summary>
 public sealed record DiscoverTitle(
     DiscoverKind Kind,
-    string TmdbId,
+    CatalogueId CatalogueId,
     string Title,
     int? Year,
     string? Overview,
     string? PosterPath,
-    string? TvdbId,
+    IReadOnlyDictionary<string, string>? AlternateIds,
     bool IsAnime,
     IReadOnlyList<DiscoverSeason> Seasons);
 
-/// <summary>TMDB titles for requests (Metadata). Not found: 404 <c>discover.not_found</c>, TMDB down: 503.</summary>
+/// <summary>
+/// Catalogue titles for requests (Metadata). Invalid id: 400 <c>discover.id_invalid</c>; not found or a provider no
+/// catalogue serves: 404 <c>discover.not_found</c>; catalogue down: 503.
+/// </summary>
 public interface IDiscoverTitles
 {
-    Task<RequestResult<DiscoverTitle>> GetTitleAsync(DiscoverKind kind, string tmdbId, bool includeAiredEpisodes, CancellationToken cancellationToken);
+    Task<RequestResult<DiscoverTitle>> GetTitleAsync(DiscoverKind kind, CatalogueId catalogueId, bool includeAiredEpisodes, CancellationToken cancellationToken);
 }
 
 /// <summary>Puts a requested title on the requester's watchlist (Metadata, D127 paths); an existing entry stays.</summary>
@@ -229,10 +239,10 @@ public sealed record RequestRightsView(
 
 public sealed record DiscoverSeasonView(int Number, string? Name, int EpisodeCount, DateOnly? AirDate, QualityState Standard, QualityState Uhd);
 
-/// <summary><c>GET /discover/{kind}/{tmdbId}</c>: what the request dialog needs.</summary>
+/// <summary><c>GET /discover/{kind}/{catalogueId}</c>: what the request dialog needs.</summary>
 public sealed record DiscoverTitleView(
     DiscoverKind Kind,
-    string TmdbId,
+    CatalogueId CatalogueId,
     string Title,
     int? Year,
     string? Overview,

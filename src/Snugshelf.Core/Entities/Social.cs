@@ -17,7 +17,7 @@ public sealed class ItemReview : Entity
 }
 
 /// <summary>
-/// A title recommended by one user to another (D155 (g)). Stored by kind and TMDB id, without an item reference, and
+/// A title recommended by one user to another (D155 (g)). Stored by kind and catalogue id, without an item reference, and
 /// resolved to a visible item when read. At most one open recommendation per sender, recipient and title.
 /// </summary>
 public sealed class Recommendation : Entity
@@ -30,7 +30,9 @@ public sealed class Recommendation : Entity
 
     public DiscoverKind Kind { get; set; }
 
-    public required string TmdbId { get; set; }
+    public required string CatalogueProvider { get; set; }
+
+    public required string CatalogueKey { get; set; }
 
     public string? Note { get; set; }
 

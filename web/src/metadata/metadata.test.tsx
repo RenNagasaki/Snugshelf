@@ -23,7 +23,7 @@ const libraries = [
 ];
 
 const row = (over: Partial<Row> = {}): Row => ({
-  id: 'i1', libraryId: 'lib-m', kind: 'movie', title: 'Alpha', year: 1999, poster: null, matchState: 'matched', tmdbId: '603',
+  id: 'i1', libraryId: 'lib-m', kind: 'movie', title: 'Alpha', year: 1999, poster: null, matchState: 'matched', catalogueId: 'tmdb:603',
   addedAt: '2026-12-01T10:00:00Z', ...over,
 });
 
@@ -50,18 +50,18 @@ afterEach(() => {
 });
 
 describe('admin content overview', () => {
-  it('lists the rows of the first movie or show library with match state, TMDB id and kind', async () => {
+  it('lists the rows of the first movie or show library with match state, catalogue id and kind', async () => {
     const { calls } = renderPage({
       handler: contentApi([
         row({ poster: { id: 'p1', kind: 'poster', url: 'api/v1/images/p1?st=x', blurHash: null } }),
-        row({ id: 'i2', title: 'Bravo', year: null, matchState: 'manual', tmdbId: null, kind: 'show' }),
-        row({ id: 'i3', title: 'Charlie', matchState: 'unmatched', tmdbId: null }),
+        row({ id: 'i2', title: 'Bravo', year: null, matchState: 'manual', catalogueId: null, kind: 'show' }),
+        row({ id: 'i3', title: 'Charlie', matchState: 'unmatched', catalogueId: null }),
       ]),
     });
     const table = await screen.findByRole('table', { name: 'Content' });
     const bodyRows = within(table).getAllByRole('row').slice(1);
     expect(bodyRows.map((r) => within(r).getAllByRole('cell').slice(1, 4).map((c) => c.textContent))).toEqual([
-      ['1999', 'Matched', '603'],
+      ['1999', 'Matched', 'tmdb:603'],
       ['–', 'Fixed by hand', '–'],
       ['1999', 'Unmatched', '–'],
     ]);
@@ -73,12 +73,12 @@ describe('admin content overview', () => {
   });
 
   it('sends library, search, filter, sort and page from the URL', async () => {
-    const { calls } = renderPage({ path: '/admin/content?library=lib-s&q=Matrix&unmatched=1&sort=tmdbId&desc=true&page=2', handler: contentApi([row()], 120) });
+    const { calls } = renderPage({ path: '/admin/content?library=lib-s&q=Matrix&unmatched=1&sort=catalogueId&desc=true&page=2', handler: contentApi([row()], 120) });
     await screen.findByRole('table', { name: 'Content' });
-    expect(contentCalls(calls)).toEqual([{ libraryId: 'lib-s', query: 'Matrix', unmatched: 'true', sort: 'tmdbId', desc: 'true', page: '2', pageSize: '50' }]);
+    expect(contentCalls(calls)).toEqual([{ libraryId: 'lib-s', query: 'Matrix', unmatched: 'true', sort: 'catalogueId', desc: 'true', page: '2', pageSize: '50' }]);
     expect(screen.getByLabelText<HTMLInputElement>('Search titles').value).toBe('Matrix');
     expect(screen.getByLabelText<HTMLInputElement>('Unmatched only').checked).toBe(true);
-    expect(screen.getByRole('columnheader', { name: 'TMDB ID' }).getAttribute('aria-sort')).toBe('descending');
+    expect(screen.getByRole('columnheader', { name: 'Catalogue ID' }).getAttribute('aria-sort')).toBe('descending');
     expect(screen.getByRole('columnheader', { name: 'Title' }).getAttribute('aria-sort')).toBe('none');
   });
 
@@ -125,7 +125,7 @@ describe('admin content overview', () => {
 
   it('matches by ID when TMDB is unavailable, reloads the rows and shows the refresh job', async () => {
     const harness = renderPage({
-      handler: contentApi([row({ matchState: 'unmatched', tmdbId: null })], 1, (call) => {
+      handler: contentApi([row({ matchState: 'unmatched', catalogueId: null })], 1, (call) => {
         if (call.path === '/api/v1/items/i1/match/candidates') return problem(503, 'metadata.provider_unavailable');
         if (call.path === '/api/v1/items/i1/match' && call.method === 'POST') return json({ jobId: 'job-1', deduplicated: false }, 202);
         return undefined;
@@ -172,7 +172,7 @@ function renderButton(item: Partial<ItemDetail> | undefined, role: 'admin' | 'us
   render(
     <ServicesProvider services={services}>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <FixMatchButton {...(full === undefined ? {} : { item: full })} title={{ kind: full?.kind ?? 'movie', tmdbId: '603' }} />
+        <FixMatchButton {...(full === undefined ? {} : { item: full })} title={{ kind: full?.kind ?? 'movie', catalogueId: 'tmdb:603' }} />
       </QueryClientProvider>
     </ServicesProvider>,
   );

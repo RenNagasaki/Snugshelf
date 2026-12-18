@@ -17,7 +17,7 @@ import { WatchlistWishes } from './WatchlistWishes';
 const json = (body: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 function entry(over: Partial<DiscoverEntry>): DiscoverEntry {
-  return { kind: 'movie', tmdbId: '1', title: 'T', year: 2026, overview: null, posterUrl: null, rating: null, itemId: null, watchlist: false, ...over };
+  return { kind: 'movie', catalogueId: 'tmdb:1', title: 'T', year: 2026, overview: null, posterUrl: null, rating: null, itemId: null, watchlist: false, ...over };
 }
 
 type Call = { method: string; path: string; search: string; body: unknown };
@@ -82,7 +82,7 @@ describe('Discover (D127)', () => {
   it('lists titles, marks those on the shelf, switches category and loads more pages', async () => {
     const calls: Call[] = [];
     const page = {
-      items: [entry({ tmdbId: '603', title: 'The Matrix', rating: 82, itemId: 'i1', watchlist: true }), entry({ tmdbId: '550', title: 'Fight Club' })],
+      items: [entry({ catalogueId: 'tmdb:603', title: 'The Matrix', rating: 82, itemId: 'i1', watchlist: true }), entry({ catalogueId: 'tmdb:550', title: 'Fight Club' })],
       page: 1,
       totalPages: 2,
     };
@@ -113,12 +113,12 @@ describe('Discover (D127)', () => {
   });
 
   it('links poster and title of a card without an item to the detail page, a card on the shelf to its item', async () => {
-    const page = { items: [entry({ kind: 'show', tmdbId: '1399', title: 'Game of Thrones' }), entry({ tmdbId: '603', title: 'The Matrix', itemId: 'i1' })], page: 1, totalPages: 1 };
+    const page = { items: [entry({ kind: 'show', catalogueId: 'tmdb:1399', title: 'Game of Thrones' }), entry({ catalogueId: 'tmdb:603', title: 'The Matrix', itemId: 'i1' })], page: 1, totalPages: 1 };
     renderAt('/discover', { '/api/v1/discover': page }, []);
     const grid = await screen.findByRole('list', { name: 'Titles' });
     const [wish, shelved] = within(grid).getAllByRole('article');
     if (wish === undefined || shelved === undefined) throw new Error('two cards expected');
-    expect([...wish.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/discover/show/1399', '/discover/show/1399']);
+    expect([...wish.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/discover/show/tmdb%3A1399', '/discover/show/tmdb%3A1399']);
     expect(within(wish).getByRole('link', { name: 'Game of Thrones' }).closest('h3')?.className).toBe('discover-title');
     expect([...shelved.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/item/i1']);
     expect(within(shelved).getByRole('heading', { level: 3 }).textContent).toBe('The Matrix');
@@ -126,7 +126,7 @@ describe('Discover (D127)', () => {
 
   it('marks a title outside the shelf as a wish and a title on the shelf at its item', async () => {
     const calls: Call[] = [];
-    const page = { items: [entry({ tmdbId: '550', title: 'Fight Club' }), entry({ tmdbId: '603', title: 'The Matrix', itemId: 'i1', watchlist: true })], page: 1, totalPages: 1 };
+    const page = { items: [entry({ catalogueId: 'tmdb:550', title: 'Fight Club' }), entry({ catalogueId: 'tmdb:603', title: 'The Matrix', itemId: 'i1', watchlist: true })], page: 1, totalPages: 1 };
     renderAt('/discover', { '/api/v1/discover': page }, calls);
     const wish = await screen.findByRole('button', { name: 'Put Fight Club on the to-watch shelf' });
     const shelved = screen.getByRole('button', { name: 'Take The Matrix off the to-watch shelf' });
@@ -143,18 +143,18 @@ describe('Discover (D127)', () => {
       expect(calls.filter((c) => c.method !== 'GET')).toHaveLength(2);
     });
     expect(calls.filter((c) => c.method !== 'GET')).toEqual([
-      { method: 'PUT', path: '/api/v1/discover/watchlist', search: '', body: { kind: 'movie', tmdbId: '550' } },
+      { method: 'PUT', path: '/api/v1/discover/watchlist', search: '', body: { kind: 'movie', catalogueId: 'tmdb:550' } },
       { method: 'PUT', path: '/api/v1/items/i1/state', search: '', body: { watched: null, favorite: null, rating: null, clearRating: null, watchlist: false } },
     ]);
   });
 
   it('watchlist section lists wishes and removes one at once', async () => {
     const calls: Call[] = [];
-    renderAt('/wishes', { '/api/v1/discover/watchlist': [entry({ kind: 'show', tmdbId: '1399', title: 'Game of Thrones', watchlist: true })] }, calls);
+    renderAt('/wishes', { '/api/v1/discover/watchlist': [entry({ kind: 'show', catalogueId: 'tmdb:1399', title: 'Game of Thrones', watchlist: true })] }, calls);
     const list = await screen.findByRole('list', { name: 'Not on the shelf yet' });
     fireEvent.click(within(list).getByRole('button', { name: 'Take Game of Thrones off the to-watch shelf' }));
     await waitFor(() => {
-      expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/v1/discover/watchlist/show/1399')).toBe(true);
+      expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/v1/discover/watchlist/show/tmdb%3A1399')).toBe(true);
     });
   });
 });

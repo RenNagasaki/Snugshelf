@@ -25,7 +25,7 @@ export interface SlotEntry<P> {
 
 export interface ItemSlotTitle {
   readonly kind: ItemDetail['kind'];
-  readonly tmdbId?: string | undefined;
+  readonly catalogueId?: string | undefined;
   readonly itemId?: string | undefined;
   /** Display title of a Discover title (library items carry it in `item`). */
   readonly name?: string | undefined;
@@ -40,8 +40,7 @@ export interface ItemSlotProps {
 
 /** Slot props of a library item. */
 export function itemSlotProps(item: ItemDetail): ItemSlotProps {
-  const tmdbId = item.externalIds.tmdb;
-  return { item, title: { kind: item.kind, tmdbId: tmdbId === '' ? undefined : tmdbId, itemId: item.id, name: item.title } };
+  return { item, title: { kind: item.kind, catalogueId: item.catalogueId ?? undefined, itemId: item.id, name: item.title } };
 }
 
 export interface CardSlotProps {

@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ public sealed class RequestExportTests(PostgresFixture postgres)
 
     private static MediaRequest Movie(Guid user, string title, DateTimeOffset createdAt) => new()
     {
-        UserId = user, Kind = DiscoverKind.Movie, TmdbId = "603", Title = title, Year = 1999, Is4K = true,
+        UserId = user, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "603", Title = title, Year = 1999, Is4K = true,
         Status = MediaRequestStatus.Sent, ArrEntryId = 77, QualityProfileId = 9, RootFolderPath = "/movies4k", CreatedAt = createdAt,
     };
 
@@ -34,7 +35,7 @@ public sealed class RequestExportTests(PostgresFixture postgres)
             db.MediaRequests.Add(Movie(user, "The Matrix", T0));
             db.MediaRequests.Add(new MediaRequest
             {
-                UserId = user, Kind = DiscoverKind.Show, TmdbId = "1399", TvdbId = "121361", Title = "Thrones", Seasons = [1, 2],
+                UserId = user, Kind = DiscoverKind.Show, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "1399", AlternateIds = new Dictionary<string, string> { ["tvdb"] = "121361" }, Title = "Thrones", Seasons = [1, 2],
                 Status = MediaRequestStatus.Declined, DecidedByUserId = host.AdminId, DecidedAt = T0.AddHours(2), DeclineReason = "no",
                 CreatedAt = T0.AddHours(1),
             });
@@ -49,9 +50,9 @@ public sealed class RequestExportTests(PostgresFixture postgres)
         var requests = full["requests"]!.AsArray();
         Assert.Equal(2, requests.Count);
         var movie = requests[0]!.AsObject();
-        Assert.Equal(["title", "kind", "tmdbId", "quality", "seasons", "status", "createdAt", "decidedAt"], movie.Select(p => p.Key));
-        Assert.Equal(("The Matrix", "movie", "603", "4k", "sent"),
-            (movie["title"]!.GetValue<string>(), movie["kind"]!.GetValue<string>(), movie["tmdbId"]!.GetValue<string>(),
+        Assert.Equal(["title", "kind", "catalogueId", "quality", "seasons", "status", "createdAt", "decidedAt"], movie.Select(p => p.Key));
+        Assert.Equal(("The Matrix", "movie", "tmdb:603", "4k", "sent"),
+            (movie["title"]!.GetValue<string>(), movie["kind"]!.GetValue<string>(), movie["catalogueId"]!.GetValue<string>(),
                 movie["quality"]!.GetValue<string>(), movie["status"]!.GetValue<string>()));
         Assert.Null(movie["seasons"]);
         var show = requests[1]!.AsObject();

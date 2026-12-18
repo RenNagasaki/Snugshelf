@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
@@ -47,10 +48,10 @@ public sealed class RequestViews(
             var fallback = r.TargetId is null;
             var targetName = r.TargetId is { } id ? targetNames.GetValueOrDefault(id) : defaults.GetValueOrDefault((RequestService.ArrKindOf(r.Kind), r.Is4K));
             return new RequestView(
-                r.Id, r.UserId, names.GetValueOrDefault(r.UserId), r.Kind, r.TmdbId, r.Title, r.Year,
+                r.Id, r.UserId, names.GetValueOrDefault(r.UserId), r.Kind, RequestTitleIds.Of(r), r.Title, r.Year,
                 r.PosterPath is { } path ? posterUrls.GetValueOrDefault(path) : null, r.Is4K, r.Seasons, r.Status, r.TargetId, targetName, fallback,
                 r.QualityProfileId, r.RootFolderPath, r.Tags, r.FailureCode, r.DecidedByUserId, r.DecidedAt, r.DeclineReason, r.CreatedAt, r.SentAt,
-                r.AvailableAt, progress.TryGetValue(r.Id, out var p) ? p : null, visible.Contains((r.UserId, r.Kind, r.TmdbId)), r.Version);
+                r.AvailableAt, progress.TryGetValue(r.Id, out var p) ? p : null, visible.Contains((r.UserId, r.Kind, RequestTitleIds.Of(r))), r.Version);
         })];
     }
 
@@ -87,10 +88,10 @@ public sealed class RequestViews(
     /// <c>visibleToYou</c>: whether the title is on the shelf in a library the requester can see (the actor's effective view
     /// for own requests). One query per distinct requester.
     /// </summary>
-    private async Task<HashSet<(Guid, DiscoverKind, string)>> VisibleAsync(
+    private async Task<HashSet<(Guid, DiscoverKind, CatalogueId)>> VisibleAsync(
         SnugshelfDbContext db, RequestActor actor, IReadOnlyList<MediaRequest> requests, CancellationToken cancellationToken)
     {
-        var result = new HashSet<(Guid, DiscoverKind, string)>();
+        var result = new HashSet<(Guid, DiscoverKind, CatalogueId)>();
         foreach (var owner in requests.GroupBy(r => r.UserId))
         {
             ItemViewer? viewer = owner.Key == actor.UserId
@@ -98,15 +99,17 @@ public sealed class RequestViews(
                 : await visibility.GetViewerAsync(owner.Key, cancellationToken).ConfigureAwait(false);
             if (viewer is null)
                 continue;
-            var ids = owner.Select(r => r.TmdbId).Distinct().ToList();
+            var providers = owner.Select(r => r.CatalogueProvider).Distinct().ToList();
+            var keys = owner.Select(r => r.CatalogueKey).Distinct().ToList();
             var titleKinds = kinds.Titles();
+            // A catalogue id joins its items over ExternalId of the same provider id (D166).
             var found = await (from e in db.ExternalIds
-                               where e.Provider == "tmdb" && ids.Contains(e.Value)
+                               where providers.Contains(e.Provider) && keys.Contains(e.Value)
                                join i in db.VisibleItemsFor(viewer) on e.ItemId equals i.Id
                                where i.RemovedAt == null && titleKinds.Contains(i.Kind)
-                               select new { e.Value, i.Kind }).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false);
+                               select new { e.Provider, e.Value, i.Kind }).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false);
             foreach (var row in found)
-                result.Add((owner.Key, kinds.DiscoverKindOf(row.Kind)!.Value, row.Value));
+                result.Add((owner.Key, kinds.DiscoverKindOf(row.Kind)!.Value, CatalogueId.FromStored(row.Provider, row.Value)));
         }
         return result;
     }

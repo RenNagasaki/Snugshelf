@@ -23,7 +23,7 @@
     "count_one": "{{count}} title",
     "count_other": "{{count}} titles",
     "kinds": {
-      "tmdb": "Automatic",
+      "provider": "Automatic",
       "manual": "Hand-picked",
       "smart": "Smart"
     },

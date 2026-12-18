@@ -18,9 +18,9 @@ public sealed class RequestRightsTests(PostgresFixture postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static object Movie(string tmdbId, bool is4K = false) => new { kind = "movie", tmdbId, is4K };
+    private static object Movie(string tmdbId, bool is4K = false) => new { kind = "movie", catalogueId = "tmdb:" + tmdbId, is4K };
 
-    private static object Show(params int[] seasons) => new { kind = "show", tmdbId = "1399", is4K = false, seasons };
+    private static object Show(params int[] seasons) => new { kind = "show", catalogueId = "tmdb:1399", is4K = false, seasons };
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
@@ -39,10 +39,10 @@ public sealed class RequestRightsTests(PostgresFixture postgres)
         Assert.Equal((HttpStatusCode.Forbidden, RequestErrors.Forbidden), await RequestRig.ProblemAsync(await rig.CreateAsync(guest, Movie("603"))));
         foreach (var advanced in new object[]
                  {
-                     new { kind = "movie", tmdbId = "603", is4K = false, targetId = target },
-                     new { kind = "movie", tmdbId = "603", is4K = false, qualityProfileId = 6 },
-                     new { kind = "movie", tmdbId = "603", is4K = false, rootFolderPath = "/movies" },
-                     new { kind = "movie", tmdbId = "603", is4K = false, tags = new[] { 3 } },
+                     new { kind = "movie", catalogueId = "tmdb:603", is4K = false, targetId = target },
+                     new { kind = "movie", catalogueId = "tmdb:603", is4K = false, qualityProfileId = 6 },
+                     new { kind = "movie", catalogueId = "tmdb:603", is4K = false, rootFolderPath = "/movies" },
+                     new { kind = "movie", catalogueId = "tmdb:603", is4K = false, tags = new[] { 3 } },
                  })
         {
             Assert.Equal((HttpStatusCode.Forbidden, RequestErrors.AdvancedForbidden), await RequestRig.ProblemAsync(await rig.CreateAsync(standard, advanced)));
@@ -113,9 +113,9 @@ public sealed class RequestRightsTests(PostgresFixture postgres)
         await rig.SonarrAsync();
         var user = await rig.UserAsync("jane", u => (u.ShowQuotaLimit, u.ShowQuotaDays) = (3, 7));
         // Declined and failed requests and one older than the window never count.
-        await rig.AddRowAsync(user, r => (r.Kind, r.TmdbId, r.Seasons, r.Status) = (DiscoverKind.Show, "77", [1, 2, 3], MediaRequestStatus.Declined));
-        await rig.AddRowAsync(user, r => (r.Kind, r.TmdbId, r.Seasons, r.Status) = (DiscoverKind.Show, "78", [1, 2, 3], MediaRequestStatus.Failed));
-        await rig.AddRowAsync(user, r => (r.Kind, r.TmdbId, r.Seasons, r.Status, r.CreatedAt) =
+        await rig.AddRowAsync(user, r => (r.Kind, r.CatalogueKey, r.Seasons, r.Status) = (DiscoverKind.Show, "77", [1, 2, 3], MediaRequestStatus.Declined));
+        await rig.AddRowAsync(user, r => (r.Kind, r.CatalogueKey, r.Seasons, r.Status) = (DiscoverKind.Show, "78", [1, 2, 3], MediaRequestStatus.Failed));
+        await rig.AddRowAsync(user, r => (r.Kind, r.CatalogueKey, r.Seasons, r.Status, r.CreatedAt) =
             (DiscoverKind.Show, "79", [1, 2, 3], MediaRequestStatus.Available, RequestRig.Start.AddDays(-7)));
 
         Assert.Equal([1, 2], (await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(user, Show(1, 2)))).Seasons);
@@ -130,7 +130,7 @@ public sealed class RequestRightsTests(PostgresFixture postgres)
         // Seven days after the first two requests they leave the window.
         rig.Clock.Advance(TimeSpan.FromDays(7));
         Assert.Equal([4], (await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(user, Show(4)))).Seasons);
-        var detail = await RequestRig.ReadAsync<DiscoverTitleView>(await rig.AsUserAsync(user, HttpMethod.Get, "/discover/show/1399"));
+        var detail = await RequestRig.ReadAsync<DiscoverTitleView>(await rig.AsUserAsync(user, HttpMethod.Get, "/discover/show/tmdb:1399"));
         Assert.Equal(2, detail.Rights.ShowQuotaRemaining);
     }
 
@@ -158,7 +158,7 @@ public sealed class RequestRightsTests(PostgresFixture postgres)
         var owner = await rig.UserAsync("owner");
         var stranger = await rig.UserAsync("stranger");
         var pending = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(owner, Movie("603")));
-        var sent = await rig.AddRowAsync(owner, r => (r.TmdbId, r.Status, r.CreatedAt) = ("550", MediaRequestStatus.Sent, RequestRig.Start.AddMinutes(-1)));
+        var sent = await rig.AddRowAsync(owner, r => (r.CatalogueKey, r.Status, r.CreatedAt) = ("550", MediaRequestStatus.Sent, RequestRig.Start.AddMinutes(-1)));
 
         Assert.Equal((HttpStatusCode.NotFound, RequestErrors.NotFound), await RequestRig.ProblemAsync(await rig.AsUserAsync(stranger, HttpMethod.Get, $"/requests/{pending.Id}")));
         Assert.Equal((HttpStatusCode.NotFound, RequestErrors.NotFound), await RequestRig.ProblemAsync(await rig.AsUserAsync(stranger, HttpMethod.Delete, $"/requests/{pending.Id}")));
@@ -190,7 +190,7 @@ public sealed class RequestRightsTests(PostgresFixture postgres)
         for (var i = 0; i < 51; i++)
         {
             var index = i;
-            rows.Add((await rig.AddRowAsync(user, r => (r.TmdbId, r.CreatedAt, r.Status) =
+            rows.Add((await rig.AddRowAsync(user, r => (r.CatalogueKey, r.CreatedAt, r.Status) =
                 ((1000 + index).ToString(System.Globalization.CultureInfo.InvariantCulture), RequestRig.Start.AddMinutes(index), index % 2 == 0 ? MediaRequestStatus.Pending : MediaRequestStatus.Declined))).Id);
         }
 

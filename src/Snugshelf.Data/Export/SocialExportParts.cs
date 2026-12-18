@@ -1,12 +1,13 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Notifications;
 
 namespace Snugshelf.Data.Export;
 
-// Data export parts of D155 (D101, scope Full): own rows only, item ids and TMDB ids instead of titles (D96).
+// Data export parts of D155 (D101, scope Full): own rows only, item ids and catalogue ids instead of titles (D96).
 
 /// <summary>Data export <c>reviews</c>: the user's reviews with item id, text and times.</summary>
 public sealed class ReviewExportPart : IUserExportPart
@@ -53,7 +54,7 @@ public sealed class RecommendationExportPart : IUserExportPart
             ["direction"] = r.FromUserId == userId ? "sent" : "received",
             ["otherUserId"] = r.FromUserId == userId ? r.ToUserId : r.FromUserId,
             ["kind"] = ReviewExportPart.Kind(r.Kind),
-            ["tmdbId"] = r.TmdbId,
+            ["catalogueId"] = CatalogueId.FromStored(r.CatalogueProvider, r.CatalogueKey).ToString(),
             ["note"] = r.Note,
             ["createdAt"] = ReviewExportPart.Time(r.CreatedAt),
             ["dismissedAt"] = ReviewExportPart.Time(r.DismissedAt),
@@ -103,7 +104,7 @@ public sealed class NotificationExportPart : IUserExportPart
                 ["kind"] = n.Kind,
                 ["targetItemId"] = n.TargetItemId,
                 ["targetKind"] = n.TargetKind is { } kind ? ReviewExportPart.Kind(kind) : null,
-                ["targetTmdbId"] = n.TargetTmdbId,
+                ["targetCatalogueId"] = CatalogueId.FromStoredOrNull(n.TargetCatalogueProvider, n.TargetCatalogueKey)?.ToString(),
                 ["payload"] = JsonNode.Parse(n.PayloadJson),
                 ["createdAt"] = ReviewExportPart.Time(n.CreatedAt),
                 ["readAt"] = ReviewExportPart.Time(n.ReadAt),
@@ -122,7 +123,7 @@ public sealed class CollectionExportPart : IUserExportPart
     public async Task<JsonNode> ExportAsync(SnugshelfDbContext db, Guid userId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
-        var collections = await db.Collections.AsNoTracking().Where(c => c.OwnerUserId == userId && c.Kind != CollectionKind.Tmdb)
+        var collections = await db.Collections.AsNoTracking().Where(c => c.OwnerUserId == userId && c.Kind != CollectionKind.Provider)
             .OrderBy(c => c.CreatedAt).ThenBy(c => c.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var ids = collections.Select(c => c.Id).ToList();
         var members = (await db.ItemCollections.AsNoTracking().Where(m => ids.Contains(m.CollectionId))

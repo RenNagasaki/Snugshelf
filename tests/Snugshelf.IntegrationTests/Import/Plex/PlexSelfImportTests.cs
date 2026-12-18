@@ -118,7 +118,7 @@ public sealed class PlexSelfImportTests(PostgresFixture postgres)
             var state = await db.UserItemStates.AsNoTracking().SingleAsync(s => s.UserId == user && s.ItemId == local.Id, Ct);
             Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_700_000_000), state.WatchlistAddedAt);
             var wish = await db.WatchlistWishes.AsNoTracking().SingleAsync(w => w.UserId == user, Ct);
-            Assert.Equal(("5502", "Fernweh", 2024, DiscoverKind.Movie), (wish.TmdbId, wish.Title, wish.Year, wish.Kind));
+            Assert.Equal(("5502", "Fernweh", 2024, DiscoverKind.Movie), (wish.CatalogueKey, wish.Title, wish.Year, wish.Kind));
         }
 
         // The session was used up by the job; a second sign-in imports again without a duplicate.

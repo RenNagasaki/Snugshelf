@@ -18,12 +18,12 @@ afterEach(() => {
 
 const iconOf = (button: HTMLElement) => [button.textContent, button.getAttribute('data-tip'), button.querySelector('path')?.getAttribute('d')];
 
-const detailsPath = '/api/v1/discover/movie/603/details';
+const detailsPath = '/api/v1/discover/movie/tmdb%3A603/details';
 
 function details(over: Partial<DiscoverDetails> = {}): DiscoverDetails {
   return {
     kind: 'movie',
-    tmdbId: '603',
+    catalogueId: 'tmdb:603',
     title: 'The Matrix',
     originalTitle: 'Matrix',
     year: 1999,
@@ -74,7 +74,7 @@ function show(
     function Page() {
       return (
         <ItemSlotsContext.Provider value={options.slots ?? requestSlots}>
-          <DiscoverDetailPage kind={kind} tmdbId="603" />
+          <DiscoverDetailPage kind={kind} catalogueId="tmdb:603" />
         </ItemSlotsContext.Provider>
       );
     },
@@ -128,23 +128,23 @@ describe('Discover detail page (D149)', () => {
     await screen.findByRole('heading', { level: 2, name: 'The Matrix' });
     expect(screen.getAllByText('probe no item')).toHaveLength(3);
     const title = seen.at(-1)?.title;
-    expect([title?.kind, title?.tmdbId, title?.itemId, title?.name, title?.availability?.standard.state]).toEqual(['movie', '603', undefined, 'The Matrix', 'none']);
+    expect([title?.kind, title?.catalogueId, title?.itemId, title?.name, title?.availability?.standard.state]).toEqual(['movie', 'tmdb:603', undefined, 'The Matrix', 'none']);
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/discover');
     expect(screen.getByRole('region', { name: 'Trailers' })).toBeDefined();
     expect(within(screen.getByRole('list', { name: 'Cast' })).getByRole('link', { name: 'Keanu Reeves Neo' })).toBeDefined();
   });
 
   it('lists the seasons of a show from the title endpoint', async () => {
-    const showDetails = details({ kind: 'show', tmdbId: '603', title: 'The Show' });
+    const showDetails = details({ kind: 'show', catalogueId: 'tmdb:603', title: 'The Show' });
     const season = (number: number, name: string | null, episodeCount: number, airDate: string | null) =>
       ({ number, name, episodeCount, airDate, standard: 'none', uhd: 'none' });
     show({
       kind: 'show',
       handler: (call) => {
-        if (call.path === '/api/v1/discover/show/603/details') return json(showDetails);
-        if (call.path === '/api/v1/discover/show/603') {
+        if (call.path === '/api/v1/discover/show/tmdb%3A603/details') return json(showDetails);
+        if (call.path === '/api/v1/discover/show/tmdb%3A603') {
           return json({
-            kind: 'show', tmdbId: '603', title: 'The Show', year: 2011, overview: null, posterUrl: null, itemId: null, watchlist: false,
+            kind: 'show', catalogueId: 'tmdb:603', title: 'The Show', year: 2011, overview: null, posterUrl: null, itemId: null, watchlist: false,
             availability: { standard: { state: 'none' }, uhd: { state: 'none' } },
             seasons: [season(0, 'Specials', 2, null), season(1, null, 10, '2011-04-17')],
             rights: { canRequest: true, canRequest4K: false, movieQuotaRemaining: null, showQuotaRemaining: null, hasDefaultTarget: true, hasDefault4KTarget: false },
@@ -195,7 +195,7 @@ describe('Discover detail page (D149)', () => {
     expect(iconOf(toggle)).toEqual(['', 'To-watch shelf', iconPaths.bookmark]);
     fireEvent.click(toggle);
     await waitFor(() => {
-      expect(writes(harness.calls)).toEqual([{ method: 'PUT', path: '/api/v1/discover/watchlist', body: { kind: 'movie', tmdbId: '603' } }]);
+      expect(writes(harness.calls)).toEqual([{ method: 'PUT', path: '/api/v1/discover/watchlist', body: { kind: 'movie', catalogueId: 'tmdb:603' } }]);
     });
   });
 

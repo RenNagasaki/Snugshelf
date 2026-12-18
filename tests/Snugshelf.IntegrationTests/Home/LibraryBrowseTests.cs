@@ -127,7 +127,7 @@ public sealed class LibraryBrowseTests(PostgresFixture postgres)
         Assert.Equal(["Mapped Show", "Found Show"], await TitlesAsync(host, "category=anime&list=currentSeason&kind=show"));
         Assert.Equal(["Mapped Movie"], await TitlesAsync(host, "category=anime&list=currentSeason&kind=movie"));
         var page = await host.ReadAsync<DiscoverView>(await host.SendAsync(HttpMethod.Get, "/discover?category=anime&list=currentSeason&kind=show"));
-        Assert.Equal(["1001", "3001"], page.Items.Select(i => i.TmdbId));
+        Assert.Equal(["1001", "3001"], page.Items.Select(i => i.CatalogueId.Key));
         Assert.Equal((1, 1), (page.Page, page.TotalPages));
         // Cached for six hours: the second and third list asked AniList no more.
         Assert.Equal(1, anilist.Calls);

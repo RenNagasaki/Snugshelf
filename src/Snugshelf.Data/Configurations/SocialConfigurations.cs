@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Data.Configurations;
@@ -25,11 +26,12 @@ internal sealed class RecommendationConfiguration : IEntityTypeConfiguration<Rec
     {
         builder.ToTable("Recommendation");
         builder.Property(r => r.Kind).HasConversion<string>().HasMaxLength(10);
-        builder.Property(r => r.TmdbId).HasMaxLength(ExternalId.MaxValueLength);
+        builder.Property(r => r.CatalogueProvider).HasMaxLength(CatalogueId.MaxProviderLength);
+        builder.Property(r => r.CatalogueKey).HasMaxLength(ExternalId.MaxValueLength);
         builder.Property(r => r.Note).HasMaxLength(Recommendation.MaxNoteLength);
         builder.HasOne<User>().WithMany().HasForeignKey(r => r.FromUserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<User>().WithMany().HasForeignKey(r => r.ToUserId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasIndex(r => new { r.FromUserId, r.ToUserId, r.Kind, r.TmdbId }, "IX_Recommendation_OpenPerTitle").IsUnique().HasFilter(OpenFilter);
+        builder.HasIndex(r => new { r.FromUserId, r.ToUserId, r.Kind, r.CatalogueProvider, r.CatalogueKey }, "IX_Recommendation_OpenPerTitle").IsUnique().HasFilter(OpenFilter);
         builder.HasIndex(r => new { r.ToUserId, r.DismissedAt });
     }
 }
@@ -42,14 +44,15 @@ internal sealed class UserNotificationConfiguration : IEntityTypeConfiguration<U
         builder.Property(n => n.Kind).HasMaxLength(UserNotification.MaxKindLength);
         builder.Property(n => n.DedupeKey).HasMaxLength(UserNotification.MaxDedupeKeyLength);
         builder.Property(n => n.TargetKind).HasConversion<string>().HasMaxLength(10);
-        builder.Property(n => n.TargetTmdbId).HasMaxLength(ExternalId.MaxValueLength);
+        builder.Property(n => n.TargetCatalogueProvider).HasMaxLength(CatalogueId.MaxProviderLength);
+        builder.Property(n => n.TargetCatalogueKey).HasMaxLength(ExternalId.MaxValueLength);
         builder.Property(n => n.PayloadJson).HasMaxLength(UserNotification.MaxPayloadLength);
         builder.HasOne<User>().WithMany().HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(n => new { n.UserId, n.Kind, n.DedupeKey }).IsUnique();
         builder.HasIndex(n => new { n.UserId, n.CreatedAt });
         builder.HasIndex(n => n.TargetItemId);
         builder.HasIndex(n => n.TargetLibraryId);
-        builder.HasIndex(n => new { n.TargetKind, n.TargetTmdbId });
+        builder.HasIndex(n => new { n.TargetKind, n.TargetCatalogueProvider, n.TargetCatalogueKey });
     }
 }
 

@@ -44,7 +44,7 @@ public sealed class CollectionViewRoute(CollectionService collections, ItemServi
         var path = SourceLink.WithQuery("items", SourceLink.Query(("collectionId", id), ("limit", limit)));
         var next = page?.NextCursor is { } cursor ? path + "&" + SourceLink.Query(("cursor", cursor)) : null;
         var name = new Dictionary<string, object?> { ["name"] = collection.Name };
-        var editable = collection.CanEdit && collection.Kind != CollectionKind.Tmdb;
+        var editable = collection.CanEdit && collection.Kind != CollectionKind.Provider;
         var card = ViewBlocks.ItemCard(extra: ValueMap.Of(("watched", PropValue.Bind("userState.watched"))));
         if (editable && collection.Kind == CollectionKind.Manual)
         {

@@ -42,7 +42,7 @@ public sealed partial class ItemExtrasService(
         if (item is null)
             return null;
         var kind = kinds.DiscoverKindOf(item.Kind);
-        if (kind is null || !DiscoverService.IsTmdbId(item.TmdbId) || tmdb.Client is not { } client)
+        if (kind is null || !DiscoverService.IsTmdbNumber(item.TmdbId) || tmdb.Client is not { } client)
             return ItemExtrasView.Empty;
         var tmdbId = item.TmdbId!.Trim();
         var (language, trailerLanguages) = await ViewerLanguages.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);

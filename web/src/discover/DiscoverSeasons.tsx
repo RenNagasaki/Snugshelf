@@ -4,12 +4,12 @@ import { ErrorText } from '../ui/forms';
 import { Skeleton, TileBones } from '../ui/Skeleton';
 
 /**
- * Seasons of a Discover show from `GET /discover/{kind}/{tmdbId}` (D149 (1), the same answer as the request dialog):
+ * Seasons of a Discover show from `GET /discover/{kind}/{catalogueId}` (D149 (1), the same answer as the request dialog):
  * name, episode count and the year of the first air date, in TMDB order.
  */
-export function DiscoverSeasons({ tmdbId }: { readonly tmdbId: string }) {
+export function DiscoverSeasons({ catalogueId }: { readonly catalogueId: string }) {
   const { t } = useTranslation();
-  const title = useDiscoverTitle('show', tmdbId);
+  const title = useDiscoverTitle('show', catalogueId);
   if (title.isPending) {
     return (
       <Skeleton>

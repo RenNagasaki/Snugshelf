@@ -18,7 +18,7 @@ public sealed class RequestConcurrencyTests(PostgresFixture postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static object Movie(string tmdbId) => new { kind = "movie", tmdbId, is4K = false };
+    private static object Movie(string tmdbId) => new { kind = "movie", catalogueId = "tmdb:" + tmdbId, is4K = false };
 
     /// <summary>The real lock that reports every wait for a key, so a test knows a caller is queued behind a holder.</summary>
     private sealed class WatchedLock : IJobLock
@@ -99,8 +99,8 @@ public sealed class RequestConcurrencyTests(PostgresFixture postgres)
         rig.Arr.Log.Clear();
 
         var answers = await Task.WhenAll(
-            rig.CreateAsync(ann, new { kind = "show", tmdbId = "1399", is4K = false, seasons = new[] { 1 } }),
-            rig.CreateAsync(ben, new { kind = "show", tmdbId = "1399", is4K = false, seasons = new[] { 2 } }));
+            rig.CreateAsync(ann, new { kind = "show", catalogueId = "tmdb:1399", is4K = false, seasons = new[] { 1 } }),
+            rig.CreateAsync(ben, new { kind = "show", catalogueId = "tmdb:1399", is4K = false, seasons = new[] { 2 } }));
 
         Assert.All(answers, a => Assert.Equal(HttpStatusCode.OK, a.StatusCode));
         Assert.Equal(["POST sonarr.test/api/v3/series", "POST sonarr.test/api/v3/seasonpass"], rig.Writes().Where(w => !w.EndsWith("/command", StringComparison.Ordinal)));
@@ -194,7 +194,7 @@ public sealed class RequestConcurrencyTests(PostgresFixture postgres)
         await rig.RadarrAsync();
         var user = await rig.UserAsync("jane");
         var pending = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(user, Movie("603")));
-        var failed = await rig.AddRowAsync(user, r => (r.TmdbId, r.Status, r.FailureCode) = ("550", MediaRequestStatus.Failed, RequestErrors.ArrRefused));
+        var failed = await rig.AddRowAsync(user, r => (r.CatalogueKey, r.Status, r.FailureCode) = ("550", MediaRequestStatus.Failed, RequestErrors.ArrRefused));
 
         Assert.Equal((HttpStatusCode.BadRequest, "request.invalid"), await RequestRig.ProblemAsync(
             await rig.AsAdminAsync(HttpMethod.Post, $"/requests/{pending.Id}/decline", new { version = pending.Version, reason = new string('x', 501) })));

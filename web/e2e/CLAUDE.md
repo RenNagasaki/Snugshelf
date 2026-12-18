@@ -45,3 +45,7 @@ Per-spec notes (projects, cases, pitfalls). General E2E rules: `web/CLAUDE.md`; 
 
 ## a11y spec (Feedback I wave 5)
 - "Feedback I pages" in `a11y.spec.ts` (`<run>-items`): `/account/plex` first step, the five library tabs of `Movies`, the detail page of "Big Buck Bunny" with the reviews panel and the open recommend dialog (closed with Esc, nothing sent), the open notification panel, an own manual collection (`A11y collection <project>`, deleted in `finally`) and the empty feed of an own `youtube` library (removed in `finally`). The watch page stays with `youtube.spec.ts`: a video needs the stubbed feed.
+
+## E2E on the item data
+Moved verbatim from `web/CLAUDE.md` (2026-12-18, size budget).
+- E2E on the data of the admin flows: projects `<lauf>-items` in `playwright.config.ts` (`itemSpec`, `dependencies` on `<lauf>-admin`), there `Movies` is scanned with "Big Buck Bunny". Add further M2 specs that need items to `itemSpec` (today also `a11y.spec.ts`: axe over every page, since `m6-web` also the Live TV pages with an own channel; `age.spec.ts`: exit criterion `MaxAge`). Token for API queries via `signInForToken` from `helpers.ts`.

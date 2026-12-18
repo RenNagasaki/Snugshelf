@@ -41,8 +41,8 @@ public sealed class ItemTag
 }
 
 /// <summary>
-/// Eine Person (Schauspieler, Regie …). Mit <see cref="TmdbId"/> eindeutig über die ID, sonst über <see cref="NameKey"/>
-/// (Personen aus NFO ohne ID).
+/// Eine Person (Schauspieler, Regie …). Mit <see cref="ProviderId"/> und <see cref="ProviderKey"/> eindeutig über die ID
+/// des Metadaten-Anbieters (D166), sonst über <see cref="NameKey"/> (Personen aus NFO ohne ID).
 /// </summary>
 public sealed class Person : Entity
 {
@@ -52,7 +52,9 @@ public sealed class Person : Entity
 
     public required string NameKey { get; set; }
 
-    public string? TmdbId { get; set; }
+    public string? ProviderId { get; set; }
+
+    public string? ProviderKey { get; set; }
 
     public const int MaxProfilePathLength = 100;
 
@@ -90,8 +92,8 @@ public sealed class Person : Entity
 
     public string? DetailsLanguage { get; set; }
 
-    /// <summary>Last time a Discover details page listed this person, at most one write a day; <c>null</c> = never.</summary>
-    public DateTimeOffset? DiscoverSeenAt { get; set; }
+    /// <summary>Last time a catalogue details page listed this person, at most one write a day; <c>null</c> = never.</summary>
+    public DateTimeOffset? CatalogueSeenAt { get; set; }
 
     public const int MaxPhotoPathLength = 200;
 
@@ -131,7 +133,8 @@ public enum CreditKind
 /// <summary>
 /// Eine Sammlung („Der Herr der Ringe – Filmreihe“, NFO <c>&lt;set&gt;</c>, TMDB <c>belongs_to_collection</c>). Since D155
 /// also manual and smart collections of one library, shared (<see cref="OwnerUserId"/> <c>null</c>) or personal.
-/// <see cref="NameKey"/> and <see cref="TmdbId"/> identify only <see cref="CollectionKind.Tmdb"/> rows.
+/// <see cref="NameKey"/> and <see cref="ProviderId"/>/<see cref="ProviderKey"/> identify only
+/// <see cref="CollectionKind.Provider"/> rows; an NFO set has kind <c>Provider</c> without provider id and key (D166).
 /// </summary>
 public sealed class Collection : Entity
 {
@@ -143,9 +146,11 @@ public sealed class Collection : Entity
 
     public required string NameKey { get; set; }
 
-    public string? TmdbId { get; set; }
+    public string? ProviderId { get; set; }
 
-    public CollectionKind Kind { get; set; } = CollectionKind.Tmdb;
+    public string? ProviderKey { get; set; }
+
+    public CollectionKind Kind { get; set; } = CollectionKind.Provider;
 
     /// <summary>Owner of a personal collection, <c>null</c> = shared (or a TMDB/NFO collection).</summary>
     public Guid? OwnerUserId { get; set; }
@@ -161,7 +166,8 @@ public sealed class Collection : Entity
 
 public enum CollectionKind
 {
-    Tmdb,
+    /// <summary>From a metadata provider or an NFO set, linked by the refresh.</summary>
+    Provider,
     Manual,
     Smart,
 }

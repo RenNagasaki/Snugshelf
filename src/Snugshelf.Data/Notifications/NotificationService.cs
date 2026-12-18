@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
@@ -10,7 +11,7 @@ using Snugshelf.Data.Social;
 namespace Snugshelf.Data.Notifications;
 
 /// <summary>The target columns of an entry; a client opens the item, else the Discover title, else the library.</summary>
-public sealed record NotificationTargetView(Guid? ItemId, Guid? LibraryId, DiscoverKind? Kind, string? TmdbId);
+public sealed record NotificationTargetView(Guid? ItemId, Guid? LibraryId, DiscoverKind? Kind, CatalogueId? CatalogueId);
 
 /// <summary>One entry of the notification box. <see cref="Details"/> holds the kind's strings (<see cref="NotificationDetailKeys"/>).</summary>
 public sealed record NotificationView(
@@ -64,8 +65,8 @@ public sealed class NotificationService(
         if (viewer.MaxAge is not { } max)
             return rows;
         return viewer.UnratedPolicy == UnratedPolicy.Show
-            ? rows.Where(n => n.TargetItemId != null || n.TargetTmdbId == null || n.TargetAgeRating == null || n.TargetAgeRating <= max)
-            : rows.Where(n => n.TargetItemId != null || n.TargetTmdbId == null || (n.TargetAgeRating != null && n.TargetAgeRating <= max));
+            ? rows.Where(n => n.TargetItemId != null || n.TargetCatalogueKey == null || n.TargetAgeRating == null || n.TargetAgeRating <= max)
+            : rows.Where(n => n.TargetItemId != null || n.TargetCatalogueKey == null || (n.TargetAgeRating != null && n.TargetAgeRating <= max));
     }
 
     /// <summary><c>null</c> = <paramref name="before"/> is not a cursor of this list.</summary>
@@ -122,7 +123,7 @@ public sealed class NotificationService(
         }
         var views = rows.Where(r => !dropped.Contains(r.Id)).Select(r => new NotificationView(
             r.Id, r.Kind, r.CreatedAt, r.ReadAt != null, details[r.Id].Title,
-            new NotificationTargetView(r.TargetItemId, r.TargetLibraryId, r.TargetKind, r.TargetTmdbId), details[r.Id].Details)).ToList();
+            new NotificationTargetView(r.TargetItemId, r.TargetLibraryId, r.TargetKind, CatalogueId.FromStoredOrNull(r.TargetCatalogueProvider, r.TargetCatalogueKey)), details[r.Id].Details)).ToList();
         return new NotificationPage(views, unread, next);
     }
 

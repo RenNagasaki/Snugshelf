@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Paths;
 
 namespace Snugshelf.Core.Integrations;
@@ -133,7 +134,7 @@ public sealed class ArrOwnershipResolver
 
     private static IEnumerable<(string Provider, string? Value)> Ids(ArrEntryIds entry) =>
     [
-        ("tmdb", entry.TmdbId?.ToString(CultureInfo.InvariantCulture)),
+        (TransitionalCatalogue.TmdbProviderId, entry.TmdbId?.ToString(CultureInfo.InvariantCulture)),
         ("tvdb", entry.TvdbId?.ToString(CultureInfo.InvariantCulture)),
         ("imdb", entry.ImdbId),
     ];

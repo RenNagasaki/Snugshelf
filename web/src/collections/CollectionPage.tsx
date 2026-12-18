@@ -81,7 +81,7 @@ export const CollectionPage: (props: { readonly id: string }) => ReactNode = ({ 
       )}
       <PageHeader id="collection-title" title={view.name} lead={t('collections.count', { count: Number(view.itemCount) })} />
       <CollectionMarks collection={view} />
-      {view.kind === 'tmdb' && <p className="hint">{t('collections.page.readOnly')}</p>}
+      {view.kind === 'provider' && <p className="hint">{t('collections.page.readOnly')}</p>}
       {view.filter != null && <FilterSummary filter={view.filter} libraryId={view.libraryId} />}
       {view.canEdit && (
         <div className="collection-edit">

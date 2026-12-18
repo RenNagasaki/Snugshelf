@@ -54,7 +54,7 @@ test("Seiten des Admins", async ({ browser }) => {
     ).json()) as { id: string; name: string }[];
     const own = users.find((u) => u.name === admin.name);
     if (own === undefined) throw new Error("admin missing from GET /users");
-    // discover/movie/603: the E2E server reaches no TMDB, so this checks the error state with its page heading.
+    // discover/movie/tmdb:603: the E2E server reaches no TMDB, so this checks the error state with its page heading.
     // The person id exists nowhere: the 404 state of the person page with its heading.
     for (const path of [
       "",
@@ -65,7 +65,7 @@ test("Seiten des Admins", async ({ browser }) => {
       "watchlist",
       "favorites",
       "discover",
-      "discover/movie/603",
+      "discover/movie/tmdb:603",
       "person/00000000-0000-7000-8000-0000000000ff",
       "admin/libraries",
       "admin/jobs",

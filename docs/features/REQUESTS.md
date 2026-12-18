@@ -31,7 +31,7 @@ approval queue when the user lacks the auto-approve right. Every title shows its
 
 ## Request flow
 
-`POST /requests` `{ kind, tmdbId, is4K, seasons?, targetId?, qualityProfileId?, rootFolderPath?, tags? }`:
+`POST /requests` `{ kind, catalogueId, is4K, seasons?, targetId?, qualityProfileId?, rootFolderPath?, tags? }` (catalogue id `tmdb:603`, D166; a malformed id answers 400 `discover.id_invalid`, a provider no catalogue serves 404 `discover.not_found`):
 
 1. Rights.
 2. The TMDB title (title, year, poster, tvdb id, seasons with aired episodes, anime flag). TMDB down: 503
@@ -58,7 +58,7 @@ approval queue when the user lacks the auto-approve right. Every title shows its
    entry); an existing entry stays.
 
 Two users never hold two open requests for the same title, quality and season: the create step runs under the
-locks `media-request-user:{userId}` and `arr-request:{kind}:{tmdbId}` (ARCHITECTURE section 9).
+locks `media-request-user:{userId}` and `arr-request:{kind}:{tmdbId}` (ARCHITECTURE section 9; the key of the request's `tmdb` catalogue id until the plan "Neutral core tables" replaces the lock).
 
 Quality: a version is 4K when its width is at least 3200 or its height at least 2000 (`VideoQuality.Is4K`). A
 version without dimensions is standard.
@@ -69,9 +69,9 @@ The request button opens a small menu: "Standard", "4K" and "Custom". Standard a
 the request dialog (seasons, advanced choices, quota), and its submit sends the same way.
 
 - Entries: Standard with the request right, 4K with the 4K right, Custom always. Once the title detail
-  (`GET /discover/{kind}/{tmdbId}`) is loaded, 4K disappears without a 4K default request target, and a quality with
+  (`GET /discover/{kind}/{catalogueId}`) is loaded, 4K disappears without a 4K default request target, and a quality with
   nothing left (present or already requested) is disabled with the reason.
-- A quick request reads the title detail, then sends `POST /requests` `{ kind, tmdbId, is4K }` to the default request
+- A quick request reads the title detail, then sends `POST /requests` `{ kind, catalogueId, is4K }` to the default request
   target; a show also sends every open season above 0 of that quality. The client checks the draft first (rights,
   presence, duplicates, quota) and sends nothing when the check refuses. The API is unchanged: a native app composes
   the same two calls.
@@ -166,7 +166,7 @@ should go.
 - The view of a request carries `visibleToYou`: whether the requester can see the title in a library, so an
   available request in a library the user lacks access to explains itself.
 
-Discover cards, the detail `GET /discover/{kind}/{tmdbId}` and the movie/series page show per quality (standard and
+Discover cards, the detail `GET /discover/{kind}/{catalogueId}` and the movie/series page show per quality (standard and
 4K) one of `none`, `partial` (some seasons), `requested`, `downloading` (with progress) and `available`:
 
 - `available`/`partial` come from local versions in the libraries the viewer can see. Cards of shows use a simpler

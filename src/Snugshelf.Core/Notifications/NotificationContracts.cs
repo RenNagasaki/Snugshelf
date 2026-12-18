@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Core.Notifications;
@@ -28,7 +29,7 @@ public sealed record NotificationDraft(
     Guid? TargetItemId = null,
     Guid? TargetLibraryId = null,
     DiscoverKind? TargetKind = null,
-    string? TargetTmdbId = null,
+    CatalogueId? TargetCatalogueId = null,
     int? TargetAgeRating = null);
 
 /// <summary>Creates notifications: checks the user's switch, inserts with the dedupe key, publishes the client event after the commit.</summary>

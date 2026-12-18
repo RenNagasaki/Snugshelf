@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -154,7 +155,7 @@ public sealed class UserBlockTests(PostgresFixture postgres)
         await SocialSeed.RecommendAsync(host, sender, heat.Id, reader);
         var publisher = host.Host.Services.GetRequiredService<INotificationPublisher>();
         Assert.True(await publisher.PublishAsync(new NotificationDraft(reader, NotificationKinds.RequestAvailable, "request:1:standard",
-            TargetItemId: heat.Id, TargetLibraryId: null, TargetKind: DiscoverKind.Movie, TargetTmdbId: "949", TargetAgeRating: null), Ct));
+            TargetItemId: heat.Id, TargetLibraryId: null, TargetKind: DiscoverKind.Movie, TargetCatalogueId: TransitionalCatalogue.Tmdb("949"), TargetAgeRating: null), Ct));
 
         Assert.Equal(HttpStatusCode.NoContent, (await BlockAsync(host, reader, sender)).StatusCode);
 

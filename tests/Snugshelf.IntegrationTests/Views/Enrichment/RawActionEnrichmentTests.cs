@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -118,7 +119,7 @@ public sealed class RawActionEnrichmentTests(PostgresFixture postgres)
 
     private static MediaRequest Request(Guid user, string tmdbId, MediaRequestStatus status) => new()
     {
-        UserId = user, Kind = DiscoverKind.Movie, TmdbId = tmdbId, Title = "Title " + tmdbId, Year = 1999, Status = status, CreatedAt = ViewScene.Start,
+        UserId = user, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = tmdbId, Title = "Title " + tmdbId, Year = 1999, Status = status, CreatedAt = ViewScene.Start,
     };
 
     [Theory]

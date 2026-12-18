@@ -12,7 +12,7 @@ const titlesPath = '/api/v1/people/p/titles';
 
 function entry(n: number, over: Partial<DiscoverEntry> = {}): DiscoverEntry {
   return {
-    kind: 'movie', tmdbId: String(n), title: `Title ${String(n)}`, year: 2000, overview: null, posterUrl: null, rating: null, itemId: null,
+    kind: 'movie', catalogueId: `tmdb:${String(n)}`, title: `Title ${String(n)}`, year: 2000, overview: null, posterUrl: null, rating: null, itemId: null,
     watchlist: false, availability: { standard: { state: 'none' }, uhd: { state: 'none' } }, ...over,
   };
 }
@@ -95,7 +95,7 @@ describe('Not on the shelf yet (D149)', () => {
     renderPerson({ items: [shelfCard] }, { titles: [entry(1), entry(2, { itemId: 'i1', title: 'Shelf Movie' }), entry(3, { kind: 'show' })] });
     const list = await titlesList();
     expect(titleNames(list)).toEqual(['Title 1', 'Title 3']);
-    expect(within(list).getByRole('link', { name: 'Title 3' }).getAttribute('href')).toBe('/discover/show/3');
+    expect(within(list).getByRole('link', { name: 'Title 3' }).getAttribute('href')).toBe('/discover/show/tmdb%3A3');
     expect(screen.getByRole('list', { name: 'On the shelf' })).toBeDefined();
   });
 

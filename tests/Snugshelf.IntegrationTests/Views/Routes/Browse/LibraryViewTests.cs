@@ -123,7 +123,7 @@ public sealed class LibraryViewTests(PostgresFixture postgres)
         Assert.Equal("Im Trend", trending["title"]!.GetValue<string>());
         Assert.Equal(("/api/v1/discover?category=movies&list=trending&kind=movie&page=1", "/api/v1/discover?category=movies&list=trending&kind=movie&page=2"),
             (trending["data"]!["source"]!["url"]!.GetValue<string>(), trending["data"]!["source"]!["next"]!.GetValue<string>()));
-        Assert.Equal("discover/movie/603", trending["data"]!["items"]![0]!["view"]!["route"]!.GetValue<string>());
+        Assert.Equal("discover/movie/tmdb:603", trending["data"]!["items"]![0]!["view"]!["route"]!.GetValue<string>());
     }
 
     [Theory]

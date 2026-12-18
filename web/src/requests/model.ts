@@ -168,7 +168,7 @@ export interface AdvancedDraft {
 
 export interface RequestDraft {
   readonly kind: RequestKind;
-  readonly tmdbId: string;
+  readonly catalogueId: string;
   readonly quality: Quality | null;
   readonly seasons: readonly number[];
   readonly advanced: AdvancedDraft | null;
@@ -242,7 +242,7 @@ export function advancedOverrides(
 export function toRequestCreate(draft: RequestDraft, target: TargetDefaults | undefined): RequestCreate {
   return {
     kind: draft.kind,
-    tmdbId: draft.tmdbId,
+    catalogueId: draft.catalogueId,
     is4K: draft.quality === 'uhd',
     ...(draft.kind === 'show' ? { seasons: [...draft.seasons] } : {}),
     ...advancedOverrides(draft.advanced, target),
@@ -369,10 +369,10 @@ export function outcomeKey(outcome: QuickOutcome & { readonly state: Exclude<Qui
 }
 
 /** Draft of a quick request: the default request target, for shows every open season above 0 of the quality. */
-export function quickDraft(view: Pick<DiscoverTitleView, 'kind' | 'tmdbId' | 'seasons'>, quality: Quality): RequestDraft {
+export function quickDraft(view: Pick<DiscoverTitleView, 'kind' | 'catalogueId' | 'seasons'>, quality: Quality): RequestDraft {
   return {
     kind: view.kind,
-    tmdbId: view.tmdbId,
+    catalogueId: view.catalogueId,
     quality,
     seasons: view.kind === 'show' ? allSeasons(seasonChoices(view.seasons, quality)) : [],
     advanced: null,

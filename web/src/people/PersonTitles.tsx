@@ -48,7 +48,7 @@ export function PersonTitles({ id }: { readonly id: string }) {
       {heading}
       <ul className="discover-grid" aria-labelledby="person-titles">
         {missing.slice(0, shown).map((entry) => (
-          <li key={`${entry.kind}-${entry.tmdbId}`}>
+          <li key={`${entry.kind}-${entry.catalogueId}`}>
             <DiscoverCard entry={entry} />
           </li>
         ))}

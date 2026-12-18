@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,7 +29,7 @@ public sealed class RequestAvailableTests(PostgresFixture postgres)
         await rig.RadarrAsync();
         var movies = await rig.LibraryAsync(RequestRig.Movies);
         var user = await rig.UserAsync("jane", u => u.AutoApprove = true, movies);
-        var request = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(user, new { kind = "movie", tmdbId = "603", is4K = false }));
+        var request = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(user, new { kind = "movie", catalogueId = "tmdb:603", is4K = false }));
         await rig.Sync.RunAsync(Ct);
         Assert.Equal(MediaRequestStatus.Sent, (await rig.RowAsync(request.Id)).Status);
 
@@ -41,13 +42,14 @@ public sealed class RequestAvailableTests(PostgresFixture postgres)
         rig.Clock.Advance(TimeSpan.FromHours(2));
         await rig.Sync.RunAsync(Ct);
 
-        Assert.Equal((NotificationKinds.RequestAvailable, $"request:{request.Id:D}:standard", (Guid?)item, (Guid?)movies, (DiscoverKind?)DiscoverKind.Movie, "603"),
-            (row.Kind, row.DedupeKey, row.TargetItemId, row.TargetLibraryId, row.TargetKind, row.TargetTmdbId));
+        Assert.Equal((NotificationKinds.RequestAvailable, $"request:{request.Id:D}:standard", (Guid?)item, (Guid?)movies, (DiscoverKind?)DiscoverKind.Movie, "tmdb", "603"),
+            (row.Kind, row.DedupeKey, row.TargetItemId, row.TargetLibraryId, row.TargetKind, row.TargetCatalogueProvider, row.TargetCatalogueKey));
         await using var db = await rig.ContextAsync();
         Assert.Equal(1, await db.UserNotifications.CountAsync(Ct));
         var viewer = await rig.Running.Host.Services.GetRequiredService<IItemVisibilityCache>().GetViewerAsync(user, Ct);
         var page = await rig.Running.Host.Services.GetRequiredService<NotificationService>().ListAsync(viewer!, null, 30, Ct);
-        Assert.Equal([("The Matrix", "standard")], page!.Items.Select(i => (i.Title!, i.Details["quality"])));
+        Assert.Equal([("The Matrix", "standard", "tmdb:603")], page!.Items.Select(i => (i.Title!, i.Details["quality"], i.Target.CatalogueId?.ToString())));
+        Assert.Equal("tmdb:603", request.CatalogueId.ToString());
     }
 
     [Theory]
@@ -63,9 +65,9 @@ public sealed class RequestAvailableTests(PostgresFixture postgres)
         var revokedRequest = await rig.AddRowAsync(revoked, r => r.Status = MediaRequestStatus.Available);
         var uhdRequest = await rig.AddRowAsync(uhd, r => { r.Status = MediaRequestStatus.Available; r.Is4K = true; });
 
-        Assert.False(await notifier.NotifyAsync(new RequestBecameAvailable(guestRequest.Id, guest, DiscoverKind.Movie, "1", false), Ct));
-        Assert.False(await notifier.NotifyAsync(new RequestBecameAvailable(revokedRequest.Id, revoked, DiscoverKind.Movie, "1", false), Ct));
-        Assert.True(await notifier.NotifyAsync(new RequestBecameAvailable(uhdRequest.Id, uhd, DiscoverKind.Movie, "1", true), Ct));
+        Assert.False(await notifier.NotifyAsync(new RequestBecameAvailable(guestRequest.Id, guest, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("1"), false), Ct));
+        Assert.False(await notifier.NotifyAsync(new RequestBecameAvailable(revokedRequest.Id, revoked, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("1"), false), Ct));
+        Assert.True(await notifier.NotifyAsync(new RequestBecameAvailable(uhdRequest.Id, uhd, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("1"), true), Ct));
 
         await using var db = await rig.ContextAsync();
         var row = await db.UserNotifications.AsNoTracking().SingleAsync(Ct);

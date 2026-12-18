@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Requests;
@@ -11,7 +12,7 @@ using Snugshelf.Metadata.Refresh;
 namespace Snugshelf.Metadata.Discover;
 
 /// <summary>
-/// TMDB titles for the request dialog, the request flow and the sync (D146), in the server language. Titles and the aired
+/// Catalogue titles (TMDB) for the request dialog, the request flow and the sync (D146), in the server language. Titles and the aired
 /// episodes of a season are kept in memory for <see cref="DiscoverService.CacheFor"/>, like the Discover lists.
 /// </summary>
 public sealed class DiscoverTitles(IDbContextFactory<SnugshelfDbContext> contexts, ITmdbClientProvider tmdb, TimeProvider time) : IDiscoverTitles
@@ -25,13 +26,16 @@ public sealed class DiscoverTitles(IDbContextFactory<SnugshelfDbContext> context
     private readonly ConcurrentDictionary<TitleKey, (TmdbTitle Title, DateTimeOffset ExpiresAt)> _titles = new();
     private readonly ConcurrentDictionary<SeasonKey, (IReadOnlyList<int> Aired, DateTimeOffset ExpiresAt)> _seasons = new();
 
-    public async Task<RequestResult<DiscoverTitle>> GetTitleAsync(DiscoverKind kind, string tmdbId, bool includeAiredEpisodes, CancellationToken cancellationToken)
+    public async Task<RequestResult<DiscoverTitle>> GetTitleAsync(DiscoverKind kind, CatalogueId catalogueId, bool includeAiredEpisodes, CancellationToken cancellationToken)
     {
-        if (!DiscoverService.IsTmdbId(tmdbId) || !Enum.IsDefined(kind))
-            return RequestResult<DiscoverTitle>.Fail(StatusCodes.Status400BadRequest, DiscoverService.TmdbIdInvalidCode, "kind is movie or show, tmdbId a positive number.");
+        var check = TransitionalCatalogue.CheckTitle(catalogueId);
+        if (check == CatalogueTitleCheck.Invalid || !Enum.IsDefined(kind))
+            return RequestResult<DiscoverTitle>.Fail(StatusCodes.Status400BadRequest, CatalogueErrors.IdInvalid, "kind is movie or show, catalogueId tmdb:<positive number>.");
+        if (check == CatalogueTitleCheck.NotServed)
+            return RequestResult<DiscoverTitle>.Fail(StatusCodes.Status404NotFound, CatalogueErrors.NotFound, "No catalogue serves this title.");
         if (tmdb.Client is not { } client)
             return Unavailable();
-        tmdbId = tmdbId.Trim();
+        var tmdbId = catalogueId.Key;
         string language;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
             language = MetadataLanguages.Resolve(null, await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false));
@@ -61,7 +65,7 @@ public sealed class DiscoverTitles(IDbContextFactory<SnugshelfDbContext> context
                 seasons.Add(new DiscoverSeason(season.Number, season.Name, season.EpisodeCount, season.AirDate, aired));
             }
             return RequestResult<DiscoverTitle>.Ok(new DiscoverTitle(
-                kind, tmdbId, title.Title, title.Year, title.Overview, title.PosterPath, title.TvdbId, title.IsAnime, seasons));
+                kind, catalogueId, title.Title, title.Year, title.Overview, title.PosterPath, AlternateIds(title.TvdbId), title.IsAnime, seasons));
         }
         catch (TmdbUnavailableException)
         {
@@ -81,6 +85,9 @@ public sealed class DiscoverTitles(IDbContextFactory<SnugshelfDbContext> context
         Store(_seasons, key, (aired, now + DiscoverService.CacheFor));
         return aired;
     }
+
+    private static Dictionary<string, string>? AlternateIds(string? tvdbId) =>
+        string.IsNullOrWhiteSpace(tvdbId) ? null : new Dictionary<string, string>(StringComparer.Ordinal) { ["tvdb"] = tvdbId.Trim() };
 
     private static void Store<TKey, TValue>(ConcurrentDictionary<TKey, TValue> cache, TKey key, TValue value)
         where TKey : notnull

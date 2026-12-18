@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
@@ -227,8 +228,13 @@ public sealed class ScanTests(PostgresFixture postgres)
         await using (var db = await h.ContextAsync())
         {
             var items = await db.Items.Where(i => i.LibraryId == library.Id).ToDictionaryAsync(i => i.Title, Ct);
-            Assert.Equal((today, AddedAtSource.Arr), (items["Dune"].AddedAt, items["Dune"].AddedAtSource));
-            Assert.Equal((MTime2019, AddedAtSource.MTime), (items["Heat"].AddedAt, items["Heat"].AddedAtSource));
+            Assert.Equal((today, AddedAtSource.Provider, TransitionalAddedAtProviders.Arr), (items["Dune"].AddedAt, items["Dune"].AddedAtSource, items["Dune"].AddedAtProvider));
+            Assert.Equal((MTime2019, AddedAtSource.MTime, (string?)null), (items["Heat"].AddedAt, items["Heat"].AddedAtSource, items["Heat"].AddedAtProvider));
+            using var client = h.Host.CreateClient();
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/items/{items["Dune"].Id}");
+            request.Headers.Authorization = TestAuth.Admin(Guid.CreateVersion7());
+            var view = System.Text.Json.JsonDocument.Parse(await (await client.SendAsync(request, Ct)).Content.ReadAsStringAsync(Ct)).RootElement;
+            Assert.Equal(("provider", "snugshelf.arr"), (view.GetProperty("addedAtSource").GetString(), view.GetProperty("addedAtProvider").GetString()));
         }
 
         // *arr kennt die Datei später: der nächste Voll-Scan ersetzt die MTime (Rangfolge neu angewandt).
@@ -237,7 +243,7 @@ public sealed class ScanTests(PostgresFixture postgres)
         await using (var db = await h.ContextAsync())
         {
             var heat = await db.Items.SingleAsync(i => i.LibraryId == library.Id && i.Title == "Heat", Ct);
-            Assert.Equal((today, AddedAtSource.Arr), (heat.AddedAt, heat.AddedAtSource));
+            Assert.Equal((today, AddedAtSource.Provider, TransitionalAddedAtProviders.Arr), (heat.AddedAt, heat.AddedAtSource, heat.AddedAtProvider));
         }
     }
 

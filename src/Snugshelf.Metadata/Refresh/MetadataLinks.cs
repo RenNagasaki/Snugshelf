@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Data;
 using Snugshelf.Metadata.Images;
@@ -112,11 +113,14 @@ public static class MetadataLinks
             {
                 var nameKey = Key(name);
                 person = tmdbId is not null
-                    ? await db.People.FirstOrDefaultAsync(p => p.TmdbId == tmdbId, cancellationToken).ConfigureAwait(false)
-                    : await db.People.Where(p => p.NameKey == nameKey).OrderBy(p => p.TmdbId != null).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+                    ? await db.People.FirstOrDefaultAsync(p => p.ProviderId == TransitionalCatalogue.TmdbProviderId && p.ProviderKey == tmdbId, cancellationToken).ConfigureAwait(false)
+                    : await db.People.Where(p => p.NameKey == nameKey).OrderBy(p => p.ProviderKey != null).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
                 if (person is null)
                 {
-                    person = new Person { Name = name, NameKey = nameKey, TmdbId = tmdbId };
+                    person = new Person
+                    {
+                        Name = name, NameKey = nameKey, ProviderId = tmdbId is null ? null : TransitionalCatalogue.TmdbProviderId, ProviderKey = tmdbId,
+                    };
                     db.People.Add(person);
                 }
                 people[cacheKey] = person;
@@ -154,14 +158,16 @@ public static class MetadataLinks
             name = name[..Collection.MaxNameLength];
         var key = Key(name);
         // Manual and smart collections (D155 (k)) share names freely; only TMDB/NFO rows are found and replaced here.
-        var tmdbCollections = db.Collections.Where(c => c.Kind == CollectionKind.Tmdb);
+        var tmdbCollections = db.Collections.Where(c => c.Kind == CollectionKind.Provider);
+        var providerId = tmdbId is null ? null : TransitionalCatalogue.TmdbProviderId;
         var collection = (tmdbId is not null
-                ? await tmdbCollections.FirstOrDefaultAsync(c => c.TmdbId == tmdbId, cancellationToken).ConfigureAwait(false)
+                ? await tmdbCollections.FirstOrDefaultAsync(c => c.ProviderId == providerId && c.ProviderKey == tmdbId, cancellationToken).ConfigureAwait(false)
                 : await tmdbCollections.FirstOrDefaultAsync(c => c.NameKey == key, cancellationToken).ConfigureAwait(false))
-            ?? db.Collections.Local.FirstOrDefault(c => c.Kind == CollectionKind.Tmdb && ((tmdbId != null && c.TmdbId == tmdbId) || c.NameKey == key));
+            ?? db.Collections.Local.FirstOrDefault(c => c.Kind == CollectionKind.Provider
+                && ((tmdbId != null && c.ProviderId == providerId && c.ProviderKey == tmdbId) || c.NameKey == key));
         if (collection is null)
         {
-            collection = new Collection { Name = name, NameKey = key, TmdbId = tmdbId, Kind = CollectionKind.Tmdb };
+            collection = new Collection { Name = name, NameKey = key, ProviderId = providerId, ProviderKey = tmdbId, Kind = CollectionKind.Provider };
             db.Collections.Add(collection);
         }
         var links = await (from l in db.ItemCollections

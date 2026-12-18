@@ -470,7 +470,7 @@ public sealed partial class LibraryScanner(
         private void Add(DiscoveredFile file, ScanRoot root, ParsedMediaPath parsed, ProbeResult? probed)
         {
             var siblings = _listing.NamesIn(Path.GetDirectoryName(file.Path) ?? string.Empty);
-            var (addedAt, source) = AddedAtRules.Resolve(now, ArrDate(file.Path), NfoDate(file.Path, siblings),
+            var addedAt = AddedAtRules.Resolve(now, ArrDate(file.Path), NfoDate(file.Path, siblings),
                 SnugshelfDbContext.TruncateToMicroseconds(file.MTime), root.Folder.InitialScanCompletedAt is null);
 
             // Hierarchie: oberstes Item über den Anker, darunter über (Eltern, Art, Nummer).
@@ -487,7 +487,7 @@ public sealed partial class LibraryScanner(
                     parent = found;
                     continue;
                 }
-                var item = Create(wanted, parent, addedAt, source);
+                var item = Create(wanted, parent, addedAt);
                 if (level == 0)
                     _anchors[anchorKey] = item.Id;
                 else if (wanted.IndexNumber is { } index)
@@ -537,7 +537,7 @@ public sealed partial class LibraryScanner(
             Touch(mediaFile);
         }
 
-        private Item Create(ParsedItem parsed, Item? parent, DateTimeOffset addedAt, AddedAtSource source)
+        private Item Create(ParsedItem parsed, Item? parent, AddedAtValue addedAt)
         {
             var title = parsed.Title.Length > Item.MaxTitleLength ? parsed.Title[..Item.MaxTitleLength] : parsed.Title;
             var item = new Item
@@ -550,8 +550,9 @@ public sealed partial class LibraryScanner(
                 Year = parsed.Year,
                 IndexNumber = parsed.IndexNumber,
                 ParentIndexNumber = parsed.ParentIndexNumber,
-                AddedAt = addedAt,
-                AddedAtSource = source,
+                AddedAt = addedAt.At,
+                AddedAtSource = addedAt.Source,
+                AddedAtProvider = addedAt.Provider,
                 CreatedAt = now,
                 UpdatedAt = now,
                 // Neue Kinder erben die wirksame Stufe (DATA_MODEL „Altersfreigabe“), die eigene setzt erst der Match.
@@ -835,7 +836,7 @@ public sealed partial class LibraryScanner(
             var siblings = _listing.NamesIn(Path.GetDirectoryName(file.Path) ?? string.Empty);
             var nfo = arr is null ? NfoDate(file.Path, siblings) : null;
             if (AddedAtRules.Reapply(leaf.AddedAtSource, now, arr, nfo) is { } better)
-                (leaf.AddedAt, leaf.AddedAtSource) = better;
+                (leaf.AddedAt, leaf.AddedAtSource, leaf.AddedAtProvider) = better;
         }
 
         /// <summary>

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Metadata;
@@ -23,12 +24,12 @@ public sealed record DiscoverVideoView(string Key, string? Name, string Type, st
 public sealed record DiscoverCreditView(Guid PersonId, string Name, CreditKind Kind, string? Role, string? PhotoUrl);
 
 /// <summary>
-/// <c>GET /discover/{kind}/{tmdbId}/details</c>. <see cref="ContentRating"/> is the raw certification of the Discover region,
+/// <c>GET /discover/{kind}/{catalogueId}/details</c>. <see cref="ContentRating"/> is the raw certification of the Discover region,
 /// <see cref="AgeRating"/> its age level (<c>null</c> without a table for that country or for an unknown value),
 /// <see cref="Rating"/> 0 to 100 like <see cref="DiscoverEntry.Rating"/>, <see cref="RuntimeMinutes"/> in minutes.
 /// </summary>
 public sealed record DiscoverDetailsView(
-    DiscoverKind Kind, string TmdbId, string Title, string? OriginalTitle, int? Year, string? Tagline, string? Overview, IReadOnlyList<string> Genres,
+    DiscoverKind Kind, CatalogueId CatalogueId, string Title, string? OriginalTitle, int? Year, string? Tagline, string? Overview, IReadOnlyList<string> Genres,
     int? RuntimeMinutes, string? ContentRating, int? AgeRating, int? Rating, int VoteCount, string? PosterUrl, string? BackdropUrl,
     IReadOnlyList<DiscoverImageView> Gallery, IReadOnlyList<DiscoverVideoView> Trailers, IReadOnlyList<DiscoverCreditView> Cast,
     IReadOnlyList<DiscoverCreditView> Crew, Guid? ItemId, bool Watchlist, Availability Availability);
@@ -41,14 +42,17 @@ public sealed partial class DiscoverService
     /// listed people become local people (<see cref="DiscoverPeople"/>); <c>itemId</c>, <c>watchlist</c> and <c>availability</c>
     /// as in the lists. A title TMDB marks adult is not found.
     /// </summary>
-    public async Task<ItemResult<DiscoverDetailsView>> DetailsAsync(ItemViewer viewer, DiscoverKind kind, string tmdbId, CancellationToken cancellationToken)
+    public async Task<ItemResult<DiscoverDetailsView>> DetailsAsync(ItemViewer viewer, DiscoverKind kind, CatalogueId catalogueId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(viewer);
-        if (!IsTmdbId(tmdbId) || !Enum.IsDefined(kind))
-            return ItemResult<DiscoverDetailsView>.Fail(StatusCodes.Status400BadRequest, TmdbIdInvalidCode, "kind is movie or show, tmdbId a positive number.");
+        var check = TransitionalCatalogue.CheckTitle(catalogueId);
+        if (check == CatalogueTitleCheck.Invalid || !Enum.IsDefined(kind))
+            return ItemResult<DiscoverDetailsView>.Fail(StatusCodes.Status400BadRequest, IdInvalidCode, "kind is movie or show, catalogueId tmdb:<positive number>.");
+        if (check == CatalogueTitleCheck.NotServed)
+            return ItemResult<DiscoverDetailsView>.Fail(StatusCodes.Status404NotFound, NotFoundCode, "No catalogue serves this title.");
         if (tmdb.Client is not { } client)
             return Unavailable<DiscoverDetailsView>();
-        tmdbId = tmdbId.Trim();
+        var tmdbId = catalogueId.Key;
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var (language, trailerLanguages) = await ViewerLanguages.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
         var region = RegionOf(language);
@@ -78,7 +82,7 @@ public sealed partial class DiscoverService
 
         var age = details.Certification is { } certification && ages.HasTable(region) ? ages.Evaluate($"{region}:{certification}", region).Age : null;
         return new ItemResult<DiscoverDetailsView>(new DiscoverDetailsView(
-            kind, tmdbId, details.Title, details.OriginalTitle, details.Year, details.Tagline, details.Overview, details.Genres, details.RuntimeMinutes,
+            kind, catalogueId, details.Title, details.OriginalTitle, details.Year, details.Tagline, details.Overview, details.Genres, details.RuntimeMinutes,
             details.Certification, age, details.Rating, details.VoteCount,
             Sign(details.PosterPath, TmdbImageKind.Poster, TmdbImageSizes.W780),
             Sign(details.BackdropPath, TmdbImageKind.Backdrop, TmdbImageSizes.W1280),

@@ -214,7 +214,7 @@ describe('library tabs', () => {
   it('Stoebern of a show library asks airing today of the shows area', async () => {
     const lib = library();
     const fetch = fetchWith(lib, (url) =>
-      url.pathname === '/api/v1/discover' ? json({ page: 1, totalPages: 1, items: [{ kind: 'show', tmdbId: '7', title: `Hit ${url.searchParams.get('list') ?? ''}`, year: 2026, overview: null, posterUrl: null, rating: null, itemId: null, watchlist: false }] }) : null,
+      url.pathname === '/api/v1/discover' ? json({ page: 1, totalPages: 1, items: [{ kind: 'show', catalogueId: 'tmdb:7', title: `Hit ${url.searchParams.get('list') ?? ''}`, year: 2026, overview: null, posterUrl: null, rating: null, itemId: null, watchlist: false }] }) : null,
     );
     const router = await renderAt(fetch, '/library/lib/browse', { '/library/$id/browse': BrowseTab });
 
@@ -236,7 +236,7 @@ describe('library tabs', () => {
 
   it('Stoebern opens the list named in the URL, and a list the library lacks falls back to trending', async () => {
     const fetch = fetchWith(library(), (url) =>
-      url.pathname === '/api/v1/discover' ? json({ page: 1, totalPages: 1, items: [{ kind: 'show', tmdbId: '7', title: `Hit ${url.searchParams.get('list') ?? ''}`, year: 2026, overview: null, posterUrl: null, rating: null, itemId: null, watchlist: false }] }) : null,
+      url.pathname === '/api/v1/discover' ? json({ page: 1, totalPages: 1, items: [{ kind: 'show', catalogueId: 'tmdb:7', title: `Hit ${url.searchParams.get('list') ?? ''}`, year: 2026, overview: null, posterUrl: null, rating: null, itemId: null, watchlist: false }] }) : null,
     );
     await renderAt(fetch, '/library/lib/browse?list=onTheAir', { '/library/$id/browse': BrowseTab });
     await screen.findAllByText('Hit onTheAir');

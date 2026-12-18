@@ -13,7 +13,7 @@ public sealed partial class StorePolicyTests
     /// <summary>A request as <c>getRequest</c> serializes it: downloading at 40 % to a 4K target with overrides.</summary>
     private static JsonObject Request(string status = "sent", string? failureCode = null) => Parse($$"""
         {"id": "0195d1aa-0000-7000-8000-000000000001", "userId": "0195d1aa-0000-7000-8000-0000000000aa", "userName": "jane",
-         "kind": "movie", "tmdbId": "693134", "title": "Dune: Part Two", "year": 2024, "posterUrl": "/api/v1/images/tmdb/dune.jpg?st=1",
+         "kind": "movie", "catalogueId": "tmdb:693134", "title": "Dune: Part Two", "year": 2024, "posterUrl": "/api/v1/images/tmdb/dune.jpg?st=1",
          "is4K": true, "seasons": null, "status": "{{status}}", "targetId": "{{Target}}", "targetName": "UHD", "targetFallback": true,
          "qualityProfileId": 8, "rootFolderPath": "/movies4k", "tags": [3, 5], "failureCode": {{(failureCode is null ? "null" : $"\"{failureCode}\"")}},
          "decidedByUserId": null, "decidedAt": null, "declineReason": null, "createdAt": "2027-01-01T10:00:00+00:00",
@@ -30,7 +30,7 @@ public sealed partial class StorePolicyTests
             expected[field] = null;
         expected["targetFallback"] = false;
         expected["labels"] = new JsonObject { ["status"] = "Angefragt", ["quality"] = "4K" };
-        expected["view"] = new JsonObject { ["route"] = "discover/movie/693134", ["poster"] = "/api/v1/images/tmdb/dune.jpg?st=1" };
+        expected["view"] = new JsonObject { ["route"] = "discover/movie/tmdb:693134", ["poster"] = "/api/v1/images/tmdb/dune.jpg?st=1" };
         Assert.True(JsonNode.DeepEquals(expected, entry), entry.ToJsonString());
     }
 
@@ -82,7 +82,7 @@ public sealed partial class StorePolicyTests
     private static JsonObject Entry(string standard, string uhd, double? progress = null)
     {
         var entry = Parse("""
-            {"kind": "show", "tmdbId": "1399", "title": "Game of Thrones", "year": 2011, "overview": null, "posterUrl": null, "rating": null,
+            {"kind": "show", "catalogueId": "tmdb:1399", "title": "Game of Thrones", "year": 2011, "overview": null, "posterUrl": null, "rating": null,
              "itemId": null, "watchlist": true, "addedAt": null}
             """);
         entry["availability"] = new JsonObject
@@ -101,7 +101,7 @@ public sealed partial class StorePolicyTests
     public void Apple_quality_state_on_discover_entries_wishes_and_recommendations(string state, string sent, string label)
     {
         var entry = Enrich(EnrichedModels.DiscoverEntry, Entry(state, "none", state == "downloading" ? 0.4 : null), Apple());
-        var recommendation = Parse("""{"id": "r1", "from": {"id": "u", "name": "bob", "avatarUrl": null}, "note": null, "createdAt": "2027-01-01T11:00:00+00:00", "kind": "show", "tmdbId": "1399", "item": null}""");
+        var recommendation = Parse("""{"id": "r1", "from": {"id": "u", "name": "bob", "avatarUrl": null}, "note": null, "createdAt": "2027-01-01T11:00:00+00:00", "kind": "show", "catalogueId": "tmdb:1399", "item": null}""");
         recommendation["title"] = Entry(state, "none", 0.4);
         Enrich(EnrichedModels.RecommendationView, recommendation, Apple());
 
@@ -124,14 +124,14 @@ public sealed partial class StorePolicyTests
     public void Apple_quality_state_on_title_seasons_and_details()
     {
         var title = Parse("""
-            {"kind": "show", "tmdbId": "1399", "title": "Game of Thrones", "year": 2011, "overview": null, "posterUrl": null, "itemId": null, "watchlist": false,
+            {"kind": "show", "catalogueId": "tmdb:1399", "title": "Game of Thrones", "year": 2011, "overview": null, "posterUrl": null, "itemId": null, "watchlist": false,
              "availability": {"standard": {"state": "partial", "progress": null}, "uhd": {"state": "downloading", "progress": 0.2}},
              "seasons": [{"number": 1, "name": "Season 1", "episodeCount": 10, "airDate": "2011-04-17", "standard": "available", "uhd": "downloading"},
                          {"number": 2, "name": "Season 2", "episodeCount": 1, "airDate": null, "standard": "partial", "uhd": "none"}],
              "rights": {}}
             """);
         var details = Parse("""
-            {"kind": "movie", "tmdbId": "603", "title": "The Matrix", "year": 1999, "runtimeMinutes": 136, "contentRating": "FSK 16", "ageRating": 16,
+            {"kind": "movie", "catalogueId": "tmdb:603", "title": "The Matrix", "year": 1999, "runtimeMinutes": 136, "contentRating": "FSK 16", "ageRating": 16,
              "posterUrl": "/p", "backdropUrl": "/b", "cast": [], "crew": [], "itemId": null, "watchlist": false,
              "availability": {"standard": {"state": "downloading", "progress": 0.7}, "uhd": {"state": "none", "progress": null}}}
             """);

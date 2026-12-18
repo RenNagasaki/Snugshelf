@@ -49,7 +49,7 @@
         "title": "Titel",
         "year": "Jahr",
         "matchState": "Zuordnung",
-        "tmdbId": "TMDB-ID",
+        "catalogueId": "Katalog-ID",
         "addedAt": "Hinzugefügt",
         "actions": "Aktionen"
       },

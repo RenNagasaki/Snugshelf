@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
@@ -38,7 +39,7 @@ public sealed class CollectionConditionTests(PostgresFixture postgres)
         var collection = new Collection
         {
             Name = name, NameKey = MetadataLinks.Key(name), Kind = kind, LibraryId = libraryId, OwnerUserId = ownerId, FilterJson = filterJson,
-            TmdbId = kind == CollectionKind.Tmdb ? "10" : null,
+            ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = kind == CollectionKind.Provider ? "10" : null,
         };
         db.Collections.Add(collection);
         db.ItemCollections.AddRange(itemIds.Select(id => new ItemCollection { ItemId = id, CollectionId = collection.Id }));
@@ -68,7 +69,7 @@ public sealed class CollectionConditionTests(PostgresFixture postgres)
         await AddCollectionAsync(host, "Weg damit", CollectionKind.Manual, movies.Id, null, null, films[1].Id);
         Assert.Equal([films[1].Id], await MatchesAsync(host, inRule));
 
-        await AddCollectionAsync(host, "WEG DAMIT", CollectionKind.Tmdb, null, null, null, films[2].Id);
+        await AddCollectionAsync(host, "WEG DAMIT", CollectionKind.Provider, null, null, null, films[2].Id);
         Assert.Equal(new[] { films[1].Id, films[2].Id }.Order(), await MatchesAsync(host, inRule));
 
         await using (var db = await host.ContextAsync())

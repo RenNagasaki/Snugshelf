@@ -17,7 +17,7 @@ export type BlockedUser = components['schemas']['BlockedUserView'];
 export const userBlocksEvent = 'user-blocks';
 
 /** What is recommended: a library item, or a Discover title by kind and TMDB id. */
-export type RecommendTarget = { readonly itemId: string } | { readonly kind: 'movie' | 'show'; readonly tmdbId: string };
+export type RecommendTarget = { readonly itemId: string } | { readonly kind: 'movie' | 'show'; readonly catalogueId: string };
 
 export const socialKeys = {
   reviews: (itemId: string) => ['reviews', itemId] as const,
@@ -75,7 +75,7 @@ export function useReviewActions(itemId: string) {
 }
 
 function targetQuery(target: RecommendTarget) {
-  return 'itemId' in target ? { itemId: target.itemId } : { kind: target.kind, tmdbId: target.tmdbId };
+  return 'itemId' in target ? { itemId: target.itemId } : { kind: target.kind, catalogueId: target.catalogueId };
 }
 
 export function useRecipients(target: RecommendTarget) {
@@ -96,7 +96,7 @@ export function useSendRecommendation(target: RecommendTarget) {
           body: {
             itemId: 'itemId' in target ? target.itemId : null,
             kind: 'kind' in target ? target.kind : null,
-            tmdbId: 'tmdbId' in target ? target.tmdbId : null,
+            catalogueId: 'catalogueId' in target ? target.catalogueId : null,
             userIds: [...userIds],
             note: note.trim() === '' ? null : note,
           },

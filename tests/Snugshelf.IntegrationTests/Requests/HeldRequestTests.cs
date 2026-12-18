@@ -17,9 +17,9 @@ public sealed class HeldRequestTests(PostgresFixture postgres)
 
     private static readonly (int? W, int? H) Hd = (1920, 1080);
 
-    private static object Movie(string tmdbId, bool is4K = false) => new { kind = "movie", tmdbId, is4K };
+    private static object Movie(string tmdbId, bool is4K = false) => new { kind = "movie", catalogueId = "tmdb:" + tmdbId, is4K };
 
-    private static object Show(params int[] seasons) => new { kind = "show", tmdbId = "1399", is4K = false, seasons };
+    private static object Show(params int[] seasons) => new { kind = "show", catalogueId = "tmdb:1399", is4K = false, seasons };
 
     private static ArrLibraryEntry Held(Guid instance, int entryId, DiscoverKind kind, string? tmdbId, int profile, string? tvdbId = null, List<int>? seasons = null) => new()
     {
@@ -96,8 +96,8 @@ public sealed class HeldRequestTests(PostgresFixture postgres)
         await rig.TargetAsync(radarr, new { name = "UHD", is4K = true, isDefault = true, qualityProfileId = 9, rootFolderPath = "/movies" });
         var user = await rig.UserAsync("jane", u => u.AutoApprove = true);
         await HoldAsync(rig, Held(radarr, 31, DiscoverKind.Movie, "603", 9), Held(radarr, 32, DiscoverKind.Movie, "550", 9));
-        var pending = await rig.AddRowAsync(user, r => (r.TmdbId, r.Title, r.TargetId) = ("550", "Fight Club", standardTarget));
-        var failed = await rig.AddRowAsync(user, r => (r.TmdbId, r.Title, r.TargetId, r.Status) = ("550", "Fight Club", standardTarget, MediaRequestStatus.Failed));
+        var pending = await rig.AddRowAsync(user, r => (r.CatalogueKey, r.Title, r.TargetId) = ("550", "Fight Club", standardTarget));
+        var failed = await rig.AddRowAsync(user, r => (r.CatalogueKey, r.Title, r.TargetId, r.Status) = ("550", "Fight Club", standardTarget, MediaRequestStatus.Failed));
         rig.Arr.Log.Clear();
 
         Assert.Equal((HttpStatusCode.Conflict, RequestErrors.AlreadyAvailable), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Movie("603"))));

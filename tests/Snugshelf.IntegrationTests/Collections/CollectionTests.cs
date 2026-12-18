@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,7 +36,7 @@ public sealed class CollectionTests(PostgresFixture postgres)
     private static async Task<Collection> AddTmdbCollectionAsync(ItemHost host, string name, params Guid[] itemIds)
     {
         await using var db = await host.ContextAsync();
-        var collection = new Collection { Name = name, NameKey = MetadataLinks.Key(name), TmdbId = "77" + itemIds.Length };
+        var collection = new Collection { Name = name, NameKey = MetadataLinks.Key(name), ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "77" + itemIds.Length };
         db.Collections.Add(collection);
         db.ItemCollections.AddRange(itemIds.Select(id => new ItemCollection { ItemId = id, CollectionId = collection.Id }));
         await db.SaveChangesAsync(Ct);
@@ -102,8 +103,8 @@ public sealed class CollectionTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Forbidden, (await host.SendAsync(HttpMethod.Post, "/collections", new { libraryId = movies.Id, name = "X", kind = "manual" }, guest)).StatusCode);
         var blank = await host.SendAsync(HttpMethod.Post, "/collections", new { libraryId = movies.Id, name = "   ", kind = "manual" }, user);
         Assert.Equal("collection.name_invalid", await ItemHost.CodeAsync(blank));
-        var tmdbKind = await host.SendAsync(HttpMethod.Post, "/collections", new { libraryId = movies.Id, name = "X", kind = "tmdb" }, user);
-        Assert.Equal("collection.kind_invalid", await ItemHost.CodeAsync(tmdbKind));
+        var providerKind = await host.SendAsync(HttpMethod.Post, "/collections", new { libraryId = movies.Id, name = "X", kind = "provider" }, user);
+        Assert.Equal("collection.kind_invalid", await ItemHost.CodeAsync(providerKind));
 
         var mine = await CreateAsync(host, user, new { libraryId = movies.Id, name = "Mine", kind = "manual" });
         var wrong = await host.SendAsync(HttpMethod.Put, $"/collections/{mine.Id}/items", new { add = new[] { foreign[0].Id } }, user);
@@ -170,6 +171,42 @@ public sealed class CollectionTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Provider_collections_answer_kind_provider_with_their_provider_and_nfo_sets_without_one(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres);
+        var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var films = await BrowseSeed.AddAsync(host, library.Id, new SeedItem("Alien"), new SeedItem("Brazil"), new SeedItem("Cube"));
+        await using (var db = await host.ContextAsync())
+        {
+            await MetadataLinks.SetCollectionAsync(db, films[0].Id, "Alien Collection", "8091", Ct);
+            await MetadataLinks.SetCollectionAsync(db, films[1].Id, "Brazil Set", null, Ct);
+            await db.SaveChangesAsync(Ct);
+        }
+        var manual = await CreateAsync(host, host.AdminId, new { libraryId = library.Id, name = "Cube Night", kind = "manual", shared = true, itemIds = new[] { films[2].Id } });
+
+        var response = await host.SendAsync(HttpMethod.Get, $"/libraries/{library.Id}/collections");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var list = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(
+            [("Alien Collection", "provider", "tmdb"), ("Brazil Set", "provider", null), ("Cube Night", "manual", null)],
+            list.RootElement.EnumerateArray()
+                .Select(c => (c.GetProperty("name").GetString(), c.GetProperty("kind").GetString(), c.GetProperty("provider").GetString()))
+                .OrderBy(c => c.Item1, StringComparer.Ordinal));
+        await using var check = await host.ContextAsync();
+        var tmdb = await check.Collections.SingleAsync(c => c.Name == "Alien Collection", Ct);
+        Assert.Equal((CollectionKind.Provider, TransitionalCatalogue.TmdbProviderId, "8091"), (tmdb.Kind, tmdb.ProviderId, tmdb.ProviderKey));
+        var page = await host.ReadAsync<CollectionPage>(await host.SendAsync(HttpMethod.Get, $"/collections/{tmdb.Id}"));
+        Assert.Equal((CollectionKind.Provider, "tmdb"), (page.Collection.Kind, page.Collection.Provider));
+        Assert.Equal((CollectionKind.Manual, (string?)null), (manual.Kind, manual.Provider));
+
+        var oldKind = await host.SendAsync(HttpMethod.Post, "/collections", new { libraryId = library.Id, name = "X", kind = "tmdb" });
+        Assert.Equal(HttpStatusCode.BadRequest, oldKind.StatusCode);
+        await using var after = await host.ContextAsync();
+        Assert.False(await after.Collections.AnyAsync(c => c.Name == "X", Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task Refresh_links_and_housekeeping_leave_manual_and_smart_collections_alone(DatabaseKind kind)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
@@ -187,7 +224,7 @@ public sealed class CollectionTests(PostgresFixture postgres)
         }
         await using (var db = await host.ContextAsync())
         {
-            var tmdb = await db.Collections.SingleAsync(c => c.Kind == CollectionKind.Tmdb, Ct);
+            var tmdb = await db.Collections.SingleAsync(c => c.Kind == CollectionKind.Provider, Ct);
             Assert.Equal("Alien Collection", tmdb.Name);
             Assert.NotEqual(manual.Id, tmdb.Id);
             Assert.True(await db.ItemCollections.AnyAsync(l => l.CollectionId == manual.Id && l.ItemId == films[0].Id, Ct));
@@ -204,7 +241,7 @@ public sealed class CollectionTests(PostgresFixture postgres)
         }
         await using var check = await host.ContextAsync();
         Assert.Equal(
-            new[] { ("Alien Collection", CollectionKind.Manual), ("Leer", CollectionKind.Manual), ("Other Saga", CollectionKind.Tmdb), ("Western", CollectionKind.Smart) },
+            new[] { ("Alien Collection", CollectionKind.Manual), ("Leer", CollectionKind.Manual), ("Other Saga", CollectionKind.Provider), ("Western", CollectionKind.Smart) },
             (await check.Collections.Select(c => new { c.Name, c.Kind }).ToListAsync(Ct)).Select(c => (c.Name, c.Kind)).Order());
         Assert.True(await check.ItemCollections.AnyAsync(l => l.CollectionId == manual.Id, Ct));
         Assert.Contains(empty.Id, await check.Collections.Select(c => c.Id).ToListAsync(Ct));

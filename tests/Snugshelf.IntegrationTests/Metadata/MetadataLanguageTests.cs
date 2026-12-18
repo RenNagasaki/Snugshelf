@@ -151,7 +151,7 @@ public sealed class MetadataLanguageTests(PostgresFixture postgres)
         context.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = "tmdb", Value = "603" });
         await context.SaveChangesAsync(Ct);
         // Wie nach einem Match (D119), sonst sucht der Refresh vorher neu.
-        await context.Items.Where(i => i.Id == movie.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.MatchQuery, "Matrix|"), Ct);
+        await context.Items.Where(i => i.Id == movie.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.MatchKey, "Matrix|"), Ct);
         return movie.Id;
     }
 

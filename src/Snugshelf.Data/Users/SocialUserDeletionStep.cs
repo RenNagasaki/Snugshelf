@@ -33,9 +33,9 @@ internal sealed class SocialUserDeletionStep : IUserDeletionStep
         await db.YouTubeSeenVideos.Where(v => v.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.YouTubeVideoStates.Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.UserBlocks.Where(b => b.BlockerUserId == userId || b.BlockedUserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-        var personal = db.Collections.Where(c => c.OwnerUserId == userId && c.Kind != CollectionKind.Tmdb).Select(c => c.Id);
+        var personal = db.Collections.Where(c => c.OwnerUserId == userId && c.Kind != CollectionKind.Provider).Select(c => c.Id);
         await db.ItemCollections.Where(m => personal.Contains(m.CollectionId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-        await db.Collections.Where(c => c.OwnerUserId == userId && c.Kind != CollectionKind.Tmdb).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await db.Collections.Where(c => c.OwnerUserId == userId && c.Kind != CollectionKind.Provider).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.ItemCollections.Where(m => m.AddedByUserId == userId)
             .ExecuteUpdateAsync(u => u.SetProperty(m => m.AddedByUserId, (Guid?)null), cancellationToken).ConfigureAwait(false);
     }

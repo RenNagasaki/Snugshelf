@@ -67,5 +67,5 @@ public sealed class DiscoverPathTests
     [InlineData(null, false)]
     [InlineData("1234567890123", false)]
     public void Tmdb_ids_are_plain_positive_numbers(string? value, bool valid) =>
-        Assert.Equal(valid, DiscoverService.IsTmdbId(value));
+        Assert.Equal(valid, DiscoverService.IsTmdbNumber(value));
 }

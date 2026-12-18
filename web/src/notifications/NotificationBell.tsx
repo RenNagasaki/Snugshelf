@@ -78,7 +78,7 @@ function GroupRow({ group, now }: { readonly group: NotificationGroup; readonly 
             {text}
           </Link>
         ) : (
-          <Link className="notification-text" to="/discover/$kind/$tmdbId" params={{ kind: link.kind, tmdbId: link.tmdbId }} onClick={open}>
+          <Link className="notification-text" to="/discover/$kind/$catalogueId" params={{ kind: link.kind, catalogueId: link.catalogueId }} onClick={open}>
             {text}
           </Link>
         )}

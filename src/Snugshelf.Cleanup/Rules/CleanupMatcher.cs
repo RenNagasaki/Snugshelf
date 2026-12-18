@@ -296,7 +296,7 @@ public sealed class CleanupMatcher(
             ? await NamesAsync(named, ids => from l in db.ItemCollections
                                              where ids.Contains(l.ItemId)
                                              join c in db.Collections on l.CollectionId equals c.Id
-                                             where c.Kind == CollectionKind.Tmdb || c.OwnerUserId == null
+                                             where c.Kind == CollectionKind.Provider || c.OwnerUserId == null
                                              select new NameRow(l.ItemId, c.NameKey), cancellationToken).ConfigureAwait(false)
             : null;
         if (collections is not null && smart is { Count: > 0 })

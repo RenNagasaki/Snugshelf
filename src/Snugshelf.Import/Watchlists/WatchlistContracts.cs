@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
 
@@ -12,7 +13,11 @@ public sealed record WatchlistExternalId(string Provider, string Value);
 /// </summary>
 public sealed record WatchlistEntry(DiscoverKind Kind, string Title, int? Year, IReadOnlyList<WatchlistExternalId> ExternalIds, DateTimeOffset? AddedAt)
 {
-    public string? TmdbId => ExternalIds.FirstOrDefault(i => i.Provider == "tmdb")?.Value;
+    /// <summary>The title in the catalogue: the first well-formed external id of the catalogue provider, else <c>null</c>.</summary>
+    public CatalogueId? CatalogueId =>
+        ExternalIds.Where(i => i.Provider == TransitionalCatalogue.TmdbProviderId)
+            .Select(i => Core.Catalogue.CatalogueId.TryCreate(i.Provider, i.Value, out var id) ? id : (CatalogueId?)null)
+            .FirstOrDefault(id => id is not null);
 }
 
 /// <summary>A read watchlist; <see cref="Private"/> = the source refused it (privacy setting of the account).</summary>

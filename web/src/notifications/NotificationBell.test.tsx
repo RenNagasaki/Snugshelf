@@ -28,13 +28,13 @@ const entry = (id: string, kind: string, extra: Partial<NotificationView> = {}):
   createdAt: recent,
   read: false,
   title: 'Dark',
-  target: { itemId: null, libraryId: null, kind: null, tmdbId: null },
+  target: { itemId: null, libraryId: null, kind: null, catalogueId: null },
   details: {},
   ...extra,
 });
 
 const episode = (id: string, n: string) =>
-  entry(id, 'episode-on-shelf', { target: { itemId: `ep-${n}`, libraryId: 'lib', kind: null, tmdbId: null }, details: { showId: 'show-1', season: '1', episode: n } });
+  entry(id, 'episode-on-shelf', { target: { itemId: `ep-${n}`, libraryId: 'lib', kind: null, catalogueId: null }, details: { showId: 'show-1', season: '1', episode: n } });
 
 interface Box {
   items: NotificationView[];
@@ -64,7 +64,7 @@ function renderBell(box: Box) {
   });
   const home = createRoute({ getParentRoute: () => root, path: '/', component: () => <h2>home</h2> });
   const item = createRoute({ getParentRoute: () => root, path: '/item/$id', component: () => <h2>item page</h2> });
-  const discover = createRoute({ getParentRoute: () => root, path: '/discover/$kind/$tmdbId', component: () => <h2>discover page</h2> });
+  const discover = createRoute({ getParentRoute: () => root, path: '/discover/$kind/$catalogueId', component: () => <h2>discover page</h2> });
   const router = createRouter({ routeTree: root.addChildren([home, item, discover]), history: createMemoryHistory({ initialEntries: ['/'] }) });
   render(
     <ServicesProvider services={services}>
@@ -101,7 +101,7 @@ describe('NotificationBell (D155)', () => {
   });
 
   it('opens a focused panel that keeps the focus inside and closes on Escape back to the bell', async () => {
-    renderBell({ items: [entry('a', 'request-available', { target: { itemId: null, libraryId: null, kind: 'movie', tmdbId: '603' }, title: 'The Matrix' })], unread: 1 });
+    renderBell({ items: [entry('a', 'request-available', { target: { itemId: null, libraryId: null, kind: 'movie', catalogueId: 'tmdb:603' }, title: 'The Matrix' })], unread: 1 });
     const bell = await screen.findByRole('button', { name: 'Notifications, 1 unread' });
 
     fireEvent.click(bell);
@@ -132,7 +132,7 @@ describe('NotificationBell (D155)', () => {
   });
 
   it('groups the episodes of one show and day, opening the group marks every unread entry read', async () => {
-    const { calls, router } = renderBell({ items: [episode('n2', '2'), episode('n1', '1'), entry('r', 'request-available', { read: true, details: { quality: '4k' }, target: { itemId: 'movie-1', libraryId: 'lib', kind: 'movie', tmdbId: '603' } })], unread: 2 });
+    const { calls, router } = renderBell({ items: [episode('n2', '2'), episode('n1', '1'), entry('r', 'request-available', { read: true, details: { quality: '4k' }, target: { itemId: 'movie-1', libraryId: 'lib', kind: 'movie', catalogueId: 'tmdb:603' } })], unread: 2 });
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
     const panel = await screen.findByRole('dialog');
 
@@ -152,11 +152,11 @@ describe('NotificationBell (D155)', () => {
   });
 
   it('names the sender and the note of a recommendation and links to the Discover title', async () => {
-    const discover = { itemId: null, libraryId: null, kind: 'movie' as const, tmdbId: '603' };
+    const discover = { itemId: null, libraryId: null, kind: 'movie' as const, catalogueId: 'tmdb:603' };
     renderBell({
       items: [
         entry('a', 'recommendation', { title: 'The Matrix', target: discover, details: { fromName: 'Ada', note: 'Watch it at night' } }),
-        entry('b', 'recommendation', { title: 'Heat', target: { ...discover, tmdbId: '949' }, details: {} }),
+        entry('b', 'recommendation', { title: 'Heat', target: { ...discover, catalogueId: 'tmdb:949' }, details: {} }),
       ],
       unread: 2,
     });
@@ -165,12 +165,12 @@ describe('NotificationBell (D155)', () => {
 
     const links = (await within(panel).findAllByRole('listitem')).map((r) => within(r).getAllByRole('link')[0]);
     expect(links.map((l) => l?.textContent)).toEqual(['Ada recommends The Matrix to you: “Watch it at night”', 'Someone recommends Heat to you.']);
-    expect(links[0]?.getAttribute('href')).toBe('/discover/movie/603');
+    expect(links[0]?.getAttribute('href')).toBe('/discover/movie/tmdb%3A603');
   });
 
   it('names the channel of a new YouTube video and links to its watch page', async () => {
     renderBell({
-      items: [entry('y', 'youtube-video', { title: 'Episode 12', target: { itemId: null, libraryId: 'yt-lib', kind: null, tmdbId: null }, details: { videoId: 'abcDEF12345', channelTitle: 'Kurzgesagt' } })],
+      items: [entry('y', 'youtube-video', { title: 'Episode 12', target: { itemId: null, libraryId: 'yt-lib', kind: null, catalogueId: null }, details: { videoId: 'abcDEF12345', channelTitle: 'Kurzgesagt' } })],
       unread: 1,
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
@@ -183,7 +183,7 @@ describe('NotificationBell (D155)', () => {
 
   it('shows the generic text for a YouTube video YouTube could not resolve and still counts it', async () => {
     renderBell({
-      items: [entry('y', 'youtube-video', { title: null, target: { itemId: null, libraryId: 'yt-lib', kind: null, tmdbId: null }, details: { videoId: 'abcDEF12345' } })],
+      items: [entry('y', 'youtube-video', { title: null, target: { itemId: null, libraryId: 'yt-lib', kind: null, catalogueId: null }, details: { videoId: 'abcDEF12345' } })],
       unread: 1,
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
@@ -245,20 +245,20 @@ describe('NotificationBell (D155)', () => {
     const { emit } = renderBell(box);
     await screen.findByRole('button', { name: 'Notifications' });
 
-    box.items = [entry('a', 'episode-aired', { details: { season: '2', episode: '3', airDate: '2026-12-10' }, target: { itemId: null, libraryId: null, kind: 'show', tmdbId: '95396' } })];
+    box.items = [entry('a', 'episode-aired', { details: { season: '2', episode: '3', airDate: '2026-12-10' }, target: { itemId: null, libraryId: null, kind: 'show', catalogueId: 'tmdb:95396' } })];
     box.unread = 1;
     emit('notification', { userId: 'u1', change: 'created', notificationId: 'a' });
 
     const bell = await screen.findByRole('button', { name: 'Notifications, 1 unread' });
     fireEvent.click(bell);
     const link = await screen.findByRole('link', { name: 'Dark: season 2, episode 3 has aired.' });
-    expect(link.getAttribute('href')).toBe('/discover/show/95396');
+    expect(link.getAttribute('href')).toBe('/discover/show/tmdb%3A95396');
   });
 
   it('reports and blocks the sender of a recommendation, other kinds have no such actions', async () => {
     const recommendation = entry('n1', 'recommendation', {
       title: 'Heat',
-      target: { itemId: 'item-1', libraryId: null, kind: 'movie', tmdbId: '949' },
+      target: { itemId: 'item-1', libraryId: null, kind: 'movie', catalogueId: 'tmdb:949' },
       details: { recommendationId: 'rec-1', fromUserId: 'anna', fromName: 'Anna', note: 'Rude note.' },
     });
     const { calls } = renderBell({ items: [recommendation, entry('n2', 'request-available', { title: 'Alien' })], unread: 2 });

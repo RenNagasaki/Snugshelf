@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
@@ -30,16 +31,16 @@ public enum AdminContentSort
     Title,
     Year,
     MatchState,
-    TmdbId,
+    CatalogueId,
     AddedAt,
 }
 
 /// <summary>
 /// One row of the admin content overview. <see cref="Poster"/> is signed like item images (relative to <c>Http:BaseUrl</c>),
-/// <c>null</c> without a poster; <see cref="TmdbId"/> is <c>null</c> without one.
+/// <c>null</c> without a poster; <see cref="CatalogueId"/> (D166) is <c>null</c> without an external id of the catalogue provider.
 /// </summary>
 public sealed record AdminContentRow(
-    Guid Id, Guid LibraryId, ItemKind Kind, string Title, int? Year, ItemImageView? Poster, AdminMatchState MatchState, string? TmdbId,
+    Guid Id, Guid LibraryId, ItemKind Kind, string Title, int? Year, ItemImageView? Poster, AdminMatchState MatchState, CatalogueId? CatalogueId,
     DateTimeOffset AddedAt);
 
 /// <summary>A page of the admin content overview: <see cref="Total"/> rows match the filters, <see cref="Page"/> counts from 1.</summary>
@@ -86,12 +87,13 @@ public sealed class AdminContentService(IDbContextFactory<SnugshelfDbContext> co
 
         var identity = MetadataRefresher.IdentityProviderNames.ToList();
         var marker = LockedExternalIds;
+        var provider = TransitionalCatalogue.TmdbProviderId;
         var rows = filtered.Select(i => new Row
         {
             Item = i,
             HasIdentity = db.ExternalIds.Any(e => e.ItemId == i.Id && identity.Contains(e.Provider)),
             Locked = i.LockedFields.Contains(marker),
-            TmdbId = db.ExternalIds.Where(e => e.ItemId == i.Id && e.Provider == "tmdb").Select(e => e.Value).FirstOrDefault(),
+            CatalogueKey = db.ExternalIds.Where(e => e.ItemId == i.Id && e.Provider == provider).Select(e => e.Value).FirstOrDefault(),
         });
         if (query.Unmatched)
             rows = rows.Where(r => !r.HasIdentity);
@@ -111,10 +113,13 @@ public sealed class AdminContentService(IDbContextFactory<SnugshelfDbContext> co
             return new AdminContentRow(
                 r.Item.Id, r.Item.LibraryId, r.Item.Kind, r.Item.Title, r.Item.Year,
                 poster is null ? null : new ItemImageView(poster.Id, poster.Kind, items.ImageUrl(adminId, generation, poster.Id), poster.BlurHash),
-                StateOf(r.HasIdentity, r.Locked), r.TmdbId, r.Item.AddedAt);
+                StateOf(r.HasIdentity, r.Locked), CatalogueIdOf(provider, r.CatalogueKey), r.Item.AddedAt);
         }).ToList();
         return new ItemResult<AdminContentPage>(new AdminContentPage(result, total, query.Page, query.PageSize), StatusCodes.Status200OK);
     }
+
+    private static CatalogueId? CatalogueIdOf(string provider, string? key) =>
+        key is not null && CatalogueId.TryCreate(provider, key, out var id) ? id : null;
 
     private static AdminMatchState StateOf(bool hasIdentity, bool locked) =>
         !hasIdentity ? AdminMatchState.Unmatched : locked ? AdminMatchState.Manual : AdminMatchState.Matched;
@@ -123,8 +128,8 @@ public sealed class AdminContentService(IDbContextFactory<SnugshelfDbContext> co
     {
         AdminContentSort.Year => Then(rows.OrderBy(r => r.Item.Year == null), r => r.Item.Year, desc).ThenBy(r => r.Item.SortKey).ThenBy(r => r.Item.Id),
         AdminContentSort.MatchState => First(rows, r => r.HasIdentity ? (r.Locked ? 2 : 1) : 0, desc).ThenBy(r => r.Item.SortKey).ThenBy(r => r.Item.Id),
-        // TMDB ids are digits: shorter first sorts them by number without parsing in SQL.
-        AdminContentSort.TmdbId => Then(Then(rows.OrderBy(r => r.TmdbId == null), r => r.TmdbId!.Length, desc), r => r.TmdbId, desc).ThenBy(r => r.Item.SortKey).ThenBy(r => r.Item.Id),
+        // One catalogue provider for now; numeric keys sort by number when shorter ones come first, without parsing in SQL.
+        AdminContentSort.CatalogueId => Then(Then(rows.OrderBy(r => r.CatalogueKey == null), r => r.CatalogueKey!.Length, desc), r => r.CatalogueKey, desc).ThenBy(r => r.Item.SortKey).ThenBy(r => r.Item.Id),
         AdminContentSort.AddedAt => First(rows, r => r.Item.AddedAt, desc).ThenBy(r => r.Item.SortKey).ThenBy(r => r.Item.Id),
         _ => First(rows, r => r.Item.SortKey, desc).ThenBy(r => r.Item.Id),
     };
@@ -143,6 +148,6 @@ public sealed class AdminContentService(IDbContextFactory<SnugshelfDbContext> co
 
         public bool Locked { get; init; }
 
-        public string? TmdbId { get; init; }
+        public string? CatalogueKey { get; init; }
     }
 }

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
+using Snugshelf.Integrations.Requests;
 
 namespace Snugshelf.Integrations.Arr;
 
@@ -58,7 +59,8 @@ public sealed partial class ArrRequestSender(
     private async Task<RequestSendResult> SendMovieAsync(Send send, CancellationToken cancellationToken)
     {
         var (input, connection) = (send.Input, send.Connection);
-        if (!int.TryParse(input.Request.TmdbId, NumberStyles.None, CultureInfo.InvariantCulture, out var tmdbId) || tmdbId <= 0)
+        if (RequestTitleIds.TmdbKey(RequestTitleIds.Of(input.Request)) is not { } tmdbKey
+            || !int.TryParse(tmdbKey, NumberStyles.None, CultureInfo.InvariantCulture, out var tmdbId) || tmdbId <= 0)
             return RequestSendResult.Failed(RequestErrors.ArrRefused, "The request has no valid TMDB id.");
 
         var existing = await FindMovieAsync(connection, tmdbId, cancellationToken).ConfigureAwait(false);
@@ -94,7 +96,7 @@ public sealed partial class ArrRequestSender(
     private async Task<RequestSendResult> SendSeriesAsync(Send send, CancellationToken cancellationToken)
     {
         var (input, connection) = (send.Input, send.Connection);
-        if (!int.TryParse(input.Request.TvdbId, NumberStyles.None, CultureInfo.InvariantCulture, out var tvdbId) || tvdbId <= 0)
+        if (!int.TryParse(RequestTitleIds.TvdbOf(input.Request.AlternateIds), NumberStyles.None, CultureInfo.InvariantCulture, out var tvdbId) || tvdbId <= 0)
             return RequestSendResult.Failed(RequestErrors.ArrRefused, "The request has no valid TVDB id.");
         var requested = (input.Request.Seasons ?? []).Distinct().Order().ToList();
         if (requested.Count == 0)
