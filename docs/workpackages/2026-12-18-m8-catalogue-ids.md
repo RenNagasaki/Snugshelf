@@ -137,16 +137,16 @@ Decisions of 2026-12-18 (session file; recorded as D166 by this plan):
 
 ## Acceptance criteria
 
-- [ ] `CatalogueId` parses and formats `tmdb:603`, splits `a:b:c` into provider `a` and key `b:c`, and refuses an
+- [x] `CatalogueId` parses and formats `tmdb:603`, splits `a:b:c` into provider `a` and key `b:c`, and refuses an
       empty provider, an empty key, an upper-case provider, a provider of 33 characters, a key of 201 characters,
       `tmdb:a/b` and `tmdb:a b` (unit tests in `Core.Tests`); `openapi.json` documents `CatalogueId` as a string with
       the pattern (host test over the document).
-- [ ] No property or index named `TmdbId`, `TvdbId`, `TargetTmdbId` or `DiscoverSeenAt` remains on the entities of
+- [x] No property or index named `TmdbId`, `TvdbId`, `TargetTmdbId` or `DiscoverSeenAt` remains on the entities of
       Starting point, no `CollectionKind.Tmdb`, `AddedAtSource.Arr` or `AddedAtSource.Nfo` exists, `ArrLibraryEntry`
       is unchanged (model snapshot diff); no literal `"tmdb"` remains in `src/Snugshelf.Core`
       outside `TransitionalCatalogue` nor in `src/Snugshelf.Data` (source scan in the architecture tests with a
       negative control).
-- [ ] Migration `CatalogueIds` exists for both providers, created with `tools/add-migration.sh`;
+- [x] Migration `CatalogueIds` exists for both providers, created with `tools/add-migration.sh`;
       `tools/check-migrations.sh` is green. A migration test on both providers seeds every entity of Starting point
       with old values (a request with `TvdbId`, one without, a TMDB, an NFO and a manual collection, items with each
       `AddedAtSource`, a person with and one without `TmdbId`) and asserts the exact new values after `Up`
@@ -154,45 +154,45 @@ Decisions of 2026-12-18 (session file; recorded as D166 by this plan):
       migration `UpdatedAt`) and the exact old values after `Down` (`UpdatedAt` excepted); on SQLite a seeded title is found by search after
       `Up` and after `Down` (triggers intact); `Down` with a request of provider `other` or an item with `AddedAtProvider` `x.y` fails and leaves the
       data unchanged, on both providers.
-- [ ] Uniqueness on both providers: a second open recommendation of the same title between the same users, a second
+- [x] Uniqueness on both providers: a second open recommendation of the same title between the same users, a second
       wish of the same title for the same user, a second person and a second provider collection with the same
       provider key are refused; wish movie `tmdb:603` and show `tmdb:603` are both accepted (host tests).
-- [ ] `openapi.json` has no `tmdbId`; the routes are `/discover/{kind}/{catalogueId}`,
+- [x] `openapi.json` has no `tmdbId`; the routes are `/discover/{kind}/{catalogueId}`,
       `/discover/{kind}/{catalogueId}/details`, `/discover/watchlist/{kind}/{catalogueId}`; the ten schemas and the
       item view carry `catalogueId`; `CollectionKind` is (`provider`, `manual`, `smart`), `AddedAtSource` is
       (`import`, `provider`, `mTime`, `scan`); `npm run api:check` is green.
-- [ ] Discover and requests: wish, request and the request-available notification of movie `tmdb:603` answer
+- [x] Discover and requests: wish, request and the request-available notification of movie `tmdb:603` answer
       `catalogueId: "tmdb:603"`; `GET /discover/movie/tmdb:abc` and `/discover/movie/603` answer 400
       `discover.id_invalid`; `GET /discover/movie/other:603` answers 404 like an unknown title;
       `PUT /discover/watchlist` with `catalogueId: "tmdb:"` and `POST /requests` with `catalogueId: "603"` answer 400
       `discover.id_invalid`; view `discover/movie/tmdb:603/request` renders the form with
       `values.catalogueId = "tmdb:603"` (host tests).
-- [ ] A show request with tvdb id 121361 sends Sonarr tvdb id 121361 read from `AlternateIds`; a show request
+- [x] A show request with tvdb id 121361 sends Sonarr tvdb id 121361 read from `AlternateIds`; a show request
       without `AlternateIds` fails as today (existing `ArrRequestSenderTests` cases green with these values).
-- [ ] Recommendations: `POST /recommendations` and `GET /recommendations/recipients?kind=movie&catalogueId=tmdb:603`
+- [x] Recommendations: `POST /recommendations` and `GET /recommendations/recipients?kind=movie&catalogueId=tmdb:603`
       work with the catalogue id, an invalid id answers 400 with today's code (host tests).
-- [ ] Items and collections: `GET /items/{movie}` answers `catalogueId: "tmdb:603"` for a movie with tmdb external id
+- [x] Items and collections: `GET /items/{movie}` answers `catalogueId: "tmdb:603"` for a movie with tmdb external id
       603 and `null` without one; a TMDB collection answers `kind: "provider"`, `provider: "tmdb"`, an NFO set
       `provider: null`; `POST /collections` with kind `provider` is refused like `tmdb` today (host tests).
-- [ ] Added at: the `AddedAtRulesTests` cases keep their expected instants and expect (`Provider`, `snugshelf.arr`)
+- [x] Added at: the `AddedAtRulesTests` cases keep their expected instants and expect (`Provider`, `snugshelf.arr`)
       and (`Provider`, `snugshelf.nfo`); an item scanned with an *arr date answers `addedAtSource: "provider"`,
       `addedAtProvider: "snugshelf.arr"`; an import that replaces that date leaves (`import`, `null`) (host tests).
-- [ ] Metadata refresh links people and collections by provider key: an existing person and an existing TMDB
+- [x] Metadata refresh links people and collections by provider key: an existing person and an existing TMDB
       collection are reused (count unchanged), an NFO set is found again by `NameKey`; `CatalogueSeenAt` retention
       deletes the rows `DiscoverSeenAt` did (housekeeping tests with the new names).
-- [ ] Admin content: `GET /admin/content?sort=catalogueId` orders `tmdb:99` before `tmdb:603` and rows answer
+- [x] Admin content: `GET /admin/content?sort=catalogueId` orders `tmdb:99` before `tmdb:603` and rows answer
       `catalogueId` (host test).
-- [ ] An episode aired notification created before the upgrade is not created again after it (host test with a
+- [x] An episode aired notification created before the upgrade is not created again after it (host test with a
       pre-seeded row and today's dedupe key).
-- [ ] User export: part `requests` and the social part write `catalogueId: "tmdb:603"` and
+- [x] User export: part `requests` and the social part write `catalogueId: "tmdb:603"` and
       `targetCatalogueId: "tmdb:603"` (export tests with concrete values).
-- [ ] WebUI: lint, typecheck and unit tests green; the route test loads `/discover/movie/tmdb:603` and
+- [x] WebUI: lint, typecheck and unit tests green; the route test loads `/discover/movie/tmdb:603` and
       `/discover/movie/tmdb%3A603`; the discover detail E2E opens `/discover/movie/tmdb:603`; the a11y E2E visits the
       new form; every renamed text exists in every locale (locale key test).
-- [ ] D166 in `docs/OPEN_QUESTIONS.md`; DATA_MODEL, ADDONS.md (2.2 and 6.3 rows marked built, `UserNotification`
+- [x] D166 in `docs/OPEN_QUESTIONS.md`; DATA_MODEL, ADDONS.md (2.2 and 6.3 rows marked built, `UserNotification`
       row), REQUESTS, VIEWS.md (with both 8.4 copies, `ViewSchemaTests` green), ARCHITECTURE.md and TESTPLAN section 31
       updated; `src/Snugshelf.Server/Api/CLAUDE.md` under 15k after the split; the roadmap task ticked.
-- [ ] `VERIFY_LEVEL=quick node .claude/verify.js` green on the final plan tree; the full `Snugshelf.IntegrationTests`
+- [x] `VERIFY_LEVEL=quick node .claude/verify.js` green on the final plan tree; the full `Snugshelf.IntegrationTests`
       run (`dotnet test`, not `verify.js` full) green against a CI-style `postgres:18` on the Docker host
       (`SNUGSHELF_TEST_PG`) and on SQLite.
 
