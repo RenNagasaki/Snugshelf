@@ -653,9 +653,9 @@ Mixed states (image x database):
 
 An open WebUI tab of the old image keeps working after the rollout: the API values of item kinds are unchanged.
 
-- [ ] Migration on a populated DB: `tools/check-migrations.sh` green, `Kinds/NeutralItemKindsMigrationTests` (the five video kind names lowercased by `Up`, an unknown stored kind left as is, all restored exactly by `Down`) green on both providers. Ran green locally on the plan branch on 2026-12-17 (Postgres 18 and SQLite); tick after the origin/main pipeline of the merge commit
-- [ ] Older image refuses the newer schema (D50): `Database/StartupTests` green in the origin/main pipeline of the merge commit; the restore rollback itself not checked (by hand)
-- [ ] Registry, value type and conversion: `Core.Tests/Items/Kinds/*`, `Kinds/RegistryStartTests`, `Kinds/KindPersistenceTests`, `Kinds/KindQueryTests`, `Kinds/KindJsonTests`, `ArchitectureTests/ItemKindNames` green in the origin/main pipeline of the merge commit
-- [ ] Roles, not names: `Kinds/Role*Tests` (test library types `testfilms`, `testserien`, `testschnipsel`) and `Kinds/OrphanKindTests` green on both providers in the origin/main pipeline of the merge commit
-- [ ] Import hashes unchanged: `Import.Tests/SourceSnapshotTests` (golden `IdentityHash` values) green in the origin/main pipeline of the merge commit
+- [x] Migration on a populated DB: `tools/check-migrations.sh` green, `Kinds/NeutralItemKindsMigrationTests` (the five video kind names lowercased by `Up`, an unknown stored kind left as is, all restored exactly by `Down`) green on both providers. Ran green locally on the plan branch on 2026-12-17 (Postgres 18 and SQLite); green in the origin/main pipeline of 47d3c0da (2026-12-18)
+- [x] Older image refuses the newer schema (D50): `Database/StartupTests` green in the origin/main pipeline of 47d3c0da (2026-12-18); the restore rollback itself not checked (by hand)
+- [x] Registry, value type and conversion: `Core.Tests/Items/Kinds/*`, `Kinds/RegistryStartTests`, `Kinds/KindPersistenceTests`, `Kinds/KindQueryTests`, `Kinds/KindJsonTests`, `ArchitectureTests/ItemKindNames` green in the origin/main pipeline of 47d3c0da (2026-12-18)
+- [x] Roles, not names: `Kinds/Role*Tests` (test library types `testfilms`, `testserien`, `testschnipsel`) and `Kinds/OrphanKindTests` green on both providers in the origin/main pipeline of 47d3c0da (2026-12-18)
+- [x] Import hashes unchanged: `Import.Tests/SourceSnapshotTests` (golden `IdentityHash` values) green in the origin/main pipeline of 47d3c0da (2026-12-18)
 - [ ] By hand on `:edge` after the rollout: a movie, a show with seasons and episodes and a clip library browse, play, resume and schedule as before; a Plex import run finds no new unmatched items
