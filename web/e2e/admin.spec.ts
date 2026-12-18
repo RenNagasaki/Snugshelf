@@ -171,9 +171,9 @@ test('Content overview: unmatched filter, fix match per row, search, sort, row c
 
   await page.getByLabel('Unmatched only').uncheck();
   await expect(contentRow(unknownTitle)).toContainText('Fixed by hand');
-  await expect(contentRow(unknownTitle).getByRole('cell').nth(3)).toHaveText('603');
+  await expect(contentRow(unknownTitle).getByRole('cell').nth(3)).toHaveText('tmdb:603');
   await expect(contentRow('Big Buck Bunny')).toContainText('Matched');
-  await expect(contentRow('Big Buck Bunny').getByRole('cell').nth(3)).toHaveText('10378');
+  await expect(contentRow('Big Buck Bunny').getByRole('cell').nth(3)).toHaveText('tmdb:10378');
 
   await page.getByRole('button', { name: 'Year', exact: true }).click();
   await expect(page).toHaveURL(/sort=year/);
