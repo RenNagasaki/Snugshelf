@@ -209,14 +209,14 @@ over `src` and `tests`, migrations excluded; about 75 src and 60 test files):
 
 ## Acceptance criteria
 
-- [ ] No entity, property, `DbSet` or index named `ArrInstance`, `ArrRequestTarget`, `ArrLibraryEntry`,
+- [x] No entity, property, `DbSet` or index named `ArrInstance`, `ArrRequestTarget`, `ArrLibraryEntry`,
       `ArrUnmonitorPending`, `YouTubeVideoState`, `ArrInstanceId`, `ArrEntryId` remains, and `MediaRequest` has no
       `QualityProfileId`, `RootFolderPath` or `Tags` (model snapshot of both providers); `ILibraryTypeHandler.ArrKind`,
       `LibraryArrKinds`, `JobLockKeys.ArrRequest`, `CleanupAction.DeleteViaArr` and
       `CleanupConditionFields.InArrMonitored` no longer exist (source scan in the architecture tests with a negative
       control; whole-word tokens, so the kept DTOs `YouTubeVideoStateInput`/`YouTubeVideoStateView`, the operation id
       `setYouTubeVideoState` and the stored JSON property `arrEntryId` of `CleanupDeletedFile` do not match).
-- [ ] Migration `NeutralCoreTables` exists for both providers, created with `tools/add-migration.sh`;
+- [x] Migration `NeutralCoreTables` exists for both providers, created with `tools/add-migration.sh`;
       `tools/check-migrations.sh` is green. A migration test on both providers seeds a Sonarr instance (path mappings
       with a root folder `/media/Kinderfilme & Maerchen` and one with a non-ASCII character, remove entry after delete,
       webhook hash, an API key protected with the host's protector) with a standard and a 4K default target (anime
@@ -234,10 +234,10 @@ over `src` and `tests`, migrations excluded; about 75 src and 60 test files):
       `NeutralCoreTables` (`CatalogueIdsMigrationTests`, `ArrOwnershipUpgradeTests`,
       `YouTubeAccountLinkMigrationTests`) seed and read the replaced tables through old-schema SQL instead of removed
       entity types and stay green.
-- [ ] This plan's diff leaves `docs/api/openapi.json` and `web/src/api/schema.gen.ts` unchanged: the Debug build
+- [x] This plan's diff leaves `docs/api/openapi.json` and `web/src/api/schema.gen.ts` unchanged: the Debug build
       regenerates `openapi.json` identical to the merge base with `main` (incl. `CleanupAction` = `notifyOnly`,
       `moveToTrash`, `deleteViaArr`, `deleteFiles`); `npm run api:check` is green.
-- [ ] Old-schema rows with known values, migrated and served by a `TestHost` on that database (one shared harness),
+- [x] Old-schema rows with known values, migrated and served by a `TestHost` on that database (one shared harness),
       answer the literal expected views: `GET /integrations/arr/{id}` of the Sonarr instance `kind: "sonarr"`, the
       seeded path mappings, `removeEntryAfterDelete: true`, targets with `is4K` false and true, `qualityProfileId` 4
       and 7, `animeQualityProfileId` 9, `tags` [1, 2]; `POST /integrations/arr/{id}/test` against the fake *arr answers
@@ -245,15 +245,15 @@ over `src` and `tests`, migrations excluded; about 75 src and 60 test files):
       `GET /requests/{id}` answers `qualityProfileId` 9, `rootFolderPath` `/movies4k`, `tags` [3], `targetId` = the
       seeded target, `targetFallback: false`; a `PUT /integrations/arr/{id}` that only renames the Sonarr service leaves
       an armed `deleteViaArr` rule armed and keeps the holdings (host tests).
-- [ ] Creating, editing and deleting instances and targets through the API writes `ExternalService` and
+- [x] Creating, editing and deleting instances and targets through the API writes `ExternalService` and
       `ExternalServiceTarget` rows with `AddonId` `snugshelf.arr` and `Kind` `radarr`; saving a second default target of
       the same content kind and quality clears the first one's `IsDefault` as today (one default per content kind and
       quality, also across services, the cleared target's `Version` up by 1); deleting a service with a pending action answers
       409 `arr.unmonitor_pending` (host tests).
-- [ ] Content kind: the movies library type gives content kind `movie`, shows `series`, clips none (unit test); a
+- [x] Content kind: the movies library type gives content kind `movie`, shows `series`, clips none (unit test); a
       Radarr instance covers a movie library and not a show library; `GET /libraries/{id}` answers `arrKind: "radarr"`
       for movies, `"sonarr"` for shows and `null` for clips (host tests).
-- [ ] Locks: `JobLockKeys.RequestTitle` builds `request-title:movie:tmdb:603` with rank 33 and `RequestSend` builds
+- [x] Locks: `JobLockKeys.RequestTitle` builds `request-title:movie:tmdb:603` with rank 33 and `RequestSend` builds
       `request-send:<service guid>:tmdb:603` with rank 34 (unit tests; the kind segment is the `DiscoverKind` value
       `movie` or `show`). With test hooks between resolve and lock and before the insert (after the duplicate checks),
       and an `IJobLock` decorator that signals when a create waits: two concurrent creates of movie `tmdb:603` in
@@ -266,7 +266,7 @@ over `src` and `tests`, migrations excluded; about 75 src and 60 test files):
       moves the default on every round makes the create answer 409 `item.conflict` with no row written; a send whose
       re-resolved service differs from the locked one makes no *arr call and leaves the request `Approved` (host
       tests).
-- [ ] Holdings: the library sync stores a Sonarr series with tmdb 1399 and tvdb 121361 as one holding with two
+- [x] Holdings: the library sync stores a Sonarr series with tmdb 1399 and tvdb 121361 as one holding with two
       catalogue id rows and a series with only tvdb 999 with one; a second sync run in which series 999 gains tmdb 555
       leaves one holding with the rows `tmdb:555` and `tvdb:999`, a run in which it loses tvdb 999 leaves one row;
       entry keys `"9"` and `"10"` are sorted as numbers; with a standard target (profile 4), a 4K target (profile 7), a
@@ -274,27 +274,27 @@ over `src` and `tests`, migrations excluded; about 75 src and 60 test files):
       service Discover answers `uhd` requested and `standard` none for `tmdb:1399`, without the request `standard`
       requested; `HeldForTitle` finds the tvdb-only series by tvdb 999; a holding older than 24 hours is ignored (host
       and unit tests).
-- [ ] Deletion through a media manager: a rule with action `deleteViaArr` is stored as `DeleteViaArr` (rule, run item
+- [x] Deletion through a media manager: a rule with action `deleteViaArr` is stored as `DeleteViaArr` (rule, run item
       and candidate), answered as `deleteViaArr`, and executes through the owning Sonarr instance; the candidate's
       audit row has `Detail.action` `DeleteViaArr`; after the files are deleted an `ExternalPendingAction` with
       `ActionKind` `unmonitor-episode` and the episode ids in `Payload` is written and removed after a successful
       unmonitor, with the audit `Detail.kind` `Episode`; a rule with `{"field":"inArrMonitored","op":"=","value":true}`
       still matches only monitored items; `web-contract.json` is unchanged (host and unit tests).
-- [ ] Service change: changing a Sonarr service's base URL moves the armed rules of series libraries to DryRun with
+- [x] Service change: changing a Sonarr service's base URL moves the armed rules of series libraries to DryRun with
       `cleanup.rule.arr_changed` and deletes the service's holdings; a running candidate answers 409
       `arr.instance_busy` (host tests).
-- [ ] YouTube states: `PUT /youtube/libraries/{libraryId}/videos/{videoId}/state` writes a `FeedEntryState` with
+- [x] YouTube states: `PUT /youtube/libraries/{libraryId}/videos/{videoId}/state` writes a `FeedEntryState` with
       `SourceKind` `snugshelf.youtube`; the library view reads it back; unlink deletes the user's rows of that source
       kind and keeps a seeded row of source kind `x.y`; housekeeping deletes a YouTube state of 181 days, keeps one of
       179 days and keeps a 181-day state of source kind `x.y`; the export part `youTube` writes `states[]` with today's
       keys and values; deleting the user deletes the user's `FeedEntryState` and `FeedFollow` rows (host tests).
-- [ ] Feed tables: a `FeedFollow` is deleted with its library, its user and its source; a second follow of the same
+- [x] Feed tables: a `FeedFollow` is deleted with its library, its user and its source; a second follow of the same
       (user, library, source) and a second entry with the same (source, external id) are refused, on both providers
       (host tests).
-- [ ] The decision recorded in `docs/OPEN_QUESTIONS.md`; DATA_MODEL, ADDONS.md 2.2 and 6.3 (rows marked built),
+- [x] The decision recorded in `docs/OPEN_QUESTIONS.md`; DATA_MODEL, ADDONS.md 2.2 and 6.3 (rows marked built),
       ARCHITECTURE.md (lock catalogue rows 33 and 34), REQUESTS, DELETION_RULES and the new TESTPLAN section updated;
       touched CLAUDE.md files within their budget; the roadmap task ticked.
-- [ ] `VERIFY_LEVEL=quick node .claude/verify.js` green on the final plan tree; the full `Snugshelf.IntegrationTests`
+- [x] `VERIFY_LEVEL=quick node .claude/verify.js` green on the final plan tree; the full `Snugshelf.IntegrationTests`
       run (`dotnet test`, not `verify.js` full) green against a CI-style `postgres:18` on the Docker host
       (`SNUGSHELF_TEST_PG`) and on SQLite.
 
