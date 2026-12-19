@@ -1,0 +1,28 @@
+{
+  "surprise": {
+    "title": "Überrasch mich",
+    "hint": "Ein zufälliger Titel aus deinen Regalen",
+    "filters": "Filter für Überrasch mich",
+    "chooseFilters": "Filter wählen",
+    "activeFilters": "Aktive Filter",
+    "chip": "{{name}}: {{value}}",
+    "removeFilter": "{{filter}} aus den Filtern nehmen",
+    "library": "Regal",
+    "allLibraries": "Alle Regale",
+    "genre": "Genre",
+    "allGenres": "Alle Genres",
+    "runtime": "Länge",
+    "anyRuntime": "Beliebig lang",
+    "runtimeValue_one": "bis {{count}} Min.",
+    "runtimeValue_other": "bis {{count}} Min.",
+    "ageRating": "Altersfreigabe",
+    "anyAgeRating": "Jede Altersfreigabe",
+    "ageRatingValue": "bis {{age}}",
+    "rating": "Mindestbewertung",
+    "anyRating": "Jede Bewertung",
+    "ratingValue": "ab {{rating}}",
+    "unwatched": "Nur Ungesehenes",
+    "go": "Los",
+    "empty": "Zu diesen Filtern steht nichts im Regal."
+  }
+}

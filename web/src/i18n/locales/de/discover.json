@@ -1,0 +1,102 @@
+{
+  "discover": {
+    "title": "Stöbern",
+    "category": "Bereich",
+    "list": "Liste",
+    "kind": "Art",
+    "categories": {
+      "movies": "Filme",
+      "shows": "Serien",
+      "anime": "Anime"
+    },
+    "lists": {
+      "trending": {
+        "movie": "Im Trend",
+        "show": "Im Trend"
+      },
+      "popular": {
+        "movie": "Beliebt",
+        "show": "Beliebt"
+      },
+      "nowPlaying": {
+        "movie": "Im Kino",
+        "show": "Läuft gerade"
+      },
+      "upcoming": {
+        "movie": "Demnächst",
+        "show": "Bald neu"
+      },
+      "topRated": {
+        "movie": "Bestbewertet",
+        "show": "Bestbewertet"
+      },
+      "onTheAir": {
+        "movie": "Läuft gerade",
+        "show": "Läuft gerade"
+      },
+      "airingToday": {
+        "movie": "Heute neu",
+        "show": "Heute neu"
+      },
+      "currentSeason": {
+        "movie": "Aktuelle Season",
+        "show": "Aktuelle Season"
+      }
+    },
+    "kinds": {
+      "show": "Serien",
+      "movie": "Filme"
+    },
+    "results": "Titel",
+    "none": "Keine Titel in dieser Liste.",
+    "more": "Mehr laden",
+    "loadingMore": "Lädt mehr …",
+    "add": "{{title}} ins Merkregal stellen",
+    "remove": "{{title}} aus dem Merkregal nehmen",
+    "open": "{{title}} öffnen",
+    "onShelf": "Steht in deinem Regal",
+    "wishes": "Noch nicht im Regal",
+    "source": "Listen, Titel und Poster von TMDB.",
+    "lead": "Was es gerade gibt, auch außerhalb deines Regals.",
+    "detail": {
+      "notFound": "Titel nicht gefunden",
+      "unavailable": "Dieser Titel lässt sich gerade nicht laden",
+      "watchlist": "Merkregal",
+      "onShelf": "Im Regal ansehen",
+      "tmdbRating": "TMDB-Bewertung",
+      "ratingValue_one": "{{value}} ({{votes}} Stimme)",
+      "ratingValue_other": "{{value}} ({{votes}} Stimmen)",
+      "ageValue": "ab {{age}}",
+      "trailers": "Trailer",
+      "trailer": "Trailer",
+      "videoTypes": {
+        "Trailer": "Trailer",
+        "Teaser": "Teaser"
+      },
+      "playTrailer": "{{name}} ({{type}}) abspielen",
+      "watchOnYouTube": "{{name}} ({{type}}) auf YouTube ansehen",
+      "trailerFrame": "Trailer: {{name}}",
+      "trailerCarousel": "Karussell",
+      "trailerSlide": "Trailer",
+      "trailerPosition": "{{n}} von {{count}}",
+      "previousTrailer": "Vorheriger Trailer",
+      "nextTrailer": "Nächster Trailer",
+      "gallery": "Bilder",
+      "galleryOf": "Bilder zu {{title}}",
+      "openImage": "Bild {{n}} von {{total}} öffnen",
+      "imageOf": "Bild {{n}} von {{total}} zu {{title}}",
+      "imageCount": "Bild {{n}} von {{total}}",
+      "previousImage": "Vorheriges Bild",
+      "nextImage": "Nächstes Bild",
+      "close": "Schließen",
+      "source": "Titel, Bilder und Besetzung von TMDB, Trailer von YouTube."
+    },
+    "sourceAnime": "Aktuelle Season von AniList, Titel und Poster von TMDB."
+  },
+  "errors": {
+    "discover": {
+      "not_found": "TMDB kennt diesen Titel nicht.",
+      "id_invalid": "Das ist kein gültiger TMDB-Titel."
+    }
+  }
+}

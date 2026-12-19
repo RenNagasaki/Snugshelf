@@ -1,0 +1,415 @@
+{
+  "nav": {
+    "cleanup": "Cleanup"
+  },
+  "admin": {
+    "cleanup": {
+      "title": "Automatic cleanup",
+      "cancel": "Cancel",
+      "truncated": "List shortened, older entries are missing.",
+      "more": "Load more",
+      "tabs": {
+        "rules": "Rules",
+        "runs": "Runs",
+        "candidates": "Candidates",
+        "keeps": "Keep marks",
+        "trash": "Trash"
+      },
+      "templates": {
+        "watched-days": "Watched by everyone 30 days ago",
+        "never-watched-days": "Never watched, added 90 days ago",
+        "disk-low": "Disk low: watched by everyone"
+      },
+      "actions": {
+        "notifyOnly": "Notify only",
+        "moveToTrash": "Move to trash",
+        "deleteViaArr": "Delete via Sonarr/Radarr",
+        "deleteFiles": "Delete files"
+      },
+      "scopes": {
+        "movie": "Movie",
+        "show": "Show",
+        "season": "Season",
+        "episode": "Episode",
+        "mediaVersion": "Single version"
+      },
+      "fields": {
+        "addedDaysAgo": "Added (days ago)",
+        "lastPlayedDaysAgo": "Last played (days ago)",
+        "watchedBy": "Watched by",
+        "watchedDaysAgo": "Watched (days ago)",
+        "playCount": "Play count",
+        "rating": "Rating (0–100)",
+        "userRating": "User rating (0–100)",
+        "releaseYear": "Release year",
+        "resolution": "Resolution",
+        "sizeGb": "Size (GB)",
+        "hasNewerVersion": "Has a better version",
+        "diskFreePercent": "Free disk space (%)",
+        "genre": "Genre",
+        "tag": "Tag",
+        "collection": "Collection",
+        "inArrMonitored": "Monitored in Sonarr/Radarr"
+      },
+      "ops": {
+        ">": "more than",
+        "<": "less than",
+        "=": "is",
+        "never": "never",
+        "in": "is one of",
+        "notIn": "is none of"
+      },
+      "watchedBy": {
+        "allUsers": "all users",
+        "anyUser": "any user",
+        "noUser": "no user"
+      },
+      "help": {
+        "diskFreePercent": "Trigger: the rule only runs while the library volume has less free space. Only on the top “all of” level.",
+        "watchedDaysAgo": "Counts from the latest time the counted users watched it.",
+        "watchedBy": "Refers to the counted users of the rule (see users below).",
+        "genre": "Comma-separated. Compared without case and accents.",
+        "tag": "Comma-separated. Compared without case and accents. “Is none of” only on the top “all of” level.",
+        "collection": "Comma-separated. Compared without case and accents. “Is none of” only on the top “all of” level.",
+        "hasNewerVersion": "Only with the level “Single version”."
+      },
+      "tree": {
+        "title": "Conditions",
+        "root": "All conditions",
+        "group": "Group {{n}}",
+        "condition": "Condition {{n}}",
+        "combine": "Combine {{group}}",
+        "and": "all must match",
+        "or": "one must match",
+        "empty": "No conditions: the rule matches nothing.",
+        "field": "New condition in {{group}}",
+        "addCondition": "Add condition to {{group}}",
+        "addGroup": "Add group to {{group}}",
+        "removeGroup": "Remove group {{n}}",
+        "removeCondition": "Remove condition {{n}}",
+        "op": "Operator of condition {{n}}",
+        "value": "Value of condition {{n}}",
+        "yes": "yes",
+        "no": "no",
+        "sd": "SD",
+        "historyMissing": "A chosen library has no watch history baseline yet: arming needs an import or the confirmation that there is no earlier history.",
+        "invalid": {
+          "depth": "At most 5 levels.",
+          "nodes": "At most 100 conditions and groups.",
+          "field": "This field is not available here.",
+          "op": "This operator does not fit the field.",
+          "topLevel": "Only allowed on the top “all of” level.",
+          "number": "Enter a number from 0 to 1,000,000.",
+          "bool": "Choose yes or no.",
+          "watchedBy": "Choose who has watched it.",
+          "resolution": "Choose a resolution.",
+          "stringList": "Enter 1 to 100 values, comma-separated, each at most 200 characters."
+        }
+      },
+      "rules": {
+        "title": "Rules",
+        "empty": "No cleanup rules yet.",
+        "dryRun": "dry run",
+        "armedSince": "armed since {{date}}",
+        "create": "New rule",
+        "fromTemplate": "From template: {{name}}",
+        "state": "State",
+        "lastRun": "Last run",
+        "disabled": "disabled",
+        "defaultSchedule": "daily 04:00"
+      },
+      "create": {
+        "title": "New rule",
+        "titleFrom": "New rule from “{{name}}”",
+        "dryRunHint": "A new rule always starts as a dry run. Refine it in the preview, then arm it.",
+        "submit": "Create rule"
+      },
+      "editor": {
+        "title": "Rule",
+        "titleOf": "Rule “{{name}}”",
+        "name": "Name",
+        "enabled": "Enabled",
+        "libraries": "Libraries",
+        "scope": "Level",
+        "action": "Action",
+        "timing": "Grace period, schedule and limits",
+        "graceDays": "Grace period (days)",
+        "schedule": "Schedule (cron)",
+        "scheduleHint": "Empty = daily at 04:00 in the server time zone.",
+        "maxItems": "Max. items per run",
+        "maxGb": "Max. GB per run",
+        "limitHint": "Empty = no limit. Above the limit the run pauses and waits for approval.",
+        "activePlaybackDays": "Skip items played in the last … days",
+        "excludeGuests": "Guests do not count",
+        "excludeContinuing": "Skip continuing shows",
+        "save": "Save",
+        "discard": "Discard changes",
+        "saved": "Rule saved.",
+        "saveAnyway": "Save and back to dry run",
+        "backToDryRun": "This change affects what the armed rule matches. Saving sends it back to dry run and releases its waiting candidates.",
+        "conflict": "The rule was changed in the meantime.",
+        "reload": "Reload",
+        "invalid": {
+          "libraries": "Choose at least one library.",
+          "days": "Enter whole days from 0 to 3650."
+        },
+        "actionNotes": {
+          "arrMissing": "“Delete via Sonarr/Radarr” needs a Sonarr/Radarr instance whose root folder covers every chosen library.",
+          "trashDiskFree": "The trash frees no space, so it cannot follow the free disk space trigger.",
+          "arrReload": "Sonarr/Radarr manages a chosen library: it downloads the file again unless you delete via Sonarr/Radarr.",
+          "arrUnknown": "A Sonarr/Radarr instance did not answer, so it is open whether it covers every chosen library. Arming checks it again.",
+          "template": "The template suggests: {{action}}."
+        },
+        "users": {
+          "title": "Counted users",
+          "set": "Who counts for “watched by”",
+          "automatic": "Automatic: active users with access",
+          "explicit": "Fixed selection",
+          "user": "User",
+          "mode": "Counts",
+          "modeOf": "Counting of {{name}}",
+          "byActivity": "by activity",
+          "notSelected": "not selected",
+          "include": "always counts",
+          "exclude": "never counts",
+          "disabled": "disabled",
+          "guest": "guest",
+          "dropped_one": "A fixed selection only knows included users: {{count}} exclusion was removed.",
+          "dropped_other": "A fixed selection only knows included users: {{count}} exclusions were removed."
+        }
+      },
+      "preview": {
+        "title": "Preview",
+        "invalid": "The preview needs a valid form.",
+        "running": "Preview running …",
+        "summary_one": "This rule would match {{count}} item now ({{size}}).",
+        "summary_other": "This rule would match {{count}} items now ({{size}}).",
+        "matched": "Matches",
+        "kept": "Kept by a keep mark",
+        "unknown": "Unknown (Sonarr/Radarr or free space not available)",
+        "waitingFor": "waiting for: {{users}}",
+        "keptBy": "kept by {{users}}",
+        "truncated": "List shortened."
+      },
+      "controls": {
+        "title": "Arm and run",
+        "saveFirst": "Save first: arming and running use the saved rule.",
+        "arm": "Arm",
+        "armConfirm": "Arm now",
+        "armQuestion": "Arm the rule? Action: {{action}}. Libraries: {{libraries}}. Matches now: {{count}}.",
+        "disarm": "Back to dry run",
+        "disarmHint": "Back to dry run releases the waiting candidates of this rule.",
+        "run": "Run now",
+        "runJob": "Run",
+        "delete": "Delete rule",
+        "deleteConfirm": "Delete",
+        "deleteQuestion": "Delete the rule “{{name}}”? A paused run is discarded and its candidates are released.",
+        "openPaused": "Open the paused run"
+      },
+      "baseline": {
+        "button": "Confirm no earlier history for {{library}}",
+        "question": "Confirm that {{library}} has no earlier watch history? After that only plays in Snugshelf count.",
+        "confirm": "Confirm",
+        "done": "confirmed",
+        "armAgain": "All confirmed. Arm the rule again."
+      },
+      "runs": {
+        "title": "Runs",
+        "empty": "No runs yet.",
+        "pausedTitle": "Paused runs",
+        "started": "Started",
+        "finished": "Finished",
+        "rule": "Rule",
+        "mode": "Mode",
+        "live": "live",
+        "state": "State",
+        "matched": "Matched",
+        "items": "Items",
+        "bytes": "Size",
+        "duration": "Duration",
+        "trigger": "Started by",
+        "detail": "Run",
+        "detailOf": "Run of “{{name}}”",
+        "job": "Job",
+        "allJobs": "All jobs",
+        "runItems": "Matches of the dry run",
+        "limitsReached_one": "Limit reached: {{count}} item / {{size}}.",
+        "limitsReached_other": "Limit reached: {{count}} items / {{size}}.",
+        "approve": "Approve",
+        "discard": "Discard",
+        "approveQuestion": "Approve the run? It continues and deletes.",
+        "discardQuestion": "Discard the run without deleting? Its candidates stay waiting.",
+        "states": {
+          "running": "running",
+          "paused": "paused, waiting for approval",
+          "succeeded": "done",
+          "failed": "failed",
+          "discarded": "discarded",
+          "interrupted": "interrupted"
+        },
+        "pausedReasons": {
+          "limits": "limit reached",
+          "restore": "after a restore"
+        },
+        "triggers": {
+          "schedule": "Schedule",
+          "manual": "By hand",
+          "resume": "Resume after restart",
+          "unmonitorOnly": "Unmonitor in Sonarr/Radarr"
+        }
+      },
+      "candidates": {
+        "title": "Candidates",
+        "empty": "No cleanup candidates.",
+        "item": "Title",
+        "version": "one version",
+        "library": "Library",
+        "rule": "Rule",
+        "rules": "Rules",
+        "state": "State",
+        "deleteAt": "Deleted on",
+        "actions": "Actions",
+        "allStates": "All states",
+        "allLibraries": "All libraries",
+        "allRules": "All rules",
+        "attempts_one": "{{count}} attempt",
+        "attempts_other": "{{count}} attempts",
+        "protect": "Protect",
+        "protectOf": "Protect {{title}}",
+        "protectQuestion": "Protect “{{title}}” with an admin lock? It applies to the whole item with all versions, nothing of it is deleted.",
+        "states": {
+          "pending": "waiting",
+          "kept": "kept",
+          "released": "released",
+          "executing": "deleting",
+          "deleted": "deleted",
+          "failed": "failed"
+        },
+        "released": {
+          "rule": "rule no longer matches",
+          "superseded": "replaced by a candidate above",
+          "removed": "item removed"
+        }
+      },
+      "steps": {
+        "none": "not started",
+        "verified": "checked",
+        "filesDeleting": "deleting files",
+        "filesDeleted": "files deleted",
+        "unmonitored": "unmonitored",
+        "entryRemoved": "entry removed",
+        "done": "done"
+      },
+      "keeps": {
+        "title": "Keep marks",
+        "empty": "Nobody keeps anything.",
+        "user": "User",
+        "locked": "Admin lock",
+        "expires": "Expires",
+        "yes": "yes",
+        "no": "no"
+      },
+      "trash": {
+        "title": "Trash",
+        "empty": "The trash is empty.",
+        "includeDone": "Also restored and purged",
+        "originalPath": "Original path",
+        "deletedAt": "Moved on",
+        "done": "Done",
+        "restoredAt": "restored on {{date}}",
+        "purgedAt": "purged on {{date}}",
+        "restoreOf": "Restore {{title}}",
+        "purge": "Delete permanently",
+        "purgeOf": "Delete {{title}} permanently",
+        "purgeQuestion": "Delete “{{title}}” permanently? This cannot be undone.",
+        "purgeJob": "Emptying"
+      }
+    }
+  },
+  "cleanup": {
+    "banner": {
+      "deleteAt": "Will be deleted on {{date}}.",
+      "keptByMe": "You keep this item.",
+      "locked": "An admin lock prevents deletion.",
+      "rules": "Rules: {{rules}}",
+      "keepLink": "Keep it"
+    },
+    "keep": {
+      "open": "Keep",
+      "form": "Keep this item",
+      "until": "Keep until (optional)",
+      "untilHint": "Empty = without end. The mark ends at the end of the chosen day.",
+      "note": "Note (optional)",
+      "submit": "Keep item",
+      "removeUntil": "Kept until {{date}} – stop keeping",
+      "removeOpenEnded": "Kept without an end – stop keeping",
+      "lock": "Protect",
+      "unlock": "Remove admin lock",
+      "unlockOf": "Remove admin lock of {{title}}",
+      "manage": "Manage my keep marks"
+    },
+    "keeps": {
+      "title": "My keep marks",
+      "empty": "You do not keep anything yet.",
+      "until": "until {{date}}",
+      "expired": "expired",
+      "locked": "admin lock",
+      "quota": "{{used}} of {{max}} keep marks used",
+      "removeOf": "Stop keeping {{title}}"
+    }
+  },
+  "errors": {
+    "cleanup": {
+      "rule": {
+        "not_found": "This cleanup rule does not exist.",
+        "name_invalid": "The name must be 1 to 128 characters long.",
+        "name_taken": "A cleanup rule with this name already exists.",
+        "condition_invalid": "A condition is invalid.",
+        "scope_invalid": "The level does not fit the libraries of the rule.",
+        "action_invalid": "This action does not fit the rule.",
+        "schedule_invalid": "The schedule is not a valid cron expression with five fields.",
+        "library_invalid": "A library does not exist or is being deleted.",
+        "user_invalid": "Check the user selection: each user once, none disabled, a fixed selection needs at least one.",
+        "limits_invalid": "The limits per run must be 1 or greater.",
+        "history_baseline_missing": "Watch history conditions need the history imported first, or a confirmation that there is none.",
+        "read_only_mount": "A library folder is mounted read-only, the action cannot delete there.",
+        "arr_missing": "“Delete via Sonarr/Radarr” needs a Sonarr/Radarr instance whose root folder covers the folders of every library of the rule. Check the instances and path mappings under Integrations.",
+        "no_library": "The rule has no library left and only runs as a dry run.",
+        "user_set_changed": "The fixed user selection changed, the rule only runs as a dry run.",
+        "arr_changed": "The Sonarr/Radarr setup changed, the rule only runs as a dry run. Check it and arm it again.",
+        "changed": "The rule was changed and runs as a dry run again."
+      },
+      "run_not_found": "This run does not exist.",
+      "run_not_paused": "The run is not paused.",
+      "run_paused": "A paused run of this rule is waiting for approval.",
+      "run_in_progress": "A cleanup run is in progress. Please try again later.",
+      "run_discarded": "The paused run was discarded.",
+      "restore_paused": "After restoring a backup the cleanup runs are paused and wait for approval.",
+      "candidate_not_found": "This cleanup candidate does not exist.",
+      "candidate_failed": "A cleanup candidate could not be deleted.",
+      "action_unavailable": "This action is not available yet.",
+      "mount_missing": "A library folder is missing or not mounted.",
+      "path_outside": "A file lies outside the library folders and is left alone.",
+      "exdev": "The trash is on another file system, moving is not possible there.",
+      "arr_mismatch": "Sonarr/Radarr knows the file with another path or size, nothing is deleted.",
+      "arr_unavailable": "Sonarr/Radarr is not reachable.",
+      "source_unreachable": "The import source is not reachable, the check before deleting is missing.",
+      "unmonitor_pending": "Sonarr/Radarr has not yet set entries to unmonitored after deleting.",
+      "file_access_denied": "Permission denied: the file could not be deleted or moved, or the trash folder could not be created.",
+      "trash_not_found": "This trash entry does not exist.",
+      "trash_busy": "The trash is being emptied. Please try again later.",
+      "trash_target_exists": "A file already exists at the original location, it is not overwritten.",
+      "trash_done": "This entry was already restored or purged.",
+      "trash_orphaned": "Files in the trash have no entry. They are left alone and never deleted automatically.",
+      "trash_lost": "A file of the candidate was neither at its place nor in the trash. It counts as deleted.",
+      "notify_candidates": "A notify-only rule found new candidates. Nothing is deleted.",
+      "schedule_skipped": "A scheduled run was skipped because a backup or a scan kept running until the next scheduled time.",
+      "trash_left": "Files of the removed folder are still in the trash and are no longer managed."
+    },
+    "keep": {
+      "quota_exceeded": "The quota for keep marks is reached.",
+      "not_found": "This keep mark does not exist.",
+      "admin_only": "Only admins set the admin lock."
+    }
+  }
+}

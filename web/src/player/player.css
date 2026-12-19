@@ -1,0 +1,637 @@
+/* Bereich `player` (ROADMAP M3 0c). */
+/* Own line in the detail actions: "From start" appearing must not move the actions below (Feedback J). */
+.play-actions {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.play-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 1.5rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-input);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.play-action:hover {
+  filter: brightness(1.08);
+}
+
+/* The primary Play icon keeps the accent surface over the plain icon-button surface. */
+.play-action.icon-button:is(button, a) {
+  padding: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.play-action:focus-visible {
+  outline: 3px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+/* Player (Designvorlage „Player“): Bühne mit eigener Bedienung, drei Ansichten. Das Video ist immer dunkel, auch im
+   hellen Erscheinungsbild, die Farben der Bedienung sind deshalb fest. */
+.player-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  align-items: flex-start;
+}
+
+.player-column {
+  flex: 3 1 620px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.player-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-height: 80vh;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #000;
+  color: #fff;
+  box-shadow: 0 30px 60px -30px #000;
+  font-size: var(--fs-body);
+  container-type: inline-size;
+}
+
+.player-stage:focus {
+  outline: none;
+}
+
+.player-stage--window {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  aspect-ratio: auto;
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.player-stage--fullscreen,
+.player-stage:fullscreen {
+  aspect-ratio: auto;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+:root.player-window-open {
+  overflow: hidden;
+}
+
+.player-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+/* Text subtitles drawn by the player (`subtitles.tsx`), above the control bar while it is shown. Same layer as
+   `.player-overlay` but later in the DOM, so the text stays above its gradient and below panels and the queue. */
+.player-subtitles {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  bottom: 5%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2em;
+  z-index: 3;
+  pointer-events: none;
+  text-align: center;
+  font-size: 22px;
+  font-size: clamp(14px, 3.2cqw, 44px);
+  line-height: 1.3;
+  transition: bottom 0.25s ease;
+}
+
+.player-subtitles.is-raised {
+  bottom: calc(var(--player-subtitles-offset, 120px) + 12px);
+}
+
+.player-subtitles[hidden] {
+  display: none;
+}
+
+/* Typeset subtitles (libass, D134): JASSUB sets size and position over the letterboxed picture; never raised.
+   z-index 0 keeps the canvas under the controls, which follow it in the DOM. */
+.player-subtitles-ass {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* No box behind the text: a dark outline keeps it readable on bright and dark scenes alike. */
+.player-subtitles-cue {
+  max-width: 100%;
+  color: #fff;
+  white-space: pre-line;
+  text-shadow:
+    -0.06em -0.06em 0 #000,
+    0.06em -0.06em 0 #000,
+    -0.06em 0.06em 0 #000,
+    0.06em 0.06em 0 #000,
+    0 0.06em 0 #000,
+    0 -0.06em 0 #000,
+    0.06em 0 0 #000,
+    -0.06em 0 0 #000,
+    0 0.1em 0.3em #000c;
+}
+
+/* Picture-in-picture and native iOS fullscreen draw the cues themselves: the same look there. */
+.player-stage video::cue {
+  background: transparent;
+  color: #fff;
+  text-shadow: 0 0 0.15em #000, 0 0 0.15em #000, 0 0.1em 0.3em #000;
+}
+
+/* Above any engine layer (live TV slate, stitch overlay); panels and the queue overlay sit in `.player-layer` (4). */
+.player-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  background:
+    linear-gradient(#000c, transparent 140px),
+    linear-gradient(transparent calc(100% - 220px), #000e);
+  transition: opacity 0.25s ease;
+}
+
+.player-overlay > * {
+  pointer-events: auto;
+}
+
+.player-overlay.is-idle {
+  opacity: 0;
+  cursor: none;
+}
+
+.player-overlay.is-idle > * {
+  pointer-events: none;
+}
+
+.player-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+}
+
+.player-heading {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.player-heading strong {
+  font-family: var(--font-heading);
+  font-size: 18px;
+}
+
+.player-heading span {
+  font-size: var(--fs-small);
+  color: #e3e7f5;
+}
+
+.player-center {
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.player-big-play {
+  pointer-events: auto;
+  width: 88px;
+  height: 88px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 16px 40px -12px #000;
+}
+
+.player-bottom {
+  position: relative;
+  padding: 0 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.player-seek {
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.player-progress {
+  width: 100%;
+  height: 6px;
+  margin: 9px 0;
+  accent-color: var(--accent);
+}
+
+.player-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.player-icon.icon-button,
+.player-text-button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-input);
+  background: none;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: none;
+}
+
+.player-text-button {
+  padding: 0 14px;
+  font-size: var(--fs-small);
+  background: #0007;
+}
+
+.player-text-button[aria-expanded='true'],
+.player-icon.icon-button[aria-expanded='true'] {
+  background: #3a4054;
+}
+
+.player-back.player-icon.icon-button {
+  background: #0006;
+}
+
+.player-icon.icon-button:hover,
+.player-text-button:hover {
+  background: #fff2;
+}
+
+.player-icon.icon-button:focus-visible,
+.player-text-button:focus-visible,
+.player-big-play:focus-visible,
+.player-seek:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.player-volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 8px;
+}
+
+.player-volume input {
+  width: 90px;
+  accent-color: #fff;
+}
+
+.player-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  padding: 0 8px;
+}
+
+.player-spacer {
+  flex: 1 1 auto;
+}
+
+.player-modes {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 12px;
+  background: #0007;
+}
+
+.player-modes .player-icon.icon-button[aria-pressed='true'],
+.player-modes .player-icon.icon-button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* `--player-bottom-height` = height of `.player-bottom`, set by `PlayerControls`. */
+.player-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.player-layer > * {
+  pointer-events: auto;
+}
+
+.player-panel {
+  position: absolute;
+  right: 20px;
+  bottom: calc(var(--player-bottom-height, 120px) + 8px);
+  width: 300px;
+  max-width: calc(100% - 40px);
+  box-sizing: border-box;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #171922f2;
+  border: 1px solid #262a38;
+  border-radius: var(--radius-card);
+  box-shadow: 0 24px 50px -20px #000;
+  color: #ecedf3;
+}
+
+.player-panel .player-tracks {
+  margin: 0;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.player-panel select {
+  width: 100%;
+}
+
+.player-quality {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.player-output {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.player-output-current {
+  margin: 0;
+}
+
+.player-panel .hint {
+  margin: 0;
+}
+
+.player-status {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: none;
+}
+
+.player-status > * {
+  pointer-events: auto;
+  max-width: 32rem;
+  padding: 12px 18px;
+  border-radius: var(--radius-card);
+  background: #000b;
+  color: #fff;
+}
+
+.player-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.player-details .page-title {
+  margin: 0;
+}
+
+.player-tags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.player-summary {
+  margin: 0;
+  max-width: 720px;
+  line-height: 1.55;
+}
+
+.player-queue {
+  position: absolute;
+  top: 80px;
+  right: 20px;
+  bottom: calc(var(--player-bottom-height, 120px) + 8px);
+  width: 380px;
+  max-width: calc(100% - 40px);
+  box-sizing: border-box;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #171922f2;
+  border: 1px solid #262a38;
+  border-radius: var(--radius-card);
+  box-shadow: 0 24px 50px -20px #000;
+  color: #ecedf3;
+}
+
+.player-queue-card {
+  flex: 1 1 300px;
+  min-width: 0;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+.player-queue-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.player-queue-names {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.player-queue-names h3,
+.player-queue-name {
+  margin: 0;
+  font-size: 18px;
+}
+
+.player-queue-sub,
+.player-queue-meta {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.player-queue .player-queue-sub,
+.player-queue .player-queue-meta {
+  color: #b8bdd0;
+}
+
+.player-queue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.player-queue-error {
+  margin: 0;
+}
+
+.player-queue-list {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player-queue-entry.has-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.player-queue-entry.has-action .player-queue-item {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.player-queue-action {
+  flex: none;
+  padding-right: 8px;
+}
+
+.player-queue-item {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  grid-template-areas: 'still title' 'still meta';
+  column-gap: 12px;
+  align-items: center;
+  padding: 10px 8px;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.player-queue-item:not(:has(.player-queue-still)) {
+  grid-template-columns: 1fr;
+  grid-template-areas: 'title' 'meta';
+}
+
+a.player-queue-item:hover {
+  background: #8882;
+}
+
+.player-queue-entry.is-current .player-queue-item {
+  background: #8883;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.player-queue-entry.is-past .player-queue-title {
+  opacity: 0.7;
+}
+
+.player-queue-title {
+  grid-area: title;
+  font-weight: 600;
+}
+
+.player-queue-number {
+  margin-right: 0.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.player-queue-still {
+  grid-area: still;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.player-queue-meta {
+  grid-area: meta;
+}
+
+@media (max-width: 40rem) {
+  .player-volume input,
+  .player-text-button span {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-subtitles,
+  .player-overlay {
+    transition: none;
+  }
+}
+
+.player-tracks {
+  margin: 1rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.player-mode {
+  color: var(--muted);
+}
+
+.player-message {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.activity-table td,
+.activity-table th {
+  vertical-align: top;
+}

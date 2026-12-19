@@ -1,0 +1,87 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using Snugshelf.Core.Cleanup;
+using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Playback;
+using Snugshelf.Core.Requests;
+using Snugshelf.Data.Cleanup;
+using Snugshelf.Integrations.Arr;
+
+namespace Snugshelf.ArchitectureTests;
+
+/// <summary>
+/// The backend side of the WebUI contract: every code the WebUI must translate and the cleanup vocabulary, written to
+/// <c>WebContract/web-contract.json</c>. The WebUI tests (<c>web/tests/backend-contract.test.ts</c>) check the locales and
+/// <c>web/src/cleanup/testVocabulary.json</c> against this file, so no .NET test reads <c>web/</c> and a frontend-only
+/// change never needs the .NET run.
+/// </summary>
+public sealed class WebContractTests
+{
+    private const string UpdateVariable = "SNUGSHELF_UPDATE_FIXTURES";
+
+    private static readonly JsonSerializerOptions ApiJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+        WriteIndented = true,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    private static string Fixture => Path.Combine(RepoPaths.Root, "tests", "Snugshelf.ArchitectureTests", "WebContract", "web-contract.json");
+
+    // No Distinct: a duplicate code must reach the WebUI test, which counts the texts (only the cleanup list merges on purpose).
+    private static string[] Sorted(IEnumerable<string> codes) => codes.Order(StringComparer.Ordinal).ToArray();
+
+    // The integrations page shows these through libraries.json, the owner of `arr.*` texts (web/CLAUDE.md).
+    private static readonly string[] ArrTargetErrors =
+    [
+        ArrErrors.TargetNotFound,
+        ArrErrors.TargetNameInvalid,
+        ArrErrors.TargetNameTaken,
+        ArrErrors.TargetProfileInvalid,
+        ArrErrors.TargetRootInvalid,
+        ArrErrors.TargetTagInvalid,
+        ArrErrors.TargetFieldInvalid,
+        ArrErrors.TargetConflict,
+        ArrErrors.TargetRootOutsideLibraries,
+        ArrErrors.InstanceBusy,
+    ];
+
+    private static object Contract() => new
+    {
+        Cleanup = new
+        {
+            Errors = Sorted(CleanupErrors.All.Append(CleanupDataErrors.TrashLeft).Distinct()),
+            MetadataErrors = Sorted([CleanupDataErrors.ItemProtected]),
+            LibrariesErrors = Sorted([ArrErrors.UnmonitorPending, ArrErrors.EntryNotFound, "library.busy", .. ArrTargetErrors]),
+        },
+        LiveTv = new { Errors = Sorted(LiveTvErrors.All) },
+        Playback = new
+        {
+            Errors = Sorted(PlaybackErrors.All),
+            Notices = Sorted(PlaybackNotices.All),
+            Reasons = Sorted(PlaybackReasons.All),
+        },
+        Requests = new
+        {
+            Errors = Sorted(RequestErrors.All),
+            Notices = Sorted([RequestErrors.SendFailedNotice]),
+        },
+        Users = new { Errors = Sorted([RequestErrors.QuotaInvalid, RequestErrors.GuestNoRequests]) },
+        CleanupVocabulary = CleanupConditions.Vocabulary,
+    };
+
+    [Fact]
+    public void Web_contract_fixture_is_the_backend_state()
+    {
+        var expected = JsonSerializer.Serialize(Contract(), ApiJson) + "\n";
+        if (Environment.GetEnvironmentVariable(UpdateVariable) == "1")
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Fixture)!);
+            File.WriteAllText(Fixture, expected);
+        }
+        Assert.True(File.Exists(Fixture), $"{Fixture} is missing, rewrite it with {UpdateVariable}=1.");
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(File.ReadAllText(Fixture))),
+            $"{Fixture} differs from the backend codes or the cleanup vocabulary, rewrite it with {UpdateVariable}=1, then add the texts in every locale.");
+    }
+}

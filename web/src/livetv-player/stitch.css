@@ -1,0 +1,104 @@
+/* Client stitching (m6-stitch): the engine's overlay layer above the picture and the live chrome (LiveChrome.tsx).
+   Every position lives here, never inline (CSP). All of it stays below the shared controls (`.player-overlay`,
+   z-index 3) and inside the safe area of page.css (`--livetv-safe-top`, `--livetv-safe-bottom`). */
+/* The engine's root fills the stage; the standby element keeps decoding behind the visible one. */
+.stitch,
+.stitch-video,
+.stitch-slate {
+  position: absolute;
+  inset: 0;
+}
+
+.stitch-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000000;
+}
+
+.stitch-video-standby {
+  visibility: hidden;
+}
+
+/* Clicks pass to the stage (pause on click, fullscreen on double click). */
+.stitch-slate {
+  z-index: 1;
+  background: #000000;
+  pointer-events: none;
+}
+
+.stitch-slate[hidden] {
+  display: none;
+}
+
+.stitch-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  container-type: inline-size;
+}
+
+/* Layer of the chrome for engines without an overlay of their own (live HLS). */
+.livetv-chrome {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.livetv-badge {
+  align-self: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-input);
+  background: #c62828;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.livetv-automuted {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--livetv-safe-bottom, 0px) + 12px);
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-input);
+  background: rgba(0, 0, 0, 0.75);
+  color: #ffffff;
+}
+
+.livetv-logo {
+  position: absolute;
+  max-width: 12%;
+  max-height: 14%;
+  object-fit: contain;
+}
+
+.livetv-logo[hidden],
+.livetv-logo-loader {
+  display: none;
+}
+
+.livetv-logo-topLeft {
+  top: var(--livetv-safe-top, 4%);
+  left: 3%;
+}
+
+.livetv-logo-topRight {
+  top: var(--livetv-safe-top, 4%);
+  right: 3%;
+}
+
+.livetv-logo-bottomLeft {
+  bottom: calc(var(--livetv-safe-bottom, 0px) + 4%);
+  left: 3%;
+}
+
+.livetv-logo-bottomRight {
+  bottom: calc(var(--livetv-safe-bottom, 0px) + 4%);
+  right: 3%;
+}

@@ -1,0 +1,44 @@
+{
+  "nav": {
+    "settings": "Server-Einstellungen"
+  },
+  "admin": {
+    "settings": {
+      "title": "Server-Einstellungen",
+      "metadataLanguage": "Sprache der Metadaten",
+      "metadataLanguageHint": "Titel, Beschreibungen und Poster von TMDB in dieser Sprache, Englisch, wo TMDB keine Übersetzung hat. Eine Bibliothek kann eine eigene Sprache wählen.",
+      "save": "Speichern",
+      "saved": "Gespeichert. Vorhandene Metadaten ändern sich nach „Metadaten aktualisieren“ auf der Seite Bibliotheken.",
+      "presentation": "Darstellung",
+      "backdrop": "Unscharfes Hintergrundbild auf den Detailseiten und auf „Für dich“",
+      "ambientBackdrop": "Hintergrundbild in der ganzen App",
+      "ambientBackdropHint": "Das Bild aus „Auf deinem Regal“ bleibt hinter allen Seiten und der Seitenleiste stehen. Wirkt nur zusammen mit dem Hintergrundbild auf den Detailseiten und auf „Für dich“, Benutzer können es in ihren Einstellungen abschalten.",
+      "themeMusic": "Titelmelodie auf Film- und Serienseiten abspielen",
+      "themeVolume": "Lautstärke der Titelmelodie: {{volume}} %",
+      "themeDownload": "Titelmelodien für Serien automatisch laden",
+      "themeHint": "Serien können ihre Titelmelodie aus dem Internet laden (Schalter oben). Filme spielen nur eine lokale theme.mp3, theme.m4a oder theme.ogg neben dem Film oder in seinem Sammelordner, nie eine direkt im Bibliotheksordner. Eine lokale Datei hat immer Vorrang; der nächste Scan erkennt eine neue oder geänderte Datei. Der Download holt Serienmelodien einmal je Serie nach TVDB-ID von einem Fremddienst; Benutzer können die Titelmelodie im Konto abschalten.",
+      "trailerEmbed": "Trailer einbetten",
+      "trailerEmbedHint": "Trailer auf den Stöbern-Seiten spielen nach einem Klick in einem Player, der von YouTube (youtube-nocookie.com) lädt. Aus: Trailer verlinken auf YouTube.",
+      "featured": "Bibliotheken in „Auf deinem Regal“",
+      "featuredHint": "Keine gewählt = alle Bibliotheken.",
+      "savedPlain": "Gespeichert.",
+      "liveTv": {
+        "title": "Live-TV",
+        "creators": "Wer darf Sender anlegen",
+        "creatorsValues": {
+          "admins": "Nur Admins",
+          "adminsAndAllowed": "Admins und freigegebene Benutzer"
+        },
+        "creatorsHint": "Einzelne Benutzer gibst du auf der Seite Benutzer frei.",
+        "playback": "Standard-Wiedergabe",
+        "playbackValues": {
+          "clientStitching": "Client-Stitching",
+          "liveHls": "Live-HLS"
+        },
+        "playbackHint": "Client-Stitching: Jedes Gerät spielt die Sendungen nacheinander als normale Wiedergabe. Live-HLS: Der Server erzeugt je Sender einen gemeinsamen Livestream. Ein Sender kann davon abweichen."
+      },
+      "adminContact": "Admin-Kontakt",
+      "adminContactHint": "Steht für alle Benutzer in ihren Einstellungen, z. B. eine Mail-Adresse. Leer = keiner. {{count}} von {{max}} Zeichen."
+    }
+  }
+}

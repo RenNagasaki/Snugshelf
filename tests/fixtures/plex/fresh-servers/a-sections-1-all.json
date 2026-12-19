@@ -1,0 +1,414 @@
+{
+  "MediaContainer": {
+    "size": 3,
+    "allowSync": true,
+    "art": "/:/resources/movie-fanart.jpg",
+    "identifier": "com.plexapp.plugins.library",
+    "librarySectionID": 1,
+    "librarySectionTitle": "Filme",
+    "librarySectionUUID": "7b191ddf-32be-4ec4-af2c-607680948a8f",
+    "mediaTagPrefix": "/system/bundle/media/flags/",
+    "mediaTagVersion": 1792751798,
+    "thumb": "/:/resources/movie.png",
+    "title1": "Filme",
+    "title2": "All Filme",
+    "viewGroup": "movie",
+    "viewMode": 65592,
+    "Metadata": [
+      {
+        "ratingKey": "1",
+        "key": "/library/metadata/1",
+        "guid": "plex://movie/5d7768285af944001f1f708d",
+        "slug": "heat-1995",
+        "studio": "Warner Bros. Pictures",
+        "type": "movie",
+        "title": "Heat",
+        "contentRating": "R",
+        "contentRatingAge": 16,
+        "summary": "Neil McCauley, an expert thief with an obsession for his craft, orchestrates a series of bold robberies across Los Angeles. On his trail is relentless detective Vincent Hanna, who admires McCauley's skill and commitment. Even with mutual respect between them, both men understand their intense chase could culminate in a violent confrontation.",
+        "rating": 8.4,
+        "audienceRating": 9.4,
+        "userRating": 8.0,
+        "viewOffset": 70000,
+        "lastViewedAt": 1795514648,
+        "lastRatedAt": 1795514649,
+        "year": 1995,
+        "tagline": "A Los Angeles crime saga.",
+        "thumb": "/library/metadata/1/thumb/1795514547",
+        "art": "/library/metadata/1/art/1795514547",
+        "duration": 90023,
+        "originallyAvailableAt": "1995-12-15",
+        "addedAt": 1262343600,
+        "updatedAt": 1795514547,
+        "audienceRatingImage": "rottentomatoes://image.rating.upright",
+        "hasPremiumExtras": "1",
+        "hasPremiumPrimaryExtra": "1",
+        "ratingImage": "rottentomatoes://image.rating.ripe",
+        "Media": [
+          {
+            "id": 115,
+            "duration": 90023,
+            "bitrate": 202,
+            "width": 640,
+            "height": 480,
+            "aspectRatio": 1.33,
+            "audioChannels": 1,
+            "audioCodec": "aac",
+            "videoCodec": "h264",
+            "videoResolution": "480",
+            "container": "mkv",
+            "videoProfile": "high 4:4:4 predictive",
+            "Part": [
+              {
+                "id": 115,
+                "key": "/library/parts/115/1795514698/file.mkv",
+                "duration": 90023,
+                "file": "/data/movies/Heat (1995)/Heat (1995) Bluray-1080p.mkv",
+                "size": 2276701,
+                "container": "mkv",
+                "videoProfile": "high 4:4:4 predictive"
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Heat",
+            "type": "coverPoster",
+            "url": "/library/metadata/1/thumb/1795514547"
+          },
+          {
+            "alt": "Heat",
+            "type": "background",
+            "url": "/library/metadata/1/art/1795514547"
+          },
+          {
+            "alt": "Heat",
+            "type": "clearLogo",
+            "url": "/library/metadata/1/clearLogo/1795514547"
+          },
+          {
+            "alt": "Heat",
+            "type": "backgroundSquare",
+            "url": "/library/metadata/1/squareArt/1795514547"
+          }
+        ],
+        "UltraBlurColors": {
+          "topLeft": "2c2d33",
+          "topRight": "0b0209",
+          "bottomRight": "0b090b",
+          "bottomLeft": "19191b"
+        },
+        "Guid": [
+          {
+            "id": "imdb://tt0113277"
+          },
+          {
+            "id": "tmdb://949"
+          },
+          {
+            "id": "tvdb://1305"
+          }
+        ],
+        "Genre": [
+          {
+            "tag": "Action"
+          },
+          {
+            "tag": "Crime"
+          }
+        ],
+        "Country": [
+          {
+            "tag": "United States of America"
+          }
+        ],
+        "Director": [
+          {
+            "tag": "Michael Mann"
+          }
+        ],
+        "Writer": [
+          {
+            "tag": "Michael Mann"
+          }
+        ],
+        "Role": [
+          {
+            "tag": "Al Pacino"
+          },
+          {
+            "tag": "Robert De Niro"
+          },
+          {
+            "tag": "Val Kilmer"
+          }
+        ]
+      },
+      {
+        "ratingKey": "2",
+        "key": "/library/metadata/2",
+        "guid": "plex://movie/5d776827880197001ec90904",
+        "slug": "the-matrix-1999",
+        "studio": "Village Roadshow Pictures",
+        "type": "movie",
+        "title": "The Matrix",
+        "titleSort": "Matrix",
+        "contentRating": "R",
+        "contentRatingAge": 15,
+        "summary": "A computer hacker discovers that his life is nothing more than an elaborate simulation run by an evil AI.",
+        "rating": 8.3,
+        "audienceRating": 8.5,
+        "year": 1999,
+        "tagline": "Believe the unbelievable.",
+        "thumb": "/library/metadata/2/thumb/1795514547",
+        "art": "/library/metadata/2/art/1795514547",
+        "duration": 120023,
+        "originallyAvailableAt": "1999-03-31",
+        "addedAt": 1795514470,
+        "updatedAt": 1795514547,
+        "audienceRatingImage": "rottentomatoes://image.rating.upright",
+        "hasPremiumExtras": "1",
+        "hasPremiumPrimaryExtra": "1",
+        "ratingImage": "rottentomatoes://image.rating.ripe",
+        "Media": [
+          {
+            "id": 2,
+            "duration": 120023,
+            "bitrate": 168,
+            "width": 320,
+            "height": 240,
+            "aspectRatio": 1.33,
+            "audioChannels": 1,
+            "audioCodec": "aac",
+            "videoCodec": "h264",
+            "videoResolution": "sd",
+            "container": "mkv",
+            "videoProfile": "high 4:4:4 predictive",
+            "Part": [
+              {
+                "id": 2,
+                "key": "/library/parts/2/1795514470/file.mkv",
+                "duration": 120023,
+                "file": "/data/movies/The Matrix (1999)/The Matrix (1999).mkv",
+                "size": 2518541,
+                "container": "mkv",
+                "videoProfile": "high 4:4:4 predictive"
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "The Matrix",
+            "type": "coverPoster",
+            "url": "/library/metadata/2/thumb/1795514547"
+          },
+          {
+            "alt": "The Matrix",
+            "type": "background",
+            "url": "/library/metadata/2/art/1795514547"
+          },
+          {
+            "alt": "The Matrix",
+            "type": "clearLogo",
+            "url": "/library/metadata/2/clearLogo/1795514547"
+          },
+          {
+            "alt": "The Matrix",
+            "type": "backgroundSquare",
+            "url": "/library/metadata/2/squareArt/1795514547"
+          }
+        ],
+        "UltraBlurColors": {
+          "topLeft": "11333b",
+          "topRight": "2a6466",
+          "bottomRight": "082c37",
+          "bottomLeft": "1d616e"
+        },
+        "Guid": [
+          {
+            "id": "imdb://tt0133093"
+          },
+          {
+            "id": "tmdb://603"
+          },
+          {
+            "id": "tvdb://169"
+          }
+        ],
+        "Genre": [
+          {
+            "tag": "Action"
+          },
+          {
+            "tag": "Science Fiction"
+          }
+        ],
+        "Country": [
+          {
+            "tag": "United States of America"
+          }
+        ],
+        "Director": [
+          {
+            "tag": "Lana Wachowski"
+          },
+          {
+            "tag": "Lilly Wachowski"
+          }
+        ],
+        "Writer": [
+          {
+            "tag": "Lana Wachowski"
+          },
+          {
+            "tag": "Lilly Wachowski"
+          }
+        ],
+        "Role": [
+          {
+            "tag": "Keanu Reeves"
+          },
+          {
+            "tag": "Laurence Fishburne"
+          },
+          {
+            "tag": "Carrie-Anne Moss"
+          }
+        ]
+      },
+      {
+        "ratingKey": "21",
+        "key": "/library/metadata/21",
+        "guid": "plex://movie/5d77683b151a60001f24f132",
+        "slug": "up-2009",
+        "studio": "Pixar",
+        "type": "movie",
+        "title": "Up",
+        "contentRating": "PG",
+        "contentRatingAge": 6,
+        "summary": "As a boy, Carl Fredricksen wanted to explore South America and find the forbidden Paradise Falls. About 64 years later he gets to begin his journey along with Boy Scout Russell by lifting his house with thousands of balloons. On their journey, they make many new friends including a talking dog, and figure out that someone has evil plans. Carl soon realizes that this evildoer is his childhood idol.",
+        "rating": 9.8,
+        "audienceRating": 9.0,
+        "viewCount": 1,
+        "lastViewedAt": 1795514958,
+        "year": 2009,
+        "tagline": "Change is in the air.",
+        "thumb": "/library/metadata/21/thumb/1795514672",
+        "art": "/library/metadata/21/art/1795514672",
+        "duration": 120023,
+        "originallyAvailableAt": "2009-05-28",
+        "addedAt": 1795514671,
+        "updatedAt": 1795514672,
+        "audienceRatingImage": "rottentomatoes://image.rating.upright",
+        "hasPremiumExtras": "1",
+        "hasPremiumPrimaryExtra": "1",
+        "ratingImage": "rottentomatoes://image.rating.ripe",
+        "Media": [
+          {
+            "id": 48,
+            "duration": 120023,
+            "bitrate": 168,
+            "width": 320,
+            "height": 240,
+            "aspectRatio": 1.33,
+            "audioChannels": 1,
+            "audioCodec": "aac",
+            "videoCodec": "h264",
+            "videoResolution": "sd",
+            "container": "mkv",
+            "videoProfile": "high 4:4:4 predictive",
+            "Part": [
+              {
+                "id": 48,
+                "key": "/library/parts/48/1893495600/file.mkv",
+                "duration": 120023,
+                "file": "/data/movies/Up (2009)/Up (2009).mkv",
+                "size": 2518541,
+                "container": "mkv",
+                "videoProfile": "high 4:4:4 predictive"
+              }
+            ]
+          }
+        ],
+        "Image": [
+          {
+            "alt": "Up",
+            "type": "coverPoster",
+            "url": "/library/metadata/21/thumb/1795514672"
+          },
+          {
+            "alt": "Up",
+            "type": "background",
+            "url": "/library/metadata/21/art/1795514672"
+          },
+          {
+            "alt": "Up",
+            "type": "clearLogo",
+            "url": "/library/metadata/21/clearLogo/1795514672"
+          },
+          {
+            "alt": "Up",
+            "type": "backgroundSquare",
+            "url": "/library/metadata/21/squareArt/1795514672"
+          }
+        ],
+        "UltraBlurColors": {
+          "topLeft": "0d3805",
+          "topRight": "284e06",
+          "bottomRight": "9b3b09",
+          "bottomLeft": "234206"
+        },
+        "Guid": [
+          {
+            "id": "imdb://tt1049413"
+          },
+          {
+            "id": "tmdb://14160"
+          },
+          {
+            "id": "tvdb://315"
+          }
+        ],
+        "Genre": [
+          {
+            "tag": "Family"
+          },
+          {
+            "tag": "Animation"
+          }
+        ],
+        "Country": [
+          {
+            "tag": "United States of America"
+          }
+        ],
+        "Director": [
+          {
+            "tag": "Pete Docter"
+          }
+        ],
+        "Writer": [
+          {
+            "tag": "Bob Peterson"
+          },
+          {
+            "tag": "Pete Docter"
+          }
+        ],
+        "Role": [
+          {
+            "tag": "Ed Asner"
+          },
+          {
+            "tag": "Christopher Plummer"
+          },
+          {
+            "tag": "Jordan Nagai"
+          }
+        ]
+      }
+    ]
+  }
+}

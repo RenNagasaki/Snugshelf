@@ -1,0 +1,19 @@
+{
+  "about": {
+    "metadataSources": "Metadata sources",
+    "tmdbLogo": "The Movie Database (TMDB)",
+    "tmdbNotice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    "title": "About Snugshelf",
+    "version": "Version",
+    "license": "License",
+    "source": "Source code",
+    "agpl": "Snugshelf is free software under the GNU Affero General Public License 3.0. You can get, change and share the source code of this version at the link above.",
+    "programs": "Bundled programs",
+    "program": "Program",
+    "notices": "Third-party licenses",
+    "noNotices": "This build has no license list (development build)."
+  },
+  "nav": {
+    "about": "About"
+  }
+}

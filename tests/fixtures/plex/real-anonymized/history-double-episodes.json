@@ -1,0 +1,80 @@
+{
+  "_source": "echt, anonymisiert (2026-11-26, D97): GET /status/sessions/history/all an einem Linux-Server (PMS 1.43.5), zwei Wiedergaben von Dateien mit zwei Episoden. Plex schreibt je Episode der Datei einen Eintrag mit aufeinanderfolgendem historyKey, meist mit gleichem viewedAt (erstes Paar), selten Sekunden auseinander (zweites Paar, 4 s). Am ganzen Server: 30 Wiedergaben von 26 Mehrfach-Dateien, jede mit einem Eintrag je Episode, keine mit weniger. ratingKeys auf die Doppelfolgen in linux-episodes-owner.json umgeschrieben (S01E23-Nebel, S06E01-Moor), Titel, Gerät und historyKeys ersetzt, Zeitpunkte fest verschoben, accountID auf den Owner gesetzt (zweites Paar war ein Freund).",
+  "MediaContainer": {
+    "size": 4,
+    "Metadata": [
+      {
+        "historyKey": "/status/sessions/history/22601",
+        "key": "/library/metadata/202742",
+        "ratingKey": "202742",
+        "librarySectionID": "2",
+        "parentKey": "/library/metadata/202719",
+        "grandparentKey": "/library/metadata/202623",
+        "title": "episode Holunder14",
+        "parentTitle": "Staffel 1",
+        "grandparentTitle": "Serie Basalt82",
+        "type": "episode",
+        "index": 23,
+        "parentIndex": 1,
+        "originallyAvailableAt": "2025-01-01",
+        "viewedAt": 1666530662,
+        "accountID": 1,
+        "deviceID": 4
+      },
+      {
+        "historyKey": "/status/sessions/history/22602",
+        "key": "/library/metadata/202743",
+        "ratingKey": "202743",
+        "librarySectionID": "2",
+        "parentKey": "/library/metadata/202719",
+        "grandparentKey": "/library/metadata/202623",
+        "title": "episode Granit64",
+        "parentTitle": "Staffel 1",
+        "grandparentTitle": "Serie Basalt82",
+        "type": "episode",
+        "index": 24,
+        "parentIndex": 1,
+        "originallyAvailableAt": "2025-01-01",
+        "viewedAt": 1666530662,
+        "accountID": 1,
+        "deviceID": 4
+      },
+      {
+        "historyKey": "/status/sessions/history/22701",
+        "key": "/library/metadata/202648",
+        "ratingKey": "202648",
+        "librarySectionID": "2",
+        "parentKey": "/library/metadata/202647",
+        "grandparentKey": "/library/metadata/202623",
+        "title": "episode Sturmvogel25",
+        "parentTitle": "Staffel 6",
+        "grandparentTitle": "Serie Basalt82",
+        "type": "episode",
+        "index": 1,
+        "parentIndex": 6,
+        "originallyAvailableAt": "2025-01-01",
+        "viewedAt": 1663834861,
+        "accountID": 1,
+        "deviceID": 4
+      },
+      {
+        "historyKey": "/status/sessions/history/22702",
+        "key": "/library/metadata/202649",
+        "ratingKey": "202649",
+        "librarySectionID": "2",
+        "parentKey": "/library/metadata/202647",
+        "grandparentKey": "/library/metadata/202623",
+        "title": "episode Distel90",
+        "parentTitle": "Staffel 6",
+        "grandparentTitle": "Serie Basalt82",
+        "type": "episode",
+        "index": 2,
+        "parentIndex": 6,
+        "originallyAvailableAt": "2025-01-01",
+        "viewedAt": 1663834865,
+        "accountID": 1,
+        "deviceID": 4
+      }
+    ]
+  }
+}

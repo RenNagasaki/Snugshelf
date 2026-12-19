@@ -1,0 +1,381 @@
+/* Discover (Bereich discover, D127). Keine Inline-Styles (CSP). */
+.discover-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* Je Gruppe (Bereich, Liste, Art) eine eigene Zeile, sonst fließen die Pillen ineinander. */
+.discover-filters {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.discover-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 1.5rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.discover-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.discover-media {
+  position: relative;
+}
+
+.discover-media a {
+  display: block;
+}
+
+.discover-poster {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-tile);
+  background: var(--surface-2);
+}
+
+/* Platzhalter ohne Poster: `media-fallback` aus media.css; ohne `.media` fehlt sonst das Abschneiden langer Titel. */
+.discover-poster.media-fallback {
+  overflow: hidden;
+}
+
+.discover-card .tag {
+  align-self: flex-start;
+  margin-top: 0.25rem;
+}
+
+.discover-action.icon-button:is(button, a) {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+}
+
+.discover-title {
+  margin: 0.25rem 0 0;
+  font-size: 1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.discover-meta,
+.discover-overview,
+.discover-source {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.discover-overview {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.35;
+}
+
+.discover-more {
+  align-self: center;
+}
+
+.discover-wishes {
+  margin-top: 2rem;
+}
+
+.discover-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.discover-title a:hover {
+  text-decoration: underline;
+}
+
+/* Detail page (D149): head, facts and credits come from item/detail/detail.css; here only what the item page lacks. */
+.discover-detail-poster {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-tile);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
+}
+
+.discover-detail-poster.media-fallback {
+  overflow: hidden;
+}
+
+.discover-tagline {
+  margin: 0;
+  font-style: italic;
+  color: var(--on-hero-2);
+}
+
+.discover-detail .discover-source {
+  margin-top: 2rem;
+}
+
+.discover-detail-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+/* Trailers: one full-width slide at a time; swipe and keyboard scroll the snap track, buttons page it. */
+.discover-trailers {
+  max-width: 48rem;
+}
+
+.trailer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 44px;
+  margin: 0 0 0.75rem;
+}
+
+.trailer-head > h3 {
+  margin: 0;
+}
+
+.trailer-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.trailer-position {
+  margin: 0 0.25rem 0 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+button.trailer-step.icon-button {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+button.trailer-step.icon-button:disabled {
+  cursor: default;
+}
+
+.trailer-track {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.trailer-slide {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* The gallery scrolls by CSS alone, without paging buttons. */
+.gallery-row {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 1rem;
+  margin: 0;
+  padding: 0 0 0.75rem;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+
+.gallery-row > li {
+  scroll-snap-align: start;
+}
+
+.trailer-tile {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.trailer-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-tile);
+  background: var(--surface-2);
+}
+
+.trailer-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.trailer-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgb(14 15 19 / 35%);
+}
+
+.trailer-tile:hover .trailer-play,
+.trailer-tile:focus-visible .trailer-play {
+  background: rgb(14 15 19 / 15%);
+}
+
+.trailer-tile:focus-visible {
+  outline: 3px solid var(--accent-text);
+  outline-offset: -3px;
+  border-radius: var(--radius-tile);
+}
+
+.trailer-caption {
+  margin: 0.375rem 0 0;
+}
+
+.trailer-name {
+  font-weight: 600;
+}
+
+.trailer-type {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.trailer-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+.trailer-frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: var(--radius-tile);
+}
+
+.gallery-row {
+  grid-auto-columns: max-content;
+  align-items: start;
+}
+
+.gallery-thumb {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-tile);
+  overflow: hidden;
+  background: var(--surface-2);
+  cursor: zoom-in;
+}
+
+.gallery-thumb img {
+  display: block;
+  height: 9rem;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.gallery-thumb-poster img {
+  aspect-ratio: 2 / 3;
+}
+
+.gallery-thumb:focus-visible {
+  outline: 3px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.discover-lightbox {
+  width: min(72rem, 94vw);
+  max-height: 94vh;
+  padding: 1rem;
+  border: 0;
+  border-radius: var(--radius-hero);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.discover-lightbox::backdrop {
+  background: rgb(0 0 0 / 75%);
+}
+
+.lightbox-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.discover-lightbox .lightbox-head h3 {
+  margin: 0;
+  font-size: var(--fs-section);
+}
+
+.lightbox-image {
+  display: block;
+  width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
+  border-radius: var(--radius-tile);
+  background: #000;
+}
+
+.lightbox-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.lightbox-count {
+  margin: 0;
+  min-width: 8rem;
+  text-align: center;
+}
+
+/* Seasons of a Discover show (D155 (11)): name, then episode count and year. */
+.discover-seasons {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.discover-seasons > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+}
+.discover-season-name {
+  font-weight: 600;
+}
+.discover-season-meta {
+  color: var(--muted);
+}

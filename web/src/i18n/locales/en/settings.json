@@ -1,0 +1,44 @@
+{
+  "nav": {
+    "settings": "Server settings"
+  },
+  "admin": {
+    "settings": {
+      "title": "Server settings",
+      "metadataLanguage": "Metadata language",
+      "metadataLanguageHint": "Titles, descriptions and posters from TMDB in this language, English where TMDB has no translation. A library can choose its own language.",
+      "save": "Save",
+      "saved": "Saved. Existing metadata changes after “Refresh metadata” on the libraries page.",
+      "presentation": "Presentation",
+      "backdrop": "Blurred background image on item pages and on “For you”",
+      "ambientBackdrop": "Background image across the whole app",
+      "ambientBackdropHint": "The image from “On your shelf” stays behind every page and the sidebar. Works only together with the background image on item pages and on “For you”; users can switch it off in their settings.",
+      "themeMusic": "Play theme music on movie and show pages",
+      "themeVolume": "Theme music volume: {{volume}} %",
+      "themeDownload": "Download theme music for shows automatically",
+      "themeHint": "Shows can load their theme music from the internet (the switch above). Movies only play a local theme.mp3, theme.m4a or theme.ogg next to the movie or in its collection folder, never one in the library folder itself. A local file always wins; the next scan picks up a new or changed file. The download fetches show themes by TVDB ID from a third-party service once per show; users can switch theme music off in their account.",
+      "trailerEmbed": "Embed trailers",
+      "trailerEmbedHint": "Trailers on Browse pages play after a click in a player loaded from YouTube (youtube-nocookie.com). Off: trailers link to YouTube.",
+      "featured": "Libraries in “On your shelf”",
+      "featuredHint": "None selected = all libraries.",
+      "savedPlain": "Saved.",
+      "liveTv": {
+        "title": "Live TV",
+        "creators": "Who may create channels",
+        "creatorsValues": {
+          "admins": "Admins only",
+          "adminsAndAllowed": "Admins and allowed users"
+        },
+        "creatorsHint": "Allow single users on the Users page.",
+        "playback": "Default playback",
+        "playbackValues": {
+          "clientStitching": "Client stitching",
+          "liveHls": "Live HLS"
+        },
+        "playbackHint": "Client stitching: each device plays the programs one after another as normal playback. Live HLS: the server produces one shared live stream per channel. A channel can override this."
+      },
+      "adminContact": "Admin contact",
+      "adminContactHint": "Shown to every user in their settings, e.g. a mail address. Empty = none. {{count}} of {{max}} characters."
+    }
+  }
+}

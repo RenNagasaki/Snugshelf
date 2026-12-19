@@ -1,0 +1,40 @@
+{
+  "people": {
+    "appearsIn": "On the shelf",
+    "born": "Born {{date}}",
+    "bornAge": "Born {{date}} (age {{age}})",
+    "bornIn": "in {{place}}",
+    "died": "Died {{date}}",
+    "diedAge": "Died {{date}} (aged {{age}})",
+    "more": "Show more",
+    "less": "Show less",
+    "source": "Biography from TMDB.",
+    "notFound": "Person not found",
+    "unavailable": "This person cannot be loaded right now",
+    "titles": {
+      "title": "Not on the shelf yet",
+      "more": "Show more",
+      "unavailable": "TMDB cannot be reached right now, so the titles not on the shelf yet are missing here."
+    },
+    "knownFor": {
+      "Acting": "Actor",
+      "Directing": "Director",
+      "Writing": "Writer",
+      "Production": "Producer",
+      "Sound": "Music",
+      "Camera": "Cinematography",
+      "Editing": "Editing",
+      "Art": "Art",
+      "Crew": "Crew",
+      "Visual Effects": "Visual effects",
+      "Costume & Make-Up": "Costume and make-up",
+      "Lighting": "Lighting",
+      "Creator": "Creator"
+    }
+  },
+  "errors": {
+    "person": {
+      "not_found": "This person does not appear in anything you can see."
+    }
+  }
+}

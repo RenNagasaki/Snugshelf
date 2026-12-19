@@ -1,0 +1,10 @@
+{
+  "problems.view.catalogue_required": "Die App hat ihren Katalog nicht mitgeschickt. Starte die App neu.",
+  "problems.view.not_found": "Diese Seite gibt es nicht. Geh zurück zur vorigen Seite.",
+  "problems.view.format_unsupported": "Diese App-Version ist zu alt für den Server. Aktualisiere die App.",
+  "problems.catalogue.unknown": "Der Server kennt den Katalog der App nicht mehr. Die App meldet ihn neu an, versuch es dann noch einmal.",
+  "problems.catalogue.primitives_missing": "Der App fehlen Bausteine, die jede App kennen muss. Aktualisiere die App.",
+  "problems.social.report_own": "Deine eigenen Beiträge kannst du nicht melden.",
+  "problems.social.block_self": "Du kannst dich nicht selbst blockieren.",
+  "problems.social.block_unknown_user": "Diese Person gibt es nicht. Lade die Seite neu."
+}

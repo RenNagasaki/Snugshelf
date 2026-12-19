@@ -1,0 +1,52 @@
+[
+  {
+    "id": 81,
+    "title": "One Piece",
+    "sortTitle": "one piece",
+    "status": "continuing",
+    "ended": false,
+    "year": 1999,
+    "path": "/tv/One Piece",
+    "qualityProfileId": 8,
+    "seasonFolder": true,
+    "monitored": true,
+    "monitorNewItems": "all",
+    "useSceneNumbering": false,
+    "runtime": 24,
+    "tvdbId": 81797,
+    "tmdbId": 37854,
+    "imdbId": "tt0388629",
+    "seriesType": "anime",
+    "cleanTitle": "onepiece",
+    "titleSlug": "one-piece",
+    "rootFolderPath": "/tv/",
+    "tags": [],
+    "added": "2024-04-01T18:00:00Z",
+    "seasons": [
+      {
+        "seasonNumber": 1,
+        "monitored": false,
+        "statistics": {
+          "episodeFileCount": 0,
+          "episodeCount": 2,
+          "totalEpisodeCount": 2,
+          "sizeOnDisk": 0,
+          "releaseGroups": [],
+          "percentOfEpisodes": 0.0
+        }
+      },
+      {
+        "seasonNumber": 2,
+        "monitored": true,
+        "statistics": {
+          "episodeFileCount": 0,
+          "episodeCount": 2,
+          "totalEpisodeCount": 2,
+          "sizeOnDisk": 0,
+          "releaseGroups": [],
+          "percentOfEpisodes": 0.0
+        }
+      }
+    ]
+  }
+]

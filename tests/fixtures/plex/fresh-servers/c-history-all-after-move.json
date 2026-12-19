@@ -1,0 +1,20 @@
+{
+  "MediaContainer": {
+    "size": 1,
+    "Metadata": [
+      {
+        "historyKey": "/status/sessions/history/3",
+        "key": "/library/metadata/2",
+        "ratingKey": "2",
+        "librarySectionID": "1",
+        "title": "The Matrix",
+        "type": "movie",
+        "thumb": "/library/metadata/2/thumb/1795514547",
+        "originallyAvailableAt": "1999-03-31",
+        "viewedAt": 1795514629,
+        "accountID": 1,
+        "deviceID": 2
+      }
+    ]
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "discover": {
+    "title": "Browse",
+    "category": "Category",
+    "list": "List",
+    "kind": "Kind",
+    "categories": {
+      "movies": "Movies",
+      "shows": "Shows",
+      "anime": "Anime"
+    },
+    "lists": {
+      "trending": {
+        "movie": "Trending",
+        "show": "Trending"
+      },
+      "popular": {
+        "movie": "Popular",
+        "show": "Popular"
+      },
+      "nowPlaying": {
+        "movie": "In cinemas",
+        "show": "On the air"
+      },
+      "upcoming": {
+        "movie": "Coming soon",
+        "show": "New soon"
+      },
+      "topRated": {
+        "movie": "Top rated",
+        "show": "Top rated"
+      },
+      "onTheAir": {
+        "movie": "On the air",
+        "show": "On the air"
+      },
+      "airingToday": {
+        "movie": "Airing today",
+        "show": "Airing today"
+      },
+      "currentSeason": {
+        "movie": "Current season",
+        "show": "Current season"
+      }
+    },
+    "kinds": {
+      "show": "Series",
+      "movie": "Films"
+    },
+    "results": "Titles",
+    "none": "No titles in this list.",
+    "more": "Load more",
+    "loadingMore": "Loading more …",
+    "add": "Put {{title}} on the to-watch shelf",
+    "remove": "Take {{title}} off the to-watch shelf",
+    "open": "Open {{title}}",
+    "onShelf": "On your shelf",
+    "wishes": "Not on the shelf yet",
+    "source": "Lists, titles and posters from TMDB.",
+    "lead": "What is out right now, also beyond your shelf.",
+    "detail": {
+      "notFound": "Title not found",
+      "unavailable": "This title cannot be loaded right now",
+      "watchlist": "To-watch shelf",
+      "onShelf": "View on the shelf",
+      "tmdbRating": "TMDB rating",
+      "ratingValue_one": "{{value}} ({{votes}} vote)",
+      "ratingValue_other": "{{value}} ({{votes}} votes)",
+      "ageValue": "{{age}}+",
+      "trailers": "Trailers",
+      "trailer": "Trailer",
+      "videoTypes": {
+        "Trailer": "Trailer",
+        "Teaser": "Teaser"
+      },
+      "playTrailer": "Play {{name}} ({{type}})",
+      "watchOnYouTube": "Watch {{name}} ({{type}}) on YouTube",
+      "trailerFrame": "Trailer: {{name}}",
+      "trailerCarousel": "carousel",
+      "trailerSlide": "trailer",
+      "trailerPosition": "{{n}} of {{count}}",
+      "previousTrailer": "Previous trailer",
+      "nextTrailer": "Next trailer",
+      "gallery": "Images",
+      "galleryOf": "Images of {{title}}",
+      "openImage": "Open image {{n}} of {{total}}",
+      "imageOf": "Image {{n}} of {{total}} of {{title}}",
+      "imageCount": "Image {{n}} of {{total}}",
+      "previousImage": "Previous image",
+      "nextImage": "Next image",
+      "close": "Close",
+      "source": "Titles, images and cast from TMDB, trailers from YouTube."
+    },
+    "sourceAnime": "Current season from AniList, titles and posters from TMDB."
+  },
+  "errors": {
+    "discover": {
+      "not_found": "TMDB does not know this title.",
+      "id_invalid": "This is not a valid TMDB title."
+    }
+  }
+}

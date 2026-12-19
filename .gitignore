@@ -1,0 +1,51 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+coverage/
+
+# Node / Web
+node_modules/
+web/dist/
+*.tsbuildinfo
+
+# IDE / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+
+# Lokale Laufzeitdaten (launchSettings: .local/{config,cache,transcode})
+/.local/
+/config/
+/transcode/
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+!.env.example
+
+# Claude, maschinen-lokal
+.claude/settings.local.json
+.claude/session-logs/
+.claude/verify-results/
+
+# WebUI-Build (vite outDir)
+src/Snugshelf.Server/wwwroot/
+
+# Erzeugt von tools/check-licenses.sh (CI-Artefakt, ins Image ab T14)
+/THIRD-PARTY-NOTICES.md
+/ffmpeg-source/
+/third-party-programs.json
+
+# Playwright (web/e2e)
+web/e2e-results/
+web/playwright-report/
+
+# Benchmark-Ausgaben (tools/bench.sh, Plan m1-bench)
+bench-results/

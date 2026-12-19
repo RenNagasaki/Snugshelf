@@ -1,0 +1,4 @@
+#!/bin/sh
+# CLI `snugshelf` im Image (D5, D41): z. B. `docker exec <c> snugshelf healthcheck`.
+# Unterbefehle zweigen im Server vor dem Aufbau des Hosts ab (ARCHITECTURE §9).
+exec dotnet /app/Snugshelf.Server.dll "$@"

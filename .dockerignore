@@ -1,0 +1,15 @@
+# Build-Kontext des Images: nur src/, web/, tools/ und die Root-Dateien werden gebraucht.
+.git
+.gitlab-ci.yml
+.claude
+.local
+.config
+**/bin
+**/obj
+**/node_modules
+web/dist
+src/Snugshelf.Server/wwwroot
+tests
+docs
+**/TestResults
+**/.DS_Store

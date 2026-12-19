@@ -1,0 +1,96 @@
+{
+  "admin": {
+    "users": {
+      "inviteLibraries": "Libraries",
+      "noLibraries": "No libraries yet.",
+      "title": "Users",
+      "invite": "Invite",
+      "guest": "Guest",
+      "createInvite": "Create invitation",
+      "inviteResult": "New invitation",
+      "resetResult": "New reset code",
+      "onlyOnce": "Code and link are shown only now. Valid until {{date}}.",
+      "link": "Link",
+      "copyCode": "Copy code",
+      "copyInviteLink": "Copy invitation link",
+      "copyResetLink": "Copy reset link",
+      "status": "Status",
+      "active": "active",
+      "disabled": "disabled",
+      "lastLogin": "Last sign-in",
+      "you": "you",
+      "resetCode": "Reset code",
+      "enable": "Enable",
+      "disable": "Disable",
+      "makeAdmin": "Make admin",
+      "makeUser": "Make user",
+      "delete": "Delete",
+      "purgeHistory": "Delete watch history instead of anonymizing it",
+      "confirmDelete": "Delete {{name}} for good",
+      "maxAge": "Age rating",
+      "maxAgeNone": "no limit",
+      "maxAgeValue": "up to {{age}}",
+      "maxAgeLimit": "Highest age rating",
+      "unrated": "Titles without an age rating",
+      "unratedShow": "show unrated",
+      "unratedHide": "hide unrated",
+      "limits": {
+        "title": "Playback limits",
+        "unlimited": "unlimited",
+        "streams": "Max. streams",
+        "transcodes": "Max. transcodes",
+        "remote": "Max. remote bitrate in Mbit/s",
+        "save": "Save",
+        "negative": "Limits must be empty (unlimited) or 0 and higher."
+      },
+      "keeps": {
+        "title": "Keep mark quota",
+        "max": "Max. keep marks",
+        "hint": "0 = unlimited, keeping cannot be forbidden."
+      },
+      "channels": {
+        "title": "Live TV",
+        "mayCreate": "May create channels",
+        "adminsOnly": "Takes effect only when the server settings let admins and allowed users create channels."
+      },
+      "requests": {
+        "title": "Requests",
+        "guestNever": "Guests cannot request",
+        "rights": {
+          "canRequest": "May request",
+          "canRequest4K": "May request in 4K",
+          "canRequestAdvanced": "May choose request target, profile and root folder",
+          "autoApprove": "Approve requests automatically",
+          "autoApprove4K": "Approve 4K requests automatically"
+        },
+        "quotaHint": "Quota: at most this many movies or seasons within this many days. Empty = unlimited.",
+        "movieQuota": "Movie quota",
+        "movieLimit": "Max. movies",
+        "movieDays": "Days of the movie quota",
+        "showQuota": "Season quota",
+        "showLimit": "Max. seasons",
+        "showDays": "Days of the season quota"
+      },
+      "detail": {
+        "back": "All users",
+        "account": "Account",
+        "delete": "Delete user",
+        "adminNote": "Admins see every title, have every request right and may always create channels."
+      }
+    }
+  },
+  "nav": {
+    "users": "Users"
+  },
+  "errors": {
+    "user": {
+      "name_invalid": "The name must be 1 to 64 characters long without control characters.",
+      "name_taken": "This name is taken.",
+      "not_found": "This user does not exist.",
+      "last_admin": "The last active admin cannot be disabled, deleted or demoted.",
+      "self_lockout": "You cannot disable or delete yourself.",
+      "quota_invalid": "A quota needs both values: 1 to 1000 movies or seasons within 1 to 365 days.",
+      "guest_no_requests": "Guests cannot get request rights."
+    }
+  }
+}

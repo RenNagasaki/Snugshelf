@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../Snugshelf.Data/Snugshelf.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- BackgroundService für Zeitplan und Watcher (ScanTriggerService), Cron über Core/Scheduling/CronPlan. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Snugshelf.Scanning.Tests" />
+    <InternalsVisibleTo Include="Snugshelf.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

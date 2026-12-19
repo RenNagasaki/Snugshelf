@@ -1,0 +1,40 @@
+{
+  "people": {
+    "appearsIn": "Im Regal",
+    "born": "Geboren am {{date}}",
+    "bornAge": "Geboren am {{date}} ({{age}} Jahre)",
+    "bornIn": "in {{place}}",
+    "died": "Gestorben am {{date}}",
+    "diedAge": "Gestorben am {{date}} ({{age}} Jahre)",
+    "more": "Mehr anzeigen",
+    "less": "Weniger anzeigen",
+    "source": "Biografie von TMDB.",
+    "notFound": "Person nicht gefunden",
+    "unavailable": "Diese Person lässt sich gerade nicht laden",
+    "titles": {
+      "title": "Noch nicht im Regal",
+      "more": "Mehr anzeigen",
+      "unavailable": "TMDB ist gerade nicht erreichbar, deshalb fehlen hier die Titel, die noch nicht im Regal stehen."
+    },
+    "knownFor": {
+      "Acting": "Schauspiel",
+      "Directing": "Regie",
+      "Writing": "Drehbuch",
+      "Production": "Produktion",
+      "Sound": "Musik",
+      "Camera": "Kamera",
+      "Editing": "Schnitt",
+      "Art": "Szenenbild",
+      "Crew": "Crew",
+      "Visual Effects": "Visuelle Effekte",
+      "Costume & Make-Up": "Kostüm und Maske",
+      "Lighting": "Licht",
+      "Creator": "Idee"
+    }
+  },
+  "errors": {
+    "person": {
+      "not_found": "Diese Person spielt in nichts mit, was du sehen kannst."
+    }
+  }
+}

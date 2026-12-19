@@ -1,0 +1,96 @@
+{
+  "admin": {
+    "users": {
+      "inviteLibraries": "Bibliotheken",
+      "noLibraries": "Noch keine Bibliotheken.",
+      "title": "Benutzer",
+      "invite": "Einladen",
+      "guest": "Gast",
+      "createInvite": "Einladung erstellen",
+      "inviteResult": "Neue Einladung",
+      "resetResult": "Neuer Reset-Code",
+      "onlyOnce": "Code und Link werden nur jetzt angezeigt. Gültig bis {{date}}.",
+      "link": "Link",
+      "copyCode": "Code kopieren",
+      "copyInviteLink": "Einladungslink kopieren",
+      "copyResetLink": "Reset-Link kopieren",
+      "status": "Status",
+      "active": "aktiv",
+      "disabled": "gesperrt",
+      "lastLogin": "Letzte Anmeldung",
+      "you": "du",
+      "resetCode": "Reset-Code",
+      "enable": "Entsperren",
+      "disable": "Sperren",
+      "makeAdmin": "Zum Admin machen",
+      "makeUser": "Zum Benutzer machen",
+      "delete": "Löschen",
+      "purgeHistory": "Wiedergabe-Historie löschen statt anonymisieren",
+      "confirmDelete": "{{name}} endgültig löschen",
+      "maxAge": "Altersfreigabe",
+      "maxAgeNone": "keine Grenze",
+      "maxAgeValue": "bis {{age}}",
+      "maxAgeLimit": "Höchste Altersfreigabe",
+      "unrated": "Titel ohne Altersfreigabe",
+      "unratedShow": "ohne Freigabe zeigen",
+      "unratedHide": "ohne Freigabe verbergen",
+      "limits": {
+        "title": "Wiedergabe-Limits",
+        "unlimited": "unbegrenzt",
+        "streams": "Max. Streams",
+        "transcodes": "Max. Transcodes",
+        "remote": "Max. Bitrate von extern in Mbit/s",
+        "save": "Speichern",
+        "negative": "Limits müssen leer (unbegrenzt) oder 0 und größer sein."
+      },
+      "keeps": {
+        "title": "Behalten-Kontingent",
+        "max": "Max. Behalten-Markierungen",
+        "hint": "0 = unbegrenzt, Behalten verbieten geht nicht."
+      },
+      "channels": {
+        "title": "Live-TV",
+        "mayCreate": "Darf Sender anlegen",
+        "adminsOnly": "Wirkt erst, wenn in den Server-Einstellungen Admins und freigegebene Benutzer Sender anlegen dürfen."
+      },
+      "requests": {
+        "title": "Anfragen",
+        "guestNever": "Gäste können nichts anfragen",
+        "rights": {
+          "canRequest": "Darf anfragen",
+          "canRequest4K": "Darf in 4K anfragen",
+          "canRequestAdvanced": "Darf Anfrageziel, Profil und Stammordner wählen",
+          "autoApprove": "Anfragen automatisch freigeben",
+          "autoApprove4K": "4K-Anfragen automatisch freigeben"
+        },
+        "quotaHint": "Kontingent: höchstens so viele Filme oder Staffeln in so vielen Tagen. Leer = unbegrenzt.",
+        "movieQuota": "Film-Kontingent",
+        "movieLimit": "Max. Filme",
+        "movieDays": "Tage des Film-Kontingents",
+        "showQuota": "Staffel-Kontingent",
+        "showLimit": "Max. Staffeln",
+        "showDays": "Tage des Staffel-Kontingents"
+      },
+      "detail": {
+        "back": "Alle Benutzer",
+        "account": "Konto",
+        "delete": "Benutzer löschen",
+        "adminNote": "Admins sehen jeden Titel, haben alle Rechte für Anfragen und dürfen immer Sender anlegen."
+      }
+    }
+  },
+  "nav": {
+    "users": "Benutzer"
+  },
+  "errors": {
+    "user": {
+      "name_invalid": "Der Name muss 1 bis 64 Zeichen lang sein und darf keine Steuerzeichen enthalten.",
+      "name_taken": "Dieser Name ist schon vergeben.",
+      "not_found": "Diesen Benutzer gibt es nicht.",
+      "last_admin": "Der letzte aktive Admin lässt sich nicht sperren, löschen oder herabstufen.",
+      "self_lockout": "Du kannst dich nicht selbst sperren oder löschen.",
+      "quota_invalid": "Ein Kontingent braucht beide Werte: 1 bis 1000 Filme oder Staffeln in 1 bis 365 Tagen.",
+      "guest_no_requests": "Gäste bekommen keine Rechte für Anfragen."
+    }
+  }
+}

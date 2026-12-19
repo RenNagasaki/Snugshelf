@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Registry fixture: one contribution of every builder registration, with endpoints the host tests drive. -->
+  <Import Project="../Snugshelf.Addons.Fixtures.Shared/AddonFixture.props" />
+
+</Project>

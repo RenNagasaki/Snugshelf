@@ -1,0 +1,72 @@
+[
+  {
+    "id": 711,
+    "seriesId": 71,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/One Piece - S01E01 - Romance Dawn [WEBDL-1080p].mkv",
+    "path": "/tv/One Piece/Season 01/One Piece - S01E01 - Romance Dawn [WEBDL-1080p].mkv",
+    "size": 1200000711,
+    "dateAdded": "2023-03-01T19:00:00Z",
+    "releaseGroup": "GRP",
+    "languages": [
+      {
+        "id": 8,
+        "name": "Japanese"
+      }
+    ],
+    "quality": {
+      "quality": {
+        "id": 3,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "customFormats": [],
+    "customFormatScore": 0,
+    "indexerFlags": 0,
+    "releaseType": "singleEpisode",
+    "qualityCutoffNotMet": false
+  },
+  {
+    "id": 712,
+    "seriesId": 71,
+    "seasonNumber": 1,
+    "relativePath": "Season 01/One Piece - S01E02 - Enter the Great Swordsman [WEBDL-1080p].mkv",
+    "path": "/tv/One Piece/Season 01/One Piece - S01E02 - Enter the Great Swordsman [WEBDL-1080p].mkv",
+    "size": 1200000712,
+    "dateAdded": "2023-03-01T19:05:00Z",
+    "releaseGroup": "GRP",
+    "languages": [
+      {
+        "id": 8,
+        "name": "Japanese"
+      }
+    ],
+    "quality": {
+      "quality": {
+        "id": 3,
+        "name": "WEBDL-1080p",
+        "source": "web",
+        "resolution": 1080,
+        "modifier": "none"
+      },
+      "revision": {
+        "version": 1,
+        "real": 0,
+        "isRepack": false
+      }
+    },
+    "customFormats": [],
+    "customFormatScore": 0,
+    "indexerFlags": 0,
+    "releaseType": "singleEpisode",
+    "qualityCutoffNotMet": false
+  }
+]

@@ -1,0 +1,6 @@
+Negative control of CatalogueLiterals: every line below names the catalogue provider as a literal, the scan must report each (4 hits).
+var ids = db.ExternalIds.Where(e => e.Provider == "tmdb");
+var filter = "\"Provider\" = 'tmdb'";
+if (string.Equals(provider, "tmdb", StringComparison.Ordinal)) return;
+const string Id = "tmdb";
+Not a hit: TransitionalCatalogue.TmdbProviderId, "tmdbId", "tmdb.org", TmdbClient, "TMDB".

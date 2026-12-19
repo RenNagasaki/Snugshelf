@@ -1,0 +1,80 @@
+{
+  "nav": {
+    "dashboard": "Dashboard"
+  },
+  "admin": {
+    "activity": {
+      "title": "Läuft gerade",
+      "empty": "Gerade läuft keine Wiedergabe.",
+      "caption": "{{count}} laufende Wiedergaben",
+      "columns": {
+        "user": "Benutzer",
+        "device": "Gerät",
+        "title": "Titel",
+        "mode": "Modus",
+        "encoder": "Encoder",
+        "position": "Position",
+        "actions": "Aktionen"
+      },
+      "modes": {
+        "directPlay": "Direct Play",
+        "remux": "Remux",
+        "transcode": "Transcode",
+        "live": "Live-TV"
+      },
+      "remote": "extern",
+      "paused": "pausiert",
+      "stopFor": "{{title}} für {{user}} beenden",
+      "transcoding": {
+        "title": "Transkodieren",
+        "hardware": "Hardware",
+        "unavailable": "nicht verfügbar",
+        "encoders": "Video-Encoder",
+        "processes": "Laufende Prozesse",
+        "space": "Belegter Platz",
+        "spaceOf": "{{used}} von {{max}}",
+        "selfTest": "Selbsttest",
+        "notTested": "noch nicht gelaufen",
+        "tested": "{{date}}, funktionieren: {{ok}}"
+      }
+    },
+    "dashboard": {
+      "title": "Dashboard",
+      "resources": "Ressourcen",
+      "bandwidth": {
+        "title": "Bandbreite",
+        "subtitle": "Von Snugshelf gesendet",
+        "local": "Lokal",
+        "remote": "Entfernt"
+      },
+      "cpu": {
+        "title": "CPU",
+        "subtitle_one": "Snugshelf mit FFmpeg, Anteil an {{count}} Kern",
+        "subtitle_other": "Snugshelf mit FFmpeg, Anteil an {{count}} Kernen",
+        "series": "Snugshelf"
+      },
+      "memory": {
+        "title": "Arbeitsspeicher",
+        "subtitle": "Snugshelf mit FFmpeg, Grenze {{limit}}",
+        "series": "Snugshelf"
+      },
+      "gpu": {
+        "title": "GPU",
+        "subtitle": "{{name}}, ganzes Gerät, {{memory}} Videospeicher",
+        "usage": "Auslastung",
+        "encoder": "Encoder",
+        "decoder": "Decoder",
+        "reasons": {
+          "notConfigured": "Kein Hardware-Transcoding eingestellt (Transcode:Hardware ist none).",
+          "unsupported": "Die Auslastung gibt es nur für NVIDIA-GPUs (NVENC).",
+          "unavailable": "nvidia-smi liefert keine Werte. Im Container braucht die NVIDIA-Runtime dafür die Treiber-Fähigkeit utility."
+        }
+      },
+      "table": {
+        "show": "Als Tabelle zeigen",
+        "caption": "Messungen der letzten 10 Minuten, neueste zuerst",
+        "time": "Zeit"
+      }
+    }
+  }
+}

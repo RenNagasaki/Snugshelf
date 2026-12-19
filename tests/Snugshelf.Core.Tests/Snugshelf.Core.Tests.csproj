@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Snugshelf.Core/Snugshelf.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../fixtures/playback/codecs.tsv" Link="fixtures/codecs.tsv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+</Project>

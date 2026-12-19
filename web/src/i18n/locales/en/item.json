@@ -1,0 +1,53 @@
+{
+  "item": {
+    "breadcrumbs": "Breadcrumbs",
+    "episode": "Episode",
+    "year": "Year",
+    "runtime": "Runtime",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "hoursMinutes": "{{hours}} h {{minutes}} min",
+    "contentRating": "Age rating",
+    "rating": "Rating",
+    "ratingValue": "{{value}} / 100",
+    "genres": "Genres",
+    "posterOf": "Poster of {{title}}",
+    "credits": "Cast and crew",
+    "cast": "Cast",
+    "crew": "Crew",
+    "creditKinds": {
+      "actor": "Actor",
+      "director": "Director",
+      "writer": "Writer",
+      "producer": "Producer"
+    },
+    "versions": "Versions",
+    "versionName": "Name",
+    "versionNumber": "Version {{n}}",
+    "resolution": "Resolution",
+    "hdr": "HDR",
+    "seasons": "Seasons",
+    "seasonLabel": "Season {{n}}",
+    "season": "Season",
+    "episodes": "Episodes",
+    "episodeNumbered": "{{n}}. ",
+    "episodesOf": "Episodes of {{season}}",
+    "watched": "Watched",
+    "noEpisodes": "No episodes.",
+    "noSeasons": "No seasons.",
+    "kinds": {
+      "movie": "Movie",
+      "show": "Show",
+      "season": "Season",
+      "episode": "Episode"
+    },
+    "seasonsAndEpisodes": "Seasons and episodes",
+    "back": "Back",
+    "episodeCount_one": "{{count}} episode",
+    "episodeCount_other": "{{count}} episodes",
+    "playTarget": {
+      "seasonEpisode": "Season {{season}} – Episode {{episode}}",
+      "episode": "Episode {{episode}}"
+    }
+  }
+}

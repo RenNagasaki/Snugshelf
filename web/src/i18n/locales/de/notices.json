@@ -1,0 +1,26 @@
+{
+  "nav": {
+    "notices": "Hinweise"
+  },
+  "admin": {
+    "notices": {
+      "title": "Admin-Hinweise",
+      "showAcknowledged": "Bestätigte anzeigen",
+      "none": "Keine offenen Hinweise.",
+      "ack": "Bestätigen",
+      "acknowledged": "Bestätigt am {{date}}",
+      "count_one": "{{count}}-mal",
+      "count_other": "{{count}}-mal",
+      "severity": {
+        "info": "Info",
+        "warning": "Warnung",
+        "error": "Fehler"
+      }
+    }
+  },
+  "errors": {
+    "notice": {
+      "not_found": "Diesen Hinweis gibt es nicht."
+    }
+  }
+}

@@ -1,0 +1,149 @@
+/* Diagramme des Admin-Dashboards (D118). Farben je Linie geprüft mit dem Palette-Validator gegen --surface
+   beider Modi (blau, orange, türkis): im hellen Modus unter 3:1, deshalb steht jeder Wert als Text in der Legende. */
+:root {
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+}
+
+:where(:root, .theme-scope)[data-mode='light'] {
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+}
+
+.chart-grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 1.5rem;
+}
+
+.chart-grid-cards > .chart {
+  margin: 0;
+}
+
+.chart {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.chart h3 {
+  margin: 0;
+}
+
+.chart-sub,
+.chart-when,
+.chart-max,
+.chart-axis,
+.chart-empty {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+  font-size: 0.875rem;
+}
+
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.chart-legend strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-legend .chart-when {
+  margin-left: auto;
+}
+
+.chart-swatch {
+  width: 0.75rem;
+  height: 3px;
+  border-radius: 2px;
+  background: currentcolor;
+}
+
+.chart-plot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.chart-plot svg {
+  display: block;
+  width: 100%;
+  height: 9rem;
+  overflow: visible;
+  cursor: crosshair;
+  border-radius: var(--radius-input);
+}
+
+.chart-plot svg:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 4px;
+}
+
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+}
+
+.chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.chart-line {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-area {
+  fill: currentcolor;
+  stroke: none;
+  opacity: 0.18;
+}
+
+.chart-cursor {
+  stroke: var(--text-2);
+  stroke-width: 1;
+}
+
+.chart-tone-1 {
+  color: var(--series-1);
+}
+
+.chart-tone-2 {
+  color: var(--series-2);
+}
+
+.chart-tone-3 {
+  color: var(--series-3);
+}
+
+.chart-empty {
+  margin: 0;
+}

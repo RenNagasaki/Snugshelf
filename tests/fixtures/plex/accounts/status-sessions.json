@@ -1,0 +1,107 @@
+{
+  "_source": "echt, anonymisiert und gekürzt (2026-11-26): GET /status/sessions mit Owner-Token, zwei laufende Wiedergaben (Owner und ein Freund) an einem Linux-Server (PMS 1.43.5). Befund: User.id und Player.userID des Owners sind \"1\"/1 wie seine lokale accountID in /accounts, andere Accounts tragen ihre plex.tv-ID (hier 1002). Media, Role, Director, Writer, Producer, Rating, Bilder und Zusammenfassung weggelassen. Ersetzt: Titel, IDs, Adressen (RFC 5737), Geräte-IDs, Session-ID; ratingKey/guid auf die synthetische Bibliothek accounts/library.json. Der letzte Eintrag ohne User ist synthetisch (übersprungen).",
+  "MediaContainer": {
+    "size": 3,
+    "Metadata": [
+      {
+        "addedAt": 1700000000,
+        "duration": 2726080,
+        "grandparentKey": "/library/metadata/15238",
+        "grandparentRatingKey": "15238",
+        "grandparentTitle": "Serie Kranich22",
+        "guid": "plex://synthetic/15338",
+        "index": 8,
+        "key": "/library/metadata/15338",
+        "librarySectionID": "2",
+        "librarySectionKey": "/library/sections/2",
+        "librarySectionTitle": "Bibliothek 2",
+        "parentIndex": 3,
+        "parentKey": "/library/metadata/15288",
+        "parentRatingKey": "15288",
+        "parentTitle": "Staffel 3",
+        "ratingKey": "15338",
+        "sessionKey": "40",
+        "title": "episode Mohn1",
+        "type": "episode",
+        "viewOffset": 69000,
+        "User": {
+          "id": "1",
+          "thumb": "https://plex.tv/users/0000000000000001/avatar",
+          "title": "Besitzer"
+        },
+        "Player": {
+          "address": "192.0.2.10",
+          "device": null,
+          "local": false,
+          "machineIdentifier": "synthetic-player-1",
+          "platform": "macos",
+          "product": "Plex for Mac",
+          "relayed": false,
+          "remotePublicAddress": "198.51.100.10",
+          "secure": true,
+          "state": "playing",
+          "title": "Player 1",
+          "userID": 1
+        },
+        "Session": {
+          "id": "synthetic-session-1",
+          "bandwidth": 2445,
+          "location": "wan"
+        }
+      },
+      {
+        "addedAt": 1700000000,
+        "duration": 1254405,
+        "grandparentKey": "/library/metadata/80063",
+        "grandparentRatingKey": "80063",
+        "grandparentTitle": "Serie Kranich22",
+        "guid": "plex://synthetic/80163",
+        "index": 3,
+        "key": "/library/metadata/80163",
+        "librarySectionID": "3",
+        "librarySectionKey": "/library/sections/3",
+        "librarySectionTitle": "Bibliothek 3",
+        "parentIndex": 1,
+        "parentKey": "/library/metadata/80113",
+        "parentRatingKey": "80113",
+        "parentTitle": "Staffel 1",
+        "ratingKey": "80163",
+        "sessionKey": "41",
+        "title": "episode Mohn2",
+        "type": "episode",
+        "viewOffset": 30362,
+        "User": {
+          "id": "1002",
+          "thumb": "https://plex.tv/users/0000000000000002/avatar",
+          "title": "Freundin"
+        },
+        "Player": {
+          "address": "192.0.2.11",
+          "device": "Apple TV",
+          "local": false,
+          "machineIdentifier": "synthetic-player-2",
+          "platform": "tvOS",
+          "product": "Plex for Apple TV",
+          "relayed": false,
+          "remotePublicAddress": "198.51.100.11",
+          "secure": true,
+          "state": "playing",
+          "title": "Player 2",
+          "userID": 1002
+        },
+        "Session": {
+          "id": "synthetic-session-2",
+          "bandwidth": 5170,
+          "location": "wan"
+        }
+      },
+      {
+        "ratingKey": "315",
+        "guid": "plex://synthetic/315",
+        "librarySectionID": "1",
+        "type": "movie",
+        "viewOffset": 1000
+      }
+    ]
+  }
+}

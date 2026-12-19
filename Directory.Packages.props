@@ -1,0 +1,48 @@
+<Project>
+  <!-- Zentrale Paketversionen. Neue Pakete nur hier eintragen. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup Label="Datenbank">
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <!-- Nur für dotnet ef (Migrationen erzeugen und prüfen), PrivateAssets, landet nicht im Image. -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
+  </ItemGroup>
+  <ItemGroup Label="Host">
+    <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="10.0.15" />
+    <PackageVersion Include="Cronos" Version="0.13.0" />
+    <!-- Auth (M0 T10): Access-Tokens (JWT, HS256) und Passwort-Hashes (Argon2id, §11). -->
+    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.23.0" />
+    <PackageVersion Include="Konscious.Security.Cryptography.Argon2" Version="1.3.1" />
+    <!-- Transitive pin via JsonWebTokens: 10.0.0 to 10.0.15 carry GHSA-jhxf-6qff-p2jg (NU1903). -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <!-- Server texts (M8, VIEWS.md 9): ICU MessageFormat with CLDR plural rules, MIT (nuspec without license, exceptions.json). -->
+    <PackageVersion Include="MessageFormat" Version="8.0.0" />
+  </ItemGroup>
+  <ItemGroup Label="Addons">
+    <!-- Track the version EF Core and ASP.NET resolve (transitive pinning). Snugshelf.Addons.Abstractions requests the
+         contract baseline 10.0.0 through VersionOverride (D160), so addons built against it run on newer servers. -->
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
+  </ItemGroup>
+  <ItemGroup Label="Metadaten">
+    <!-- Bilder-Cache (M1, ARCHITECTURE §5): Größen, WebP/JPEG, BlurHash. SkiaSharp (MIT) mit Skia ohne Systemabhängigkeiten
+         (läuft im aspnet-Image). ImageSharp verworfen: 3.x mit offenen Advisories, 4.x verlangt einen Lizenzschlüssel. -->
+    <PackageVersion Include="SkiaSharp" Version="4.157.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.157.0" />
+  </ItemGroup>
+  <ItemGroup Label="Tests">
+    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
+    <PackageVersion Include="NetArchTest.Rules" Version="1.3.2" />
+    <PackageVersion Include="Mono.Cecil" Version="0.11.6" />
+    <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.0" />
+  </ItemGroup>
+</Project>

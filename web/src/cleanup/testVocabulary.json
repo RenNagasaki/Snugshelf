@@ -1,0 +1,236 @@
+{
+  "fields": [
+    {
+      "field": "addedDaysAgo",
+      "ops": [
+        ">",
+        "<"
+      ],
+      "valueKind": "number",
+      "history": false,
+      "versionOnly": false,
+      "topLevelOnly": [],
+      "scopes": null,
+      "facet": null
+    },
+    {
+      "field": "lastPlayedDaysAgo",
+      "ops": [
+        ">",
+        "<",
+        "never"
+      ],
+      "valueKind": "number",
+      "history": true,
+      "versionOnly": false,
+      "topLevelOnly": [],
+      "scopes": null,
+      "facet": null
+    },
+    {
+      "field": "watchedBy",
+      "ops": [
+        "="
+      ],
+      "valueKind": "watchedBy",
+      "history": true,
+      "versionOnly": false,
+      "topLevelOnly": [],
+      "scopes": null,
+      "facet": null
+    },
+    {
+      "field": "watchedDaysAgo",
+      "ops": [
+        ">"
+      ],
+      "valueKind": "number",
+      "history": true,
+      "versionOnly": false,
+      "topLevelOnly": [],
+      "scopes": null,
+      "facet": null
+    },
+    {
+      "field": "playCount",
+      "ops": [
+        "=",
+        "<",
+        ">"
+      ],
+      "valueKind": "number",
+      "history": true,
+      "versionOnly": false,
+      "topLevelOnly": [],
+      "scopes": null,
+      "facet": null
+    },
+    {
+      "field": "rating",
+      "ops": [
+        "<",
+        ">"
+      ],
+      "valueKind": "number",
+      "history": false,
+      "versionOnly": false,
+      "topLevelOnly": [],
+      "scopes": null,
+      "facet": null
+    },
+    {
+      "field": "userRating",
+      "ops": [
+        "<",
+        ">"
+      ],
+      "valueKind": "number",
+      "history": false,
+      "versionOnly": false,
+      "topLevelOnly": [],
+      "scopes": null,
+      "facet": null
+    },
+    {
+      "field": "releaseYear",
+      "ops": [
+        "<",
+        ">"
+      ],
+      "valueKind": "number",
+      "history": false,
+      "versionOnly": false,
+      "topLevelOnly": [],
+      "scopes": null,
+      "facet": null
+    },
+    {
+      "field": "resolution",
+      "ops": [
+        "=",
+        ">"
+      ],
+      "valueKind": "resolution",
+      "history": false,
+      "versionOnly": true,
+      "topLevelOnly": [],
+      "scopes": null,
+      "facet": null
+    },
+    {
+      "field": "sizeGb",
+      "ops": [
+        ">",
+        "<"
+      ],
+      "valueKind": "number",
+      "history": false,
+      "versionOnly": true,
+      "topLevelOnly": [],
+      "scopes": null,
+      "facet": null
+    },
+    {
+      "field": "hasNewerVersion",
+      "ops": [
+        "="
+      ],
+      "valueKind": "bool",
+      "history": false,
+      "versionOnly": true,
+      "topLevelOnly": [],
+      "scopes": [
+        "mediaVersion"
+      ],
+      "facet": null
+    },
+    {
+      "field": "diskFreePercent",
+      "ops": [
+        "<"
+      ],
+      "valueKind": "number",
+      "history": false,
+      "versionOnly": false,
+      "topLevelOnly": [
+        "<"
+      ],
+      "scopes": null,
+      "facet": null
+    },
+    {
+      "field": "genre",
+      "ops": [
+        "in",
+        "notIn"
+      ],
+      "valueKind": "stringList",
+      "history": false,
+      "versionOnly": false,
+      "topLevelOnly": [],
+      "scopes": null,
+      "facet": "genres"
+    },
+    {
+      "field": "tag",
+      "ops": [
+        "in",
+        "notIn"
+      ],
+      "valueKind": "stringList",
+      "history": false,
+      "versionOnly": false,
+      "topLevelOnly": [
+        "notIn"
+      ],
+      "scopes": null,
+      "facet": "tags"
+    },
+    {
+      "field": "collection",
+      "ops": [
+        "in",
+        "notIn"
+      ],
+      "valueKind": "stringList",
+      "history": false,
+      "versionOnly": false,
+      "topLevelOnly": [
+        "notIn"
+      ],
+      "scopes": null,
+      "facet": "collections"
+    },
+    {
+      "field": "inArrMonitored",
+      "ops": [
+        "="
+      ],
+      "valueKind": "bool",
+      "history": false,
+      "versionOnly": false,
+      "topLevelOnly": [],
+      "scopes": null,
+      "facet": null
+    }
+  ],
+  "watchedByValues": [
+    "allUsers",
+    "anyUser",
+    "noUser"
+  ],
+  "resolutions": [
+    "2160p",
+    "1080p",
+    "720p",
+    "480p",
+    "sd"
+  ],
+  "limits": {
+    "maxDepth": 5,
+    "maxNodes": 100,
+    "maxListValues": 100,
+    "maxStringLength": 200,
+    "maxNumber": 1000000
+  }
+}

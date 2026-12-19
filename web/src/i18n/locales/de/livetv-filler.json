@@ -1,0 +1,108 @@
+{
+  "livetvFiller": {
+    "lead": "Clips, die rund um Sendungen laufen. Ein Sendeplan wählt je Rolle eine Vorlage.",
+    "newPreset": "Neue Vorlage",
+    "presets": "Füllmaterial-Vorlagen",
+    "empty": "Noch keine Füllmaterial-Vorlagen.",
+    "editNamed": "{{name}} bearbeiten",
+    "deleted": "Vorlage {{name}} gelöscht.",
+    "roles": {
+      "preRoll": "Vor der Sendung",
+      "midRoll": "Unterbrechung",
+      "postRoll": "Nach der Sendung",
+      "tail": "Auffüllen",
+      "fallback": "Ersatz",
+      "ident": "Senderkennung"
+    },
+    "conditions": {
+      "always": "Immer",
+      "kindChange": "Wenn Film und Folge wechseln",
+      "seriesChange": "Wenn die Serie wechselt"
+    },
+    "midRollModes": {
+      "chapters": "An Kapiteln",
+      "interval": "In festem Abstand"
+    },
+    "orders": {
+      "shuffle": "Gemischt",
+      "random": "Zufällig",
+      "chronological": "Der Reihe nach"
+    },
+    "source": {
+      "library": "Bibliothek {{name}}",
+      "libraryMissing": "Bibliothek nicht verfügbar",
+      "tag": "Tag {{tag}}"
+    },
+    "form": {
+      "newTitle": "Neue Füllmaterial-Vorlage",
+      "editTitle": "Vorlage {{name}}",
+      "name": "Name",
+      "role": "Rolle",
+      "condition": "Läuft",
+      "conditionFixed": "Diese Rolle läuft immer.",
+      "midRollMode": "Unterbrechungen",
+      "interval": "Abstand in Minuten",
+      "intervalHint": "Gilt auch für Titel ohne Kapitel.",
+      "spacing": "Mindestabstand in Minuten",
+      "spacingHint": "Zeit zwischen Sendungsbeginn oder letzter Unterbrechung und der nächsten.",
+      "clipCount": "Clips je Einsatz",
+      "order": "Reihenfolge der Clips",
+      "library": "Clip-Bibliothek",
+      "noLibrary": "Keine Bibliothek",
+      "libraryMissing": "Diese Vorlage nutzt eine Clip-Bibliothek, die du nicht siehst. Beim Speichern bleibt sie.",
+      "tag": "Clip-Tag",
+      "sourceHint": "Wähle eine Clip-Bibliothek, ein Tag oder beides. Mit beidem laufen nur Clips der Bibliothek mit dem Tag.",
+      "create": "Vorlage anlegen",
+      "save": "Vorlage speichern",
+      "created": "Vorlage angelegt.",
+      "saved": "Vorlage gespeichert.",
+      "close": "Editor schließen",
+      "changed": "Diese Vorlage wurde inzwischen geändert.",
+      "reload": "Vorlage neu laden",
+      "delete": "Vorlage löschen",
+      "deleteQuestion": "Vorlage {{name}} löschen? Sender, die sie nutzen, verlieren dieses Füllmaterial.",
+      "deleteConfirm": "Ja, löschen",
+      "cancel": "Abbrechen"
+    },
+    "invalid": {
+      "name": "1 bis 200 Zeichen.",
+      "roleInUse": "Die Rolle lässt sich nicht ändern, solange ein Sender die Vorlage nutzt.",
+      "condition": "Unterbrechung, Auffüllen und Ersatz laufen immer.",
+      "clipCount": "1 bis 10 Clips.",
+      "midRollMode": "Wähle, wo die Unterbrechungen liegen.",
+      "intervalMinutes": "5 bis 120 Minuten.",
+      "minSpacingMinutes": "0 bis 120 Minuten.",
+      "clipTag": "Ein Tag hat höchstens 100 Zeichen.",
+      "clipLibraryId": "Wähle eine Clip-Bibliothek, ein Tag oder beides.",
+      "clipLibraryAccess": "Wähle eine Clip-Bibliothek, die der Besitzer der Vorlage nutzen kann."
+    },
+    "clips": {
+      "filters": "Clips filtern",
+      "lead": "Tagge Clips von Hand. Tags aus Ordnern kommen mit dem Scan und bleiben.",
+      "library": "Bibliothek",
+      "allLibraries": "Alle Bibliotheken",
+      "tag": "Tag",
+      "allTags": "Alle Tags",
+      "tagCount": "{{tag}} ({{clips}})",
+      "title": "Titel enthält",
+      "list": "Clips",
+      "empty": "Keine Clips gefunden.",
+      "loadMore": "Weitere Clips laden",
+      "unrated": "Ohne Freigabe",
+      "noTags": "Noch keine Tags.",
+      "tagsOf": "Tags von {{title}}",
+      "folder": "aus Ordner",
+      "remove": "{{tag}} von {{title}} entfernen",
+      "newTag": "Neues Tag",
+      "forTitle": "für {{title}}",
+      "add": "Tag hinzufügen",
+      "toTitle": "zu {{title}}",
+      "present": "{{tag}} ist schon da.",
+      "refused": {
+        "empty": "Gib ein Tag ein.",
+        "tooLong": "Ein Tag hat höchstens 100 Zeichen.",
+        "tooMany": "Ein Clip hat höchstens 100 eigene Tags."
+      }
+    }
+  }
+}

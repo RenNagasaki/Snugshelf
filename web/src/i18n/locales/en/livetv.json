@@ -1,0 +1,311 @@
+{
+  "nav": {
+    "livetv": "Live TV"
+  },
+  "livetv": {
+    "pages": {
+      "list": "Live TV",
+      "guide": "Guide",
+      "manage": "Manage channels",
+      "channelNew": "New channel",
+      "channel": "Channel settings",
+      "schedule": "Schedule",
+      "fillers": "Filler presets",
+      "clips": "Clip tags"
+    },
+    "watch": "Watch {{name}}",
+    "filler": "Filler",
+    "times": "{{start}} to {{end}}",
+    "age": "{{age}}+",
+    "empty": "No channel is on air here yet.",
+    "channels": "Channels",
+    "list": {
+      "now": "Now",
+      "next": "Next",
+      "nothingNow": "Nothing on air right now.",
+      "manage": "Manage channels",
+      "iptvHint": "You can also watch the channels in an IPTV app.",
+      "iptvLink": "Create an API key"
+    },
+    "guide": {
+      "earlier": "Earlier",
+      "later": "Later",
+      "now": "Now",
+      "paging": "Time window",
+      "onNow": "on now",
+      "notPlanned": "Not planned yet",
+      "gone": "No longer in the guide",
+      "channelList": "Channel list"
+    },
+    "manage": {
+      "newChannel": "New channel",
+      "fillers": "Filler presets",
+      "clips": "Clip tags",
+      "empty": "You have no channel to manage yet.",
+      "listLabel": "Your channels",
+      "edit": "Edit {{name}}",
+      "schedule": "{{name}} schedule"
+    },
+    "channel": {
+      "backToList": "Back to channels",
+      "name": "Name",
+      "number": "Channel number",
+      "numberHint": "Leave empty for the next free number.",
+      "description": "Description",
+      "visibility": "Who sees the channel",
+      "visibilities": {
+        "private": "Only me and admins",
+        "allUsers": "Everyone",
+        "selected": "Selected users"
+      },
+      "members": "Members",
+      "noMembers": "There is nobody else to choose.",
+      "inactiveMembers_one": "{{count}} member is no longer active and will be removed on save.",
+      "inactiveMembers_other": "{{count}} members are no longer active and will be removed on save.",
+      "owner": "Owner",
+      "currentOwner": "Current owner",
+      "inactiveUser": "Inactive user",
+      "playback": "Playback",
+      "playbacks": {
+        "default": "Server default",
+        "clientStitching": "Client stitching",
+        "liveHls": "Live HLS"
+      },
+      "timeZone": "Time zone",
+      "timeZoneHint": "Another time zone rebuilds the schedule.",
+      "serverTimeZone": "Server time zone ({{zone}})",
+      "roundStart": "Round start times",
+      "roundStartHint": "Programs start on these minutes; filler pads the gaps.",
+      "roundStartNone": "None",
+      "roundStartChoice_one": "Every {{count}} minute",
+      "roundStartChoice_other": "Every {{count}} minutes",
+      "profile": "Quality profile",
+      "profileMissing": "{{key}} (not configured)",
+      "lowProfile": "Low quality profile",
+      "lowProfileHint": "For viewers with a bandwidth limit.",
+      "lowProfileNone": "None",
+      "audioLanguage": "Audio language",
+      "audioOriginal": "Original language",
+      "subtitleRule": "Subtitles",
+      "subtitleRules": {
+        "off": "Off",
+        "forced": "Forced only",
+        "language": "In one language"
+      },
+      "subtitleLanguage": "Subtitle language",
+      "subtitleNone": "None",
+      "logoPosition": "Logo position",
+      "logoPositions": {
+        "topLeft": "Top left",
+        "topRight": "Top right",
+        "bottomLeft": "Bottom left",
+        "bottomRight": "Bottom right"
+      },
+      "logoMode": "Logo display",
+      "logoModes": {
+        "always": "Always",
+        "intermittent": "Now and then"
+      },
+      "create": "Create channel",
+      "save": "Save changes",
+      "saved": "The channel is saved.",
+      "changed": "This channel changed in the meantime.",
+      "reload": "Reload",
+      "rating": "Age rating",
+      "notRated": "Not rated",
+      "hasUnrated": "Contains unrated titles.",
+      "ratingStale": "The rating is being checked; until then only the owner and admins see the channel.",
+      "logo": "Logo",
+      "noLogo": "No logo yet.",
+      "logoPreview": "Current logo",
+      "logoFile": "Upload a logo",
+      "logoHint": "PNG or WebP, at most 1 MiB and 1024 pixels per side.",
+      "removeLogo": "Remove logo",
+      "dangerZone": "Reset and delete",
+      "reset": "Reset schedule",
+      "resetQuestion": "Plan the upcoming programs again from now?",
+      "resetConfirm": "Yes, reset",
+      "resetAccepted": "The schedule is being planned again.",
+      "delete": "Delete channel",
+      "deleteQuestion": "Delete this channel with its schedule for good?",
+      "deleteConfirm": "Yes, delete",
+      "errors": {
+        "name": "Enter a name of 1 to 200 characters.",
+        "description": "The description can have at most 2000 characters.",
+        "number": "Enter a channel number of at least 1.",
+        "profile": "Choose a quality profile.",
+        "subtitleLanguage": "Choose a subtitle language for this subtitle rule."
+      }
+    },
+    "schedule": {
+      "channelSettings": "Channel settings",
+      "channelFillers": "Filler for the whole channel",
+      "blockFillers": "Filler for this block",
+      "roles": {
+        "preRoll": "Before",
+        "midRoll": "Break",
+        "postRoll": "After",
+        "tail": "Padding",
+        "fallback": "Fallback",
+        "ident": "Channel ident"
+      },
+      "noFiller": "None",
+      "foreignPreset": "Preset of another user",
+      "foreignPresetNamed": "{{name}} (preset of another user)",
+      "removePreset": "Remove {{role}} preset",
+      "needsRoundStarts": {
+        "tail": "Padding plays only at round start times; this channel has none.",
+        "ident": "Channel idents play only at round start times; this channel has none."
+      },
+      "noBlocks": "The schedule is still empty. Add a block.",
+      "addBlock": "Add block",
+      "blockLegend": "Block {{n}}",
+      "blockName": "Block name",
+      "days": "Days",
+      "dayNames": {
+        "sunday": "Sunday",
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday"
+      },
+      "startLocal": "Start time",
+      "timeZone": "Time zone of the channel: {{zone}}",
+      "noEntries": "This block has no slot yet.",
+      "addEntry": "Add slot",
+      "blockUp": "Move block up",
+      "blockDown": "Move block down",
+      "removeBlock": "Remove block",
+      "entryLegend": "Slot {{n}}",
+      "sourceForbidden": "The owner can no longer see this title. The slot stays as it is; you can move or remove it.",
+      "kind": "Source kind",
+      "kinds": {
+        "movie": "Movie",
+        "episode": "Episode",
+        "season": "Season",
+        "show": "Show",
+        "playlist": "Playlist"
+      },
+      "playlistOwnerOnly": "Only the owner can add playlists.",
+      "source": "Source",
+      "noSource": "No source chosen",
+      "chooseSource": "Choose source",
+      "changeSource": "Change source",
+      "search": "Search for a title",
+      "searchShow": "Search for a show",
+      "searchHint": "Type at least 2 characters.",
+      "loading": "Loading ...",
+      "noResults": "Nothing found.",
+      "noPlaylists": "You have no playlist yet.",
+      "choose": "Choose {{title}}",
+      "otherShow": "Other show",
+      "order": "Order",
+      "orders": {
+        "chronological": "In order",
+        "shuffle": "Shuffled",
+        "random": "Random"
+      },
+      "playMode": "Plays",
+      "playModes": {
+        "one": "One title",
+        "count": "A number of titles",
+        "duration": "For a duration",
+        "flood": "Until the next block"
+      },
+      "count": "Number of titles",
+      "durationMinutes": "Duration in minutes",
+      "minRepeatDistance": "Minimum repeat distance",
+      "minRepeatDistanceHint": "How many other titles play before one repeats.",
+      "fixedStart": "Fixed start time",
+      "customTitle": "Own title",
+      "keepMultiPart": "Keep multi-part episodes together",
+      "entryUp": "Move slot up",
+      "entryDown": "Move slot down",
+      "removeEntry": "Remove slot",
+      "checkFields": "Check the marked fields.",
+      "save": "Save schedule",
+      "saved": "The schedule is saved. It is rebuilt from the end of the running program.",
+      "errors": {
+        "blocks": "A schedule has at most 100 blocks.",
+        "fillerRole": "Only one filler per role.",
+        "fillerPreset": "Choose a filler preset.",
+        "blockName": "A block name has at most 200 characters.",
+        "days": "Choose at least one day.",
+        "daysDistinct": "Each day only once.",
+        "startLocal": "Enter a start time.",
+        "startTaken": "Another block starts at the same time on one of these days.",
+        "entries": "A block has at most 100 slots.",
+        "source": "Choose a source.",
+        "count": "Enter a number from 1 to 100.",
+        "countMode": "A number of titles only goes with the matching play mode.",
+        "duration": "Enter 5 to 1440 minutes.",
+        "durationMode": "A duration only goes with the matching play mode.",
+        "repeat": "Enter a distance from 1 to 1000.",
+        "repeatOrder": "A repeat distance only goes with the random order.",
+        "customTitle": "An own title has at most 200 characters."
+      }
+    },
+    "audio": {
+      "title": "Audio tracks",
+      "lead": "Set which audio track a title plays on this channel. Without one, the channel rule chooses.",
+      "empty": "No title has its own audio track on this channel yet.",
+      "hiddenItem": "Hidden title",
+      "unmatched": "This audio track no longer fits every version of the title. There the channel rule chooses.",
+      "remove": "Remove audio track of {{title}}",
+      "add": "Set an audio track",
+      "close": "Close",
+      "search": "Search for a movie, episode or clip",
+      "kinds": {
+        "movie": "Movie",
+        "episode": "Episode",
+        "clip": "Clip"
+      },
+      "otherTitle": "Other title",
+      "pickerFor": "Audio track of {{title}}",
+      "version": "Version",
+      "versionNumber": "Version {{n}}",
+      "versionDefault": "Default",
+      "track": "Audio track",
+      "channelRule": "Channel rule",
+      "channelRuleTrack": "Channel rule ({{track}})",
+      "markPinned": "set for this channel",
+      "markRule": "channel rule",
+      "noAudio": "This title has no audio track.",
+      "timing": "Applies from one of the next programs.",
+      "save": "Save audio track",
+      "saved": "The audio track is saved.",
+      "button": "Audio track",
+      "buttonFor": "Audio track for {{title}}",
+      "dialogTitle": "Audio track: {{title}}"
+    }
+  },
+  "errors": {
+    "channel": {
+      "not_found": "This channel does not exist or you cannot see it.",
+      "create_forbidden": "You may not create channels. An admin can allow it.",
+      "number_taken": "This channel number is taken. Choose another one.",
+      "edit_forbidden": "Only the owner and admins can change this channel.",
+      "version_conflict": "The channel changed in the meantime. Reload it and try again.",
+      "source_forbidden": "The schedule uses a title from a shelf the owner cannot see.",
+      "schedule_pending": "No program is set for this time yet. Try again in a moment.",
+      "audio_pins_full": "A channel sets the audio track for at most 1000 titles. Remove another audio track first."
+    },
+    "schedule": {
+      "invalid": "The schedule is not valid. Check the marked fields."
+    },
+    "logo": {
+      "too_large": "The logo is too large: at most 1 MiB and 1024 pixels per side.",
+      "unsupported": "The logo must be a PNG or WebP image."
+    },
+    "livetv": {
+      "capacity": "No more channels can run right now. Try again later.",
+      "bitrate_limit": "This channel has no quality that fits your bandwidth limit."
+    },
+    "filler_preset": {
+      "not_found": "This filler preset does not exist.",
+      "version_conflict": "The filler preset changed in the meantime. Reload it and try again."
+    }
+  }
+}

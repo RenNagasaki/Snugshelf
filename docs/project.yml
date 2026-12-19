@@ -1,0 +1,11 @@
+# Project portal: profile of this project (schema: projekt-portal/README.md)
+name: Snugshelf
+description: Self-hosted media server (movies, series), Plex replacement with WebUI and app API
+status: aktiv            # aktiv | pausiert | fertig | archiviert (portal values)
+roadmap: docs/ROADMAP.md # milestones = sections "## <ID>: <Title>", progress = checkboxes in them
+docs: docs               # folder shown as the documentation tree in the portal
+exclude:                 # paths below docs that the portal does not show
+  - archive
+milestones:              # optional: dates and status overrides per milestone ID
+  M0:
+    start: 2026-11-17

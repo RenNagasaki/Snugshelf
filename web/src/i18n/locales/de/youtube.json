@@ -1,0 +1,115 @@
+{
+  "nav": {
+    "youTubeAccount": "YouTube-Konto"
+  },
+  "youtube": {
+    "library": {
+      "title": "YouTube",
+      "lead": "Deine Abos, neue Videos und deine Playlists aus deinem verknüpften YouTube-Konto."
+    },
+    "link": {
+      "title": "YouTube-Konto verknüpfen",
+      "text": "Verknüpfe dein YouTube-Konto, dann siehst du hier deine Abos, neue Videos und deine Playlists.",
+      "relinkTitle": "YouTube-Konto erneut verknüpfen",
+      "relinkText": "Die Verknüpfung mit YouTube gilt nicht mehr. Verknüpfe dein Konto erneut.",
+      "notAvailableTitle": "YouTube ist noch nicht eingerichtet",
+      "notAvailableText": "Ein Admin muss unter Integrationen einen Google-OAuth-Client hinterlegen."
+    },
+    "account": {
+      "title": "YouTube-Konto",
+      "lead": "Snugshelf liest mit der Verknüpfung nur: deine Abos, deine Playlists und die Videos darin. Es ändert nichts in deinem YouTube-Konto.",
+      "link": "YouTube-Konto verknüpfen",
+      "relink": "Erneut verknüpfen",
+      "unlink": "Verknüpfung lösen",
+      "unlinkQuestion": "Verknüpfung lösen? Snugshelf löscht deine Glocken-Einstellungen, deinen Gesehen-Status und deine YouTube-Benachrichtigungen und widerruft den Zugriff bei Google.",
+      "none": "Kein YouTube-Konto verknüpft.",
+      "active": "Verknüpft mit {{channel}}.",
+      "activeNoChannel": "Verknüpft (das Konto hat keinen eigenen Kanal).",
+      "needsRelink": "Die Verknüpfung muss erneuert werden.",
+      "permissions": "Zugriffe im Google-Konto verwalten",
+      "reasons": {
+        "grant_revoked": "Der Zugriff wurde bei Google widerrufen oder ist abgelaufen.",
+        "client_invalid": "Google lehnt den OAuth-Client dieses Servers ab.",
+        "client_unauthorized": "Der OAuth-Client dieses Servers darf diesen Zugriff nicht mehr nutzen.",
+        "token_unreadable": "Der gespeicherte Zugang ist nicht mehr lesbar.",
+        "client_changed": "Ein Admin hat den Google-OAuth-Client gewechselt.",
+        "oauth_not_configured": "Ein Admin hat den Google-OAuth-Client entfernt."
+      }
+    },
+    "channels": {
+      "title": "Abos",
+      "none": "Dein YouTube-Konto hat keine Abos.",
+      "truncated": "Du hast mehr Abos, als Snugshelf auf einmal liest. Es zeigt die ersten 2000.",
+      "bell": "Glocke für {{name}}"
+    },
+    "channel": {
+      "title": "Kanal",
+      "uploads": "Videos",
+      "empty": "Dieser Kanal hat keine Videos."
+    },
+    "playlists": {
+      "title": "Playlists",
+      "none": "Du hast keine Playlists auf YouTube.",
+      "count_one": "{{count}} Video",
+      "count_other": "{{count}} Videos"
+    },
+    "playlist": {
+      "title": "Playlist",
+      "empty": "Diese Playlist hat keine abspielbaren Videos.",
+      "truncated": "Die Playlist ist länger, als Snugshelf auf einmal liest. Es zeigt die ersten 1000 Videos."
+    },
+    "feed": {
+      "title": "Neue Videos",
+      "empty": "Keine neuen Videos.",
+      "partial": "Noch nicht alle Abos sind gelesen. Lade die Seite gleich noch einmal.",
+      "watched": "Gesehen",
+      "markWatched": "{{title}} als gesehen markieren",
+      "markUnwatched": "Gesehen: {{title}} – als ungesehen markieren",
+      "more": "Weitere laden"
+    },
+    "watch": {
+      "title": "Video",
+      "frame": "YouTube-Player: {{title}}",
+      "back": "Zurück zu {{name}}",
+      "openOnYouTube": "Auf YouTube öffnen",
+      "next": {
+        "title": "Als Nächstes: {{title}}",
+        "countdown_one": "Startet in {{count}} Sekunde.",
+        "countdown_other": "Startet in {{count}} Sekunden.",
+        "now": "Jetzt",
+        "cancel": "Abbrechen"
+      },
+      "failures": {
+        "unavailable": "Dieses Video wurde entfernt oder auf privat gestellt.",
+        "embedBlocked": "Der Kanal erlaubt dieses Video nicht außerhalb von YouTube.",
+        "failed": "Der YouTube-Player konnte dieses Video nicht abspielen."
+      }
+    }
+  },
+  "errors": {
+    "youtube": {
+      "not_linked": "Verknüpfe zuerst dein YouTube-Konto.",
+      "needs_relink": "Die Verknüpfung mit YouTube gilt nicht mehr. Verknüpfe dein Konto erneut.",
+      "busy": "Deine YouTube-Verknüpfung wird gerade bearbeitet. Versuch es gleich noch einmal.",
+      "quota_exceeded": "Das tägliche YouTube-Kontingent dieses Servers ist aufgebraucht. Es wird um Mitternacht pazifischer Zeit zurückgesetzt.",
+      "unreachable": "YouTube antwortet gerade nicht. Versuch es später noch einmal.",
+      "not_subscribed": "Diesen Kanal hast du nicht abonniert.",
+      "playlist_not_found": "Diese Playlist gibt es in deinem YouTube-Konto nicht.",
+      "video_not_found": "YouTube kennt dieses Video nicht.",
+      "source_invalid": "Diese Liste kennt Snugshelf nicht.",
+      "source_not_found": "Die Liste, aus der du das Video geöffnet hast, gibt es nicht mehr.",
+      "state_invalid": "Die Position ließ sich nicht speichern.",
+      "cursor_invalid": "Die Liste ließ sich nicht fortsetzen. Lade die Seite neu.",
+      "settings_invalid": "Ein Wert enthält Leerzeichen oder ist zu lang. Kopiere ihn noch einmal aus der Google Cloud Console.",
+      "oauth_not_configured": "Für die Verknüpfung braucht es einen Google-OAuth-Client. Ein Admin kann ihn unter Integrationen hinterlegen.",
+      "oauth_state_invalid": "Die Anmeldung bei Google ist abgelaufen oder wurde nicht hier gestartet. Verknüpfe dein Konto noch einmal.",
+      "oauth_denied": "Die Anmeldung bei Google wurde abgebrochen. Dein Konto ist nicht verknüpft.",
+      "oauth_failed": "Google hat den Zugriff nicht erteilt. Verknüpfe dein Konto noch einmal.",
+      "grant_revoked": "Der Zugriff wurde bei Google widerrufen oder ist abgelaufen.",
+      "client_invalid": "Google lehnt den OAuth-Client dieses Servers ab.",
+      "client_unauthorized": "Der OAuth-Client dieses Servers darf diesen Zugriff nicht mehr nutzen.",
+      "token_unreadable": "Der gespeicherte Zugang ist nicht mehr lesbar.",
+      "client_changed": "Ein Admin hat den Google-OAuth-Client gewechselt."
+    }
+  }
+}

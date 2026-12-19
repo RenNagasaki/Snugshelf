@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Snugshelf.Integrations/Snugshelf.Integrations.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Antworten und Payloads von Sonarr/Radarr, geteilt mit Snugshelf.IntegrationTests. -->
+    <None Include="../fixtures/arr/*.json" LinkBase="fixtures/arr" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/arr/library/*.json" LinkBase="fixtures/arr/library" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

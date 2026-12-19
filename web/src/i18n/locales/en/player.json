@@ -1,0 +1,154 @@
+{
+  "errors": {
+    "playback": {
+      "fallback_invalid": "This playback cannot switch to transcoding. Start it again.",
+      "decoder_fallback": "Hardware decoding failed to start for a playback. That playback decodes in software.",
+      "encoder_fallback": "The hardware encoder failed to start for a playback. That playback uses software encoding.",
+      "hardware_unavailable": "The configured transcoding hardware is not available. Transcoding uses software instead.",
+      "limit_reached": "The playback limit is reached. Stop another playback or wait until it pauses for a while.",
+      "not_in_session": "This file or track does not belong to the current playback.",
+      "not_playable": "There is nothing to play for this entry.",
+      "parts_incompatible": "The parts of this movie do not match (different tracks) and cannot be played as one.",
+      "parts_unavailable": "A part of this movie is missing right now. It plays only when all parts are there.",
+      "preload_invalid": "The next program could not be prepared because the current playback no longer exists. Start the channel again.",
+      "profile_invalid": "This device sent an unsupported playback profile.",
+      "selftest_failed": "The transcoding self-test found no working encoder for the configured hardware.",
+      "session_conflict": "Playback started on this device at the same moment. Try again.",
+      "session_ended": "This playback has ended.",
+      "session_not_found": "This playback no longer exists.",
+      "session_not_replaceable": "This playback cannot be changed any more. Start it again.",
+      "stream_not_found": "This audio or subtitle track is not available.",
+      "transcode_space": "The server has no space left for converting right now. Try again later.",
+      "version_not_found": "This version is no longer available."
+    }
+  },
+  "playback": {
+    "reasons": {
+      "container_unsupported": "this device can't play the file format directly",
+      "video_codec_unsupported": "this device can't play the video format",
+      "audio_codec_unsupported": "this device can't play the audio format",
+      "audio_channels_exceeded": "more audio channels than the device supports",
+      "bitrate_exceeded": "data rate too high for the device",
+      "remote_bitrate_limit": "data rate limited away from home",
+      "resolution_exceeded": "resolution too high for the device",
+      "max_quality": "quality limited in your preferences",
+      "subtitle_burn_in": "subtitles drawn into the picture",
+      "hdr_tonemap": "HDR adjusted to the display",
+      "unknown_codec": "unknown file format",
+      "multi_part": "movie made of several files",
+      "parts_differ": "parts of the movie have different formats",
+      "audio_track_not_default": "different audio track chosen",
+      "client_decode_error": "the device couldn't play the video"
+    }
+  },
+  "player": {
+    "play": "Play",
+    "resume": "Resume",
+    "fromStart": "From start",
+    "title": "Playing {{title}}",
+    "back": "Back to details",
+    "video": "Video: {{title}}",
+    "retry": "Try again",
+    "mode": "Playback: {{mode}}",
+    "modes": {
+      "directPlay": "original file",
+      "remux": "full quality, repackaged",
+      "transcode": "converted",
+      "live": "Live"
+    },
+    "status": {
+      "starting": "Starting playback…",
+      "recovering": "Playback interrupted, checking…",
+      "waiting": "The server is not reachable. Trying again in {{seconds}} s."
+    },
+    "messages": {
+      "replaced": "Playback continued on another device or tab.",
+      "stopped": "Playback was stopped.",
+      "limit": "The playback limit is reached. Stop another playback, then try again.",
+      "transcodeSpace": "The server has no space left for converting right now. Try again later.",
+      "unavailable": "This video is no longer available.",
+      "unsupported": "This browser cannot play this video.",
+      "revoked": "Your sign-in has ended. Please sign in again."
+    },
+    "tracks": {
+      "audio": "Audio",
+      "subtitles": "Subtitles",
+      "off": "Off",
+      "automatic": "Automatic",
+      "forced": "forced",
+      "burnedIn": "burned in",
+      "unknownLanguage": "Unknown language",
+      "burnHint": "Image subtitles are burned into the video, this needs a conversion on the server."
+    },
+    "showPrefs": {
+      "title": "Tracks for this show",
+      "text": "Applies to every episode of this show. Empty fields use your settings.",
+      "audioLang": "Audio language",
+      "subtitleMode": "Subtitles",
+      "subtitleLang": "Subtitle language",
+      "asAccount": "as in your settings",
+      "modes": {
+        "off": "off",
+        "forced": "forced only",
+        "always": "always",
+        "foreignAudio": "when the audio is in another language"
+      },
+      "save": "Save show tracks",
+      "saved": "Track settings for this show saved."
+    },
+    "playTitle": "Play {{title}}",
+    "region": "Player: {{title}}",
+    "seasonEpisode": "Season {{season}} · Episode {{episode}}",
+    "controls": {
+      "pause": "Pause",
+      "rewind": "Back {{seconds}} seconds",
+      "forward": "Forward {{seconds}} seconds",
+      "next": "Up next: {{title}}",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "volume": "Volume",
+      "position": "Position",
+      "tracks": "Audio & subtitles",
+      "speed": "Speed",
+      "rate": "{{rate}}×",
+      "pip": "Picture in picture",
+      "view": "View",
+      "quality": "Quality: {{quality}}"
+    },
+    "views": {
+      "page": "In page",
+      "window": "Browser window",
+      "fullscreen": "Full screen"
+    },
+    "quality": {
+      "label": "Quality",
+      "hint": "Only for this playback. Set the default in your settings.",
+      "levels": {
+        "original": "Original",
+        "2160p": "4K (2160p)",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p"
+      }
+    },
+    "queue": {
+      "playlist": "Playlist",
+      "season": "Season",
+      "region": "List: {{label}}",
+      "close": "Close list",
+      "watched": "Watched",
+      "episodes_one": "{{count}} episode",
+      "episodes_other": "{{count}} episodes",
+      "titles_one": "{{count}} title",
+      "titles_other": "{{count}} titles"
+    },
+    "output": {
+      "label": "Output device",
+      "default": "Default",
+      "choose": "Choose device",
+      "airPlay": "AirPlay",
+      "hint": "Applies in this browser. The sound adapts to the channels of the device.",
+      "failed": "The device could not be selected. Try again or pick another one."
+    }
+  }
+}

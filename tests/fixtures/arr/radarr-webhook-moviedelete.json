@@ -1,0 +1,15 @@
+{
+  "movie": {
+    "id": 21,
+    "title": "Quiet Orbit",
+    "year": 2021,
+    "folderPath": "/movies/Quiet Orbit (2021)",
+    "tmdbId": 700001,
+    "imdbId": "tt7000001"
+  },
+  "deletedFiles": true,
+  "movieFolderSize": 8123456789,
+  "eventType": "MovieDelete",
+  "instanceName": "Radarr",
+  "applicationUrl": ""
+}

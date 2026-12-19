@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Negative control of the contract boundary test (ADDONS.md 11): references Snugshelf.Data and exposes an EF type.
+       Only scanned by the architecture test, never loaded. -->
+  <Import Project="../Snugshelf.Addons.Fixtures.Shared/AddonFixture.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Snugshelf.Data/Snugshelf.Data.csproj" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,130 @@
+/* Notification bell and its panel next to the profile menu (D155). */
+.notification-bell {
+  position: relative;
+}
+
+.notification-badge {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  box-sizing: border-box;
+  padding: 0 0.3rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.15rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.notification-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  z-index: 20;
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: min(34rem, calc(100vh - 6rem));
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.notification-panel:focus {
+  outline: none;
+}
+
+.notification-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.notification-head h2 {
+  margin: 0;
+  font-size: var(--fs-card);
+}
+
+.notification-head .actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.notification-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.notification-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-input);
+}
+
+.notification-item.is-unread {
+  background: var(--surface-2);
+}
+
+.notification-icon {
+  flex: none;
+  padding-top: 2px;
+  color: var(--muted);
+}
+
+.notification-item.is-unread .notification-icon {
+  color: var(--accent);
+}
+
+.notification-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.notification-text {
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.notification-text:hover {
+  text-decoration: underline;
+}
+
+.notification-time {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.notification-empty {
+  margin: var(--space-3) 0;
+  color: var(--muted);
+}
+
+.notification-more {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-2);
+}
+
+.notification-item .confirm {
+  flex-wrap: wrap;
+}

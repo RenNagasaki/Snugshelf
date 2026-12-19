@@ -1,0 +1,105 @@
+{
+  "nav": {
+    "content": "Content"
+  },
+  "admin": {
+    "unmatched": {
+      "matched": "{{title}} matched, the metadata is being refreshed.",
+      "refreshJob": "Metadata refresh",
+      "kinds": {
+        "movie": "Movie",
+        "show": "Show",
+        "season": "Season",
+        "episode": "Episode"
+      },
+      "fixFor": "Fix match for {{title}}",
+      "fixTitle": "Fix match: {{title}}",
+      "query": "Search",
+      "year": "Year",
+      "search": "Search TMDB",
+      "noProviderHint": "Without a TMDB key (setting Metadata:TmdbApiKey) there is no search. Enter an ID instead.",
+      "noCandidates": "No results.",
+      "candidates": "Search results",
+      "choose": "Choose",
+      "chooseFor": "Choose {{title}}",
+      "noPoster": "No poster",
+      "posterOf": "Poster of {{title}}",
+      "byId": "Match by ID",
+      "provider": "Provider",
+      "providers": {
+        "tmdb": "TMDB",
+        "imdb": "IMDb",
+        "tvdb": "TheTVDB"
+      },
+      "externalId": "ID",
+      "applyId": "Apply ID",
+      "idHint": "TMDB and TheTVDB use digits, IMDb IDs start with tt (e.g. tt0133093).",
+      "enterId": "Enter an ID instead"
+    },
+    "content": {
+      "title": "Content",
+      "library": "Library",
+      "noLibraries": "No libraries yet.",
+      "search": "Search titles",
+      "unmatchedOnly": "Unmatched only",
+      "none": "No titles found.",
+      "allMatched": "All titles of this library are matched.",
+      "columns": {
+        "poster": "Poster",
+        "title": "Title",
+        "year": "Year",
+        "matchState": "Match",
+        "catalogueId": "Catalogue ID",
+        "addedAt": "Added",
+        "actions": "Actions"
+      },
+      "states": {
+        "unmatched": "Unmatched",
+        "matched": "Matched",
+        "manual": "Fixed by hand"
+      },
+      "fix": "Fix match",
+      "pages": "Pages",
+      "previous": "Previous page",
+      "next": "Next page",
+      "pageOf": "Page {{page}} of {{pages}} · {{total}} titles"
+    }
+  },
+  "errors": {
+    "item": {
+      "not_found": "This item does not exist.",
+      "not_removed": "Only removed items can be purged.",
+      "in_use": "This item is playing right now. Stop playback first.",
+      "purge_required": "Items are only purged, and only once they are removed.",
+      "ordering_unavailable": "This episode ordering is not available.",
+      "setting_invalid": "A setting is not valid.",
+      "field_invalid": "A field is not valid.",
+      "match_invalid": "The match needs a provider (tmdb, imdb, tvdb) with a valid ID.",
+      "conflict": "The item was changed in the meantime. Please reload.",
+      "cursor_invalid": "The page position is not valid. Please reload.",
+      "protected": "This item has an admin lock against deletion. Remove the lock first.",
+      "nothing_to_play": "There is nothing to play here yet: no episode with a file."
+    },
+    "image": {
+      "not_found": "This image does not exist.",
+      "format_invalid": "The format must be webp, jpeg or avif.",
+      "width_invalid": "The width is not valid.",
+      "path_invalid": "The poster name is not a plain TMDB file name."
+    },
+    "media": {
+      "token_invalid": "The media link is not valid.",
+      "token_expired": "The media link has expired."
+    },
+    "metadata": {
+      "refresh_failed": "The metadata could not be refreshed.",
+      "provider_unavailable": "A metadata provider cannot be reached.",
+      "ordering_failed": "The episode ordering could not be loaded.",
+      "rating_unmapped": "Items of this library have a content rating without an age rating for the chosen country. Users with an age limit see them as unrated.",
+      "reactivate_ambiguous": "A new item matches a removed or missing item by its id but could not be merged unambiguously. Details are below.",
+      "reactivated": "A new item was merged into a removed or missing item with the same id. The item keeps that id and its history.",
+      "versions_ambiguous": "Two items match by their id but could not be merged unambiguously as versions (several candidates or different ids). Details are below.",
+      "versions_merged": "Two items with the same id were merged into one item with several versions. It keeps the id of the older item and the history of both.",
+      "versions_unconfirmed": "Two items share an id, but it is not confirmed on both sides by an NFO, a path tag or a manual match. Match one of them manually to merge them as versions."
+    }
+  }
+}

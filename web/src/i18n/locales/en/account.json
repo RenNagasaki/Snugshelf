@@ -1,0 +1,86 @@
+{
+  "nav": {
+    "account": "Settings"
+  },
+  "account": {
+    "title": "Settings",
+    "role": "Role",
+    "password": "Change password",
+    "changePassword": "Change password",
+    "passwordChanged": "Password changed. Other devices have to sign in again.",
+    "logoutAll": "Sign out on all devices",
+    "logoutAllText": "Ends every sign-in of this account, including this one.",
+    "logoutAllConfirm": "Yes, sign out everywhere",
+    "language": {
+      "title": "Language",
+      "server": "Server default",
+      "names": {
+        "de": "Deutsch",
+        "en": "English"
+      }
+    },
+    "export": {
+      "title": "Export data",
+      "text": "Downloads your history as a JSON file: watched state, progress, ratings and plays, imported ones without a match included. No file paths and nothing about other people.",
+      "scope": "Scope",
+      "scopes": {
+        "history": "History",
+        "full": "Everything (with devices, sessions and security log)"
+      },
+      "download": "Export data"
+    },
+    "playback": {
+      "title": "Playback",
+      "text": "Used for every movie and episode. Choices you make in the player for a show are remembered for that show.",
+      "audioLang": "Audio language",
+      "original": "Original",
+      "subtitleMode": "Subtitles",
+      "subtitleLang": "Subtitle language",
+      "interfaceLanguage": "Language of the interface",
+      "maxQuality": "Maximum quality",
+      "save": "Save playback settings",
+      "saved": "Playback settings saved.",
+      "modes": {
+        "forced": "Only forced (translations of foreign dialogue)",
+        "off": "Off",
+        "always": "Always",
+        "foreignAudio": "When the audio is in another language"
+      },
+      "qualities": {
+        "original": "Original",
+        "2160p": "4K (2160p)",
+        "1080p": "1080p",
+        "720p": "720p",
+        "480p": "480p"
+      }
+    },
+    "theme": {
+      "title": "Theme music",
+      "label": "Play theme music quietly on movie and show pages",
+      "ownLanguage": "Prefer theme music in my language",
+      "ownLanguageHint": "On: the version in your language first, if there is one. Off: the original language first."
+    },
+    "backdrop": {
+      "title": "Background image",
+      "label": "Background image across the whole app",
+      "hint": "The image from “On your shelf” stays behind every page.",
+      "serverOff": "Switched off for everyone right now."
+    },
+    "lead": "Applies to your account on all your devices.",
+    "profile": "Profile",
+    "sections": {
+      "profile": "Profile and security",
+      "playback": "Playback",
+      "data": "Your data"
+    },
+    "keepsNav": "Keep marks",
+    "blocked": {
+      "title": "Blocked users",
+      "hint": "You see no reviews or recommendations from blocked users. They are not told.",
+      "empty": "You have not blocked anyone.",
+      "unblock": "Unblock",
+      "unblockLabel": "Unblock {{name}}"
+    },
+    "contact": "Admin contact:"
+  }
+}

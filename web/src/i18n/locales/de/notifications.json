@@ -1,0 +1,47 @@
+{
+  "notifications": {
+    "title": "Benachrichtigungen",
+    "bell": "Benachrichtigungen",
+    "bellUnread_one": "Benachrichtigungen, {{count}} ungelesen",
+    "bellUnread_other": "Benachrichtigungen, {{count}} ungelesen",
+    "markAllRead": "Alle gelesen",
+    "markRead": "Als gelesen markieren",
+    "delete": "Benachrichtigung löschen",
+    "deleteConfirm": "Ja, löschen",
+    "close": "Benachrichtigungen schließen",
+    "loadMore": "Weitere laden",
+    "empty": "Hier ist gerade nichts Neues.",
+    "unknownTitle": "Ein Titel",
+    "unread": "Ungelesen",
+    "text": {
+      "requestAvailable": "{{title}} steht jetzt im Regal.",
+      "requestAvailable4k": "{{title}} steht jetzt in 4K im Regal.",
+      "episodeOnShelf_one": "{{show}}: Staffel {{season}}, Folge {{episode}} steht jetzt im Regal.",
+      "episodeOnShelf_other": "{{show}}: {{count}} neue Folgen stehen jetzt im Regal.",
+      "episodeAired_one": "{{show}}: Staffel {{season}}, Folge {{episode}} ist erschienen.",
+      "episodeAired_other": "{{show}}: {{count}} neue Folgen sind erschienen.",
+      "other": "{{title}}",
+      "recommendation": "{{from}} empfiehlt dir {{title}}.",
+      "recommendationNote": "{{from}} empfiehlt dir {{title}}: „{{note}}“",
+      "youtubeVideo": "Neues Video von {{channel}}: {{title}}",
+      "youtubeVideoGeneric": "Neues Video von einem abonnierten Kanal"
+    },
+    "prefs": {
+      "title": "Benachrichtigungen",
+      "hint": "Was in deiner Glocke landet. Ausgeschaltete Arten kommen nicht mehr an, vorhandene bleiben.",
+      "kinds": {
+        "recommendation": "Empfehlungen von anderen",
+        "request-available": "Erfüllte Anfragen",
+        "episode-on-shelf": "Neue Folgen im Regal",
+        "episode-aired": "Neu erschienene Folgen",
+        "youtube-video": "Neue YouTube-Videos"
+      }
+    },
+    "unknownSender": "Jemand"
+  },
+  "errors": {
+    "notification": {
+      "not_found": "Diese Benachrichtigung gibt es nicht mehr. Lade die Liste neu."
+    }
+  }
+}

@@ -1,0 +1,22 @@
+# gitleaks für den CI-Job `gitleaks` (vor `mirror:github`, DEPLOYMENT „Veröffentlichung“). Geprüft wird der Baum des
+# Checkouts (`gitleaks dir`), also genau das, was der Snapshot nach GitHub trägt, nicht die GitLab-Historie.
+# Standardregeln plus Ausnahmen nur für Dateien, die prüfbar keine Geheimnisse enthalten.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Snugshelf"
+paths = [
+  # Paket-Sperrdateien: nur Integritäts-Hashes von nuget.org und npm
+  '''(^|/)packages\.lock\.json$''',
+  '''(^|/)package-lock\.json$''',
+  # Erzeugter API-Vertrag
+  '''^docs/api/openapi\.json$''',
+]
+# Plex-Antworten in Fixtures: `tagKey` ist die öffentliche Metadaten-ID einer Person (24 Hex-Zeichen wie in
+# `plex://show/<id>`), kein Token. Gilt nur für genau dieses Feld und Format, ein Token in einem anderen Feld fällt auf.
+regexTarget = "line"
+regexes = [
+  '''^\s*"tagKey": "[0-9a-f]{24}",?\s*$''',
+]

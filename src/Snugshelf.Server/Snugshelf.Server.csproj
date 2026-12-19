@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <AssemblyName>Snugshelf.Server</AssemblyName>
+    <!-- Request delegates generated at compile time: at runtime every host compiled all endpoints from expression
+         trees and JITted them, which serialized parallel host starts (2026-12-03, RequestDelegateGeneratorTests). -->
+    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
+    <!-- Quellcode-Link für /system/info und die „Über“-Seite (AGPL §13): der öffentliche Mirror. Ein Fork setzt hier
+         seinen eigenen. build:image hängt bei Release-Tags /tree/<tag> an (liest den Wert aus dieser Zeile). -->
+    <SnugshelfSourceUrl Condition="'$(SnugshelfSourceUrl)' == ''">https://github.com/RenNagasaki/Snugshelf</SnugshelfSourceUrl>
+  </PropertyGroup>
+
+  <!-- OpenAPI-Export (M0 T5): Jeder Debug-Build schreibt docs/api/openapi.json neu, die CI prüft per
+       git diff, dass die eingecheckte Datei aktuell ist (openapi:check). Release-Builds (Image) lassen das aus. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <OpenApiGenerateDocuments>true</OpenApiGenerateDocuments>
+    <OpenApiGenerateDocumentsOnBuild>true</OpenApiGenerateDocumentsOnBuild>
+    <OpenApiDocumentsDirectory>$(MSBuildThisFileDirectory)../../docs/api</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' != 'Debug'">
+    <OpenApiGenerateDocuments>false</OpenApiGenerateDocuments>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="SourceUrl" Value="$(SnugshelfSourceUrl)" />
+    <InternalsVisibleTo Include="Snugshelf.Server.Tests" />
+    <InternalsVisibleTo Include="Snugshelf.IntegrationTests" />
+  </ItemGroup>
+
+  <!-- Server texts (VIEWS.md 9): embedded, read by Localization/ServerTextCatalogue, never published as files. -->
+  <ItemGroup>
+    <Content Remove="Localization/Texts/**/*.json" />
+    <EmbeddedResource Include="Localization/Texts/**/*.json" LogicalName="ServerTexts/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
+    <PackageReference Include="Konscious.Security.Cryptography.Argon2" />
+    <PackageReference Include="MessageFormat" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Snugshelf.Addons.Abstractions/Snugshelf.Addons.Abstractions.csproj" />
+    <ProjectReference Include="../Snugshelf.Scanning/Snugshelf.Scanning.csproj" />
+    <ProjectReference Include="../Snugshelf.Metadata/Snugshelf.Metadata.csproj" />
+    <ProjectReference Include="../Snugshelf.Streaming/Snugshelf.Streaming.csproj" />
+    <ProjectReference Include="../Snugshelf.Cleanup/Snugshelf.Cleanup.csproj" />
+    <ProjectReference Include="../Snugshelf.Integrations/Snugshelf.Integrations.csproj" />
+    <ProjectReference Include="../Snugshelf.Import/Snugshelf.Import.csproj" />
+    <ProjectReference Include="../Snugshelf.LibraryTypes.Video/Snugshelf.LibraryTypes.Video.csproj" />
+    <ProjectReference Include="../Snugshelf.Data.Postgres/Snugshelf.Data.Postgres.csproj" />
+    <ProjectReference Include="../Snugshelf.Data.Sqlite/Snugshelf.Data.Sqlite.csproj" />
+  </ItemGroup>
+
+</Project>

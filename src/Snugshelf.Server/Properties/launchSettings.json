@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "snugshelf": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": true,
+      "launchUrl": "api/v1/system/info",
+      "applicationUrl": "http://localhost:8420",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "SNUGSHELF__Http__Port": "8420",
+        "SNUGSHELF__Paths__Config": "../../.local/config",
+        "SNUGSHELF__Paths__Cache": "../../.local/cache",
+        "SNUGSHELF__Paths__Transcode": "../../.local/transcode"
+      }
+    }
+  }
+}

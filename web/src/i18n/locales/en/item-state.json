@@ -1,0 +1,35 @@
+{
+  "itemState": {
+    "group": "Your status",
+    "watched": "Watched",
+    "watchedAll": "All watched",
+    "favorite": "Top shelf",
+    "rating": "Rating",
+    "stars_one": "{{count}} star",
+    "stars_other": "{{count}} stars",
+    "clearRating": "Remove rating",
+    "watchlist": "To-watch shelf",
+    "watchlistAdd": "Put {{title}} on the to-watch shelf",
+    "watchlistRemove": "Take {{title}} off the to-watch shelf",
+    "lists": {
+      "watchlist": {
+        "title": "To-watch shelf",
+        "empty": "Use the bookmark on a poster to put something on it.",
+        "lead": "What you set aside for later."
+      },
+      "favorites": {
+        "title": "Top shelf",
+        "empty": "Put a title on the top shelf from its page.",
+        "lead": "Pride of place on your shelf."
+      },
+      "empty": "This shelf is empty.",
+      "discover": "Go browsing"
+    }
+  },
+  "errors": {
+    "item": {
+      "state_invalid": "This status change is not valid.",
+      "state_too_large": "Too many episodes at once (at most 5,000). Mark single seasons."
+    }
+  }
+}

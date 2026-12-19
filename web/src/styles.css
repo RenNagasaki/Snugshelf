@@ -1,0 +1,1202 @@
+/*
+ * Erscheinungsbild (D116): `ui/appearance.ts` setzt data-accent, data-mode, data-corners und data-headings an <html>.
+ * Kontrast ≥ 4,5:1 (WCAG 2.2 AA) in beiden Modi, auch --accent-text auf --bg und --surface. Keine Inline-Styles (CSP).
+ */
+:root,
+.theme-scope {
+  color-scheme: dark;
+  --bg: #0e0f13;
+  --sidebar: #12131a;
+  --surface: #171922;
+  --surface-2: #262a38;
+  --surface-3: #3a4054;
+  --hero: #1b2440;
+  --hero-2: #2a3560;
+  --hero-track: #33406b;
+  --on-hero: #ffffff;
+  --on-hero-2: #d5d9ea;
+  --eyebrow: #c5cef5;
+  --border: #262a38;
+  --border-strong: #3a4054;
+  --text: #ecedf3;
+  --text-2: #d5d9ea;
+  --muted: #a2a8bc;
+  --focus: #ffffff;
+  --on-accent: #0e0f13;
+  --danger: #ffb1b1;
+  --danger-surface: #3a2024;
+  --ok: #7fe0a8;
+  --warn: #ffb454;
+  --warn-surface: #3a2e17;
+  --live: #ffb454;
+  --accent: #8fa8ff;
+  --accent-text: #a9bbff;
+  --poster-1: #2b3a67;
+  --poster-2: #1f4d46;
+  --poster-3: #5b2a3c;
+  --poster-4: #5a4521;
+  --poster-5: #3d2f5e;
+  --poster-6: #24485e;
+  --poster-7: #4a3a24;
+  --poster-8: #2d4a33;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius-card: 14px;
+  --radius-hero: 18px;
+  --radius-tile: 12px;
+  --radius-pill: 999px;
+  --radius-input: 10px;
+  --sidebar-width: 220px;
+  --backdrop-opacity: 1;
+  --backdrop-contrast: 1;
+  --backdrop-brightness: 0.24;
+  --backdrop-scrim: 0%;
+  --sidebar-backdrop: 40%;
+  --fs-hero: 44px;
+  --fs-page: 32px;
+  --fs-section: 20px;
+  --fs-card: 17px;
+  --fs-body: 15px;
+  --fs-small: 13px;
+  --fs-label: 12px;
+  --font-body: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Space Grotesk Variable', 'Space Grotesk', var(--font-body);
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* Heller Grundton: Hero und Poster-Platzhalter bleiben dunkle Flächen mit hellem Text. */
+:where(:root, .theme-scope)[data-mode='light'] {
+  color-scheme: light;
+  --bg: #f3f4f8;
+  --sidebar: #e8eaf1;
+  --surface: #ffffff;
+  --surface-2: #e1e4ee;
+  --surface-3: #c9cedc;
+  --border: #d3d7e2;
+  --border-strong: #6e7488;
+  --text: #14161d;
+  --text-2: #3a3f4e;
+  --muted: #565c6e;
+  --focus: #14161d;
+  --danger: #a3301c;
+  --danger-surface: #fde4de;
+  --ok: #17643f;
+  --warn: #8a5300;
+  --warn-surface: #fff1d9;
+  --live: #8a5300;
+  --backdrop-contrast: 0.07;
+  --backdrop-brightness: 1.9;
+  --sidebar-backdrop: 40%;
+}
+
+:where(:root, .theme-scope)[data-accent='mint'] { --accent: #7fe0a8; --accent-text: #7fe0a8; }
+:where(:root, .theme-scope)[data-accent='sky'] { --accent: #8cc4ff; --accent-text: #8cc4ff; }
+:where(:root, .theme-scope)[data-accent='coral'] { --accent: #ff9e8a; --accent-text: #ff9e8a; }
+:where(:root, .theme-scope)[data-accent='honey'] { --accent: #ffb454; --accent-text: #ffb454; }
+:where(:root, .theme-scope)[data-accent='pink'] { --accent: #f08fb0; --accent-text: #f08fb0; }
+
+/* Helle Akzente sind auf hellem Grund als Text zu schwach: dunklere Stufe für Links, Fokus und Markierungen. */
+:where(:root, .theme-scope)[data-mode='light'] { --accent-text: #3a52c2; }
+:where(:root, .theme-scope)[data-mode='light'][data-accent='mint'] { --accent-text: #196a45; }
+:where(:root, .theme-scope)[data-mode='light'][data-accent='sky'] { --accent-text: #1f5fa8; }
+:where(:root, .theme-scope)[data-mode='light'][data-accent='coral'] { --accent-text: #b23a22; }
+:where(:root, .theme-scope)[data-mode='light'][data-accent='honey'] { --accent-text: #7a5a00; }
+:where(:root, .theme-scope)[data-mode='light'][data-accent='pink'] { --accent-text: #a8326e; }
+
+:where(:root, .theme-scope)[data-corners='soft'] {
+  --radius-card: 10px;
+  --radius-hero: 12px;
+  --radius-tile: 8px;
+  --radius-pill: 10px;
+  --radius-input: 8px;
+}
+
+:where(:root, .theme-scope)[data-corners='square'] {
+  --radius-card: 6px;
+  --radius-hero: 6px;
+  --radius-tile: 4px;
+  --radius-pill: 6px;
+  --radius-input: 4px;
+}
+
+:where(:root, .theme-scope)[data-headings='neutral'] {
+  --font-heading: var(--font-body);
+}
+
+body {
+  margin: 0;
+}
+
+/* Set by ui/useModalDialog while a modal dialog is open; separate from the player's player-window-open. */
+:root.modal-open {
+  overflow: hidden;
+}
+
+dialog {
+  overscroll-behavior: contain;
+}
+
+/* `hidden` schlägt jede eigene display-Regel (Profilmenü, Dialoge). */
+[hidden] {
+  display: none !important;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+h2 {
+  font-size: var(--fs-section);
+}
+
+h3 {
+  font-size: var(--fs-card);
+}
+
+a {
+  color: var(--accent-text);
+}
+
+a:hover {
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Kategorie-Label über Titeln (Hero, Detailseite, Gruppen der Seitenleiste). */
+.eyebrow {
+  font-size: var(--fs-small);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Status-Tag: kurze Angabe als Pill, Farbe über die Variante. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.tag.ok {
+  color: var(--ok);
+}
+
+.tag.warn,
+.tag.live {
+  color: var(--warn);
+}
+
+.tag.danger {
+  color: var(--danger);
+}
+
+.tag.info {
+  color: var(--accent-text);
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 10;
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--text);
+  color: var(--bg);
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* App-Shell (D129): Seitenleiste links als Kopf der Seite (Marke, Navigation), rechts Leiste oben und Inhalt.
+   Unter 50rem wird die Seitenleiste zur Kopfzeile mit Menüknopf, ihr Panel rutscht über den Inhalt. */
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+/* Fläche und Rahmen der Spalte über die ganze Seitenhöhe; die Leiste selbst klebt nur eine Fensterhöhe hoch. */
+.app-shell::before {
+  content: '';
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--sidebar-width);
+  box-sizing: border-box;
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+}
+
+/* While the backdrop paints (`data-backdrop`, D151) it shows through the column; shares checked by backdropContrast.test.ts. */
+:root[data-backdrop] .app-shell::before {
+  background: color-mix(in srgb, var(--sidebar) var(--sidebar-backdrop), transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell::before {
+    transition: background-color 0.8s ease-out;
+  }
+}
+
+.app-sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 100vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-4);
+}
+
+.brand {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 var(--space-2);
+  font-size: 20px;
+}
+
+.brand a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.brand svg {
+  flex-shrink: 0;
+  stroke: var(--accent);
+}
+
+.sidebar-box,
+.sidebar-panel {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.sidebar-toggle,
+.sidebar-scrim,
+.icon-button:is(button, a, label).sidebar-toggle {
+  display: none;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.sidebar-group,
+.sidebar-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sidebar-foot {
+  margin-top: auto;
+}
+
+.sidebar-label {
+  margin: 0;
+  padding: 0 var(--space-3) 6px;
+  font-size: var(--fs-label);
+}
+
+.sidebar-panel a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-input);
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* Freier Platz eines Regal-Links, solange die Bibliotheken laden (`LibraryNav`). */
+.sidebar-slot {
+  display: block;
+  min-height: 44px;
+}
+
+.sidebar-panel a:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.sidebar-panel a[aria-current='page'],
+.sidebar-panel a.active {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.sidebar-panel a.sidebar-back {
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
+}
+
+.sidebar-back::before {
+  content: '←' / '';
+  margin-right: var(--space-2);
+}
+
+.app-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6) 0;
+  /* Höhe der Knöpfe (44px) von Anfang an: Suche und Profil erscheinen erst nach der Anmeldeprüfung (CLS, D128). */
+  box-sizing: content-box;
+  min-height: 44px;
+}
+
+/* Profilmenü (Disclosure, kein ARIA-Menü: es enthält Links und einen Knopf). */
+.profile {
+  position: relative;
+}
+
+button.avatar {
+  /* Block: leer (Name lädt noch) stünde der Knopf als Inline-Block auf der Grundlinie, die Leiste würde höher. */
+  display: block;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--poster-1);
+  color: var(--on-hero);
+  font-weight: 600;
+}
+
+.profile-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  z-index: 20;
+  min-width: 14rem;
+  box-sizing: border-box;
+  padding: var(--space-2);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.profile-menu .who {
+  padding: 0.5rem 0.75rem;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.profile-menu a,
+.profile-menu button {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--radius-input);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.profile-menu a:hover,
+.profile-menu button:hover {
+  background: var(--surface-2);
+}
+
+main {
+  width: 100%;
+  max-width: 90rem;
+  box-sizing: border-box;
+  padding: var(--space-5) var(--space-6) 48px;
+}
+
+main > .banner:first-child {
+  margin: 0 0 var(--space-4);
+}
+
+@media (max-width: 49.99rem) {
+  /* Kopfzeile nur so hoch wie ihr Inhalt; bei kurzem Inhalt streckt sonst das Raster beide Zeilen auf 100vh. */
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .app-shell::before {
+    display: none;
+  }
+
+  .app-sidebar {
+    z-index: 40;
+    height: auto;
+    overflow: visible;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-2) var(--space-4);
+    background: var(--sidebar);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sidebar-box {
+    flex: 0 0 auto;
+  }
+
+  .sidebar-toggle,
+  .icon-button:is(button, a, label).sidebar-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .sidebar-panel {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(20rem, 85vw);
+    box-sizing: border-box;
+    padding: var(--space-5) var(--space-4);
+    overflow-y: auto;
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0s 0.2s;
+  }
+
+  .sidebar-box.open .sidebar-panel {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.2s ease;
+  }
+
+  .sidebar-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background: rgb(0 0 0 / 55%);
+  }
+
+  .app-topbar {
+    padding: var(--space-3) var(--space-4) 0;
+  }
+
+  main {
+    padding: var(--space-4) var(--space-4) 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-panel {
+    transition: none !important;
+  }
+}
+
+.banner {
+  margin: 1rem auto 0;
+  max-width: 86rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--radius-tile);
+  background: var(--warn-surface);
+  color: var(--warn);
+}
+
+.page-title {
+  margin: 0 0 0.5rem;
+  font-size: var(--fs-page);
+  letter-spacing: -0.01em;
+}
+
+/* Back icon link above a page (detail page, collection, playlist). */
+.back-link {
+  margin-bottom: var(--space-4);
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-5);
+}
+
+.page-head .page-title {
+  margin: 0;
+}
+
+.page-head .eyebrow {
+  margin: 0 0 var(--space-2);
+}
+
+.page-lead {
+  margin: var(--space-2) 0 0;
+  max-width: 44rem;
+  color: var(--muted);
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.card-head h2,
+.card-head h3,
+.card-head h4 {
+  margin: 0;
+}
+
+.card-head .eyebrow {
+  margin: 0 0 var(--space-1);
+}
+
+.card.card-wide {
+  max-width: none;
+}
+
+/* Fortschritt: schmale Leiste, Spur in Flächenfarbe, Füllung in Akzent (Chromium/WebKit und Firefox getrennt). */
+progress {
+  appearance: none;
+  height: 6px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+progress::-webkit-progress-bar {
+  background: var(--surface-3);
+  border-radius: var(--radius-pill);
+}
+
+progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+}
+
+progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+}
+
+/* Schalter-Zeile: Text links, Schalter rechts, die ganze Zeile ist die Klickfläche (≥ 44 px). */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 44px;
+  padding: var(--space-2) 0;
+  cursor: pointer;
+}
+
+.switch-row + .switch-row {
+  border-top: 1px solid var(--border);
+}
+
+.switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.switch-label {
+  font-weight: 500;
+}
+
+/* 52 × 30 aus der Vorlage; der Knopf ist ein Verlauf, weil ::before an <input> nicht in jedem Browser greift. */
+input[type='checkbox'].switch {
+  appearance: none;
+  flex: none;
+  width: 52px;
+  height: 30px;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: radial-gradient(circle at 14px 50%, #fff 10px, transparent 11px), var(--border-strong);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+input[type='checkbox'].switch:checked {
+  border-color: var(--accent);
+  background: radial-gradient(circle at 36px 50%, #fff 10px, transparent 11px), var(--accent);
+}
+
+input[type='checkbox'].switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  input[type='checkbox'].switch {
+    transition: none;
+  }
+}
+
+/* Karte: Fläche mit 1 px Rahmen, ohne Schatten und Verlauf. */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-5);
+  margin: var(--space-4) 0;
+  max-width: 36rem;
+}
+
+/* Hervorgehobene Fläche (Hero): bleibt in beiden Grundtönen dunkel mit hellem Text. */
+.card-hero {
+  background: var(--hero);
+  border-radius: var(--radius-hero);
+  padding: var(--space-6);
+  color: var(--on-hero);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0.75rem 0;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+input:not([type='checkbox'], [type='radio'], [type='range']),
+select,
+textarea {
+  min-height: 44px;
+  box-sizing: border-box;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-input);
+  padding: 0.5rem 0.75rem;
+  color: var(--text);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+/* Knopf: gefüllte Fläche mit 10 px Radius, primär in Akzentfarbe (Designvorlage 2026-11-29). */
+button {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: var(--radius-input);
+  border: 1px solid transparent;
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 500;
+}
+
+button:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+/* Knopf nur mit Symbol (Detailseite): rund, der Name steht in aria-label, der sichtbare Tooltip kommt aus data-tip. */
+.icon-button:is(button, a, label) {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.icon-button:is(button, a, label).is-on,
+.icon-button:is(button, a, label)[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.icon-button:is(button, a, label)[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--text-2);
+}
+
+.icon-button:is(button, a, label).danger {
+  color: var(--danger);
+}
+
+.icon-button:is(button, a, label).danger:hover:not(:disabled) {
+  background: var(--danger-surface);
+}
+
+/* Dims only the icon: the hover tooltip of a disabled button keeps its full contrast. */
+.icon-button:is(button, a, label):disabled {
+  opacity: 1;
+}
+
+.icon-button:is(button, a, label):disabled svg {
+  opacity: 0.45;
+}
+
+.icon-button:is(button, a, label)::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 30;
+  bottom: calc(100% + 0.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.3125rem 0.625rem;
+  border-radius: var(--radius-input);
+  background: var(--text);
+  color: var(--bg);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  width: max-content;
+  max-width: min(16rem, calc(100vw - 2rem));
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.icon-button:is(button, a, label)[data-tip-pos='below']::after {
+  bottom: auto;
+  top: calc(100% + 0.5rem);
+}
+
+.icon-button:is(button, a, label)[data-tip-align='start']::after {
+  left: 0;
+  transform: none;
+}
+
+.icon-button:is(button, a, label)[data-tip-align='end']::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+/* Touch devices have no hover: a tap would leave the tooltip standing. */
+@media (hover: hover) {
+  .icon-button:is(button, a, label):hover::after {
+    opacity: 1;
+    transition-delay: 0.25s;
+  }
+}
+
+.icon-button:is(button, a, label):focus-visible::after {
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-button:is(button, a, label)::after {
+    transition: none;
+  }
+}
+
+/* A link or a file label shown as an icon button (guide "Manage channels", avatar upload): the surface of `a.button`. */
+a.icon-button,
+label.icon-button {
+  border: 1px solid transparent;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+a.icon-button:hover,
+label.icon-button:hover {
+  background: var(--surface-3);
+}
+
+/* The focus sits on the hidden file input, its label after it shows the ring and the tooltip. */
+.icon-file-input:focus-visible + .icon-button {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.icon-file-input:focus-visible + .icon-button::after {
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+button[type='submit'],
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+button[type='submit']:hover:not(:disabled),
+button.primary:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
+/* Links, die wie Knöpfe aussehen (Abspielen, Details). */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 1rem;
+  border-radius: var(--radius-input);
+  border: 1px solid transparent;
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+a.button:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+a.button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+a.button.primary:hover {
+  color: var(--on-accent);
+  filter: brightness(1.08);
+}
+
+a.button.large {
+  min-height: 46px;
+  padding: 0 1.5rem;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Destruktiv: nur die Schrift in Warnrot, die Fläche bleibt wie bei jedem Knopf. */
+button.danger {
+  color: var(--danger);
+}
+
+button.link {
+  min-height: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+button.link:hover:not(:disabled) {
+  background: none;
+}
+
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-tile);
+  padding: 1rem 1.25rem;
+}
+
+.choice {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  min-height: 44px;
+  margin: 0.25rem 0;
+}
+
+.copy {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.copy input {
+  flex: 1;
+  min-width: 0;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.notice {
+  color: var(--ok);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* Icon and text buttons of an action row share one centre line. */
+.actions button,
+.confirm button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* Filter-Pillen (Auswahl aus mehreren): einzelne Pillen mit aria-pressed, aktiv in Akzentfarbe. */
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.segmented button {
+  padding: 0 1.125rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.segmented button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
+/* Tabellen als Fläche: separate statt collapse, sonst greift der Radius nicht. */
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 1rem 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+/* Rounded on the outer cells instead of overflow: hidden on the table, which would cut row tooltips off. */
+:is(:is(thead, tbody, tfoot):first-child, caption + :is(thead, tbody)) > tr:first-child > :is(th, td):first-child {
+  border-top-left-radius: var(--radius-card);
+}
+
+:is(:is(thead, tbody, tfoot):first-child, caption + :is(thead, tbody)) > tr:first-child > :is(th, td):last-child {
+  border-top-right-radius: var(--radius-card);
+}
+
+:is(thead, tbody, tfoot):last-child > tr:last-child > :is(th, td):first-child {
+  border-bottom-left-radius: var(--radius-card);
+}
+
+:is(thead, tbody, tfoot):last-child > tr:last-child > :is(th, td):last-child {
+  border-bottom-right-radius: var(--radius-card);
+}
+
+/* Einzug wie die Zellen. */
+caption {
+  padding: 0.25rem 1rem 0.5rem;
+  text-align: left;
+  font-weight: 600;
+}
+
+/* Pfade (Bibliotheksordner) dürfen überall umbrechen, sonst bestimmt der längste die Tabellenbreite. */
+td code {
+  overflow-wrap: anywhere;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+tbody tr:last-child > th,
+tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+th {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+th[scope='row'] {
+  color: var(--text);
+  font-size: inherit;
+}
+
+/* Knopfgruppe in einer Zelle bleibt Tabellenzelle (eine flex-Zelle verliert ihre Rahmenlinie). Weniger Abstand oben,
+   sonst stehen die 44 px hohen Knöpfe tiefer als die erste Textzeile der Nachbarzellen. Per Klasse statt :has(),
+   der CSS-Minifier des Builds verwirft :has() mit Kind-Kombinator. */
+td.actions {
+  display: table-cell;
+  padding-top: 0.125rem;
+}
+
+td.actions > * {
+  margin: 0 0.5rem 0.5rem 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.notices {
+  white-space: pre-wrap;
+  font-size: 0.8125rem;
+  max-height: 30rem;
+  overflow: auto;
+  background: var(--surface);
+  border-radius: var(--radius-tile);
+  padding: 1rem;
+}
+
+.notices-list {
+  list-style: none;
+  padding: 0;
+}
+
+.notices-list li {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-tile);
+  background: var(--surface);
+  padding: 0.75rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.notices-list li.severity-warning {
+  border-color: var(--warn);
+}
+
+.notices-list li.severity-error {
+  border-color: var(--danger);
+}
+
+/* Schmale Breite: steht am Ende, damit es die Grundregeln für Tabellen und Karten oben übersteuert. */
+@media (max-width: 40rem) {
+  /* Breite Tabellen (Knöpfe, Auswahlfelder je Zeile) passen nicht auf 390 px: die Tabelle scrollt in sich, die Seite
+     bleibt fest. display: block auf <table> lässt die Tabellensemantik in Chromium, Firefox und WebKit stehen. */
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  /* Spalten nicht auf einzelne Wörter zusammendrücken, lieber scrollen; Pfade bräche overflow-wrap sonst je Zeichen. */
+  th,
+  td {
+    min-width: 5.5rem;
+  }
+
+  td:has(code) {
+    min-width: 12rem;
+  }
+
+  /* Knopfgruppen stapelten sich sonst einzeln untereinander und machten jede Zeile mehrere Bildschirme hoch. */
+  td.actions {
+    min-width: 16rem;
+  }
+
+  .card,
+  fieldset {
+    min-width: 0;
+  }
+
+  .card {
+    padding: 1.25rem;
+  }
+
+  .page-title {
+    font-size: 2rem;
+  }
+}

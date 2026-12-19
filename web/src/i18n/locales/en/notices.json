@@ -1,0 +1,26 @@
+{
+  "nav": {
+    "notices": "Notices"
+  },
+  "admin": {
+    "notices": {
+      "title": "Admin notices",
+      "showAcknowledged": "Show acknowledged",
+      "none": "No open notices.",
+      "ack": "Acknowledge",
+      "acknowledged": "Acknowledged on {{date}}",
+      "count_one": "{{count}} time",
+      "count_other": "{{count}} times",
+      "severity": {
+        "info": "Info",
+        "warning": "Warning",
+        "error": "Error"
+      }
+    }
+  },
+  "errors": {
+    "notice": {
+      "not_found": "This notice does not exist."
+    }
+  }
+}

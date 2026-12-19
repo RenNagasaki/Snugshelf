@@ -1,0 +1,6 @@
+[
+  { "id": 4101, "seriesId": 41, "tvdbId": 9360101, "episodeFileId": 411, "seasonNumber": 1, "episodeNumber": 1, "title": "Low Water", "airDate": "2021-01-04", "runtime": 50, "hasFile": true, "monitored": true, "unverifiedSceneNumbering": false },
+  { "id": 4102, "seriesId": 41, "tvdbId": 9360102, "episodeFileId": 412, "seasonNumber": 1, "episodeNumber": 2, "title": "Undertow", "airDate": "2021-01-11", "runtime": 50, "hasFile": true, "monitored": true, "unverifiedSceneNumbering": false },
+  { "id": 4201, "seriesId": 41, "tvdbId": 9360201, "episodeFileId": 421, "seasonNumber": 2, "episodeNumber": 1, "title": "Spring Tide", "airDate": "2022-01-03", "runtime": 50, "hasFile": true, "monitored": true, "unverifiedSceneNumbering": false },
+  { "id": 4202, "seriesId": 41, "tvdbId": 9360202, "episodeFileId": 0, "seasonNumber": 2, "episodeNumber": 2, "title": "Neap Tide", "airDate": "2022-01-10", "runtime": 50, "hasFile": false, "monitored": true, "unverifiedSceneNumbering": false }
+]

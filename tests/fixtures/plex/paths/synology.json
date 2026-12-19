@@ -1,0 +1,112 @@
+{
+  "_source": "synthetisch nach Community-Quellen (Plex-Forum, Synology-Blog), nicht gemessen",
+  "_platform": "synology",
+  "_note": "Trenner '/', btrfs/ext4 case-sensitiv. Normalform wie beim Kopieren entstanden: über SMB/AFP von macOS oft NFD, Synology Drive wandelt nach NFC.",
+  "MediaContainer": {
+    "Directory": [
+      {
+        "key": "1",
+        "type": "movie",
+        "Location": [
+          {
+            "id": 1,
+            "path": "/volume1/video/Filme"
+          }
+        ]
+      },
+      {
+        "key": "2",
+        "type": "show",
+        "Location": [
+          {
+            "id": 2,
+            "path": "/volume1/video/Serien"
+          }
+        ]
+      }
+    ],
+    "Metadata": [
+      {
+        "ratingKey": "101",
+        "type": "movie",
+        "Media": [
+          {
+            "id": 1,
+            "Part": [
+              {
+                "id": 1,
+                "file": "/volume1/video/Filme/Nordlicht (1999)/Nordlicht (1999).mkv"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ratingKey": "201",
+        "type": "episode",
+        "parentIndex": 1,
+        "index": 1,
+        "Media": [
+          {
+            "id": 2,
+            "Part": [
+              {
+                "id": 2,
+                "file": "/volume1/video/Serien/Kupfer (2010)/Season 01/Kupfer (2010) S01E01.mkv"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ratingKey": "202",
+        "type": "episode",
+        "parentIndex": 1,
+        "index": 2,
+        "Media": [
+          {
+            "id": 3,
+            "Part": [
+              {
+                "id": 3,
+                "file": "/volume1/video/Serien/Kupfer (2010)/Season 01/Kupfer (2010) S01E02-E03.mkv"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ratingKey": "203",
+        "type": "episode",
+        "parentIndex": 1,
+        "index": 3,
+        "Media": [
+          {
+            "id": 3,
+            "Part": [
+              {
+                "id": 3,
+                "file": "/volume1/video/Serien/Kupfer (2010)/Season 01/Kupfer (2010) S01E02-E03.mkv"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ratingKey": "102",
+        "type": "movie",
+        "Media": [
+          {
+            "id": 4,
+            "Part": [
+              {
+                "id": 4,
+                "file": "/volume1/video/Filme/Amélie (2001)/Amélie (2001).mkv"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

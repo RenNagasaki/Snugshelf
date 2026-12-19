@@ -1,0 +1,751 @@
+# Release test plan
+
+Applies to every image that goes to a running operation. Basis: exit criteria in [ROADMAP](../ROADMAP.md) (M0 to M4, M3.5), [DEPLOYMENT](../DEPLOYMENT.md) "Parallel operation", [DELETION_RULES](../features/DELETION_RULES.md) section Tests, [IMPORT](../features/IMPORT.md), [PLAYBACK](../features/PLAYBACK.md).
+
+**Rules**
+- `- [x]` only if the case ran **on the state named below**: as a test in the test report of the pipeline of this commit (status `success`, not `skipped`) or by hand on the named digest. A run on an older commit does not count and is marked "older state".
+- `- [ ]` with **"by hand"**: no automated test possible, belongs to be done before or right after the rollout.
+- `- [ ]` with **"not checkable"**: cannot be checked safely in the target operation (e.g. real deletion). What unlocks it is stated alongside.
+- `- [ ]` with **"gap"**: a test is missing, the item stays open until there is one.
+- Benchmarks (`Category=Benchmark`) run only with `SNUGSHELF_BENCHMARK=1`. In CI they are skipped, values only from reference runs (DEPLOYMENT "Benchmarks").
+- The cluster follows `:edge` automatically. Every green state on `main` thus goes live. The state below applies only to the named digest. It is collected anew for every new candidate.
+
+## Status: `:edge` of 2026-11-26
+
+- Commit `59a090e`, digest `sha256:ee330ac21b5a957e1dc2be19c4ca080b1411aee6e3dfda0923c3cb7063a80158` (read from the log of `publish:edge`).
+- Pipeline on `main` of 2026-11-26: all automatic jobs green (`test:server:pg18`, `test:web`, `openapi:check`, `license:check`, `migrations:check`, `gitleaks`, `build:image`, `smoke:image` amd64 and arm64, `e2e`, `scan:trivy`, `privacy-gate`, `publish:edge`). Only by hand and not run: `test:server:pg19`, `probe:runner`, `mirror:github`, `ffmpeg:source`, `ffmpeg:source:github`.
+- Test report: 2,078 cases, 2,046 green, 0 red, 32 skipped. Of these 30 benchmarks and 2 permission tests that do not apply under root (`LibraryFileSystemTests.A_folder_without_write_permission_counts_as_read_only`, `StartupStepTests.Read_only_folder_is_rejected`). These two ran green locally on 2026-11-26 on `59a090e` (macOS, without root).
+- Goal of the rollout: **parallel operation next to Plex**. Plex stays leading, Sonarr/Radarr run live, media are mounted read-only for Snugshelf, deletion rules **only in DryRun**.
+
+## 1. Start and migration (empty DB)
+
+- [x] New DB is migrated and recorded, both providers: `StartupTests.Fresh_database_is_migrated_and_recorded`
+- [x] Second instance on the same DB does not start (D26): `StartupTests.Second_instance_on_the_same_database_does_not_start`, `InstanceLockTests.Lock_is_exclusive_per_database_and_freed_on_dispose`
+- [x] Loss of the start lock ends the server with an exit code: `DatabaseHostTests.Monitor_shuts_down_with_exit_code_only_when_the_lock_is_lost`
+- [x] Other provider in `database.lock` aborts: `StartupTests.Other_provider_in_database_lock_aborts`
+- [x] Postgres not reachable -> own exit code, password not in the log: `StartupTests.Unreachable_postgres_aborts_with_its_own_code_and_without_the_password`
+- [x] `AutoMigrate=false` aborts until `db upgrade`: `StartupTests.Without_auto_migrate_start_aborts_until_db_upgrade`
+- [x] Both providers have the same migrations, no model without migration: job `migrations:check`
+- [x] Image starts with Postgres and with SQLite, runs as UID 1000, `/setup` without token -> 403, WebUI from `/app/wwwroot`, ffmpeg encoders and NVDEC present: job `smoke:image` (amd64 and arm64)
+- [x] A required folder that is not writable aborts the start: `StartupStepTests.Read_only_folder_is_rejected` (local only, see status)
+- [x] Keys survive a restart, an unreadable key file aborts with 74: `KeyStartupTests.Restart_keeps_signing_and_pseudonym_keys`, `KeyStartupTests.Unreadable_key_file_aborts_the_start_with_exit_code_74`
+- [ ] By hand: first start in the target operation against Postgres 18 (empty DB, connection string via `_FILE`), `/config` and `/transcode` on a fast disk, pod becomes `ready` (`StartupTests.Ready_reports_the_database` evidences only the endpoint)
+- [ ] By hand: behind the reverse proxy `Http:TrustedProxies` and `Http:BaseUrl` set, no start warning about proxies in the admin notice (logic: `ForwardedHeaderTests`, `SecurityHeaderTests`)
+- [ ] An older image against a newer schema aborts, server and CLI, schema untouched (`IsNewerThanImage` -> `SchemaMismatch`, D50): `StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it`. Not yet run on the state, only locally on 2026-11-27 (both providers green, without the check red with exit 0 instead of 65). Important for rolling back in follow-up `:edge` operation (matrix below).
+- [ ] Gap for follow-up releases: upgrade of a **populated** DB from the previous release to the new state. Only the backup before every migration exists (`BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema`). Irrelevant for the first rollout because the DB is empty. Evidence per migration so far: `AddLiveTv` (M6 wave 0, changes the per-device unique index and adds the required column `Role` on `PlaybackSession`): `LiveTvSchemaTests` migrates a database with a session row from the previous migration to `AddLiveTv` on both providers and reads `Role = Normal`; `BackupRestoreTests` rolls `AddLiveTv` back on both providers. `AddSourcePositionRoundStart` (M6 wave 0b, adds the required column `SourcePosition.RoundStartedAt`): `LiveTvSchemaTests` migrates a position row from the previous migration on both providers and reads `RoundStartedAt = UpdatedAt`; `BackupRestoreTests` rolled it back while it was the latest migration. `AddApiKeysAndDeviceCodes` (M5 `m5-devices`, adds `ApiKey` and `DeviceCode` and sets `Platform = 'unknown'` on devices with platform `api-key`): `DeviceSchemaTests` migrates a device row with platform `api-key` from the previous migration on both providers and reads `unknown`, and runs `Down` back to the previous migration and up again; `BackupRestoreTests` rolls back the latest migration, since then this one.
+
+## 2. Auth and public operation
+
+- [x] Setup only with token, then closed for good: `SetupTests.Setup_needs_the_token_and_closes_for_good_after_the_first_admin`
+- [x] Admin from the environment created once, never overwritten: `SetupTests.Admin_from_the_settings_is_created_once_and_never_overwritten`
+- [x] Access token, refresh, reuse detection, rate limits, security headers: classes `AccessTokenTests`, `RefreshTests`, `RateLimitTests`, `SecurityHeaderTests`, `MediaUrlSignerTests` (all green in the report)
+- [x] Emergency access `admin reset-password` with the server running, without migration, code not in the log: job `smoke:image`
+- [x] WebUI: first setup, sign in, invitation including copying the link without secure context: `onboarding.spec.ts` (3 cases), `a11y.spec.ts`
+- [ ] By hand: sign in from outside via the proxy and in the LAN via `http://<LAN-IP>` (D36), invitation of a second user
+- [x] API keys and devices (D138): key check and invalidation (warm cache, restart, race with `decide`), throttling of unknown keys per partition without audit while throttled, `interactive` routes 403 for keys, an admin's key as a non-admin viewer, logins never adopt an API key device, own and admin device lists and revoke with audits: classes `ApiKeyTests`, `ApiKeySecurityTests`, `ApiKeyAdminViewTests`, `DeviceManagementTests`, `InteractivePolicyTests`, `LoginDeviceTests`, `NonAdminViewerTests` (both providers, 2026-12-03)
+- [x] Device code login (D138): start, poll, slow_down, lookup, approve, deny, redeem once, races (parallel redeem, parallel approve, parallel login of the approver), expiry, revocation between approval and redemption, throttling of wrong user codes and the open-code caps: classes `DeviceCodeFlowTests`, `DeviceCodeRaceTests`, `DeviceCodeRevocationTests`, `DeviceCodeThrottleTests` (both providers, 2026-12-03)
+- [x] WebUI: device code login end to end (approved under `/link`, also through the `verificationUriComplete` link and after a sign-in detour), API key created and deleted in the UI, revoking a signed-in device signs that context out: `devices.spec.ts` (projects `prefix-devices`, `lan-devices`, 2026-12-03)
+- [ ] By hand: link a TV app through `/link` behind the reverse proxy
+
+## 3. Scan and metadata
+
+- [x] Full scan of movies with versions, tracks, subtitles: `ScanTests.Full_scan_adds_movies_with_versions_streams_and_subtitles`
+- [x] 2,000 files < 5 min (fake ffprobe): `ScanTests.Two_thousand_files_are_scanned_in_under_five_minutes`
+- [x] Parser table >= 300 names: `ParserTableTests.Table_has_at_least_300_names`, `ParserTableTests.Every_row_of_the_table_parses_as_expected`
+- [x] An unmounted folder marks nothing as missing, mass loss aborts: `ScanTests.Unmounted_folder_marks_nothing_missing_and_notifies_the_admin`, `ScanTests.Mass_loss_aborts_the_scan_without_any_change`
+- [x] *arr `dateAdded` with one bulk retrieval per scan: `ScanTests.Arr_date_added_beats_the_mtime_with_one_bulk_call_per_scan`
+- [x] Webhook: wrong secret rejected, 20 calls -> one partial scan: `ArrTests.Webhook_rejects_missing_and_wrong_secrets_and_throttles`, `ArrTests.Twenty_webhooks_become_one_partial_scan_and_paths_outside_are_ignored`
+- [x] Age rating in hub, grid, search and image: `age.spec.ts` (2 cases)
+- [x] A large scan loses no refresh (Job.Parameters <= 100,000 characters, top level only, above that the whole library): `RefreshEnqueueTests.A_scan_with_more_episodes_than_the_id_limit_refreshes_just_its_shows`, `JobSchedulerTests.Refresh_requests_beyond_the_id_limit_merge_into_a_library_refresh` (both providers, 2026-11-27)
+- [x] Automatic match takes the most probable title (D117): `TmdbClientTests.Search_*` (4 tests, 2026-11-27)
+- [x] By hand after the rollout: `Metadaten aktualisieren` for series and anime, then count of the unmatched (before: series 392 of 413, anime 317 of 382). Run 2026-11-27 on `c29bd11` (refresh of series, anime and movies `Succeeded`): unmatched top level series 16 of 413, anime 6 of 382, movies 15 of 1216 (immediately before, after refreshes with the old state: 104, 66, 18). For series almost half of the rest are folders with a country suffix `(US)`/`(DE)`
+- [x] Wrong hits in the automatic match of series folders without a year with " - " (run 2026-11-27, about 40 of 671 hits): `VideoNames.ParseName` cuts at the first " - " without a year ("Title - Version"), so e.g. all 8 `Star Trek - …` -> Star Trek (1966), `NCIS - …` -> NCIS, `Re - ZERO, …` -> "RE: European Stories". After the parser fix, rematch the affected items and count again. Run 2026-11-28 on `c8c4429` (digest `sha256:9534c706…`, pipeline green): `Metadaten aktualisieren` anime 4:14 min, series 8:42 min, both `Succeeded`, `versions-ambiguous` series 2, anime 0 (before 20), `versions-merged` 0. Top level series and anime: matched 790 of 795 (before 777), tmdb ID multiple times in one library 4 IDs with 8 items (before 16 with 46), folder does not match the title 13 (before 49, rest translations and spellings). 55 items rematched, all `Star Trek - …`, `The Walking Dead - …`, `Law & Order - …`, `Re - ZERO` correct. Remaining: `NCIS - Hawai'i` -> NCIS despite the new search term (TMDB writes "Hawai'i" with an 'Okina, search rule D117, not the parser). The other 3 multiple IDs are duplicate folders with and without a year (`Black Knight`, `BattleBots`) or the same folder on two disks (`Arcane`)
+- [x] Parser keeps " - " in series folders without a year, rematch on a changed search term (D119): `ParserTableTests` (8 new rows), `RematchTests` (6 tests, both providers, 2026-11-28). Count after the rollout in the item above
+- [x] Language of the metadata as a server setting, English as a fallback, posters of the candidates via Snugshelf (D120): `TmdbLanguageTests` (13), `MetadataLanguagesTests`, `MediaUrlSignerTests.Provider_*` and `Image_token_signs_the_same_data_as_before_provider_images` (old image URLs stay valid), `MetadataLanguageTests` (integration, admin/user/without sign-in, poster with wrong token, wrong path, TMDB error), `settings.test.tsx`, E2E `admin.spec.ts` (2026-11-28)
+- [x] By hand after the rollout: server language to German, `Metadaten aktualisieren` for one library, titles and descriptions German, anime without a German translation English instead of Japanese, fix-match dialog shows posters (with a real TMDB key, in the test only via fake). Language done 2026-11-28 on `c8c4429` (server language `de-DE` stays, refresh anime 4:26 min, series 7:23, movies 10:01, all `Succeeded`): descriptions German (movies 1,202 of 1,216, series 387 of 413, anime 378 of 382), anime titles without a German translation English, no Japanese title and no Japanese description any more (only 4 One Piece seasons with `～` in the text), no empty episode title. Remaining `Folge N` (series 819, anime 102) only for series that also have only "Episode N" in English (sample The Last Kingdom, After Life, Alice in Borderland, `Big Mouth (2022)`). Fix-match dialog shows posters (confirmed by hand, in the log `GET /images/tmdb/…` and `…/match/candidates` with 200, 5 fix matches with 202)
+- [x] Watchlist/favorites as pages, person bios, discover with watchlist without item, jobs by hand (D127): `DiscoverTests` (3, both providers), `WatchlistTests.Items_filter_by_own_watchlist_and_favorites_across_libraries`, `JobSchedulerTests.Library_jobs_start_by_hand_for_one_or_every_library`, `DiscoverPathTests`, WebUI `discover.test.tsx`, `stateList.test.tsx`, `people.test.tsx`, `jobs.test.tsx`, E2E `browse.spec.ts` (season selection), `a11y.spec.ts` (new pages)
+- [ ] By hand after the rollout (with a real TMDB key): discover shows movies, series and anime per list with posters, a title on the shelf carries `Im Regal` (On your shelf); watchlisting a missing title appears under `Noch nicht im Regal`; a person page shows biography and life dates in German (otherwise English); the jobs page starts `Vorschaubilder erzeugen` for all libraries
+- [ ] Benchmarks B1 to B7 (50,000 files, streams, cache, posters, refresh path, *arr bulk retrieval): older state (`f7ab27d`, 2026-11-21), not run on `59a090e`
+- [ ] By hand: first scan of the real libraries (several folders on several disks, read-only), note duration and rate of unmatched items, path mapping and connection test of the *arr instances green
+- [ ] By hand: create the webhook in Sonarr and Radarr **in addition** to the Plex connector, a download triggers a partial scan
+- [ ] By hand after the rollout of `m6-chapters`: the first start enqueues one `stream-details` job that probes every present file once (chapter candidates at start = sum of the `chapter-*` counters when no scan ran meanwhile, `chapter-probe-unavailable` 0, note the duration); a second start enqueues none when `chapter-probe-timeout` and `chapter-write-failed` were 0, otherwise note the timeout count: hanging files are the documented exception that re-enqueue the job at every start
+- [ ] Chapters at scan and backfill (`m6-chapters`): `ChapterScanTests`, `ChapterBackfillTests` (both providers); tick once a pipeline of the merged commit ran them
+- [ ] Clips libraries (M6 `m6-clips`): scan of a clips library creates one `Clip` per video file with folder tags and the library default rating, rescans keep manual tags and report `ClipTagsChanged` only on a change, 1,200 reactivated clips in one commit on SQLite: `ClipScanTests` (6, both providers), `ClipsHandlerTests`, `ClipRulesTests`, `ParserTableTests` (clip rows)
+- [ ] Clip tags and clip API: `PUT /clips/{id}/tags`, `GET /clips`, `GET /clips/tags` with the order 401 -> 403 -> 400 -> 404, paging and filters: `ClipTagApiTests` (5, both providers), `ClipTagSyncTests`, `ClipCursorTests`, `LiveTvApiTests` (clip rows `Implemented`)
+- [ ] Clip age rating: library default, override through `contentRating`, default change refreshes without TMDB, fix match refused: `ClipRatingTests` (4, both providers), `ClipSettingsValidatorTests`
+- [ ] Clips stay out of browse, facets, unmatched, search, hubs, history, user state, playlists, deletion rules and import, and play like a movie: `ClipBrowseTests` (2), `ClipExclusionTests` (4, both providers); WebUI pickers: `libraries.test.ts`, `pages/libraries.test.tsx`, `pages/browse.test.tsx`, `pages/metadata.test.tsx`
+- [ ] Known limit: a moved clip is a new item, its manual tags are lost (decided 2026-12-02, no move detection)
+
+## 4. Playback and transcode
+
+- [x] Direct play, remux, transcode with real media in the browser: `playback-media.spec.ts` (direct play, remux, transcode, activity)
+- [x] Session limits, one session per device, revocation: classes `SessionLimitTests`, `SessionLifecycleTests`, `SessionRevocationTests`, `PlaybackFlowTests`, `TranscodeTests`
+- [x] Player after 429 and admin stop: `player.spec.ts` (4 cases)
+- [x] Playback after signing out and signing in again on the same device (finding 2026-11-29: `decide` permanently blocked every device that had once signed out with 401 `auth.token_revoked`): `PlaybackFlowTests.After_logout_a_new_login_of_the_same_device_can_play_again`
+- [ ] By hand after the rollout: in Safari with the previously blocked device (site data not deleted) sign in again and play
+- [ ] Transcode start < 3 s with NVENC: older state (PLAYBACK "Transcode start with NVENC"), not run on `59a090e`
+- [ ] By hand: GPU visible in the pod, a transcode runs with NVENC (admin `Aktivität` names the encoder)
+- [ ] By hand: NVENC session limit shared with Plex. At a full limit Snugshelf falls back to software per session, Plex transcodes keep running
+- [ ] By hand: direct play of a large 4K file via the proxy from outside
+
+## 5. Import from Plex (read-only)
+
+- [x] Importing twice = once: `ImportRunTests.Importing_twice_is_importing_once_and_offsets_follow_D31`
+- [x] < 2 % unmatched against recorded Plex responses: `PlexExitCriterionTests.Recorded_plex_answers_match_more_than_98_percent_by_path_and_a_second_run_changes_nothing`
+- [x] Double episode counts once: `PlexExitCriterionTests.Recorded_double_episode_plays_count_once_and_park_the_entry_of_the_second_episode`
+- [x] Creating a source tests the connection, never returns the token: `ImportSourceLifecycleTests.Create_tests_the_source_and_never_returns_the_token`
+- [x] Incremental sync, unreachable accounts reported: `ImportMatchingAndSyncTests.History_sync_reads_new_plays_and_reports_unreachable_accounts`
+- [x] plex.tv not reachable -> only the owner readable: `PlexStatesTests.Plex_tv_down_makes_everyone_but_the_owner_unavailable_and_reads_them_from_the_history`
+- [x] Running sessions of the source are read: `PlexStatesTests.Active_sessions_map_user_and_item`
+- [x] Admin page Import, DryRun with report and manual assignment: `import.spec.ts` (2 cases)
+- [ ] Rematch benchmark B8 < 60 s: older state (`efa38f4`, 2026-11-26)
+- [ ] Snugshelf never writes to Plex: `PlexReadOnlyTests.Source_setup_import_run_history_sync_and_sessions_send_only_get_requests` (guard in front of the fake Plex answers every method other than `GET` with 405, over creation, full run, `IHistorySync` including `/status/sessions` and plex.tv). Not yet run on the state, only locally on 2026-11-27 (both providers green, red with `POST` on `status/sessions`)
+- [ ] By hand: create a source against the real Plex with `ParallelMode`, first DryRun, check rate and account assignment, then run. `HistoryBaselineAt` is set afterwards
+- [ ] By hand: schedule at night, a run goes through, Plex stays usable meanwhile
+
+## 6. Deletion rules (only DryRun in parallel operation)
+
+Exit criterion M4: every case from DELETION_RULES section Tests has a green test. Assignment on `59a090e` (all green in the report):
+
+- [x] Rule evaluation table-driven: class `CleanupEvaluatorTests`
+- [x] Pending -> keep -> no deletion, pending -> delete, real file system: `CleanupEndToEndTests.Pending_then_keep_never_deletes_and_pending_without_keep_is_deleted_from_disk_and_library`
+- [x] Mount missing -> abort: `CleanupEndToEndTests.A_missing_mount_stops_the_run_before_anything_is_moved_and_the_next_run_after_remount_moves_to_the_trash`
+- [x] Path traversal -> abort: `FileActionTests.Path_traversal_fails_and_deletes_nothing`
+- [x] `DeleteViaArr` scope season only `episodefile`s with the full `seasons` array: `DeleteViaArrTests.Season_scope_deletes_only_the_season_files_and_sends_the_full_seasons_array`
+- [x] Path or size mismatch -> FAILED: `DeleteViaArrTests.A_size_or_path_mismatch_fails_without_any_delete`
+- [x] Never `deleteFiles=true` on `/movie` or `/series`: `DeleteViaArrTests.Exit_criterion_no_scenario_ever_deletes_an_entry_with_its_files`, `DeleteViaArrTests.The_D20_check_catches_a_delete_with_files`, `CleanupEndToEndTests.A_real_run_against_recorded_arr_answers_deletes_only_files_and_never_sends_delete_files_true`
+- [x] Trash restore during `trash-purge` -> 409: `TrashTests.Restore_while_the_trash_is_purged_answers_409_trash_busy`
+- [x] `DELETE /cleanup/trash/{id}` -> job: `TrashTests.Delete_of_an_entry_answers_202_and_the_job_purges_it`
+- [x] Restore, afterwards no `EXECUTING` without approval: `CleanupEndToEndTests.After_db_restore_no_candidate_executes_until_the_paused_run_is_discarded`
+- [x] Archive with a `Limits` run -> exactly one paused run: `CleanupLifecycleTests.Restore_pauses_exactly_one_run_per_armed_rule`, `CleanupLifecycleTests.Restore_without_paused_run_creates_one_waiting_for_approval`
+- [x] `FilesDeleted` -> unmonitor before approval: `CleanupPausedRunTests.A_restore_paused_rule_runs_only_unmonitors_until_approve_which_evaluates_anew`
+- [x] Discard a paused run -> `PENDING`, next run starts: `CleanupPausedRunTests.Discarding_a_paused_run_keeps_candidates_pending_and_the_next_run_starts`
+- [x] `TrashEntry` without file -> `PurgedAt`, file without entry stays: `TrashTests.Nightly_purge_marks_entries_without_file_and_reports_files_without_entry`
+- [x] Source not reachable -> PENDING: `CleanupParallelModeTests.An_unreachable_source_keeps_its_candidates_pending_with_a_notice`
+- [x] Running session in the source -> no deletion: `CleanupParallelModeTests.A_running_playback_in_the_source_holds_back_only_that_item`
+- [x] Two sources, one not reachable -> PENDING: `CleanupParallelModeTests.Of_two_sources_one_busy_keeps_the_candidates_pending`
+- [x] History rule without `HistoryBaselineAt` not armed: `CleanupRuleApiTests.Arm_needs_history_baseline_and_passes_the_action_code`
+- [x] Empty counting set -> `allUsers` false: `CleanupEvaluatorTests.Empty_count_set_makes_all_users_false_not_trivially_true`
+- [x] Plex-only user in `ParallelMode` blocks `allUsers`: `CleanupEvaluatorTests.Plex_only_user_in_parallel_mode_counts_and_blocks_all_users`
+- [x] Permanent refresh without login for 120 days counts: `CleanupEvaluatorTests.Token_refresh_without_login_for_120_days_counts_as_active`
+- [x] Fixed selection with a disabled user -> DryRun: `CleanupContractTests.A_disabled_user_in_a_fixed_set_puts_the_rule_into_dry_run`, `CleanupRunnerTests.An_explicit_rule_with_a_disabled_user_goes_back_to_dry_run_and_creates_no_candidate`
+- [x] Guest with `ExcludeGuests` does not count: `CleanupEvaluatorTests.Guests_do_not_count_with_exclude_guests_and_count_without`
+- [x] Disabled user with assignment does not count: `CleanupEvaluatorTests.Disabled_user_with_parallel_mapping_never_counts`
+- [x] Watched before `ReactivatedAt` does not count: `CleanupEvaluatorTests.Watched_before_reactivation_does_not_count`
+- [x] Two rules -> one candidate, longest grace period: `CleanupContractTests.Two_rules_make_one_candidate_with_the_longest_grace_and_the_gentlest_action`
+- [x] `MoveToTrash` with EXDEV -> FAILED: `FileActionTests.Exdev_fails_the_candidate_and_leaves_the_source_untouched`
+- [x] Keep on an invisible item -> 404: `KeepAndHubTests.Keeping_an_invisible_item_answers_404_and_locked_by_a_user_403`
+- [x] Quota reached -> 409: `KeepAndHubTests.A_guest_keeps_twenty_items_the_21st_is_refused_and_expired_marks_and_updates_do_not_count`
+- [x] Abort after `DELETE episodefile` -> restart resumes at the unmonitor: `DeleteViaArrTests.An_abort_after_the_deletes_resumes_at_the_unmonitor_and_the_open_duty_is_processed`, `CleanupEndToEndTests.A_restart_after_delete_episodefile_resumes_at_the_unmonitor_without_a_second_delete`
+- [x] 404 from *arr on a checked file ID -> new comparison: `DeleteViaArrTests.A_404_on_a_verified_file_compares_again_and_stops_on_an_upgrade`
+- [x] Reactivated movie matches "never watched + 30 days" only after 30 days: `CleanupEvaluatorTests.Reactivated_film_matches_never_watched_plus_30_days_only_30_days_after_reactivation`
+- [x] Restore onto an occupied path -> 409: `TrashTests.Restore_onto_an_occupied_path_answers_409_and_leaves_the_file_in_the_trash`
+- [x] `watchedDaysAgo` from the last user: `CleanupEvaluatorTests.Watched_days_ago_counts_from_the_last_user_who_finished`
+- [x] Child account does not block an FSK-18 movie: `CleanupEvaluatorTests.Child_account_does_not_block_an_adult_film_and_is_not_waited_for`
+- [x] `Include` user without access does not count: `CleanupEvaluatorTests.Include_user_without_access_to_the_item_library_does_not_count`
+- [x] Item visible to nobody -> `allUsers` false: `CleanupEvaluatorTests.Item_visible_to_nobody_in_the_count_set_does_not_match_all_users`
+- [x] Inactive `Include` user blocks: `CleanupEvaluatorTests.Include_user_inactive_for_200_days_who_has_not_watched_blocks_all_users`
+- [x] Disabled `Include` user does not count: `CleanupEvaluatorTests.Disabled_include_user_does_not_count`
+- [x] `Include` guest counts despite `ExcludeGuests`: `CleanupEvaluatorTests.Include_guest_counts_despite_exclude_guests`
+- [x] FSK-16 episode in an FSK-12 series, scope `Show`: `CleanupEvaluatorTests.Show_with_an_episode_above_the_child_age_counts_as_watched_by_the_child`
+- [x] Admin protection of a disabled or deleted admin stays: `CleanupMatcherTests.Item_ids_limit_the_check_and_locked_keeps_of_disabled_or_deleted_admins_still_hold`, `CleanupDataTests.Deleting_a_user_removes_marks_with_audit_and_keeps_admin_protection`
+- [x] Second admin protection -> exactly one `Locked`: `KeepAndHubTests.A_second_admin_lock_keeps_exactly_one_locked_mark_which_only_admins_remove`
+
+For parallel operation:
+- [x] DryRun creates no candidate: `CleanupRunnerTests.A_dry_run_records_run_items_and_creates_no_candidate`
+- [x] `DeleteFiles`/`MoveToTrash` cannot be armed on read-only mounts: `LibraryFileSystemTests.Arming_checks_every_folder_for_both_file_actions`, plus `LibraryFileSystemTests.A_folder_without_write_permission_counts_as_read_only` (local only, see status)
+- [x] WebUI rule from template, preview, candidates, trash: `cleanup.spec.ts` (6 cases)
+- [ ] By hand: after the rollout and after every `:edge` change every rule under `GET /api/v1/cleanup/rules` is in DryRun, none is armed
+- [ ] By hand: preview of a template against the real libraries with the Plex history, `wartet auf` names the expected users
+- [ ] Not checkable in parallel operation: `DeleteViaArr` against the real Sonarr/Radarr. Unlocked only when the other deletion tool is switched off and a single rule with limit 1 is armed (DEPLOYMENT "Parallel operation")
+
+## 7. Backup and restore
+
+- [x] Backup restored into an empty DB, with rows and a decryptable secret: `BackupRestoreTests.Backup_restores_into_an_empty_database_with_rows_and_a_decryptable_secret`
+- [x] Restore over a used DB saves it first, follow-up at the next start: `BackupRestoreTests.Restore_over_a_used_database_saves_it_first_and_the_next_start_runs_the_follow_up`
+- [x] An aborted restore blocks the start: `BackupRestoreTests.Unfinished_restore_blocks_start_and_commands_until_restore_runs_again`
+- [x] Backup job writes archives and keeps `KeepCount`: `BackupRestoreTests.Backup_job_writes_archives_and_keeps_backup_keep_count`
+- [x] Backup before every migration: `BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema`
+- [x] Restore with a role that owns only its tables (Postgres): `PostgresRestoreRoleTests.Restore_works_for_a_role_that_owns_only_its_tables`
+- [ ] By hand: the first nightly backup is in `/config/backups` and is taken along by the operation's backup
+- [ ] By hand: trial restore of a real archive into a throwaway instance (own DB, never against the running one), start with revoked sign-ins
+
+## 8. Live TV channels (M6 `m6-schedule`, API only)
+
+What goes live on `:edge` with `m6-schedule`: the channel, schedule, filler preset, guide and `now` API, the
+`channel-schedule` job with its minute ticker and the rating triggers, housekeeping `channel-programs` and
+`channel-logos`, export keys `channels`, `channelMemberships`, `fillerPresets`. No WebUI entry and no playback yet
+(`m6-web`, `m6-stitch`, `m6-livehls`); no migration. Without a channel the ticker requests nothing.
+
+- [ ] Engine determinism (one-shot = incremental = rebuilt, seed 42 vs 43, DST in Berlin, New York, Kolkata): `DeterminismTests` (both providers), `Streaming.Tests/LiveTv` (`Engine/`, `Sequencer/`, `Fillers/`); tick once a pipeline of the merged commit ran them
+- [ ] Job, ticker and edits (cuts, `RebuildFrom`, `Reset`, purge, vanished channel, owner missing, cap, owner's view, run events): `ScheduleJobTests`, `TickerTests` (both providers)
+- [ ] Channel API, access and filler presets (404 with identical body, 403/409 codes, logo 413/415, delete revokes sessions): `ChannelApiTests`, `ChannelAccessApiTests`, `ScheduleApiTests`, `FillerPresetApiTests`, `GuideApiTests`, `LogoApiTests`, `AudienceTests`, `LiveTvApiTests` (this plan's rows `Implemented`)
+- [ ] Rating, triggers, housekeeping and export: `RatingTests`, `TriggerTests`, `MaintenanceTests`, `ExportTests`, `VersionChaptersDbTests` (both providers), `Data.Tests/VersionChaptersTests`
+- [ ] By hand after the rollout: create a channel through the API (`POST /channels`, `PUT /channels/{id}/schedule` with one movie or show entry), `GET /channels/{id}/now` answers within one job run (503 `channel.schedule_pending` before), `GET /guide` for the next hours shows content programs; then delete the channel
+- [ ] Benchmarks B9 (`LiveTvNowBenchmark`, `now` p95 < 50 ms) and B10 (`LiveTvBuildBenchmark`, one `Extend` < 2 s): gap, only indicative values from a developer machine (DEPLOYMENT "Benchmarks"); open: reference run on 4 cores
+- [ ] Known limits (documented, LIVE_TV "Engine rules"): a lowered owner `MaxAge` applies from the next run, materialized programs keep airing up to `HorizonHours`; a playlist edit raises no rating event (decision Q4); item changes that arrive just before a crash stay unflagged until the ticker's first round
+
+## 9. Live TV live HLS (M6 `m6-livehls`)
+
+What goes live on `:edge` with `m6-livehls`: shared live HLS channel runs (`/live/{channelId}/{lt}/...`), the `l1`
+viewer token, live sessions with boundary advance and per-item progress, timeshift streams, the viewer routes and the
+WebUI engine `liveHls.ts`; no migration. Nothing runs until a viewer plays a channel in live HLS mode.
+
+- [ ] Plan, viewer and engine tests: `Streaming.Tests/LiveTv/Runs` (`Plan/`, `Viewers/`), `LiveTv/Runs/Viewers/*Tests` and `LiveTv/Runs/Engine/*Tests` (both providers, real FFmpeg), `LiveTvApiTests`, `MediaUrlViewerTokenTests`, `LogMaskingTests`; tick once a pipeline of the merged commit ran them
+- [ ] E2E `livetv-livehls.spec.ts` in `prefix-livetv`/`prefix-livetv-webkit` and `lan-livetv`/`lan-livetv-webkit` green in the `e2e` job; that job below 80 % of its 40 min timeout
+- [ ] By hand in Safari (native HLS, not Playwright WebKit): play a channel across a mixed cell (a program boundary inside a segment) and a discontinuity cell (an init change), no stall and no jump of the shown time
+- [ ] By hand per hardware encoder (NVENC, VAAPI, QSV): two consecutive programs of the same source and profile give the same init hash (no `EXT-X-DISCONTINUITY` between them); log line "new init" once per run
+- [ ] By hand: a 2 h run with one viewer; the run folder stays at window size (`WindowSegments + KeepSegments` segments plus the inits in use), no process folders of finished programs left
+- [ ] By hand: restart the server with open live viewers; their sessions end `Timeout`, the page re-plays once and plays again, `{Paths:Transcode}/live/` holds nothing from before
+- [ ] By hand: a channel with an epoch more than a year old plays in Safari and WebKit (large media sequence numbers and program date-times)
+- [ ] Cold start (play to first frame) on the reference hardware (4 cores) with the default profiles; only indicative local values so far (Chromium 2016 ms, WebKit 1804 ms with the small E2E profiles, LIVE_TV "Live HLS (`m6-livehls`)")
+- [ ] Known limits (documented, LIVE_TV "Live HLS (`m6-livehls`)"): a run slower than real time only logs a warning (no admin notice, no automatic profile drop; ROADMAP Backlog); run processes are not on the admin dashboard yet; with `Loudnorm` the live edge sits at about now + 13 to 24 s
+
+## 10. Live TV IPTV (M6 `m6-iptv`)
+
+What goes live on `:edge` with `m6-iptv`: the `/iptv` routes (M3U, XMLTV, stream tune-in with 302, logo) with an API
+key in `api_key` or the `Bearer` header, IPTV viewers on live HLS (also for client stitching channels) with
+server-derived progress, the IPTV URLs on the devices page; no migration. Nothing changes until a user creates a key
+and loads the M3U in an IPTV app.
+
+- [ ] Tests: `Server.Tests/Iptv/*`, `LogMaskingTests`, `IntegrationTests/Iptv/*` (both providers, incl. `IptvFfmpegClientTests` with jellyfin-ffmpeg 8.1.3), `LiveTv/Runs/Viewers/LiveIptv*Tests`; tick once a pipeline of the merged commit ran them
+- [ ] E2E `livetv-iptv.spec.ts` in `prefix-livetv` and `lan-livetv` green in the `e2e` job
+- [ ] By hand per client (TiviMate, Kodi IPTV Simple with inputstream.adaptive, VLC): load the M3U and the XMLTV from the devices page, the guide shows series titles with episode titles, tune in, switch channels five times in a row (no 429 with the default `MaxActiveChannels`), watch past a program boundary
+- [ ] By hand per client: pause longer than the window (`(WindowSegments + 1) x SegmentSeconds`) and resume; note whether the client reloads the stream URL on its own (D139 decision 6 expects it)
+- [ ] By hand: behind a reverse proxy with https and `Http:BaseUrl`, once passing the prefix on and once cutting it off; every M3U, XMLTV and redirect URL is `https://<public host><prefix>/...` and plays
+- [ ] By hand: two IPTV apps with one key: on the same channel both play (one shared session); on different channels they replace each other (expected, D139 (8)); with a second key both play side by side
+- [ ] By hand: watch a movie past the watched threshold in an IPTV client; it shows as watched in the WebUI and in the history
+- [ ] Known limits (D139): clients sharing one key share one session (two apps at once need two keys); activity is refreshed by M3U, XMLTV and tune-in requests, not per segment; no timeshift and no leave over IPTV (a stopped client idles out after `LiveTv:IdleSeconds`); fMP4 HLS only (MPEG-TS in the ROADMAP Backlog)
+
+## 11. Unified player (WebUI, plan `unified-player`, D141)
+
+What goes live on `:edge` with `unified-player`: the shared controls on both player pages (`/play/$id`, `/livetv/$id`),
+the queue button and list (playlist, season, live TV programs), the view kept across titles and channels, live HLS
+seeking through the server's timeshift rule and the volume slider in live TV; no migration, no server or API change.
+Every viewer of a title or a channel sees it at once.
+
+- [x] Unit tests: `web/src/player/{transport,stageControls,queue,player}` tests, `web/src/livetv-player/{liveHls,stitch,liveTransport,programsQueue,LiveChrome,page}` tests green in `test:web`; tick once a pipeline of the merged commit ran them
+- [x] E2E `player-queue.spec.ts` in `prefix-playback` and `lan-playback` green in the `e2e` job (season queue: card focus in page view, overlay in window view, pick keeps window view, two-step Esc; playlist queue keeps `?playlist=`; movie without playlist has no button; axe with the overlay open and closed)
+- [x] E2E `livetv-livehls.spec.ts` in every livetv project green (programs card and overlay, axe, in-place seek through "Back 10 seconds" into `timeshift`, "Back to live" within 1 s); the shift-stream seek (Home on the seek bar, `POST .../timeshift` at the program start) in `prefix-livetv` only
+- [x] E2E `livetv-stitch.spec.ts` in every livetv project green (live badge in the top bar, no seek bar, one progress, no skip buttons, programs list without "From the start", channel up from the bar, axe)
+- [x] By hand in Safari (native HLS, not Playwright WebKit): seek back on a live HLS channel inside the window and to the program start (timeshift), then "Back to live"; the shown time follows and no jump back
+- [x] By hand on an iPhone: fullscreen of a live HLS channel (video fullscreen fallback) and back; client stitching hides the fullscreen button where only video fullscreen exists
+- [x] By hand: picture in picture on a live HLS channel across a timeshift reload (seek to the program start, then "Back to live"); the picture-in-picture window keeps playing or closes cleanly, the page stays usable
+- [x] By hand: channel up/down in real browser fullscreen (both modes); fullscreen stays, the new channel plays
+- [x] By hand: keyboard seeks on the seek bar (Home, End, arrows) in both players land on the target without jumping back
+- [x] By hand: in page view the queue button focuses the card in both players (`/play/<episode>` season, `/livetv/<channel>` programs)
+- [x] By hand: queue overlay in window and in fullscreen view, pick an entry (normal player); the next title plays in the same view
+- [ ] By hand (D142): neither live mode shows a now/next overlay or an info button, `i` does nothing; the programs list ("Programs") shows the schedule with the running program marked
+- [ ] Known limits (D141): no seek in client stitching (progress only), no quality and no audio/subtitle choice in live TV, no queue actions (shuffle, repeat, automatic next), no collection source until collections exist
+
+## 12. Live TV audio pins (plan `live-audio-pins`, D143)
+
+What goes live on `:edge` with `live-audio-pins`: the migration `AddChannelAudioPins` (both providers; after going
+live only reversible by a restore), four routes `/channels/{id}/audio-pins...`, the audio rule with pins in live HLS and
+client stitching, the "Audio tracks" section of the schedule editor and the editor-only "Audio track" button in the
+live player's programs list. Viewers see a changed track from one of the next programs of a pinned item on.
+
+- [x] Unit and integration tests: `ChannelAudioRuleTests`, `AudioPinApiTests`, `LiveTvParticipantTests`, `AudioPinSourceTests`, `AudioPinEngineTests`, `AudioPinDecideTests` green on both providers in a pipeline of the merged commit (origin/main pipeline of 2026-12-06 on `624d5ce`, `test:server:pg18` runs both providers)
+- [x] E2E `livetv-web.spec.ts` in every livetv project green (pin round trip in the schedule editor, no "Audio track" button for a non-editor) (same pipeline: both pin tests ran in `prefix-livetv`, `lan-livetv`, `prefix-livetv-webkit`, `lan-livetv-webkit`, none skipped)
+- [x] By hand on `:edge`: a movie with two German tracks on a live HLS channel, pin the second track in the schedule editor; from the next program of the movie on, the second track plays (developer, 2026-12-07)
+- [x] By hand on `:edge`: the same on a client stitching channel through the programs list button; a re-tune plays the pinned track (developer, 2026-12-07)
+- [x] By hand: remove the pin ("Channel rule"); the channel rule's track plays again from one of the next programs (developer, 2026-12-07)
+- [ ] Known limits (D143): no viewer choice, no subtitle pins, no pin per show or season, the running program keeps its track
+
+## 13. Integrations page (WebUI, plan `arr-web`)
+
+What goes live on `:edge` with `arr-web`: the admin page `/admin/integrations` for Sonarr/Radarr instances (create,
+edit, connection test, path mappings, webhook secret and URL, delete). WebUI only, the API exists since M1; no
+migration. The success display of the connection test is covered only by unit tests (the E2E app container cannot
+reach a fake *arr), so the manual item below is the end-to-end proof.
+
+- [x] Unit tests `web/src/pages/integrations.test.tsx`, `src/integrations/arrInstances.test.ts`, `webhookUrl.test.ts` green in a pipeline of the merged commit (origin/main pipeline of 2026-12-07 after the live HLS boundary merge: 19 + 13 + 2 tests green in `test:web`)
+- [x] E2E `integrations.spec.ts` in `prefix-integrations` and `lan-integrations` green and `a11y.spec.ts` with `admin/integrations` green in a pipeline of the merged commit (same pipeline, 2026-12-07: all five integrations cases green in both projects, "Seiten des Admins" green in `prefix-items` and `lan-items`)
+- [ ] By hand on `:edge` (mandatory before a tag): add the real Sonarr and Radarr in the WebUI, connection test green with every root folder mapped and present locally; create the webhook connection in *arr with the shown URL and secret, *arr's own `Test` button reaches Snugshelf
+
+## 14. *arr request targets and ownership by path (plan `arr-request-targets`, D145)
+
+What goes live on `:edge`: several instances per kind, request targets (quality profile, root folder, tags, standard
+or 4K, one default per kind and quality) on the integrations page, the coverage route `GET /integrations/arr/libraries`
+instead of the library's instance select, and ownership by path for `DeleteViaArr`, `inArrMonitored`, `dateAdded` and
+the webhook. Migration `ArrRequestTargets` drops `Library.ArrInstanceId` (after going live only reversible by a
+restore) and rewrites the `FilesDeleted` of unfinished `DeleteViaArr` candidates; the first start puts every armed
+rule that depends on *arr into DryRun once.
+
+- [ ] Automated tests green in a pipeline of the merged commit: `ArrOwnershipResolverTests`, `ArrOwnershipTests`, `ArrTargetTests`, `ArrInstanceChangeTests`, `DeleteViaArrOwnershipTests`, `CleanupArrOwnershipTests`, `CleanupArrUpgradeStepTests`, `ArrOwnershipUpgradeTests` (both providers, incl. `The_bundled_sqlite_orders_json_group_array`), web `targets.test.ts` and `integrations.test.tsx`
+- [ ] By hand on `:edge`: two instances per kind (Sonarr + Sonarr 4K, Radarr + Radarr 4K); the connection test of each shows its root folders, profiles, tags and the ownership summary (entries, entries under a library folder, entries without a fitting mapping) with plausible counts; `GET /integrations/arr/libraries` lists both instances of the kind for the libraries they fill
+- [ ] By hand on `:edge`: request targets per instance, one standard and one 4K default per kind; the page shows no default warning afterwards
+- [ ] Not checkable in parallel operation, by hand before arming `DeleteViaArr` for real: a title folder both instances of a kind hold (1080p from Sonarr, 2160p from Sonarr 4K); a `MediaVersion` rule on the 2160p version deletes and unmonitors only through the 4K instance, the 1080p file and its entry in the standard instance stay untouched
+- [ ] By hand on the first `:edge` with this migration: every armed rule with `DeleteViaArr` or `inArrMonitored` is in DryRun with reason `cleanup.rule.arr_changed` and one admin notice per rule; a restart does not reset rules armed again afterwards
+- [ ] Rollback known, not exercised: `Down` cannot restore the library links; going back = pin the old digest + `db restore` of the backup the start wrote before the migration (a `pre-restore` archive of the current state is written by the restore)
+
+## 15. Requests from Discover into Sonarr/Radarr (plan `m7-requests`, D146)
+
+What goes live on `:edge`: requests from Discover cards and from the movie/series page (standard and 4K, seasons),
+the approval queue `/admin/requests`, "Meine Anfragen" `/requests`, request rights and quotas on the users page, the
+user tag switch per request target, the status per quality on Discover and the item page, and the timer
+`request-sync`, which writes to Sonarr/Radarr only for approved requests. Migration `AddMediaRequests` adds the table
+and the user columns and gives every non-guest `canRequest` (after going live only reversible by a restore).
+
+- [x] Automated tests green in a pipeline of the merged commit: `RequestFlowTests`, `RequestRightsTests`, `RequestConcurrencyTests`, `RequestSyncTests`, `ArrRequestSenderTests`, `MediaRequestMigrationTests`, `RequestExportTests`, `UserRequestRightsTests`, `UserDeletionTableTests`, `DiscoverTests` (all both providers), Core `RequestRightsTests`, `RequestSeasonsTests`, `RequestAvailabilityTests`, `RequestTagLabelTests`, `RequestLockKeysTests`, `VideoQualityTests`, `RequestSyncRulesTests`, `DiscoverStatesTests`, `DiscoverTitleTmdbTests`, `EventHubTests`, `EventFormatTests`, `WebContractTests`, web `requests` (`model`, `dialog`, `pages`), `discover.test.tsx`, `users.test.tsx`, `integrations.test.tsx`, `targets.test.ts` (origin/main pipeline of 2026-12-09 for the follow-up commit "Requests: shared open-request filter WhereOpen in Data" on top of the merge: `test:server:pg18` 4180 tests, 0 failed, after two attempts that stopped before any test because `repo.jellyfin.org` was unreachable; `test:web`, `migrations:check`, `openapi:check`, `e2e` and `publish:edge` green)
+- [x] By hand on the first `:edge` with this migration: existing users (not guests) have "Anfragen" on, guests off; no admin notice and no *arr call without a request (developer, 2026-12-09)
+- [x] By hand on `:edge` against Radarr v5: a movie request with auto-approve lands in Radarr with the default request target's profile, root folder and tags; without auto-approve it waits in the queue and is sent on approval (developer, 2026-12-09)
+- [x] By hand on `:edge`: a 4K request on a separate 4K instance goes only there (developer, 2026-12-09)
+- [x] By hand on `:edge` against Sonarr v4: a series request for seasons 1 and 3; Sonarr shows exactly those seasons monitored and the episodes of season 2 unmonitored (developer, 2026-12-09)
+- [x] By hand on `:edge`: a running download shows "downloading" with progress on Discover and in "Meine Anfragen", and the request turns available after the scan (developer, 2026-12-09)
+- [x] By hand on `:edge`: with "tag requests with the user" the entry carries `snugshelf-<name>-<8 hex>` in *arr (developer, 2026-12-09)
+- [ ] Rollback known, not exercised: going back = pin the old digest + `db restore` of the backup the start wrote before the migration; entries already sent stay in *arr
+
+## 16. *arr library sync (plan `arr-library-sync`, D148)
+
+What goes live on `:edge`: the timer `arr-library-sync`, which only reads Sonarr/Radarr (one bulk list per instance with
+request targets every 15 minutes and after webhooks); titles held there show "requested" on Discover and cannot be
+requested again; the webhook setup text names the needed triggers. Migration `AddArrLibraryEntries` adds the table
+`ArrLibraryEntry` (after going live only reversible by a restore; the table holds nothing that is not rebuilt by the
+next run).
+
+- [ ] Automated tests green in a pipeline of the merged commit: `ArrLibraryRulesTests`, `ArrLibraryQueriesTests`, the library sync and webhook tests in `IntegrationTests/Arr`, `RequestSyncTests`, `HeldRequestTests`, `ArrLibraryRowsTests`, `DiscoverStatesTests`, `DiscoverTests` (both providers)
+- [ ] By hand on the first `:edge` with this migration: the start applies `AddArrLibraryEntries`; within a minute the table holds the held entries of every instance with a request target, no *arr write call appears in the *arr logs
+- [ ] By hand on `:edge`: the webhook of an instance set up with the listed triggers; a movie added in Radarr by another tool shows "requested" on Discover within about a minute, and requesting it answers "already requested"
+- [ ] By hand on `:edge`: a series with season 1 on disk and season 2 monitored in Sonarr: the request dialog offers only the other seasons
+- [ ] By hand on `:edge`: a movie of a library the user cannot see but present in Radarr shows "requested", never "available"
+- [ ] Rollback known, not exercised: going back = pin the old digest + `db restore` of the backup the start wrote before the migration
+
+## Mixed states in parallel operation
+
+Who reads and writes what from the rollout on. There is no Snugshelf "old" (empty DB). "New" = the state above, afterwards every green `:edge`.
+
+| Component | reads | writes | Evidence | Risk and proposal |
+|---|---|---|---|---|
+| Snugshelf -> media | all library folders (scan, ffprobe, playback) | nothing: mounts read-only, file actions cannot be armed there | `LibraryFileSystemTests.Arming_checks_every_folder_for_both_file_actions` | First scan and ffprobe read from the same disks as Plex: start the first scan outside peak hours |
+| Snugshelf -> Plex | libraries, history, `/status/sessions`, accounts via plex.tv, only `GET` | nothing | `PlexReadOnlyTests` (section 5, not yet run on the state) | The Plex token has full rights, Snugshelf stores it. Before creating the source the test must be green in the pipeline of the candidate |
+| Plex -> media | as before | as before | - | `.snugshelf-trash` appears only with `MoveToTrash`, never in DryRun |
+| Snugshelf -> Sonarr/Radarr | `dateAdded`, files, `monitored`, one bulk list per instance for ownership (D145), profiles, root folders and tags for request targets, lookup and the download queue for requests (D146) | `DeleteViaArr` and unmonitor (`Cleanup/Actions/DeleteViaArr`) through the owning instance, never in DryRun; for approved requests only: add, field-level monitor/profile edits (`movie/editor`, `series/editor`, `seasonpass`, `episode/monitor`), searches and tags (`ArrRequestSender`) | `ArrTests.Client_reads_files_monitored_state_and_finds_entries_without_writing`, `ArrRequestSenderTests` and `RequestConcurrencyTests` (exact request logs per send), `CleanupRunnerTests.A_dry_run_records_run_items_and_creates_no_candidate`, `DeleteViaArrOwnershipTests.A_version_in_a_shared_folder_is_deleted_and_unmonitored_only_through_its_owner` | Arming is one click. After every rollout check that all rules are in DryRun (section 6) |
+| Sonarr/Radarr -> Snugshelf | - | webhook (in addition to the Plex connector) | `ArrTests.Twenty_webhooks_become_one_partial_scan_and_paths_outside_are_ignored` | If Snugshelf is not reachable, *arr reports the connector as faulty. This does not touch the Plex connector (check by hand when creating it) |
+| existing deletion tool -> media | - | keeps deleting | Scan: `CleanupScanTests.Self_deleted_files_are_removed_at_once_without_mass_loss`, `ScanTests.Mass_loss_aborts_the_scan_without_any_change` | Snugshelf sees deletions as `MissingSince`. A large wave of deletions can trigger the mass-loss protection (scan aborts without change, admin notice) |
+| GPU | - | NVENC sessions | by hand only (section 4) | Shared session limit: Snugshelf falls back to software and then occupies CPU that Plex lacks. Set `MaxTranscodes` low |
+| Snugshelf new -> newer (`:edge`) | DB schema | migration at start, backup beforehand | `BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema` | Every green `main` state goes live unchecked, a migration can afterwards be reversed only by restore. An older image against a newer schema aborts (`StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it`, section 1, not yet run on the state). Rolling back = pin the old digest + `db restore` of the backup from before the migration |
+| Snugshelf <-> own clients | - | - | - | Only the WebUI from the same image, no mixed state between client and server version |
+| WebUI tab on the old bundle -> new server (D157) | `decide` without `fallback`, item lists without `updatedSince` | progress, `decide` as before | all API changes of plan `app-api-prerequisites` are additive (`openapi:breaking` against the previous state, section 25); `PlaybackFlowTests` (unchanged `decide` without `fallback`) | Until it reloads, a decode error after a seek runs the old D35 flow (error message, no forced transcode); reload the tab after the deploy |
+| Sessions restored across the deploy (D32, D157 (10)) | stored decision JSON of the old image | - | `StreamRevisionKeyTests` (an old decision JSON round-trips to the same text and revision), `DecodeFallbackTests` (an unforced stored decision keeps its revision across a restart) | None expected: unforced decisions serialize byte for byte as before, so running streams keep their URLs |
+| Native app with delta sync -> server after a rollback (D157 (4)) | `updatedSince`, `Snugshelf-Sync-Point` | - | `SyncResetTests` (410 after `db restore`), `StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it` | An older image refuses the schema of `AddAppSyncTimestamps`, so a rollback is pin + restore; the restore follow-up sets `AccessChangedAt` of every user, every client gets 410 once and walks fully |
+| App without `updatedSince` support -> new server | `GET /items`, `/children`, image lists | - | `SyncResetTests` (200 without `updatedSince`), `ImageEtagCoverageTests` (200 without `If-None-Match`) | None: new header, 304 only on `If-None-Match`, `expiresAt` is an added field |
+
+## 17. Quick request (plan `requests-quick-menu`)
+
+What goes live on `:edge`: the request button on Discover cards and on the movie/series page opens a menu "Standard",
+"4K", "Custom" ("Eigene"); Standard and 4K request at once with the default request target (shows: every open season
+above 0), Custom opens the dialog, and the button shows sending, done ("Requested", "Waiting for approval", "Already
+requested", "Already on your shelf") or an error line. WebUI only: the API and the server are unchanged, so there is
+no mixed state between old and new clients (the WebUI is served by the same image as the API). Known limit: a show
+whose only open season is 0 (specials) answers `season_invalid` on a quick request; Custom covers it.
+
+- [ ] Automated tests green in a pipeline of the merged commit: web `requests` (`model.test.ts`, `dialog.test.tsx`, `button.test.tsx`), `i18n.test.ts`, `backend-contract.test.ts`
+- [ ] By hand on `:edge`: "Standard" on a movie with auto-approve shows the spinner, then "Requested", and the movie lands at the default request target in Radarr
+- [ ] By hand on `:edge`: "4K" on a series requests exactly the open seasons above 0 in the 4K request target
+- [ ] By hand on `:edge`: without auto-approve the button shows "Waiting for approval" and the request appears in `/admin/requests`
+- [ ] By hand on `:edge`: a title held in Sonarr/Radarr but not shown as requested yet (sync not run) answers "Already requested" with a check, not an error
+- [ ] By hand on `:edge`: with the instance of the default request target stopped and auto-approve on, the button shows the red cross and "Sonarr or Radarr cannot be reached." below it
+- [ ] By hand on `:edge`: "Custom" opens the dialog, its submit closes it and the button shows the outcome; the movie page of a title in 1080p offers only "4K" and "Custom"
+
+## 18. Discover detail page, trailers and person titles (plan `discover-detail`, D149)
+
+What goes live on `:edge`: the migration `AddDiscoverDetails` (columns `Person.DiscoverSeenAt` and
+`ServerSettings.TrailerEmbedEnabled`; after going live reversible only through a restore of a backup taken before),
+`GET /discover/{kind}/{tmdbId}/details`, `GET /people/{id}/titles`, image sizes in the pass-through, the CSP
+`frame-src` for the YouTube player while the setting is on, and the WebUI detail page. Mixed states: the WebUI comes with
+the same image as the API; an old Discover poster URL without `size` stays valid as `w185`; native apps that do not
+know the new fields ignore them.
+
+- [ ] `DiscoverDetailsTests`, `PersonTitlesTests`, `CastTests`, `HousekeepingTests`, `AppearanceTests` green on both providers (CI `test:server:pg18`)
+- [ ] `e2e` green with the a11y paths `discover/movie/603` and `person/00000000-0000-7000-8000-0000000000ff`
+- [ ] By hand on `:edge`: a Discover card without an item opens its detail page; facts, gallery, cast and the request button show; a card of a title on the shelf still opens the item
+- [ ] By hand on `:edge`: a trailer plays embedded after the click in Chromium, Firefox and Safari; nothing loads from YouTube before the click (network tab)
+- [ ] By hand on `:edge`: a trailer plays embedded under a plain-HTTP LAN address (Referer of a private address)
+- [ ] By hand on `:edge`: with "Trailer einbetten" off and the tab reloaded, the trailers are links to YouTube and the CSP has no `frame-src`
+- [ ] By hand on `:edge`: a cast photo opens the person page with "Noch nicht im Regal"; a director's shelf titles show in the shelf section
+- [ ] By hand on `:edge`: after the migration the setting is on and every existing person page still opens
+
+## 19. Sortable sidebar per user (plan `navigation-sidebar`, D150)
+
+What goes live on `:edge`: the migration `AddUserSidebarOrder` (column `User.SidebarOrder`; after going live reversible
+only through a restore of a backup taken before), `PUT /users/me/sidebar-order`, `sidebarOrder` in `GET /users/me`, the
+client event `sidebar-order` and the WebUI: one flat sortable list, "For you", Devices and My requests in the settings
+sidebar, Live TV opening the guide. Mixed states: the WebUI comes with the same image as the API; a tab still on the old
+WebUI ignores the new field and the unknown event; native apps that do not know the field ignore it.
+
+- [ ] `SidebarOrderTests` green on both providers (CI `test:server:pg18`), `EventHubTests`, `EventFormatTests` green
+- [ ] `e2e` green with `sidebar.spec.ts`, the renamed "For you" in `age`/`browse` and the guide entry in `livetv-web`
+- [ ] By hand on `:edge`: reorder with the mouse, with the keyboard (handle, arrows, Home/End) and with the move buttons; the order survives a reload
+- [ ] By hand on `:edge`: a second device (or browser) follows the new order without a reload; reset brings back the default
+- [ ] By hand on `:edge`: on a phone, dragging the handle with a finger moves the row and does not scroll the page
+- [ ] By hand on `:edge`: on a narrow window the panel opens, the reorder mode works and Escape only leaves the reorder mode
+- [ ] By hand on `:edge`: Devices and My requests open from Settings; Live TV opens the guide, "Channel list" and "Manage channels" work
+- [ ] By hand on `:edge`: after the migration every existing user still signs in and sees the default order
+
+## 20. App-wide backdrop following the home carousel (plan `look-backdrop`, D151)
+
+What goes live on `:edge`: the migration `AddAmbientBackdrop` (columns `ServerSettings.AmbientBackdropEnabled` and
+`User.AmbientBackdropOff`; after going live reversible only through a restore of a backup taken before),
+`ambientBackdropEnabled` in `GET/PUT /server-settings` and `GET /playback/presentation`, `ambientBackdrop` in
+`GET/PUT /users/me`, and the WebUI: the home backdrop behind every page, a translucent sidebar, blur 20 px, both
+switches. Mixed states: the WebUI comes with the same image as the API; a tab still on the old WebUI ignores the new
+fields; native apps that do not know the fields ignore them, an old client's `PUT` without them keeps the stored values.
+
+- [ ] `AmbientBackdropTests`, `AppearanceTests`, `ThemeTests` green on both providers (CI `test:server:pg18`)
+- [ ] `e2e` green with `backdrop.spec.ts`, `browse.spec.ts` and `a11y.spec.ts`
+- [ ] By hand on `:edge`: after the migration both switches are on, the home backdrop follows the carousel and every existing user still signs in
+- [ ] By hand on `:edge`: with a real library with bright artwork, in dark and in light mode: sidebar entries and the page title stay readable over the backdrop on home, a library page and a detail page; the player pages show no backdrop; switching "Hintergrundbild in der ganzen App" off for the own account and, separately, on the server leaves the backdrop only on home and detail pages
+
+## 21. Random selection in the home carousel (plan `home-random-carousel`, D152)
+
+What goes live on `:edge`: the migration `AddHomeCarouselChoice` (columns `User.HomeCarouselRandom` and
+`User.HomeCarouselLibraryIds`, existing rows `newest` and `""`; after going live reversible only through a restore of a
+backup taken before), `homeCarousel` in `GET /users/me` (and the answer of `PUT /users/me`), `PUT /users/me/home-carousel`,
+`mode` on the `featured` hub and `?seed` on `GET /home`, the client event `home-carousel`, and the WebUI choice on
+`/sections`. Mixed states: the WebUI comes with the same image as the API; a tab still on the old WebUI sends no seed, so
+in random mode its carousel reshuffles on every refetch until it reloads (accepted); old clients never send
+`homeCarousel`, so nothing is reset; a client that does not know `mode` keeps its newest label; native apps ignore the
+unknown event.
+
+- [x] `HomeCarouselChoiceTests`, `HomeTests` green on both providers (CI `test:server:pg18`), `RandomPickTests`, `EventHubTests`, `EventFormatTests` green (origin/main pipeline of b2fcebb, 2026-12-10)
+- [x] `BrowseBenchmark` random carousel hub p95 < 70 ms on both providers in the reference environment (`tools/bench.sh`): with the candidate cache of D154 (plan `feedback-h`, 2026-12-11, container 4 CPU/8 GB) warm hub p95 SQLite 5 ms, Postgres 4 ms; before 106/32 ms at 64888f7
+- [x] `e2e` green with `home-random.spec.ts`, `browse.spec.ts`, `backdrop.spec.ts` and `appearance.spec.ts` (origin/main pipelines of b2fcebb and 64888f7, 2026-12-10)
+- [x] By hand on `:edge`: after the migration every existing user still signs in and the carousel still shows the newest titles (developer, 2026-12-11)
+- [x] By hand on `:edge`: switch to random with one library ticked: the carousel shows only its titles, a reload draws a new selection, a scan that adds titles changes at most one slot without a reload (developer, 2026-12-11)
+- [x] By hand on `:edge`: a second device follows the new choice without a reload; with no library ticked the carousel draws from the libraries the server shows in it (developer, 2026-12-11)
+
+## 22. Icon buttons (plan `look-icon-buttons`, D153)
+
+What goes live on `:edge`: WebUI only. Repeated row, toolbar and card actions show an icon; the former text is the
+accessible name and the tooltip (hover after 0.25 s on devices with hover, at once on keyboard focus). Every icon button
+is at least 44 px, the home carousel pause too. No API, schema or migration change. Mixed states: the WebUI comes with
+the same image as the API; a tab still on the old WebUI keeps its text buttons until it reloads; native apps are not
+affected.
+
+- [x] `npm run test` green with `ui/IconButton.test.tsx`, `ui/iconButtonProblems.test.ts`, `ui/ConfirmButton.test.tsx` (CI `test:web`, origin/main pipeline of 64888f7, 2026-12-10)
+- [x] `e2e` green on all projects (`prefix-*` and `lan-*`); `expectNoAxeViolations` checks every visible icon button (name equals tooltip, no visible text, one hidden svg, at least 44 px) (origin/main pipeline of 64888f7 after a retry of a host stall, 2026-12-11)
+- [x] By hand on `:edge` at 390 and 1440 px: tooltips on hover and on Tab focus, not clipped, no horizontal scroll on home (rows, carousel), a detail page, the player (window and page view), the sidebar (desktop and the 390 px panel), the gallery, the metadata dialog, libraries, users, a playlist and the schedule editor (developer, 2026-12-11)
+- [x] By hand on `:edge`: watched, favorites and to-watch shelf show their pressed look on the detail page and on cards; a grid card at 390 px holds its three 44 px card actions (developer, 2026-12-11)
+- [x] By hand on `:edge` with a screen reader: icon buttons announce their old names; the live TV filler preset editor and the audio pin dialog open with focus on the close button at the top (developer, 2026-12-11)
+
+## 23. Feedback H: findings on `:edge` and a fast random carousel (plan `feedback-h`, D154)
+
+What goes live on `:edge`: `keptByMeUntil` on the cleanup badge of `GET /items/{id}` and the cards (additive, old clients
+ignore it); the server-side candidate cache of the random home carousel with the domain event
+`LibraryAvailabilityChanged` and the refresh job publishing its events also when cancelled or failed; the WebUI changes
+(sections in Settings without the header link, carousel details/reshuffle controls, block name "Auf deinem Regal",
+Discover trailer carousel, kept keep mark with its duration, `/admin/users` list plus `/admin/users/$id`). No migration.
+Mixed states: the WebUI comes with the same image as the API; a tab still on the old WebUI keeps the old controls until
+it reloads (the API answers stay compatible); a stored sidebar order with `sections` is ignored in the main list;
+native apps ignore the new badge field.
+
+- [x] `FeaturedCandidateCacheTests` (integration, both providers) and `Metadata.Tests` `FeaturedCandidateCacheTests` green, `RandomPickTests` unchanged and green (CI origin/main 2026-12-12, commit 4fcc35b)
+- [x] `KeepAndHubTests` green on both providers (CI `test:server:pg18`); `npm run api:check` green (CI origin/main 2026-12-12, commit 4fcc35b)
+- [x] `npm run test` green with `browse/nav.test.tsx`, `browse/carousel.test.tsx`, `discover/detail.test.tsx`, `cleanup/components.test.tsx`, `users/users.test.tsx`, `users/patches.test.ts` (CI origin/main 2026-12-12, commit 4fcc35b)
+- [x] `e2e` green on prefix and lan with `home-random.spec.ts`, `sidebar.spec.ts`, `browse.spec.ts`, `discover-detail.spec.ts`, `admin.spec.ts`, `cleanup.spec.ts`, `a11y.spec.ts` (CI origin/main 2026-12-12, commit 4fcc35b)
+- [x] `BrowseBenchmark` random carousel: warm hub p95 < 70 ms on both providers in the reference environment, cold value recorded (D154): 2026-12-11, plan branch a8f4e02, warm p95 SQLite 5 ms, Postgres 4 ms, cold p50/max 125/134 and 45/48 ms
+- [ ] By hand on `:edge` at 390 and 1440 px: Settings lists "Fächer" between my account and devices, the main sidebar no longer has it, no "Regal umräumen" button; the block reads "Auf deinem Regal"
+- [ ] By hand on `:edge`: the carousel shows "<title> ansehen" first (also with one title), in random mode "Neu mischen" draws a new selection and starts at slide 1, newest mode has no reshuffle
+- [ ] By hand on `:edge`: a Discover title with several trailers shows one large trailer, previous/next and "n von m", swipe on a phone, nothing changes by itself; a playing trailer stops when you page on
+- [ ] By hand on `:edge`: a kept title says "Behalten bis <Tag> – nicht mehr behalten" or "Ohne Ende behalten – …" on the detail page and on cards
+- [ ] By hand on `:edge`: `/admin/users` and a user detail page at 390 px without horizontal scroll; every setting of a user saves as before; delete with "Wiedergabe-Historie löschen statt anonymisieren" works from the detail page
+- [ ] By hand on `:edge`: after a scan adds a title the random carousel can draw it without a restart; after deleting and restoring a library (cancel-delete) its titles come back into the random carousel
+
+## 24. Feedback I: edge findings of 2026-12-12 (plan `feedback-i`, D155, D156)
+
+What goes live on `:edge`: migration `AddFeedbackI` on both providers (new tables `ItemReview`, `Recommendation`,
+`UserNotification`, `YouTubeChannel`, `YouTubeFollow`, `YouTubeVideo`, `YouTubeVideoState`; new columns on `User`,
+`Appearance`, `ServerSettings`, `Invitation`, `Playlist`, `Collection`, `ItemCollection`; after going live only
+reversible by a restore); the folder `/config/avatars` in the nightly backup and in `db restore`; new endpoints
+(notifications, reviews, recommendations, collections, avatars and logo, YouTube, admin content, surprise, self-import,
+`GET /home?libraryId=`, `GET /items/{id}/extras`); new jobs `episode-air-check`, `youtube-feeds`, `anime-mapping`
+and housekeeping steps `notifications`, `youtube`, `avatars`; new outbound calls (AniList, Fribb/anime-lists, YouTube
+feeds and Data API, Google OAuth, plex.tv PIN and the unofficial Plex endpoints, DEPLOYMENT "External services"); the
+CSP adds `frame-src https://www.youtube-nocookie.com` and `img-src https://i.ytimg.com` while a YouTube library exists;
+Live TV progress never touches a watched item (LIVE_TV "Channel rule"); downmix follows the output device (PLAYBACK
+"Output device and downmix to stereo"); the WebUI changes (notification bell, library tabs, one detail page, avatars,
+server logo, "Ueberrasch mich", sidebar heading "Regale", About last, icon buttons per D156).
+Mixed states: the WebUI comes with the same image as the API; a tab still on the old WebUI keeps the old pages until it
+reloads (all API changes are additive); native apps ignore the new fields; an archive written before this image holds no
+`avatars/` and its restore keeps the current avatar files; a rollback to an older image needs a restore of the backup
+taken before the migration.
+
+- [x] Migrations: `tools/check-migrations.sh` green, `AddFeedbackI` applied on both providers in `test:server:pg18` and the SQLite run; `UserDeletionTableTests` green (every new user table has a deletion rule) and `Purge/SocialRowsTests` green (user deletion, item purge, merge, library delete, export of the new rows) (CI origin/main 2026-12-13, commit eb0634f)
+- [x] Notifications: `Data.Tests` `NotificationRulesTests`, `Metadata.Tests` `EpisodeAirRulesTests`, integration `Notifications/NotificationTests`, `EpisodeOnShelfTests`, `RequestAvailableTests`, `EpisodeAirCheckTests` (both providers); `Server.Tests` `EventFormatTests`, `EventHubTests` (`notification` and `notification-prefs` only to the own user); web `notifications/NotificationBell.test.tsx`, `notifications/model.test.ts`, `account/NotificationPrefsSection.test.tsx` (CI origin/main 2026-12-13, commit eb0634f)
+- [x] Reviews and recommendations: integration `Social/ReviewTests`, `Social/RecommendationTests` (both providers, incl. `FromShelf` hiding and its return with the access); web `social/social.test.tsx`, `item/slotUsers.test.tsx` (CI origin/main 2026-12-13, commit eb0634f)
+- [x] Collections and the person filter: integration `Collections/CollectionTests`, `Browse/PersonFilterTests`, `Cleanup/Rules/CollectionConditionTests` (personal collections never in rules or for other users), `Metadata.Tests` `Collections/SmartCollectionFilterTests`; web `collections/collections.test.tsx` (CI origin/main 2026-12-13, commit eb0634f)
+- [x] Avatars and server logo: `Server.Tests` `Avatars/AvatarRulesTests`, `Avatars/AvatarFfmpegTests`, integration `Avatars/AvatarTests`, `Backup/AvatarBackupTests`, `Backup/BackupArchiveTests`; web `avatars/avatars.test.tsx`, `avatars/crop.test.ts`, `pages/appearance.test.tsx` (CI origin/main 2026-12-13, commit eb0634f)
+- [x] YouTube library: `Integrations.Tests` `YouTube/YouTubeChannelInputTests`, `YouTubeFeedParserTests`, `YouTubeApiTests`, integration `YouTube/YouTubeFollowTests`, `YouTubeFeedTests`, `YouTubeSettingsAndOAuthTests`, `Import/Sources/YouTubeExclusionTests`; `Server.Tests` `SecurityHeaderTests` (CSP per flag), `LogMaskingTests` (OAuth values and Google key shapes masked); web `youtube/model.test.ts`, `youtube/pages.test.tsx`, `integrations/YouTubeSettings.test.tsx` (CI origin/main 2026-12-13, commit eb0634f)
+- [x] Plex invitation, watchlists and self-import: `Import.Tests` `Plex/PlexWatchlistTests`, `Plex/PlexTvCallTests`, integration `Import/Plex/PlexAccountInvitationTests`, `PlexSelfImportTests`, `PlexSelfImportMappingTests`, `PlexWatchlistRunTests`, `PlexReadOnlyTests` (only GET plus the query-only GraphQL POST); web `import/selfImport.test.tsx`, `import/components.test.tsx`, `pages/auth.test.tsx` (CI origin/main 2026-12-13, commit eb0634f)
+- [x] Library tabs, home filter, anime and surprise: integration `Home/LibraryHomeTests`, `Home/LibraryBrowseTests`, `Surprise/SurpriseTests`, `Playback/Progress/HubTests`, `Metadata.Tests` `Anime/AniListClientTests`, `Anime/AnimeMappingTests`, `DiscoverPathTests`, `Surprise/SurpriseRulesTests`, `LibraryTypes.Video.Tests` `AnimeSettingsValidatorTests`; web `library/library.test.tsx`, `surprise/surprise.test.ts`, `surprise/SurpriseBlock.test.tsx`, `browse/home.test.ts` (CI origin/main 2026-12-13, commit eb0634f)
+- [x] Theme, trailers, detail page, fix match: `Scanning.Tests` `ThemeFileDetectionTests`, `Metadata.Tests` `ThemeFilesTests`, `TmdbTitleDetailsTests`, integration `Metadata/ThemeTests`, `Metadata/DiscoverDetailsTests`, `Items/ItemExtrasTests`, `Admin/AdminContentTests`; web `item/detail/detail.test.tsx`, `discover/detail.test.tsx`, `metadata/metadata.test.tsx`, `metadata/adminContentSearch.test.ts` (CI origin/main 2026-12-13, commit eb0634f)
+- [x] Live TV and audio: `Streaming.Tests` `Progress/ProgressRulesTests`, `Transcoding/DownmixFilterTests`, `Transcoding/HlsCommandTests`, `LiveTv/Runs/Plan/ProgramCommandTests`, integration `LiveTv/Stitch/StitchProgressTests`, `LiveTv/Runs/Viewers/LiveProgressTests`; web `player/audioOutput.test.ts`, `player/AudioOutputMenu.test.tsx`, `player/deviceProfile.test.ts` (CI origin/main 2026-12-13, commit eb0634f)
+- [x] Sidebar and icon buttons (D156): web `ui/sidebar/SidebarList.test.tsx`, `routes/root.test.tsx`, `ui/IconButton.test.tsx`, `ui/ConfirmButton.test.tsx`; `npm run api:check` green (CI origin/main 2026-12-13, commit eb0634f)
+- [x] `e2e` green on prefix and lan with `notifications.spec.ts`, `social.spec.ts`, `collections.spec.ts`, `avatar.spec.ts`, `youtube.spec.ts`, `library-tabs.spec.ts`, `surprise.spec.ts`, `import.spec.ts`, `discover-detail.spec.ts`, `browse.spec.ts`, `player.spec.ts`, `admin.spec.ts`, `sidebar.spec.ts`, `a11y.spec.ts` (CI origin/main 2026-12-13, commit eb0634f)
+- [ ] By hand on `:edge`: the home carousel shows the faces of "Django Unchained", "Halb Tot" and "Heute ich... morgen Du!" (not cut at the top) at 390 and 1440 px (deferred by the developer 2026-12-13, not run yet)
+- [ ] By hand on `:edge`: a movie whose `theme.mp3` lies in the parent collection folder (for example the "Pirates of the Caribbean" collection) plays its theme on the detail page after a scan, without a manual refresh (deferred by the developer 2026-12-13, not run yet)
+- [ ] By hand on `:edge`: an animated GIF as own avatar and as server logo (wide logo with lettering) keeps its animation and crop in Safari and Chrome; the logo shows on the sign-in page and top left (deferred by the developer 2026-12-13, not run yet)
+- [ ] By hand on `:edge`: the output device choice in the player in Chrome and Firefox (device list or the browser picker) and AirPlay in Safari; the choice survives a reload and falls back to the default output when the device is gone (deferred by the developer 2026-12-13, not run yet)
+- [ ] By hand on `:edge`: listening test of a 5.1 film on stereo headphones: dialogue clear, no missing channels, levels like the stereo track; switching to a 5.1 device changes the downmix (deferred by the developer 2026-12-13, not run yet)
+- [ ] By hand on `:edge`: Live TV over a watched episode leaves it watched (no progress bar), over a started episode moves its position only forward (deferred by the developer 2026-12-13, not run yet)
+- [ ] By hand on `:edge` against the real Plex server: invite a Plex account as a new user (name and picture prefilled, the account mapped after redemption, history and watchlist with the next run); friends' watchlists imported where visible, private ones counted; a user self-import (watchlist, playlists, watched state, ratings) incl. a skipped account (deferred by the developer 2026-12-13, not run yet)
+- Superseded, no checkbox: the YouTube library by channel follows (D164 removed following by URL, handle and the import; see section 29)
+- [ ] By hand on `:edge`: library tabs on the real libraries: Start, Stoebern, Regal, Kollektionen, Genres; an anime library shows "Aktuelle Season", "Laeuft gerade" and "Heute neu" with plausible titles (deferred by the developer 2026-12-13, not run yet)
+- [ ] By hand on `:edge`: a real request becoming available and a new episode of a watchlisted show (aired and on the shelf) arrive in the notification box; switching a kind off stops it (deferred by the developer 2026-12-13, not run yet)
+- [ ] By hand on `:edge`: icon buttons review: every icon button has a tooltip with its name, works by keyboard (focus visible, Enter and Space), the new symbols are understandable; the buttons on the approved keep-text list still show text (deferred by the developer 2026-12-13, not run yet)
+
+## 25. App API prerequisites (plan `app-api-prerequisites`, D157)
+
+What goes live on `:edge`: migration `AddAppSyncTimestamps` on both providers (new columns `UserItemState.UpdatedAt`
+with index `(UserId, UpdatedAt)` and `User.AccessChangedAt`, backfilled; after going live only reversible by a restore);
+commit-time stamps of `Item.UpdatedAt`, `UserItemState.UpdatedAt` and `CleanupCandidate.ChangedAt`; `updatedSince` on
+`GET /items/{id}/children`, header `Snugshelf-Sync-Point`, 410 `sync.reset_required`, `GET /items/ids`, `GET /items?ids=`;
+ETags and 304 on every JSON list with signed image URLs; `expiresAt` and the 500-id limit (400) of `POST /images/sign`;
+concurrent sign-ins and device-code redemptions never answer 500 (503 with `Retry-After: 1` after the retries); `decide`
+with `fallback: decodeError` and the WebUI's forced transcode after a decode error; the blocking CI job
+`openapi:breaking` (oasdiff) in front of `build:image`, and `openapi:breaking:main` (non-blocking).
+Mixed states: rows in "Mixed states in parallel operation" (old WebUI tab, restored sessions, rollback via restore, apps
+without delta sync).
+
+- [x] Migration on a populated DB: `tools/check-migrations.sh` green, `AddAppSyncTimestamps` applied on both providers in `test:server:pg18` and the SQLite run; `Sync/AppSyncMigrationTests` (backfill values incl. the seeded system user) green (CI origin/main 2026-12-13, commit 23e443b)
+- [x] Delta sync: `Sync/DeltaSyncTests` (change matrix, images, sync point on 200 and 304, scan lag, cleanup run committing late) green on both providers (CI origin/main 2026-12-13, commit 23e443b)
+- [x] Reset signal: `Sync/SyncResetTests` (access, `MaxAge`, `UnratedPolicy`, role, a walk started 30 s before the change, no second 410, `db restore`) green on both providers (CI origin/main 2026-12-13, commit 23e443b)
+- [x] Id list: `Sync/ItemIdsTests` (sorted visible ids, removal, purge, access loss, 304, `ids` filter 500/501) green on both providers (CI origin/main 2026-12-13, commit 23e443b)
+- [x] ETags and image signing: `Etags/ImageEtagCoverageTests` (every route with signed URLs from the OpenAPI document, 304, new ETag after the window, seed rule), `Metadata/ImageSignTests` (`expiresAt`, 400 above 500 ids) green on both providers (CI origin/main 2026-12-13, commit 23e443b)
+- [x] Concurrent sign-ins: `Auth/ConcurrentLoginTests` (6 concurrent logins, a device-code redemption among concurrent logins, the same device twice, a persistent conflict -> 503 with `Retry-After: 1`, a login racing `logout-all`) and `DeviceCodes/DeviceCodeRaceTests` green on both providers (CI origin/main 2026-12-13, commit 23e443b)
+- [x] Decode fallback: `Playback/DecodeFallbackTests`, `Streaming.Tests` `ForcedTranscodeTests` and `StreamRevisionKeyTests`, web player machine and engine tests, E2E "Seek bar (open GOP)" without `test.fail` in Chromium and Linux WebKit (job `e2e`) (CI origin/main 2026-12-13, commit 23e443b)
+- [x] Breaking-change check: `tools/verify/openapi-breaking.test.mjs`, `tools/verify/ci-rules.test.mjs` green; the first `openapi:breaking` run prints "no release tag yet, nothing to compare" and passes (CI origin/main 2026-12-13, commit 23e443b)
+- [ ] By hand on `:edge`: seek far into an open-GOP file in Chrome with software decoding (hardware acceleration off) and in Safari: playback continues past the target, at most one switch to transcode, no error message
+
+## 26. M8 wave 1 schema (plan `m8-wave1-schema`, D160)
+
+Goes live with `:edge`: migration `AddM8Wave1Schema` (new tables `AddonState`, `AddonData`, `ClientCatalogue`,
+`UserBlock`, new columns `User.Sections` and `ServerSettings.AdminContact`, `SecurityAudit.Kind` widened to 200) and
+the empty project `Snugshelf.Addons.Abstractions`. Nothing reads or writes the new tables yet except the lifecycle
+participants (purge, library deletion, merge, user deletion). Mixed states: none in operation (no reader of the new
+columns); the previous image refuses to start on the newer schema (D50), a rollback needs the restore of the pre-migration
+backup (DATABASE "Migrations").
+
+- [x] Migration on a populated DB: `tools/check-migrations.sh` green, `AddM8Wave1Schema` applied on both providers in `test:server:pg18` and the SQLite run; `Addons/AddonSchemaTests` (uniqueness per scope, scope CHECK, lowercase id, purge, library deletion, merge, user deletion, `UserBlock`, round trips, audit kind length, Down/Up) green on both providers (CI origin/main 2026-12-14, commit d695180)
+- [x] Contract baseline: `Addons.Abstractions.Tests/BaselineTests` (requested `[10.0.0, )`, version 1.0.0, no forbidden references) and `ArchitectureTests` (layering row, abstractions namespaces) green (CI origin/main 2026-12-14, commit d695180)
+
+## 27. M8 wave 1: addon contract and loader (plan `m8-addon-loader`, D161)
+
+Goes live with `:edge`: migration `AddAddonLoaderColumns` (Postgres widens `Job.Kind` from 64 to 200 and
+`AdminNotice.Code` from 100 to 200, both providers add `AddonState.RestorePending`), the addon contract 1.0.0, the
+loader in start step 8a, the host registries, the addon store, the admin API `GET /addons`, `PUT /addons/{id}/enabled`,
+`GET /addons/{id}/openapi.json` and `POST /admin/restart` (setting `Server:AllowRestart`, default true). Without an
+`AddonState` row nothing loads: until the installation plan no image path creates one, so in operation the loader finds
+no addon and the admin API lists none.
+
+Mixed states:
+- Image old, schema new: the previous image refuses to start on the newer schema (D50, exit code 65); a rollback needs
+  the restore of the pre-migration backup (DATABASE "Migrations"), which also brings back the old `Job` and
+  `AdminNotice` column widths.
+- Image new, schema old: the start migrates first (backup before the migration), so the new image never runs on the old
+  schema.
+- Clients: `/api/v1` answers of existing endpoints do not change (`openapi:breaking`); the new admin routes are
+  additive, the WebUI has no addon page yet.
+- `POST /admin/restart` is live from this image on: with the compose examples (`restart: unless-stopped`) and in
+  Kubernetes the server comes back; an operator without a restart policy must set `Server:AllowRestart=false`
+  (DEPLOYMENT "Restart policy").
+
+- [ ] Migration on a populated DB: `tools/check-migrations.sh` green, `AddAddonLoaderColumns` applied on both providers; `Addons/HostCatalogTests.Wider_job_kind_and_notice_code_and_RestorePending_round_trip` and `Down_returns_to_the_previous_migration_keeping_addon_rows_and_up_again_starts_with_RestorePending_false` green on both providers
+- [ ] Older image refuses the newer schema (D50): `Database/StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it` green on this commit; rollback only by restore of the pre-migration backup (by hand, not checkable in operation without a rollback)
+- [ ] Load checks refuse exactly the failing addon and the server starts: `Addons/LoaderTests` (manifest rules, reserved id, store schema higher, settings, throwing `Configure`, newer shared assembly, missing folder, disabled row, unknown folder) and `LoaderContributionTests.A_refused_contribution_fails_only_that_addon`
+- [ ] Load context: `Addons/LoadContextTests.Two_addons_with_conflicting_library_versions_each_run_their_own_on_the_host_contract`
+- [ ] Contract boundary: `ArchitectureTests/AddonContractTests` (no host assembly or type in the abstractions or a fixture, the leaky fixture is found)
+- [ ] Registries: `Addons/RegistryTests` (job, timer, lock band, client event rule, audit kind, setting from `settings.json` and env, home hub visibility, health degraded keeps ready 200, start-up slot, meter name)
+- [ ] Store: `Addons/AddonStoreTests` (scopes, versions, literal prefix, 256 KiB in bytes, total in characters without secrets, rollback, upgrade) and `SecretsTests`
+- [ ] Core transactions: `Addons/AddonStoreLifecycleTests` (purge, library deletion, user deletion and merge callbacks, a throwing callback rolls back with `addon.failed` naming the addon, export part `addons`)
+- [ ] Restore follow-up: `Addons/RegistryRestoreTests` and `HostCatalogTests.A_restore_runs_the_steps_of_loaded_addons_once_and_marks_every_other_addon_RestorePending`
+- [ ] Admin API and OpenAPI: `Addons/EndpointAdminTests` (list, enable and disable with audit and `restartPending`, 404/400, admins only, availability) and `Addons/EndpointTests` (addon document, host document without addon endpoints, policies, prefixed problem codes, image ETag 304)
+- [ ] Restart: `Addons/RestartTests` (202 with audit and exit code 0, 403 wrong password, 409 `feature.unavailable`, 409 `server.busy`, users refused)
+- [ ] Restart in the target operation: after `POST /admin/restart` the container comes back by its restart policy (by hand, right after the rollout)
+- [ ] Host collection with addons loaded: `Database/HostCollectionTests` green on both providers
+
+## 28. People photos, user language and theme music languages (plan `people-theme-languages`, D162)
+
+Goes live with `:edge`: migration `AddPeopleThemeLanguages` (new table `ItemTheme` replaces the theme columns of
+`Item`, new columns `Item.OriginalLanguage`, `Person.PhotoPath`, `Person.PhotoBlurHash`, `User.ThemeOwnLanguage`,
+`User.Locale` nullable and set to `null` for every user; after going live only reversible by a restore), the addon
+contract 1.1.0 (theme sources), person photos cached in `{Paths:Cache}/images/people` with the route
+`GET /people/{id}/photo` and the housekeeping step `person-photos`, the original language from TMDB on the next refresh,
+`PUT /users/me/language` and `PUT /users/me/theme-language` with the events `user-language` and `theme-language`, theme
+music per language (local `theme.<ll>.<ext>` files, tvthemes as the built-in source) selected per user, and the account
+page with the language select and the theme option.
+
+Mixed states:
+- Image old, schema new: the previous image refuses to start on the newer schema (D50, exit code 65); a rollback needs
+  the restore of the pre-migration backup (DATABASE "Migrations"), which also brings back the theme columns and the old
+  `Locale` values.
+- Image new, schema old: the start migrates first (backup before the migration), so the new image never runs on the old
+  schema.
+- Open WebUI tab of the old image after the rollout: it keeps the old `themeUrl` without `v`; it still plays, because the
+  route is unchanged and selects the variant for the token's user at request time. Its photo URLs still point to the
+  `/images/tmdb/` pass-through, which keeps working; a reload brings the new URLs.
+- Apps and other clients: every `/api/v1` change is additive (`openapi:breaking`); a client must treat a changed `v` in
+  `themeUrl` as a new file. Users without a stored language see the UI in the base of the server's `MetadataLanguage`
+  when it is `de` or `en`, otherwise `en`; signed out the WebUI follows the browser language.
+- Person photos and original languages fill in on the next metadata refresh of a title; until then the photo route
+  fetches a missing photo once on the first request.
+
+- [ ] Migration on a populated DB: `tools/check-migrations.sh` green, `AddPeopleThemeLanguages` applied on both providers; `Migrations/PeopleThemeLanguagesMigrationTests` (moved theme rows keep source, path, size and time, every `Locale` null, a second row of the same source and language refused, Down) green on both providers
+- [ ] Older image refuses the newer schema (D50): `Database/StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it` green on this commit; rollback only by restore of the pre-migration backup (by hand, not checkable in operation without a rollback)
+- [ ] Lifecycle: `Purge/ItemThemeParticipantTests` (purge removes the item's rows, merge drops the source's rows and keeps the target's) green on both providers
+- [ ] User language: `Users/UserLanguageTests` (stored, reset and returned; 400 for other values and a missing body; event to the own user only; admin lists without language; invited user unset, export with the stored value; effective language from the server language; `decide` without `uiLanguage` uses the effective language for forced subtitles), `Core.Tests/UiLanguagesTests`, `Server.Tests/EventFormatTests` and `EventHubTests`, web `i18n/userLanguage.test.ts` and `pages/account.test.tsx`, E2E `admin.spec.ts` (setup admin stores `en` before the D120 case)
+- [ ] Person photos: `Metadata/PersonPhotoTests` (prefetch outside the transaction, changed path, no download for a stored path, guest stars only through the route, widths and formats, token and visibility, single download for parallel requests and the 10 min failure memory, refetch after a lost file), `Metadata/CastTests`, `Housekeeping/PersonPhotoStepTests`, `Metadata.Tests/ImageStoreTests` green on both providers
+- [ ] Original language: `Metadata/OriginalLanguageTests` (ISO 639-1 only, no `ItemIdentityChanged`, a refresh without it keeps it), `Metadata.Tests/TmdbClientTests` green on both providers
+- [ ] Theme languages and selection: `Metadata/ThemeTests` (one row per language, the scan sees an added language file, a local language row suppresses downloads of that language, `ThemeDownload` off removes downloaded rows, the route serves the variant each user selects and `v` follows the option and the file), `Metadata.Tests/ThemeSelectionTests`, `ThemeFilesTests`, `Scanning.Tests/ThemeFileDetectionTests` green on both providers
+- [ ] Theme sources (contract 1.1.0): `Addons/ThemeSourceTests` (addon source for movies and shows, throwing source keeps its rows, a disabled addon loses them without a restart, longest addon id and source name fit), `Addons/LoaderContributionTests` (unlisted theme source refused), `Addons.Abstractions.Tests/BaselineTests` (version 1.1.0) green
+- [ ] Theme option: `Users/ThemeLanguageTests` (stored and returned, 400 without a value, event to the own user only, admin lists without the option), web `pages/account.test.tsx` (switch disabled while theme music is off, payload, event, invalidation) and `ui/ThemeMusic.test.tsx` (another `v` is another file)
+- [ ] By hand on `:edge` after the rollout: a German and an English test account each see the UI in their account language; on a title with local theme variants (for example `theme.mp3` and `theme.de.mp3`) the theme option changes the played variant
+
+## 29. Feedback J: YouTube per user and detail page findings (plan `feedback-j`, D164)
+
+Goes live with `:edge`: migration `ReplaceYouTubeFollowsWithAccountLinks` (drops `YouTubeChannel`, `YouTubeFollow`,
+`YouTubeVideo`, `ServerSettings.YouTubeApiKeyEncrypted` and every `youtube-video` notification; new tables
+`YouTubeAccountLink`, `YouTubeChannelMute`, `YouTubeSeenVideo`; `YouTubeVideoState.UpdatedAt`; after going live only
+reversible by a restore), the YouTube account link on `/account/youtube` with live Data API reads, the RSS ticker with
+per-channel bells, channel and playlist pages, continuous play, the removal of 15 YouTube operations (listed in
+`docs/api/breaking-allowed.txt`), the extended `play-target` answer, the detail page play button with Resume and From
+start, the poster progress, the compact "Ueberrasch mich" tile and the modal scroll lock.
+
+Mixed states:
+- Image old, schema new: the previous image refuses to start on the newer schema (D50); a rollback needs the restore of
+  the pre-migration backup, which brings back follows, videos and the API key.
+- Image new, schema old: the start migrates first (backup before the migration).
+- Open WebUI tab of the old image after the rollout: its YouTube page calls removed operations and shows errors until a
+  reload; every other page keeps working (`play-target` is additive).
+- Existing YouTube users lose their follows by design (D164) and have to link their account; operators must set the
+  Google client to "In production" (DEPLOYMENT) or links fall to `needs-relink` after 7 days.
+
+- [x] Migration on a populated DB: `tools/check-migrations.sh` green, `Migrations/YouTubeAccountLinkMigrationTests` green on both providers (CI origin/main 2026-12-17, commit cf79c96)
+- [x] Older image refuses the newer schema (D50): `Database/StartupTests` green on this commit; rollback only by restore (by hand, not checkable in operation without a restore); the restore rollback itself not checked (CI origin/main 2026-12-17, commit cf79c96)
+- [x] Link, unlink, relink reasons, token never in answers, logs or export, SecurityAudit kinds: `YouTube/*` integration tests green on both providers (CI origin/main 2026-12-17, commit cf79c96)
+- [x] Ticker dedupe, bells, retention, notification text at read time: `YouTube/*` and `Housekeeping/*` green on both providers (CI origin/main 2026-12-17, commit cf79c96)
+- [x] Play target, season to open, detail header progress and caption: `Items/PlayTargetTests`, `Views/Routes/Items/*`, `Metadata.Tests/PlayTargetRulesTests` green (CI origin/main 2026-12-17, commit cf79c96)
+- [x] `e2e` green on prefix and lan with `youtube.spec.ts`, `layout.spec.ts`, `detail-play.spec.ts`, `surprise.spec.ts`, `item-edit.spec.ts`, `player.spec.ts` (CI origin/main 2026-12-17, commit cf79c96)
+- [ ] By hand on `:edge` with a real Google client in "In production" behind an https redirect URI: link, subscriptions, playlists, channel page, new video notification end to end, bell off and on
+- [ ] By hand on `:edge`: the link still works 8 days later (no `needs-relink`); revoking access on the Google permissions page sets `needs-relink` at the next ticker run
+- [ ] By hand on `:edge`: quota exhaustion shows the quota message and RSS notifications go on
+- [ ] By hand on `:edge`: continuous play starts the next video after the countdown in Chrome, Safari and iOS Safari (autoplay), and falls back to the normal start when autoplay is blocked
+- [ ] By hand on `:edge`: detail page of a started series opens the season of the last watched episode, shows "Fortsetzen" and "Von vorn", the poster progress and season and episode below
+
+## 30. M8 wave 2: neutral item kinds (plan `m8-neutral-item-kinds`, D165)
+
+Goes live with `:edge`: migration `NeutralItemKinds` (rewrites `Item.Kind` from the PascalCase enum names `Movie` ..
+`Clip` to the lowercase registered kinds `movie` .. `clip`, both providers; `Down` restores the old values; after going
+live only reversible by a restore) and the item kind registry `IItemKinds`: core features decide by role, flag and
+content kind of the kind a library type registers, never by its name. API values (`movie`, `show`, `season`,
+`episode`, `clip`), the OpenAPI enum `ItemKind`, the import vocabulary `ImportItemKind` and every stored import
+`IdentityHash` stay unchanged.
+
+Mixed states (image x database):
+
+| Image | Database | Result | Evidence |
+|---|---|---|---|
+| old | old (before `NeutralItemKinds`) | today's state | previous releases |
+| new | old | the start backs up, then migrates; every item keeps its kind under the lowercase name | `Kinds/NeutralItemKindsMigrationTests`, `BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema` |
+| new | new | normal operation | the whole IntegrationTests project |
+| old | new (migrated) | not supported: the start refuses the unknown migration (D50) and touches nothing; roll back by pinning the old digest and restoring the pre-upgrade backup | `Database/StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it` |
+
+An open WebUI tab of the old image keeps working after the rollout: the API values of item kinds are unchanged.
+
+- [x] Migration on a populated DB: `tools/check-migrations.sh` green, `Kinds/NeutralItemKindsMigrationTests` (the five video kind names lowercased by `Up`, an unknown stored kind left as is, all restored exactly by `Down`) green on both providers. Ran green locally on the plan branch on 2026-12-17 (Postgres 18 and SQLite); green in the origin/main pipeline of 47d3c0da (2026-12-18)
+- [x] Older image refuses the newer schema (D50): `Database/StartupTests` green in the origin/main pipeline of 47d3c0da (2026-12-18); the restore rollback itself not checked (by hand)
+- [x] Registry, value type and conversion: `Core.Tests/Items/Kinds/*`, `Kinds/RegistryStartTests`, `Kinds/KindPersistenceTests`, `Kinds/KindQueryTests`, `Kinds/KindJsonTests`, `ArchitectureTests/ItemKindNames` green in the origin/main pipeline of 47d3c0da (2026-12-18)
+- [x] Roles, not names: `Kinds/Role*Tests` (test library types `testfilms`, `testserien`, `testschnipsel`) and `Kinds/OrphanKindTests` green on both providers in the origin/main pipeline of 47d3c0da (2026-12-18)
+- [x] Import hashes unchanged: `Import.Tests/SourceSnapshotTests` (golden `IdentityHash` values) green in the origin/main pipeline of 47d3c0da (2026-12-18)
+- [ ] By hand on `:edge` after the rollout: a movie, a show with seasons and episodes and a clip library browse, play, resume and schedule as before; a Plex import run finds no new unmatched items
+
+## 31. M8 wave 2: catalogue ids (plan `m8-catalogue-ids`, D166)
+
+Goes live with `:edge`: migration `CatalogueIds` (both providers; TMDB ids of requests, wishes, recommendations and
+notification targets become catalogue ids `tmdb` plus key, `MediaRequest.TvdbId` moves into `AlternateIds`, people and
+TMDB collections get `ProviderId`/`ProviderKey`, `Collection.Kind` `Tmdb` becomes `Provider`, `AddedAtSource` `Arr`/`Nfo`
+become `Provider` with `AddedAtProvider` `snugshelf.arr`/`snugshelf.nfo`, `MatchQuery` becomes `MatchKey`, changed items
+get a new `UpdatedAt`; after going live only reversible by a restore) and the breaking API change to `catalogueId`
+(`tmdb:603`) in routes, query and sort values and ten schemas, `CollectionKind` `provider` and `AddedAtSource`
+`provider` with `addedAtProvider`, item views with `catalogueId`.
+
+Mixed states (image x database):
+
+| Image | Database | Result | Evidence |
+|---|---|---|---|
+| old | old (before `CatalogueIds`) | today's state | previous releases |
+| new | old | the start backs up, then migrates; every id keeps its value under the new columns | `Migrations/CatalogueIdsMigrationTests`, `BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema` |
+| new | new | normal operation | the whole IntegrationTests project |
+| old | new (migrated) | not supported: the start refuses the unknown migration (D50) and touches nothing; roll back by pinning the old digest and restoring the pre-upgrade backup | `Database/StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it` |
+
+Mixed states (client x API, breaking change):
+
+| Client | Result | Evidence |
+|---|---|---|
+| WebUI tab of the old image, open during the rollout | Discover reads (`/discover/{kind}/603`) and writes (wish, request, recommendation with `tmdbId`) answer 400 `discover.id_invalid` until the page is reloaded; nothing is stored | `RequestCatalogueIdTests.Malformed_ids_answer_400_and_a_provider_no_catalogue_serves_answers_404` |
+| Bookmarks and shared links `/discover/{kind}/{number}` | the new WebUI shows the 400 error of the title; no redirect (D166 (7)) | not checkable automatically (by hand on `:edge`) |
+| API-key clients and view clients holding `discover/movie/603` | 400 on the raw API, `view.not_found` on the view route | `DiscoverViewTests.Discover_and_the_title_page_pass_the_kit_and_carry_the_store_policy` |
+| Delta sync clients | items whose added-at source changed come with the next delta (`UpdatedAt` set by the migration) | `Migrations/CatalogueIdsMigrationTests` |
+| Consumers of the user export | keys `catalogueId`/`targetCatalogueId` instead of `tmdbId`/`targetTmdbId`; aired notification payloads keep `tmdbId` | `Purge/SocialRowsTests.Full_export_lists_only_the_own_social_rows`, `Requests/RequestExportTests` |
+
+- [ ] Migration on a populated DB: `tools/check-migrations.sh` green, `Migrations/CatalogueIdsMigrationTests` (exact values after `Up` and `Down`, NFO set without provider, `UpdatedAt`, SQLite search triggers intact, `Down` refuses foreign providers) green on both providers in the origin/main pipeline of the merge commit
+- [ ] Older image refuses the newer schema (D50): `Database/StartupTests` green in the origin/main pipeline of the merge commit; the restore rollback itself not checked (by hand)
+- [ ] Value type and contract: `Core.Tests/Catalogue/CatalogueIdTests`, `Server.Tests/OpenApiCatalogueIdTests` and `ArchitectureTests/CatalogueLiterals` (scan for `"tmdb"` in Core and Data) green in the origin/main pipeline of the merge commit; `openapi:breaking` reports the intended break
+- [ ] Discover, wishes and requests: `Requests/RequestCatalogueIdTests`, `Metadata/DiscoverDetailsTests`, `Views/Routes/Browse/DiscoverViewTests`, `Arr/ArrRequestSenderTests` (tvdb id from `AlternateIds`) green on both providers in the origin/main pipeline of the merge commit
+- [ ] Recommendations, notifications and export: `Social/RecommendationTests`, `Notifications/EpisodeAirCheckTests` (aired notification not repeated over the upgrade), `Purge/SocialRowsTests` green in the origin/main pipeline of the merge commit
+- [ ] People, collections, added at, items, admin content: `Metadata/ProviderLinkTests`, `Items/ItemCatalogueIdTests`, `Collections/CollectionTests`, `Scanning/ScanTests`, `Import/Runs/ImportRunTests`, `Admin/AdminContentTests` green on both providers in the origin/main pipeline of the merge commit
+- [ ] WebUI: `test:web` and `e2e` (discover detail on `/discover/movie/tmdb:603`, a11y) green in the origin/main pipeline of the merge commit
+- [ ] By hand on `:edge` after the rollout: Discover detail, wish, request (movie and show with Sonarr), recommendation and a request-available notification work with `tmdb:` ids; a TMDB collection shows as provider collection; an old bookmark `/discover/movie/603` shows the error, a reload of an open old tab works
+
+## 32. M8 wave 2: neutral core tables (plan `m8-neutral-core-tables`, D167)
+
+Goes live with `:edge`: migration `NeutralCoreTables` (both providers; `ArrInstance`, `ArrRequestTarget`,
+`ArrLibraryEntry`, `ArrUnmonitorPending` and `YouTubeVideoState` become `ExternalService`, `ExternalServiceTarget`,
+`ExternalHolding` with `ExternalHoldingCatalogueId`, `ExternalPendingAction` and `FeedEntryState`, every row with its id;
+the *arr columns of `MediaRequest` become `ServiceId`, `ExternalEntryKey` and `TargetSettings`; new empty tables
+`FeedSource`, `FeedFollow`, `FeedEntry`; after going live only reversible by a restore) and the request locks
+`request-title` (rank 33) and `request-send` (rank 34) instead of `arr-request:`. No API change: `openapi.json`,
+`schema.gen.ts`, `web-contract.json`, the WebUI and the locales are untouched by the plan's diff.
+
+Tick state: "plan branch" = the per-task class runs of T1c to T4 on both providers and
+`VERIFY_LEVEL=quick node .claude/verify.js` on the plan tree. Items that need the full `Snugshelf.IntegrationTests` run,
+the origin/main pipeline or `:edge` stay open until then.
+
+Mixed states (image x database):
+
+| Image | Database | Result | Evidence |
+|---|---|---|---|
+| old | old (before `NeutralCoreTables`) | today's state | previous releases |
+| new | old | the start backs up, then migrates; every row keeps its id and its values in the new tables | `BackupRestoreTests.Start_and_db_upgrade_back_up_before_migrating_an_existing_schema`, `Migrations/NeutralCoreTablesMigrationTests.Up_carries_every_row_over_with_its_id_and_Down_restores_the_old_rows_exactly` |
+| new | new | normal operation | the whole IntegrationTests project |
+| old | new (migrated) | not supported: the start refuses the unknown migration (D50) and touches nothing; roll back by pinning the old digest and restoring the pre-upgrade backup (`Down` only by restore after going live; a `Down` that would lose a row refuses and changes nothing) | `Database/StartupTests.Older_image_against_a_newer_schema_aborts_without_touching_it`, `Migrations/NeutralCoreTablesMigrationTests.Down_refuses_a_row_the_old_schema_cannot_hold_and_changes_nothing`; the restore rollback itself not checked (by hand) |
+
+Mixed states (external systems x new image):
+
+| System | Result | Evidence |
+|---|---|---|
+| Sonarr/Radarr webhooks configured against the old image | keep working: the URL `/hooks/arr/{instanceId}` names a kept id, the secret hash is carried over | `Migrations/NeutralCoreTablesServiceViewTests.The_migrated_api_key_still_decrypts_and_the_seeded_webhook_secret_is_accepted` |
+| Sonarr/Radarr API calls of the new image | the API key written by the old image still decrypts (Data Protection purpose kept) | `Migrations/NeutralCoreTablesServiceViewTests.The_migrated_api_key_still_decrypts_and_the_seeded_webhook_secret_is_accepted` (`test` answers `ok: true`) |
+| A pending unmonitor written by the old image | carried over as `ExternalPendingAction` with the exact action kind, payload, attempts and last error, then processed and removed by the new processor like a new one | values: `Migrations/NeutralCoreTablesMigrationTests.Up_carries_every_row_over_with_its_id_and_Down_restores_the_old_rows_exactly`; processing of a new row: `Cleanup/ArrDelete/DeleteViaManagerTests.A_deleteViaArr_rule_on_monitored_episodes_is_stored_answered_and_executed_with_the_pinned_names`; a migrated row processed end to end not checked (by hand on `:edge`) |
+| An `Executing` `DeleteViaArr` candidate started on the old image | resumes on the new image at its stored step: the stored action value `DeleteViaArr` is unchanged, `FilesDeleted.instanceId` names a kept service id | stored value: `Cleanup/ArrDelete/DeleteViaManagerTests.A_deleteViaArr_rule_on_monitored_episodes_is_stored_answered_and_executed_with_the_pinned_names`; ids kept: `Migrations/NeutralCoreTablesMigrationTests.Up_carries_every_row_over_with_its_id_and_Down_restores_the_old_rows_exactly`; the resume across an image change not checkable automatically (by hand) |
+| API clients and the WebUI | no change: same paths, schemas and values (`deleteViaArr`, `inArrMonitored`, `arrKind`, `kind: "sonarr"`, `is4K`, target fields, export `quality: "4k"`) | plan diff leaves `docs/api/openapi.json`, `web/src/api/schema.gen.ts` and `web-contract.json` unchanged; `Migrations/NeutralCoreTablesServiceViewTests`, `Migrations/NeutralCoreTablesRequestViewTests.Carried_over_requests_answer_their_overrides_and_their_chosen_targets` |
+
+Items per acceptance criterion of the work package:
+
+- [x] (1) No replaced table, column or symbol: `ArchitectureTests/NeutralCoreTablesTests` (`No_source_outside_the_migrations_names_a_replaced_table_column_or_symbol`, `The_model_snapshots_of_both_providers_hold_no_replaced_table_or_column`, `The_replaced_members_no_longer_exist`, negative controls `The_scan_reports_every_line_of_the_fixture`, `The_snapshot_check_reports_old_tables_and_the_old_request_columns`) green on the plan branch (quick verify)
+- [x] (2) Migration: `tools/check-migrations.sh` and `Migrations/NeutralCoreTablesMigrationTests` (`Up_carries_every_row_over_with_its_id_and_Down_restores_the_old_rows_exactly`, `Down_refuses_a_row_the_old_schema_cannot_hold_and_changes_nothing`, `On_sqlite_the_rebuilt_MediaRequest_table_equals_the_one_of_a_fresh_database`), `Migrations/CatalogueIdsMigrationTests`, `Cleanup/ArrOwnershipUpgradeTests`, `Migrations/YouTubeAccountLinkMigrationTests`; settings records `Integrations.Tests/ArrSettingsTests` green on both providers on the plan branch
+- [x] (3) No API change: the plan diff leaves `docs/api/openapi.json` and `web/src/api/schema.gen.ts` unchanged, `npm run api:check` green in quick verify on the plan branch
+- [x] (4) Old-schema rows served after the migration: `Migrations/NeutralCoreTablesServiceViewTests` (`The_migrated_sonarr_service_answers_its_view_with_both_targets`, `The_migrated_api_key_still_decrypts_and_the_seeded_webhook_secret_is_accepted`, `Renaming_the_migrated_sonarr_service_keeps_the_armed_rule_armed_and_the_holdings`), `Migrations/NeutralCoreTablesRequestViewTests.Carried_over_requests_answer_their_overrides_and_their_chosen_targets` green on both providers on the plan branch
+- [x] (5) Service and target writes: `Arr/ArrTests.Instances_and_targets_are_stored_as_service_rows_of_the_arr_addon_with_one_default_per_content_kind_and_quality` (incl. 409 `arr.unmonitor_pending`) green on both providers on the plan branch
+- [x] (6) Content kind: `LibraryTypes.Video.Tests/LibraryContentKindsTests`, `Core.Tests/Integrations/ArrKindsTests`, `Arr/ArrOwnershipTests.Coverage_lists_the_instances_whose_root_lies_in_a_library_folder`, `Libraries/LibraryTests.Arr_kind_follows_the_type_and_a_library_change_needs_no_cleanup_lock`, `Scanning/ScanTests.No_date_added_without_an_instance_of_the_kind_and_no_lookup_for_clips` green on both providers on the plan branch
+- [x] (7) Locks: `Data.Tests/JobLockKeysTests` (`Request_keys_carry_the_catalogue_provider_and_the_old_arr_request_key_is_unknown`, `Title_keys_sort_before_every_send_key_and_send_keys_by_service`, `Catalog_order_matches_the_documented_ranks`), `Core.Tests/Requests/RequestLockKeysTests`, `Requests/RequestLockProtocolTests` (`Two_creates_of_one_title_to_two_services_give_one_request_and_one_duplicate`, `A_create_whose_default_moves_to_another_service_before_the_lock_sends_to_the_new_service`, `A_create_whose_default_moves_on_every_round_answers_conflict_after_three_rounds_and_writes_nothing`, `A_retry_whose_target_now_resolves_to_another_service_sends_there`, `A_send_whose_service_moved_after_the_lock_makes_no_arr_call_and_stays_approved`, `Cancel_waits_only_for_the_send_lock_of_its_service_and_an_approve_without_season_change_takes_no_title_lock`) green on both providers on the plan branch
+- [x] (8) Holdings: `Arr/ArrLibrarySyncTests.A_series_keeps_one_holding_whose_catalogue_id_rows_follow_the_ids_of_its_entry`, `Integrations.Tests/ArrLibraryRowsTests.Entry_keys_come_in_numeric_order_with_one_catalogue_id_row_per_known_id`, `Requests/ArrLibraryQueriesTests.Held_titles_come_in_numeric_entry_order_a_tvdb_only_series_is_found_and_the_cutoff_is_24_hours`, `Metadata/DiscoverTests.A_holding_on_the_profile_of_a_sent_4K_request_counts_as_4K_and_as_standard_without_it` green on both providers on the plan branch
+- [x] (9) Deletion through a media manager: `Cleanup/ArrDelete/DeleteViaManagerTests.A_deleteViaArr_rule_on_monitored_episodes_is_stored_answered_and_executed_with_the_pinned_names`, `Cleanup.Tests/ArrDelete/DeleteViaArrUnitTests`, `Core.Tests/CleanupContractsTests`, `ArchitectureTests/WebContractTests` (`web-contract.json` unchanged) green on both providers on the plan branch
+- [x] (10) Service change: `Cleanup/CleanupArrOwnershipTests.A_sonarr_base_url_change_resets_the_series_rules_deletes_its_holdings_and_a_running_candidate_refuses_its_delete` green on both providers on the plan branch
+- [x] (11) YouTube states: `YouTube/YouTubeFeedEntryStateTests` (state write and read back, unlink, housekeeping 181/179 days, export part `youTube`), `Feeds/FeedTablesTests.Deleting_a_user_deletes_the_users_follows_and_feed_entry_states_of_every_source_kind`, `Users/UserDeletionTableTests` green on both providers on the plan branch
+- [x] (12) Feed tables: `Feeds/FeedTablesTests` (cascades from library, user and source; uniqueness of follows and entries) green on both providers on the plan branch
+- [x] (13) Docs: D167, DATA_MODEL, ADDONS.md 2.2 and 6.3, ARCHITECTURE.md lock catalogue, REQUESTS, DELETION_RULES, this section and the CLAUDE.md files updated within budget; the roadmap task ticked by the main session
+- [x] (14) The full `Snugshelf.IntegrationTests` run (`dotnet test`) green against a CI-style `postgres:18` on the Docker host and on SQLite, and quick verify green on the final plan tree (2026-12-18 on the code of `113f6823`: 3516 total, 3471 passed, 42 skipped, 3 failed on Postgres only: `VersionsTests` (2) and `ReactivationTests` (1), merge on match, code this plan does not touch; both classes green alone, 45 of 45)
+- [ ] The whole chain (`check:migrations`, `test:server:pg18`, `test:web`, `e2e`) green in the origin/main pipeline of the merge commit
+- [ ] By hand on the first `:edge` with this migration: the start backs up and applies `NeutralCoreTables`; the *arr instances, request targets and requests look as before in the WebUI; a Sonarr/Radarr webhook still triggers a scan; a request to Sonarr and to Radarr sends; held titles show on Discover after the next library sync; a pending unmonitor (if any) is processed; a YouTube video's watched state is kept

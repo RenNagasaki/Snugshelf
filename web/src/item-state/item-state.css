@@ -1,0 +1,46 @@
+/* Status-Knöpfe (Bereich item-state, Plan m2-state). */
+.item-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Bewertung: nur die Sterne, ohne Überschrift und Rahmen (Name der Gruppe per aria-label). */
+.item-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  min-height: 44px;
+}
+
+.item-rating .star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--accent-text);
+  line-height: 1;
+  font-size: 1.125rem;
+}
+
+/* Leeres Merkregal/Lieblingsregal: Karte mit Satz und dem Weg zum Stöbern. */
+.state-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.state-empty p {
+  margin: 0;
+}
+
+.state-empty-title {
+  font-weight: 600;
+}

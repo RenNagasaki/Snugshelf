@@ -1,0 +1,150 @@
+.youtube-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.youtube-page {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.youtube-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(9rem, 12rem);
+  gap: var(--space-4);
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+}
+
+.youtube-playlist-row {
+  grid-auto-columns: minmax(14rem, 18rem);
+}
+
+.youtube-channel {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+.youtube-channel-link {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  color: inherit;
+  text-decoration: none;
+}
+
+.youtube-channel-link img {
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--border);
+}
+
+.youtube-channel-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.youtube-link-prompt {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.youtube-next {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.youtube-account .card {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.youtube-videos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-4);
+}
+
+.youtube-video {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.youtube-video.is-watched img {
+  opacity: 0.6;
+}
+
+.youtube-video-link {
+  display: grid;
+  gap: var(--space-2);
+  color: inherit;
+  text-decoration: none;
+}
+
+.youtube-video-link img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-card);
+  background: var(--border);
+}
+
+.youtube-video-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.youtube-video-meta {
+  margin: 0;
+  color: var(--muted);
+}
+
+.youtube-video-state {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.youtube-watch {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.youtube-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: #000;
+}
+
+.youtube-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.youtube-frame-failed {
+  display: grid;
+  place-content: center;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  text-align: center;
+  color: #fff;
+}
+
+.youtube-frame-failed a {
+  color: inherit;
+}

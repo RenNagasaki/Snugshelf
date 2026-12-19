@@ -1,0 +1,147 @@
+{
+  "nav": {
+    "home": "Für dich",
+    "sections": "Fächer"
+  },
+  "home": {
+    "welcome": "Willkommen, {{name}}",
+    "empty": "Noch keine Bibliotheken eingerichtet.",
+    "stageEyebrow": "Neu auf deinem Regal",
+    "stageEyebrowRandom": "Zufällig aus deinem Regal",
+    "details": "Details",
+    "detailsOf": "{{title}} ansehen",
+    "reshuffle": "Neu mischen",
+    "remaining_one": "noch {{count}} Min.",
+    "remaining_other": "noch {{count}} Min.",
+    "fresh": "Frisch eingeräumt",
+    "carousel": "Karussell",
+    "slide": "Folie",
+    "slideOf": "{{n}} von {{count}}",
+    "carouselPause": "Wechsel anhalten",
+    "carouselResume": "Wechsel fortsetzen",
+    "carouselPrevious": "Zurück",
+    "carouselNext": "Weiter",
+    "carouselPick": "Titel wählen",
+    "rowBack": "{{title}} zurückblättern",
+    "rowForward": "{{title}} weiterblättern"
+  },
+  "browse": {
+    "hubs": {
+      "recently-added": "Frisch eingeräumt in {{library}}",
+      "continue-watching": "Griffbereit",
+      "next-up": "Nächste Folge",
+      "soon-deleted": "Bald gelöscht",
+      "watchlist": "Merkregal",
+      "unwatched": "Ungesehen"
+    },
+    "grid": {
+      "filters": "Filter und Sortierung",
+      "genre": "Genre",
+      "allGenres": "Alle Genres",
+      "watched": "Gesehen",
+      "any": "Alle",
+      "unwatched": "Ungesehen",
+      "watchedOnly": "Gesehen",
+      "resolution": "Auflösung",
+      "resolutions": {
+        "sd": "SD",
+        "hd": "HD",
+        "uhd": "4K"
+      },
+      "sort": "Sortieren nach",
+      "sorts": {
+        "title": "Titel",
+        "addedAt": "Eingeräumt am",
+        "year": "Jahr",
+        "rating": "Bewertung",
+        "userRating": "Meine Bewertung",
+        "releaseDate": "Erscheinungsdatum"
+      },
+      "desc": "Absteigend",
+      "yearFrom": "Jahr von",
+      "yearTo": "Jahr bis",
+      "applyYears": "Jahre übernehmen",
+      "reset": "Filter zurücksetzen",
+      "total_one": "{{count}} Eintrag",
+      "total_other": "{{count}} Einträge",
+      "letters": "Zu Buchstabe springen",
+      "otherLetter": "Ziffern und Zeichen",
+      "jump_one": "{{letter}}, {{count}} Eintrag",
+      "jump_other": "{{letter}}, {{count}} Einträge",
+      "jumpEmpty": "{{letter}}, keine Einträge",
+      "items": "Einträge in {{library}}",
+      "empty": "Nichts gefunden.",
+      "loadingMore": "Lade weitere …"
+    }
+  },
+  "sections": {
+    "title": "Fächer",
+    "lead": "Jedes Fach ist ein eigener Baustein. Räum ein, was auf „Für dich“ stehen soll und in welcher Reihenfolge.",
+    "heroOff": "In der Verwaltung für alle ausgeschaltet.",
+    "carousel": {
+      "mode": "Auswahl",
+      "newest": "Neueste",
+      "random": "Zufällig",
+      "shelves": "Aus diesen Regalen",
+      "shelvesHint": "Ist keins angehakt, kommen die Titel aus den Regalen, die der Server für alle vorgibt.",
+      "noShelves": "Noch kein Regal zum Auswählen.",
+      "hiddenHere": "Dieses Fach ist hier ausgeblendet. Deine Auswahl bleibt gespeichert."
+    },
+    "items": {
+      "featured": {
+        "label": "Auf deinem Regal",
+        "hint": "Filme und Serien, groß im Wechsel"
+      },
+      "continue-watching": {
+        "label": "Griffbereit",
+        "hint": "Angefangenes, das noch vorn im Regal liegt"
+      },
+      "recently-added": {
+        "label": "Frisch eingeräumt",
+        "hint": "Was zuletzt ins Regal kam, je Regal eine Reihe"
+      },
+      "next-up": {
+        "label": "Nächste Folge",
+        "hint": "Die nächste Folge der Serien, die du schaust"
+      },
+      "watchlist": {
+        "label": "Merkregal",
+        "hint": "Was du dir für später gemerkt hast"
+      },
+      "soon-deleted": {
+        "label": "Bald gelöscht",
+        "hint": "Titel, die eine Lösch-Regel bald entfernt"
+      },
+      "recommendations": {
+        "label": "Empfohlen für dich",
+        "hint": "Titel, die dir andere ans Herz legen"
+      },
+      "surprise": {
+        "label": "Überrasch mich",
+        "hint": "Ein zufälliger Titel nach deinen Filtern"
+      }
+    },
+    "moveUp": "{{label}} nach oben",
+    "moveDown": "{{label}} nach unten",
+    "position": "{{label}}, Platz {{position}} von {{count}}"
+  },
+  "library": {
+    "tabs": {
+      "start": "Start",
+      "browse": "Stöbern",
+      "shelf": "Regal",
+      "collections": "Kollektionen",
+      "genres": "Genres"
+    },
+    "tabsLabel": "Bereiche von {{library}}",
+    "noDiscover": "Diese Bibliothek hat keinen Stöbern-Bereich.",
+    "genres": {
+      "title": "Genres",
+      "none": "Noch keine Genres in dieser Bibliothek.",
+      "count_one": "{{count}} Titel",
+      "count_other": "{{count}} Titel",
+      "decades": "Jahrzehnte",
+      "decade": "{{decade}}er"
+    }
+  }
+}

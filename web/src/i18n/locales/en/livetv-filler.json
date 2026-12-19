@@ -1,0 +1,108 @@
+{
+  "livetvFiller": {
+    "lead": "Clips that play around programs. A schedule picks one preset per role.",
+    "newPreset": "New preset",
+    "presets": "Filler presets",
+    "empty": "No filler presets yet.",
+    "editNamed": "Edit {{name}}",
+    "deleted": "Preset {{name}} deleted.",
+    "roles": {
+      "preRoll": "Before",
+      "midRoll": "Break",
+      "postRoll": "After",
+      "tail": "Padding",
+      "fallback": "Fallback",
+      "ident": "Channel ident"
+    },
+    "conditions": {
+      "always": "Always",
+      "kindChange": "When movie and episode alternate",
+      "seriesChange": "When the series changes"
+    },
+    "midRollModes": {
+      "chapters": "At chapters",
+      "interval": "At a fixed interval"
+    },
+    "orders": {
+      "shuffle": "Shuffled",
+      "random": "Random",
+      "chronological": "In order"
+    },
+    "source": {
+      "library": "Library {{name}}",
+      "libraryMissing": "Library not available",
+      "tag": "Tag {{tag}}"
+    },
+    "form": {
+      "newTitle": "New filler preset",
+      "editTitle": "Preset {{name}}",
+      "name": "Name",
+      "role": "Role",
+      "condition": "Plays",
+      "conditionFixed": "This role always plays.",
+      "midRollMode": "Breaks",
+      "interval": "Interval in minutes",
+      "intervalHint": "Also used for titles without chapters.",
+      "spacing": "Minimum spacing in minutes",
+      "spacingHint": "Time between the program start or the last break and the next break.",
+      "clipCount": "Clips per filler",
+      "order": "Clip order",
+      "library": "Clip library",
+      "noLibrary": "No library",
+      "libraryMissing": "This preset uses a clip library you cannot see. Saving keeps it.",
+      "tag": "Clip tag",
+      "sourceHint": "Choose a clip library, a tag or both. With both, only clips of the library with the tag play.",
+      "create": "Create preset",
+      "save": "Save preset",
+      "created": "Preset created.",
+      "saved": "Preset saved.",
+      "close": "Close editor",
+      "changed": "This preset changed in the meantime.",
+      "reload": "Reload preset",
+      "delete": "Delete preset",
+      "deleteQuestion": "Delete the preset {{name}}? Channels that use it lose this filler.",
+      "deleteConfirm": "Yes, delete",
+      "cancel": "Cancel"
+    },
+    "invalid": {
+      "name": "Use 1 to 200 characters.",
+      "roleInUse": "The role cannot change while a channel uses this preset.",
+      "condition": "Breaks, padding and fallback always play.",
+      "clipCount": "Use 1 to 10 clips.",
+      "midRollMode": "Choose where the breaks go.",
+      "intervalMinutes": "Use 5 to 120 minutes.",
+      "minSpacingMinutes": "Use 0 to 120 minutes.",
+      "clipTag": "A tag has at most 100 characters.",
+      "clipLibraryId": "Choose a clip library, a tag or both.",
+      "clipLibraryAccess": "Choose a clip library the owner of the preset can use."
+    },
+    "clips": {
+      "filters": "Filter clips",
+      "lead": "Tag clips by hand. Tags from folders come with the scan and stay.",
+      "library": "Library",
+      "allLibraries": "All libraries",
+      "tag": "Tag",
+      "allTags": "All tags",
+      "tagCount": "{{tag}} ({{clips}})",
+      "title": "Title contains",
+      "list": "Clips",
+      "empty": "No clips match.",
+      "loadMore": "Load more clips",
+      "unrated": "No rating",
+      "noTags": "No tags yet.",
+      "tagsOf": "Tags of {{title}}",
+      "folder": "from folder",
+      "remove": "Remove {{tag}} from {{title}}",
+      "newTag": "New tag",
+      "forTitle": "for {{title}}",
+      "add": "Add tag",
+      "toTitle": "to {{title}}",
+      "present": "{{tag}} is already there.",
+      "refused": {
+        "empty": "Enter a tag.",
+        "tooLong": "A tag has at most 100 characters.",
+        "tooMany": "A clip has at most 100 tags of its own."
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "search": {
+    "title": "Suche",
+    "label": "Suche",
+    "placeholder": "Titel und Personen suchen (Taste /)",
+    "hint": "Mindestens {{count}} Zeichen eingeben, um Filme, Serien, Folgen und Personen zu suchen.",
+    "results": "Filme und Serien",
+    "count_one": "{{count}} Treffer",
+    "count_other": "{{count}} Treffer",
+    "noResults": "Keine Treffer für „{{query}}“.",
+    "rateLimited": "Zu schnell gesucht. Die Treffer folgen gleich.",
+    "people": "Personen",
+    "episodes": "Folgen",
+    "titles_one": "{{count}} Titel",
+    "titles_other": "{{count}} Titel"
+  },
+  "errors": {
+    "search": {
+      "query_invalid": "Der Suchbegriff muss 2 bis 100 Zeichen lang sein."
+    }
+  }
+}

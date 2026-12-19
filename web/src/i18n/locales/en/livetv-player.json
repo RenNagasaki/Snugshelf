@@ -1,0 +1,44 @@
+{
+  "livetvPlayer": {
+    "title": "Watch channel",
+    "back": "Back to Live TV",
+    "loading": "Tuning in …",
+    "unavailable": "This channel cannot be played here yet.",
+    "gone": "This channel is gone or you cannot see it any more.",
+    "pending": "No program is set for this time yet. Try again in a moment.",
+    "failed": "The channel could not be played. Try again.",
+    "retry": "Try again",
+    "ended": {
+      "stopped": "Watching this channel was stopped.",
+      "replaced": "Another playback took over on this device.",
+      "limit": "The playback limit is reached. Stop another playback, then try again.",
+      "revoked": "Your sign-in has ended. Please sign in again."
+    },
+    "controls": {
+      "channelUp": "Channel up",
+      "channelDown": "Channel down"
+    },
+    "time": {
+      "live": "LIVE · {{time}}",
+      "liveValue": "Live, {{time}}",
+      "behind": "-{{time}}",
+      "behindValue": "{{time}} behind live"
+    },
+    "programs": {
+      "button": "Programs",
+      "eyebrow": "Channel",
+      "count_one": "{{count}} program",
+      "count_other": "{{count}} programs",
+      "over": "Over",
+      "running": "Running until {{end}}",
+      "until": "Until {{end}}",
+      "error": "The programs cannot be loaded right now. The channel keeps playing.",
+      "fromStart": "From the start"
+    },
+    "chrome": {
+      "live": "Live",
+      "time": "{{start}} - {{end}}",
+      "autoMuted": "The browser started the channel without sound. Select Unmute to hear it."
+    }
+  }
+}

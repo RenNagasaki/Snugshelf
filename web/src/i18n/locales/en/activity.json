@@ -1,0 +1,80 @@
+{
+  "nav": {
+    "dashboard": "Dashboard"
+  },
+  "admin": {
+    "activity": {
+      "title": "Now playing",
+      "empty": "Nothing is playing right now.",
+      "caption": "{{count}} current playbacks",
+      "columns": {
+        "user": "User",
+        "device": "Device",
+        "title": "Title",
+        "mode": "Mode",
+        "encoder": "Encoder",
+        "position": "Position",
+        "actions": "Actions"
+      },
+      "modes": {
+        "directPlay": "Direct Play",
+        "remux": "Remux",
+        "transcode": "Transcode",
+        "live": "Live TV"
+      },
+      "remote": "remote",
+      "paused": "paused",
+      "stopFor": "Stop {{title}} for {{user}}",
+      "transcoding": {
+        "title": "Transcoding",
+        "hardware": "Hardware",
+        "unavailable": "not available",
+        "encoders": "Video encoders",
+        "processes": "Running processes",
+        "space": "Space used",
+        "spaceOf": "{{used}} of {{max}}",
+        "selfTest": "Self-test",
+        "notTested": "not run yet",
+        "tested": "{{date}}, working: {{ok}}"
+      }
+    },
+    "dashboard": {
+      "title": "Dashboard",
+      "resources": "Resources",
+      "bandwidth": {
+        "title": "Bandwidth",
+        "subtitle": "Sent by Snugshelf",
+        "local": "Local",
+        "remote": "Remote"
+      },
+      "cpu": {
+        "title": "CPU",
+        "subtitle_one": "Snugshelf with FFmpeg, share of {{count}} core",
+        "subtitle_other": "Snugshelf with FFmpeg, share of {{count}} cores",
+        "series": "Snugshelf"
+      },
+      "memory": {
+        "title": "Memory",
+        "subtitle": "Snugshelf with FFmpeg, limit {{limit}}",
+        "series": "Snugshelf"
+      },
+      "gpu": {
+        "title": "GPU",
+        "subtitle": "{{name}}, whole device, {{memory}} video memory",
+        "usage": "Usage",
+        "encoder": "Encoder",
+        "decoder": "Decoder",
+        "reasons": {
+          "notConfigured": "No hardware transcoding configured (Transcode:Hardware is none).",
+          "unsupported": "Usage is only available for NVIDIA GPUs (NVENC).",
+          "unavailable": "nvidia-smi delivers no values. In a container, the NVIDIA runtime needs the driver capability utility."
+        }
+      },
+      "table": {
+        "show": "Show as table",
+        "caption": "Measurements of the last 10 minutes, newest first",
+        "time": "Time"
+      }
+    }
+  }
+}

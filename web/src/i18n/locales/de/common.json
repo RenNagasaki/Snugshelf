@@ -1,0 +1,95 @@
+{
+  "app": {
+    "name": "Snugshelf",
+    "loading": "Wird geladen …",
+    "adminOnly": "Diese Seite ist nur für Admins."
+  },
+  "nav": {
+    "discover": "Stöbern",
+    "label": "Hauptnavigation",
+    "logout": "Abmelden",
+    "profile": "Profil und Einstellungen von {{name}}",
+    "signedInAs": "Angemeldet als {{name}}",
+    "skip": "Zum Inhalt springen",
+    "admin": "Verwaltung",
+    "adminButton": "Verwaltung",
+    "menu": "Menü",
+    "backToApp": "Zurück zur App",
+    "settingsGroup": "Mein Konto",
+    "accountSettings": "Einstellungen",
+    "adminGroup": "Server",
+    "sidebar": {
+      "heading": "Regale",
+      "customize": "Seitenleiste anpassen",
+      "listLabel": "Reihenfolge der Seitenleiste",
+      "hint": "Ziehen oder mit den Pfeiltasten verschieben, Pos1 und Ende springen an den Anfang oder das Ende.",
+      "move": "{{label}} verschieben",
+      "moveUp": "{{label}} nach oben",
+      "moveDown": "{{label}} nach unten",
+      "position": "{{label}}, Platz {{position}} von {{count}}",
+      "done": "Fertig",
+      "reset": "Zurücksetzen",
+      "resetDone": "Reihenfolge zurückgesetzt",
+      "saveError": "Die Reihenfolge wurde nicht gespeichert."
+    }
+  },
+  "banner": {
+    "insecure": "Diese Verbindung ist kein Secure Context (kein HTTPS). Snugshelf funktioniert, aber ohne PWA, ohne Kopieren per Knopf, und jeder Tab hält eine eigene Event-Verbindung. Für den Betrieb HTTPS über einen Reverse Proxy einrichten."
+  },
+  "fields": {
+    "username": "Benutzername",
+    "password": "Passwort",
+    "currentPassword": "Bisheriges Passwort",
+    "newPassword": "Neues Passwort",
+    "repeatPassword": "Passwort wiederholen",
+    "passwordMismatch": "Die Passwörter stimmen nicht überein.",
+    "passwordRule": "Mindestens 8 Zeichen.",
+    "code": "Code"
+  },
+  "roles": {
+    "admin": "Admin",
+    "user": "Benutzer"
+  },
+  "actions": {
+    "cancel": "Abbrechen"
+  },
+  "copy": {
+    "copied": "In die Zwischenablage kopiert.",
+    "manual": "Markiert – mit Strg+C (Mac: ⌘+C) kopieren."
+  },
+  "errors": {
+    "generic": "Das hat nicht geklappt (HTTP {{status}}). Versuch es noch einmal.",
+    "network": "Der Server ist nicht erreichbar. Prüf die Verbindung und lade die Seite neu.",
+    "request": {
+      "rate_limited": "Zu viele Anfragen auf einmal. Warte kurz und versuch es noch einmal.",
+      "invalid": "Die Anfrage ist ungültig.",
+      "not_found": "Nicht gefunden. Vielleicht wurde es inzwischen entfernt.",
+      "method_not_allowed": "Diese Aktion ist hier nicht erlaubt.",
+      "not_acceptable": "Der Server kann dieses Antwortformat nicht liefern.",
+      "conflict": "Das wurde inzwischen geändert. Lade die Seite neu und versuch es noch einmal.",
+      "too_large": "Die Anfrage ist zu groß.",
+      "unsupported_media_type": "Das Format der Anfrage wird nicht unterstützt.",
+      "not_implemented": "Das gibt es noch nicht."
+    },
+    "server": {
+      "internal_error": "Auf dem Server ist ein Fehler aufgetreten.",
+      "unavailable": "Der Server ist gerade nicht verfügbar. Versuch es später noch einmal."
+    }
+  },
+  "cards": {
+    "marks": "Status",
+    "watched": "Gesehen",
+    "favorite": "Im Lieblingsregal",
+    "unwatched_one": "{{count}} ungesehene Folge",
+    "unwatched_other": "{{count}} ungesehene Folgen",
+    "progress": "{{percent}} % gesehen",
+    "deleteAt": "Wird am {{date}} gelöscht"
+  },
+  "charts": {
+    "now": "jetzt",
+    "minutesAgo_one": "vor {{count}} Minute",
+    "minutesAgo_other": "vor {{count}} Minuten",
+    "label": "{{title}}: {{summary}}. Mit den Pfeiltasten durch die Messungen gehen.",
+    "empty": "Noch keine Messungen, die ersten kommen nach wenigen Sekunden."
+  }
+}

@@ -1,0 +1,396 @@
+{
+  "cleanup": {
+    "errors": [
+      "cleanup.action_unavailable",
+      "cleanup.arr_mismatch",
+      "cleanup.arr_unavailable",
+      "cleanup.candidate_failed",
+      "cleanup.candidate_not_found",
+      "cleanup.exdev",
+      "cleanup.file_access_denied",
+      "cleanup.mount_missing",
+      "cleanup.notify_candidates",
+      "cleanup.path_outside",
+      "cleanup.restore_paused",
+      "cleanup.rule.action_invalid",
+      "cleanup.rule.arr_changed",
+      "cleanup.rule.arr_missing",
+      "cleanup.rule.changed",
+      "cleanup.rule.condition_invalid",
+      "cleanup.rule.history_baseline_missing",
+      "cleanup.rule.library_invalid",
+      "cleanup.rule.limits_invalid",
+      "cleanup.rule.name_invalid",
+      "cleanup.rule.name_taken",
+      "cleanup.rule.no_library",
+      "cleanup.rule.not_found",
+      "cleanup.rule.read_only_mount",
+      "cleanup.rule.schedule_invalid",
+      "cleanup.rule.scope_invalid",
+      "cleanup.rule.user_invalid",
+      "cleanup.rule.user_set_changed",
+      "cleanup.run_discarded",
+      "cleanup.run_in_progress",
+      "cleanup.run_not_found",
+      "cleanup.run_not_paused",
+      "cleanup.run_paused",
+      "cleanup.schedule_skipped",
+      "cleanup.source_unreachable",
+      "cleanup.trash_busy",
+      "cleanup.trash_done",
+      "cleanup.trash_left",
+      "cleanup.trash_lost",
+      "cleanup.trash_not_found",
+      "cleanup.trash_orphaned",
+      "cleanup.trash_target_exists",
+      "cleanup.unmonitor_pending",
+      "keep.admin_only",
+      "keep.not_found",
+      "keep.quota_exceeded"
+    ],
+    "metadataErrors": [
+      "item.protected"
+    ],
+    "librariesErrors": [
+      "arr.entry_not_found",
+      "arr.instance_busy",
+      "arr.target_conflict",
+      "arr.target_field_invalid",
+      "arr.target_name_invalid",
+      "arr.target_name_taken",
+      "arr.target_not_found",
+      "arr.target_profile_invalid",
+      "arr.target_root_invalid",
+      "arr.target_root_outside_libraries",
+      "arr.target_tag_invalid",
+      "arr.unmonitor_pending",
+      "library.busy"
+    ]
+  },
+  "liveTv": {
+    "errors": [
+      "channel.audio_pins_full",
+      "channel.create_forbidden",
+      "channel.edit_forbidden",
+      "channel.not_found",
+      "channel.number_taken",
+      "channel.schedule_pending",
+      "channel.source_forbidden",
+      "channel.version_conflict",
+      "filler_preset.not_found",
+      "filler_preset.version_conflict",
+      "livetv.bitrate_limit",
+      "livetv.capacity",
+      "logo.too_large",
+      "logo.unsupported",
+      "schedule.invalid"
+    ]
+  },
+  "playback": {
+    "errors": [
+      "playback.fallback_invalid",
+      "playback.limit_reached",
+      "playback.not_in_session",
+      "playback.not_playable",
+      "playback.parts_incompatible",
+      "playback.parts_unavailable",
+      "playback.preload_invalid",
+      "playback.profile_invalid",
+      "playback.session_conflict",
+      "playback.session_ended",
+      "playback.session_not_found",
+      "playback.session_not_replaceable",
+      "playback.stream_not_found",
+      "playback.transcode_space",
+      "playback.version_not_found"
+    ],
+    "notices": [
+      "playback.decoder_fallback",
+      "playback.encoder_fallback",
+      "playback.hardware_unavailable",
+      "playback.selftest_failed"
+    ],
+    "reasons": [
+      "audio_channels_exceeded",
+      "audio_codec_unsupported",
+      "audio_track_not_default",
+      "bitrate_exceeded",
+      "client_decode_error",
+      "container_unsupported",
+      "hdr_tonemap",
+      "max_quality",
+      "multi_part",
+      "parts_differ",
+      "remote_bitrate_limit",
+      "resolution_exceeded",
+      "subtitle_burn_in",
+      "unknown_codec",
+      "video_codec_unsupported"
+    ]
+  },
+  "requests": {
+    "errors": [
+      "media_request.advanced_forbidden",
+      "media_request.already_available",
+      "media_request.arr_entry_gone",
+      "media_request.arr_instance_gone",
+      "media_request.arr_refused",
+      "media_request.arr_unreachable",
+      "media_request.duplicate",
+      "media_request.forbidden",
+      "media_request.invalid_state",
+      "media_request.no_target",
+      "media_request.no_tvdb",
+      "media_request.not_found",
+      "media_request.quota_exceeded",
+      "media_request.season_invalid",
+      "media_request.season_unknown",
+      "media_request.target_invalid"
+    ],
+    "notices": [
+      "media_request.send_failed"
+    ]
+  },
+  "users": {
+    "errors": [
+      "user.guest_no_requests",
+      "user.quota_invalid"
+    ]
+  },
+  "cleanupVocabulary": {
+    "fields": [
+      {
+        "field": "addedDaysAgo",
+        "ops": [
+          ">",
+          "<"
+        ],
+        "valueKind": "number",
+        "history": false,
+        "versionOnly": false,
+        "topLevelOnly": [],
+        "scopes": null,
+        "facet": null
+      },
+      {
+        "field": "lastPlayedDaysAgo",
+        "ops": [
+          ">",
+          "<",
+          "never"
+        ],
+        "valueKind": "number",
+        "history": true,
+        "versionOnly": false,
+        "topLevelOnly": [],
+        "scopes": null,
+        "facet": null
+      },
+      {
+        "field": "watchedBy",
+        "ops": [
+          "="
+        ],
+        "valueKind": "watchedBy",
+        "history": true,
+        "versionOnly": false,
+        "topLevelOnly": [],
+        "scopes": null,
+        "facet": null
+      },
+      {
+        "field": "watchedDaysAgo",
+        "ops": [
+          ">"
+        ],
+        "valueKind": "number",
+        "history": true,
+        "versionOnly": false,
+        "topLevelOnly": [],
+        "scopes": null,
+        "facet": null
+      },
+      {
+        "field": "playCount",
+        "ops": [
+          "=",
+          "<",
+          ">"
+        ],
+        "valueKind": "number",
+        "history": true,
+        "versionOnly": false,
+        "topLevelOnly": [],
+        "scopes": null,
+        "facet": null
+      },
+      {
+        "field": "rating",
+        "ops": [
+          "<",
+          ">"
+        ],
+        "valueKind": "number",
+        "history": false,
+        "versionOnly": false,
+        "topLevelOnly": [],
+        "scopes": null,
+        "facet": null
+      },
+      {
+        "field": "userRating",
+        "ops": [
+          "<",
+          ">"
+        ],
+        "valueKind": "number",
+        "history": false,
+        "versionOnly": false,
+        "topLevelOnly": [],
+        "scopes": null,
+        "facet": null
+      },
+      {
+        "field": "releaseYear",
+        "ops": [
+          "<",
+          ">"
+        ],
+        "valueKind": "number",
+        "history": false,
+        "versionOnly": false,
+        "topLevelOnly": [],
+        "scopes": null,
+        "facet": null
+      },
+      {
+        "field": "resolution",
+        "ops": [
+          "=",
+          ">"
+        ],
+        "valueKind": "resolution",
+        "history": false,
+        "versionOnly": true,
+        "topLevelOnly": [],
+        "scopes": null,
+        "facet": null
+      },
+      {
+        "field": "sizeGb",
+        "ops": [
+          ">",
+          "<"
+        ],
+        "valueKind": "number",
+        "history": false,
+        "versionOnly": true,
+        "topLevelOnly": [],
+        "scopes": null,
+        "facet": null
+      },
+      {
+        "field": "hasNewerVersion",
+        "ops": [
+          "="
+        ],
+        "valueKind": "bool",
+        "history": false,
+        "versionOnly": true,
+        "topLevelOnly": [],
+        "scopes": [
+          "mediaVersion"
+        ],
+        "facet": null
+      },
+      {
+        "field": "diskFreePercent",
+        "ops": [
+          "<"
+        ],
+        "valueKind": "number",
+        "history": false,
+        "versionOnly": false,
+        "topLevelOnly": [
+          "<"
+        ],
+        "scopes": null,
+        "facet": null
+      },
+      {
+        "field": "genre",
+        "ops": [
+          "in",
+          "notIn"
+        ],
+        "valueKind": "stringList",
+        "history": false,
+        "versionOnly": false,
+        "topLevelOnly": [],
+        "scopes": null,
+        "facet": "genres"
+      },
+      {
+        "field": "tag",
+        "ops": [
+          "in",
+          "notIn"
+        ],
+        "valueKind": "stringList",
+        "history": false,
+        "versionOnly": false,
+        "topLevelOnly": [
+          "notIn"
+        ],
+        "scopes": null,
+        "facet": "tags"
+      },
+      {
+        "field": "collection",
+        "ops": [
+          "in",
+          "notIn"
+        ],
+        "valueKind": "stringList",
+        "history": false,
+        "versionOnly": false,
+        "topLevelOnly": [
+          "notIn"
+        ],
+        "scopes": null,
+        "facet": "collections"
+      },
+      {
+        "field": "inArrMonitored",
+        "ops": [
+          "="
+        ],
+        "valueKind": "bool",
+        "history": false,
+        "versionOnly": false,
+        "topLevelOnly": [],
+        "scopes": null,
+        "facet": null
+      }
+    ],
+    "watchedByValues": [
+      "allUsers",
+      "anyUser",
+      "noUser"
+    ],
+    "resolutions": [
+      "2160p",
+      "1080p",
+      "720p",
+      "480p",
+      "sd"
+    ],
+    "limits": {
+      "maxDepth": 5,
+      "maxNodes": 100,
+      "maxListValues": 100,
+      "maxStringLength": 200,
+      "maxNumber": 1000000
+    }
+  }
+}

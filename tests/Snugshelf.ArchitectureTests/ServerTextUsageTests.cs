@@ -1,0 +1,61 @@
+using Mono.Cecil;
+using Mono.Cecil.Cil;
+using Snugshelf.Server.Localization;
+
+namespace Snugshelf.ArchitectureTests;
+
+/// <summary>
+/// Every server text key is used (VIEWS.md 9, acceptance criterion of plan m8-server-views): the <c>TextKeys</c>
+/// constants are inlined as string literals at each use, so a key counts as used when its text is a string literal in the
+/// IL of a Snugshelf assembly. <c>problems.&lt;code&gt;</c> keys are looked up by prefix (<c>LocalizedProblems</c>), so they
+/// count as used when the problem code itself is a literal.
+/// </summary>
+public sealed class ServerTextUsageTests
+{
+    private const string ProblemPrefix = "problems.";
+
+    [Fact]
+    public void Every_server_text_key_is_used()
+    {
+        var catalogue = ServerTextCatalogue.FromAssembly(typeof(ServerTextCatalogue).Assembly);
+        var literals = StringLiterals(Path.GetDirectoryName(typeof(ServerTextCatalogue).Assembly.Location)!);
+
+        var unused = catalogue.Texts.Values.SelectMany(t => t.Keys).Distinct(StringComparer.Ordinal)
+            .Where(key => !literals.Contains(key.StartsWith(ProblemPrefix, StringComparison.Ordinal) ? key[ProblemPrefix.Length..] : key))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Empty(unused);
+    }
+
+    [Fact]
+    public void The_scan_sees_a_constant_used_in_the_server_and_a_problem_code_of_another_assembly()
+    {
+        var literals = StringLiterals(Path.GetDirectoryName(typeof(ServerTextCatalogue).Assembly.Location)!);
+
+        Assert.Contains(TextKeys.CommonEmptyShelf, literals);
+        Assert.Contains("social.block_self", literals);
+        Assert.DoesNotContain("view.other.not_a_key", literals);
+    }
+
+    /// <summary>Every <c>ldstr</c> operand in the Snugshelf assemblies of <paramref name="directory"/>.</summary>
+    private static HashSet<string> StringLiterals(string directory)
+    {
+        var literals = new HashSet<string>(StringComparer.Ordinal);
+        var resolver = new DefaultAssemblyResolver();
+        resolver.AddSearchDirectory(directory);
+        foreach (var path in Directory.EnumerateFiles(directory, "Snugshelf.*.dll").Where(p => !Path.GetFileName(p).Contains("Tests", StringComparison.Ordinal)))
+        {
+            using var assembly = AssemblyDefinition.ReadAssembly(path, new ReaderParameters { AssemblyResolver = resolver });
+            foreach (var method in assembly.MainModule.GetTypes().SelectMany(t => t.Methods).Where(m => m.HasBody))
+            {
+                foreach (var instruction in method.Body.Instructions)
+                {
+                    if (instruction.OpCode.Code == Code.Ldstr && instruction.Operand is string text)
+                        literals.Add(text);
+                }
+            }
+        }
+        return literals;
+    }
+}

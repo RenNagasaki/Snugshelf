@@ -1,0 +1,168 @@
+{
+  "requests": {
+    "request": "Request",
+    "requestTitle": "Request {{title}}",
+    "dialogTitle": "Request {{title}}",
+    "loading": "Loading …",
+    "close": "Close",
+    "cancel": "Cancel",
+    "quality": "Quality",
+    "qualities": {
+      "standard": "Standard",
+      "uhd": "4K"
+    },
+    "qualityBlocked": {
+      "noTarget": "not set up yet",
+      "available": "already on the shelf",
+      "requested": "already requested"
+    },
+    "nothingLeft": "There is nothing left to request here.",
+    "seasons": "Seasons",
+    "allSeasons": "All seasons",
+    "specials": "Specials",
+    "seasonLabel": "Season {{n}}",
+    "episodeCount_one": "{{count}} episode",
+    "episodeCount_other": "{{count}} episodes",
+    "seasonStates": {
+      "available": "on your shelf",
+      "partial": "partly on your shelf",
+      "requested": "requested",
+      "downloading": "being added"
+    },
+    "advanced": "More choices",
+    "optionsLoading": "Loading request targets …",
+    "target": "Request target",
+    "chooseTarget": "Choose a request target",
+    "defaultTarget": "{{name}} (Default)",
+    "profile": "Quality profile",
+    "rootFolder": "Root folder",
+    "tags": "Tags",
+    "quotaMovies_one": "Your quota allows {{count}} more movie.",
+    "quotaMovies_other": "Your quota allows {{count}} more movies.",
+    "quotaSeasons_one": "Your quota allows {{count}} more season.",
+    "quotaSeasons_other": "Your quota allows {{count}} more seasons.",
+    "autoApprove": "It gets added right away.",
+    "needsApproval": "An admin approves it first.",
+    "submit": "Request",
+    "sending": "Sending …",
+    "menu": {
+      "standard": "Standard",
+      "uhd": "4K",
+      "custom": "Custom"
+    },
+    "quick": {
+      "failed": "Sending failed. An admin takes a look.",
+      "standard": {
+        "pending": "Waiting for approval",
+        "requested": "Requested",
+        "duplicate": "Already requested",
+        "alreadyAvailable": "Already on your shelf"
+      },
+      "uhd": {
+        "pending": "4K waits for approval",
+        "requested": "Requested in 4K",
+        "duplicate": "Already requested in 4K",
+        "alreadyAvailable": "Already on your shelf in 4K"
+      }
+    },
+    "badges": {
+      "standard": {
+        "available": "On your shelf",
+        "partial": "Partly on your shelf",
+        "requested": "Requested",
+        "downloading": "Being added",
+        "downloadingPercent": "Being added {{percent}} %"
+      },
+      "uhd": {
+        "available": "On your shelf in 4K",
+        "partial": "Partly on your shelf in 4K",
+        "requested": "Requested in 4K",
+        "downloading": "Being added in 4K",
+        "downloadingPercent": "Being added in 4K {{percent}} %"
+      }
+    },
+    "kinds": {
+      "movie": "Movie",
+      "show": "Show"
+    },
+    "status": {
+      "pending": "Waiting for approval",
+      "approved": "Approved",
+      "sent": "Sent",
+      "downloading": "Being added",
+      "available": "Available",
+      "declined": "Declined",
+      "failed": "Failed"
+    },
+    "list": {
+      "label": "Requests",
+      "seasons": "Seasons {{list}}",
+      "requestedBy": "Requested by {{name}}",
+      "deletedUser": "a deleted user",
+      "created": "Requested on {{date}}",
+      "percent": "{{percent}} %",
+      "progress": "Progress of {{title}}",
+      "target": "Request target: {{name}}",
+      "declineReason": "Reason: {{reason}}",
+      "notVisible": "It is on a shelf you cannot see.",
+      "pages": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}} of {{pages}}"
+    },
+    "mine": {
+      "title": "My requests",
+      "lead": "What you asked for and how far it is.",
+      "empty": "You have not requested anything yet.",
+      "cancel": "Withdraw",
+      "cancelFor": "Withdraw the request for {{title}}",
+      "confirmCancel": "Withdraw request"
+    },
+    "admin": {
+      "title": "Requests",
+      "lead": "Approve, decline or retry requests for Sonarr and Radarr.",
+      "filter": "Status",
+      "all": "All",
+      "empty": "No requests with this status.",
+      "approveFor": "Approve the request for {{title}}",
+      "approveTitle": "Approve {{title}}",
+      "approveSubmit": "Approve and send",
+      "seasonsToSend": "Seasons to send",
+      "declineFor": "Decline the request for {{title}}",
+      "reason": "Reason (optional)",
+      "confirmDecline": "Decline request",
+      "retryFor": "Retry the request for {{title}}",
+      "delete": "Delete",
+      "deleteFor": "Delete the request for {{title}}",
+      "confirmDelete": "Delete request",
+      "fallback": "The chosen request target was deleted. The default request target of the quality is used, without the changed values."
+    }
+  },
+  "nav": {
+    "requests": "My requests",
+    "adminRequests": "Requests",
+    "adminRequestsPending_one": "Requests, {{count}} pending",
+    "adminRequestsPending_other": "Requests, {{count}} pending"
+  },
+  "errors": {
+    "media_request": {
+      "not_found": "This request does not exist.",
+      "forbidden": "You may not request this.",
+      "advanced_forbidden": "You may not choose the request target, profile, root folder or tags.",
+      "quota_exceeded": "Your quota does not cover this. Wait until older requests leave the period.",
+      "season_invalid": "Choose at least one season that exists.",
+      "no_tvdb": "This show has no TVDB ID, so Sonarr cannot find it.",
+      "no_target": "No request target is set up for this quality yet.",
+      "target_invalid": "This request target does not fit the kind and quality.",
+      "duplicate": "This is already requested.",
+      "already_available": "This is already on the shelf in this quality.",
+      "invalid_state": "This is not possible in the current status of the request.",
+      "arr_unreachable": "Sonarr or Radarr cannot be reached.",
+      "arr_refused": "Sonarr or Radarr refused the request.",
+      "season_unknown": "Sonarr does not know a requested season. TVDB may number it differently.",
+      "arr_entry_gone": "The entry was deleted in Sonarr or Radarr.",
+      "arr_instance_gone": "The *arr instance of this request was deleted.",
+      "send_failed": "A request could not be sent. Check it under Requests."
+    }
+  }
+}

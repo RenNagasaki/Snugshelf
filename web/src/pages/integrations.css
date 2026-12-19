@@ -1,0 +1,129 @@
+/* Area integrations: Sonarr/Radarr instances. No inline styles (CSP style-src 'self'). */
+.integrations-page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.arr-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.arr-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.arr-card-head h3 {
+  margin: 0;
+}
+
+.arr-card > .actions {
+  margin-top: var(--space-4);
+}
+
+.arr-card-targets li,
+.arr-target {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.arr-target .hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.arr-banner {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-tile);
+  width: 100%;
+}
+
+.arr-banner.warning {
+  background: var(--warn-surface);
+  color: var(--warn);
+}
+
+.arr-banner.info {
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.arr-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.arr-targets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.arr-target-form {
+  width: 100%;
+}
+
+.arr-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.arr-tags legend,
+.arr-tags .hint {
+  flex-basis: 100%;
+}
+
+.arr-mappings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.arr-mapping {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.arr-mapping .field {
+  margin: 0;
+}
+
+.arr-mapping .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.arr-switch {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+}
+
+.arr-switch .hint {
+  grid-column: 1 / -1;
+}
+
+.arr-test-result table {
+  width: 100%;
+}
+
+.arr-webhook ol {
+  margin: 0;
+  padding-left: 1.25rem;
+}

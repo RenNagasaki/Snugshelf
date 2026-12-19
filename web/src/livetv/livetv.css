@@ -1,0 +1,101 @@
+/* Area `livetv` (m6-web): shared styles of the pages; each folder brings its own css file. No inline styles (CSP). */
+.livetv {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.livetv-empty {
+  color: var(--muted);
+}
+
+.livetv-number {
+  min-width: 2.5rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: right;
+}
+
+.livetv-logo {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  object-fit: contain;
+  border-radius: var(--radius-input);
+}
+
+.livetv-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.livetv-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-tile);
+  background: var(--surface);
+}
+
+.livetv-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.livetv-row-name {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--fs-card);
+  font-weight: 600;
+}
+
+.livetv-now-next {
+  margin: 0;
+  display: grid;
+  gap: 0.125rem;
+}
+
+.livetv-now-next div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.livetv-now-next dt {
+  min-width: 4rem;
+  color: var(--muted);
+}
+
+.livetv-now-next dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+
+.livetv-program-times {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 50rem) {
+  .livetv-row {
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .livetv-number {
+    min-width: 1.5rem;
+  }
+}

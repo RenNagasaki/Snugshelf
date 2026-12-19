@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Snugshelf.Metadata/Snugshelf.Metadata.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../fixtures/age-ratings/cases.tsv" Link="fixtures/age-ratings.tsv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

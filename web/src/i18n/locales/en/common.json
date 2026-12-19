@@ -1,0 +1,95 @@
+{
+  "app": {
+    "name": "Snugshelf",
+    "loading": "Loading …",
+    "adminOnly": "This page is for admins only."
+  },
+  "nav": {
+    "discover": "Browse",
+    "label": "Main navigation",
+    "logout": "Sign out",
+    "profile": "Profile and settings for {{name}}",
+    "signedInAs": "Signed in as {{name}}",
+    "skip": "Skip to content",
+    "admin": "Administration",
+    "adminButton": "Admin",
+    "menu": "Menu",
+    "backToApp": "Back to app",
+    "settingsGroup": "My account",
+    "accountSettings": "Settings",
+    "adminGroup": "Server",
+    "sidebar": {
+      "heading": "Shelves",
+      "customize": "Customize sidebar",
+      "listLabel": "Sidebar order",
+      "hint": "Drag, or use the arrow keys; Home and End move to the start or the end.",
+      "move": "Move {{label}}",
+      "moveUp": "Move {{label}} up",
+      "moveDown": "Move {{label}} down",
+      "position": "{{label}}, position {{position}} of {{count}}",
+      "done": "Done",
+      "reset": "Reset",
+      "resetDone": "Order reset",
+      "saveError": "The order was not saved."
+    }
+  },
+  "banner": {
+    "insecure": "This connection is not a secure context (no HTTPS). Snugshelf works, but without PWA and copy buttons, and every tab keeps its own event connection. For regular use, set up HTTPS through a reverse proxy."
+  },
+  "fields": {
+    "username": "User name",
+    "password": "Password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "repeatPassword": "Repeat password",
+    "passwordMismatch": "The passwords do not match.",
+    "passwordRule": "At least 8 characters.",
+    "code": "Code"
+  },
+  "roles": {
+    "admin": "Admin",
+    "user": "User"
+  },
+  "actions": {
+    "cancel": "Cancel"
+  },
+  "copy": {
+    "copied": "Copied to the clipboard.",
+    "manual": "Selected – press Ctrl+C (Mac: ⌘+C) to copy."
+  },
+  "errors": {
+    "generic": "That did not work (HTTP {{status}}). Try again.",
+    "network": "The server cannot be reached. Check the connection and reload the page.",
+    "request": {
+      "rate_limited": "Too many requests at once. Wait a moment and try again.",
+      "invalid": "The request is not valid.",
+      "not_found": "Not found. It may have been removed in the meantime.",
+      "method_not_allowed": "This action is not allowed here.",
+      "not_acceptable": "The server cannot deliver this response format.",
+      "conflict": "This was changed in the meantime. Reload the page and try again.",
+      "too_large": "The request is too large.",
+      "unsupported_media_type": "The request format is not supported.",
+      "not_implemented": "This does not exist yet."
+    },
+    "server": {
+      "internal_error": "An error occurred on the server.",
+      "unavailable": "The server is not available right now. Try again later."
+    }
+  },
+  "cards": {
+    "marks": "Status",
+    "watched": "Watched",
+    "favorite": "On the top shelf",
+    "unwatched_one": "{{count}} unwatched episode",
+    "unwatched_other": "{{count}} unwatched episodes",
+    "progress": "{{percent}} % watched",
+    "deleteAt": "Will be deleted on {{date}}"
+  },
+  "charts": {
+    "now": "now",
+    "minutesAgo_one": "{{count}} minute ago",
+    "minutesAgo_other": "{{count}} minutes ago",
+    "label": "{{title}}: {{summary}}. Arrow keys move through the measurements.",
+    "empty": "No measurements yet, the first appear after a few seconds."
+  }
+}

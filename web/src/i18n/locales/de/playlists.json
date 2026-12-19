@@ -1,0 +1,38 @@
+{
+  "nav": {
+    "playlists": "Playlists"
+  },
+  "playlists": {
+    "title": "Playlists",
+    "empty": "Noch keine Playlists. Leg unten die erste an.",
+    "count_one": "{{count}} Eintrag",
+    "count_other": "{{count}} Einträge",
+    "newName": "Neue Playlist",
+    "create": "Anlegen",
+    "add": "Playlist",
+    "addTitle": "{{title}} zu einer Playlist hinzufügen",
+    "added": "{{title}} zu {{playlist}} hinzugefügt.",
+    "back": "Alle Playlists",
+    "playAll": "Alle abspielen",
+    "delete": "Playlist löschen",
+    "deleteConfirm": "Ja, Playlist löschen",
+    "rename": "Name",
+    "save": "Speichern",
+    "noEntries": "Diese Playlist ist leer. Filme und Folgen stellst du über ihre Karten hinein.",
+    "entriesOf": "Einträge von {{name}}",
+    "up": "{{title}} nach oben",
+    "down": "{{title}} nach unten",
+    "remove": "{{title}} herausnehmen",
+    "nextUp": "Als Nächstes in der Playlist: {{title}}",
+    "lead": "Stell dir quer durchs Regal eigene Reihen zusammen, Filme und Folgen, auch gemischt."
+  },
+  "errors": {
+    "playlist": {
+      "not_found": "Diese Playlist gibt es nicht (mehr).",
+      "entry_not_found": "Dieser Eintrag steht nicht mehr in der Playlist.",
+      "too_large": "Eine Playlist fasst höchstens 1.000 Einträge.",
+      "order_invalid": "Die Playlist hat sich inzwischen geändert. Lade die Seite neu.",
+      "conflict": "Die Playlist hat sich inzwischen geändert. Versuch es noch einmal."
+    }
+  }
+}

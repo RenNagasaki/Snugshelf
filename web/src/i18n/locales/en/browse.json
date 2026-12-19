@@ -1,0 +1,147 @@
+{
+  "nav": {
+    "home": "For you",
+    "sections": "Sections"
+  },
+  "home": {
+    "welcome": "Welcome, {{name}}",
+    "empty": "No libraries set up yet.",
+    "stageEyebrow": "New on your shelf",
+    "stageEyebrowRandom": "Picked from your shelf",
+    "details": "Details",
+    "detailsOf": "View {{title}}",
+    "reshuffle": "Shuffle again",
+    "remaining_one": "{{count}} min left",
+    "remaining_other": "{{count}} min left",
+    "fresh": "Fresh on the shelf",
+    "carousel": "carousel",
+    "slide": "slide",
+    "slideOf": "{{n}} of {{count}}",
+    "carouselPause": "Pause rotation",
+    "carouselResume": "Resume rotation",
+    "carouselPrevious": "Previous",
+    "carouselNext": "Next",
+    "carouselPick": "Choose a title",
+    "rowBack": "Scroll {{title}} back",
+    "rowForward": "Scroll {{title}} forward"
+  },
+  "browse": {
+    "hubs": {
+      "recently-added": "Fresh on the shelf in {{library}}",
+      "continue-watching": "Within reach",
+      "next-up": "Next up",
+      "soon-deleted": "Up for deletion",
+      "watchlist": "To-watch shelf",
+      "unwatched": "Unwatched"
+    },
+    "grid": {
+      "filters": "Filters and sorting",
+      "genre": "Genre",
+      "allGenres": "All genres",
+      "watched": "Watched",
+      "any": "All",
+      "unwatched": "Unwatched",
+      "watchedOnly": "Watched",
+      "resolution": "Resolution",
+      "resolutions": {
+        "sd": "SD",
+        "hd": "HD",
+        "uhd": "4K"
+      },
+      "sort": "Sort by",
+      "sorts": {
+        "title": "Title",
+        "addedAt": "Date shelved",
+        "year": "Year",
+        "rating": "Rating",
+        "userRating": "My rating",
+        "releaseDate": "Release date"
+      },
+      "desc": "Descending",
+      "yearFrom": "Year from",
+      "yearTo": "Year to",
+      "applyYears": "Apply years",
+      "reset": "Reset filters",
+      "total_one": "{{count}} item",
+      "total_other": "{{count}} items",
+      "letters": "Jump to letter",
+      "otherLetter": "Digits and symbols",
+      "jump_one": "{{letter}}, {{count}} item",
+      "jump_other": "{{letter}}, {{count}} items",
+      "jumpEmpty": "{{letter}}, no items",
+      "items": "Items in {{library}}",
+      "empty": "Nothing found.",
+      "loadingMore": "Loading more…"
+    }
+  },
+  "sections": {
+    "title": "Sections",
+    "lead": "Each section is its own block. Pick what goes on “For you” and in which order.",
+    "heroOff": "Turned off for everyone in the admin settings.",
+    "carousel": {
+      "mode": "Selection",
+      "newest": "Newest",
+      "random": "Random",
+      "shelves": "From these shelves",
+      "shelvesHint": "With none ticked, the titles come from the shelves the server sets for everyone.",
+      "noShelves": "No shelves to pick from yet.",
+      "hiddenHere": "This section is hidden here. Your selection stays saved."
+    },
+    "items": {
+      "featured": {
+        "label": "On your shelf",
+        "hint": "Movies and shows, large and rotating"
+      },
+      "continue-watching": {
+        "label": "Within reach",
+        "hint": "Things you started that still sit at the front of the shelf"
+      },
+      "recently-added": {
+        "label": "Fresh on the shelf",
+        "hint": "What came onto the shelf last, one row per shelf"
+      },
+      "next-up": {
+        "label": "Next up",
+        "hint": "The next episode of shows you are watching"
+      },
+      "watchlist": {
+        "label": "To-watch shelf",
+        "hint": "What you saved for later"
+      },
+      "soon-deleted": {
+        "label": "Up for deletion",
+        "hint": "Titles a deletion rule will remove soon"
+      },
+      "recommendations": {
+        "label": "Recommended for you",
+        "hint": "Titles others recommend to you"
+      },
+      "surprise": {
+        "label": "Surprise me",
+        "hint": "A random title that fits your filters"
+      }
+    },
+    "moveUp": "Move {{label}} up",
+    "moveDown": "Move {{label}} down",
+    "position": "{{label}}, position {{position}} of {{count}}"
+  },
+  "library": {
+    "tabs": {
+      "start": "Start",
+      "browse": "Browse",
+      "shelf": "Shelf",
+      "collections": "Collections",
+      "genres": "Genres"
+    },
+    "tabsLabel": "Sections of {{library}}",
+    "noDiscover": "This library has no Browse section.",
+    "genres": {
+      "title": "Genres",
+      "none": "No genres in this library yet.",
+      "count_one": "{{count}} title",
+      "count_other": "{{count}} titles",
+      "decades": "Decades",
+      "decade": "{{decade}}s"
+    }
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "nav": {
+    "jobs": "Aufgaben"
+  },
+  "jobs": {
+    "kinds": {
+      "scan": "Scan",
+      "metadata-refresh": "Metadaten aktualisieren",
+      "cleanup-run": "Löschlauf",
+      "import-run": "Import",
+      "import-rematch": "Import neu abgleichen",
+      "rebuild-playcounts": "Wiedergabezähler neu aufbauen",
+      "cleanup-import-orphans": "Verwaiste Import-Daten aufräumen",
+      "backup": "Backup",
+      "db-maintenance": "Datenbank-Pflege",
+      "trash-purge": "Papierkorb leeren",
+      "import-purge": "Import-Quelle endgültig löschen",
+      "item-purge": "Eintrag endgültig löschen",
+      "library-delete": "Bibliothek löschen",
+      "housekeeping": "Aufräumen",
+      "stream-details": "Fehlende Stream-Details und Kapitel lesen",
+      "trickplay": "Vorschaubilder erzeugen",
+      "channel-schedule": "Sendeplan berechnen"
+    },
+    "result": {
+      "reactivate-ambiguous": "Nicht eindeutig zusammenführbar",
+      "reactivated": "Zusammengeführt",
+      "versions-ambiguous": "Versionen nicht eindeutig",
+      "versions-merged": "Versionen zusammengeführt",
+      "import": {
+        "items": "Quell-Items",
+        "imported": "Übernommen",
+        "unchanged": "Unverändert",
+        "plays": "Wiedergaben",
+        "parked-plays": "Geparkte Wiedergaben",
+        "unmatched": "Nicht zugeordnet",
+        "conflicts": "Konflikte",
+        "added-at": "Hinzugefügt-Datum übernommen",
+        "missing-source-items": "In der Quelle verschwunden",
+        "plays-without-source-item": "Wiedergaben ohne Quell-Item",
+        "skipped-entries": "Übersprungene Einträge der Quelle",
+        "candidates": "Geprüfte Quell-Items",
+        "rematched": "Neu zugeordnet",
+        "same-item": "Weiter dasselbe Item",
+        "assignments-applied": "Zuordnungen übernommen",
+        "assignments-skipped": "Zuordnungen übersprungen",
+        "skipped-item-not-found": "Übersprungen: Item gibt es nicht mehr",
+        "skipped-kind-mismatch": "Übersprungen: andere Art",
+        "skipped-item-not-eligible": "Übersprungen: Item entfernt oder außerhalb der Bibliothek"
+      },
+      "parked-events": "Geparkte Wiedergaben entfernt",
+      "source-items": "Quell-Items entfernt",
+      "records": "Import-Datensätze entfernt",
+      "items-rebuilt": "Wiedergabezähler neu berechnet",
+      "blocks": "Blöcke",
+      "import-runs": "Alte Import-Läufe entfernt",
+      "trickplay": {
+        "created": "Vorschaubilder erzeugt",
+        "failed": "Vorschaubilder gescheitert",
+        "skipped": "Übersprungen (ohne Laufzeit)"
+      },
+      "self": {
+        "watchlist-on-shelf": "Ins Merkregal gestellt",
+        "watchlist-wishes": "Als Wunsch vorgemerkt",
+        "watchlist-unchanged": "Merkregal: schon da",
+        "watchlist-skipped": "Merkregal: übersprungen (keine TMDB-ID)",
+        "watchlist-private": "Merkregal privat",
+        "playlists": "Playlists",
+        "playlist-entries": "Playlist-Einträge",
+        "playlist-unmatched": "Playlist-Einträge ohne Treffer",
+        "imported": "Übernommen",
+        "unchanged": "Unverändert",
+        "unmatched": "Nicht zugeordnet"
+      }
+    }
+  },
+  "admin": {
+    "jobs": {
+      "title": "Aufgaben",
+      "startKind": "Aufgabe zum Starten",
+      "start": "Aufgabe starten",
+      "started_one": "{{kind}} eingereiht.",
+      "started_other": "{{kind}} für {{count}} Bibliotheken eingereiht.",
+      "library": "Bibliothek",
+      "allLibraries": "Alle Bibliotheken",
+      "trickplayAllHint": "Für alle Bibliotheken entstehen nur fehlende Vorschaubilder. Für eine einzelne Bibliothek werden alle neu erzeugt.",
+      "filter": "Anzeigen",
+      "allStates": "Alle Zustände",
+      "states": {
+        "queued": "Wartet",
+        "waitingForApproval": "Wartet auf Freigabe",
+        "running": "Läuft",
+        "succeeded": "Erfolgreich",
+        "failed": "Gescheitert",
+        "interrupted": "Unterbrochen"
+      },
+      "none": "Keine Aufgaben.",
+      "kind": "Aufgabe",
+      "target": "Ziel",
+      "state": "Zustand",
+      "created": "Angelegt",
+      "finished": "Beendet",
+      "progressOf": "Fortschritt von {{kind}}",
+      "targets": {
+        "Library": "Bibliothek",
+        "Item": "Eintrag",
+        "ImportSource": "Import-Quelle",
+        "TrashEntry": "Papierkorb-Eintrag"
+      }
+    }
+  },
+  "errors": {
+    "backup": {
+      "failed": "Das Backup ist gescheitert."
+    },
+    "db": {
+      "maintenance_failed": "Die Datenbank-Pflege ist gescheitert.",
+      "restored": "Abgebrochen, weil die Datenbank wiederhergestellt wurde."
+    },
+    "housekeeping": {
+      "step_failed": "Ein Aufräum-Schritt ist gescheitert, die übrigen Schritte liefen."
+    },
+    "jobs": {
+      "invalid_parameters": "Die Parameter des Auftrags sind ungültig.",
+      "not_found": "Diesen Auftrag gibt es nicht.",
+      "kind_not_allowed": "Diese Art von Auftrag lässt sich nicht von Hand starten.",
+      "kind_unavailable": "Diese Version des Servers kann diese Art von Auftrag noch nicht ausführen.",
+      "no_libraries": "Es gibt keine Bibliothek für diese Aufgabe.",
+      "no_handler": "Für diesen Auftrag gibt es keine Verarbeitung.",
+      "restarted": "Der Auftrag wurde durch einen Neustart des Servers unterbrochen.",
+      "shutdown": "Der Auftrag wurde beim Herunterfahren des Servers abgebrochen.",
+      "unexpected_error": "Der Auftrag ist an einem unerwarteten Fehler gescheitert."
+    },
+    "nightly": {
+      "housekeeping_skipped": "Das nächtliche Aufräumen wurde ausgesetzt, weil das Backup gescheitert ist."
+    },
+    "trickplay": {
+      "ffmpeg_unavailable": "FFmpeg ist nicht verfügbar, Vorschaubilder lassen sich nicht erzeugen."
+    }
+  }
+}

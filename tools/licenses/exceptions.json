@@ -1,0 +1,5 @@
+{
+  "jassub": "LGPL-2.1-or-later AND (FTL OR GPL-2.0-or-later) AND MIT AND MIT-Modern-Variant AND ISC AND NTP AND Zlib AND BSL-1.0: libass renderer of the player (D134); FreeType used under GPL-2.0-or-later, every part compatible with AGPL-3.0; approved by the developer on 2026-11-30",
+  "rvfc-polyfill": "GPL-3.0 (transitive dependency of jassub): combinable with AGPL-3.0 per section 13 of both licenses; approved by the developer on 2026-11-30",
+  "MessageFormat": "MIT (nuspec carries no license; LICENSE of the repository at the nuspec commit: https://github.com/jeffijoe/messageformat.net/blob/dae6f0b05094893f4f5e51ec46a0f0d68ba9ed54/LICENSE): ICU MessageFormat with CLDR plural rules for the server texts (M8, VIEWS.md 9); approved by the developer on 2026-12-16"
+}

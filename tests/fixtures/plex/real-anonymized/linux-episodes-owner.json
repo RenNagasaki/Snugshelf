@@ -1,0 +1,751 @@
+{
+  "MediaContainer": {
+    "librarySectionID": 2,
+    "Metadata": [
+      {
+        "ratingKey": "202720",
+        "key": "/library/metadata/202720",
+        "type": "episode",
+        "index": 1,
+        "parentIndex": 1,
+        "parentRatingKey": "202719",
+        "grandparentRatingKey": "202623",
+        "addedAt": 1775781392,
+        "viewCount": 1,
+        "duration": 1265280,
+        "lastViewedAt": 1666370565,
+        "title": "episode Nebel26",
+        "guid": "plex://1000056",
+        "Guid": [
+          {
+            "id": "imdb://1000057"
+          },
+          {
+            "id": "tmdb://1000058"
+          },
+          {
+            "id": "tvdb://1000059"
+          }
+        ],
+        "Media": [
+          {
+            "id": 197252,
+            "Part": [
+              {
+                "id": 197265,
+                "file": "/data/tv/2 Basalt82 Fichte69/Basalt92 01/2 Basalt82 Fichte69 S01E01.mkv",
+                "size": 2230433201
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "202721",
+        "key": "/library/metadata/202721",
+        "type": "episode",
+        "index": 2,
+        "parentIndex": 1,
+        "parentRatingKey": "202719",
+        "grandparentRatingKey": "202623",
+        "addedAt": 1775781392,
+        "viewCount": 1,
+        "duration": 1233600,
+        "lastViewedAt": 1666371770,
+        "title": "episode Sturmvogel4",
+        "guid": "plex://1000060",
+        "Guid": [
+          {
+            "id": "imdb://1000061"
+          },
+          {
+            "id": "tmdb://1000062"
+          },
+          {
+            "id": "tvdb://1000063"
+          }
+        ],
+        "Media": [
+          {
+            "id": 197253,
+            "Part": [
+              {
+                "id": 197266,
+                "file": "/data/tv/2 Basalt82 Fichte69/Basalt92 01/2 Basalt82 Fichte69 S01E02.mkv",
+                "size": 1448614054
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "202742",
+        "key": "/library/metadata/202742",
+        "type": "episode",
+        "index": 23,
+        "parentIndex": 1,
+        "parentRatingKey": "202719",
+        "grandparentRatingKey": "202623",
+        "addedAt": 1775781394,
+        "viewCount": 1,
+        "duration": 2406784,
+        "lastViewedAt": 1666530662,
+        "title": "episode Holunder14",
+        "guid": "plex://1000064",
+        "Guid": [
+          {
+            "id": "imdb://1000065"
+          },
+          {
+            "id": "tmdb://1000066"
+          },
+          {
+            "id": "tvdb://1000067"
+          }
+        ],
+        "Media": [
+          {
+            "id": 197274,
+            "Part": [
+              {
+                "id": 197287,
+                "file": "/data/tv/2 Basalt82 Fichte69/Basalt92 01/2 Basalt82 Fichte69 S01E23-Nebel.mkv",
+                "size": 3315591517
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "202743",
+        "key": "/library/metadata/202743",
+        "type": "episode",
+        "index": 24,
+        "parentIndex": 1,
+        "parentRatingKey": "202719",
+        "grandparentRatingKey": "202623",
+        "addedAt": 1775781394,
+        "viewCount": 1,
+        "duration": 2406784,
+        "lastViewedAt": 1666530662,
+        "title": "episode Granit64",
+        "guid": "plex://1000068",
+        "Guid": [
+          {
+            "id": "imdb://1000069"
+          },
+          {
+            "id": "tmdb://1000070"
+          },
+          {
+            "id": "tvdb://1000071"
+          }
+        ],
+        "Media": [
+          {
+            "id": 197275,
+            "Part": [
+              {
+                "id": 197288,
+                "file": "/data/tv/2 Basalt82 Fichte69/Basalt92 01/2 Basalt82 Fichte69 S01E23-Nebel.mkv",
+                "size": 3315591517
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "202748",
+        "key": "/library/metadata/202748",
+        "type": "episode",
+        "index": 4,
+        "parentIndex": 2,
+        "parentRatingKey": "202744",
+        "grandparentRatingKey": "202623",
+        "addedAt": 1775781396,
+        "duration": 1255904,
+        "title": "episode Nebel62",
+        "guid": "plex://1000072",
+        "Guid": [
+          {
+            "id": "imdb://1000073"
+          },
+          {
+            "id": "tmdb://1000074"
+          },
+          {
+            "id": "tvdb://1000075"
+          }
+        ],
+        "Media": [
+          {
+            "id": 197279,
+            "Part": [
+              {
+                "id": 197292,
+                "file": "/data/tv/2 Basalt82 Fichte69/Basalt92 02/2 Basalt82 Fichte69 S02E04.mkv",
+                "size": 489369580
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "202749",
+        "key": "/library/metadata/202749",
+        "type": "episode",
+        "index": 5,
+        "parentIndex": 2,
+        "parentRatingKey": "202744",
+        "grandparentRatingKey": "202623",
+        "addedAt": 1775781397,
+        "duration": 1254784,
+        "title": "episode Fichte80",
+        "guid": "plex://1000076",
+        "Guid": [
+          {
+            "id": "imdb://1000077"
+          },
+          {
+            "id": "tmdb://1000078"
+          },
+          {
+            "id": "tvdb://1000079"
+          }
+        ],
+        "Media": [
+          {
+            "id": 197280,
+            "Part": [
+              {
+                "id": 197293,
+                "file": "/data/tv/2 Basalt82 Fichte69/Basalt92 02/2 Basalt82 Fichte69 S02E05.mkv",
+                "size": 483075005
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "202648",
+        "key": "/library/metadata/202648",
+        "type": "episode",
+        "index": 1,
+        "parentIndex": 6,
+        "parentRatingKey": "202647",
+        "grandparentRatingKey": "202623",
+        "addedAt": 1775781381,
+        "duration": 2447136,
+        "title": "episode Sturmvogel25",
+        "guid": "plex://1000080",
+        "Guid": [
+          {
+            "id": "imdb://1000081"
+          },
+          {
+            "id": "tmdb://1000082"
+          },
+          {
+            "id": "tvdb://1000083"
+          }
+        ],
+        "Media": [
+          {
+            "id": 197181,
+            "Part": [
+              {
+                "id": 197194,
+                "file": "/data/tv/2 Basalt82 Fichte69/Basalt92 06/2 Basalt82 Fichte69 S06E01-Moor.mkv",
+                "size": 793332399
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "202649",
+        "key": "/library/metadata/202649",
+        "type": "episode",
+        "index": 2,
+        "parentIndex": 6,
+        "parentRatingKey": "202647",
+        "grandparentRatingKey": "202623",
+        "addedAt": 1775781381,
+        "duration": 2447136,
+        "title": "episode Distel90",
+        "guid": "plex://1000084",
+        "Guid": [
+          {
+            "id": "imdb://1000085"
+          },
+          {
+            "id": "tvdb://1000086"
+          }
+        ],
+        "Media": [
+          {
+            "id": 197182,
+            "Part": [
+              {
+                "id": 197195,
+                "file": "/data/tv/2 Basalt82 Fichte69/Basalt92 06/2 Basalt82 Fichte69 S06E01-Moor.mkv",
+                "size": 793332399
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "13829",
+        "key": "/library/metadata/13829",
+        "type": "episode",
+        "index": 15,
+        "parentIndex": 2,
+        "parentRatingKey": "13814",
+        "grandparentRatingKey": "13798",
+        "addedAt": 1721254361,
+        "viewOffset": 1760000,
+        "duration": 2736000,
+        "lastViewedAt": 1760944070,
+        "title": "episode Kranich51",
+        "guid": "plex://1000087",
+        "Guid": [
+          {
+            "id": "imdb://1000088"
+          },
+          {
+            "id": "tmdb://1000089"
+          },
+          {
+            "id": "tvdb://1000090"
+          }
+        ],
+        "Media": [
+          {
+            "id": 15491,
+            "Part": [
+              {
+                "id": 15491,
+                "file": "/data/tv/Granit Lerche-Fichte73/Basalt92 02/Granit Lerche-Fichte73 S02E15.mkv",
+                "size": 591477602
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "10469",
+        "key": "/library/metadata/10469",
+        "type": "episode",
+        "index": 159,
+        "parentIndex": 0,
+        "parentRatingKey": "10445",
+        "grandparentRatingKey": "10444",
+        "addedAt": 1650220200,
+        "viewCount": 1,
+        "viewOffset": 229062,
+        "duration": 2891565,
+        "lastViewedAt": 1734389689,
+        "title": "episode Mohn31",
+        "guid": "plex://1000091",
+        "Guid": [
+          {
+            "id": "tmdb://1000092"
+          }
+        ],
+        "Media": [
+          {
+            "id": 12338,
+            "Part": [
+              {
+                "id": 12338,
+                "file": "/data/tv/Ginster76 Kupfer (2005)/Basalt92 00/Ginster76 Kupfer (2005) S00E159.mkv",
+                "size": 946340820
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 1
+      },
+      {
+        "ratingKey": "5108",
+        "key": "/library/metadata/5108",
+        "type": "episode",
+        "index": 7,
+        "parentIndex": 1,
+        "parentRatingKey": "5101",
+        "grandparentRatingKey": "5100",
+        "addedAt": 1710979200,
+        "duration": 2569739,
+        "title": "episode Basalt47",
+        "guid": "local://1000093",
+        "Guid": [],
+        "Media": [
+          {
+            "id": 7072,
+            "Part": [
+              {
+                "id": 7072,
+                "file": "/data/tv/Distel64 basalt quelle Kranich54 (2004)/Basalt92 01/Distel64 Fichte37 Kupfer Nebel Fichte23 S01e07 - x265.mkv",
+                "size": 750060068
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "5109",
+        "key": "/library/metadata/5109",
+        "type": "episode",
+        "index": 9,
+        "parentIndex": 1,
+        "parentRatingKey": "5101",
+        "grandparentRatingKey": "5100",
+        "addedAt": 1712102400,
+        "duration": 2554004,
+        "title": "episode Basalt9",
+        "guid": "local://1000094",
+        "Guid": [],
+        "Media": [
+          {
+            "id": 7073,
+            "Part": [
+              {
+                "id": 7073,
+                "file": "/data/tv/Distel64 basalt quelle Kranich54 (2004)/Basalt92 01/Distel64 Fichte37 Kupfer Nebel Fichte23 S01e09 - x265.mkv",
+                "size": 682996186
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "1836",
+        "key": "/library/metadata/1836",
+        "type": "episode",
+        "index": 1,
+        "parentIndex": 1,
+        "parentRatingKey": "1835",
+        "grandparentRatingKey": "1834",
+        "addedAt": 1126645200,
+        "viewCount": 2,
+        "duration": 2543648,
+        "lastViewedAt": 1759133757,
+        "title": "episode Granit35",
+        "guid": "plex://1000095",
+        "Guid": [
+          {
+            "id": "imdb://1000096"
+          },
+          {
+            "id": "tmdb://1000097"
+          },
+          {
+            "id": "tvdb://1000098"
+          }
+        ],
+        "Media": [
+          {
+            "id": 3904,
+            "Part": [
+              {
+                "id": 3904,
+                "file": "/data/tv/Bernstein20/Basalt92 01/Bernstein20 S01E01.mkv",
+                "size": 2862654989
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 3
+      },
+      {
+        "ratingKey": "1837",
+        "key": "/library/metadata/1837",
+        "type": "episode",
+        "index": 2,
+        "parentIndex": 1,
+        "parentRatingKey": "1835",
+        "grandparentRatingKey": "1834",
+        "addedAt": 1127250000,
+        "viewCount": 1,
+        "duration": 2541824,
+        "lastViewedAt": 1759136256,
+        "title": "episode Falter2",
+        "guid": "plex://1000099",
+        "Guid": [
+          {
+            "id": "imdb://1000100"
+          },
+          {
+            "id": "tmdb://1000101"
+          },
+          {
+            "id": "tvdb://1000102"
+          }
+        ],
+        "Media": [
+          {
+            "id": 3905,
+            "Part": [
+              {
+                "id": 3905,
+                "file": "/data/tv/Bernstein20/Basalt92 01/Bernstein20 S01E02.mkv",
+                "size": 2851176966
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 2
+      },
+      {
+        "ratingKey": "7596",
+        "key": "/library/metadata/7596",
+        "type": "episode",
+        "index": 1,
+        "parentIndex": 1,
+        "parentRatingKey": "7595",
+        "grandparentRatingKey": "7594",
+        "addedAt": 1693443600,
+        "viewCount": 1,
+        "userRating": 10.0,
+        "duration": 3866784,
+        "lastViewedAt": 1657996824,
+        "lastRatedAt": 1658937624,
+        "title": "episode Quelle29",
+        "guid": "plex://1000103",
+        "Guid": [
+          {
+            "id": "imdb://1000104"
+          },
+          {
+            "id": "tmdb://1000105"
+          },
+          {
+            "id": "tvdb://1000106"
+          }
+        ],
+        "Media": [
+          {
+            "id": 9546,
+            "Part": [
+              {
+                "id": 9546,
+                "file": "/data/tv/Lerche Nebel64 (2023)/Basalt92 01/Lerche Nebel64 (2023) S01E01.mkv",
+                "size": 1238955164
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "7597",
+        "key": "/library/metadata/7597",
+        "type": "episode",
+        "index": 2,
+        "parentIndex": 1,
+        "parentRatingKey": "7595",
+        "grandparentRatingKey": "7594",
+        "addedAt": 1693443600,
+        "viewCount": 1,
+        "userRating": 9.0,
+        "duration": 3327456,
+        "lastViewedAt": 1658933862,
+        "lastRatedAt": 1658937629,
+        "title": "episode Moor44",
+        "guid": "plex://1000107",
+        "Guid": [
+          {
+            "id": "imdb://1000108"
+          },
+          {
+            "id": "tmdb://1000109"
+          },
+          {
+            "id": "tvdb://1000110"
+          }
+        ],
+        "Media": [
+          {
+            "id": 9547,
+            "Part": [
+              {
+                "id": 9547,
+                "file": "/data/tv/Lerche Nebel64 (2023)/Basalt92 01/Lerche Nebel64 (2023) S01E02.mkv",
+                "size": 935834321
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      },
+      {
+        "ratingKey": "88719",
+        "key": "/library/metadata/88719",
+        "type": "episode",
+        "index": 1,
+        "parentIndex": 2,
+        "parentRatingKey": "88718",
+        "grandparentRatingKey": "7594",
+        "addedAt": 1773130328,
+        "viewCount": 1,
+        "userRating": 10.0,
+        "duration": 4019849,
+        "lastViewedAt": 1738611739,
+        "lastRatedAt": 1738846630,
+        "title": "episode Weide20",
+        "guid": "plex://1000111",
+        "Guid": [
+          {
+            "id": "imdb://1000112"
+          },
+          {
+            "id": "tmdb://1000113"
+          },
+          {
+            "id": "tvdb://1000114"
+          }
+        ],
+        "Media": [
+          {
+            "id": 88156,
+            "Part": [
+              {
+                "id": 88169,
+                "file": "/data/tv/Lerche Nebel64 (2023)/Basalt92 02/Lerche Nebel64 (2023) S02E01.mkv",
+                "size": 1347994475
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 1
+      },
+      {
+        "ratingKey": "88720",
+        "key": "/library/metadata/88720",
+        "type": "episode",
+        "index": 2,
+        "parentIndex": 2,
+        "parentRatingKey": "88718",
+        "grandparentRatingKey": "7594",
+        "addedAt": 1773137175,
+        "viewCount": 1,
+        "userRating": 10.0,
+        "duration": 3813935,
+        "lastViewedAt": 1738684073,
+        "lastRatedAt": 1738846636,
+        "title": "episode Distel20",
+        "guid": "plex://1000115",
+        "Guid": [
+          {
+            "id": "imdb://1000116"
+          },
+          {
+            "id": "tmdb://1000117"
+          },
+          {
+            "id": "tvdb://1000118"
+          }
+        ],
+        "Media": [
+          {
+            "id": 88157,
+            "Part": [
+              {
+                "id": 88170,
+                "file": "/data/tv/Lerche Nebel64 (2023)/Basalt92 02/Lerche Nebel64 (2023) S02E02.mkv",
+                "size": 1291442161
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 1
+      },
+      {
+        "ratingKey": "47815",
+        "key": "/library/metadata/47815",
+        "type": "episode",
+        "index": 5,
+        "parentIndex": 1,
+        "parentRatingKey": "47810",
+        "grandparentRatingKey": "47787",
+        "addedAt": 1743206885,
+        "viewCount": 8,
+        "viewOffset": 1232275,
+        "duration": 1383165,
+        "lastViewedAt": 1733870825,
+        "title": "episode Basalt10",
+        "guid": "plex://1000119",
+        "Guid": [
+          {
+            "id": "tvdb://1000120"
+          }
+        ],
+        "Media": [
+          {
+            "id": 47089,
+            "Part": [
+              {
+                "id": 47102,
+                "file": "/data/tv/Kupfer61 Moor24/Basalt92 01/Kupfer61 Moor24 S01E05.mkv",
+                "size": 588242188
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 7
+      },
+      {
+        "ratingKey": "3683",
+        "key": "/library/metadata/3683",
+        "type": "episode",
+        "index": 1,
+        "parentIndex": 4,
+        "parentRatingKey": "3682",
+        "grandparentRatingKey": "3610",
+        "addedAt": 1678412490,
+        "viewCount": 1,
+        "viewOffset": 1870694,
+        "duration": 2754560,
+        "lastViewedAt": 1752920070,
+        "title": "episode Mohn95",
+        "guid": "plex://1000121",
+        "Guid": [
+          {
+            "id": "imdb://1000122"
+          },
+          {
+            "id": "tmdb://1000123"
+          },
+          {
+            "id": "tvdb://1000124"
+          }
+        ],
+        "Media": [
+          {
+            "id": 5665,
+            "Part": [
+              {
+                "id": 5665,
+                "file": "/data/tv/Bernstein29 Falter74 - Distel73/Basalt92 04/Bernstein29 Falter74 - Distel73 S04E01.mkv",
+                "size": 732853472
+              }
+            ]
+          }
+        ],
+        "_historyCountOwner": 0
+      }
+    ]
+  }
+}

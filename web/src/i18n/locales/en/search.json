@@ -1,0 +1,22 @@
+{
+  "search": {
+    "title": "Search",
+    "label": "Search",
+    "placeholder": "Search titles and people (press /)",
+    "hint": "Type at least {{count}} characters to search movies, shows, episodes and people.",
+    "results": "Movies and shows",
+    "count_one": "{{count}} result",
+    "count_other": "{{count}} results",
+    "noResults": "No results for “{{query}}”.",
+    "rateLimited": "Searching too fast. Results follow in a moment.",
+    "people": "People",
+    "episodes": "Episodes",
+    "titles_one": "{{count}} title",
+    "titles_other": "{{count}} titles"
+  },
+  "errors": {
+    "search": {
+      "query_invalid": "The search term must be 2 to 100 characters long."
+    }
+  }
+}

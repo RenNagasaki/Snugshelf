@@ -1,0 +1,261 @@
+/* Detailseite (Bereich item, Plan m2-browse). Keine Inline-Styles (CSP). */
+/* Kopf als Hero-Fläche (D129): bleibt in beiden Grundtönen dunkel, Text hell. */
+.item-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+  align-items: flex-start;
+  padding: 2rem;
+  border-radius: var(--radius-hero);
+  background: var(--hero);
+  color: var(--on-hero);
+}
+.item-poster {
+  flex: 0 0 13.75rem;
+}
+.item-poster-wide {
+  flex: 1 1 24rem;
+  max-width: 36rem;
+}
+.item-poster .media {
+  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
+}
+/* Progress and season/episode of the play target below the poster (Feedback J scope 9), on the dark hero surface. */
+.item-poster {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+progress.item-poster-progress {
+  width: 100%;
+  background: var(--hero-track);
+}
+progress.item-poster-progress::-webkit-progress-bar {
+  background: var(--hero-track);
+}
+.item-play-target {
+  margin: 0;
+  color: var(--on-hero-2);
+  font-weight: 600;
+}
+.item-main {
+  flex: 1 1 20rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+.item-main .eyebrow {
+  margin: 0;
+  color: var(--eyebrow);
+}
+.item-main h2 {
+  margin: 0;
+  font-size: clamp(2rem, 4.5vw, 2.75rem);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.item-original {
+  color: var(--on-hero-2);
+  margin: -0.5rem 0 0;
+}
+.item-summary {
+  max-width: 48rem;
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--on-hero-2);
+}
+/* Nur hier als Chips, `facts` auf Über, Konto und Aktivität bleibt das Raster aus styles.css. */
+.item-page .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+}
+.item-page .facts > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.3125rem 0.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--hero-2);
+  font-size: var(--fs-small);
+}
+.item-page .facts dt {
+  color: var(--on-hero-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.item-page .facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+/* Abspielen, Status, Bewertung, Bearbeiten, Behalten: eine Zeile, Knöpfe in ihrer eigenen Höhe. */
+.item-main .actions {
+  align-items: center;
+  gap: 0.625rem;
+}
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+.breadcrumbs a {
+  color: var(--text-2);
+}
+.breadcrumbs li + li::before {
+  content: '›';
+  margin-right: 0.5rem;
+  color: var(--muted);
+}
+.item-page h3 {
+  margin: 2rem 0 0.875rem;
+  font-size: var(--fs-section);
+}
+.item-page .card h3 {
+  margin-top: 0;
+}
+.seasons-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.item-page .seasons-head h3 {
+  margin-bottom: 0;
+}
+.season-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+.season-select select {
+  min-width: 12rem;
+}
+.season-panel {
+  margin-top: 1rem;
+}
+.versions {
+  max-width: 56rem;
+}
+.credits .crew {
+  columns: 3 14rem;
+  column-gap: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.credits .crew li {
+  break-inside: avoid;
+  padding: 0.25rem 0;
+}
+/* Episoden als Kacheln (D121): Laufzeit unten rechts, Gesehen oben rechts, Titel darunter. */
+.episode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1.5rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.episode-link {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+.episode-link:hover .episode-title {
+  text-decoration: underline;
+}
+.episode-still {
+  position: relative;
+  display: block;
+}
+.episode-runtime,
+.episode-watched {
+  position: absolute;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: rgb(14 15 19 / 78%);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.episode-runtime {
+  right: 0.5rem;
+  bottom: 0.5rem;
+}
+.episode-watched {
+  top: 0.5rem;
+  right: 0.5rem;
+  min-width: 1.5rem;
+  text-align: center;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.episode-progress {
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: 0.25rem;
+  width: auto;
+  height: 4px;
+}
+.episode-title {
+  font-weight: 600;
+  line-height: 1.35;
+}
+.episode-number {
+  color: var(--muted);
+}
+/* Bedienelemente auf der Hero-Fläche: feste helle Farben, weil die Fläche auch im hellen Grundton dunkel bleibt. */
+.item-head button:not(.primary, [type='submit'], .link, .play-action),
+.item-head a.button:not(.primary) {
+  background: var(--hero-2);
+  color: var(--on-hero);
+}
+.item-head button:not(.primary, [type='submit'], .link, .play-action):hover:not(:disabled),
+.item-head a.button:not(.primary):hover {
+  background: var(--hero-track);
+}
+.item-head button.icon-button[aria-pressed='true'],
+.item-head button.icon-button[aria-pressed='true']:hover:not(:disabled),
+.item-head button.icon-button.is-on,
+.item-head button.icon-button.is-on:hover:not(:disabled) {
+  background: var(--on-hero);
+  color: var(--hero);
+}
+.item-head .item-rating .star,
+.item-head .item-rating .star:hover:not(:disabled) {
+  background: none;
+  color: var(--accent);
+}
+.item-head a:not(.button, .play-action),
+.item-head button.link {
+  color: var(--eyebrow);
+}
+/* Dialoge aus den Slots (Metadaten-Editor, Behalten) liegen im DOM in .item-head, sind aber eigene Flächen im
+   Grundton: dort gelten wieder die Farben aus styles.css, sonst steht --eyebrow im hellen Grundton auf Weiß. */
+.item-head dialog button:not(.primary, [type='submit'], .link, .play-action) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.item-head dialog button:not(.primary, [type='submit'], .link, .play-action):hover:not(:disabled) {
+  background: var(--surface-3);
+}
+.item-head dialog a:not(.button, .play-action),
+.item-head dialog button.link {
+  color: var(--accent-text);
+}
+.item-head dialog a:not(.button, .play-action):hover {
+  color: var(--text);
+}

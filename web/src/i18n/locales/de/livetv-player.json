@@ -1,0 +1,44 @@
+{
+  "livetvPlayer": {
+    "title": "Sender ansehen",
+    "back": "Zurück zu Live-TV",
+    "loading": "Sender wird eingeschaltet …",
+    "unavailable": "Dieser Sender lässt sich hier noch nicht abspielen.",
+    "gone": "Diesen Sender gibt es nicht mehr, oder du kannst ihn nicht mehr sehen.",
+    "pending": "Für diese Zeit steht noch keine Sendung fest. Versuche es gleich noch einmal.",
+    "failed": "Der Sender ließ sich nicht abspielen. Versuche es erneut.",
+    "retry": "Erneut versuchen",
+    "ended": {
+      "stopped": "Die Wiedergabe dieses Senders wurde beendet.",
+      "replaced": "Auf diesem Gerät läuft jetzt eine andere Wiedergabe.",
+      "limit": "Das Limit für Wiedergaben ist erreicht. Beende eine andere Wiedergabe und versuche es dann erneut.",
+      "revoked": "Deine Anmeldung ist beendet. Bitte melde dich erneut an."
+    },
+    "controls": {
+      "channelUp": "Nächster Sender",
+      "channelDown": "Vorheriger Sender"
+    },
+    "time": {
+      "live": "LIVE · {{time}}",
+      "liveValue": "Live, {{time}}",
+      "behind": "-{{time}}",
+      "behindValue": "{{time}} hinter Live"
+    },
+    "programs": {
+      "button": "Sendungen",
+      "eyebrow": "Sender",
+      "count_one": "{{count}} Sendung",
+      "count_other": "{{count}} Sendungen",
+      "over": "Vorbei",
+      "running": "Läuft bis {{end}}",
+      "until": "Bis {{end}}",
+      "error": "Die Sendungen lassen sich gerade nicht laden. Der Sender läuft weiter.",
+      "fromStart": "Von Anfang an"
+    },
+    "chrome": {
+      "live": "Live",
+      "time": "{{start}} - {{end}}",
+      "autoMuted": "Der Browser hat den Sender ohne Ton gestartet. Wähle „Ton an“, um ihn zu hören."
+    }
+  }
+}

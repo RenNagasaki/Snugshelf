@@ -1,0 +1,591 @@
+/* Startseite und Bibliotheksraster (Bereich browse, Plan m2-browse). Keine Inline-Styles (CSP). */
+.letter-bar ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+/* Fächer (D129): Karten mit Schalter, Raster bricht um. */
+.sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sections > .card {
+  margin: 0;
+  max-width: none;
+  padding: var(--space-3) var(--space-5);
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.section-head > .switch-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.section-move {
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* Carousel selection (D152) below the switch of its section. */
+.carousel-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+
+.carousel-choice fieldset {
+  margin: 0;
+  min-width: 0;
+}
+
+.carousel-choice legend {
+  font-weight: 600;
+}
+
+.carousel-choice p {
+  margin: 0;
+}
+
+.home-welcome {
+  margin: 0;
+  font-size: 1.125rem;
+  font-family: var(--font-body);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+/* Bühne (Karussell, D121): Szenenbild vollflächig, Text unten links auf einer festen Abdunklung (Kontrast unabhängig vom Bild).
+   Feste Höhe, damit die Seite beim Folienwechsel nicht springt; Titel und Inhalt sind dafür auf Zeilen begrenzt. */
+.stage {
+  position: relative;
+  height: 27.5rem;
+  border-radius: var(--radius-hero);
+  overflow: hidden;
+  background: var(--hero);
+  color: var(--on-hero);
+  display: flex;
+}
+
+.stage-live {
+  display: flex;
+  flex: 1 1 auto;
+}
+
+.stage-slide {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  padding: 2.5rem 2.5rem 4.5rem;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.stage-controls {
+  position: absolute;
+  right: 1.5rem;
+  bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.stage .stage-control.icon-button {
+  border-color: var(--hero-track);
+  border-radius: var(--radius-pill);
+  background: var(--hero-2);
+  color: var(--on-hero);
+}
+
+.stage .stage-control.icon-button:hover {
+  background: rgb(255 255 255 / 16%);
+}
+
+/* Anhalten zurückhaltend: ohne Rahmen und Fläche, nur das Symbol gedimmt (der Tooltip bleibt voll sichtbar). */
+.stage .stage-pause.icon-button {
+  border-color: transparent;
+  background: transparent;
+}
+
+.stage .stage-pause.icon-button svg {
+  opacity: 0.7;
+}
+
+.stage .stage-pause.icon-button:hover svg,
+.stage .stage-pause.icon-button:focus-visible svg {
+  opacity: 1;
+}
+
+.stage-dots {
+  display: flex;
+  gap: 0.25rem;
+}
+
+/* Klickfläche 24 px (WCAG 2.5.8), sichtbar ein kleiner Punkt. */
+.stage .stage-dot {
+  position: relative;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.stage .stage-dot::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 4px);
+  border-radius: 50%;
+  background: var(--on-hero-2);
+  opacity: 0.6;
+}
+
+.stage .stage-dot[aria-current='true']::before {
+  inset: calc(50% - 5px);
+  background: var(--on-hero);
+  opacity: 1;
+}
+
+.stage .stage-image {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  height: 100%;
+  border-radius: 0;
+}
+
+.stage .stage-image .media-img {
+  object-position: var(--backdrop-focus);
+}
+
+.stage .stage-image::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(14 15 19 / 92%) 0%, rgb(14 15 19 / 70%) 45%, rgb(14 15 19 / 25%) 100%);
+}
+
+.stage-body {
+  position: relative;
+  flex: 0 1 40rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.stage-eyebrow {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--eyebrow);
+}
+
+.stage-title {
+  margin: 0;
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  /* über 1, sonst schneidet overflow die Unterlängen der letzten Zeile ab */
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.stage-summary {
+  margin: 0;
+  max-width: 48ch;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--on-hero-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.stage-meta {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--on-hero-2);
+}
+
+/* Weiterschauen: großes Feld links, bis zu drei Zeilen rechts. */
+.continue {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.continue-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-auto-rows: minmax(0, auto);
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.continue-feature {
+  grid-row: span 3;
+}
+
+@media (max-width: 48rem) {
+  .continue-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .continue-feature {
+    grid-row: auto;
+  }
+}
+
+.continue-feature-link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1rem;
+  aspect-ratio: 16 / 9;
+  box-sizing: border-box;
+  padding: 1.75rem;
+  border-radius: var(--radius-hero);
+  overflow: hidden;
+  background: var(--surface-2);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.continue-feature-link .continue-still {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  height: 100%;
+  border-radius: 0;
+}
+
+.continue-feature-link:has(.continue-still) {
+  color: var(--on-hero);
+}
+
+.continue-feature-link .continue-still::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(14 15 19 / 90%) 0%, rgb(14 15 19 / 40%) 60%, rgb(14 15 19 / 10%) 100%);
+}
+
+.continue-feature-body {
+  position: relative;
+}
+
+.continue-feature-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.continue-feature-title {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+.continue-meta {
+  font-size: 0.875rem;
+  color: inherit;
+  opacity: 0.9;
+}
+
+.continue-row-link {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 1rem;
+  border-radius: calc(var(--radius-card) - 6px);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.continue-row-link:hover {
+  background: var(--surface-2);
+}
+
+.continue-row-link .continue-thumb {
+  flex: 0 0 8rem;
+  border-radius: calc(var(--radius-tile) / 2);
+}
+
+.continue-row-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.continue-row-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.continue-row-body .continue-meta {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.continue-progress {
+  width: 100%;
+  background: var(--hero-track);
+}
+
+.continue-row .continue-progress {
+  height: 4px;
+  background: var(--surface-3);
+}
+
+/* Frisch eingeräumt: je Bibliothek eine Reihe (D121). */
+.fresh {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.fresh > h2 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.fresh .hub h3 {
+  font-size: 1.25rem;
+}
+
+/* Kopf einer Reihe: Titel links, Blättern rechts (nur wenn die Reihe überläuft). */
+.hub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 44px;
+  margin: 0 0 1rem;
+}
+
+.hub .hub-head > h2,
+.fresh .hub .hub-head > h3 {
+  margin: 0;
+}
+
+.hub-scroll {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+button.hub-scroll-button.icon-button {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+button.hub-scroll-button.icon-button:disabled {
+  cursor: default;
+}
+
+/* Weitere Hubs (z. B. „Bald gelöscht“) als eine Reihe, die seitlich scrollt; Pfeiltasten über rovingLinks. */
+.hub-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 10.5rem;
+  gap: 1rem;
+  margin: 0;
+  padding: 0 0 0.75rem;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.hub h2 {
+  font-size: 1.5rem;
+}
+
+.library-grid .page-head {
+  margin-bottom: var(--space-4);
+}
+
+/* Filter als Leiste: je Feld die Beschriftung klein darüber, bricht um; keine eigene Fläche (Vorlage „Regal“). */
+.grid-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+  margin-block: 0 var(--space-4);
+}
+
+.grid-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.grid-field > label {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.grid-field > select,
+.grid-field > input {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.grid-year {
+  width: 6.5rem;
+}
+
+.grid-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+
+/* Schmal: Filter in zwei Spalten, Häkchen und Knopf über beide. */
+@media (max-width: 40rem) {
+  .stage-slide {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 1.5rem 1.5rem 7rem;
+  }
+
+  /* Five dots and five 44 px controls exceed 390 px: the dots take their own row above the buttons. */
+  .stage-controls {
+    left: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem;
+  }
+
+  .stage-dots {
+    order: -1;
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+
+  .stage-body {
+    flex: 0 1 auto;
+  }
+
+  .grid-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grid-field > select,
+  .grid-year {
+    width: 100%;
+  }
+
+  .grid-check,
+  .grid-filters > button {
+    grid-column: 1 / -1;
+  }
+}
+
+.grid-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.grid-meta > p[role='status'] {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+/* A–Z als runde Sprungmarken, der aktive Buchstabe gefüllt wie in der Pillen-Navigation. */
+.letter-bar {
+  margin-block: 0.75rem 1.5rem;
+}
+.letter-bar ul {
+  gap: 2px;
+}
+.letter-bar a,
+.letter-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.letter-bar a {
+  color: var(--text);
+  text-decoration: none;
+}
+.letter-bar a:hover {
+  background: var(--surface-2);
+}
+.letter-bar a[aria-current='page'] {
+  background: var(--text);
+  color: var(--bg);
+}
+.letter-empty {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* Skelett von „Griffbereit“ (D128 Stufe 3): Maße des großen Felds (zwei Drittel der Breite, 16:9). */
+.bone-continue {
+  width: calc((100% - 1rem) * 2 / 3);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-card);
+}
+
+@media (max-width: 48rem) {
+  .bone-continue {
+    width: 100%;
+  }
+}
+
+.bone-grid-filters {
+  height: 4.5rem;
+  border-radius: var(--radius-tile);
+}

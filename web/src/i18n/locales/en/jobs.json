@@ -1,0 +1,141 @@
+{
+  "nav": {
+    "jobs": "Jobs"
+  },
+  "jobs": {
+    "kinds": {
+      "scan": "Scan",
+      "metadata-refresh": "Metadata refresh",
+      "cleanup-run": "Cleanup run",
+      "import-run": "Import",
+      "import-rematch": "Import re-match",
+      "rebuild-playcounts": "Rebuild play counts",
+      "cleanup-import-orphans": "Clean up orphaned import data",
+      "backup": "Backup",
+      "db-maintenance": "Database maintenance",
+      "trash-purge": "Empty trash",
+      "import-purge": "Purge import source",
+      "item-purge": "Purge item",
+      "library-delete": "Delete library",
+      "housekeeping": "Housekeeping",
+      "stream-details": "Read missing stream details and chapters",
+      "trickplay": "Build previews",
+      "channel-schedule": "Build channel schedule"
+    },
+    "result": {
+      "reactivate-ambiguous": "Not merged (ambiguous)",
+      "reactivated": "Merged",
+      "versions-ambiguous": "Versions ambiguous",
+      "versions-merged": "Versions merged",
+      "import": {
+        "items": "Source items",
+        "imported": "Imported",
+        "unchanged": "Unchanged",
+        "plays": "Plays",
+        "parked-plays": "Parked plays",
+        "unmatched": "Unmatched",
+        "conflicts": "Conflicts",
+        "added-at": "Date added taken over",
+        "missing-source-items": "Gone from the source",
+        "plays-without-source-item": "Plays without source item",
+        "skipped-entries": "Skipped source entries",
+        "candidates": "Source items checked",
+        "rematched": "Matched to another item",
+        "same-item": "Still the same item",
+        "assignments-applied": "Assignments applied",
+        "assignments-skipped": "Assignments skipped",
+        "skipped-item-not-found": "Skipped: item no longer exists",
+        "skipped-kind-mismatch": "Skipped: other kind",
+        "skipped-item-not-eligible": "Skipped: item removed or outside the library"
+      },
+      "parked-events": "Parked plays removed",
+      "source-items": "Source items removed",
+      "records": "Import records removed",
+      "items-rebuilt": "Play counts rebuilt",
+      "blocks": "Blocks",
+      "import-runs": "Old import runs removed",
+      "trickplay": {
+        "created": "Previews built",
+        "failed": "Previews failed",
+        "skipped": "Skipped (no duration)"
+      },
+      "self": {
+        "watchlist-on-shelf": "Put on the to-watch shelf",
+        "watchlist-wishes": "Kept as a wish",
+        "watchlist-unchanged": "To-watch shelf: already there",
+        "watchlist-skipped": "To-watch shelf: skipped (no TMDB ID)",
+        "watchlist-private": "To-watch shelf private",
+        "playlists": "Playlists",
+        "playlist-entries": "Playlist entries",
+        "playlist-unmatched": "Playlist entries without a match",
+        "imported": "Imported",
+        "unchanged": "Unchanged",
+        "unmatched": "Unmatched"
+      }
+    }
+  },
+  "admin": {
+    "jobs": {
+      "title": "Jobs",
+      "startKind": "Job to start",
+      "start": "Start job",
+      "started_one": "{{kind}} queued.",
+      "started_other": "{{kind}} queued for {{count}} libraries.",
+      "library": "Library",
+      "allLibraries": "All libraries",
+      "trickplayAllHint": "For all libraries only missing previews are built. Pick a library to rebuild all of its previews.",
+      "filter": "Show",
+      "allStates": "All states",
+      "states": {
+        "queued": "Queued",
+        "waitingForApproval": "Waiting for approval",
+        "running": "Running",
+        "succeeded": "Succeeded",
+        "failed": "Failed",
+        "interrupted": "Interrupted"
+      },
+      "none": "No jobs.",
+      "kind": "Job",
+      "target": "Target",
+      "state": "State",
+      "created": "Created",
+      "finished": "Finished",
+      "progressOf": "Progress of {{kind}}",
+      "targets": {
+        "Library": "Library",
+        "Item": "Item",
+        "ImportSource": "Import source",
+        "TrashEntry": "Trash entry"
+      }
+    }
+  },
+  "errors": {
+    "backup": {
+      "failed": "The backup failed."
+    },
+    "db": {
+      "maintenance_failed": "Database maintenance failed.",
+      "restored": "Stopped because the database was restored."
+    },
+    "housekeeping": {
+      "step_failed": "A cleanup step failed, the remaining steps ran."
+    },
+    "jobs": {
+      "invalid_parameters": "The job parameters are not valid.",
+      "not_found": "This job does not exist.",
+      "kind_not_allowed": "This kind of job cannot be started by hand.",
+      "kind_unavailable": "This server version cannot run this kind of job yet.",
+      "no_libraries": "There is no library to run this job for.",
+      "no_handler": "There is no handler for this job.",
+      "restarted": "The job was interrupted by a server restart.",
+      "shutdown": "The job was stopped when the server shut down.",
+      "unexpected_error": "The job failed with an unexpected error."
+    },
+    "nightly": {
+      "housekeeping_skipped": "Nightly cleanup was skipped because the backup failed."
+    },
+    "trickplay": {
+      "ffmpeg_unavailable": "FFmpeg is not available, previews cannot be built."
+    }
+  }
+}

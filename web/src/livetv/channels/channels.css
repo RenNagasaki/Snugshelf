@@ -1,0 +1,58 @@
+/* Channel management and channel form (m6-web T3); the schedule editor reuses the form classes. */
+.livetv-form {
+  display: flex;
+  flex-direction: column;
+  max-width: 40rem;
+}
+
+.livetv-form textarea {
+  resize: vertical;
+}
+
+.livetv-manage-row {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.livetv-manage-name {
+  flex: 1;
+  min-width: 8rem;
+  font-weight: 600;
+}
+
+.livetv-changed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-tile);
+  background: var(--warn-surface);
+}
+
+.livetv-changed p {
+  margin: 0;
+}
+
+.livetv-gate {
+  color: var(--muted);
+}
+
+.livetv-rating {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.livetv-rating p {
+  margin: 0;
+}
+
+.livetv-logo-field {
+  max-width: 40rem;
+}
+
+.livetv-logo-field .livetv-logo {
+  width: 6rem;
+  height: 6rem;
+}

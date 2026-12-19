@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Load-check fixture: Configure throws, so exactly this addon is refused. -->
+  <Import Project="../Snugshelf.Addons.Fixtures.Shared/AddonFixture.props" />
+
+</Project>

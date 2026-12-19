@@ -1,0 +1,180 @@
+/* Playlists (Bereich playlists, D123). Keine Inline-Styles (CSP). */
+.playlist-add {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.playlist-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.375rem);
+  left: 0;
+  min-width: 16rem;
+  box-sizing: border-box;
+  padding: 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-tile);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.poster-actions .playlist-menu {
+  top: auto;
+  bottom: calc(100% + 0.375rem);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.playlist-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.playlist-menu li button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.playlist-new,
+.playlist-rename {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.playlist-new input,
+.playlist-rename input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.playlist-done {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.poster-actions .playlist-done {
+  display: none;
+}
+
+.playlists-page,
+.playlist-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.playlist-page {
+  max-width: 56rem;
+}
+
+.playlist-page .page-head,
+.playlists-page .page-head,
+.playlist-page .back-link {
+  margin-bottom: 0;
+}
+
+.playlist-page .back-link {
+  align-self: flex-start;
+}
+
+/* Playlists als Karten im Raster (Vorlage „Playlists“), Einträge als Liste. */
+.playlist-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.playlist-list > .card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  max-width: none;
+}
+
+.playlist-name {
+  color: var(--text);
+  font-family: var(--font-heading);
+  font-size: var(--fs-card);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.playlist-name:hover {
+  text-decoration: underline;
+}
+
+.playlist-new.card {
+  margin: 0;
+}
+
+.playlist-entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.playlist-count,
+.playlist-entry-sub {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.playlist-entry {
+  display: grid;
+  grid-template-columns: 1.5rem 4rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem;
+  border-radius: var(--radius-tile);
+  background: var(--surface);
+}
+
+.playlist-entry-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.playlist-entry-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.playlist-number {
+  color: var(--muted);
+  font-family: var(--font-heading);
+  text-align: center;
+}
+
+/* Schmal: Knöpfe unter Titel und Bild. */
+@media (max-width: 40rem) {
+  .playlist-entry {
+    grid-template-columns: 1.5rem 4rem minmax(0, 1fr);
+  }
+
+  .playlist-entry-actions {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+}

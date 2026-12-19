@@ -1,0 +1,3 @@
+{"version":10,"type":"context-options","origin":"testRunner","wallTime":1796400000000,"monotonicTime":500}
+{"type":"before","callId":"hook@1","startTime":600,"class":"Test","method":"hook","title":"Before Hooks"}
+{"type":"after","callId":"hook@1","endTime":900}

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- echt, anonymisiert (2026-11-26): plex.tv GET /api/servers/{machineIdentifier}/shared_servers des Owners, Linux-Server mit einem verwalteten Home-User und vier Freunden. Struktur, Attribute, Reihenfolge und Flags wie gemessen. Ersetzt: userID (1001 Home-User, 1002 und 1004 ff. Freunde, 1003 fehlt als ehemaliger Freund), accessToken, username, email, name, Section-Titel und -IDs, SharedServer-id, Zeitpunkte (fest verschoben), machineIdentifier. Befunde: Der verwaltete Home-User hat username und email leer, owned ist bei allen 1, ein Attribut home gibt es nicht. -->
+<MediaContainer friendlyName="myPlex" identifier="com.plexapp.plugins.myplex" machineIdentifier="8a65ef3e7f42e27a47b33e5aeb894562a5e40640" size="5">
+  <SharedServer id="501" username="" email="" userID="1001" accessToken="synthetic-home-token-1001" name="Server" acceptedAt="1700000000" invitedAt="1700000000" allowSync="1" allowCameraUpload="0" allowChannels="0" allowTuners="2" allowSubtitleAdmin="0" owned="1" allLibraries="0" filterAll="" filterMovies="" filterMusic="" filterPhotos="" filterTelevision="">
+    <Section id="9000" key="3" title="Bibliothek 3" type="show" shared="1"/>
+    <Section id="9001" key="1" title="Bibliothek 1" type="movie" shared="1"/>
+    <Section id="9002" key="7" title="Bibliothek 7" type="movie" shared="0"/>
+    <Section id="9003" key="4" title="Bibliothek 4" type="artist" shared="1"/>
+    <Section id="9004" key="14" title="Bibliothek 14" type="artist" shared="0"/>
+    <Section id="9005" key="2" title="Bibliothek 2" type="show" shared="1"/>
+    <Section id="9006" key="6" title="Bibliothek 6" type="show" shared="1"/>
+  </SharedServer>
+  <SharedServer id="502" username="freundin" email="freundin@example.org" userID="1002" accessToken="synthetic-friend-token-1002" name="Server" acceptedAt="1714178471" invitedAt="1714178471" allowSync="1" allowCameraUpload="0" allowChannels="0" allowTuners="0" allowSubtitleAdmin="0" owned="1" allLibraries="0" filterAll="" filterMovies="" filterMusic="" filterPhotos="" filterTelevision="">
+    <Section id="9000" key="3" title="Bibliothek 3" type="show" shared="1"/>
+    <Section id="9001" key="1" title="Bibliothek 1" type="movie" shared="1"/>
+    <Section id="9002" key="7" title="Bibliothek 7" type="movie" shared="0"/>
+    <Section id="9003" key="4" title="Bibliothek 4" type="artist" shared="1"/>
+    <Section id="9004" key="14" title="Bibliothek 14" type="artist" shared="1"/>
+    <Section id="9005" key="2" title="Bibliothek 2" type="show" shared="1"/>
+    <Section id="9006" key="6" title="Bibliothek 6" type="show" shared="0"/>
+  </SharedServer>
+  <SharedServer id="503" username="freund1004" email="freund1004@example.org" userID="1004" accessToken="synthetic-friend-token-1004" name="Server" acceptedAt="1714178518" invitedAt="1714178518" allowSync="1" allowCameraUpload="0" allowChannels="0" allowTuners="0" allowSubtitleAdmin="0" owned="1" allLibraries="0" filterAll="" filterMovies="" filterMusic="" filterPhotos="" filterTelevision="">
+    <Section id="9000" key="3" title="Bibliothek 3" type="show" shared="1"/>
+    <Section id="9001" key="1" title="Bibliothek 1" type="movie" shared="1"/>
+    <Section id="9002" key="7" title="Bibliothek 7" type="movie" shared="0"/>
+    <Section id="9003" key="4" title="Bibliothek 4" type="artist" shared="1"/>
+    <Section id="9004" key="14" title="Bibliothek 14" type="artist" shared="1"/>
+    <Section id="9005" key="2" title="Bibliothek 2" type="show" shared="1"/>
+    <Section id="9006" key="6" title="Bibliothek 6" type="show" shared="0"/>
+  </SharedServer>
+  <SharedServer id="504" username="freund1005" email="freund1005@example.org" userID="1005" accessToken="synthetic-friend-token-1005" name="Server" acceptedAt="1714178683" invitedAt="1714178531" allowSync="0" allowCameraUpload="0" allowChannels="0" allowTuners="0" allowSubtitleAdmin="0" owned="1" allLibraries="0" filterAll="" filterMovies="" filterMusic="" filterPhotos="" filterTelevision="">
+    <Section id="9000" key="3" title="Bibliothek 3" type="show" shared="1"/>
+    <Section id="9001" key="1" title="Bibliothek 1" type="movie" shared="1"/>
+    <Section id="9002" key="7" title="Bibliothek 7" type="movie" shared="0"/>
+    <Section id="9003" key="4" title="Bibliothek 4" type="artist" shared="1"/>
+    <Section id="9004" key="14" title="Bibliothek 14" type="artist" shared="0"/>
+    <Section id="9005" key="2" title="Bibliothek 2" type="show" shared="1"/>
+    <Section id="9006" key="6" title="Bibliothek 6" type="show" shared="0"/>
+  </SharedServer>
+  <SharedServer id="505" username="freund1006" email="freund1006@example.org" userID="1006" accessToken="synthetic-friend-token-1006" name="Server" acceptedAt="1760377522" invitedAt="1760377423" allowSync="0" allowCameraUpload="0" allowChannels="0" allowTuners="0" allowSubtitleAdmin="0" owned="1" allLibraries="0" filterAll="" filterMovies="" filterMusic="" filterPhotos="" filterTelevision="">
+    <Section id="9000" key="3" title="Bibliothek 3" type="show" shared="1"/>
+    <Section id="9001" key="1" title="Bibliothek 1" type="movie" shared="1"/>
+    <Section id="9002" key="7" title="Bibliothek 7" type="movie" shared="0"/>
+    <Section id="9003" key="4" title="Bibliothek 4" type="artist" shared="0"/>
+    <Section id="9004" key="14" title="Bibliothek 14" type="artist" shared="0"/>
+    <Section id="9005" key="2" title="Bibliothek 2" type="show" shared="1"/>
+    <Section id="9006" key="6" title="Bibliothek 6" type="show" shared="1"/>
+  </SharedServer>
+</MediaContainer>

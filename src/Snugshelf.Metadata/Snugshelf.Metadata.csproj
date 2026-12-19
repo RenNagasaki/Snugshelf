@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- Hosted Service (Abonnent von ItemsScanned), HttpClient-Handler und Logging wie im Host. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Snugshelf.Data/Snugshelf.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Snugshelf.Metadata.Tests" />
+    <InternalsVisibleTo Include="Snugshelf.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

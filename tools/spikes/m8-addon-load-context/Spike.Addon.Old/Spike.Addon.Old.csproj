@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Spike.Addon</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/SpikeAddon.cs" Link="SpikeAddon.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Spike.Addons.Abstractions/Spike.Addons.Abstractions.csproj" Private="false" ExcludeAssets="runtime" />
+    <PackageReference Include="Newtonsoft.Json" Version="12.0.3" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="9.0.0" />
+    <!-- 12.0.3 carries GHSA-5crp-9r3c-p9vr on purpose: the old version is the point of the spike and never ships. -->
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-5crp-9r3c-p9vr" />
+  </ItemGroup>
+</Project>

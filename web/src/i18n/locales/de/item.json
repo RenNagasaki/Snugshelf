@@ -1,0 +1,53 @@
+{
+  "item": {
+    "breadcrumbs": "Navigationspfad",
+    "episode": "Folge",
+    "year": "Jahr",
+    "runtime": "Laufzeit",
+    "minutes_one": "{{count}} Min.",
+    "minutes_other": "{{count}} Min.",
+    "hoursMinutes": "{{hours}} Std. {{minutes}} Min.",
+    "contentRating": "Altersfreigabe",
+    "rating": "Bewertung",
+    "ratingValue": "{{value}} / 100",
+    "genres": "Genres",
+    "posterOf": "Poster von {{title}}",
+    "credits": "Besetzung und Stab",
+    "cast": "Besetzung",
+    "crew": "Stab",
+    "creditKinds": {
+      "actor": "Darsteller",
+      "director": "Regie",
+      "writer": "Drehbuch",
+      "producer": "Produktion"
+    },
+    "versions": "Versionen",
+    "versionName": "Name",
+    "versionNumber": "Version {{n}}",
+    "resolution": "Auflösung",
+    "hdr": "HDR",
+    "seasons": "Staffeln",
+    "seasonLabel": "Staffel {{n}}",
+    "season": "Staffel",
+    "episodes": "Folgen",
+    "episodeNumbered": "{{n}}. ",
+    "episodesOf": "Folgen von {{season}}",
+    "watched": "Gesehen",
+    "noEpisodes": "Keine Folgen.",
+    "noSeasons": "Keine Staffeln.",
+    "kinds": {
+      "movie": "Film",
+      "show": "Serie",
+      "season": "Staffel",
+      "episode": "Folge"
+    },
+    "seasonsAndEpisodes": "Staffeln und Folgen",
+    "back": "Zurück",
+    "episodeCount_one": "{{count}} Folge",
+    "episodeCount_other": "{{count}} Folgen",
+    "playTarget": {
+      "seasonEpisode": "Staffel {{season}} – Folge {{episode}}",
+      "episode": "Folge {{episode}}"
+    }
+  }
+}

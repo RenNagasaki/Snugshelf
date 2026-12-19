@@ -1,0 +1,11 @@
+Negative control of NeutralCoreTablesTests: lines 2 to 9 name a replaced table, column or symbol, the scan must report each (8 hits).
+public DbSet<ArrInstance> ArrInstances => Set<ArrInstance>();
+var target = await db.ArrRequestTargets.SingleAsync(t => t.ArrInstanceId == id);
+builder.ToTable("ArrLibraryEntry");
+db.ArrUnmonitorPendings.Add(new ArrUnmonitorPending());
+var state = new YouTubeVideoState { VideoId = "a" };
+var kind = LibraryArrKinds.Map(handler);
+Leaf(CleanupConditionFields.InArrMonitored, CleanupConditionOps.Equal, true);
+await using var key = await locks.AcquireAsync(JobLockKeys.ArrRequest(kind, tmdbId), ct);
+Not a hit: YouTubeVideoStateInput, YouTubeVideoStateView, setYouTubeVideoState, "arrEntryId", ArrInstanceService, ArrRequestSender, ArrKind.Sonarr.
+Not a hit: the Data Protection purpose "Snugshelf.Integrations.ArrInstance.ApiKey", CleanupAction.DeleteViaManager, CleanupActions.StoredName.
