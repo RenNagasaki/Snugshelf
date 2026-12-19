@@ -29,7 +29,7 @@ public static class CleanupModule
         services.AddSingleton<ICleanupAction, NotifyOnlyCleanupAction>();
         services.AddSingleton<ICleanupAction>(new UnavailableCleanupAction(CleanupAction.MoveToTrash));
         services.AddSingleton<ICleanupAction>(new UnavailableCleanupAction(CleanupAction.DeleteFiles));
-        services.AddSingleton<ICleanupAction>(new UnavailableCleanupAction(CleanupAction.DeleteViaArr));
+        services.AddSingleton<ICleanupAction>(new UnavailableCleanupAction(CleanupAction.DeleteViaManager));
         services.AddSingleton<ICleanupUnmonitors, NoCleanupUnmonitors>();
         services.AddSingleton<CleanupStepLoop>();
         services.AddSingleton<IJobHandler, CleanupRunJobHandler>();
@@ -38,7 +38,7 @@ public static class CleanupModule
         services.AddSingleton<IStartupStep, CleanupStartupStep>();
         services.AddSingleton<IStartupStep, ArrOwnershipUpgradeStep>();
         services.AddSingleton<ArrDependentRules>();
-        services.AddArrInstanceChangeParticipant<ArrInstanceChangeParticipant>();
+        services.AddExternalServiceChangeParticipant<ArrInstanceChangeParticipant>();
         services.AddSingleton<IRestoreFollowUpStep, CleanupRestoreFollowUpStep>();
 
         services.AddSnugshelfCleanupRules();

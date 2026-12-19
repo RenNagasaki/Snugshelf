@@ -8,6 +8,7 @@ using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Requests;
 using Snugshelf.Integrations.Arr;
@@ -69,10 +70,11 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
             var request = await db.MediaRequests.SingleOrDefaultAsync(r => r.Id == requestId, cancellationToken);
             if (request is null || request.Status != MediaRequestStatus.Approved)
                 return request?.Status;
-            var target = await db.ArrRequestTargets.AsNoTracking().SingleAsync(t => t.Id == request.TargetId, cancellationToken);
-            var result = await sender.SendAsync(new RequestSendInput(request, target, "admin", false, target.QualityProfileId, target.RootFolderPath, target.Tags), cancellationToken);
+            var target = await db.ExternalServiceTargets.AsNoTracking().SingleAsync(t => t.Id == request.TargetId, cancellationToken);
+            var settings = ArrInstanceService.TargetSettingsOf(target);
+            var result = await sender.SendAsync(new RequestSendInput(request, target, "admin", false, settings.QualityProfileId, settings.RootFolderPath, settings.Tags), cancellationToken);
             request.Status = result.Success ? MediaRequestStatus.Sent : MediaRequestStatus.Failed;
-            (request.ArrInstanceId, request.ArrEntryId, request.FailureCode) = (result.InstanceId, result.EntryId, result.FailureCode);
+            (request.ServiceId, request.ExternalEntryKey, request.FailureCode) = (result.InstanceId, ArrRows.EntryKey(result.EntryId), result.FailureCode);
             await db.SaveChangesAsync(cancellationToken);
             return request.Status;
         }
@@ -206,11 +208,11 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         scenario.Movies.Add(MovieEntry(33, 1003, hasFile: true));
         scenario.Queue.Add(new JsonObject { ["id"] = 1, ["movieId"] = 31, ["size"] = 1000, ["sizeleft"] = 580, ["estimatedCompletionTime"] = "2026-12-07T13:00:00Z" });
         scenario.Queue.Add(new JsonObject { ["id"] = 2, ["movieId"] = 99, ["size"] = 1000, ["sizeleft"] = 10 });
-        var downloading = await rig.AddAsync(r => (r.CatalogueKey, r.ArrInstanceId, r.ArrEntryId) = ("1001", radarr, 31));
-        var present = await rig.AddAsync(r => (r.CatalogueKey, r.ArrInstanceId, r.ArrEntryId, r.Is4K) = ("1002", radarr, 32, true));
-        var missing = await rig.AddAsync(r => (r.CatalogueKey, r.ArrInstanceId, r.ArrEntryId) = ("1003", radarr, 33));
-        var gone = await rig.AddAsync(r => (r.CatalogueKey, r.ArrInstanceId, r.ArrEntryId) = ("1004", radarr, 34));
-        var orphan = await rig.AddAsync(r => (r.CatalogueKey, r.ArrInstanceId, r.ArrEntryId) = ("1005", null, 35));
+        var downloading = await rig.AddAsync(r => (r.CatalogueKey, r.ServiceId, r.ExternalEntryKey) = ("1001", radarr, "31"));
+        var present = await rig.AddAsync(r => (r.CatalogueKey, r.ServiceId, r.ExternalEntryKey, r.Is4K) = ("1002", radarr, "32", true));
+        var missing = await rig.AddAsync(r => (r.CatalogueKey, r.ServiceId, r.ExternalEntryKey) = ("1003", radarr, "33"));
+        var gone = await rig.AddAsync(r => (r.CatalogueKey, r.ServiceId, r.ExternalEntryKey) = ("1004", radarr, "34"));
+        var orphan = await rig.AddAsync(r => (r.CatalogueKey, r.ServiceId, r.ExternalEntryKey) = ("1005", null, "35"));
         var pending = await rig.AddAsync(r => (r.CatalogueKey, r.Status) = ("1006", MediaRequestStatus.Pending));
         rig.Presence.Titles[("1002", true)] = Full;
         rig.Presence.Titles[("1003", true)] = Full;
@@ -259,7 +261,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
         rig.Scenario("radarr.test").Movies.Add(MovieEntry(31, 1001, hasFile: false));
         rig.Scenario("radarr.test").Queue.Add(new JsonObject { ["movieId"] = 31, ["size"] = 200, ["sizeleft"] = 50 });
-        var request = await rig.AddAsync(r => (r.CatalogueKey, r.ArrInstanceId, r.ArrEntryId) = ("1001", radarr, 31));
+        var request = await rig.AddAsync(r => (r.CatalogueKey, r.ServiceId, r.ExternalEntryKey) = ("1001", radarr, "31"));
         await rig.Sync.RunAsync(Ct);
         Assert.Equal([0.75], rig.Downloads.Current.Select(d => d.Progress));
 
@@ -287,7 +289,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         scenario.Series.Add(SeriesEntry(41, 81189, (1, 2, 2), (2, 0, 0)));
         var request = await rig.AddAsync(r =>
         {
-            (r.Kind, r.CatalogueKey, r.Seasons, r.ArrInstanceId, r.ArrEntryId) = (DiscoverKind.Show, "1399", [1, 2], sonarr, 41);
+            (r.Kind, r.CatalogueKey, r.Seasons, r.ServiceId, r.ExternalEntryKey) = (DiscoverKind.Show, "1399", [1, 2], sonarr, "41");
             r.AlternateIds = new Dictionary<string, string> { ["tvdb"] = "81189" };
             r.AiredEpisodes = new Dictionary<int, List<int>> { [1] = [1, 2], [2] = [] };
         });
@@ -343,7 +345,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         Assert.Equal(["GET /api/v3/movie?tmdbId=603", "GET /api/v3/movie/lookup/tmdb?tmdbId=603", "POST /api/v3/movie"],
             rig.Arr.Log.Select(r => $"{r.Method} {r.Path}{r.Query}"));
         var sent = await rig.ReadAsync(request.Id);
-        Assert.Equal((MediaRequestStatus.Sent, (Guid?)radarr, (int?)9001), (sent.Status, sent.ArrInstanceId, sent.ArrEntryId));
+        Assert.Equal((MediaRequestStatus.Sent, (Guid?)radarr, (int?)9001), (sent.Status, sent.ServiceId, ArrRows.EntryOf(sent)));
 
         rig.Arr.Log.Clear();
         Assert.Equal(0, (await rig.Sync.RunAsync(Ct)).Resent);
@@ -369,7 +371,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         await using var rig = await Rig.StartAsync(postgres, kind, loop: true);
         var created = await rig.Running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr.test");
         rig.Scenario("radarr.test").Movies.Add(MovieEntry(31, 1001, hasFile: false));
-        await rig.AddAsync(r => (r.CatalogueKey, r.ArrInstanceId, r.ArrEntryId) = ("1001", created.Instance.Id, 31));
+        await rig.AddAsync(r => (r.CatalogueKey, r.ServiceId, r.ExternalEntryKey) = ("1001", created.Instance.Id, "31"));
         var service = rig.Running.Host.Services.GetRequiredService<RequestSyncService>();
         var runs = 0;
         var ran = new SemaphoreSlim(0);
@@ -436,14 +438,14 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
                 context.MediaRequests.Add(new MediaRequest
                 {
                     UserId = rig.Running.AdminId, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = (10_000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    Title = "M", Status = MediaRequestStatus.Sent, ArrInstanceId = radarr, ArrEntryId = i, CreatedAt = rig.Clock.GetUtcNow(),
+                    Title = "M", Status = MediaRequestStatus.Sent, ServiceId = radarr, ExternalEntryKey = ArrRows.EntryKey(i), CreatedAt = rig.Clock.GetUtcNow(),
                 });
                 context.MediaRequests.Add(new MediaRequest
                 {
                     UserId = rig.Running.AdminId, Kind = DiscoverKind.Show, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = (30_000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture),
                     AlternateIds = new Dictionary<string, string> { ["tvdb"] = (20_000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture) }, Seasons = [1],
                     AiredEpisodes = new Dictionary<int, List<int>> { [1] = [.. Enumerable.Range(1, 10)] }, Title = "S", Status = MediaRequestStatus.Sent,
-                    ArrInstanceId = sonarr, ArrEntryId = i, CreatedAt = rig.Clock.GetUtcNow(),
+                    ServiceId = sonarr, ExternalEntryKey = ArrRows.EntryKey(i), CreatedAt = rig.Clock.GetUtcNow(),
                 });
             }
             await context.SaveChangesAsync(Ct);

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Snugshelf.Core.Entities;
 
 // Lösch-Regeln (M4 Welle 0a, DELETION_RULES, DATA_MODEL, D105, D106). Alle Enums als Text gespeichert.
@@ -257,20 +259,23 @@ public sealed class TrashEntry : Entity
 }
 
 /// <summary>
-/// Offener Unmonitor nach gelöschten Dateien (D106 (3)). Ohne FK auf <c>Item</c>, unabhängig vom Kandidaten, gelöscht erst
-/// nach erfolgreichem Unmonitor. Ohne Frist in <c>housekeeping</c>.
+/// An open duty of a service after deleted files (D106 (3)), for *arr an unmonitor. Without an FK on <c>Item</c>,
+/// independent of the candidate, deleted only after the duty succeeded. No retention in <c>housekeeping</c>.
 /// </summary>
-public sealed class ArrUnmonitorPending : Entity
+public sealed class ExternalPendingAction : Entity
 {
-    public const int MaxArrIdsLength = 20_000;
+    public const int MaxActionKindLength = 64;
 
-    /// <summary>FK <c>RESTRICT</c>: Eine Instanz mit offenen Pflichten lässt sich nicht löschen.</summary>
-    public Guid ArrInstanceId { get; set; }
+    public const int MaxPayloadLength = 20_000;
 
-    public ArrUnmonitorKind Kind { get; set; }
+    /// <summary>FK <c>RESTRICT</c>: a service with open duties cannot be deleted.</summary>
+    public Guid ServiceId { get; set; }
 
-    /// <summary>JSON: *arr-IDs (Film, Episoden, Serie + Staffelnummer).</summary>
-    public string ArrIds { get; set; } = "{}";
+    /// <summary>The owning addon's action kind (*arr: <c>unmonitor-movie</c>, <c>-episode</c>, <c>-season</c>, <c>-series</c>).</summary>
+    public required string ActionKind { get; set; }
+
+    /// <summary>JSON of the owning addon (*arr: <c>ArrUnmonitorIds</c>).</summary>
+    public string Payload { get; set; } = "{}";
 
     public Guid? LibraryId { get; set; }
 
@@ -310,7 +315,10 @@ public enum CleanupAction
 {
     NotifyOnly,
     MoveToTrash,
-    DeleteViaArr,
+
+    /// <summary>Deletion through the media manager owning the files (D12, D145); API and stored value stay <c>DeleteViaArr</c>.</summary>
+    [JsonStringEnumMemberName("deleteViaArr")]
+    DeleteViaManager,
     DeleteFiles,
 }
 
@@ -379,12 +387,4 @@ public enum CleanupAuditAction
 
     /// <summary>Die Aktion warf beim Ausführen, der Kandidat blieb <c>Executing</c> (D109, ab dem dritten → <c>Failed</c>).</summary>
     Crashed,
-}
-
-public enum ArrUnmonitorKind
-{
-    Movie,
-    Episode,
-    Season,
-    Series,
 }

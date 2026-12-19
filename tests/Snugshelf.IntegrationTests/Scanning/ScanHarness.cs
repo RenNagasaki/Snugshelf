@@ -6,6 +6,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Integrations;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
@@ -38,17 +39,24 @@ internal sealed class FakeProbe : IMediaProbe
     }
 }
 
-/// <summary>*arr-<c>dateAdded</c>-Ersatz: records each lookup by kind with its folders, one per scan.</summary>
+/// <summary>
+/// *arr-<c>dateAdded</c>-Ersatz: records each lookup by content kind with its folders, one per scan. Like
+/// <c>ArrDateAdded</c> it answers nothing for a content kind without an instance (<see cref="Served"/>).
+/// </summary>
 internal sealed class FakeArrDates : IArrDateAdded
 {
     public ConcurrentDictionary<string, DateTimeOffset> Dates { get; } = new(StringComparer.Ordinal);
 
-    public ConcurrentQueue<(ArrKind Kind, string[] Folders)> Calls { get; } = new();
+    public ConcurrentDictionary<ContentKind, bool> Served { get; } = new();
+
+    public ConcurrentQueue<(ContentKind Content, string[] Folders)> Calls { get; } = new();
 
     public Task<IReadOnlyDictionary<string, DateTimeOffset>> GetByPathAsync(
-        ArrKind kind, IReadOnlyList<string> libraryFolders, CancellationToken cancellationToken)
+        ContentKind content, IReadOnlyList<string> libraryFolders, CancellationToken cancellationToken)
     {
-        Calls.Enqueue((kind, [.. libraryFolders]));
+        Calls.Enqueue((content, [.. libraryFolders]));
+        if (!Served.ContainsKey(content))
+            return Task.FromResult<IReadOnlyDictionary<string, DateTimeOffset>>(new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal));
         return Task.FromResult<IReadOnlyDictionary<string, DateTimeOffset>>(new Dictionary<string, DateTimeOffset>(
             Dates.Where(d => libraryFolders.Any(f => d.Key.StartsWith(f + Path.DirectorySeparatorChar, StringComparison.Ordinal))),
             StringComparer.Ordinal));

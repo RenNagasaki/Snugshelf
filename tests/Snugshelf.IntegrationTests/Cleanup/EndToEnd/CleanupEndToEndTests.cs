@@ -249,7 +249,7 @@ public sealed class CleanupEndToEndTests(PostgresFixture postgres)
         var now = DateTimeOffset.UtcNow;
         var rule = new CleanupRule
         {
-            Name = "arr " + scope, NameKey = "ARR " + scope, DryRun = false, ArmedAt = now, GraceDays = 0, Action = CleanupAction.DeleteViaArr, Scope = scope,
+            Name = "arr " + scope, NameKey = "ARR " + scope, DryRun = false, ArmedAt = now, GraceDays = 0, Action = CleanupAction.DeleteViaManager, Scope = scope,
             Conditions = CleanupConditions.Write(conditions), Schedule = CleanupEndToEndHost.NeverInTests, CreatedAt = now, ChangedAt = now,
         };
         await using var db = await h.Host.ContextAsync();

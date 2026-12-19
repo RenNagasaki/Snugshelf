@@ -180,7 +180,7 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
             db.UserNotifications.AddRange(
                 new UserNotification { UserId = gone, Kind = "recommendation", DedupeKey = "a", CreatedAt = DateTimeOffset.UtcNow },
                 new UserNotification { UserId = other, Kind = "recommendation", DedupeKey = "a", CreatedAt = DateTimeOffset.UtcNow });
-            db.YouTubeVideoStates.AddRange(new YouTubeVideoState { UserId = gone, VideoId = "v1" }, new YouTubeVideoState { UserId = other, VideoId = "v1" });
+            db.FeedEntryStates.AddRange(new FeedEntryState { UserId = gone, SourceKind = TransitionalFeeds.YouTubeSourceKind, ExternalId = "v1" }, new FeedEntryState { UserId = other, SourceKind = TransitionalFeeds.YouTubeSourceKind, ExternalId = "v1" });
             await db.SaveChangesAsync(Ct);
         }
 
@@ -193,7 +193,7 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         Assert.Equal([other], await check.YouTubeAccountLinks.Select(l => l.UserId).ToListAsync(Ct));
         Assert.Equal([otherChannel], await check.YouTubeChannelMutes.Select(m => m.ChannelId).ToListAsync(Ct));
         Assert.Equal([other], await check.YouTubeSeenVideos.Select(v => v.UserId).ToListAsync(Ct));
-        Assert.Equal([other], await check.YouTubeVideoStates.Select(s => s.UserId).ToListAsync(Ct));
+        Assert.Equal([other], await check.FeedEntryStates.Select(s => s.UserId).ToListAsync(Ct));
         Assert.Equal([shared.Id], await check.Collections.Where(c => c.Kind != CollectionKind.Provider).Select(c => c.Id).ToListAsync(Ct));
         var membership = await check.ItemCollections.SingleAsync(Ct);
         Assert.Equal((shared.Id, (Guid?)null), (membership.CollectionId, membership.AddedByUserId));
@@ -287,7 +287,7 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
                 new UserNotification { UserId = user, Kind = "request-available", DedupeKey = "c", CreatedAt = DateTimeOffset.UtcNow.AddSeconds(1) },
                 new UserNotification { UserId = user, Kind = "recommendation", DedupeKey = "b", CreatedAt = DateTimeOffset.UtcNow, DeletedAt = DateTimeOffset.UtcNow },
                 new UserNotification { UserId = other, Kind = "recommendation", DedupeKey = "a", CreatedAt = DateTimeOffset.UtcNow });
-            db.YouTubeVideoStates.AddRange(new YouTubeVideoState { UserId = user, VideoId = "v1", PositionSeconds = 30 }, new YouTubeVideoState { UserId = other, VideoId = "v2" });
+            db.FeedEntryStates.AddRange(new FeedEntryState { UserId = user, SourceKind = TransitionalFeeds.YouTubeSourceKind, ExternalId = "v1", PositionSeconds = 30 }, new FeedEntryState { UserId = other, SourceKind = TransitionalFeeds.YouTubeSourceKind, ExternalId = "v2" });
             await db.SaveChangesAsync(Ct);
         }
 

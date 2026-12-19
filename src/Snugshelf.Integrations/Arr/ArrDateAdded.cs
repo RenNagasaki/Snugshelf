@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Integrations;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Paths;
 
 namespace Snugshelf.Integrations.Arr;
@@ -24,12 +25,12 @@ public sealed partial class ArrDateAdded(
     ILogger<ArrDateAdded> logger) : IArrDateAdded
 {
     public async Task<IReadOnlyDictionary<string, DateTimeOffset>> GetByPathAsync(
-        ArrKind kind, IReadOnlyList<string> libraryFolders, CancellationToken cancellationToken)
+        ContentKind content, IReadOnlyList<string> libraryFolders, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(libraryFolders);
         var result = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
         List<string> folders = [.. libraryFolders.Select(ArrPaths.NormalizeLocal).OfType<string>()];
-        if (folders.Count == 0)
+        if (folders.Count == 0 || ArrKinds.ForContent(content) is not { } kind)
             return result;
         foreach (var instance in await connections.LoadAsync(kind, cancellationToken).ConfigureAwait(false))
             await AddAsync(result, instance, folders, cancellationToken).ConfigureAwait(false);
@@ -50,7 +51,7 @@ public sealed partial class ArrDateAdded(
         List<ArrMediaFile> files;
         try
         {
-            files = instance.Instance.Kind == ArrKind.Radarr
+            files = instance.Kind == ArrKind.Radarr
                 ? await MovieFilesAsync(connection, cancellationToken).ConfigureAwait(false)
                 : await EpisodeFilesAsync(connection, instance, folders, cancellationToken).ConfigureAwait(false);
         }

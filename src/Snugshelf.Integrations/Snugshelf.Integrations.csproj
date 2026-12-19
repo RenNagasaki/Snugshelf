@@ -9,4 +9,8 @@
     <ProjectReference Include="../Snugshelf.Data/Snugshelf.Data.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Snugshelf.IntegrationTests" />
+  </ItemGroup>
+
 </Project>

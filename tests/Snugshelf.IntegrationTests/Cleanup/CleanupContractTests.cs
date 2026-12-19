@@ -5,12 +5,14 @@ using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.LibraryTypes.Video;
+using Snugshelf.IntegrationTests.Arr;
 
 namespace Snugshelf.IntegrationTests.Cleanup;
 
@@ -298,10 +300,10 @@ public sealed class CleanupContractTests(PostgresFixture postgres)
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
         var s = await AddShowAsync(f);
-        var rule = Rule("Arr", 7, CleanupAction.DeleteViaArr);
+        var rule = Rule("Arr", 7, CleanupAction.DeleteViaManager);
         await SaveAsync(host, rule);
-        var arr = new ArrInstance { Kind = ArrKind.Sonarr, Name = "sonarr", BaseUrl = "http://sonarr:8989", ApiKeyEncrypted = "x", CreatedAt = T0 };
-        var arr4K = new ArrInstance { Kind = ArrKind.Sonarr, Name = "sonarr4k", BaseUrl = "http://sonarr4k:8989", ApiKeyEncrypted = "x", CreatedAt = T0 };
+        var arr = ArrRows.Service(ArrKind.Sonarr, "sonarr", "http://sonarr:8989", T0);
+        var arr4K = ArrRows.Service(ArrKind.Sonarr, "sonarr4k", "http://sonarr4k:8989", T0);
         await SaveAsync(host, arr, arr4K);
         var candidates = f.Get<ICleanupCandidates>();
         await InTransactionAsync(host, db => candidates.CreateOrMergeAsync(db, rule, [Match(f, s.Episode)], T0, Ct));
@@ -316,8 +318,8 @@ public sealed class CleanupContractTests(PostgresFixture postgres)
             // One duty per candidate and instance (D145): recording again adds none.
             await removals.RecordAsync(db, candidateId, [file],
                 [
-                    new ArrUnmonitorPending { ArrInstanceId = arr.Id, Kind = ArrUnmonitorKind.Episode, ArrIds = "{\"episodeIds\":[5]}" },
-                    new ArrUnmonitorPending { ArrInstanceId = arr4K.Id, Kind = ArrUnmonitorKind.Episode, ArrIds = "{\"episodeIds\":[7]}" },
+                    ArrRows.Unmonitor(arr.Id, ArrUnmonitorKind.Episode, "{\"episodeIds\":[5]}"),
+                    ArrRows.Unmonitor(arr4K.Id, ArrUnmonitorKind.Episode, "{\"episodeIds\":[7]}"),
                 ], T0, Ct);
             await db.SaveChangesAsync(Ct);
         }
@@ -326,9 +328,9 @@ public sealed class CleanupContractTests(PostgresFixture postgres)
 
         await using var check = await host.ContextAsync();
         Assert.Single(CleanupFiles.Read((await check.CleanupCandidates.SingleAsync(Ct)).FilesDeleted));
-        var duties = await check.ArrUnmonitorPending.AsNoTracking().ToListAsync(Ct);
+        var duties = await check.ExternalPendingActions.AsNoTracking().ToListAsync(Ct);
         Assert.Equal([(arr.Id, "{\"episodeIds\":[5]}"), (arr4K.Id, "{\"episodeIds\":[7]}")],
-            duties.Select(d => (d.ArrInstanceId, d.ArrIds)).OrderBy(d => d.ArrIds, StringComparer.Ordinal));
+            duties.Select(d => (d.ServiceId, d.Payload)).OrderBy(d => d.Payload, StringComparer.Ordinal));
         Assert.All(duties, d => Assert.Equal((f.LibraryId, (Guid?)candidateId), (d.LibraryId!.Value, d.CandidateId)));
         Assert.Equal([file.MediaFileId], await removals.ListAsync(check, f.LibraryId, T0.AddDays(-1), Ct));
         Assert.Empty(await removals.ListAsync(check, f.LibraryId, T0.AddDays(1), Ct));
@@ -346,7 +348,7 @@ public sealed class CleanupContractTests(PostgresFixture postgres)
         var f = await StartAsync(kind, postgres);
         await using var host = f.Host;
         var second = host.Folder("tv2");
-        var viaArr = Rule("Via arr", 7, CleanupAction.DeleteViaArr);
+        var viaArr = Rule("Via arr", 7, CleanupAction.DeleteViaManager);
         var notify = Rule("Notify", 7, CleanupAction.NotifyOnly);
         await SaveAsync(host, viaArr, notify,
             new CleanupRuleLibrary { RuleId = viaArr.Id, LibraryId = f.LibraryId }, new CleanupRuleLibrary { RuleId = notify.Id, LibraryId = f.LibraryId });

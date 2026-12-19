@@ -27,8 +27,6 @@ public sealed class MoviesHandler : ILibraryTypeHandler
 {
     public string LibraryType => LibraryTypeNames.Movies;
 
-    public ArrKind? ArrKind => Core.Entities.ArrKind.Radarr;
-
     public IReadOnlyList<ItemKindDescriptor> Kinds { get; } = [VideoKindDescriptors.Movie];
 
     public IdentityImpact SettingsAffectIdentity(JsonObject? oldSettings, JsonObject? newSettings) => IdentityImpact.None;
@@ -51,8 +49,6 @@ public sealed class ShowsHandler : ILibraryTypeHandler
     public const string AbsoluteNumbering = "AbsoluteNumbering";
 
     public string LibraryType => LibraryTypeNames.Shows;
-
-    public ArrKind? ArrKind => Core.Entities.ArrKind.Sonarr;
 
     public IReadOnlyList<ItemKindDescriptor> Kinds { get; } = [VideoKindDescriptors.Show, VideoKindDescriptors.Season, VideoKindDescriptors.Episode];
 

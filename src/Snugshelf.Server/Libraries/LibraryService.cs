@@ -5,6 +5,7 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
@@ -24,7 +25,7 @@ namespace Snugshelf.Server.Libraries;
 /// <summary>
 /// Eine Bibliothek, wie <c>/libraries</c> sie zeigt. <c>DeletingAt</c> und <c>DeleteJobId</c> sehen nur Admins (GAP-8, D62).
 /// <c>Settings</c>: typspezifische Einstellungen (D48, z. B. <c>EpisodeOrdering</c>, <c>FileNumbering</c>, <c>Language</c>).
-/// <c>ArrKind</c>: the *arr kind that fills libraries of this type (D145), <c>null</c> for clips.
+/// <c>ArrKind</c>: the *arr kind that fills libraries of this type (D145), from its content kind; <c>null</c> for clips.
 /// </summary>
 public sealed record LibraryView(
     Guid Id,
@@ -420,7 +421,7 @@ public sealed partial class LibraryService(
         isAdmin ? library.DeletingAt : null,
         isAdmin && deleteJobs.TryGetValue(library.Id, out var jobId) ? jobId : null,
         ParseSettings(library.Settings) ?? [],
-        typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type)?.ArrKind);
+        typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type) is { } handler ? ArrKinds.ForContent(LibraryContentKinds.Of(handler)) : null);
 
     [GeneratedRegex("^[A-Z]{2}$")]
     private static partial Regex CountryPattern();

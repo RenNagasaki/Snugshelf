@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
@@ -178,6 +179,15 @@ public sealed class LibraryTests(PostgresFixture postgres)
         Assert.Equal("sonarr", shows.GetProperty("arrKind").GetString());
         Assert.Equal(JsonValueKind.Null, clips.GetProperty("arrKind").ValueKind);
         Assert.False(movies.TryGetProperty("arrInstanceId", out _));
+        async Task<JsonElement> GetJsonAsync(JsonElement created)
+        {
+            var response = await running.SendAsync(HttpMethod.Get, $"/libraries/{created.GetProperty("id").GetGuid()}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("arrKind");
+        }
+        Assert.Equal("radarr", (await GetJsonAsync(movies)).GetString());
+        Assert.Equal("sonarr", (await GetJsonAsync(shows)).GetString());
+        Assert.Equal(JsonValueKind.Null, (await GetJsonAsync(clips)).ValueKind);
 
         // Libraries no longer point to an instance (D145), so a change does not wait for a cleanup run.
         var moviesId = movies.GetProperty("id").GetGuid();

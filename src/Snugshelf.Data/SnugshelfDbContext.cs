@@ -63,9 +63,9 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<Job> Jobs => Set<Job>();
 
-    public DbSet<ArrInstance> ArrInstances => Set<ArrInstance>();
+    public DbSet<ExternalService> ExternalServices => Set<ExternalService>();
 
-    public DbSet<ArrRequestTarget> ArrRequestTargets => Set<ArrRequestTarget>();
+    public DbSet<ExternalServiceTarget> ExternalServiceTargets => Set<ExternalServiceTarget>();
 
     public DbSet<Genre> Genres => Set<Genre>();
 
@@ -137,7 +137,7 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<TrashEntry> TrashEntries => Set<TrashEntry>();
 
-    public DbSet<ArrUnmonitorPending> ArrUnmonitorPending => Set<ArrUnmonitorPending>();
+    public DbSet<ExternalPendingAction> ExternalPendingActions => Set<ExternalPendingAction>();
 
     public DbSet<Playlist> Playlists => Set<Playlist>();
 
@@ -145,7 +145,9 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<MediaRequest> MediaRequests => Set<MediaRequest>();
 
-    public DbSet<ArrLibraryEntry> ArrLibraryEntries => Set<ArrLibraryEntry>();
+    public DbSet<ExternalHolding> ExternalHoldings => Set<ExternalHolding>();
+
+    public DbSet<ExternalHoldingCatalogueId> ExternalHoldingCatalogueIds => Set<ExternalHoldingCatalogueId>();
 
     public DbSet<PlaylistEntry> PlaylistEntries => Set<PlaylistEntry>();
 
@@ -185,7 +187,13 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<YouTubeSeenVideo> YouTubeSeenVideos => Set<YouTubeSeenVideo>();
 
-    public DbSet<YouTubeVideoState> YouTubeVideoStates => Set<YouTubeVideoState>();
+    public DbSet<FeedSource> FeedSources => Set<FeedSource>();
+
+    public DbSet<FeedFollow> FeedFollows => Set<FeedFollow>();
+
+    public DbSet<FeedEntry> FeedEntries => Set<FeedEntry>();
+
+    public DbSet<FeedEntryState> FeedEntryStates => Set<FeedEntryState>();
 
     public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
 

@@ -33,7 +33,8 @@ public sealed class YouTubeRetentionStep(HousekeepingOptions options) : IHouseke
         var relinkCutoff = context.Now - RelinkMaxAge;
         var links = db.YouTubeAccountLinks;
         var seen = await HousekeepingDelete.BatchAsync(db.YouTubeSeenVideos, v => v.SeenAt < seenCutoff, options.BatchSize, cancellationToken).ConfigureAwait(false);
-        var states = await HousekeepingDelete.BatchAsync(db.YouTubeVideoStates, s => s.UpdatedAt < stateCutoff, options.BatchSize, cancellationToken)
+        var states = await HousekeepingDelete.BatchAsync(db.FeedEntryStates,
+            s => s.SourceKind == TransitionalFeeds.YouTubeSourceKind && s.UpdatedAt < stateCutoff, options.BatchSize, cancellationToken)
             .ConfigureAwait(false);
         var mutes = await HousekeepingDelete.BatchAsync(db.YouTubeChannelMutes,
             m => links.Any(l => l.UserId == m.UserId && l.State == YouTubeAccountLink.NeedsRelink && l.NeedsRelinkSince <= relinkCutoff),

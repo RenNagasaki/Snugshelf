@@ -96,18 +96,6 @@ internal sealed class YouTubeSeenVideoConfiguration : IEntityTypeConfiguration<Y
     }
 }
 
-internal sealed class YouTubeVideoStateConfiguration : IEntityTypeConfiguration<YouTubeVideoState>
-{
-    public void Configure(EntityTypeBuilder<YouTubeVideoState> builder)
-    {
-        builder.ToTable("YouTubeVideoState");
-        builder.Property(s => s.VideoId).HasMaxLength(YouTubeLimits.MaxVideoIdLength);
-        builder.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasIndex(s => new { s.UserId, s.VideoId }).IsUnique();
-        builder.HasIndex(s => s.UpdatedAt);
-    }
-}
-
 internal sealed class UserBlockConfiguration : IEntityTypeConfiguration<UserBlock>
 {
     public void Configure(EntityTypeBuilder<UserBlock> builder)

@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data;
 using Snugshelf.Integrations.Arr;
@@ -32,9 +33,12 @@ internal sealed class ArrTestHost : IAsyncDisposable
 
     private readonly TestDatabase db;
 
-    private ArrTestHost(TestDatabase db, TestHost host, FakeArrHandler arr)
+    private readonly bool ownsDatabase;
+
+    private ArrTestHost(TestDatabase db, TestHost host, FakeArrHandler arr, bool ownsDatabase = true)
     {
         this.db = db;
+        this.ownsDatabase = ownsDatabase;
         Host = host;
         Arr = arr;
         Client = host.CreateClient();
@@ -52,12 +56,31 @@ internal sealed class ArrTestHost : IAsyncDisposable
 
     /// <summary>
     /// The library sync loop stays frozen unless <paramref name="librarySync"/> is set, so its first run never rewrites
-    /// seeded <c>ArrLibraryEntry</c> rows or adds calls to <see cref="FakeArrHandler"/> (D148).
+    /// seeded <c>ExternalHolding</c> rows or adds calls to <see cref="FakeArrHandler"/> (D148).
     /// </summary>
     public static async Task<ArrTestHost> StartAsync(
         DatabaseKind kind, PostgresFixture postgres, Action<IServiceCollection>? configure = null, bool librarySync = false)
     {
         var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        try
+        {
+            return await StartOnAsync(db, configure, librarySync, ownsDatabase: true);
+        }
+        catch
+        {
+            db.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Like <see cref="StartAsync"/> on an existing database (the migration harness); the database stays the caller's
+    /// unless <paramref name="ownsDatabase"/> is set.
+    /// </summary>
+    public static async Task<ArrTestHost> StartOnAsync(
+        TestDatabase db, Action<IServiceCollection>? configure = null, bool librarySync = false, bool ownsDatabase = false)
+    {
+        ArgumentNullException.ThrowIfNull(db);
         var arr = new FakeArrHandler();
         var host = await db.StartHostAsync(services =>
         {
@@ -67,8 +90,13 @@ internal sealed class ArrTestHost : IAsyncDisposable
                 services.Configure<ArrLibrarySyncOptions>(o => o.PollInterval = TimeSpan.FromDays(40));
             configure?.Invoke(services);
         }, Ct);
-        Assert.True(host.ExitCode == ExitCodes.Ok, host.Messages);
-        var running = new ArrTestHost(db, host, arr);
+        if (host.ExitCode != ExitCodes.Ok)
+        {
+            var messages = host.Messages;
+            await host.DisposeAsync();
+            Assert.Fail(messages);
+        }
+        var running = new ArrTestHost(db, host, arr, ownsDatabase);
         await running.AddAdminAsync();
         return running;
     }
@@ -154,7 +182,8 @@ internal sealed class ArrTestHost : IAsyncDisposable
     {
         Client.Dispose();
         await Host.DisposeAsync();
-        db.Dispose();
+        if (ownsDatabase)
+            db.Dispose();
     }
 }
 

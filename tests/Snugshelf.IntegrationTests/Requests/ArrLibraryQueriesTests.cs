@@ -1,11 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Data.Requests;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.IntegrationTests.Arr;
+using Snugshelf.Integrations.Arr;
 
 namespace Snugshelf.IntegrationTests.Requests;
 
@@ -34,7 +37,9 @@ public sealed class ArrLibraryQueriesTests(PostgresFixture postgres)
             Assert.Equal([new HeldTitle(true, radarr, 31, null)], held[(DiscoverKind.Movie, "603")]);
             Assert.Equal([new HeldTitle(false, radarr, 32, null)], held[(DiscoverKind.Movie, "550")]);
 
-            await db.ArrRequestTargets.Where(t => t.Id == uhd).ExecuteUpdateAsync(s => s.SetProperty(t => t.QualityProfileId, 6), Ct);
+            var uhdTarget = await db.ExternalServiceTargets.SingleAsync(t => t.Id == uhd, Ct);
+            uhdTarget.Settings = (ArrInstanceService.TargetSettingsOf(uhdTarget) with { QualityProfileId = 6 }).Write();
+            await db.SaveChangesAsync(Ct);
         }
 
         await using (var db = await rig.Running.ContextAsync())
@@ -83,6 +88,28 @@ public sealed class ArrLibraryQueriesTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Held_titles_come_in_numeric_entry_order_a_tvdb_only_series_is_found_and_the_cutoff_is_24_hours(DatabaseKind kind)
+    {
+        await using var rig = await RequestRig.StartAsync(kind, postgres);
+        var (sonarr, _) = await rig.SonarrAsync();
+        await SeedAsync(rig,
+            Row(sonarr, 10, DiscoverKind.Show, "1399", tvdbId: "121361", profile: 4, seasons: [1]),
+            Row(sonarr, 9, DiscoverKind.Show, "1399", profile: 4, seasons: [2], syncedAt: Now - ExternalHolding.MaxAge),
+            Row(sonarr, 11, DiscoverKind.Show, "1399", profile: 4, seasons: [3], syncedAt: Now - ExternalHolding.MaxAge - TimeSpan.FromSeconds(1)),
+            Row(sonarr, 8, DiscoverKind.Show, null, tvdbId: "999", profile: 4, seasons: [1]));
+
+        await using var db = await rig.Running.ContextAsync();
+
+        Assert.Equal([9, 10], (await ArrLibraryQueries.HeldForTitleAsync(db, DiscoverKind.Show, "1399", "121361", Now, Ct)).Select(h => h.EntryId));
+        Assert.Equal([9, 10], (await ArrLibraryQueries.HeldAsync(db, [(DiscoverKind.Show, "1399")], Now, Ct))[(DiscoverKind.Show, "1399")].Select(h => h.EntryId));
+        var tvdbOnly = Assert.Single(await ArrLibraryQueries.HeldForTitleAsync(db, DiscoverKind.Show, "4242", "999", Now, Ct));
+        Assert.Equal((false, sonarr, 8), (tvdbOnly.Is4K, tvdbOnly.InstanceId, tvdbOnly.EntryId));
+        Assert.Equal([1], tvdbOnly.Seasons);
+        Assert.Empty(await ArrLibraryQueries.HeldForTitleAsync(db, DiscoverKind.Movie, "4242", "999", Now, Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task Long_id_lists_are_read_in_blocks(DatabaseKind kind)
     {
         await using var rig = await RequestRig.StartAsync(kind, postgres);
@@ -97,24 +124,15 @@ public sealed class ArrLibraryQueriesTests(PostgresFixture postgres)
         Assert.Equal([new HeldTitle(false, radarr, 1200, null)], held[(DiscoverKind.Movie, "101200")]);
     }
 
-    private static ArrLibraryEntry Row(
+    private static ArrHoldingSeed Row(
         Guid instance, int entryId, DiscoverKind kind, string? tmdbId, int profile = 6, string? tvdbId = null, List<int>? seasons = null,
-        DateTimeOffset? syncedAt = null) => new()
-        {
-            ArrInstanceId = instance,
-            EntryId = entryId,
-            Kind = kind,
-            TmdbId = tmdbId,
-            TvdbId = tvdbId,
-            QualityProfileId = profile,
-            HeldSeasons = seasons,
-            SyncedAt = syncedAt ?? Now,
-        };
+        DateTimeOffset? syncedAt = null) => ArrRows.Holding(instance, entryId, kind, tmdbId, tvdbId, profile, seasons, syncedAt ?? Now);
 
-    private static async Task SeedAsync(RequestRig rig, params ArrLibraryEntry[] rows)
+    private static async Task SeedAsync(RequestRig rig, params ArrHoldingSeed[] rows)
     {
         await using var db = await rig.Running.ContextAsync();
-        db.ArrLibraryEntries.AddRange(rows);
+        foreach (var row in rows)
+            row.AddTo(db);
         await db.SaveChangesAsync(Ct);
     }
 }

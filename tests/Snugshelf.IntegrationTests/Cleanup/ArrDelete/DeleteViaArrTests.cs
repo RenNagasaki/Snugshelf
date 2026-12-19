@@ -6,6 +6,7 @@ using Snugshelf.Cleanup.Actions.DeleteViaArr;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
@@ -137,8 +138,8 @@ public sealed class DeleteViaArrTests(PostgresFixture postgres)
         var saved = await h.CandidateRowAsync(candidate);
         Assert.Equal((CleanupCandidateState.Executing, CleanupStep.FilesDeleted), (saved.State, saved.Step));
         var duty = Assert.Single(await h.DutiesAsync());
-        Assert.Equal((h.SonarrId, ArrUnmonitorKind.Episode, candidate), (duty.ArrInstanceId, duty.Kind, duty.CandidateId));
-        Assert.Equal(new ArrUnmonitorIds(SeriesId: 41, EpisodeIds: [4101]).Write(), duty.ArrIds);
+        Assert.Equal((h.SonarrId, ArrUnmonitorKind.Episode, candidate), (duty.ServiceId, ArrActionKinds.TryParse(duty.ActionKind, out var dutyKind) ? dutyKind : (ArrUnmonitorKind?)null, duty.CandidateId));
+        Assert.Equal(new ArrUnmonitorIds(SeriesId: 41, EpisodeIds: [4101]).Write(), duty.Payload);
 
         // Der nächste Lauf arbeitet zuerst die offenen Pflichten ab (ICleanupUnmonitors), dann setzt er den Kandidaten fort.
         var outcome = await h.Unmonitors.ProcessPendingAsync(Ct);
@@ -363,9 +364,9 @@ public sealed class DeleteViaArrTests(PostgresFixture postgres)
         await using (var db = await h.Host.ContextAsync())
         {
             // Pflicht ohne Kandidat (Kandidat hart gelöscht) und eine mit Film, dessen PUT scheitert.
-            db.ArrUnmonitorPending.AddRange(
-                new ArrUnmonitorPending { ArrInstanceId = h.SonarrId, Kind = ArrUnmonitorKind.Season, ArrIds = new ArrUnmonitorIds(SeriesId: 41, SeasonNumber: 2, EpisodeIds: [4201, 4202]).Write(), CreatedAt = DateTimeOffset.UtcNow },
-                new ArrUnmonitorPending { ArrInstanceId = h.RadarrId, Kind = ArrUnmonitorKind.Movie, ArrIds = new ArrUnmonitorIds(MovieId: 31).Write(), CreatedAt = DateTimeOffset.UtcNow.AddSeconds(1) });
+            db.ExternalPendingActions.AddRange(
+                new ExternalPendingAction { ServiceId = h.SonarrId, ActionKind = ArrActionKinds.UnmonitorSeason, Payload = new ArrUnmonitorIds(SeriesId: 41, SeasonNumber: 2, EpisodeIds: [4201, 4202]).Write(), CreatedAt = DateTimeOffset.UtcNow },
+                new ExternalPendingAction { ServiceId = h.RadarrId, ActionKind = ArrActionKinds.UnmonitorMovie, Payload = new ArrUnmonitorIds(MovieId: 31).Write(), CreatedAt = DateTimeOffset.UtcNow.AddSeconds(1) });
             await db.SaveChangesAsync(Ct);
         }
         h.Scenario.Intercept = r => r.App == "radarr" && r.Method == HttpMethod.Put ? new HttpResponseMessage(HttpStatusCode.InternalServerError) : null;
@@ -377,7 +378,7 @@ public sealed class DeleteViaArrTests(PostgresFixture postgres)
         Assert.Equal(new CleanupUnmonitorOutcome(0, 1, 1), await h.Unmonitors.ProcessPendingAsync(Ct));
 
         var open = Assert.Single(await h.DutiesAsync());
-        Assert.Equal((h.RadarrId, 3, "arr.bad_response"), (open.ArrInstanceId, open.Attempts, open.LastError));
+        Assert.Equal((h.RadarrId, 3, "arr.bad_response"), (open.ServiceId, open.Attempts, open.LastError));
         await using (var db = await h.Host.ContextAsync())
         {
             var notice = await db.AdminNotices.SingleAsync(n => n.Code == CleanupErrors.UnmonitorPending, Ct);

@@ -8,6 +8,7 @@ using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
@@ -15,6 +16,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.LibraryTypes.Video;
+using Snugshelf.IntegrationTests.Arr;
 
 namespace Snugshelf.IntegrationTests.Cleanup;
 
@@ -92,11 +94,11 @@ public sealed class CleanupStepLoopTests(PostgresFixture postgres)
         return new Fixture(host, library.Id, folderId, item.Id, fileId, path, candidateId);
     }
 
-    private static async Task<ArrInstance> AddArrAsync(ItemHost host)
+    private static async Task<ExternalService> AddArrAsync(ItemHost host)
     {
-        var arr = new ArrInstance { Kind = ArrKind.Radarr, Name = "radarr", BaseUrl = "http://radarr:7878", ApiKeyEncrypted = "x", CreatedAt = T0 };
+        var arr = ArrRows.Service(ArrKind.Radarr, "radarr", "http://radarr:7878", T0);
         await using var db = await host.ContextAsync();
-        db.ArrInstances.Add(arr);
+        db.ExternalServices.Add(arr);
         await db.SaveChangesAsync(Ct);
         return arr;
     }
@@ -113,21 +115,21 @@ public sealed class CleanupStepLoopTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Each_step_records_files_duty_and_completion_in_its_own_transaction(DatabaseKind kind)
     {
-        var f = await StartAsync(kind, postgres, CleanupAction.DeleteViaArr);
+        var f = await StartAsync(kind, postgres, CleanupAction.DeleteViaManager);
         await using var host = f.Host;
         var arr = await AddArrAsync(host);
         int dutiesSeenInStep2 = -1;
         var deletedEvents = new List<FilesDeleted>();
         using var subscription = host.Host.Services.GetRequiredService<IEventBus>().Subscribe<FilesDeleted>(e => deletedEvents.Add(e));
-        var action = new ScriptedAction(CleanupAction.DeleteViaArr,
+        var action = new ScriptedAction(CleanupAction.DeleteViaManager,
             _ => Task.FromResult(new CleanupStepResult(CleanupStep.FilesDeleted, [f.File])
             {
-                Unmonitor = [new ArrUnmonitorPending { ArrInstanceId = arr.Id, Kind = ArrUnmonitorKind.Movie, ArrIds = "{\"movieId\":21}" }],
+                Unmonitor = [ArrRows.Unmonitor(arr.Id, ArrUnmonitorKind.Movie, "{\"movieId\":21}")],
             }),
             async _ =>
             {
                 await using var db = await host.ContextAsync();
-                dutiesSeenInStep2 = await db.ArrUnmonitorPending.CountAsync(a => a.CandidateId == f.CandidateId, Ct);
+                dutiesSeenInStep2 = await db.ExternalPendingActions.CountAsync(a => a.CandidateId == f.CandidateId, Ct);
                 return new CleanupStepResult(CleanupStep.Unmonitored, []) { UnmonitoredInstances = [arr.Id] };
             },
             _ => Task.FromResult(CleanupStepResult.Done));
@@ -143,7 +145,7 @@ public sealed class CleanupStepLoopTests(PostgresFixture postgres)
         // Bytes aus den gelöschten Dateien, nicht aus dem Plan (Re-Review R-M2).
         Assert.Equal((CleanupCandidateState.Deleted, CleanupStep.Done, 1L), (candidate.State, candidate.Step, candidate.Bytes));
         Assert.Equal([f.FileId], CleanupFiles.Read(candidate.FilesDeleted).Select(d => d.MediaFileId));
-        Assert.False(await check.ArrUnmonitorPending.AnyAsync(Ct));
+        Assert.False(await check.ExternalPendingActions.AnyAsync(Ct));
         var audit = await check.CleanupAuditEntries.SingleAsync(a => a.Action == CleanupAuditAction.DeletedViaArr, Ct);
         Assert.Equal(1, audit.Bytes);
         // Unmonitor im Schritt: genau ein Audit mit Instanz und Art (Re-Review R-B2).
@@ -221,9 +223,9 @@ public sealed class CleanupStepLoopTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task A_failed_plan_fails_the_candidate_without_calling_the_action(DatabaseKind kind)
     {
-        var f = await StartAsync(kind, postgres, CleanupAction.DeleteViaArr);
+        var f = await StartAsync(kind, postgres, CleanupAction.DeleteViaManager);
         await using var host = f.Host;
-        var action = new ScriptedAction(CleanupAction.DeleteViaArr);
+        var action = new ScriptedAction(CleanupAction.DeleteViaManager);
 
         var result = await f.Loop.ExecuteAsync(action, f.Execution(), CleanupPlan.Fail(CleanupErrors.ArrMismatch, "size differs"), Ct);
 
@@ -256,16 +258,16 @@ public sealed class CleanupStepLoopTests(PostgresFixture postgres)
     public async Task Shutdown_after_the_side_effect_still_stores_files_and_duty(DatabaseKind kind)
     {
         // Re-Review R-B1: Der Token bricht ab, nachdem *arr die Datei gelöscht hat; der Schritt muss trotzdem gespeichert sein.
-        var f = await StartAsync(kind, postgres, CleanupAction.DeleteViaArr);
+        var f = await StartAsync(kind, postgres, CleanupAction.DeleteViaManager);
         await using var host = f.Host;
         var arr = await AddArrAsync(host);
         using var shutdown = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        var action = new ScriptedAction(CleanupAction.DeleteViaArr, async _ =>
+        var action = new ScriptedAction(CleanupAction.DeleteViaManager, async _ =>
         {
             await shutdown.CancelAsync();
             return new CleanupStepResult(CleanupStep.FilesDeleted, [f.File])
             {
-                Unmonitor = [new ArrUnmonitorPending { ArrInstanceId = arr.Id, Kind = ArrUnmonitorKind.Movie, ArrIds = "{\"movieId\":21}" }],
+                Unmonitor = [ArrRows.Unmonitor(arr.Id, ArrUnmonitorKind.Movie, "{\"movieId\":21}")],
             };
         });
 
@@ -275,7 +277,7 @@ public sealed class CleanupStepLoopTests(PostgresFixture postgres)
         var candidate = await check.CleanupCandidates.SingleAsync(c => c.Id == f.CandidateId, Ct);
         Assert.Equal((CleanupCandidateState.Executing, CleanupStep.FilesDeleted), (candidate.State, candidate.Step));
         Assert.Equal([f.FileId], CleanupFiles.Read(candidate.FilesDeleted).Select(d => d.MediaFileId));
-        Assert.Equal(f.CandidateId, (await check.ArrUnmonitorPending.SingleAsync(Ct)).CandidateId);
+        Assert.Equal(f.CandidateId, (await check.ExternalPendingActions.SingleAsync(Ct)).CandidateId);
         Assert.Single(await ScanJobsAsync(host, f.LibraryId));
     }
 

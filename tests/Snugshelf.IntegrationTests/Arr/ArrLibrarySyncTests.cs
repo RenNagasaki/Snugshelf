@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Integrations.Arr;
@@ -100,10 +101,10 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
         public async Task<List<Row>> RowsAsync()
         {
             await using var context = await Running.ContextAsync();
-            var rows = await context.ArrLibraryEntries.AsNoTracking().ToListAsync(Ct);
+            var rows = await ArrRows.HoldingsAsync(context, Ct);
             return
             [
-                .. rows.Select(r => new Row(Hosts[r.ArrInstanceId], r.EntryId, r.Kind, r.TmdbId, r.TvdbId, r.QualityProfileId,
+                .. rows.Select(r => new Row(Hosts[r.InstanceId], r.EntryId, r.Kind, r.TmdbId, r.TvdbId, r.QualityProfileId,
                         r.HeldSeasons is null ? null : string.Join(',', r.HeldSeasons), r.SyncedAt))
                     .OrderBy(r => r.Host, StringComparer.Ordinal).ThenBy(r => r.Entry),
             ];
@@ -112,16 +113,13 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
         public async Task<Dictionary<(string Host, int Entry), Guid>> RowIdsAsync()
         {
             await using var context = await Running.ContextAsync();
-            return await context.ArrLibraryEntries.AsNoTracking().ToDictionaryAsync(r => (Hosts[r.ArrInstanceId], r.EntryId), r => r.Id, Ct);
+            return (await ArrRows.HoldingsAsync(context, Ct)).ToDictionary(r => (Hosts[r.InstanceId], r.EntryId), r => r.Id);
         }
 
         public async Task SeedAsync(Guid instanceId, int entryId)
         {
             await using var context = await Running.ContextAsync();
-            context.ArrLibraryEntries.Add(new ArrLibraryEntry
-            {
-                ArrInstanceId = instanceId, EntryId = entryId, Kind = DiscoverKind.Movie, TmdbId = "1", QualityProfileId = 6, SyncedAt = Clock.GetUtcNow(),
-            });
+            ArrRows.Holding(instanceId, entryId, DiscoverKind.Movie, "1", null, 6, null, Clock.GetUtcNow()).AddTo(context);
             await context.SaveChangesAsync(Ct);
         }
 
@@ -184,6 +182,60 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
             [kept[("radarr.test", 102)], kept[("sonarr.test", 201)], kept[("sonarr.test", 203)]]);
     }
 
+    private static JsonObject HeldSeries(int id, int? tmdbId, int? tvdbId) => new()
+    {
+        ["id"] = id, ["title"] = "Series " + id, ["path"] = $"/tv/{id}", ["monitored"] = true, ["qualityProfileId"] = 4,
+        ["tmdbId"] = tmdbId ?? 0, ["tvdbId"] = tvdbId ?? 0,
+        ["seasons"] = new JsonArray(new JsonObject { ["seasonNumber"] = 1, ["monitored"] = true }),
+    };
+
+    /// <summary>Every catalogue id row of the holdings, as <c>entry provider:key</c>, by entry and provider.</summary>
+    private static async Task<List<string>> CatalogueRowsAsync(Rig rig)
+    {
+        await using var context = await rig.Running.ContextAsync();
+        var rows = await (
+                from c in context.ExternalHoldingCatalogueIds.AsNoTracking()
+                join h in context.ExternalHoldings.AsNoTracking() on c.HoldingId equals h.Id
+                select new { h.ExternalEntryKey, c.Provider, c.Key })
+            .ToListAsync(Ct);
+        return [.. rows.OrderBy(r => int.Parse(r.ExternalEntryKey, System.Globalization.CultureInfo.InvariantCulture)).ThenBy(r => r.Provider, StringComparer.Ordinal)
+            .Select(r => $"{r.ExternalEntryKey} {r.Provider}:{r.Key}")];
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_series_keeps_one_holding_whose_catalogue_id_rows_follow_the_ids_of_its_entry(DatabaseKind kind)
+    {
+        await using var rig = await Rig.StartAsync(postgres, kind);
+        await rig.InstanceAsync(ArrKind.Sonarr, "sonarr.test");
+        var series = rig.Scenario("sonarr.test").Series;
+        series.Clear();
+        series.Add(HeldSeries(10, 1399, 121361));
+        series.Add(HeldSeries(9, null, 999));
+
+        await rig.Sync.RunAsync(Ct);
+
+        Assert.Equal(["9 tvdb:999", "10 tmdb:1399", "10 tvdb:121361"], await CatalogueRowsAsync(rig));
+        Assert.Equal([9, 10], (await rig.RowsAsync()).Select(r => r.Entry));
+        var holding = (await rig.RowIdsAsync())[("sonarr.test", 9)];
+
+        series[1]!["tmdbId"] = 555;
+        rig.Clock.Advance(TimeSpan.FromMinutes(15));
+        var gained = await rig.Sync.RunAsync(Ct);
+
+        Assert.Equal((0, 1, 0), (gained.Inserted, gained.Updated, gained.Deleted));
+        Assert.Equal(["9 tmdb:555", "9 tvdb:999", "10 tmdb:1399", "10 tvdb:121361"], await CatalogueRowsAsync(rig));
+        Assert.Equal(holding, (await rig.RowIdsAsync())[("sonarr.test", 9)]);
+
+        series[1]!["tvdbId"] = 0;
+        rig.Clock.Advance(TimeSpan.FromMinutes(15));
+        var lost = await rig.Sync.RunAsync(Ct);
+
+        Assert.Equal((0, 1, 0), (lost.Inserted, lost.Updated, lost.Deleted));
+        Assert.Equal(["9 tmdb:555", "10 tmdb:1399", "10 tvdb:121361"], await CatalogueRowsAsync(rig));
+        Assert.Equal(holding, (await rig.RowIdsAsync())[("sonarr.test", 9)]);
+    }
+
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task A_failing_instance_keeps_its_rows_and_rows_of_an_instance_whose_last_target_goes_are_deleted(DatabaseKind kind)
@@ -205,7 +257,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
 
         await using (var context = await rig.Running.ContextAsync())
         {
-            var target = await context.ArrRequestTargets.AsNoTracking().SingleAsync(t => t.ArrInstanceId == radarr, Ct);
+            var target = await context.ExternalServiceTargets.AsNoTracking().SingleAsync(t => t.ServiceId == radarr, Ct);
             Assert.Equal(HttpStatusCode.NoContent, (await rig.Running.SendAsync(HttpMethod.Delete, $"/integrations/arr/targets/{target.Id}")).StatusCode);
         }
         rig.Arr.Log.Clear();
@@ -227,7 +279,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
         rig.Scenario("radarr.test").Intercept = request =>
         {
             using var context = contexts.CreateDbContext();
-            context.ArrInstances.Where(i => i.Id == radarr).ExecuteDelete();
+            context.ExternalServices.Where(i => i.Id == radarr).ExecuteDelete();
             return null;
         };
 
@@ -251,7 +303,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
         scenario.Intercept = request =>
         {
             using var context = contexts.CreateDbContext();
-            context.ArrInstances.Where(i => i.Id == radarr).ExecuteUpdate(u => u.SetProperty(i => i.Name, "Renamed").SetProperty(i => i.Version, i => i.Version + 1));
+            context.ExternalServices.Where(i => i.Id == radarr).ExecuteUpdate(u => u.SetProperty(i => i.Name, "Renamed").SetProperty(i => i.Version, i => i.Version + 1));
             return null;
         };
         rig.Clock.Advance(TimeSpan.FromMinutes(15));
@@ -286,7 +338,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
         Assert.Equal([held[2], held[3]], await rig.RowsAsync());
 
         await using (var context = await rig.Running.ContextAsync())
-            await context.ArrInstances.Where(i => i.Id == sonarr).ExecuteDeleteAsync(Ct);
+            await context.ExternalServices.Where(i => i.Id == sonarr).ExecuteDeleteAsync(Ct);
         Assert.Empty(await rig.RowsAsync());
     }
 

@@ -221,8 +221,8 @@ public sealed class YouTubeLibraryTests(PostgresFixture postgres)
         Assert.Equal((HttpStatusCode.NotFound, YouTubeErrors.VideoNotFound), (foreign.StatusCode, await ItemHost.CodeAsync(foreign)));
         Assert.Equal((HttpStatusCode.BadRequest, YouTubeErrors.StateInvalid), (badState.StatusCode, await ItemHost.CodeAsync(badState)));
         await using var db = await scene.Host.ContextAsync();
-        var state = await db.YouTubeVideoStates.AsNoTracking().SingleAsync(Ct);
-        Assert.Equal(("vid00000012", 30, Start), (state.VideoId, state.PositionSeconds, state.UpdatedAt));
+        var state = await db.FeedEntryStates.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal(("vid00000012", 30, Start), (state.ExternalId, state.PositionSeconds, state.UpdatedAt));
     }
 
     [Theory]

@@ -100,7 +100,7 @@ public sealed class CleanupMatcher(
         }
         var context = new CleanupEvaluationContext(rule, shape.Conditions, users, now, free);
         var active = sessions.Snapshot().Where(s => s.State == SessionState.Active).Select(s => s.ItemId).ToHashSet();
-        var arrLookup = fields.Contains(CleanupConditionFields.InArrMonitored) ? new ArrLookup(ownership, arr, kinds, kindByLibrary) : null;
+        var arrLookup = fields.Contains(CleanupConditionFields.ManagerMonitored) ? new ArrLookup(ownership, arr, kinds, kindByLibrary) : null;
         var smart = fields.Contains(CleanupConditionFields.Collection)
             ? await SmartMembersAsync(db, shape.Conditions, liveLibraries, cancellationToken).ConfigureAwait(false)
             : null;
@@ -411,9 +411,9 @@ public sealed class CleanupMatcher(
     /// no file) = not monitored; no owner monitored while a file is <c>Unknown</c>/<c>Ambiguous</c> or an owner cannot be
     /// asked = unknown (trifft nicht).
     /// </summary>
-    private sealed class ArrLookup(IArrOwnership ownership, IArrClient arr, IItemKinds kinds, IReadOnlyDictionary<Guid, ArrKind?> kindByLibrary)
+    private sealed class ArrLookup(IArrOwnership ownership, IArrClient arr, IItemKinds kinds, IReadOnlyDictionary<Guid, ContentKind?> kindByLibrary)
     {
-        private readonly Dictionary<ArrKind, IArrOwnershipSnapshot> _snapshots = [];
+        private readonly Dictionary<ContentKind, IArrOwnershipSnapshot> _snapshots = [];
         private readonly Dictionary<Guid, IArrOwnershipSnapshot> _snapshotOf = [];
         private readonly Dictionary<(Guid Instance, int Series), Dictionary<(int Season, int Episode), bool>?> _episodes = [];
 

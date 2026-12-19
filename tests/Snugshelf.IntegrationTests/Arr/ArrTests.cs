@@ -19,6 +19,7 @@ using Snugshelf.Server.Http;
 using Snugshelf.Server.Libraries;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Tests;
+using Snugshelf.Core.Items.Kinds;
 
 namespace Snugshelf.IntegrationTests.Arr;
 
@@ -54,8 +55,8 @@ public sealed class ArrTests(PostgresFixture postgres)
         Assert.DoesNotContain(created.WebhookSecret, raw, StringComparison.Ordinal);
         await using (var context = await running.Host.Services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>().CreateDbContextAsync(Ct))
         {
-            var row = await context.ArrInstances.AsNoTracking().SingleAsync(Ct);
-            Assert.DoesNotContain(FakeArrHandler.ApiKey, row.ApiKeyEncrypted, StringComparison.Ordinal);
+            var row = await context.ExternalServices.AsNoTracking().SingleAsync(Ct);
+            Assert.DoesNotContain(FakeArrHandler.ApiKey, row.SecretEncrypted, StringComparison.Ordinal);
             Assert.NotEqual(created.WebhookSecret, row.WebhookSecretHash);
         }
 
@@ -74,6 +75,103 @@ public sealed class ArrTests(PostgresFixture postgres)
         await running.CreateLibraryAsync(LibraryTypeNames.Shows, running.Folder("tv"));
         Assert.Equal(HttpStatusCode.NoContent, (await running.SendAsync(HttpMethod.Delete, $"/integrations/arr/{created.Instance.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await running.SendAsync(HttpMethod.Get, $"/integrations/arr/{created.Instance.Id}")).StatusCode);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Instances_and_targets_are_stored_as_service_rows_of_the_arr_addon_with_one_default_per_content_kind_and_quality(DatabaseKind kind)
+    {
+        await using var running = await StartAsync(kind);
+        var movies = running.Folder("movies");
+        var other = running.Folder("other");
+        await running.CreateLibraryAsync(LibraryTypeNames.Movies, movies);
+        var radarr = (await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr.test", new ArrMapping("/movies", movies))).Instance.Id;
+        async Task<SnugshelfDbContext> Context() => await running.ContextAsync();
+
+        await using (var db = await Context())
+        {
+            var row = await db.ExternalServices.AsNoTracking().SingleAsync(s => s.Id == radarr, Ct);
+            Assert.Equal(("snugshelf.arr", "radarr", "radarr.test", "http://radarr.test", 0L), (row.AddonId, row.Kind, row.Name, row.BaseUrl, row.Version));
+            var settings = ArrServiceSettings.Parse(row.Settings)!;
+            Assert.Equal([new Core.Paths.PathMapping("/movies", movies)], settings.PathMappings);
+            Assert.False(settings.RemoveEntryAfterDelete);
+        }
+
+        var renamed = await running.SendAsync(HttpMethod.Put, $"/integrations/arr/{radarr}",
+            new { name = "Radarr HD", baseUrl = "http://radarr.test", pathMappings = new[] { new ArrMapping("/films", other) }, removeEntryAfterDelete = true });
+        Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
+        await using (var db = await Context())
+        {
+            var row = await db.ExternalServices.AsNoTracking().SingleAsync(s => s.Id == radarr, Ct);
+            var settings = ArrServiceSettings.Parse(row.Settings)!;
+            Assert.Equal(("Radarr HD", "radarr", 1L), (row.Name, row.Kind, row.Version));
+            Assert.Equal([new Core.Paths.PathMapping("/films", other)], settings.PathMappings);
+            Assert.True(settings.RemoveEntryAfterDelete);
+        }
+
+        var first = await running.ReadAsync<ArrRequestTargetView>(await running.SendAsync(HttpMethod.Post, $"/integrations/arr/{radarr}/targets",
+            new { name = "Standard", isDefault = true, qualityProfileId = 6, rootFolderPath = "/movies", tags = new[] { 3 }, minimumAvailability = ArrMinimumAvailability.InCinemas }),
+            HttpStatusCode.Created);
+        await using (var db = await Context())
+        {
+            var row = await db.ExternalServiceTargets.AsNoTracking().SingleAsync(t => t.Id == first.Id, Ct);
+            Assert.Equal((radarr, "movie", "standard", true, "Standard", 0L), (row.ServiceId, row.ContentKind, row.Quality, row.IsDefault, row.Name, row.Version));
+            var settings = ArrTargetSettings.Parse(row.Settings)!;
+            Assert.Equal((6, "/movies", ArrMinimumAvailability.InCinemas, (ArrSeriesType?)null, (bool?)null, true, false),
+                (settings.QualityProfileId, settings.RootFolderPath, settings.MinimumAvailability, settings.SeriesType, settings.SeasonFolders, settings.SearchOnAdd,
+                    settings.TagRequestsWithUser));
+            Assert.Equal([3], settings.Tags);
+        }
+
+        // A default of the same content kind and quality on another service clears the first one; a 4K default does not.
+        var radarr4K = (await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr4k.test", new ArrMapping("/movies", movies))).Instance.Id;
+        var uhd = await running.ReadAsync<ArrRequestTargetView>(await running.SendAsync(HttpMethod.Post, $"/integrations/arr/{radarr4K}/targets",
+            new { name = "4K", is4K = true, isDefault = true, qualityProfileId = 9, rootFolderPath = "/movies" }), HttpStatusCode.Created);
+        await using (var db = await Context())
+        {
+            var kept = await db.ExternalServiceTargets.AsNoTracking().SingleAsync(t => t.Id == first.Id, Ct);
+            Assert.Equal((true, 0L), (kept.IsDefault, kept.Version));
+        }
+        var second = await running.ReadAsync<ArrRequestTargetView>(await running.SendAsync(HttpMethod.Post, $"/integrations/arr/{radarr4K}/targets",
+            new { name = "Standard too", isDefault = true, qualityProfileId = 6, rootFolderPath = "/movies" }), HttpStatusCode.Created);
+        await using (var db = await Context())
+        {
+            var rows = await db.ExternalServiceTargets.AsNoTracking().OrderBy(t => t.Name).Select(t => new { t.Id, t.ServiceId, t.Quality, t.IsDefault, t.Version }).ToListAsync(Ct);
+            Assert.Equal(
+                [(uhd.Id, radarr4K, "uhd", true, 0L), (first.Id, radarr, "standard", false, 1L), (second.Id, radarr4K, "standard", true, 0L)],
+                rows.Select(r => (r.Id, r.ServiceId, r.Quality, r.IsDefault, r.Version)));
+        }
+
+        var edited = await running.SendAsync(HttpMethod.Put, $"/integrations/arr/targets/{first.Id}",
+            new { name = "Standard old", is4K = true, qualityProfileId = 9, rootFolderPath = "/movies", version = 1 });
+        Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
+        await using (var db = await Context())
+        {
+            var row = await db.ExternalServiceTargets.AsNoTracking().SingleAsync(t => t.Id == first.Id, Ct);
+            Assert.Equal(("Standard old", "uhd", false, 2L, 9), (row.Name, row.Quality, row.IsDefault, row.Version, ArrTargetSettings.Parse(row.Settings)!.QualityProfileId));
+        }
+        Assert.Equal(HttpStatusCode.NoContent, (await running.SendAsync(HttpMethod.Delete, $"/integrations/arr/targets/{first.Id}")).StatusCode);
+
+        // A pending action through the service refuses its deletion; nothing is removed.
+        await using (var db = await Context())
+        {
+            db.ExternalPendingActions.Add(ArrRows.Unmonitor(radarr4K, ArrUnmonitorKind.Movie, new ArrUnmonitorIds(MovieId: 21).Write()));
+            await db.SaveChangesAsync(Ct);
+        }
+        Assert.Equal((HttpStatusCode.Conflict, ArrErrors.UnmonitorPending),
+            await ArrTestHost.ProblemAsync(await running.SendAsync(HttpMethod.Delete, $"/integrations/arr/{radarr4K}")));
+        await using (var db = await Context())
+        {
+            Assert.Equal(2, await db.ExternalServices.CountAsync(Ct));
+            Assert.Equal(new[] { uhd.Id, second.Id }.Order(), (await db.ExternalServiceTargets.AsNoTracking().Select(t => t.Id).ToListAsync(Ct)).Order());
+            await db.ExternalPendingActions.ExecuteDeleteAsync(Ct);
+        }
+        Assert.Equal(HttpStatusCode.NoContent, (await running.SendAsync(HttpMethod.Delete, $"/integrations/arr/{radarr4K}")).StatusCode);
+        await using (var db = await Context())
+        {
+            Assert.Equal([radarr], await db.ExternalServices.AsNoTracking().Select(s => s.Id).ToListAsync(Ct));
+            Assert.Equal(0, await db.ExternalServiceTargets.CountAsync(Ct));
+        }
     }
 
     [Fact]
@@ -162,7 +260,7 @@ public sealed class ArrTests(PostgresFixture postgres)
         await running.CreateInstanceAsync(ArrKind.Sonarr, new ArrMapping("/tv", tv));
         running.Arr.Requests.Clear();
 
-        var dates = await running.Host.Services.GetRequiredService<IArrDateAdded>().GetByPathAsync(ArrKind.Sonarr, [tv], Ct);
+        var dates = await running.Host.Services.GetRequiredService<IArrDateAdded>().GetByPathAsync(ContentKind.Series, [tv], Ct);
 
         // Serie 12 hat keine Dateien, Serie 13 liegt unter /anime (kein Mapping, außerhalb der Bibliothek).
         Assert.Equal(["sonarr.test/base/api/v3/series", "sonarr.test/base/api/v3/episodefile?seriesId=11"], running.Arr.Requests);
@@ -180,7 +278,7 @@ public sealed class ArrTests(PostgresFixture postgres)
         running.Arr.Requests.Clear();
         var service = running.Host.Services.GetRequiredService<IArrDateAdded>();
 
-        var dates = await service.GetByPathAsync(ArrKind.Radarr, [movies], Ct);
+        var dates = await service.GetByPathAsync(ContentKind.Movie, [movies], Ct);
 
         Assert.Equal(["radarr.test/api/v3/movie"], running.Arr.Requests);
         var (path, added) = Assert.Single(dates);
@@ -188,9 +286,9 @@ public sealed class ArrTests(PostgresFixture postgres)
         Assert.Equal(2022, added.Year);
 
         running.Arr.Down = true;
-        Assert.Empty(await service.GetByPathAsync(ArrKind.Radarr, [movies], Ct));
+        Assert.Empty(await service.GetByPathAsync(ContentKind.Movie, [movies], Ct));
         running.Arr.Down = false;
-        Assert.Empty(await service.GetByPathAsync(ArrKind.Sonarr, [movies], Ct));
+        Assert.Empty(await service.GetByPathAsync(ContentKind.Series, [movies], Ct));
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Integrations;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Paths;
 using Snugshelf.Data;
 
@@ -19,8 +20,9 @@ public sealed partial class ArrOwnershipService(
     ArrEntryLoader loader,
     ILogger<ArrOwnershipService> logger) : IArrOwnership
 {
-    public async Task<IArrOwnershipSnapshot> LoadAsync(ArrKind kind, CancellationToken cancellationToken)
+    public async Task<IArrOwnershipSnapshot> LoadAsync(ContentKind content, CancellationToken cancellationToken)
     {
+        var kind = ArrKinds.Of(content);
         IReadOnlyList<ArrKindLibrary> all;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
             all = await libraries.LoadAsync(db, cancellationToken).ConfigureAwait(false);
@@ -33,7 +35,7 @@ public sealed partial class ArrOwnershipService(
                 LogNotOk(logger, instance.Instance.Id, result.State, result.Code);
             loaded.Add(result);
         }
-        return new Snapshot(kind, loaded, folders, loader, logger);
+        return new Snapshot(content, kind, loaded, folders, loader, logger);
     }
 
     public async Task<IReadOnlyList<ArrLibraryCoverage>> GetLibraryCoverageAsync(CancellationToken cancellationToken)
@@ -58,7 +60,7 @@ public sealed partial class ArrOwnershipService(
             var covering = instances
                 .Where(i => i.Roots is { } mapped && mapped.Any(root => library.Folders.Any(folder => Covers(root, folder))))
                 .Select(i => i.InstanceId).ToList();
-            return new ArrLibraryCoverage(library.LibraryId, kind, covering, instances.All(i => i.Roots is not null));
+            return new ArrLibraryCoverage(library.LibraryId, ArrKinds.ContentOf(kind), covering, instances.All(i => i.Roots is not null));
         })];
     }
 
@@ -85,9 +87,13 @@ public sealed partial class ArrOwnershipService(
         private readonly HashSet<ArrOwnershipCandidate> filesFailed = [];
         private readonly Dictionary<Guid, Dictionary<int, bool>> monitored = [];
 
-        public Snapshot(ArrKind kind, IReadOnlyList<ArrLoadedInstance> loaded, IReadOnlyList<string> folders, ArrEntryLoader loader, ILogger logger)
+        private readonly ArrKind kind;
+
+        public Snapshot(ContentKind content, ArrKind kind, IReadOnlyList<ArrLoadedInstance> loaded, IReadOnlyList<string> folders, ArrEntryLoader loader,
+            ILogger logger)
         {
-            Kind = kind;
+            Content = content;
+            this.kind = kind;
             resolver = new ArrOwnershipResolver(loaded.Select(l => l.Source));
             byId = loaded.ToDictionary(l => l.Instance.Instance.Id);
             Instances = [.. loaded.Select(l => new ArrOwnershipInstanceInfo(l.Instance.Instance.Id, l.Instance.Instance.Name, l.State))];
@@ -96,7 +102,7 @@ public sealed partial class ArrOwnershipService(
             this.logger = logger;
         }
 
-        public ArrKind Kind { get; }
+        public ContentKind Content { get; }
 
         public bool Complete => resolver.Complete;
 
@@ -119,7 +125,7 @@ public sealed partial class ArrOwnershipService(
         public async Task<IReadOnlyList<ArrOwnership>> ResolveAsync(IReadOnlyList<ArrOwnershipQuery> queries, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(queries);
-            if (Kind == ArrKind.Sonarr)
+            if (kind == ArrKind.Sonarr)
                 await LoadTieFilesAsync(queries, cancellationToken).ConfigureAwait(false);
             return [.. queries.Select(Resolve)];
         }

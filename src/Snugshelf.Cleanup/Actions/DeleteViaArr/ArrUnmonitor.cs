@@ -1,40 +1,8 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Integrations;
 
 namespace Snugshelf.Cleanup.Actions.DeleteViaArr;
-
-/// <summary>
-/// *arr-IDs einer Unmonitor-Pflicht (<c>ArrUnmonitorPending.ArrIds</c>, Re-Review R-M4): immer der ganze Scope des Kandidaten,
-/// nicht nur die schon gelöschten Dateien. <c>Movie</c>: <see cref="MovieId"/>. <c>Episode</c>: <see cref="SeriesId"/> und
-/// <see cref="EpisodeIds"/>. <c>Season</c>: dazu <see cref="SeasonNumber"/> (Staffel-Flag). <c>Series</c>: <see cref="SeriesId"/>.
-/// </summary>
-public sealed record ArrUnmonitorIds(int? MovieId = null, int? SeriesId = null, int? SeasonNumber = null, IReadOnlyList<int>? EpisodeIds = null)
-{
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-    };
-
-    public string Write() => JsonSerializer.Serialize(this, Json);
-
-    /// <summary>Liest <c>ArrIds</c>; unlesbares JSON → <c>null</c> (die Pflicht bleibt dann offen und zählt Fehlversuche).</summary>
-    public static ArrUnmonitorIds? Read(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return null;
-        try
-        {
-            return JsonSerializer.Deserialize<ArrUnmonitorIds>(json, Json);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-}
 
 /// <summary>
 /// Unmonitor nach DELETION_RULES „Zusätzlich für <c>DeleteViaArr</c>“ Punkt 3, eine Stelle für den Schritt der Aktion und den

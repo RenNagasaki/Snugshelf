@@ -1,9 +1,11 @@
 using System.Net;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.IntegrationTests.Arr;
 
 namespace Snugshelf.IntegrationTests.Requests;
 
@@ -21,16 +23,14 @@ public sealed class HeldRequestTests(PostgresFixture postgres)
 
     private static object Show(params int[] seasons) => new { kind = "show", catalogueId = "tmdb:1399", is4K = false, seasons };
 
-    private static ArrLibraryEntry Held(Guid instance, int entryId, DiscoverKind kind, string? tmdbId, int profile, string? tvdbId = null, List<int>? seasons = null) => new()
-    {
-        ArrInstanceId = instance, EntryId = entryId, Kind = kind, TmdbId = tmdbId, TvdbId = tvdbId, QualityProfileId = profile, HeldSeasons = seasons,
-        SyncedAt = RequestRig.Start,
-    };
+    private static ArrHoldingSeed Held(Guid instance, int entryId, DiscoverKind kind, string? tmdbId, int profile, string? tvdbId = null, List<int>? seasons = null) =>
+        ArrRows.Holding(instance, entryId, kind, tmdbId, tvdbId, profile, seasons, RequestRig.Start);
 
-    private static async Task HoldAsync(RequestRig rig, params ArrLibraryEntry[] rows)
+    private static async Task HoldAsync(RequestRig rig, params ArrHoldingSeed[] rows)
     {
         await using var db = await rig.ContextAsync();
-        db.ArrLibraryEntries.AddRange(rows);
+        foreach (var row in rows)
+            row.AddTo(db);
         await db.SaveChangesAsync(Ct);
     }
 

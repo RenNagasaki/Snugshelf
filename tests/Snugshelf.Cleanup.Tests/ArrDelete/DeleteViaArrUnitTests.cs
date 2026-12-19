@@ -3,6 +3,7 @@ using Snugshelf.Cleanup.Actions.DeleteViaArr;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Integrations;
+using Snugshelf.Core.Items.Kinds;
 
 namespace Snugshelf.Cleanup.Tests.ArrDelete;
 
@@ -16,7 +17,7 @@ public sealed class DeleteViaArrUnitTests
     /// <summary>Coverage as <see cref="IArrOwnership.GetLibraryCoverageAsync"/> reports it (system boundary: it asks *arr).</summary>
     private sealed class FixedCoverage(params ArrLibraryCoverage[] rows) : IArrOwnership
     {
-        public Task<IArrOwnershipSnapshot> LoadAsync(ArrKind kind, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IArrOwnershipSnapshot> LoadAsync(ContentKind content, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<ArrLibraryCoverage>> GetLibraryCoverageAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ArrLibraryCoverage>>(rows);
@@ -24,13 +25,13 @@ public sealed class DeleteViaArrUnitTests
 
     private static Library Library() => new() { Name = "l", Type = "movies" };
 
-    private static ArrLibraryCoverage Covered(Library library) => new(library.Id, ArrKind.Radarr, [Instance], true);
+    private static ArrLibraryCoverage Covered(Library library) => new(library.Id, ContentKind.Movie, [Instance], true);
 
-    private static ArrLibraryCoverage Uncovered(Library library, bool complete = true) => new(library.Id, ArrKind.Radarr, [], complete);
+    private static ArrLibraryCoverage Uncovered(Library library, bool complete = true) => new(library.Id, ContentKind.Movie, [], complete);
 
     private static Task<string?> ArmAsync(IArrOwnership coverage, params Library[] libraries) =>
         new DeleteViaArrAction(null!, null!, coverage, null!, null!).CheckArmAsync(
-            new CleanupArmContext(new CleanupRule { Name = "r", NameKey = "r", Action = CleanupAction.DeleteViaArr }, CleanupConditions.Parse("{}"), libraries, []), Ct);
+            new CleanupArmContext(new CleanupRule { Name = "r", NameKey = "r", Action = CleanupAction.DeleteViaManager }, CleanupConditions.Parse("{}"), libraries, []), Ct);
 
     [Fact]
     public async Task Arming_needs_an_instance_covering_every_library_of_the_rule()
@@ -54,7 +55,7 @@ public sealed class DeleteViaArrUnitTests
     {
         var season = new ArrUnmonitorIds(SeriesId: 41, SeasonNumber: 1, EpisodeIds: [4101, 4102]);
         Assert.Equal("""{"seriesId":41,"seasonNumber":1,"episodeIds":[4101,4102]}""", season.Write());
-        var read = ArrUnmonitorIds.Read(season.Write())!;
+        var read = ArrUnmonitorIds.Parse(season.Write())!;
         Assert.Equal((41, 1, (int?)null), (read.SeriesId!.Value, read.SeasonNumber!.Value, read.MovieId));
         Assert.Equal([4101, 4102], read.EpisodeIds!);
         Assert.Equal("""{"movieId":31}""", new ArrUnmonitorIds(MovieId: 31).Write());
@@ -64,5 +65,5 @@ public sealed class DeleteViaArrUnitTests
     [InlineData("")]
     [InlineData("not json")]
     [InlineData("[1,2]")]
-    public void Unreadable_duty_ids_are_null(string json) => Assert.Null(ArrUnmonitorIds.Read(json));
+    public void Unreadable_duty_ids_are_null(string json) => Assert.Null(ArrUnmonitorIds.Parse(json));
 }

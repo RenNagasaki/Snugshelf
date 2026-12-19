@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Database;
@@ -10,6 +11,7 @@ using Snugshelf.IntegrationTests.Requests;
 using Snugshelf.Server.Tests;
 using Snugshelf.Server.Views.Routes.Browse;
 using static Snugshelf.IntegrationTests.Views.Routes.Browse.HomeViewTests;
+using Snugshelf.IntegrationTests.Arr;
 
 namespace Snugshelf.IntegrationTests.Views.Routes.Browse;
 
@@ -44,7 +46,7 @@ public sealed class DiscoverViewTests(PostgresFixture postgres)
         var request = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(jane,
             new { kind = "movie", catalogueId = "tmdb:603", is4K = true, qualityProfileId = 9, rootFolderPath = "/movies", tags = new[] { 3 } }));
         var row = await rig.RowAsync(request.Id);
-        rig.Scenario("radarr4k.test").Queue.Add(new JsonObject { ["id"] = 1, ["movieId"] = row.ArrEntryId, ["size"] = 1000, ["sizeleft"] = 600 });
+        rig.Scenario("radarr4k.test").Queue.Add(new JsonObject { ["id"] = 1, ["movieId"] = ArrRows.EntryOf(row), ["size"] = 1000, ["sizeleft"] = 600 });
         await rig.Sync.RunAsync(Ct);
         var kit = await ViewTestKit.CreateAsync(rig.Running.Host, rig.Running.Client, TestAuth.User(jane));
         return new Scene(rig, kit, new KitUser(jane, false), new KitUser(bob, false), new KitUser(rig.AdminId, true), request.Id);

@@ -5,6 +5,7 @@ using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
@@ -383,7 +384,7 @@ public sealed partial class DiscoverService(
         var key = (title.Kind, title.CatalogueId);
         var local = (await LocalTitles.ReadAsync(db, kinds, viewer, [key], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(key, LocalTitle.None(kind));
         var requests = (await LocalTitles.OpenRequestsAsync(db, [key], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(key) ?? [];
-        var tvdbId = title.AlternateIds is not null && title.AlternateIds.TryGetValue("tvdb", out var tvdb) ? tvdb : null;
+        var tvdbId = title.AlternateIds is not null && title.AlternateIds.TryGetValue(TransitionalCatalogue.TvdbProviderId, out var tvdb) ? tvdb : null;
         var held = TransitionalCatalogue.IsTmdb(title.CatalogueId)
             ? await ArrLibraryQueries.HeldForTitleAsync(db, title.Kind, title.CatalogueId.Key, tvdbId, time.GetUtcNow(), cancellationToken).ConfigureAwait(false)
             : [];
@@ -398,9 +399,9 @@ public sealed partial class DiscoverService(
 
     private async Task<RequestRightsView> RightsAsync(SnugshelfDbContext db, Guid userId, bool isAdmin, DiscoverKind kind, CancellationToken cancellationToken)
     {
-        var arrKind = kind == DiscoverKind.Movie ? ArrKind.Radarr : ArrKind.Sonarr;
-        var defaults = await db.ArrRequestTargets.AsNoTracking().Where(t => t.Kind == arrKind && t.IsDefault).Select(t => t.Is4K)
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var contentKind = RequestTargetKeys.ContentKindOf(kind);
+        var defaults = await db.ExternalServiceTargets.AsNoTracking().Where(t => t.ContentKind == contentKind && t.IsDefault)
+            .Select(t => t.Quality == ExternalQuality.Uhd).ToListAsync(cancellationToken).ConfigureAwait(false);
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId, cancellationToken).ConfigureAwait(false);
         if (user is null)
             return new RequestRightsView(false, false, false, false, false, null, null, defaults.Contains(false), defaults.Contains(true));

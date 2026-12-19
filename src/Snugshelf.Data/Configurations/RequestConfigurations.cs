@@ -36,15 +36,15 @@ internal sealed class MediaRequestConfiguration : IEntityTypeConfiguration<Media
         builder.Property(r => r.PosterPath).HasMaxLength(Person.MaxProfilePathLength);
         builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(16);
         builder.Property(r => r.Seasons).HasMaxLength(4000).HasConversion(IntListToJson(), IntListComparer);
-        builder.Property(r => r.Tags).HasMaxLength(4000).HasConversion(IntListToJson(), IntListComparer);
         builder.Property(r => r.AiredEpisodes).HasMaxLength(20000).HasConversion(EpisodeMapToJson(), EpisodeMapComparer);
-        builder.Property(r => r.RootFolderPath).HasMaxLength(ArrRequestTarget.MaxRootFolderLength);
+        builder.Property(r => r.TargetSettings).HasMaxLength(MediaRequest.MaxTargetSettingsLength);
+        builder.Property(r => r.ExternalEntryKey).HasMaxLength(MediaRequest.MaxEntryKeyLength);
         builder.Property(r => r.FailureCode).HasMaxLength(MediaRequest.MaxFailureCodeLength);
         builder.Property(r => r.DeclineReason).HasMaxLength(MediaRequest.MaxDeclineReasonLength);
         builder.HasOne<User>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<User>().WithMany().HasForeignKey(r => r.DecidedByUserId).OnDelete(DeleteBehavior.SetNull);
-        builder.HasOne<ArrRequestTarget>().WithMany().HasForeignKey(r => r.TargetId).OnDelete(DeleteBehavior.SetNull);
-        builder.HasOne<ArrInstance>().WithMany().HasForeignKey(r => r.ArrInstanceId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<ExternalServiceTarget>().WithMany().HasForeignKey(r => r.TargetId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<ExternalService>().WithMany().HasForeignKey(r => r.ServiceId).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(r => new { r.UserId, r.CreatedAt });
         builder.HasIndex(r => r.Status);
         builder.HasIndex(r => new { r.Kind, r.CatalogueProvider, r.CatalogueKey });
@@ -72,21 +72,4 @@ internal sealed class MediaRequestConfiguration : IEntityTypeConfiguration<Media
 
     private static string Serialize(Dictionary<int, List<int>>? map) =>
         map == null ? string.Empty : JsonSerializer.Serialize(new SortedDictionary<int, List<int>>(map), (JsonSerializerOptions?)null);
-}
-
-internal sealed class ArrLibraryEntryConfiguration : IEntityTypeConfiguration<ArrLibraryEntry>
-{
-    public void Configure(EntityTypeBuilder<ArrLibraryEntry> builder)
-    {
-        builder.ToTable("ArrLibraryEntry");
-        builder.Property(e => e.Kind).HasConversion<string>().HasMaxLength(10);
-        builder.Property(e => e.TmdbId).HasMaxLength(ExternalId.MaxValueLength);
-        builder.Property(e => e.TvdbId).HasMaxLength(ExternalId.MaxValueLength);
-        builder.Property(e => e.HeldSeasons).HasMaxLength(4000)
-            .HasConversion(MediaRequestConfiguration.IntListConverter(), MediaRequestConfiguration.IntLists);
-        builder.HasOne<ArrInstance>().WithMany().HasForeignKey(e => e.ArrInstanceId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasIndex(e => new { e.ArrInstanceId, e.EntryId }).IsUnique();
-        builder.HasIndex(e => new { e.Kind, e.TmdbId });
-        builder.HasIndex(e => new { e.Kind, e.TvdbId });
-    }
 }

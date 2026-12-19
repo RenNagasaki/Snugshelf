@@ -216,7 +216,8 @@ public sealed class YouTubeAccountService(
         await db.YouTubeAccountLinks.Where(l => l.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.YouTubeChannelMutes.Where(m => m.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.YouTubeSeenVideos.Where(v => v.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-        await db.YouTubeVideoStates.Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await db.FeedEntryStates.Where(s => s.UserId == userId && s.SourceKind == TransitionalFeeds.YouTubeSourceKind)
+            .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.UserNotifications.Where(n => n.UserId == userId && n.Kind == NotificationKinds.YouTubeVideo).ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
     }

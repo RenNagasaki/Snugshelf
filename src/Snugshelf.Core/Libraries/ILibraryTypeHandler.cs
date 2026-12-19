@@ -30,9 +30,6 @@ public interface ILibraryTypeHandler
     /// </summary>
     ParsedMediaPath? ParsePath(string relativePath);
 
-    /// <summary>The *arr kind that fills libraries of this type (D145), <c>null</c> when none does. The only such mapping.</summary>
-    ArrKind? ArrKind => null;
-
     /// <summary>Libraries of this type have folders (D155); without, <c>library.folders_required</c> does not apply.</summary>
     bool HasFolders => true;
 
@@ -102,15 +99,29 @@ public enum IdentityImpact
     RefreshThenRematch,
 }
 
-/// <summary>The *arr kind per library type from the handlers (D145); the first handler of a type wins.</summary>
-public static class LibraryArrKinds
+/// <summary>
+/// The content kind of a library type (D165 (3)): the single content kind of its top-level kinds. A type with none, or
+/// with more than one, has no content kind, so no media manager covers its libraries.
+/// </summary>
+public static class LibraryContentKinds
 {
-    public static IReadOnlyDictionary<string, ArrKind?> Map(IEnumerable<ILibraryTypeHandler> handlers)
+    public static ContentKind? Of(ILibraryTypeHandler handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        var kinds = handler.Kinds.Where(k => k.Role.IsTopLevel() && k.ContentKind is not null).Select(k => k.ContentKind!.Value).Distinct().ToList();
+        return kinds.Count == 1 ? kinds[0] : null;
+    }
+
+    /// <summary>Per library type; the first handler of a type wins.</summary>
+    public static IReadOnlyDictionary<string, ContentKind?> Map(IEnumerable<ILibraryTypeHandler> handlers)
     {
         ArgumentNullException.ThrowIfNull(handlers);
-        var kinds = new Dictionary<string, ArrKind?>(StringComparer.Ordinal);
+        var kinds = new Dictionary<string, ContentKind?>(StringComparer.Ordinal);
         foreach (var handler in handlers)
-            kinds.TryAdd(handler.LibraryType, handler.ArrKind);
+        {
+            if (!kinds.ContainsKey(handler.LibraryType))
+                kinds.Add(handler.LibraryType, Of(handler));
+        }
         return kinds;
     }
 }

@@ -5,6 +5,7 @@ using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Requests;
@@ -15,13 +16,21 @@ using Snugshelf.Data.Requests;
 namespace Snugshelf.Integrations.Requests;
 
 /// <summary>
-/// The request flow (D146, REQUESTS "Request flow"). The catalogue title is read before any lock; the create step holds
-/// <c>media-request-user</c> and <c>arr-request</c> around the rights, quota, duplicate and presence checks and the insert;
-/// sending holds only <c>arr-request</c> (the sending protocol): re-read under the lock, commit <c>Approved</c> before the
-/// *arr call, then a conditional update to <c>Sent</c> or <c>Failed</c>. <c>request-changed</c> goes out after the locks are
-/// released. The sync calls <see cref="ResendAsync"/>; this service never calls the sync.
+/// The request flow (D146, REQUESTS "Request flow"). The catalogue title is read before any lock. Every operation resolves
+/// its request target and that target's service without a lock, takes its locks and re-resolves before any write; a
+/// create, approve, retry or cancel whose service moved meanwhile releases and starts over, after
+/// <see cref="MaxServiceRounds"/> rounds it answers 409 <c>item.conflict</c>. The create holds <c>media-request-user</c>,
+/// <c>request-title</c> (the duplicate invariant of D146 (4) across every service) and <c>request-send</c> of the
+/// service around the rights, quota, duplicate and presence checks and the insert; approve holds <c>request-send</c> and
+/// <c>request-title</c> only when the seasons change; retry, resend and cancel hold <c>request-send</c>; without a
+/// resolvable target no send lock is taken; decline holds none. Sending (the sending protocol): re-read under the lock,
+/// commit <c>Approved</c> before the *arr call, send only when the re-resolved service is the locked one (otherwise the
+/// row stays <c>Approved</c> for the next resend), then a conditional update to <c>Sent</c> or <c>Failed</c>.
+/// <c>request-changed</c> goes out after the locks are released. The sync calls <see cref="ResendAsync"/>; this service
+/// never calls the sync. <see cref="IRequestLockProbe"/> marks the points between resolve and lock and before the insert
+/// for tests.
 /// </summary>
-public sealed partial class RequestService(
+internal sealed partial class RequestService(
     IDbContextFactory<SnugshelfDbContext> contexts,
     IJobLock locks,
     IDiscoverTitles titles,
@@ -32,14 +41,17 @@ public sealed partial class RequestService(
     IAdminNotices notices,
     IEventBus events,
     RequestViews views,
+    IRequestLockProbe probe,
     TimeProvider time,
     ILogger<RequestService> logger) : IRequestService
 {
     public const int PageSize = 50;
 
-    private const int MaxRootFolderLength = ArrRequestTarget.MaxRootFolderLength;
+    private const int MaxRootFolderLength = ArrTargetSettings.MaxRootFolderLength;
 
     private const int MaxTags = 100;
+
+    public const int MaxServiceRounds = 3;
 
     public async Task<RequestResult<RequestView>> CreateAsync(RequestActor actor, RequestCreate input, CancellationToken cancellationToken)
     {
@@ -74,15 +86,14 @@ public sealed partial class RequestService(
                 return Fail<RequestView>(StatusCodes.Status409Conflict, RequestErrors.NoTvdb, "TMDB knows no TVDB id for this show, Sonarr cannot add it.");
         }
 
-        Created created;
-        await using (await locks.AcquireAllAsync([JobLockKeys.MediaRequestUser(actor.UserId), RequestTitleIds.LockKey(title.Kind, title.CatalogueId)], cancellationToken)
-            .ConfigureAwait(false))
-        {
-            var result = await CreateLockedAsync(actor, input, title, asked, cancellationToken).ConfigureAwait(false);
-            if (result.Value is not { } value)
-                return Fail<RequestView>(result.Status, result.Code!, result.Message!);
-            created = value;
-        }
+        var result = await UnderServiceLocksAsync(
+            new RequestLockProbeContext(RequestLockOperation.Create, title.Kind, title.CatalogueId, null),
+            (db, ct) => CreateTargetAsync(db, input, title.Kind, ct),
+            service => [JobLockKeys.MediaRequestUser(actor.UserId), JobLockKeys.RequestTitle(title.Kind, title.CatalogueId), .. SendKeys(service, title.CatalogueId)],
+            (service, ct) => CreateLockedAsync(actor, input, title, asked, service, ct),
+            cancellationToken).ConfigureAwait(false);
+        if (result.Value is not { } created)
+            return Fail<RequestView>(result.Status, result.Code!, result.Message!);
 
         if (created.Status == MediaRequestStatus.Pending)
             events.Publish(new RequestChangedClientEvent(actor.UserId, created.Id, RequestChangedClientEvent.StatusOf(MediaRequestStatus.Pending)));
@@ -95,31 +106,28 @@ public sealed partial class RequestService(
 
     private sealed record Created(Guid Id, MediaRequestStatus Status, long Version);
 
-    /// <summary>Steps 1, 4, 5 and 6 under the create locks: rights, request target, duplicates and presence, quota, insert.</summary>
-    private async Task<RequestResult<Created>> CreateLockedAsync(
-        RequestActor actor, RequestCreate input, DiscoverTitle title, IReadOnlyList<int>? asked, CancellationToken cancellationToken)
+    /// <summary>
+    /// Steps 1, 4, 5 and 6 under the create locks: request target (re-resolved; <c>null</c> when its service is not
+    /// <paramref name="lockedService"/>), rights, duplicates and presence, quota, insert.
+    /// </summary>
+    private async Task<RequestResult<Created>?> CreateLockedAsync(
+        RequestActor actor, RequestCreate input, DiscoverTitle title, IReadOnlyList<int>? asked, Guid? lockedService, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var target = await CreateTargetAsync(db, input, title.Kind, cancellationToken).ConfigureAwait(false);
+        if (target?.ServiceId != lockedService)
+            return null;
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actor.UserId && !u.IsSystem, cancellationToken).ConfigureAwait(false);
         var principal = user is null ? null : RequestPrincipal.Of(user, actor.IsAdmin);
         if (principal is null || !RequestRights.MayRequest(principal, input.Is4K))
             return Fail<Created>(StatusCodes.Status403Forbidden, RequestErrors.Forbidden, "You may not request titles.");
 
-        ArrRequestTarget? target;
-        if (input.TargetId is { } chosen)
-        {
-            target = await db.ArrRequestTargets.AsNoTracking().SingleOrDefaultAsync(t => t.Id == chosen, cancellationToken).ConfigureAwait(false);
-            if (target is null || target.Kind != ArrKindOf(title.Kind) || target.Is4K != input.Is4K)
-                return Fail<Created>(StatusCodes.Status409Conflict, RequestErrors.TargetInvalid, "The request target does not exist or does not fit kind and quality.");
-        }
-        else
-        {
-            target = await DefaultTargetAsync(db, title.Kind, input.Is4K, cancellationToken).ConfigureAwait(false);
-            if (target is null)
-                return NoTarget<Created>(input.Is4K);
-        }
+        if (input.TargetId is not null && (target is null || !RequestTargetKeys.Fits(target, title.Kind, input.Is4K)))
+            return Fail<Created>(StatusCodes.Status409Conflict, RequestErrors.TargetInvalid, "The request target does not exist or does not fit kind and quality.");
+        if (target is null)
+            return NoTarget<Created>(input.Is4K);
         var held = await HeldAsync(db, title.Kind, title.CatalogueId, title.AlternateIds, cancellationToken).ConfigureAwait(false);
-        if (!input.Is4K && await HeldIn4KAsync(db, title.Kind, title.CatalogueId, target.ArrInstanceId, held, cancellationToken).ConfigureAwait(false))
+        if (!input.Is4K && await HeldIn4KAsync(db, title.Kind, title.CatalogueId, target.ServiceId, held, cancellationToken).ConfigureAwait(false))
             return AlreadyAvailable<Created>();
         var heldInQuality = held.Where(h => h.Is4K == input.Is4K).ToList();
 
@@ -164,6 +172,8 @@ public sealed partial class RequestService(
                 $"The {(title.Kind == DiscoverKind.Movie ? "movie" : "show")} quota leaves {remaining}.");
         }
 
+        await probe.BeforeInsertAsync(new RequestLockProbeContext(RequestLockOperation.Create, title.Kind, title.CatalogueId, null), cancellationToken)
+            .ConfigureAwait(false);
         var autoApprove = RequestRights.AutoApproves(principal, input.Is4K);
         var request = new MediaRequest
         {
@@ -183,9 +193,12 @@ public sealed partial class RequestService(
             AiredEpisodesAt = aired is null ? null : now,
             Status = autoApprove ? MediaRequestStatus.Approved : MediaRequestStatus.Pending,
             TargetId = target.Id,
-            QualityProfileId = input.QualityProfileId,
-            RootFolderPath = input.RootFolderPath?.Trim(),
-            Tags = input.Tags is null ? null : [.. input.Tags.Distinct().Order()],
+            TargetSettings = ArrRequestOverrides.ToColumn(new ArrRequestOverrides
+            {
+                QualityProfileId = input.QualityProfileId,
+                RootFolderPath = input.RootFolderPath?.Trim(),
+                Tags = input.Tags is null ? null : [.. input.Tags.Distinct().Order()],
+            }),
             DecidedAt = autoApprove ? now : null,
             CreatedAt = now,
         };
@@ -224,23 +237,33 @@ public sealed partial class RequestService(
                 return Fail<RequestView>(StatusCodes.Status400BadRequest, RequestErrors.SeasonInvalid, "List at least one season that exists at TMDB.");
         }
 
-        SendOutcome outcome;
-        RequestResult<RequestView> view;
-        await using (await locks.AcquireAsync(RequestTitleIds.LockKey(current.Kind, RequestTitleIds.Of(current)), cancellationToken).ConfigureAwait(false))
-        {
-            var approved = await ApproveLockedAsync(actor, requestId, input, title, seasons, cancellationToken).ConfigureAwait(false);
-            if (approved.Value is not { } version)
-                return Fail<RequestView>(approved.Status, approved.Code!, approved.Message!);
-            outcome = await SendLockedAsync(requestId, version, title?.IsAnime ?? false, cancellationToken).ConfigureAwait(false);
-            view = await ViewAsync(actor, requestId, cancellationToken).ConfigureAwait(false);
-        }
-        await PublishAsync(outcome, cancellationToken).ConfigureAwait(false);
-        return view;
+        var catalogueId = RequestTitleIds.Of(current);
+        var seasonsChange = seasons is not null && !seasons.SequenceEqual(current.Seasons ?? []);
+        var result = await UnderServiceLocksAsync(
+            new RequestLockProbeContext(RequestLockOperation.Approve, current.Kind, catalogueId, requestId),
+            (db, ct) => DecisionTargetAsync(db, current, input.TargetId, ct),
+            service => [.. seasonsChange ? [JobLockKeys.RequestTitle(current.Kind, catalogueId)] : Array.Empty<string>(), .. SendKeys(service, catalogueId)],
+            async (service, ct) =>
+            {
+                var approved = await ApproveLockedAsync(actor, requestId, input, title, seasons, service, ct).ConfigureAwait(false);
+                if (approved is null)
+                    return null;
+                if (approved.Value is not { } version)
+                    return Fail<Decided>(approved.Status, approved.Code!, approved.Message!);
+                var outcome = await SendLockedAsync(requestId, version, title?.IsAnime ?? false, service, ct).ConfigureAwait(false);
+                return RequestResult<Decided>.Ok(new Decided(outcome, await ViewAsync(actor, requestId, ct).ConfigureAwait(false)));
+            },
+            cancellationToken).ConfigureAwait(false);
+        return await PublishAsync(result, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Approve under the title lock: <c>Pending|Failed -> Approved</c> with the version check, committed before sending.</summary>
-    private async Task<RequestResult<long?>> ApproveLockedAsync(
-        RequestActor actor, Guid requestId, RequestDecision input, DiscoverTitle? title, IReadOnlyList<int>? seasons, CancellationToken cancellationToken)
+    /// <summary>
+    /// Approve under the send lock of <paramref name="lockedService"/>: <c>Pending|Failed -> Approved</c> with the version
+    /// check, committed before sending; <c>null</c> (nothing written) when the decision's target is on another service.
+    /// </summary>
+    private async Task<RequestResult<long?>?> ApproveLockedAsync(
+        RequestActor actor, Guid requestId, RequestDecision input, DiscoverTitle? title, IReadOnlyList<int>? seasons, Guid? lockedService,
+        CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var request = await db.MediaRequests.SingleOrDefaultAsync(r => r.Id == requestId, cancellationToken).ConfigureAwait(false);
@@ -250,34 +273,37 @@ public sealed partial class RequestService(
             return Conflict<long?>();
         if (request.Status is not (MediaRequestStatus.Pending or MediaRequestStatus.Failed))
             return InvalidState<long?>("Only pending or failed requests can be approved.");
+        var resolved = await DecisionTargetAsync(db, request, input.TargetId, cancellationToken).ConfigureAwait(false);
+        if (resolved?.ServiceId != lockedService)
+            return null;
 
+        var overrides = ArrRequestOverrides.Parse(request.TargetSettings) ?? new ArrRequestOverrides();
         if (input.TargetId is { } chosen)
         {
-            var target = await db.ArrRequestTargets.AsNoTracking().SingleOrDefaultAsync(t => t.Id == chosen, cancellationToken).ConfigureAwait(false);
-            if (target is null || target.Kind != ArrKindOf(request.Kind) || target.Is4K != request.Is4K)
+            if (resolved is null || !RequestTargetKeys.Fits(resolved, request.Kind, request.Is4K))
                 return Fail<long?>(StatusCodes.Status409Conflict, RequestErrors.TargetInvalid, "The request target does not exist or does not fit kind and quality.");
             if (request.TargetId != chosen)
-                (request.QualityProfileId, request.RootFolderPath, request.Tags) = (null, null, null);
+                overrides = new ArrRequestOverrides();
             request.TargetId = chosen;
         }
         else if (request.TargetId is null)
         {
             // The chosen request target is gone: its overrides go with it (fallback to the default).
-            (request.QualityProfileId, request.RootFolderPath, request.Tags) = (null, null, null);
+            overrides = new ArrRequestOverrides();
         }
         var adminOverrides = input.QualityProfileId is not null || input.RootFolderPath is not null || input.Tags is not null;
-        if (input.QualityProfileId is not null)
-            request.QualityProfileId = input.QualityProfileId;
-        if (input.RootFolderPath is not null)
-            request.RootFolderPath = input.RootFolderPath.Trim();
-        if (input.Tags is not null)
-            request.Tags = [.. input.Tags.Distinct().Order()];
-        var resolved = await ResolveTargetAsync(db, request, cancellationToken).ConfigureAwait(false);
+        overrides = overrides with
+        {
+            QualityProfileId = input.QualityProfileId ?? overrides.QualityProfileId,
+            RootFolderPath = input.RootFolderPath?.Trim() ?? overrides.RootFolderPath,
+            Tags = input.Tags is null ? overrides.Tags : [.. input.Tags.Distinct().Order()],
+        };
+        request.TargetSettings = ArrRequestOverrides.ToColumn(overrides);
         if (resolved is null)
             return NoTarget<long?>(request.Is4K);
         if (request.TargetId is null && adminOverrides)
             request.TargetId = resolved.Id;
-        if (!request.Is4K && await HeldIn4KAsync(db, request, resolved.ArrInstanceId, cancellationToken).ConfigureAwait(false))
+        if (!request.Is4K && await HeldIn4KAsync(db, request, resolved.ServiceId, cancellationToken).ConfigureAwait(false))
             return AlreadyAvailable<long?>();
 
         var now = Now();
@@ -292,6 +318,8 @@ public sealed partial class RequestService(
             request.AiredEpisodes = AiredOf(title!, seasons);
             request.AiredEpisodesAt = now;
         }
+        await probe.BeforeInsertAsync(new RequestLockProbeContext(RequestLockOperation.Approve, request.Kind, RequestTitleIds.Of(request), request.Id),
+            cancellationToken).ConfigureAwait(false);
         request.Status = MediaRequestStatus.Approved;
         request.FailureCode = null;
         request.DecidedByUserId = actor.UserId;
@@ -326,40 +354,57 @@ public sealed partial class RequestService(
             anime = show.IsAnime;
         }
 
-        SendOutcome outcome;
-        RequestResult<RequestView> view;
-        await using (await locks.AcquireAsync(RequestTitleIds.LockKey(current.Kind, RequestTitleIds.Of(current)), cancellationToken).ConfigureAwait(false))
-        {
-            long version;
-            await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+        var catalogueId = RequestTitleIds.Of(current);
+        var result = await UnderServiceLocksAsync(
+            new RequestLockProbeContext(RequestLockOperation.Retry, current.Kind, catalogueId, requestId),
+            (db, ct) => ResolveTargetAsync(db, current, ct),
+            service => SendKeys(service, catalogueId),
+            async (service, ct) =>
             {
-                var request = await db.MediaRequests.SingleOrDefaultAsync(r => r.Id == requestId, cancellationToken).ConfigureAwait(false);
-                if (request is null)
-                    return NotFound<RequestView>();
-                if (request.Status != MediaRequestStatus.Failed)
-                    return request.Version == current.Version ? InvalidState<RequestView>("Only failed requests can be retried.") : Conflict<RequestView>();
-                var resolved = await ResolveTargetAsync(db, request, cancellationToken).ConfigureAwait(false);
-                if (resolved is null)
-                    return NoTarget<RequestView>(request.Is4K);
-                if (!request.Is4K && await HeldIn4KAsync(db, request, resolved.ArrInstanceId, cancellationToken).ConfigureAwait(false))
-                    return AlreadyAvailable<RequestView>();
-                request.Status = MediaRequestStatus.Approved;
-                request.FailureCode = null;
-                try
-                {
-                    await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    return Conflict<RequestView>();
-                }
-                version = request.Version;
-            }
-            outcome = await SendLockedAsync(requestId, version, anime, cancellationToken).ConfigureAwait(false);
-            view = await ViewAsync(actor, requestId, cancellationToken).ConfigureAwait(false);
+                var retried = await RetryLockedAsync(requestId, current.Version, service, ct).ConfigureAwait(false);
+                if (retried is null)
+                    return null;
+                if (retried.Value is not { } version)
+                    return Fail<Decided>(retried.Status, retried.Code!, retried.Message!);
+                var outcome = await SendLockedAsync(requestId, version, anime, service, ct).ConfigureAwait(false);
+                return RequestResult<Decided>.Ok(new Decided(outcome, await ViewAsync(actor, requestId, ct).ConfigureAwait(false)));
+            },
+            cancellationToken).ConfigureAwait(false);
+        return await PublishAsync(result, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The retry's write under the send lock of <paramref name="lockedService"/>: <c>Failed -> Approved</c>, committed before
+    /// sending; <c>null</c> (nothing written) when the request's target is on another service.
+    /// </summary>
+    private async Task<RequestResult<long?>?> RetryLockedAsync(Guid requestId, long readVersion, Guid? lockedService, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var request = await db.MediaRequests.SingleOrDefaultAsync(r => r.Id == requestId, cancellationToken).ConfigureAwait(false);
+        if (request is null)
+            return NotFound<long?>();
+        if (request.Status != MediaRequestStatus.Failed)
+            return request.Version == readVersion ? InvalidState<long?>("Only failed requests can be retried.") : Conflict<long?>();
+        var resolved = await ResolveTargetAsync(db, request, cancellationToken).ConfigureAwait(false);
+        if (resolved?.ServiceId != lockedService)
+            return null;
+        if (resolved is null)
+            return NoTarget<long?>(request.Is4K);
+        if (!request.Is4K && await HeldIn4KAsync(db, request, resolved.ServiceId, cancellationToken).ConfigureAwait(false))
+            return AlreadyAvailable<long?>();
+        await probe.BeforeInsertAsync(new RequestLockProbeContext(RequestLockOperation.Retry, request.Kind, RequestTitleIds.Of(request), request.Id),
+            cancellationToken).ConfigureAwait(false);
+        request.Status = MediaRequestStatus.Approved;
+        request.FailureCode = null;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
-        await PublishAsync(outcome, cancellationToken).ConfigureAwait(false);
-        return view;
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict<long?>();
+        }
+        return RequestResult<long?>.Ok(request.Version);
     }
 
     public async Task<MediaRequestStatus?> ResendAsync(Guid requestId, CancellationToken cancellationToken)
@@ -380,17 +425,25 @@ public sealed partial class RequestService(
     }
 
     /// <summary>
-    /// The resend branch: the title lock, the send of the version the caller read, the view for <paramref name="viewer"/>
-    /// still under the lock (a cancel waiting for the lock cannot remove the row before), then the event.
+    /// The resend branch: the send lock of the resolved service (none without a target), the send of the version the
+    /// caller read, the view for <paramref name="viewer"/> still under the lock (a cancel waiting for the lock cannot remove
+    /// the row before), then the event.
     /// </summary>
     private async Task<(MediaRequestStatus? Status, RequestResult<RequestView>? View)> SendWithLockAsync(
         Guid requestId, DiscoverKind kind, CatalogueId catalogueId, long version, bool anime, RequestActor? viewer, CancellationToken cancellationToken)
     {
         SendOutcome outcome;
         RequestResult<RequestView>? view = null;
-        await using (await locks.AcquireAsync(RequestTitleIds.LockKey(kind, catalogueId), cancellationToken).ConfigureAwait(false))
+        Guid? service;
+        await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
-            outcome = await SendLockedAsync(requestId, version, anime, cancellationToken).ConfigureAwait(false);
+            var request = await db.MediaRequests.AsNoTracking().SingleOrDefaultAsync(r => r.Id == requestId, cancellationToken).ConfigureAwait(false);
+            service = request is null ? null : (await ResolveTargetAsync(db, request, cancellationToken).ConfigureAwait(false))?.ServiceId;
+        }
+        await probe.AfterResolveAsync(new RequestLockProbeContext(RequestLockOperation.Send, kind, catalogueId, requestId), cancellationToken).ConfigureAwait(false);
+        await using (await locks.AcquireAllAsync(SendKeys(service, catalogueId), cancellationToken).ConfigureAwait(false))
+        {
+            outcome = await SendLockedAsync(requestId, version, anime, service, cancellationToken).ConfigureAwait(false);
             if (viewer is not null)
                 view = await ViewAsync(viewer, requestId, cancellationToken).ConfigureAwait(false);
         }
@@ -401,14 +454,18 @@ public sealed partial class RequestService(
     /// <summary>What a send did; <see cref="Changed"/> is <c>null</c> when nothing was sent or the row moved on meanwhile.</summary>
     private sealed record SendOutcome(MediaRequestStatus? Status, MediaRequest? Changed, RequestSendResult? Result);
 
+    /// <summary>An approve or retry: the send it made and the view read under the lock.</summary>
+    private sealed record Decided(SendOutcome Outcome, RequestResult<RequestView> View);
+
     /// <summary>
-    /// Steps 2 to 4 of the sending protocol under the title lock held by the caller: only an <c>Approved</c> row with
-    /// <paramref name="version"/> is sent, outside any transaction, then updated on the same condition.
+    /// Steps 2 to 4 of the sending protocol under the send lock of <paramref name="lockedService"/> held by the caller: only
+    /// an <c>Approved</c> row with <paramref name="version"/> whose target is still on that service is sent, outside any
+    /// transaction, then updated on the same condition. A target on another service leaves the row <c>Approved</c>.
     /// </summary>
-    private async Task<SendOutcome> SendLockedAsync(Guid requestId, long version, bool anime, CancellationToken cancellationToken)
+    private async Task<SendOutcome> SendLockedAsync(Guid requestId, long version, bool anime, Guid? lockedService, CancellationToken cancellationToken)
     {
         MediaRequest? request;
-        ArrRequestTarget? target;
+        ExternalServiceTarget? target;
         string userName;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -416,19 +473,31 @@ public sealed partial class RequestService(
             if (request is null || request.Status != MediaRequestStatus.Approved || request.Version != version)
                 return new SendOutcome(request?.Status, null, null);
             target = await ResolveTargetAsync(db, request, cancellationToken).ConfigureAwait(false);
+            if (target is not null && target.ServiceId != lockedService)
+            {
+                LogServiceMoved(logger, requestId);
+                return new SendOutcome(MediaRequestStatus.Approved, null, null);
+            }
             userName = await db.Users.AsNoTracking().Where(u => u.Id == request.UserId).Select(u => u.Name).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false)
                 ?? string.Empty;
         }
         if (target is not null && request.TargetId != target.Id)
-            (request.QualityProfileId, request.RootFolderPath, request.Tags) = (null, null, null);
+            request.TargetSettings = null;
 
-        var result = target is null
-            ? RequestSendResult.Failed(RequestErrors.NoTarget, $"There is no default request target for {(request.Is4K ? "4K" : "standard")} {KindName(request.Kind)}.")
-            : await sender.SendAsync(new RequestSendInput(request, target, userName, anime,
-                request.QualityProfileId ?? target.QualityProfileId, request.RootFolderPath ?? target.RootFolderPath, request.Tags ?? target.Tags),
+        RequestSendResult result;
+        if (target is null)
+            result = RequestSendResult.Failed(RequestErrors.NoTarget, $"There is no default request target for {(request.Is4K ? "4K" : "standard")} {KindName(request.Kind)}.");
+        else
+        {
+            var settings = ArrInstanceService.TargetSettingsOf(target);
+            var overrides = ArrRequestOverrides.Parse(request.TargetSettings) ?? new ArrRequestOverrides();
+            result = await sender.SendAsync(new RequestSendInput(request, target, userName, anime,
+                overrides.QualityProfileId ?? settings.QualityProfileId, overrides.RootFolderPath ?? settings.RootFolderPath, overrides.Tags ?? settings.Tags),
                 cancellationToken).ConfigureAwait(false);
+        }
 
         var now = Now();
+        var entryKey = result.EntryId is { } entry ? ArrKeys.Format(entry) : null;
         int changed;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -438,16 +507,12 @@ public sealed partial class RequestService(
             {
                 u.SetProperty(r => r.Version, r => r.Version + 1);
                 if (fallback)
-                {
-                    u.SetProperty(r => r.QualityProfileId, (int?)null);
-                    u.SetProperty(r => r.RootFolderPath, (string?)null);
-                    u.SetProperty(r => r.Tags, (List<int>?)null);
-                }
+                    u.SetProperty(r => r.TargetSettings, (string?)null);
                 if (result.Success)
                 {
                     u.SetProperty(r => r.Status, MediaRequestStatus.Sent);
-                    u.SetProperty(r => r.ArrInstanceId, result.InstanceId);
-                    u.SetProperty(r => r.ArrEntryId, result.EntryId);
+                    u.SetProperty(r => r.ServiceId, result.InstanceId);
+                    u.SetProperty(r => r.ExternalEntryKey, entryKey);
                     u.SetProperty(r => r.SentAt, now);
                     u.SetProperty(r => r.FailureCode, (string?)null);
                     u.SetProperty(r => r.LastCheckedAt, (DateTimeOffset?)null);
@@ -479,6 +544,15 @@ public sealed partial class RequestService(
             await notices.RaiseAsync(AdminNoticeSeverity.Warning, RequestErrors.SendFailedNotice, request.Id.ToString("D"),
                 $"Request \"{request.Title}\": {outcome.Result?.Message}", cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Publishes an approve's or retry's send after the locks and answers its view.</summary>
+    private async Task<RequestResult<RequestView>> PublishAsync(RequestResult<Decided> result, CancellationToken cancellationToken)
+    {
+        if (result.Value is not { } decided)
+            return Fail<RequestView>(result.Status, result.Code!, result.Message!);
+        await PublishAsync(decided.Outcome, cancellationToken).ConfigureAwait(false);
+        return decided.View;
     }
 
     public async Task<RequestResult<RequestView>> DeclineAsync(RequestActor actor, Guid requestId, RequestDecline input, CancellationToken cancellationToken)
@@ -524,17 +598,28 @@ public sealed partial class RequestService(
         var current = await ReadAsync(requestId, cancellationToken).ConfigureAwait(false);
         if (current is null || (!actor.IsAdmin && current.UserId != actor.UserId))
             return NotFound<bool>();
-        await using (await locks.AcquireAsync(RequestTitleIds.LockKey(current.Kind, RequestTitleIds.Of(current)), cancellationToken).ConfigureAwait(false))
-        {
-            await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-            var request = await db.MediaRequests.AsNoTracking().SingleOrDefaultAsync(r => r.Id == requestId, cancellationToken).ConfigureAwait(false);
-            if (request is null)
-                return NotFound<bool>();
-            if (!actor.IsAdmin && request.Status is not (MediaRequestStatus.Pending or MediaRequestStatus.Failed))
-                return InvalidState<bool>("You can cancel only pending or failed requests.");
-            if (await db.MediaRequests.Where(r => r.Id == requestId && r.Version == request.Version).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false) == 0)
-                return Conflict<bool>();
-        }
+        var catalogueId = RequestTitleIds.Of(current);
+        var result = await UnderServiceLocksAsync(
+            new RequestLockProbeContext(RequestLockOperation.Cancel, current.Kind, catalogueId, requestId),
+            (db, ct) => ResolveTargetAsync(db, current, ct),
+            service => SendKeys(service, catalogueId),
+            async (service, ct) =>
+            {
+                await using var db = await contexts.CreateDbContextAsync(ct).ConfigureAwait(false);
+                var request = await db.MediaRequests.AsNoTracking().SingleOrDefaultAsync(r => r.Id == requestId, ct).ConfigureAwait(false);
+                if (request is null)
+                    return NotFound<bool>();
+                if ((await ResolveTargetAsync(db, request, ct).ConfigureAwait(false))?.ServiceId != service)
+                    return null;
+                if (!actor.IsAdmin && request.Status is not (MediaRequestStatus.Pending or MediaRequestStatus.Failed))
+                    return InvalidState<bool>("You can cancel only pending or failed requests.");
+                if (await db.MediaRequests.Where(r => r.Id == requestId && r.Version == request.Version).ExecuteDeleteAsync(ct).ConfigureAwait(false) == 0)
+                    return Conflict<bool>();
+                return RequestResult<bool>.Ok(true);
+            },
+            cancellationToken).ConfigureAwait(false);
+        if (!result.Value)
+            return result;
         events.Publish(new RequestChangedClientEvent(current.UserId, requestId, RequestChangedClientEvent.Cancelled));
         return RequestResult<bool>.Ok(true);
     }
@@ -577,7 +662,7 @@ public sealed partial class RequestService(
         var principal = await PrincipalAsync(actor, cancellationToken).ConfigureAwait(false);
         if (principal is null || !RequestRights.MayUseAdvanced(principal))
             return Fail<RequestOptions>(StatusCodes.Status403Forbidden, RequestErrors.AdvancedForbidden, "The request options need the advanced right.");
-        return RequestResult<RequestOptions>.Ok(await views.OptionsAsync(ArrKindOf(kind), is4K, cancellationToken).ConfigureAwait(false));
+        return RequestResult<RequestOptions>.Ok(await views.OptionsAsync(kind, is4K, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>The view for the actor: a foreign request is 404 for users that are not admins.</summary>
@@ -618,19 +703,62 @@ public sealed partial class RequestService(
         return RequestRights.Remaining(principal, kind, rows.Select(r => new QuotaEntry(kind, r.CreatedAt, r.Status, RequestRights.Units(kind, r.Seasons))), now);
     }
 
+    /// <summary>
+    /// Scope 6 of the lock protocol: resolves the target's service without a lock, takes <paramref name="keys"/> for it and
+    /// runs <paramref name="locked"/>, which re-resolves and answers <c>null</c> (nothing written) when the service moved;
+    /// then everything starts over, after <see cref="MaxServiceRounds"/> rounds 409 <c>item.conflict</c>.
+    /// </summary>
+    private async Task<RequestResult<T>> UnderServiceLocksAsync<T>(
+        RequestLockProbeContext context,
+        Func<SnugshelfDbContext, CancellationToken, Task<ExternalServiceTarget?>> resolve,
+        Func<Guid?, IEnumerable<string>> keys,
+        Func<Guid?, CancellationToken, Task<RequestResult<T>?>> locked,
+        CancellationToken cancellationToken)
+    {
+        for (var round = 0; round < MaxServiceRounds; round++)
+        {
+            Guid? service;
+            await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+                service = (await resolve(db, cancellationToken).ConfigureAwait(false))?.ServiceId;
+            await probe.AfterResolveAsync(context, cancellationToken).ConfigureAwait(false);
+            await using (await locks.AcquireAllAsync(keys(service), cancellationToken).ConfigureAwait(false))
+            {
+                if (await locked(service, cancellationToken).ConfigureAwait(false) is { } result)
+                    return result;
+            }
+            LogStartOver(logger, context.Operation, context.CatalogueId.ToString());
+        }
+        return Fail<T>(StatusCodes.Status409Conflict, ArrErrors.VersionConflict, "The request target moved to another service meanwhile. Try again.");
+    }
+
+    private static string[] SendKeys(Guid? service, CatalogueId catalogueId) =>
+        service is { } id ? [JobLockKeys.RequestSend(id, catalogueId)] : [];
+
+    /// <summary>The target a create names, or the default of kind and quality.</summary>
+    private static Task<ExternalServiceTarget?> CreateTargetAsync(SnugshelfDbContext db, RequestCreate input, DiscoverKind kind, CancellationToken cancellationToken) =>
+        input.TargetId is { } chosen
+            ? db.ExternalServiceTargets.AsNoTracking().SingleOrDefaultAsync(t => t.Id == chosen, cancellationToken)
+            : DefaultTargetAsync(db, kind, input.Is4K, cancellationToken);
+
+    /// <summary>The target an approve sends to: the one the decision names, else <see cref="ResolveTargetAsync"/>.</summary>
+    private static Task<ExternalServiceTarget?> DecisionTargetAsync(SnugshelfDbContext db, MediaRequest request, Guid? chosen, CancellationToken cancellationToken) =>
+        chosen is { } id
+            ? db.ExternalServiceTargets.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id, cancellationToken)
+            : ResolveTargetAsync(db, request, cancellationToken);
+
     /// <summary>The request target a send uses: the stored one, or after its deletion the default of kind and quality.</summary>
-    private static async Task<ArrRequestTarget?> ResolveTargetAsync(SnugshelfDbContext db, MediaRequest request, CancellationToken cancellationToken)
+    private static async Task<ExternalServiceTarget?> ResolveTargetAsync(SnugshelfDbContext db, MediaRequest request, CancellationToken cancellationToken)
     {
         if (request.TargetId is { } id
-            && await db.ArrRequestTargets.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id, cancellationToken).ConfigureAwait(false) is { } stored)
+            && await db.ExternalServiceTargets.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id, cancellationToken).ConfigureAwait(false) is { } stored)
             return stored;
         return await DefaultTargetAsync(db, request.Kind, request.Is4K, cancellationToken).ConfigureAwait(false);
     }
 
-    private static Task<ArrRequestTarget?> DefaultTargetAsync(SnugshelfDbContext db, DiscoverKind kind, bool is4K, CancellationToken cancellationToken)
+    private static Task<ExternalServiceTarget?> DefaultTargetAsync(SnugshelfDbContext db, DiscoverKind kind, bool is4K, CancellationToken cancellationToken)
     {
-        var arrKind = ArrKindOf(kind);
-        return db.ArrRequestTargets.AsNoTracking().FirstOrDefaultAsync(t => t.Kind == arrKind && t.Is4K == is4K && t.IsDefault, cancellationToken);
+        var (contentKind, quality) = (RequestTargetKeys.ContentKindOf(kind), RequestTargetKeys.QualityOf(is4K));
+        return db.ExternalServiceTargets.AsNoTracking().FirstOrDefaultAsync(t => t.ContentKind == contentKind && t.Quality == quality && t.IsDefault, cancellationToken);
     }
 
     /// <summary>
@@ -640,7 +768,7 @@ public sealed partial class RequestService(
     private static async Task<bool> HeldIn4KAsync(
         SnugshelfDbContext db, DiscoverKind kind, CatalogueId catalogueId, Guid instanceId, IReadOnlyCollection<HeldTitle> held, CancellationToken cancellationToken) =>
         held.Any(h => h.Is4K && h.InstanceId == instanceId)
-        || await db.MediaRequests.WhereTitle(kind, catalogueId).AnyAsync(r => r.Is4K && r.ArrInstanceId == instanceId
+        || await db.MediaRequests.WhereTitle(kind, catalogueId).AnyAsync(r => r.Is4K && r.ServiceId == instanceId
             && (r.Status == MediaRequestStatus.Sent || r.Status == MediaRequestStatus.Available), cancellationToken).ConfigureAwait(false);
 
     private async Task<bool> HeldIn4KAsync(SnugshelfDbContext db, MediaRequest request, Guid instanceId, CancellationToken cancellationToken)
@@ -671,8 +799,6 @@ public sealed partial class RequestService(
         return null;
     }
 
-    internal static ArrKind ArrKindOf(DiscoverKind kind) => kind == DiscoverKind.Movie ? ArrKind.Radarr : ArrKind.Sonarr;
-
     private static string KindName(DiscoverKind kind) => kind == DiscoverKind.Movie ? "movies" : "shows";
 
     private DateTimeOffset Now() => SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
@@ -699,6 +825,12 @@ public sealed partial class RequestService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Request {RequestId}: sending failed ({Code})")]
     private static partial void LogSendFailed(ILogger logger, Guid requestId, string code);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Request {RequestId}: the request target moved to another service under the send lock, the request stays Approved")]
+    private static partial void LogServiceMoved(ILogger logger, Guid requestId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Request {Operation} of {CatalogueId}: the request target moved to another service under the lock, starting over")]
+    private static partial void LogStartOver(ILogger logger, RequestLockOperation operation, string catalogueId);
 }
 
 /// <summary>Generic HTTP codes of the host that the request flow answers with (<c>ProblemCodes</c> lives in the host).</summary>

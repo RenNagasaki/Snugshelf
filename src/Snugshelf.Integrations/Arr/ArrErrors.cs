@@ -32,7 +32,7 @@ public static class ArrErrors
     /// <summary>See <see cref="ArrInstanceCodes.InstanceBusy"/>.</summary>
     public const string InstanceBusy = ArrInstanceCodes.InstanceBusy;
 
-    /// <summary>Offene Unmonitor-Pflichten der Lösch-Regeln (<c>ArrUnmonitorPending</c>, D106 (3), Re-Review R-M4), 409.</summary>
+    /// <summary>Offene Unmonitor-Pflichten der Lösch-Regeln (<c>ExternalPendingAction</c>, D106 (3), Re-Review R-M4), 409.</summary>
     public const string UnmonitorPending = "arr.unmonitor_pending";
 
     // Verbindungstest und Abrufe.

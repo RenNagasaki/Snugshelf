@@ -7,6 +7,7 @@ using Snugshelf.Cleanup.Rules;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
@@ -66,7 +67,7 @@ public sealed class DeleteViaArrOwnershipTests(PostgresFixture postgres)
         await using var h = await ArrDeleteHost.StartSharedAsync(kind, postgres);
         async Task<Dictionary<Guid, bool>> MatchedAsync(bool monitored)
         {
-            var conditions = And(Leaf(CleanupConditionFields.InArrMonitored, CleanupConditionOps.Equal, monitored));
+            var conditions = And(Leaf(CleanupConditionFields.ManagerMonitored, CleanupConditionOps.Equal, monitored));
             var rule = new CleanupRule
             {
                 Name = "r", NameKey = "R", Scope = CleanupScope.MediaVersion, Action = CleanupAction.NotifyOnly, Conditions = CleanupConditions.Write(conditions),
@@ -179,7 +180,7 @@ public sealed class DeleteViaArrOwnershipTests(PostgresFixture postgres)
             (h.Files[821].FileId, 821, h.Sonarr4KId, 81), (h.Files[822].FileId, 822, h.Sonarr4KId, 81),
         ], Deleted(row));
         var open = Assert.Single(await h.DutiesAsync());
-        Assert.Equal((h.Sonarr4KId, ArrUnmonitorKind.Series, new ArrUnmonitorIds(SeriesId: 81).Write()), (open.ArrInstanceId, open.Kind, open.ArrIds));
+        Assert.Equal((h.Sonarr4KId, ArrUnmonitorKind.Series, new ArrUnmonitorIds(SeriesId: 81).Write()), (open.ServiceId, ArrActionKinds.TryParse(open.ActionKind, out var openKind) ? openKind : (ArrUnmonitorKind?)null, open.Payload));
         var audit = Assert.Single(await h.AuditAsync(CleanupAuditAction.Unmonitored));
         Assert.Equal((h.SonarrId.ToString("D"), "Series"), (Instance(audit), (string?)JsonNode.Parse(audit.Detail)!["kind"]));
         Assert.False((bool)h.Of("sonarr.test").Series[0]!["monitored"]!);

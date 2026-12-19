@@ -48,10 +48,10 @@ public sealed partial class ArrLibrarySync(
         HashSet<Guid> targeted;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
-            targeted = [.. await db.ArrRequestTargets.AsNoTracking().Select(t => t.ArrInstanceId).Distinct()
+            targeted = [.. await db.ExternalServiceTargets.AsNoTracking().Select(t => t.ServiceId).Distinct()
                 .ToListAsync(cancellationToken).ConfigureAwait(false)];
-            counts.Deleted += await db.ArrLibraryEntries
-                .Where(e => !db.ArrRequestTargets.Any(t => t.ArrInstanceId == e.ArrInstanceId))
+            counts.Deleted += await db.ExternalHoldings
+                .Where(e => !db.ExternalServiceTargets.Any(t => t.ServiceId == e.ServiceId))
                 .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         }
         var instances = targeted.Count == 0
@@ -62,7 +62,7 @@ public sealed partial class ArrLibrarySync(
         foreach (var instance in instances)
         {
             var id = instance.Instance.Id;
-            IReadOnlyList<ArrLibraryEntry> rows;
+            IReadOnlyList<ArrHoldingRow> rows;
             try
             {
                 var bulk = await entries.LoadResourcesAsync(instance, cancellationToken).ConfigureAwait(false);
@@ -83,48 +83,56 @@ public sealed partial class ArrLibrarySync(
     }
 
     /// <summary>The diff of one instance in one transaction; <c>false</c> when the instance is gone or changed since the load.</summary>
-    private async Task<bool> WriteAsync(ArrInstance loaded, IReadOnlyList<ArrLibraryEntry> rows, Counts counts, CancellationToken cancellationToken)
+    private async Task<bool> WriteAsync(ExternalService loaded, IReadOnlyList<ArrHoldingRow> rows, Counts counts, CancellationToken cancellationToken)
     {
         var now = Now();
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-            var version = await db.ArrInstances.AsNoTracking().Where(i => i.Id == loaded.Id).Select(i => (long?)i.Version)
+            var version = await db.ExternalServices.AsNoTracking().Where(i => i.Id == loaded.Id).Select(i => (long?)i.Version)
                 .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
             if (version != loaded.Version)
             {
                 LogInstanceChanged(logger, loaded.Id);
                 return false;
             }
-            var stored = await db.ArrLibraryEntries.Where(e => e.ArrInstanceId == loaded.Id)
-                .ToDictionaryAsync(e => e.EntryId, cancellationToken).ConfigureAwait(false);
-            var fresh = rows.ToDictionary(r => r.EntryId);
+            var stored = await db.ExternalHoldings.Where(e => e.ServiceId == loaded.Id)
+                .ToDictionaryAsync(e => e.ExternalEntryKey, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
+            var storedIds = (await db.ExternalHoldingCatalogueIds
+                    .Where(c => db.ExternalHoldings.Any(e => e.Id == c.HoldingId && e.ServiceId == loaded.Id))
+                    .ToListAsync(cancellationToken).ConfigureAwait(false))
+                .ToLookup(c => c.HoldingId);
+            var fresh = rows.ToDictionary(r => r.Holding.ExternalEntryKey, StringComparer.Ordinal);
             var (inserted, updated, deleted) = (0, 0, 0);
-            foreach (var (entryId, row) in stored)
+            foreach (var (entryKey, row) in stored)
             {
-                if (fresh.ContainsKey(entryId))
+                if (fresh.ContainsKey(entryKey))
                     continue;
-                db.ArrLibraryEntries.Remove(row);
+                db.ExternalHoldingCatalogueIds.RemoveRange(storedIds[row.Id]);
+                db.ExternalHoldings.Remove(row);
                 deleted++;
             }
             foreach (var row in rows)
             {
-                if (!stored.TryGetValue(row.EntryId, out var existing))
+                if (!stored.TryGetValue(row.Holding.ExternalEntryKey, out var existing))
                 {
-                    row.SyncedAt = now;
-                    db.ArrLibraryEntries.Add(row);
+                    row.Holding.SyncedAt = now;
+                    db.ExternalHoldings.Add(row.Holding);
+                    db.ExternalHoldingCatalogueIds.AddRange(row.CatalogueIds);
                     inserted++;
                     continue;
                 }
-                if (ArrLibraryRows.SameContent(existing, row))
+                var existingIds = storedIds[existing.Id].ToList();
+                if (ArrLibraryRows.SameContent(existing, existingIds, row))
                     continue;
-                (existing.Kind, existing.TmdbId, existing.TvdbId) = (row.Kind, row.TmdbId, row.TvdbId);
-                (existing.QualityProfileId, existing.HeldSeasons, existing.SyncedAt) = (row.QualityProfileId, row.HeldSeasons, now);
+                (existing.ContentKind, existing.QualityKey) = (row.Holding.ContentKind, row.Holding.QualityKey);
+                (existing.HeldSeasons, existing.SyncedAt) = (row.Holding.HeldSeasons, now);
+                RewriteIds(db, existing.Id, existingIds, row.CatalogueIds);
                 updated++;
             }
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await db.ArrLibraryEntries.Where(e => e.ArrInstanceId == loaded.Id && e.SyncedAt != now)
+            await db.ExternalHoldings.Where(e => e.ServiceId == loaded.Id && e.SyncedAt != now)
                 .ExecuteUpdateAsync(u => u.SetProperty(e => e.SyncedAt, now), cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             (counts.Inserted, counts.Updated, counts.Deleted) = (counts.Inserted + inserted, counts.Updated + updated, counts.Deleted + deleted);
@@ -139,10 +147,25 @@ public sealed partial class ArrLibrarySync(
         }
     }
 
+    /// <summary>Brings the stored catalogue id rows of a holding to <paramref name="fresh"/>: drops, rekeys and adds per provider.</summary>
+    private static void RewriteIds(
+        SnugshelfDbContext db, Guid holdingId, IReadOnlyList<ExternalHoldingCatalogueId> stored, IReadOnlyList<ExternalHoldingCatalogueId> fresh)
+    {
+        foreach (var row in stored)
+        {
+            if (fresh.FirstOrDefault(f => f.Provider == row.Provider) is { } wanted)
+                row.Key = wanted.Key;
+            else
+                db.ExternalHoldingCatalogueIds.Remove(row);
+        }
+        foreach (var wanted in fresh.Where(f => stored.All(s => s.Provider != f.Provider)))
+            db.ExternalHoldingCatalogueIds.Add(new ExternalHoldingCatalogueId { HoldingId = holdingId, Provider = wanted.Provider, Key = wanted.Key });
+    }
+
     private async Task<bool> ExistsAsync(Guid instanceId, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        return await db.ArrInstances.AnyAsync(i => i.Id == instanceId, cancellationToken).ConfigureAwait(false);
+        return await db.ExternalServices.AnyAsync(i => i.Id == instanceId, cancellationToken).ConfigureAwait(false);
     }
 
     public void Dispose() => _run.Dispose();
@@ -184,20 +207,20 @@ public sealed class ArrLibrarySyncService(
 }
 
 /// <summary>
-/// An ownership change of an instance (base URL, path mappings, D145) deletes its rows in the instance's transaction:
+/// An ownership change of an instance (base URL, settings, D145) deletes its rows in the instance's transaction:
 /// they may describe another *arr. The next run rebuilds them; a delete removes them by cascade anyway.
 /// </summary>
-public sealed class ArrLibraryInstanceChangeParticipant : IArrInstanceChangeParticipant
+public sealed class ArrLibraryInstanceChangeParticipant : IExternalServiceChangeParticipant
 {
-    public IReadOnlyList<string> LockKeys(ArrInstanceChange change) => [];
+    public IReadOnlyList<string> LockKeys(ExternalServiceChange change) => [];
 
-    public async Task<string?> ApplyAsync(SnugshelfDbContext db, ArrInstanceChange change, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task<string?> ApplyAsync(SnugshelfDbContext db, ExternalServiceChange change, DateTimeOffset now, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(change);
         if (change.AffectsOwnership)
         {
-            await db.ArrLibraryEntries.Where(e => e.ArrInstanceId == change.InstanceId)
+            await db.ExternalHoldings.Where(e => e.ServiceId == change.ServiceId)
                 .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         }
         return null;

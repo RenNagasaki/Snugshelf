@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Core;
+using Snugshelf.Core.Data;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Server;
 using Snugshelf.Server.Configuration;
@@ -127,6 +128,29 @@ public sealed class TestHost : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Replaces the registered <see cref="IJobLock"/> with a <see cref="WaitSignalingJobLock"/> around it; call from
+    /// <c>configureServices</c>. The decorator reports every acquire that has to wait for a holder.
+    /// </summary>
+    public static WaitSignalingJobLock SignalLockWaits(IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        var registered = services.Last(d => d.ServiceType == typeof(IJobLock));
+        services.Remove(registered);
+        var decorator = new WaitSignalingJobLock();
+        services.AddSingleton<IJobLock>(sp =>
+        {
+            decorator.Attach(registered switch
+            {
+                { ImplementationInstance: IJobLock instance } => instance,
+                { ImplementationFactory: { } factory } => (IJobLock)factory(sp),
+                _ => (IJobLock)ActivatorUtilities.CreateInstance(sp, registered.ImplementationType!),
+            });
+            return decorator;
+        });
+        return decorator;
+    }
+
     /// <summary>Host mit eigenem, am Ende gelöschtem Ordner (für Tests ohne <see cref="TestDatabase"/>).</summary>
     public static async Task<TestHost> StartInTempAsync(IReadOnlyDictionary<string, string?> settings, CancellationToken cancellationToken)
     {
@@ -157,4 +181,37 @@ public sealed class TestHost : IAsyncDisposable
         if (_ownedRoot is not null && Directory.Exists(_ownedRoot))
             Directory.Delete(_ownedRoot, recursive: true);
     }
+}
+
+/// <summary>
+/// The host's lock with a signal for waits (<see cref="TestHost.SignalLockWaits"/>): an acquire whose key is held
+/// elsewhere is recorded in <see cref="Waits"/> and completes <see cref="WaitingAsync"/> before it waits.
+/// </summary>
+public sealed class WaitSignalingJobLock : IJobLock
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource> _waiting = new(StringComparer.Ordinal);
+    private IJobLock? _inner;
+
+    public System.Collections.Concurrent.ConcurrentQueue<string> Waits { get; } = new();
+
+    private IJobLock Inner => _inner ?? throw new InvalidOperationException("The host has not resolved its lock yet.");
+
+    internal void Attach(IJobLock inner) => _inner ??= inner;
+
+    /// <summary>Completes once an acquire of <paramref name="key"/> waits, at once if one already did.</summary>
+    public Task WaitingAsync(string key) => Signal(key).Task;
+
+    public Task<IAsyncDisposable?> TryAcquireAsync(string key, CancellationToken cancellationToken) => Inner.TryAcquireAsync(key, cancellationToken);
+
+    public async Task<IAsyncDisposable> AcquireAsync(string key, CancellationToken cancellationToken)
+    {
+        if (await Inner.TryAcquireAsync(key, cancellationToken) is { } free)
+            return free;
+        Waits.Enqueue(key);
+        Signal(key).TrySetResult();
+        return await Inner.AcquireAsync(key, cancellationToken);
+    }
+
+    private TaskCompletionSource Signal(string key) =>
+        _waiting.GetOrAdd(key, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
 }

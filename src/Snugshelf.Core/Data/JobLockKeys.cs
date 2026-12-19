@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Core.Data;
@@ -44,14 +45,32 @@ public static class JobLockKeys
     public static string ImportSource(Guid importSourceId) => ImportSourcePrefix + importSourceId.ToString("D");
 
     private const string MediaRequestUserPrefix = "media-request-user:";
-    private const string ArrRequestPrefix = "arr-request:";
+    private const string RequestTitlePrefix = "request-title:";
+    private const string RequestSendPrefix = "request-send:";
 
     /// <summary>Rank 32: quota check and insert of one user's requests (D146).</summary>
     public static string MediaRequestUser(Guid userId) => MediaRequestUserPrefix + userId.ToString("D");
 
-    /// <summary>Rank 34: one requested title (duplicate check, insert, sending, cancel; D146). Kind is <c>movie</c> or <c>show</c>.</summary>
-    public static string ArrRequest(DiscoverKind kind, string tmdbId) =>
-        ArrRequestPrefix + (kind == DiscoverKind.Movie ? "movie" : "show") + ":" + tmdbId;
+    /// <summary>
+    /// Rank 33: one requested title across every service (duplicate check and insert, D146 (4)). Kind is <c>movie</c> or
+    /// <c>show</c>.
+    /// </summary>
+    public static string RequestTitle(DiscoverKind kind, CatalogueId catalogueId) =>
+        RequestTitlePrefix + KindSegment(kind) + ":" + CatalogueKey(catalogueId);
+
+    /// <summary>Rank 34: sending one title to one service (send, retry, cancel; D146).</summary>
+    public static string RequestSend(Guid serviceId, CatalogueId catalogueId) =>
+        RequestSendPrefix + serviceId.ToString("D") + ":" + CatalogueKey(catalogueId);
+
+    private static string KindSegment(DiscoverKind kind) => kind switch
+    {
+        DiscoverKind.Movie => "movie",
+        DiscoverKind.Show => "show",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+    };
+
+    private static string CatalogueKey(CatalogueId catalogueId) =>
+        catalogueId.Provider is null ? throw new ArgumentException("The default catalogue id has no value.", nameof(catalogueId)) : catalogueId.ToString();
 
     private const string YouTubeAccountPrefix = "youtube-account:";
 
@@ -121,7 +140,8 @@ public static class JobLockKeys
             _ when key.StartsWith(ScanPrefix, StringComparison.Ordinal) => 20,
             _ when key.StartsWith(ChannelPrefix, StringComparison.Ordinal) => 25,
             _ when key.StartsWith(MediaRequestUserPrefix, StringComparison.Ordinal) => 32,
-            _ when key.StartsWith(ArrRequestPrefix, StringComparison.Ordinal) => 34,
+            _ when key.StartsWith(RequestTitlePrefix, StringComparison.Ordinal) => 33,
+            _ when key.StartsWith(RequestSendPrefix, StringComparison.Ordinal) => 34,
             _ when key.StartsWith(YouTubeAccountPrefix, StringComparison.Ordinal) => 36,
             _ when key.StartsWith(ImportSourcePrefix, StringComparison.Ordinal) => 50,
             _ => throw new ArgumentException($"Lock key '{key}' is not in the lock catalog (JobLockKeys).", nameof(key)),

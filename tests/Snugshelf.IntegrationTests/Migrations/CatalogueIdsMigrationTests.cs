@@ -40,6 +40,9 @@ public sealed class CatalogueIdsMigrationTests(PostgresFixture postgres)
         return before;
     }
 
+    private static string LastMigrationOf(SnugshelfDbContext db) =>
+        db.Database.GetMigrations().Single(m => m.EndsWith(Migration, StringComparison.Ordinal));
+
     private static Task<List<string>> TextAsync(SnugshelfDbContext db, string sql) => db.Database.SqlQueryRaw<string>(sql).ToListAsync(Ct);
 
     private static object Id(DatabaseKind kind, Guid id) => kind == DatabaseKind.Sqlite ? id.ToString().ToUpperInvariant() : id;
@@ -217,17 +220,21 @@ public sealed class CatalogueIdsMigrationTests(PostgresFixture postgres)
         await using (var db = contexts.CreateDbContext())
         {
             await db.Database.MigrateAsync(Ct);
-            db.AddRange(user, library, item, request);
+            db.AddRange(user, library, item);
             await db.SaveChangesAsync(Ct);
             stamped = (await db.Items.AsNoTracking().SingleAsync(Ct)).UpdatedAt;
+            await db.GetService<IMigrator>().MigrateAsync(LastMigrationOf(db), cancellationToken: Ct);
+            // MediaRequest changed in a later migration: the row goes in with the column set of this one.
+            await OldSchemaRows.InsertAsync(db, kind, [request], Ct);
 
-            await Assert.ThrowsAnyAsync<DbException>(async () => await db.GetService<IMigrator>().MigrateAsync(await PreviousMigrationAsync(db), cancellationToken: Ct));
+            var refused = await Assert.ThrowsAnyAsync<DbException>(async () => await db.GetService<IMigrator>().MigrateAsync(await PreviousMigrationAsync(db), cancellationToken: Ct));
+            Assert.Contains(kind == DatabaseKind.Sqlite ? "CHECK constraint failed: Foreign'" : "CatalogueIds cannot be reverted", refused.Message, StringComparison.Ordinal);
         }
 
         await using var check = contexts.CreateDbContext();
         Assert.EndsWith(Migration, (await check.Database.GetAppliedMigrationsAsync(Ct)).Last(), StringComparison.Ordinal);
-        var stored = await check.MediaRequests.AsNoTracking().SingleAsync(Ct);
-        Assert.Equal((request.CatalogueProvider, "603"), (stored.CatalogueProvider, stored.CatalogueKey));
+        var stored = await TextAsync(check, """SELECT "CatalogueProvider" || ':' || "CatalogueKey" AS "Value" FROM "MediaRequest" """);
+        Assert.Equal([request.CatalogueProvider + ":603"], stored);
         var kept = await check.Items.AsNoTracking().SingleAsync(Ct);
         Assert.Equal((item.AddedAtSource, item.AddedAtProvider, stamped), (kept.AddedAtSource, kept.AddedAtProvider, kept.UpdatedAt));
     }

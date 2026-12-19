@@ -1,7 +1,7 @@
 namespace Snugshelf.Core.Entities;
 
 /// <summary>
-/// A user's request of a catalogue title for an *arr instance (D146, REQUESTS). It references the title by kind and
+/// A user's request of a catalogue title for a request service (D146, REQUESTS). It references the title by kind and
 /// catalogue id (D166), never an item, so it needs no purge or merge participant. Title, year and poster are copied from
 /// the catalogue like <see cref="WatchlistWish"/>.
 /// </summary>
@@ -12,6 +12,10 @@ public sealed class MediaRequest : Entity, IVersioned
     public const int MaxDeclineReasonLength = 500;
 
     public const int MaxFailureCodeLength = 64;
+
+    public const int MaxTargetSettingsLength = 8000;
+
+    public const int MaxEntryKeyLength = 200;
 
     public Guid UserId { get; set; }
 
@@ -45,16 +49,14 @@ public sealed class MediaRequest : Entity, IVersioned
     /// <summary>Resolved at creation; <c>null</c> only after the request target was deleted.</summary>
     public Guid? TargetId { get; set; }
 
-    public int? QualityProfileId { get; set; }
+    /// <summary>The request's overrides of its target as JSON of the service's addon (*arr: <c>ArrRequestOverrides</c>); <c>null</c> = none.</summary>
+    public string? TargetSettings { get; set; }
 
-    public string? RootFolderPath { get; set; }
+    /// <summary>The service the request was sent to.</summary>
+    public Guid? ServiceId { get; set; }
 
-    /// <summary>Tag override; <c>null</c> = the tags of the request target.</summary>
-    public List<int>? Tags { get; set; }
-
-    public Guid? ArrInstanceId { get; set; }
-
-    public int? ArrEntryId { get; set; }
+    /// <summary>The service's entry of the title once sent (*arr: movie or series id as decimal text).</summary>
+    public string? ExternalEntryKey { get; set; }
 
     public string? FailureCode { get; set; }
 

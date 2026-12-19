@@ -36,6 +36,42 @@ public class JobLockKeysTests
     }
 
     [Fact]
+    public void Request_keys_carry_the_catalogue_provider_and_the_old_arr_request_key_is_unknown()
+    {
+        var service = Guid.Parse("0193a1b2-0000-7000-8000-00000000000c");
+        var tvdb = Core.Catalogue.CatalogueId.Parse("tvdb:121361");
+
+        var matrix = Core.Catalogue.CatalogueId.Parse("tmdb:603");
+        Assert.Equal("request-title:movie:tmdb:603", JobLockKeys.RequestTitle(Core.Entities.DiscoverKind.Movie, matrix));
+        Assert.Equal("request-send:0193a1b2-0000-7000-8000-00000000000c:tmdb:603", JobLockKeys.RequestSend(service, matrix));
+        Assert.Equal("request-title:show:tvdb:121361", JobLockKeys.RequestTitle(Core.Entities.DiscoverKind.Show, tvdb));
+        Assert.Equal("request-send:0193a1b2-0000-7000-8000-00000000000c:tvdb:121361", JobLockKeys.RequestSend(service, tvdb));
+        Assert.Equal((33, 34), (JobLockKeys.Rank(JobLockKeys.RequestTitle(Core.Entities.DiscoverKind.Movie, tvdb)), JobLockKeys.Rank(JobLockKeys.RequestSend(service, tvdb))));
+        Assert.Throws<ArgumentException>(() => JobLockKeys.RequestSend(service, default));
+        Assert.Throws<ArgumentException>(() => JobLockKeys.RequestTitle(Core.Entities.DiscoverKind.Movie, default));
+        Assert.Throws<ArgumentException>(() => JobLockKeys.Rank("arr-request:Movie:603"));
+    }
+
+    [Fact]
+    public void Title_keys_sort_before_every_send_key_and_send_keys_by_service()
+    {
+        var a = Guid.Parse("0a000000-0000-7000-8000-000000000000");
+        var b = Guid.Parse("b0000000-0000-7000-8000-000000000000");
+        var matrix = Core.Catalogue.CatalogueId.Parse("tmdb:603");
+        var other = Core.Catalogue.CatalogueId.Parse("tmdb:999");
+        string[] expected =
+        [
+            JobLockKeys.RequestTitle(Core.Entities.DiscoverKind.Movie, matrix), JobLockKeys.RequestTitle(Core.Entities.DiscoverKind.Show, other),
+            JobLockKeys.RequestSend(a, other), JobLockKeys.RequestSend(b, matrix),
+        ];
+        var shuffled = new List<string> { expected[3], expected[1], expected[2], expected[0] };
+
+        shuffled.Sort(JobLockKeys.Compare);
+
+        Assert.Equal(expected, shuffled);
+    }
+
+    [Fact]
     public async Task Unknown_keys_are_rejected()
     {
         var locks = new InProcessJobLock();
@@ -51,7 +87,8 @@ public class JobLockKeysTests
         string[] core =
         [
             JobLockKeys.Backup, JobLockKeys.Scan(id), JobLockKeys.Channel(id), JobLockKeys.CleanupRun, JobLockKeys.MediaRequestUser(id),
-            JobLockKeys.ArrRequest(Core.Entities.DiscoverKind.Movie, "603"), JobLockKeys.ImportRematch, JobLockKeys.ImportSource(id),
+            JobLockKeys.RequestTitle(Core.Entities.DiscoverKind.Movie, Core.Catalogue.CatalogueId.Parse("tmdb:603")),
+            JobLockKeys.RequestSend(id, Core.Catalogue.CatalogueId.Parse("tmdb:603")), JobLockKeys.ImportRematch, JobLockKeys.ImportSource(id),
             JobLockKeys.Trash, JobLockKeys.Keys, JobLockKeys.AdminSet,
         ];
         var lowest = JobLockKeys.Addon(100, "org.example.full", "sync");

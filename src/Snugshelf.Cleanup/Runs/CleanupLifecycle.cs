@@ -38,7 +38,7 @@ public sealed class CleanupRunRecovery(IDbContextFactory<SnugshelfDbContext> con
 /// <summary>
 /// Startschritt 12 (<see cref="StartupSlots.CleanupRuns"/>, GAP-6): Kandidaten in <c>Executing</c> ohne aktiven
 /// <c>cleanup-run</c> → ein <c>cleanup-run</c> mit Trigger <c>Resume</c> (er nimmt alle <c>Executing</c>-Kandidaten, prüft
-/// Regel und Ausnahmen vor dem nächsten Löschschritt erneut, Review M-2). Offene <c>ArrUnmonitorPending</c> → zusätzlich
+/// Regel und Ausnahmen vor dem nächsten Löschschritt erneut, Review M-2). Offene <c>ExternalPendingAction</c> → zusätzlich
 /// einer mit <c>UnmonitorOnly</c>. Persistiert über <see cref="IJobScheduler.EnqueueAsync"/>, ausgeführt ab Schritt 15.
 /// </summary>
 public sealed class CleanupStartupStep(IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler) : IStartupStep
@@ -55,7 +55,7 @@ public sealed class CleanupStartupStep(IDbContextFactory<SnugshelfDbContext> con
             var active = await db.Jobs.AnyAsync(j => j.Kind == JobKinds.CleanupRun && (j.State == JobState.Queued || j.State == JobState.Running),
                 cancellationToken).ConfigureAwait(false);
             executing = !active && await db.CleanupCandidates.AnyAsync(c => c.State == CleanupCandidateState.Executing, cancellationToken).ConfigureAwait(false);
-            unmonitor = await db.ArrUnmonitorPending.AnyAsync(cancellationToken).ConfigureAwait(false);
+            unmonitor = await db.ExternalPendingActions.AnyAsync(cancellationToken).ConfigureAwait(false);
         }
         if (executing)
             await scheduler.EnqueueAsync(CleanupRunJobParameters.ForTrigger(CleanupRunTrigger.Resume), cancellationToken).ConfigureAwait(false);
@@ -68,7 +68,7 @@ public sealed class CleanupStartupStep(IDbContextFactory<SnugshelfDbContext> con
 /// Nachlauf eines Restores (<c>IRestoreFollowUpStep</c> <c>cleanup</c>, D52, D105): unterbrochene Läufe → <c>Interrupted</c>,
 /// <c>Executing</c> → <c>Pending</c> (<see cref="ICleanupCandidates.ResetExecutingAsync"/>), je Regel mit scharfen Kandidaten
 /// ein angehaltener Lauf mit <c>PausedReason=Restore</c> (ein vorhandener <c>Paused</c> der Regel wird umgewidmet, D105 (1)),
-/// dazu ein <c>UnmonitorOnly</c> für offene <c>ArrUnmonitorPending</c> (D105 (2)) und der Hinweis <c>cleanup.restore_paused</c>
+/// dazu ein <c>UnmonitorOnly</c> für offene <c>ExternalPendingAction</c> (D105 (2)) und der Hinweis <c>cleanup.restore_paused</c>
 /// mit dem Archiv-Zeitpunkt. Zähler = angehaltene Läufe. Nach dem Host-Teil, der alle <c>Queued</c>/<c>Running</c>-Jobs
 /// unterbrochen hat, deshalb sind die Ziele der neuen Jobs frei.
 /// </summary>
@@ -112,7 +112,7 @@ public sealed class CleanupRestoreFollowUpStep(ICleanupCandidates candidates) : 
         foreach (var existing in paused.Values.Where(r => !ruleIds.Contains(r.RuleId!.Value)))
             existing.PausedReason = CleanupPausedReason.Restore;
 
-        if (await db.ArrUnmonitorPending.AnyAsync(cancellationToken).ConfigureAwait(false))
+        if (await db.ExternalPendingActions.AnyAsync(cancellationToken).ConfigureAwait(false))
             db.Jobs.Add(NewJob(CleanupRunJobParameters.ForTrigger(CleanupRunTrigger.UnmonitorOnly), JobState.Queued, now, null));
 
         var count = ruleIds.Count + paused.Keys.Count(k => !ruleIds.Contains(k));

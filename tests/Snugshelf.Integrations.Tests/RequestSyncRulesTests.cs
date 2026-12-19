@@ -2,6 +2,7 @@ using Snugshelf.Core.Catalogue;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.Integrations.Arr;
 using Snugshelf.Integrations.Sync;

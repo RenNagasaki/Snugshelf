@@ -49,7 +49,7 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
         Conditions = CleanupConditions.Write(conditions), CreatedAt = T0, ChangedAt = T0,
     };
 
-    private static CleanupConditionNode Monitored(bool value) => And(Leaf(CleanupConditionFields.InArrMonitored, CleanupConditionOps.Equal, value));
+    private static CleanupConditionNode Monitored(bool value) => And(Leaf(CleanupConditionFields.ManagerMonitored, CleanupConditionOps.Equal, value));
 
     /// <summary>Two rules per library that depend on *arr (DeleteViaArr, inArrMonitored) and one movie rule that does not.</summary>
     private sealed record Rules(Guid MovieDelete, Guid MovieMonitored, Guid MoviePlain, Guid ShowDelete, Guid ShowMonitored)
@@ -61,10 +61,10 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
     {
         var rules = new (CleanupRule Rule, Guid Library)[]
         {
-            (Rule("Movie delete", CleanupAction.DeleteViaArr, CleanupScope.Movie, And(AddedOver(30))), rig.MovieLibrary),
+            (Rule("Movie delete", CleanupAction.DeleteViaManager, CleanupScope.Movie, And(AddedOver(30))), rig.MovieLibrary),
             (Rule("Movie monitored", CleanupAction.NotifyOnly, CleanupScope.Movie, Monitored(false)), rig.MovieLibrary),
             (Rule("Movie plain", CleanupAction.NotifyOnly, CleanupScope.Movie, And(AddedOver(30))), rig.MovieLibrary),
-            (Rule("Show delete", CleanupAction.DeleteViaArr, CleanupScope.Show, And(AddedOver(30))), rig.ShowLibrary),
+            (Rule("Show delete", CleanupAction.DeleteViaManager, CleanupScope.Show, And(AddedOver(30))), rig.ShowLibrary),
             (Rule("Show monitored", CleanupAction.NotifyOnly, CleanupScope.Show, Monitored(false)), rig.ShowLibrary),
         };
         await using var db = await rig.Running.ContextAsync();
@@ -148,6 +148,65 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_sonarr_base_url_change_resets_the_series_rules_deletes_its_holdings_and_a_running_candidate_refuses_its_delete(DatabaseKind kind)
+    {
+        await using var rig = await StartAsync(kind);
+        var running = rig.Running;
+        var rules = await AddRulesAsync(rig);
+        var sonarr = (await running.CreateInstanceAtAsync(ArrKind.Sonarr, "sonarr.test", new ArrMapping("/tv", rig.Tv))).Instance.Id;
+        var radarr = (await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr.test", new ArrMapping("/movies", rig.Movies))).Instance.Id;
+        await ResetAndRearmAsync(rig, rules);
+        var series = ArrRows.Holding(sonarr, 7, DiscoverKind.Show, "1399", "121361", 4, [1], T0);
+        var tvdbOnly = ArrRows.Holding(sonarr, 8, DiscoverKind.Show, null, "999", 4, [1], T0);
+        var movie = ArrRows.Holding(radarr, 42, DiscoverKind.Movie, "603", null, 6, null, T0);
+        await using (var db = await running.ContextAsync())
+        {
+            foreach (var holding in new[] { series, tvdbOnly, movie })
+                holding.AddTo(db);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await running.SendAsync(HttpMethod.Put, $"/integrations/arr/{sonarr}",
+            Body("sonarr.test", "http://sonarr.test:8989/base", "/tv", rig.Tv))).StatusCode);
+
+        Assert.Equal(new[] { rules.ShowDelete, rules.ShowMonitored }.Order(), await ResetAndRearmAsync(rig, rules));
+        await using (var db = await running.ContextAsync())
+        {
+            Assert.Equal([movie.Holding.Id], await db.ExternalHoldings.AsNoTracking().Select(h => h.Id).ToListAsync(Ct));
+            Assert.Equal([(movie.Holding.Id, "tmdb", "603")],
+                (await db.ExternalHoldingCatalogueIds.AsNoTracking().ToListAsync(Ct)).Select(i => (i.HoldingId, i.Provider, i.Key)));
+        }
+
+        Guid candidateId;
+        await using (var db = await running.ContextAsync())
+        {
+            var show = new Item
+            {
+                LibraryId = rig.ShowLibrary, Kind = VideoKinds.Show, Title = "Thrones", SortTitle = "Thrones", AddedAt = T0, AddedAtSource = AddedAtSource.Scan,
+                CreatedAt = T0, UpdatedAt = T0,
+            };
+            var candidate = new CleanupCandidate
+            {
+                ItemId = show.Id, LibraryId = rig.ShowLibrary, State = CleanupCandidateState.Executing, Action = CleanupAction.DeleteViaManager,
+                Step = CleanupStep.FilesDeleting, DeleteAt = T0, CreatedAt = T0, ChangedAt = T0,
+                FilesDeleted = CleanupFiles.Write([new CleanupDeletedFile(Guid.CreateVersion7(), Path.Combine(rig.Tv, "Thrones", "S01E01.mkv"), 5, 711, sonarr, 7)]),
+            };
+            db.AddRange(show, candidate);
+            await db.SaveChangesAsync(Ct);
+            candidateId = candidate.Id;
+        }
+        Assert.Equal((HttpStatusCode.Conflict, ArrInstanceCodes.InstanceBusy),
+            await ArrTestHost.ProblemAsync(await running.SendAsync(HttpMethod.Delete, $"/integrations/arr/{sonarr}")));
+        Assert.Empty(await ResetAndRearmAsync(rig, rules));
+        await using (var db = await running.ContextAsync())
+        {
+            Assert.True(await db.ExternalServices.AnyAsync(s => s.Id == sonarr, Ct));
+            Assert.Equal(CleanupCandidateState.Executing, (await db.CleanupCandidates.AsNoTracking().SingleAsync(c => c.Id == candidateId, Ct)).State);
+        }
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task Deleting_an_instance_an_executing_candidate_deleted_files_through_is_refused(DatabaseKind kind)
     {
         await using var rig = await StartAsync(kind);
@@ -165,7 +224,7 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
             };
             var candidate = new CleanupCandidate
             {
-                ItemId = item.Id, LibraryId = rig.MovieLibrary, State = CleanupCandidateState.Executing, Action = CleanupAction.DeleteViaArr,
+                ItemId = item.Id, LibraryId = rig.MovieLibrary, State = CleanupCandidateState.Executing, Action = CleanupAction.DeleteViaManager,
                 Step = CleanupStep.FilesDeleting, DeleteAt = T0, CreatedAt = T0, ChangedAt = T0,
                 FilesDeleted = CleanupFiles.Write([new CleanupDeletedFile(Guid.CreateVersion7(), Path.Combine(rig.Movies, "Dune (2021)", "Dune.mkv"), 5, 611, radarr4K, 61)]),
             };
@@ -194,7 +253,7 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
         await using var rig = await StartAsync(kind);
         var running = rig.Running;
         var created = await running.ReadAsync<CleanupRuleView>(await running.SendAsync(HttpMethod.Post, "/cleanup/rules", new CleanupRuleInput(
-            Name: "Via arr", Scope: CleanupScope.Movie, Action: CleanupAction.DeleteViaArr, LibraryIds: [rig.MovieLibrary], Conditions: And(AddedOver(30)))),
+            Name: "Via arr", Scope: CleanupScope.Movie, Action: CleanupAction.DeleteViaManager, LibraryIds: [rig.MovieLibrary], Conditions: And(AddedOver(30)))),
             HttpStatusCode.Created);
         async Task<(HttpStatusCode, string)> ArmAsync() => await ArrTestHost.ProblemAsync(await running.SendAsync(HttpMethod.Post, $"/cleanup/rules/{created.Id}/arm"));
 

@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Integrations;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
@@ -56,10 +57,10 @@ public sealed class ArrBulkBenchmark(PostgresFixture postgres)
         public int Calls;
 
         public Task<IReadOnlyDictionary<string, DateTimeOffset>> GetByPathAsync(
-            ArrKind kind, IReadOnlyList<string> libraryFolders, CancellationToken cancellationToken)
+            ContentKind content, IReadOnlyList<string> libraryFolders, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref Calls);
-            return inner.GetByPathAsync(kind, libraryFolders, cancellationToken);
+            return inner.GetByPathAsync(content, libraryFolders, cancellationToken);
         }
     }
 

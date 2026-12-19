@@ -31,7 +31,7 @@ public sealed class ArrEntryLoader(ArrApi api, IPathMapper mapper)
             return new ArrLoadedInstance(instance, ArrInstanceState.KeyUnreadable, ArrErrors.ApiKeyUnreadable, [], []);
         try
         {
-            if (instance.Instance.Kind == ArrKind.Radarr)
+            if (instance.Kind == ArrKind.Radarr)
             {
                 var movies = await api.GetMoviesAsync(connection, cancellationToken).ConfigureAwait(false);
                 var entries = movies.Select(m => ArrEntries.Movie(m, Place(m.Path, instance, libraryFolders))).ToList();
@@ -58,7 +58,7 @@ public sealed class ArrEntryLoader(ArrApi api, IPathMapper mapper)
         ArgumentNullException.ThrowIfNull(instance);
         if (instance.Connection is not { } connection)
             throw new ArrApiException(ArrErrors.ApiKeyUnreadable, "The stored API key cannot be decrypted.");
-        return instance.Instance.Kind == ArrKind.Radarr
+        return instance.Kind == ArrKind.Radarr
             ? new ArrBulkEntries(await api.GetMoviesAsync(connection, cancellationToken).ConfigureAwait(false), [])
             : new ArrBulkEntries([], await api.GetSeriesAsync(connection, cancellationToken).ConfigureAwait(false));
     }

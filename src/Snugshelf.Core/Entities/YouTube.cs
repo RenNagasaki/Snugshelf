@@ -80,18 +80,3 @@ public sealed class YouTubeSeenVideo : Entity
 
     public DateTimeOffset SeenAt { get; set; }
 }
-
-/// <summary>Watched state and position of a YouTube video per user (D164 (7)), Snugshelf data keyed by the video id.</summary>
-public sealed class YouTubeVideoState : Entity
-{
-    public Guid UserId { get; set; }
-
-    public required string VideoId { get; set; }
-
-    public DateTimeOffset? WatchedAt { get; set; }
-
-    public int? PositionSeconds { get; set; }
-
-    /// <summary>Last change; states not changed for 180 days go (housekeeping step <c>youtube</c>).</summary>
-    public DateTimeOffset UpdatedAt { get; set; }
-}

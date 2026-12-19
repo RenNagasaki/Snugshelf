@@ -111,7 +111,7 @@ public sealed class CleanupPreviewBenchmark(PostgresFixture postgres)
         seed.Stop();
 
         var rule = await host.CreateRuleAsync(new CleanupRuleInput(Name: "Bench arr", Scope: CleanupScope.Show, Action: CleanupAction.NotifyOnly, LibraryIds: [library.Id],
-            Conditions: And(Leaf(CleanupConditionFields.InArrMonitored, CleanupConditionOps.Equal, false))));
+            Conditions: And(Leaf(CleanupConditionFields.ManagerMonitored, CleanupConditionOps.Equal, false))));
         arr.Log.Clear();
         var first = await host.ReadAsync<CleanupPreview>(await host.SendJsonAsync(HttpMethod.Post, $"/cleanup/rules/{rule.Id}/preview"));
 

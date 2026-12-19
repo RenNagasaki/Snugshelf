@@ -20,7 +20,7 @@ public sealed class RequestExportTests(PostgresFixture postgres)
     private static MediaRequest Movie(Guid user, string title, DateTimeOffset createdAt) => new()
     {
         UserId = user, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "603", Title = title, Year = 1999, Is4K = true,
-        Status = MediaRequestStatus.Sent, ArrEntryId = 77, QualityProfileId = 9, RootFolderPath = "/movies4k", CreatedAt = createdAt,
+        Status = MediaRequestStatus.Sent, ExternalEntryKey = "77", TargetSettings = """{"qualityProfileId":9,"rootFolderPath":"/movies4k"}""", CreatedAt = createdAt,
     };
 
     [Theory]

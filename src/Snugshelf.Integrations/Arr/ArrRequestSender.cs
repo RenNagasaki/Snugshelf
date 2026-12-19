@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Integrations.Requests;
@@ -24,26 +25,29 @@ public sealed partial class ArrRequestSender(
     public async Task<RequestSendResult> SendAsync(RequestSendInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        ArrInstance? instance;
+        ExternalService? instance;
         List<int> standardProfiles;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
-            instance = await db.ArrInstances.AsNoTracking().SingleOrDefaultAsync(i => i.Id == input.Target.ArrInstanceId, cancellationToken).ConfigureAwait(false);
-            var standard = await db.ArrRequestTargets.AsNoTracking()
-                .Where(t => t.ArrInstanceId == input.Target.ArrInstanceId && !t.Is4K)
-                .Select(t => new { t.QualityProfileId, t.AnimeQualityProfileId }).ToListAsync(cancellationToken).ConfigureAwait(false);
+            instance = await ArrServices.Of(db.ExternalServices.AsNoTracking()).SingleOrDefaultAsync(i => i.Id == input.Target.ServiceId, cancellationToken)
+                .ConfigureAwait(false);
+            var standard = (await db.ExternalServiceTargets.AsNoTracking()
+                    .Where(t => t.ServiceId == input.Target.ServiceId && t.Quality == ExternalQuality.Standard)
+                    .ToListAsync(cancellationToken).ConfigureAwait(false))
+                .Select(ArrInstanceService.TargetSettingsOf).ToList();
             standardProfiles = [.. standard.Select(t => t.QualityProfileId), .. standard.Select(t => t.AnimeQualityProfileId).OfType<int>()];
         }
         if (instance is null)
             return RequestSendResult.Failed(RequestErrors.ArrInstanceGone, "The *arr instance of the request target no longer exists.");
-        var connection = connections.Connect(instance).Connection;
-        if (connection is null)
+        var connected = connections.Connect(instance);
+        if (connected.Connection is not { } connection)
             return RequestSendResult.Failed(RequestErrors.ArrUnreachable, "The stored API key of the *arr instance cannot be decrypted.");
 
-        var send = new Send(input, instance, connection, standardProfiles.ToHashSet());
+        var send = new Send(input, instance, connection, standardProfiles.ToHashSet(), ArrInstanceService.TargetSettingsOf(input.Target),
+            ArrRequestOverrides.Parse(input.Request.TargetSettings) ?? new ArrRequestOverrides());
         try
         {
-            return instance.Kind == ArrKind.Radarr
+            return connected.Kind == ArrKind.Radarr
                 ? await SendMovieAsync(send, cancellationToken).ConfigureAwait(false)
                 : await SendSeriesAsync(send, cancellationToken).ConfigureAwait(false);
         }
@@ -76,7 +80,7 @@ public sealed partial class ArrRequestSender(
             }
             AddUserTag(editor, userTag);
             await api.EditMoviesAsync(connection, editor, cancellationToken).ConfigureAwait(false);
-            if (input.Target.SearchOnAdd)
+            if (send.Settings.SearchOnAdd)
                 await api.CommandAsync(connection, new JsonObject { ["name"] = "MoviesSearch", ["movieIds"] = new JsonArray(existing.Id) }, cancellationToken).ConfigureAwait(false);
             return RequestSendResult.Sent(send.Instance.Id, existing.Id);
         }
@@ -86,9 +90,9 @@ public sealed partial class ArrRequestSender(
         movie["qualityProfileId"] = profile;
         movie["rootFolderPath"] = input.RootFolderPath;
         movie["tags"] = Tags(input.Tags, userTag);
-        movie["minimumAvailability"] = MinimumAvailability(input.Target.MinimumAvailability);
+        movie["minimumAvailability"] = MinimumAvailability(send.Settings.MinimumAvailability);
         movie["monitored"] = true;
-        movie["addOptions"] = new JsonObject { ["searchForMovie"] = input.Target.SearchOnAdd };
+        movie["addOptions"] = new JsonObject { ["searchForMovie"] = send.Settings.SearchOnAdd };
         return await AddAsync(send, () => api.AddMovieAsync(connection, movie, cancellationToken),
             async () => (await FindMovieAsync(connection, tmdbId, cancellationToken).ConfigureAwait(false))?.Id).ConfigureAwait(false);
     }
@@ -103,8 +107,9 @@ public sealed partial class ArrRequestSender(
             return RequestSendResult.Failed(RequestErrors.ArrRefused, "The request names no season.");
 
         var existing = await FindSeriesAsync(connection, tvdbId, cancellationToken).ConfigureAwait(false);
-        var anime = input.IsAnime && input.Request.QualityProfileId is null;
-        var profile = anime ? input.Target.AnimeQualityProfileId ?? input.QualityProfileId : input.QualityProfileId;
+        var (settings, overrides) = (send.Settings, send.Overrides);
+        var anime = input.IsAnime && overrides.QualityProfileId is null;
+        var profile = anime ? settings.AnimeQualityProfileId ?? input.QualityProfileId : input.QualityProfileId;
         if (existing is not null)
             return await UpdateSeriesAsync(send, existing, requested, profile, cancellationToken).ConfigureAwait(false);
 
@@ -122,17 +127,17 @@ public sealed partial class ArrRequestSender(
             season["monitored"] = requested.Contains(season["seasonNumber"]!.GetValue<int>());
         lookup.Remove("id");
         lookup["qualityProfileId"] = profile;
-        lookup["rootFolderPath"] = anime && input.Request.RootFolderPath is null ? input.Target.AnimeRootFolderPath ?? input.RootFolderPath : input.RootFolderPath;
-        lookup["tags"] = Tags(anime && input.Request.Tags is null && input.Target.AnimeTags.Count > 0 ? input.Target.AnimeTags : input.Tags, userTag);
-        lookup["seasonFolder"] = input.Target.SeasonFolders ?? true;
-        lookup["seriesType"] = SeriesType(input.IsAnime ? ArrSeriesType.Anime : input.Target.SeriesType ?? ArrSeriesType.Standard);
+        lookup["rootFolderPath"] = anime && overrides.RootFolderPath is null ? settings.AnimeRootFolderPath ?? input.RootFolderPath : input.RootFolderPath;
+        lookup["tags"] = Tags(anime && overrides.Tags is null && settings.AnimeTags.Count > 0 ? settings.AnimeTags : input.Tags, userTag);
+        lookup["seasonFolder"] = settings.SeasonFolders ?? true;
+        lookup["seriesType"] = SeriesType(input.IsAnime ? ArrSeriesType.Anime : settings.SeriesType ?? ArrSeriesType.Standard);
         lookup["monitored"] = true;
         // No "monitor": Sonarr then takes the legacy path that keeps the per-season flags (EpisodeMonitoredService).
         lookup["addOptions"] = new JsonObject
         {
             ["ignoreEpisodesWithFiles"] = true,
             ["ignoreEpisodesWithoutFiles"] = false,
-            ["searchForMissingEpisodes"] = input.Target.SearchOnAdd,
+            ["searchForMissingEpisodes"] = settings.SearchOnAdd,
             ["searchForCutoffUnmetEpisodes"] = false,
         };
         return await AddAsync(send, () => api.AddSeriesAsync(connection, lookup, cancellationToken),
@@ -178,7 +183,7 @@ public sealed partial class ArrRequestSender(
         if (unmonitored.Count > 0)
             await api.PutEpisodesMonitoredAsync(connection, unmonitored, true, cancellationToken).ConfigureAwait(false);
 
-        if (send.Input.Target.SearchOnAdd)
+        if (send.Settings.SearchOnAdd)
         {
             foreach (var season in requested.Where(s => upgrade || !known[s]))
             {
@@ -247,7 +252,7 @@ public sealed partial class ArrRequestSender(
     /// <summary>The user tag of the request target (looked up once per send by exact label, created when missing).</summary>
     private async Task<int?> UserTagAsync(Send send, CancellationToken cancellationToken)
     {
-        if (!send.Input.Target.TagRequestsWithUser)
+        if (!send.Settings.TagRequestsWithUser)
             return null;
         if (send.UserTag is { } known)
             return known;
@@ -286,11 +291,17 @@ public sealed partial class ArrRequestSender(
         _ => "standard",
     };
 
-    private sealed class Send(RequestSendInput input, ArrInstance instance, ArrConnection connection, HashSet<int> standardProfiles)
+    private sealed class Send(
+        RequestSendInput input, ExternalService instance, ArrConnection connection, HashSet<int> standardProfiles, ArrTargetSettings settings,
+        ArrRequestOverrides overrides)
     {
+        public ArrTargetSettings Settings { get; } = settings;
+
+        public ArrRequestOverrides Overrides { get; } = overrides;
+
         public RequestSendInput Input { get; } = input;
 
-        public ArrInstance Instance { get; } = instance;
+        public ExternalService Instance { get; } = instance;
 
         public ArrConnection Connection { get; } = connection;
 

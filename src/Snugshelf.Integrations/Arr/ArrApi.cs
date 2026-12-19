@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 
 namespace Snugshelf.Integrations.Arr;
 

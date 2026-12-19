@@ -6,6 +6,7 @@ using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items;
 using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
@@ -15,6 +16,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.LibraryTypes.Video;
+using Snugshelf.IntegrationTests.Arr;
 
 namespace Snugshelf.IntegrationTests.Cleanup;
 
@@ -67,8 +69,8 @@ public sealed class CleanupDataTests(PostgresFixture postgres)
     private static async Task<Guid> ArrInstanceAsync(ItemHost host)
     {
         await using var db = await host.ContextAsync();
-        var arr = new ArrInstance { Kind = ArrKind.Radarr, Name = "radarr", BaseUrl = "http://radarr:7878", ApiKeyEncrypted = "x", CreatedAt = T0 };
-        db.ArrInstances.Add(arr);
+        var arr = ArrRows.Service(ArrKind.Radarr, "radarr", "http://radarr:7878", T0);
+        db.ExternalServices.Add(arr);
         await db.SaveChangesAsync(Ct);
         return arr.Id;
     }
@@ -131,7 +133,7 @@ public sealed class CleanupDataTests(PostgresFixture postgres)
         var arr = await ArrInstanceAsync(host);
         var executing = Candidate(f, movie.Id, CleanupCandidateState.Executing);
         var audit = new CleanupAuditEntry { CandidateId = executing.Id, Action = CleanupAuditAction.Deleted, At = T0 };
-        var pending = new ArrUnmonitorPending { ArrInstanceId = arr, Kind = ArrUnmonitorKind.Movie, CandidateId = executing.Id, CreatedAt = T0 };
+        var pending = new ExternalPendingAction { ServiceId = arr, ActionKind = ArrActionKinds.UnmonitorMovie, CandidateId = executing.Id, CreatedAt = T0 };
         var rule = Rule("Old movies");
         await SaveAsync(host, rule, Keep(episode.Id, host.AdminId, locked: true), executing, audit, pending, Trash(f.FolderId, executing.Id),
             Keep(movie.Id, host.AdminId), new CleanupCandidateRule { CandidateId = executing.Id, RuleId = rule.Id });
@@ -148,7 +150,7 @@ public sealed class CleanupDataTests(PostgresFixture postgres)
         Assert.False(await db.CleanupCandidateRules.AnyAsync(Ct));
         Assert.Null((await db.CleanupAuditEntries.SingleAsync(Ct)).CandidateId);
         Assert.Null((await db.TrashEntries.SingleAsync(Ct)).CandidateId);
-        var kept = await db.ArrUnmonitorPending.SingleAsync(Ct);
+        var kept = await db.ExternalPendingActions.SingleAsync(Ct);
         Assert.Null(kept.CandidateId);
         Assert.True(await db.KeepMarks.AnyAsync(k => k.ItemId == episode.Id && k.Locked, Ct));
     }
@@ -171,7 +173,7 @@ public sealed class CleanupDataTests(PostgresFixture postgres)
             new CleanupRuleLibrary { RuleId = both.Id, LibraryId = f.LibraryId },
             new CleanupRuleLibrary { RuleId = both.Id, LibraryId = other.Id },
             Keep(movie.Id, host.AdminId, locked: true), candidate, Trash(f.FolderId, candidate.Id),
-            new ArrUnmonitorPending { ArrInstanceId = arr, Kind = ArrUnmonitorKind.Movie, LibraryId = f.LibraryId, CandidateId = candidate.Id, CreatedAt = T0 });
+            new ExternalPendingAction { ServiceId = arr, ActionKind = ArrActionKinds.UnmonitorMovie, LibraryId = f.LibraryId, CandidateId = candidate.Id, CreatedAt = T0 });
         await using (var db = await host.ContextAsync())
             await db.Libraries.Where(l => l.Id == f.LibraryId).ExecuteUpdateAsync(u => u.SetProperty(l => l.DeletingAt, T0), Ct);
 
@@ -183,7 +185,7 @@ public sealed class CleanupDataTests(PostgresFixture postgres)
         Assert.False(await check.KeepMarks.AnyAsync(Ct));
         Assert.False(await check.CleanupCandidates.AnyAsync(Ct));
         Assert.False(await check.TrashEntries.AnyAsync(Ct));
-        var pending = await check.ArrUnmonitorPending.SingleAsync(Ct);
+        var pending = await check.ExternalPendingActions.SingleAsync(Ct);
         Assert.Null(pending.LibraryId);
         Assert.Null(pending.CandidateId);
         var reset = await check.CleanupRules.SingleAsync(r => r.Id == only.Id, Ct);

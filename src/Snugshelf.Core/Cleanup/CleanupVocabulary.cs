@@ -10,10 +10,23 @@ public static class CleanupActions
     {
         CleanupAction.NotifyOnly => 0,
         CleanupAction.MoveToTrash => 1,
-        CleanupAction.DeleteViaArr => 2,
+        CleanupAction.DeleteViaManager => 2,
         CleanupAction.DeleteFiles => 3,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
+
+    /// <summary>
+    /// The pinned name of an action in stored columns, audit <c>Detail.action</c> and notice texts: <c>DeleteViaArr</c>
+    /// for <see cref="CleanupAction.DeleteViaManager"/> until the arr addon registers it, else the member name.
+    /// </summary>
+    public static string StoredName(CleanupAction action) =>
+        action == CleanupAction.DeleteViaManager ? DeleteViaArrName : action.ToString();
+
+    /// <summary>Reads a stored action written by <see cref="StoredName"/>.</summary>
+    public static CleanupAction FromStored(string value) =>
+        value == DeleteViaArrName ? CleanupAction.DeleteViaManager : Enum.Parse<CleanupAction>(value);
+
+    private const string DeleteViaArrName = "DeleteViaArr";
 
     /// <summary>Die sanfteste der Aktionen.</summary>
     public static CleanupAction Gentlest(IEnumerable<CleanupAction> actions)

@@ -1,18 +1,14 @@
 using Snugshelf.Core.Catalogue;
-using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Integrations.Requests;
 
 /// <summary>
-/// The *arr side of a request's title ids (D166): Radarr adds by the TMDB key, Sonarr by the <c>tvdb</c> alternate id.
-/// <c>ArrLibraryEntry</c> and the lock <c>arr-request:</c> keep the TMDB key until the plan "Neutral core tables".
+/// The *arr side of a request's title ids (D166): Radarr adds by the TMDB key, Sonarr by the
+/// <see cref="TransitionalCatalogue.TvdbProviderId"/> alternate id.
 /// </summary>
 public static class RequestTitleIds
 {
-    /// <summary>Alternate id of a show Sonarr adds by.</summary>
-    public const string Tvdb = "tvdb";
-
     public static CatalogueId Of(MediaRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -23,8 +19,5 @@ public static class RequestTitleIds
     public static string? TmdbKey(CatalogueId id) => TransitionalCatalogue.IsTmdb(id) ? id.Key : null;
 
     public static string? TvdbOf(IReadOnlyDictionary<string, string>? alternateIds) =>
-        alternateIds is not null && alternateIds.TryGetValue(Tvdb, out var value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
-
-    /// <summary>The title lock: today's key <c>arr-request:{kind}:{tmdbId}</c> for TMDB titles, the full id otherwise.</summary>
-    public static string LockKey(DiscoverKind kind, CatalogueId id) => JobLockKeys.ArrRequest(kind, TmdbKey(id) ?? id.ToString());
+        alternateIds is not null && alternateIds.TryGetValue(TransitionalCatalogue.TvdbProviderId, out var value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
 }

@@ -22,7 +22,7 @@ public static class CleanupDataErrors
 /// <summary>
 /// Fachregel für Kandidaten, die eine harte Löschung mitnimmt (Review Restplan M-13). Läuft im Kontext und in der
 /// Transaktion des Purgers, bevor <see cref="CleanupPurgeParticipant"/> die Zeilen löscht, ohne Netzaufrufe: Offene
-/// Unmonitors bleiben ohnehin in <c>ArrUnmonitorPending</c> (D106 (3)). Standard ohne Wirkung, die Pläne von Welle 1
+/// Unmonitors bleiben ohnehin in <c>ExternalPendingAction</c> (D106 (3)). Standard ohne Wirkung, die Pläne von Welle 1
 /// registrieren ihre Umsetzung (die zuletzt registrierte gewinnt).
 /// </summary>
 public interface ICleanupPurgePolicy
@@ -219,7 +219,7 @@ public sealed class CleanupMergeParticipant(TimeProvider time) : IItemMergeParti
 public static class CleanupRows
 {
     /// <summary>
-    /// Löscht Kandidaten. Verweise aus Audit, Papierkorb und <c>ArrUnmonitorPending</c> setzt der Kontext vorher selbst auf
+    /// Löscht Kandidaten. Verweise aus Audit, Papierkorb und <c>ExternalPendingAction</c> setzt der Kontext vorher selbst auf
     /// <c>null</c>, weil <c>ExecuteDelete</c> am Change Tracker vorbeigeht (das <c>ON DELETE SET NULL</c> der DB bleibt die
     /// Absicherung). <c>CleanupCandidateRule</c> fällt per <c>CASCADE</c>.
     /// </summary>
@@ -234,7 +234,7 @@ public static class CleanupRows
             .ExecuteUpdateAsync(u => u.SetProperty(a => a.CandidateId, (Guid?)null), cancellationToken).ConfigureAwait(false);
         await db.TrashEntries.Where(t => ids.Contains(t.CandidateId))
             .ExecuteUpdateAsync(u => u.SetProperty(t => t.CandidateId, (Guid?)null), cancellationToken).ConfigureAwait(false);
-        await db.ArrUnmonitorPending.Where(a => ids.Contains(a.CandidateId))
+        await db.ExternalPendingActions.Where(a => ids.Contains(a.CandidateId))
             .ExecuteUpdateAsync(u => u.SetProperty(a => a.CandidateId, (Guid?)null), cancellationToken).ConfigureAwait(false);
         var plain = candidateIds.ToList();
         await db.CleanupCandidateRules.Where(r => plain.Contains(r.CandidateId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);

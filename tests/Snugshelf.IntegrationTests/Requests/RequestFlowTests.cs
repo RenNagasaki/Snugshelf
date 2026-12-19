@@ -4,10 +4,12 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Metadata.Discover;
+using Snugshelf.IntegrationTests.Arr;
 
 namespace Snugshelf.IntegrationTests.Requests;
 
@@ -50,7 +52,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
             ((int)body["tmdbId"]!, (int)body["qualityProfileId"]!, (string?)body["rootFolderPath"], body["tags"]!.ToJsonString(),
                 (string?)body["minimumAvailability"], (bool)body["monitored"]!, body["addOptions"]!.ToJsonString()));
         var row = await rig.RowAsync(sent.Id);
-        Assert.Equal((radarr, 9001, (Guid?)null, RequestRig.Start, RequestRig.Start), (row.ArrInstanceId!.Value, row.ArrEntryId!.Value, row.DecidedByUserId, row.DecidedAt, row.SentAt));
+        Assert.Equal((radarr, 9001, (Guid?)null, RequestRig.Start, RequestRig.Start), (row.ServiceId!.Value, ArrRows.EntryOf(row)!.Value, row.DecidedByUserId, row.DecidedAt, row.SentAt));
         Assert.Equal([(sent.Id, "sent")], rig.Events.Select(e => (e.RequestId, e.Status)));
 
         // Without auto-approve nothing reaches *arr until an admin approves.
@@ -68,7 +70,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         var second = rig.Body(HttpMethod.Post, "radarr.test", "/api/v3/movie");
         Assert.Equal((550, 6, "/movies", "[3]", "inCinemas"),
             ((int)second["tmdbId"]!, (int)second["qualityProfileId"]!, (string?)second["rootFolderPath"], second["tags"]!.ToJsonString(), (string?)second["minimumAvailability"]));
-        Assert.Equal((radarr, 9002), ((await rig.RowAsync(pending.Id)).ArrInstanceId!.Value, (await rig.RowAsync(pending.Id)).ArrEntryId!.Value));
+        Assert.Equal((radarr, 9002), ((await rig.RowAsync(pending.Id)).ServiceId!.Value, ArrRows.EntryOf(await rig.RowAsync(pending.Id))!.Value));
         Assert.Equal([(pending.Id, "pending"), (pending.Id, "sent")], rig.Events.Skip(1).Select(e => (e.RequestId, e.Status)));
     }
 
@@ -113,7 +115,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
 
         // A standard request for a title the shared instance holds in 4K is already available; nothing is stored or sent.
         var standard = await rig.UserAsync("standard");
-        await rig.AddRowAsync(uhdUser, r => (r.CatalogueKey, r.Title, r.Is4K, r.Status, r.ArrInstanceId, r.ArrEntryId) = ("550", "Fight Club", true, MediaRequestStatus.Sent, radarr, 32));
+        await rig.AddRowAsync(uhdUser, r => (r.CatalogueKey, r.Title, r.Is4K, r.Status, r.ServiceId, r.ExternalEntryKey) = ("550", "Fight Club", true, MediaRequestStatus.Sent, radarr, "32"));
         rig.Arr.Log.Clear();
         var before = (await rig.RowsAsync()).Count;
         Assert.Equal((HttpStatusCode.Conflict, RequestErrors.AlreadyAvailable), await RequestRig.ProblemAsync(await rig.CreateAsync(standard, Movie("550"))));
@@ -144,7 +146,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         Assert.Equal(["POST sonarr4k.test/api/v3/series"], rig.Writes());
         Assert.Equal(8, (int)rig.Body(HttpMethod.Post, "sonarr4k.test", "/api/v3/series")["qualityProfileId"]!);
         var row = await rig.RowAsync(request.Id);
-        Assert.Equal((sonarr4K, """{"1":[1,2],"2":[1,2]}"""), (row.ArrInstanceId!.Value, System.Text.Json.JsonSerializer.Serialize(row.AiredEpisodes)));
+        Assert.Equal((sonarr4K, """{"1":[1,2],"2":[1,2]}"""), (row.ServiceId!.Value, System.Text.Json.JsonSerializer.Serialize(row.AiredEpisodes)));
 
         // *arr reports both seasons complete; locally only 1080p exists, then 4K arrives episode by episode.
         foreach (var season in rig.Scenario("sonarr4k.test").Series.Single()!["seasons"]!.AsArray())
@@ -246,7 +248,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.NoContent, (await rig.AsAdminAsync(HttpMethod.Delete, $"/integrations/arr/{radarr}")).StatusCode);
         await rig.Sync.RunAsync(Ct);
         var gone = await rig.RowAsync(failed.Id);
-        Assert.Equal((MediaRequestStatus.Failed, RequestErrors.ArrInstanceGone, (Guid?)null), (gone.Status, gone.FailureCode, gone.ArrInstanceId));
+        Assert.Equal((MediaRequestStatus.Failed, RequestErrors.ArrInstanceGone, (Guid?)null), (gone.Status, gone.FailureCode, gone.ServiceId));
     }
 
     [Theory]
@@ -366,6 +368,6 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         Assert.Equal((MediaRequestStatus.Available, (double?)null, true, rig.Clock.GetUtcNow()), (done.Status, done.Progress, done.VisibleToYou, done.AvailableAt!.Value));
         var notVisible = await RequestRig.ReadAsync<RequestView>(await rig.AsUserAsync(other, HttpMethod.Get, $"/requests/{foreign.Id}"));
         Assert.Equal((MediaRequestStatus.Available, false), (notVisible.Status, notVisible.VisibleToYou));
-        Assert.Equal(radarr, (await rig.RowAsync(request.Id)).ArrInstanceId);
+        Assert.Equal(radarr, (await rig.RowAsync(request.Id)).ServiceId);
     }
 }

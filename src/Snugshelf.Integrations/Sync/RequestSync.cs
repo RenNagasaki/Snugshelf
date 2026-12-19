@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
@@ -83,10 +84,10 @@ public sealed partial class RequestSync(
 
         var counts = new Counts();
         var sent = open.Where(r => r.Status == MediaRequestStatus.Sent).ToList();
-        foreach (var orphan in sent.Where(r => r.ArrInstanceId is null))
+        foreach (var orphan in sent.Where(r => r.ServiceId is null))
             await FailAsync(orphan, RequestErrors.ArrInstanceGone, "The *arr instance of the request was deleted.", counts, cancellationToken).ConfigureAwait(false);
 
-        var byInstance = sent.Where(r => r.ArrInstanceId is not null).GroupBy(r => r.ArrInstanceId!.Value)
+        var byInstance = sent.Where(r => r.ServiceId is not null).GroupBy(r => r.ServiceId!.Value)
             .ToDictionary(g => g.Key, g => g.ToList());
         var queued = byInstance.Keys.Union(held.Keys).Order().ToList();
         var instances = queued.Count == 0
@@ -110,17 +111,18 @@ public sealed partial class RequestSync(
     }
 
     /// <summary>
-    /// Held entry ids per instance (D148): fresh <see cref="ArrLibraryEntry"/> rows of instances with a request target, the
+    /// Held entry ids per instance (D148): fresh <see cref="ExternalHolding"/> rows of instances with a request target, the
     /// rows Discover reads, so a held title shows its download without any request.
     /// </summary>
     private async Task<Dictionary<Guid, HashSet<int>>> HeldEntriesAsync(SnugshelfDbContext db, CancellationToken cancellationToken)
     {
-        var cutoff = Now() - ArrLibraryEntry.MaxAge;
-        var rows = await db.ArrLibraryEntries.AsNoTracking()
-            .Where(e => e.SyncedAt >= cutoff && db.ArrRequestTargets.Any(t => t.ArrInstanceId == e.ArrInstanceId))
-            .Select(e => new { e.ArrInstanceId, e.EntryId })
+        var cutoff = Now() - ExternalHolding.MaxAge;
+        var rows = await db.ExternalHoldings.AsNoTracking()
+            .Where(e => e.SyncedAt >= cutoff && db.ExternalServiceTargets.Any(t => t.ServiceId == e.ServiceId))
+            .Select(e => new { e.ServiceId, e.ExternalEntryKey })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return rows.GroupBy(r => r.ArrInstanceId).ToDictionary(g => g.Key, g => g.Select(r => r.EntryId).ToHashSet());
+        return rows.GroupBy(r => r.ServiceId).ToDictionary(g => g.Key,
+            g => g.Select(r => ArrKeys.TryParse(r.ExternalEntryKey, out var entry) ? entry : (int?)null).OfType<int>().ToHashSet());
     }
 
     /// <summary>
@@ -137,9 +139,9 @@ public sealed partial class RequestSync(
                 bulk = await entries.LoadResourcesAsync(instance, cancellationToken).ConfigureAwait(false);
             var connection = instance.Connection
                 ?? throw new ArrApiException(ArrErrors.ApiKeyUnreadable, "The stored API key cannot be decrypted.");
-            var entryIds = sent.Where(r => r.ArrEntryId is not null).Select(r => r.ArrEntryId!.Value).Union(held).ToHashSet();
+            var entryIds = sent.Select(EntryOf).OfType<int>().Union(held).ToHashSet();
             var records = await QueueAsync(connection, entryIds, cancellationToken).ConfigureAwait(false);
-            downloads.Set(instance.Instance.Id, RequestSyncRules.Downloads(instance.Instance.Id, instance.Instance.Kind, records, entryIds));
+            downloads.Set(instance.Instance.Id, RequestSyncRules.Downloads(instance.Instance.Id, instance.Kind, records, entryIds));
         }
         catch (ArrApiException e)
         {
@@ -153,8 +155,8 @@ public sealed partial class RequestSync(
         var series = bulk.Series.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First());
         foreach (var request in sent)
         {
-            var movie = request.ArrEntryId is { } m && instance.Instance.Kind == ArrKind.Radarr ? movies.GetValueOrDefault(m) : null;
-            var show = request.ArrEntryId is { } s && instance.Instance.Kind == ArrKind.Sonarr ? series.GetValueOrDefault(s) : null;
+            var movie = EntryOf(request) is { } m && instance.Kind == ArrKind.Radarr ? movies.GetValueOrDefault(m) : null;
+            var show = EntryOf(request) is { } s && instance.Kind == ArrKind.Sonarr ? series.GetValueOrDefault(s) : null;
             if (movie is null && show is null)
             {
                 await FailAsync(request, RequestErrors.ArrEntryGone, "The *arr entry of the request was removed.", counts, cancellationToken).ConfigureAwait(false);
@@ -167,6 +169,9 @@ public sealed partial class RequestSync(
         }
         return true;
     }
+
+    /// <summary>The *arr entry id of a sent request; a key the *arr code did not write counts as no entry.</summary>
+    private static int? EntryOf(MediaRequest request) => ArrKeys.TryParse(request.ExternalEntryKey, out var entry) ? entry : null;
 
     /// <summary>The queue pages of the instance; the entry filter only while the id list stays short.</summary>
     private async Task<List<ArrQueueRecord>> QueueAsync(ArrConnection connection, IReadOnlySet<int> entryIds, CancellationToken cancellationToken)

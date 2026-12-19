@@ -7,6 +7,7 @@ using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.IntegrationTests.Arr;
 
 namespace Snugshelf.IntegrationTests.Requests;
 
@@ -136,7 +137,7 @@ public sealed class RequestConcurrencyTests(PostgresFixture postgres)
 
         Assert.Equal(MediaRequestStatus.Sent, retried.Status);
         Assert.Equal(1, rig.Arr.Log.Count(r => r.Method == HttpMethod.Post && r.Path == "/api/v3/movie"));
-        Assert.Equal(9001, (await rig.RowAsync(failed.Id)).ArrEntryId);
+        Assert.Equal(9001, ArrRows.EntryOf(await rig.RowAsync(failed.Id)));
         Assert.Single(scenario.Movies);
     }
 
@@ -146,7 +147,7 @@ public sealed class RequestConcurrencyTests(PostgresFixture postgres)
     {
         var watched = new WatchedLock();
         await using var rig = await RequestRig.StartAsync(kind, postgres, s => s.AddSingleton<IJobLock>(watched));
-        await rig.RadarrAsync();
+        var (radarr, _) = await rig.RadarrAsync();
         var user = await rig.UserAsync("jane");
         var pending = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(user, Movie("603")));
         var posting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -160,14 +161,14 @@ public sealed class RequestConcurrencyTests(PostgresFixture postgres)
             }
             return null;
         };
-        var title = JobLockKeys.ArrRequest(DiscoverKind.Movie, "603");
+        var send = JobLockKeys.RequestSend(radarr, Snugshelf.Core.Catalogue.CatalogueId.Parse("tmdb:603"));
         var cancelWaits = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var approve = Task.Run(() => rig.AsAdminAsync(HttpMethod.Post, $"/requests/{pending.Id}/approve", new { version = pending.Version }), Ct);
         await posting.Task.WaitAsync(Ct);
         watched.OnWait = key =>
         {
-            if (key == title)
+            if (key == send)
                 cancelWaits.TrySetResult();
         };
         var cancel = Task.Run(() => rig.AsAdminAsync(HttpMethod.Delete, $"/requests/{pending.Id}"), Ct);

@@ -67,7 +67,8 @@ public sealed partial class ArrWebhookReceiver(
         List<(Guid LibraryId, string Path)> libraryFolders;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
-            var instance = await db.ArrInstances.AsNoTracking().SingleOrDefaultAsync(i => i.Id == instanceId, cancellationToken).ConfigureAwait(false);
+            var instance = await ArrServices.Of(db.ExternalServices.AsNoTracking()).SingleOrDefaultAsync(i => i.Id == instanceId, cancellationToken)
+                .ConfigureAwait(false);
             if (instance is null)
                 return new ArrWebhookOutcome(eventType, 0, 0);
             if (RequestEvents.Contains(eventType))
@@ -76,9 +77,10 @@ public sealed partial class ArrWebhookReceiver(
                 librarySync.Trigger();
             if (!Handled.Contains(eventType))
                 return new ArrWebhookOutcome(eventType, 0, 0);
-            mappings = connections.Connect(instance).Mappings;
+            var connected = connections.Connect(instance);
+            mappings = connected.Mappings;
             var all = await libraries.LoadAsync(db, cancellationToken).ConfigureAwait(false);
-            libraryFolders = [.. all.Where(l => l.Kind == instance.Kind).SelectMany(l => l.Folders.Select(f => (l.LibraryId, f)))];
+            libraryFolders = [.. all.Where(l => l.Kind == connected.Kind).SelectMany(l => l.Folders.Select(f => (l.LibraryId, f)))];
         }
 
         var folders = new HashSet<string>(StringComparer.Ordinal);

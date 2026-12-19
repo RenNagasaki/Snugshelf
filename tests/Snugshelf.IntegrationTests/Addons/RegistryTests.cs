@@ -93,7 +93,8 @@ public sealed class RegistryTests(PostgresFixture postgres)
         [
             JobLockKeys.Backup, JobLockKeys.CleanupRun, JobLockKeys.ImportRematch, JobLockKeys.Trash, JobLockKeys.Keys, JobLockKeys.AdminSet,
             JobLockKeys.Scan(id), JobLockKeys.Channel(id), JobLockKeys.ImportSource(id), JobLockKeys.MediaRequestUser(id),
-            JobLockKeys.ArrRequest(DiscoverKind.Movie, "603"),
+            JobLockKeys.RequestTitle(DiscoverKind.Movie, Snugshelf.Core.Catalogue.CatalogueId.Parse("tmdb:603")),
+            JobLockKeys.RequestSend(id, Snugshelf.Core.Catalogue.CatalogueId.Parse("tmdb:603")),
         ];
 
         var registered = await host.ReadAsync<LockView>(await host.FullAsync(HttpMethod.Get, "locks"));

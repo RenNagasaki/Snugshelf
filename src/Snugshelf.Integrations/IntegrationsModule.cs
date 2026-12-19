@@ -43,6 +43,7 @@ public static class IntegrationsModule
     private static IServiceCollection AddSnugshelfRequestSending(this IServiceCollection services)
     {
         services.AddSingleton<RequestViews>();
+        services.AddSingleton<IRequestLockProbe, NoRequestLockProbe>();
         services.AddSingleton<IRequestService, RequestService>();
         services.AddOptions<RequestSyncOptions>();
         services.AddSingleton<IArrRequestSender, ArrRequestSender>();
@@ -63,7 +64,7 @@ public static class IntegrationsModule
         services.AddSingleton<ArrLibrarySyncService>();
         services.AddSingleton<IArrLibrarySync>(sp => sp.GetRequiredService<ArrLibrarySyncService>());
         services.AddHostedService(sp => sp.GetRequiredService<ArrLibrarySyncService>());
-        services.AddArrInstanceChangeParticipant<ArrLibraryInstanceChangeParticipant>();
+        services.AddExternalServiceChangeParticipant<ArrLibraryInstanceChangeParticipant>();
         return services;
     }
 }

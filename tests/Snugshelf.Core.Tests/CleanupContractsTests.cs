@@ -63,7 +63,7 @@ public sealed class CleanupContractsTests
     public void Gentleness_follows_the_documented_order()
     {
         Assert.Equal(CleanupAction.NotifyOnly, CleanupActions.Gentlest([CleanupAction.DeleteFiles, CleanupAction.NotifyOnly, CleanupAction.MoveToTrash]));
-        Assert.Equal(CleanupAction.DeleteViaArr, CleanupActions.Gentlest([CleanupAction.DeleteFiles, CleanupAction.DeleteViaArr]));
+        Assert.Equal(CleanupAction.DeleteViaManager, CleanupActions.Gentlest([CleanupAction.DeleteFiles, CleanupAction.DeleteViaManager]));
         Assert.True(CleanupSteps.IsBefore(CleanupStep.FilesDeleted, CleanupStep.Unmonitored));
         Assert.False(CleanupSteps.IsBefore(CleanupStep.Done, CleanupStep.Verified));
     }

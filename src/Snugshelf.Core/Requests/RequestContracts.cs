@@ -130,7 +130,7 @@ public interface IRequestService
 /// <summary>What the service decided to send; the sender adds the user tag and finds an existing entry.</summary>
 public sealed record RequestSendInput(
     MediaRequest Request,
-    ArrRequestTarget Target,
+    ExternalServiceTarget Target,
     string UserName,
     bool IsAnime,
     int QualityProfileId,

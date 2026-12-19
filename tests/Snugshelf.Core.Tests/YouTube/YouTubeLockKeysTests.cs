@@ -13,11 +13,11 @@ public sealed class YouTubeLockKeysTests
     }
 
     [Fact]
-    public void Account_key_ranks_between_arr_requests_and_import_rematch()
+    public void Account_key_ranks_between_request_sends_and_import_rematch()
     {
         string[] expected =
         [
-            JobLockKeys.ArrRequest(Snugshelf.Core.Entities.DiscoverKind.Movie, "603"), JobLockKeys.YouTubeAccount(User),
+            JobLockKeys.RequestSend(User, Snugshelf.Core.Catalogue.CatalogueId.Parse("tmdb:603")), JobLockKeys.YouTubeAccount(User),
             JobLockKeys.ImportRematch,
         ];
         var sorted = expected.Reverse().ToList();

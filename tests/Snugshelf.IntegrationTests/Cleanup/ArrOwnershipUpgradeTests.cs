@@ -44,7 +44,7 @@ public sealed class ArrOwnershipUpgradeTests(PostgresFixture postgres)
     {
         using var database = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         var contexts = database.CreateContexts();
-        var radarr = new ArrInstance { Kind = ArrKind.Radarr, Name = "Radarr", BaseUrl = "http://radarr:7878", ApiKeyEncrypted = "x", CreatedAt = T0 };
+        var radarr = Guid.CreateVersion7();
         var linked = new Library { Name = "Movies", Type = "movies", CreatedAt = T0 };
         var unlinked = new Library { Name = "Other", Type = "movies", CreatedAt = T0 };
         var movies = Enumerable.Range(0, 6).Select(i => NewMovie(i == 4 ? unlinked.Id : linked.Id, $"Movie {i}")).ToList();
@@ -55,12 +55,12 @@ public sealed class ArrOwnershipUpgradeTests(PostgresFixture postgres)
         var overLong = Files((first, 7, longPath));
         Assert.True(overLong.Length <= CleanupCandidate.MaxFilesDeletedLength);
         Assert.True(overLong.Length + 60 > CleanupCandidate.MaxFilesDeletedLength);
-        var executing = NewCandidate(movies[0], CleanupAction.DeleteViaArr, CleanupCandidateState.Executing, ordered);
-        var failed = NewCandidate(movies[1], CleanupAction.DeleteViaArr, CleanupCandidateState.Failed, single);
-        var deleted = NewCandidate(movies[2], CleanupAction.DeleteViaArr, CleanupCandidateState.Deleted, single);
+        var executing = NewCandidate(movies[0], CleanupAction.DeleteViaManager, CleanupCandidateState.Executing, ordered);
+        var failed = NewCandidate(movies[1], CleanupAction.DeleteViaManager, CleanupCandidateState.Failed, single);
+        var deleted = NewCandidate(movies[2], CleanupAction.DeleteViaManager, CleanupCandidateState.Deleted, single);
         var trash = NewCandidate(movies[3], CleanupAction.MoveToTrash, CleanupCandidateState.Executing, single);
-        var noLink = NewCandidate(movies[4], CleanupAction.DeleteViaArr, CleanupCandidateState.Executing, single);
-        var tooLong = NewCandidate(movies[5], CleanupAction.DeleteViaArr, CleanupCandidateState.Executing, overLong);
+        var noLink = NewCandidate(movies[4], CleanupAction.DeleteViaManager, CleanupCandidateState.Executing, single);
+        var tooLong = NewCandidate(movies[5], CleanupAction.DeleteViaManager, CleanupCandidateState.Executing, overLong);
 
         await using (var db = contexts.CreateDbContext())
         {
@@ -69,14 +69,19 @@ public sealed class ArrOwnershipUpgradeTests(PostgresFixture postgres)
             Assert.EndsWith("_AddChannelAudioPins", before, StringComparison.Ordinal);
             await db.GetService<IMigrator>().MigrateAsync(before, cancellationToken: Ct);
 
-            // Tables no later migration changed go through the model; the library link and Item need the old column set.
-            db.ArrInstances.Add(radarr);
+            // Tables no later migration changed go through the model; the library link, Item and the instance need the old
+            // column set (NeutralCoreTables replaced ArrInstance).
+            await OldSchemaRows.InsertAsync(db, kind, "ArrInstance", new Dictionary<string, object>
+            {
+                ["Id"] = radarr, ["Kind"] = "Radarr", ["Name"] = "Radarr", ["BaseUrl"] = "http://radarr:7878", ["ApiKeyEncrypted"] = "x",
+                ["PathMappings"] = "[]", ["RemoveEntryAfterDelete"] = false, ["CreatedAt"] = T0, ["Version"] = 0L,
+            }, Ct);
             db.Libraries.AddRange(linked, unlinked);
             await db.SaveChangesAsync(Ct);
             await OldSchemaRows.InsertAsync(db, kind, movies, Ct);
             db.CleanupCandidates.AddRange(executing, failed, deleted, trash, noLink, tooLong);
             await db.SaveChangesAsync(Ct);
-            await db.Database.ExecuteSqlRawAsync("""UPDATE "Library" SET "ArrInstanceId" = {0} WHERE "Id" = {1}""", [radarr.Id, linked.Id], Ct);
+            await db.Database.ExecuteSqlRawAsync("""UPDATE "Library" SET "ArrInstanceId" = {0} WHERE "Id" = {1}""", [radarr, linked.Id], Ct);
 
             await db.GetService<IMigrator>().MigrateAsync(cancellationToken: Ct);
         }
@@ -84,10 +89,10 @@ public sealed class ArrOwnershipUpgradeTests(PostgresFixture postgres)
         await using var check = contexts.CreateDbContext();
         var stored = await check.CleanupCandidates.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.FilesDeleted, Ct);
         Assert.Equal(
-            [new CleanupDeletedFile(third, "/m/c.mkv", 1000, 3, radarr.Id), new CleanupDeletedFile(first, "/m/a.mkv", 1000, 1, radarr.Id),
-                new CleanupDeletedFile(second, "/m/b.mkv", 1000, 2, radarr.Id)],
+            [new CleanupDeletedFile(third, "/m/c.mkv", 1000, 3, radarr), new CleanupDeletedFile(first, "/m/a.mkv", 1000, 1, radarr),
+                new CleanupDeletedFile(second, "/m/b.mkv", 1000, 2, radarr)],
             CleanupFiles.Read(stored[executing.Id]));
-        Assert.Equal([new CleanupDeletedFile(first, "/m/x.mkv", 1000, 9, radarr.Id)], CleanupFiles.Read(stored[failed.Id]));
+        Assert.Equal([new CleanupDeletedFile(first, "/m/x.mkv", 1000, 9, radarr)], CleanupFiles.Read(stored[failed.Id]));
         Assert.Equal(single, stored[deleted.Id]);
         Assert.Equal(single, stored[trash.Id]);
         Assert.Equal(single, stored[noLink.Id]);

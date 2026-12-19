@@ -693,7 +693,7 @@ public sealed partial class CleanupRunner(
                 if (crashes >= CleanupRetryPolicy.MaxCrashes)
                 {
                     change = await candidates.FailAsync(db, id, CleanupErrors.CandidateFailed,
-                        $"The {candidate.Action} action stopped with an error {crashes} times ({error.GetType().Name}: {error.Message}).", now, ct).ConfigureAwait(false);
+                        $"The {CleanupActions.StoredName(candidate.Action)} action stopped with an error {crashes} times ({error.GetType().Name}: {error.Message}).", now, ct).ConfigureAwait(false);
                 }
                 await db.SaveChangesAsync(ct).ConfigureAwait(false);
                 await transaction.CommitAsync(ct).ConfigureAwait(false);

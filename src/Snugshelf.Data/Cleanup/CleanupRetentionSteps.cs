@@ -8,7 +8,7 @@ namespace Snugshelf.Data.Cleanup;
 
 // Aufbewahrung der Lösch-Regeln (Review Restplan M-1, Review M-6, DATA_MODEL `housekeeping`): alles nach
 // `Cleanup:AuditRetentionDays`, abgelaufene Behalten-Markierungen nach fest 30 Tagen. Alle vor `media-version-tombstones`
-// (Order 80), damit ein Grabstein mit Kandidat im Endzustand in derselben Nacht wegfällt. `ArrUnmonitorPending` hat keine
+// (Order 80), damit ein Grabstein mit Kandidat im Endzustand in derselben Nacht wegfällt. `ExternalPendingAction` hat keine
 // Frist (D106 (3)). Verweise auf gelöschte Zeilen setzt das `ON DELETE SET NULL` der DB.
 
 /// <summary>Feste Frist für abgelaufene Behalten-Markierungen (DATA_MODEL).</summary>

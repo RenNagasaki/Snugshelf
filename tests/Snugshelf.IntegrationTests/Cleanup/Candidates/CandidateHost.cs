@@ -75,7 +75,7 @@ internal sealed class CandidateHost : IAsyncDisposable
     {
         [CleanupAction.DeleteFiles] = new FakeAction(CleanupAction.DeleteFiles),
         [CleanupAction.MoveToTrash] = new FakeAction(CleanupAction.MoveToTrash),
-        [CleanupAction.DeleteViaArr] = new FakeAction(CleanupAction.DeleteViaArr),
+        [CleanupAction.DeleteViaManager] = new FakeAction(CleanupAction.DeleteViaManager),
     };
 
     public static async Task<CandidateHost> StartAsync(DatabaseKind kind, PostgresFixture postgres, Action<IServiceCollection>? services = null)

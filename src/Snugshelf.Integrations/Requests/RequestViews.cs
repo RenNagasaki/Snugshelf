@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Requests;
@@ -35,10 +36,10 @@ public sealed class RequestViews(
         var names = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).Select(u => new { u.Id, u.Name })
             .ToDictionaryAsync(u => u.Id, u => u.Name, cancellationToken).ConfigureAwait(false);
         var targetIds = requests.Select(r => r.TargetId).OfType<Guid>().Distinct().ToList();
-        var targets = await db.ArrRequestTargets.AsNoTracking().Where(t => targetIds.Contains(t.Id) || t.IsDefault)
-            .Select(t => new { t.Id, t.Name, t.Kind, t.Is4K, t.IsDefault }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var targets = await db.ExternalServiceTargets.AsNoTracking().Where(t => targetIds.Contains(t.Id) || t.IsDefault)
+            .Select(t => new { t.Id, t.Name, t.ContentKind, t.Quality, t.IsDefault }).ToListAsync(cancellationToken).ConfigureAwait(false);
         var targetNames = targets.ToDictionary(t => t.Id, t => t.Name);
-        var defaults = targets.Where(t => t.IsDefault).GroupBy(t => (t.Kind, t.Is4K)).ToDictionary(g => g.Key, g => g.First().Name);
+        var defaults = targets.Where(t => t.IsDefault).GroupBy(t => (t.ContentKind, t.Quality)).ToDictionary(g => g.Key, g => g.First().Name);
         var progress = await ProgressAsync(db, requests, cancellationToken).ConfigureAwait(false);
         var visible = await VisibleAsync(db, actor, requests, cancellationToken).ConfigureAwait(false);
         var posterUrls = await posters.SignAsync(actor.UserId, requests.Select(r => r.PosterPath), cancellationToken).ConfigureAwait(false);
@@ -46,11 +47,14 @@ public sealed class RequestViews(
         return [.. requests.Select(r =>
         {
             var fallback = r.TargetId is null;
-            var targetName = r.TargetId is { } id ? targetNames.GetValueOrDefault(id) : defaults.GetValueOrDefault((RequestService.ArrKindOf(r.Kind), r.Is4K));
+            var targetName = r.TargetId is { } id
+                ? targetNames.GetValueOrDefault(id)
+                : defaults.GetValueOrDefault((RequestTargetKeys.ContentKindOf(r.Kind), RequestTargetKeys.QualityOf(r.Is4K)));
+            var overrides = ArrRequestOverrides.Parse(r.TargetSettings);
             return new RequestView(
                 r.Id, r.UserId, names.GetValueOrDefault(r.UserId), r.Kind, RequestTitleIds.Of(r), r.Title, r.Year,
                 r.PosterPath is { } path ? posterUrls.GetValueOrDefault(path) : null, r.Is4K, r.Seasons, r.Status, r.TargetId, targetName, fallback,
-                r.QualityProfileId, r.RootFolderPath, r.Tags, r.FailureCode, r.DecidedByUserId, r.DecidedAt, r.DeclineReason, r.CreatedAt, r.SentAt,
+                overrides?.QualityProfileId, overrides?.RootFolderPath, overrides?.Tags is { } tags ? [.. tags] : null, r.FailureCode, r.DecidedByUserId, r.DecidedAt, r.DeclineReason, r.CreatedAt, r.SentAt,
                 r.AvailableAt, progress.TryGetValue(r.Id, out var p) ? p : null, visible.Contains((r.UserId, r.Kind, RequestTitleIds.Of(r))), r.Version);
         })];
     }
@@ -63,26 +67,34 @@ public sealed class RequestViews(
     {
         var result = new Dictionary<Guid, double>();
         var current = downloads.Current.GroupBy(d => (d.InstanceId, d.EntryId)).ToDictionary(g => g.Key, g => g.Max(d => d.Progress));
-        var sent = requests.Where(r => r.Status == MediaRequestStatus.Sent && r.ArrInstanceId is not null && r.ArrEntryId is not null
-            && current.ContainsKey((r.ArrInstanceId.Value, r.ArrEntryId.Value))).ToList();
+        var sent = requests.Select(r => (Request: r, Entry: SentEntry(r)))
+            .Where(s => s.Entry is { } entry && current.ContainsKey(entry)).Select(s => (s.Request, Entry: s.Entry!.Value)).ToList();
         if (sent.Count == 0)
             return result;
-        var instances = sent.Select(r => r.ArrInstanceId!.Value).Distinct().ToList();
-        var entries = sent.Select(r => r.ArrEntryId!.Value).Distinct().ToList();
+        var instances = sent.Select(s => s.Entry.InstanceId).Distinct().ToList();
+        var entries = sent.Select(s => s.Request.ExternalEntryKey!).Distinct().ToList();
         var owners = await db.MediaRequests.AsNoTracking()
-            .Where(r => r.Status == MediaRequestStatus.Sent && r.ArrInstanceId != null && instances.Contains(r.ArrInstanceId.Value)
-                && r.ArrEntryId != null && entries.Contains(r.ArrEntryId.Value))
-            .Select(r => new { r.Id, r.ArrInstanceId, r.ArrEntryId, r.CreatedAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var newest = owners.GroupBy(o => (o.ArrInstanceId!.Value, o.ArrEntryId!.Value))
+            .Where(r => r.Status == MediaRequestStatus.Sent && r.ServiceId != null && instances.Contains(r.ServiceId.Value)
+                && r.ExternalEntryKey != null && entries.Contains(r.ExternalEntryKey))
+            .Select(r => new { r.Id, r.ServiceId, r.ExternalEntryKey, r.CreatedAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var newest = owners
+            .Select(o => (o.Id, o.CreatedAt, Entry: ArrKeys.TryParse(o.ExternalEntryKey, out var entry) ? (o.ServiceId!.Value, entry) : ((Guid, int)?)null))
+            .Where(o => o.Entry is not null)
+            .GroupBy(o => o.Entry!.Value)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).First().Id);
-        foreach (var request in sent)
+        foreach (var (request, entry) in sent)
         {
-            var key = (request.ArrInstanceId!.Value, request.ArrEntryId!.Value);
-            if (newest.GetValueOrDefault(key) == request.Id)
-                result[request.Id] = Math.Round(Math.Clamp(current[key], 0, 1), 3);
+            if (newest.GetValueOrDefault(entry) == request.Id)
+                result[request.Id] = Math.Round(Math.Clamp(current[entry], 0, 1), 3);
         }
         return result;
     }
+
+    /// <summary>The (instance, entry) of a sent request, <c>null</c> when it has none or its entry key is not an *arr id.</summary>
+    private static (Guid InstanceId, int EntryId)? SentEntry(MediaRequest request) =>
+        request.Status == MediaRequestStatus.Sent && request.ServiceId is { } instance && ArrKeys.TryParse(request.ExternalEntryKey, out var entry)
+            ? (instance, entry)
+            : null;
 
     /// <summary>
     /// <c>visibleToYou</c>: whether the title is on the shelf in a library the requester can see (the actor's effective view
@@ -118,16 +130,17 @@ public sealed class RequestViews(
     /// The request targets of a kind and quality, default first, with the live profiles, root folders and tags of their
     /// instances: one set of calls per instance; an instance that does not answer sets its code on its targets.
     /// </summary>
-    public async Task<RequestOptions> OptionsAsync(ArrKind kind, bool is4K, CancellationToken cancellationToken)
+    public async Task<RequestOptions> OptionsAsync(DiscoverKind kind, bool is4K, CancellationToken cancellationToken)
     {
-        List<ArrRequestTarget> targets;
-        Dictionary<Guid, ArrInstance> instances;
+        List<ExternalServiceTarget> targets;
+        Dictionary<Guid, ExternalService> instances;
+        var (contentKind, quality) = (RequestTargetKeys.ContentKindOf(kind), RequestTargetKeys.QualityOf(is4K));
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
-            targets = await db.ArrRequestTargets.AsNoTracking().Where(t => t.Kind == kind && t.Is4K == is4K)
+            targets = await db.ExternalServiceTargets.AsNoTracking().Where(t => t.ContentKind == contentKind && t.Quality == quality)
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
-            var instanceIds = targets.Select(t => t.ArrInstanceId).Distinct().ToList();
-            instances = await db.ArrInstances.AsNoTracking().Where(i => instanceIds.Contains(i.Id))
+            var instanceIds = targets.Select(t => t.ServiceId).Distinct().ToList();
+            instances = await ArrServices.Of(db.ExternalServices.AsNoTracking()).Where(i => instanceIds.Contains(i.Id))
                 .ToDictionaryAsync(i => i.Id, cancellationToken).ConfigureAwait(false);
         }
         var live = new Dictionary<Guid, LiveOptions>();
@@ -137,8 +150,9 @@ public sealed class RequestViews(
             .OrderByDescending(t => t.IsDefault).ThenBy(t => t.Name, StringComparer.Ordinal).ThenBy(t => t.Id)
             .Select(t =>
             {
-                var options = live.GetValueOrDefault(t.ArrInstanceId) ?? LiveOptions.Failed(ArrErrors.NotFound);
-                return new RequestTargetOptions(t.Id, t.Name, t.IsDefault, t.QualityProfileId, t.RootFolderPath, t.Tags,
+                var options = live.GetValueOrDefault(t.ServiceId) ?? LiveOptions.Failed(ArrErrors.NotFound);
+                var settings = ArrInstanceService.TargetSettingsOf(t);
+                return new RequestTargetOptions(t.Id, t.Name, t.IsDefault, settings.QualityProfileId, settings.RootFolderPath, [.. settings.Tags],
                     options.Profiles, options.RootFolders, options.Tags, options.Error);
             })]);
     }
@@ -148,7 +162,7 @@ public sealed class RequestViews(
         public static LiveOptions Failed(string code) => new([], [], [], code);
     }
 
-    private async Task<LiveOptions> LiveAsync(ArrInstance instance, CancellationToken cancellationToken)
+    private async Task<LiveOptions> LiveAsync(ExternalService instance, CancellationToken cancellationToken)
     {
         if (connections.Connect(instance).Connection is not { } connection)
             return LiveOptions.Failed(ArrErrors.ApiKeyUnreadable);

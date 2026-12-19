@@ -57,8 +57,28 @@ approval queue when the user lacks the auto-approve right. Every title shows its
 8. The title goes onto the requester's watchlist (the item when one is visible, otherwise a Discover watchlist
    entry); an existing entry stays.
 
-Two users never hold two open requests for the same title, quality and season: the create step runs under the
-locks `media-request-user:{userId}` and `arr-request:{kind}:{tmdbId}` (ARCHITECTURE section 9; the key of the request's `tmdb` catalogue id until the plan "Neutral core tables" replaces the lock).
+Two users never hold two open requests for the same title, quality and season, also across services: the create
+step runs under the locks `media-request-user:{userId}`, `request-title:{kind}:{catalogueId}` and
+`request-send:{serviceId}:{catalogueId}` of the target's service (ARCHITECTURE section 9, D167).
+
+Lock protocol (D167): every operation resolves its request target and that target's service without a lock, takes its
+locks and re-resolves before any write.
+
+- Create: the three keys above together; the target is re-resolved right after acquiring, before the checks. When the
+  service differs, the locks are released and the create starts over; after 3 rounds it answers 409 `item.conflict`
+  and writes nothing. Without a resolvable target it takes `media-request-user` and `request-title` only and answers
+  `media_request.no_target`.
+- Approve: the same with the decision's target; `request-title` only when the seasons change. The service check
+  happens before any write.
+- Retry, the sync's resend and the send after approve or auto-approve: `request-send` of the re-resolved service,
+  the service check before the retry's write. The send goes out only when the re-resolved service equals the locked
+  one; otherwise the row stays `Approved` for the next resend and *arr is not called. Without a resolvable target:
+  `media_request.no_target` without a send lock.
+- Cancel: `request-send` of the resolved service, no lock without a resolvable target (nothing can be sent).
+  Decline takes no lock (version check only).
+- Accepted window: an admin deleting a target or moving a default between the re-resolve and the send; the
+  conditional version updates detect it. A movie and a show with the same catalogue id on one service only serialize
+  more.
 
 Quality: a version is 4K when its width is at least 3200 or its height at least 2000 (`VideoQuality.Is4K`). A
 version without dimensions is standard.
@@ -187,7 +207,9 @@ an operator added them directly in *arr.
   bursts (15 s quiet, at most 1 min) of `MovieAdded`, `SeriesAdd`, `Download`, `MovieDelete`, `SeriesDelete`,
   `MovieFileDelete` and `EpisodeFileDelete`, and after a request target was created, changed or deleted. Only instances
   with at least one request target are read: one bulk entry list each (Radarr `GET /movie`, Sonarr `GET /series`).
-- **Storage:** table `ArrLibraryEntry`, rows diffed per instance in one transaction. An instance that does not answer
+- **Storage:** table `ExternalHolding` with one `ExternalHoldingCatalogueId` row per catalogue id (`tmdb`, `tvdb`;
+  a series without a TMDB id is found by its tvdb id, D167), rows diffed per instance in one transaction; when the ids
+  of an entry change, its catalogue id rows are rewritten. An instance that does not answer
   keeps its rows; rows older than 24 hours are ignored. A change of base URL or path mappings deletes the instance's
   rows, an instance without request targets loses them, deleting an instance deletes them.
 - **Quality:** derived when read, from the request targets of the instance. An instance with targets of one quality
@@ -213,7 +235,7 @@ an operator added them directly in *arr.
 
 ## Data, export and deletion
 
-- Table `MediaRequest` (DATA_MODEL): no item reference, a request names a TMDB title, so purging or merging items
+- Table `MediaRequest` (DATA_MODEL): no item reference, a request names a catalogue title, so purging or merging items
   does not touch it.
 - The user export (D101) carries the part `requests` (scope full).
 - Deleting a user deletes their requests; requests they decided stay without the decider.

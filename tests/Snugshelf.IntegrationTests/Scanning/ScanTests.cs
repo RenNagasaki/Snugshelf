@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
@@ -224,7 +226,7 @@ public sealed class ScanTests(PostgresFixture postgres)
 
         await h.ScanAsync(library.Id);
 
-        Assert.Equal([(ArrKind.Radarr, new[] { root })], h.Arr.Calls.Select(c => (c.Kind, c.Folders)));
+        Assert.Equal([(ContentKind.Movie, new[] { root })], h.Arr.Calls.Select(c => (c.Content, c.Folders)));
         await using (var db = await h.ContextAsync())
         {
             var items = await db.Items.Where(i => i.LibraryId == library.Id).ToDictionaryAsync(i => i.Title, Ct);
@@ -249,7 +251,7 @@ public sealed class ScanTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task No_date_added_lookup_without_an_instance_of_the_kind_or_for_clips(DatabaseKind kind)
+    public async Task No_date_added_without_an_instance_of_the_kind_and_no_lookup_for_clips(DatabaseKind kind)
     {
         await using var h = await ScanHarness.StartAsync(kind, postgres);
         var movies = h.Folder("movies");
@@ -263,12 +265,12 @@ public sealed class ScanTests(PostgresFixture postgres)
         await AddInstancesAsync(h, ArrKind.Sonarr);
 
         await h.ScanAsync(moviesLibrary.Id);
-        Assert.Empty(h.Arr.Calls);
+        Assert.Equal([ContentKind.Movie], h.Arr.Calls.Select(c => c.Content));
 
         await AddInstancesAsync(h, ArrKind.Radarr);
         await h.ScanAsync(clipsLibrary.Id);
 
-        Assert.Empty(h.Arr.Calls);
+        Assert.Equal([ContentKind.Movie], h.Arr.Calls.Select(c => c.Content));
         await using var db = await h.ContextAsync();
         var added = await db.Items.Where(i => i.LibraryId == moviesLibrary.Id || i.LibraryId == clipsLibrary.Id)
             .Select(i => new { i.Title, i.AddedAtSource }).ToListAsync(Ct);
@@ -281,11 +283,12 @@ public sealed class ScanTests(PostgresFixture postgres)
         await using var db = await h.ContextAsync();
         foreach (var arrKind in kinds)
         {
-            db.ArrInstances.Add(new ArrInstance
+            db.ExternalServices.Add(new ExternalService
             {
-                Kind = arrKind, Name = arrKind.ToString().ToLowerInvariant(), BaseUrl = "http://" + arrKind.ToString().ToLowerInvariant() + ":7878",
-                ApiKeyEncrypted = "x", CreatedAt = ScanHarness.Start,
+                AddonId = TransitionalArr.AddonId, Kind = ArrKinds.ToKey(arrKind), Name = arrKind.ToString().ToLowerInvariant(),
+                BaseUrl = "http://" + arrKind.ToString().ToLowerInvariant() + ":7878", SecretEncrypted = "x", CreatedAt = ScanHarness.Start,
             });
+            h.Arr.Served[ArrKinds.ContentOf(arrKind)] = true;
         }
         await db.SaveChangesAsync(Ct);
     }

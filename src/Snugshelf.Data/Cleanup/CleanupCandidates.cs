@@ -93,7 +93,7 @@ public interface ICleanupCandidates
 
     /// <summary>
     /// <c>Executing</c> → <paramref name="state"/> (<c>Released</c> mit <paramref name="reason"/> oder <c>Kept</c>), wenn die
-    /// erneute Prüfung beim Fortsetzen nicht mehr trifft. <c>FilesDeleted</c> und offene <c>ArrUnmonitorPending</c> bleiben.
+    /// erneute Prüfung beim Fortsetzen nicht mehr trifft. <c>FilesDeleted</c> und offene <c>ExternalPendingAction</c> bleiben.
     /// </summary>
     Task<CandidateChange> AbortExecutingAsync(SnugshelfDbContext db, Guid candidateId, CleanupCandidateState state, string? reason, DateTimeOffset now,
         CancellationToken cancellationToken);
@@ -272,7 +272,7 @@ public sealed class CleanupCandidates(IEventBus events) : ICleanupCandidates
         {
             CleanupAction.DeleteFiles => CleanupAuditAction.Deleted,
             CleanupAction.MoveToTrash => CleanupAuditAction.Trashed,
-            CleanupAction.DeleteViaArr => CleanupAuditAction.DeletedViaArr,
+            CleanupAction.DeleteViaManager => CleanupAuditAction.DeletedViaArr,
             _ => throw new InvalidOperationException($"{candidate.Action} deletes nothing."),
         };
         candidate.State = CleanupCandidateState.Deleted;
@@ -459,7 +459,7 @@ public static class CleanupAudit
     {
         ArgumentNullException.ThrowIfNull(candidate);
         detail ??= [];
-        detail["action"] = candidate.Action.ToString();
+        detail["action"] = CleanupActions.StoredName(candidate.Action);
         if (candidate.MediaVersionId is { } version)
             detail["mediaVersionId"] = version.ToString("D");
         return Add(db, action, candidate.ItemId, candidate.Id, candidate.RunId, actorId, now, detail, bytes ?? 0);

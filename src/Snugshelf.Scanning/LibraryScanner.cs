@@ -327,13 +327,12 @@ public sealed partial class LibraryScanner(
 
         public async Task<ScanSummary> ApplyAsync(CancellationToken cancellationToken)
         {
-            if (handler.ArrKind is { } kind && (_new.Count > 0 || fullScan) && owner.Services.GetService<IArrDateAdded>() is { } arr
-                && await db.ArrInstances.AnyAsync(a => a.Kind == kind, cancellationToken).ConfigureAwait(false))
+            if (LibraryContentKinds.Of(handler) is { } content && (_new.Count > 0 || fullScan) && owner.Services.GetService<IArrDateAdded>() is { } arr)
             {
                 try
                 {
                     var folders = library.Folders.Select(f => f.Path).ToList();
-                    _arrDates = await arr.GetByPathAsync(kind, folders, cancellationToken).ConfigureAwait(false);
+                    _arrDates = await arr.GetByPathAsync(content, folders, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {

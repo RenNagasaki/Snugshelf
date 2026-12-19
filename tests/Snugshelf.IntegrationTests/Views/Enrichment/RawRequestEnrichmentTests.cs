@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Database;
@@ -17,6 +18,7 @@ using Snugshelf.Server.Http;
 using Snugshelf.Server.Tests;
 using Snugshelf.Server.Views.Catalogue;
 using static Snugshelf.IntegrationTests.Views.Enrichment.EnrichmentRequests;
+using Snugshelf.IntegrationTests.Arr;
 
 namespace Snugshelf.IntegrationTests.Views.Enrichment;
 
@@ -54,7 +56,7 @@ public sealed partial class RawRequestEnrichmentTests(PostgresFixture postgres)
         var request = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(user, new { kind = "movie", catalogueId = "tmdb:603", is4K = true, qualityProfileId = 9, rootFolderPath = "/movies", tags = new[] { 3 } }));
         Assert.Equal(MediaRequestStatus.Sent, request.Status);
         var row = await rig.RowAsync(request.Id);
-        rig.Scenario("radarr4k.test").Queue.Add(new JsonObject { ["id"] = 1, ["movieId"] = row.ArrEntryId, ["size"] = 1000, ["sizeleft"] = 600 });
+        rig.Scenario("radarr4k.test").Queue.Add(new JsonObject { ["id"] = 1, ["movieId"] = ArrRows.EntryOf(row), ["size"] = 1000, ["sizeleft"] = 600 });
         await rig.Sync.RunAsync(Ct);
         var person = new Person { Name = "Keanu", NameKey = "keanu", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "500", CatalogueSeenAt = RequestRig.Start };
         await using (var db = await rig.ContextAsync())

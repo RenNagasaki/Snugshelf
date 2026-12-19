@@ -169,7 +169,7 @@ public sealed class CleanupRuleService(
             if (await actions.For(rule.Action).CheckArmAsync(new CleanupArmContext(rule, conditions, libraries, folders), cancellationToken).ConfigureAwait(false)
                 is { } code)
             {
-                return new Work(CleanupRuleResult<CleanupRuleView>.Fail(409, code, $"The action {rule.Action} cannot be armed for this rule."));
+                return new Work(CleanupRuleResult<CleanupRuleView>.Fail(409, code, $"The action {CleanupActions.StoredName(rule.Action)} cannot be armed for this rule."));
             }
             if (rule.UserSet == CleanupUserSet.Explicit && await (from link in db.CleanupRuleUsers
                                                                   join user in db.Users on link.UserId equals user.Id

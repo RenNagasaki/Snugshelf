@@ -160,7 +160,8 @@ public sealed class YouTubeExportPart : IUserExportPart
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         var mutes = await db.YouTubeChannelMutes.AsNoTracking().Where(m => m.UserId == userId).OrderBy(m => m.ChannelId)
             .Select(m => new { m.ChannelId, m.CreatedAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var states = await db.YouTubeVideoStates.AsNoTracking().Where(s => s.UserId == userId).OrderBy(s => s.VideoId)
+        var states = await db.FeedEntryStates.AsNoTracking()
+            .Where(s => s.UserId == userId && s.SourceKind == TransitionalFeeds.YouTubeSourceKind).OrderBy(s => s.ExternalId)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return new JsonObject
         {
@@ -180,7 +181,7 @@ public sealed class YouTubeExportPart : IUserExportPart
             })]),
             ["states"] = new JsonArray([.. states.Select(s => (JsonNode?)new JsonObject
             {
-                ["videoId"] = s.VideoId,
+                ["videoId"] = s.ExternalId,
                 ["watchedAt"] = ReviewExportPart.Time(s.WatchedAt),
                 ["positionSeconds"] = s.PositionSeconds,
                 ["updatedAt"] = ReviewExportPart.Time(s.UpdatedAt),

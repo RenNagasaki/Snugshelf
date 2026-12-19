@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Integrations.Sync;
@@ -21,6 +22,7 @@ using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.People;
 using Snugshelf.Metadata.Providers;
 using Snugshelf.Server.Api;
+using Snugshelf.IntegrationTests.Arr;
 
 namespace Snugshelf.IntegrationTests.Metadata;
 
@@ -277,8 +279,8 @@ public sealed class DiscoverTests(PostgresFixture postgres)
     private static async Task<Guid> InstanceAsync(ItemHost host, ArrKind kind)
     {
         await using var db = await host.ContextAsync();
-        var instance = new ArrInstance { Kind = kind, Name = kind.ToString(), BaseUrl = "http://arr.example.org", ApiKeyEncrypted = "x", CreatedAt = DateTimeOffset.UtcNow };
-        db.ArrInstances.Add(instance);
+        var instance = ArrRows.Service(kind, kind.ToString(), "http://arr.example.org", DateTimeOffset.UtcNow);
+        db.ExternalServices.Add(instance);
         await db.SaveChangesAsync(Ct);
         return instance.Id;
     }
@@ -290,25 +292,18 @@ public sealed class DiscoverTests(PostgresFixture postgres)
     private static async Task TargetAsync(ItemHost host, Guid instance, ArrKind kind, bool is4K = false, int profile = 1)
     {
         await using var db = await host.ContextAsync();
-        db.ArrRequestTargets.Add(new ArrRequestTarget
-        {
-            ArrInstanceId = instance, Kind = kind, Name = is4K ? "UHD" : "HD", Is4K = is4K, QualityProfileId = profile, RootFolderPath = "/media",
-            CreatedAt = DateTimeOffset.UtcNow,
-        });
+        db.ExternalServiceTargets.Add(ArrRows.Target(instance, kind, is4K ? "UHD" : "HD", profile, "/media", DateTimeOffset.UtcNow, is4K));
         await db.SaveChangesAsync(Ct);
     }
 
-    private static ArrLibraryEntry Held(Guid instance, int entryId, DiscoverKind kind, string? tmdbId, string? tvdbId = null, List<int>? seasons = null, int profile = 1) =>
-        new()
-        {
-            ArrInstanceId = instance, EntryId = entryId, Kind = kind, TmdbId = tmdbId, TvdbId = tvdbId, QualityProfileId = profile,
-            HeldSeasons = kind == DiscoverKind.Show ? seasons ?? [1] : null, SyncedAt = DateTimeOffset.UtcNow,
-        };
+    private static ArrHoldingSeed Held(Guid instance, int entryId, DiscoverKind kind, string? tmdbId, string? tvdbId = null, List<int>? seasons = null, int profile = 1) =>
+        ArrRows.Holding(instance, entryId, kind, tmdbId, tvdbId, profile, kind == DiscoverKind.Show ? seasons ?? [1] : null, DateTimeOffset.UtcNow);
 
-    private static async Task HoldAsync(ItemHost host, params ArrLibraryEntry[] rows)
+    private static async Task HoldAsync(ItemHost host, params ArrHoldingSeed[] rows)
     {
         await using var db = await host.ContextAsync();
-        db.ArrLibraryEntries.AddRange(rows);
+        foreach (var row in rows)
+            row.AddTo(db);
         await db.SaveChangesAsync(Ct);
     }
 
@@ -317,7 +312,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         new()
         {
             UserId = userId, Kind = kind, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = tmdbId, Title = "T" + tmdbId, Is4K = is4K, Status = status, CreatedAt = createdAt,
-            ArrInstanceId = instance, ArrEntryId = entry, Seasons = seasons,
+            ServiceId = instance, ExternalEntryKey = ArrRows.EntryKey(entry), Seasons = seasons,
         };
 
     private sealed class FixedDownloads(Func<IReadOnlyCollection<RequestDownload>> current) : IRequestDownloads
@@ -427,6 +422,39 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         Assert.Null(page.Items[1].Availability!.Uhd.Progress);
         var detail = await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/movie/tmdb:31", userId: user));
         Assert.Equal((QualityState.Requested, QualityState.None), States(detail.Availability));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_holding_on_the_profile_of_a_sent_4K_request_counts_as_4K_and_as_standard_without_it(DatabaseKind kind)
+    {
+        var web = new FakeWeb().Json("/3/tv/popular", """{"page": 1, "total_pages": 1, "results": [{"id": 1399, "name": "Game of Thrones"}]}""");
+        await using var host = await ItemHost.StartAsync(kind, postgres, s =>
+        {
+            FakeProviders.Use(s, web);
+            FreezeLibrarySync(s);
+        });
+        var sonarr = await InstanceAsync(host, ArrKind.Sonarr);
+        await TargetAsync(host, sonarr, ArrKind.Sonarr, profile: 4);
+        await TargetAsync(host, sonarr, ArrKind.Sonarr, is4K: true, profile: 7);
+        await HoldAsync(host, Held(sonarr, 41, DiscoverKind.Show, "1399", tvdbId: "121361", profile: 9));
+        var other = await host.AddUserAsync();
+        MediaRequest request;
+        await using (var db = await host.ContextAsync())
+        {
+            request = RequestRow(other, DiscoverKind.Show, "1400", true, MediaRequestStatus.Sent, DateTimeOffset.UtcNow, sonarr, 77, [1]);
+            request.TargetSettings = """{"qualityProfileId":9}""";
+            db.MediaRequests.Add(request);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var sent = await host.ReadAsync<DiscoverView>(await host.SendAsync(HttpMethod.Get, "/discover?category=shows&list=popular"));
+        Assert.Equal((QualityState.None, QualityState.Requested), States(sent.Items.Single().Availability));
+
+        await using (var db = await host.ContextAsync())
+            await db.MediaRequests.Where(r => r.Id == request.Id).ExecuteDeleteAsync(Ct);
+        var without = await host.ReadAsync<DiscoverView>(await host.SendAsync(HttpMethod.Get, "/discover?category=shows&list=popular"));
+        Assert.Equal((QualityState.Requested, QualityState.None), States(without.Items.Single().Availability));
     }
 
     [Theory]
@@ -636,10 +664,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         {
             var row = await db.Users.SingleAsync(u => u.Id == user, Ct);
             (row.CanRequest, row.CanRequest4K, row.AutoApprove, row.ShowQuotaLimit, row.ShowQuotaDays) = (true, true, true, 5, 7);
-            db.ArrRequestTargets.Add(new ArrRequestTarget
-            {
-                ArrInstanceId = sonarr, Kind = ArrKind.Sonarr, Name = "Shows", IsDefault = true, QualityProfileId = 1, RootFolderPath = "/tv", CreatedAt = DateTimeOffset.UtcNow,
-            });
+            db.ExternalServiceTargets.Add(ArrRows.Target(sonarr, ArrKind.Sonarr, "Shows", 1, "/tv", DateTimeOffset.UtcNow, isDefault: true));
             var now = DateTimeOffset.UtcNow;
             db.MediaRequests.AddRange(
                 RequestRow(user, DiscoverKind.Show, "77", false, MediaRequestStatus.Sent, now.AddDays(-1), seasons: [1, 2]),

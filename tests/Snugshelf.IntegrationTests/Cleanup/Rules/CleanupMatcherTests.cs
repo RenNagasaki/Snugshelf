@@ -8,6 +8,7 @@ using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Integrations;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
@@ -122,17 +123,17 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
 
         public int Loads { get; private set; }
 
-        public Task<IArrOwnershipSnapshot> LoadAsync(ArrKind kind, CancellationToken cancellationToken)
+        public Task<IArrOwnershipSnapshot> LoadAsync(ContentKind content, CancellationToken cancellationToken)
         {
             Loads++;
-            return Task.FromResult<IArrOwnershipSnapshot>(new Snapshot(this, kind));
+            return Task.FromResult<IArrOwnershipSnapshot>(new Snapshot(this, content));
         }
 
         public Task<IReadOnlyList<ArrLibraryCoverage>> GetLibraryCoverageAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 
-        private sealed class Snapshot(FakeOwnership owner, ArrKind kind) : IArrOwnershipSnapshot
+        private sealed class Snapshot(FakeOwnership owner, ContentKind content) : IArrOwnershipSnapshot
         {
-            public ArrKind Kind => kind;
+            public ContentKind Content => content;
 
             public bool Complete => !owner.Unknown;
 
@@ -268,7 +269,7 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
             // AddItemAsync setzt AddedAt auf jetzt: für addedDaysAgo nach hinten legen.
             await db.Items.Where(i => i.LibraryId == shows.Id).ExecuteUpdateAsync(u => u.SetProperty(i => i.AddedAt, DateTimeOffset.UtcNow.AddDays(-100)), Ct);
         }
-        var rule = await StoreAsync(host, Rule(CleanupScope.Episode, And(AddedOver(30), Leaf(CleanupConditionFields.InArrMonitored, CleanupConditionOps.Equal, false))),
+        var rule = await StoreAsync(host, Rule(CleanupScope.Episode, And(AddedOver(30), Leaf(CleanupConditionFields.ManagerMonitored, CleanupConditionOps.Equal, false))),
             shows.Id);
 
         var matches = await host.Matcher().MatchAsync(rule, null, Ct);
@@ -307,7 +308,7 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
         // Alle haben die geraden Filme gesehen, einer fehlt bei jedem zehnten davon.
         await host.WatchAsync(films.Where((_, i) => i % 2 == 0).SelectMany((f, i) => users.Skip(i % 5 == 0 ? 1 : 0).Select(u => (u, f.Id))));
         var rule = await StoreAsync(host, Rule(conditions: And(WatchedByAll(), AddedOver(30),
-            Leaf(CleanupConditionFields.InArrMonitored, CleanupConditionOps.Equal, false))), movies.Id);
+            Leaf(CleanupConditionFields.ManagerMonitored, CleanupConditionOps.Equal, false))), movies.Id);
 
         harness.Queries.Counting = true;
         var matches = await host.Matcher().MatchAsync(rule, null, Ct);

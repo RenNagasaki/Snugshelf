@@ -148,7 +148,7 @@ public static class CleanupEvaluator
                 return Names(op, value, unit.Parents.Prepend(unit.Item).SelectMany(i => i.TagKeys));
             case CleanupConditionFields.Collection:
                 return Names(op, value, unit.Parents.Prepend(unit.Item).SelectMany(i => i.CollectionKeys));
-            case CleanupConditionFields.InArrMonitored:
+            case CleanupConditionFields.ManagerMonitored:
                 if (!facts.ArrMonitored.Known)
                 {
                     unknownCode = CleanupErrors.ArrUnavailable;

@@ -49,19 +49,19 @@ public sealed class ArrClient(ArrInstanceService instances, ArrApi api, IPathMap
                 bool? monitored;
                 switch (entry.Kind)
                 {
-                    case ArrEntryKind.Movie when target.Instance.Kind == ArrKind.Radarr:
+                    case ArrEntryKind.Movie when target.Kind == ArrKind.Radarr:
                         if (!movies.TryGetValue(entry.Id, out var movie))
                             movies[entry.Id] = movie = await OrNullAsync(api.GetMovieAsync(connection, entry.Id, cancellationToken)).ConfigureAwait(false);
                         monitored = movie?.Monitored;
                         break;
-                    case ArrEntryKind.Series or ArrEntryKind.Season when target.Instance.Kind == ArrKind.Sonarr:
+                    case ArrEntryKind.Series or ArrEntryKind.Season when target.Kind == ArrKind.Sonarr:
                         if (!series.TryGetValue(entry.Id, out var show))
                             series[entry.Id] = show = await OrNullAsync(api.GetSeriesAsync(connection, entry.Id, cancellationToken)).ConfigureAwait(false);
                         monitored = entry.Kind == ArrEntryKind.Series
                             ? show?.Monitored
                             : show?.Seasons?.FirstOrDefault(s => s.SeasonNumber == entry.SeasonNumber)?.Monitored;
                         break;
-                    case ArrEntryKind.Episode when target.Instance.Kind == ArrKind.Sonarr:
+                    case ArrEntryKind.Episode when target.Kind == ArrKind.Sonarr:
                         if (!episodes.TryGetValue(entry.Id, out var list))
                         {
                             var loaded = await OrNullAsync(api.GetEpisodesAsync(connection, entry.Id, cancellationToken)).ConfigureAwait(false);
@@ -89,7 +89,7 @@ public sealed class ArrClient(ArrInstanceService instances, ArrApi api, IPathMap
             var connection = target.Connection!;
             var imdb = externalIds.GetValueOrDefault("imdb");
             var tmdb = Number(externalIds.GetValueOrDefault("tmdb"));
-            if (target.Instance.Kind == ArrKind.Radarr)
+            if (target.Kind == ArrKind.Radarr)
             {
                 var movies = tmdb is { } t
                     ? await api.GetMoviesByTmdbAsync(connection, t, cancellationToken).ConfigureAwait(false)
@@ -121,7 +121,7 @@ public sealed class ArrClient(ArrInstanceService instances, ArrApi api, IPathMap
         CallAsync<IReadOnlyList<ArrEntryIds>>(instanceId, null, async target =>
         {
             var connection = target.Connection!;
-            if (target.Instance.Kind == ArrKind.Radarr)
+            if (target.Kind == ArrKind.Radarr)
             {
                 var movies = await api.GetMoviesAsync(connection, cancellationToken).ConfigureAwait(false);
                 return movies.Select(m => ArrEntries.Movie(m, Local(m.Path, target))).ToList();
@@ -219,7 +219,7 @@ public sealed class ArrClient(ArrInstanceService instances, ArrApi api, IPathMap
         var target = await instances.LoadConnectionAsync(instanceId, cancellationToken).ConfigureAwait(false);
         if (target is null)
             return ArrCallResult<T>.Fail(ArrCallStatus.NotFound, ArrErrors.NotFound);
-        if (kind is { } k && target.Instance.Kind != k)
+        if (kind is { } k && target.Kind != k)
             return ArrCallResult<T>.Fail(ArrCallStatus.BadResponse, ArrErrors.KindMismatch);
         if (target.Connection is null)
             return ArrCallResult<T>.Fail(ArrCallStatus.KeyUnreadable, ArrErrors.ApiKeyUnreadable);

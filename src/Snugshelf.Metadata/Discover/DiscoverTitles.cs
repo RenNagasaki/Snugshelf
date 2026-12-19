@@ -87,7 +87,7 @@ public sealed class DiscoverTitles(IDbContextFactory<SnugshelfDbContext> context
     }
 
     private static Dictionary<string, string>? AlternateIds(string? tvdbId) =>
-        string.IsNullOrWhiteSpace(tvdbId) ? null : new Dictionary<string, string>(StringComparer.Ordinal) { ["tvdb"] = tvdbId.Trim() };
+        string.IsNullOrWhiteSpace(tvdbId) ? null : new Dictionary<string, string>(StringComparer.Ordinal) { [TransitionalCatalogue.TvdbProviderId] = tvdbId.Trim() };
 
     private static void Store<TKey, TValue>(ConcurrentDictionary<TKey, TValue> cache, TKey key, TValue value)
         where TKey : notnull

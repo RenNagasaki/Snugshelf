@@ -58,7 +58,10 @@ public sealed class YouTubeAccountLinkMigrationTests(PostgresFixture postgres)
                 ["Id"] = Guid.NewGuid(), ["YouTubeChannelId"] = channel, ["VideoId"] = "AAAAAAAAAA1", ["Title"] = "Regal",
                 ["PublishedAt"] = T0, ["FetchedAt"] = T0, ["Unavailable"] = false,
             }, Ct);
-            await OldSchemaRows.InsertAsync(db, kind, [new YouTubeVideoState { UserId = user.Id, VideoId = "AAAAAAAAAA1", WatchedAt = T0, PositionSeconds = 42 }], Ct);
+            await OldSchemaRows.InsertAsync(db, kind, "YouTubeVideoState", new Dictionary<string, object>
+            {
+                ["Id"] = Guid.NewGuid(), ["UserId"] = user.Id, ["VideoId"] = "AAAAAAAAAA1", ["WatchedAt"] = T0, ["PositionSeconds"] = 42,
+            }, Ct);
             await OldSchemaRows.InsertAsync(db, kind,
             [
                 new UserNotification { UserId = user.Id, Kind = NotificationKinds.YouTubeVideo, DedupeKey = "yt:AAAAAAAAAA1", PayloadJson = """{"videoId":"AAAAAAAAAA1"}""", CreatedAt = T0 },
@@ -76,8 +79,8 @@ public sealed class YouTubeAccountLinkMigrationTests(PostgresFixture postgres)
             Assert.Empty(await OldSchemaRows.ColumnsAsync(check, kind, dropped, Ct));
         Assert.DoesNotContain("YouTubeApiKeyEncrypted", await OldSchemaRows.ColumnsAsync(check, kind, "ServerSettings", Ct));
         Assert.Equal([NotificationKinds.Recommendation], await check.UserNotifications.Select(n => n.Kind).ToListAsync(Ct));
-        var state = await check.YouTubeVideoStates.AsNoTracking().SingleAsync(Ct);
-        Assert.Equal((user.Id, "AAAAAAAAAA1", T0, 42), (state.UserId, state.VideoId, state.WatchedAt, state.PositionSeconds));
+        var state = await check.FeedEntryStates.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal((user.Id, TransitionalFeeds.YouTubeSourceKind, "AAAAAAAAAA1", T0, 42), (state.UserId, state.SourceKind, state.ExternalId, state.WatchedAt, state.PositionSeconds));
         // The migration time comes from the database clock, which may run a little apart from this machine's.
         Assert.InRange(state.UpdatedAt, start - TimeSpan.FromMinutes(5), end + TimeSpan.FromMinutes(5));
         Assert.Equal(0, state.UpdatedAt.Ticks % TimeSpan.TicksPerMicrosecond);

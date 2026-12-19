@@ -66,15 +66,15 @@ public sealed record CleanupPlan(IReadOnlyList<CleanupPlannedFile> Files, long B
 public sealed record CleanupStepResult(CleanupStep NextStep, IReadOnlyList<CleanupDeletedFile> Deleted, string? FailedCode = null, string? Message = null)
 {
     /// <summary>
-    /// Unmonitor duties of a <c>DeleteViaArr</c> deletion, one per instance (<c>ArrInstanceId</c>, <c>Kind</c>, <c>ArrIds</c>),
+    /// Unmonitor duties of a <c>DeleteViaArr</c> deletion, one per instance (<c>ServiceId</c>, <c>ActionKind</c>, <c>Payload</c>),
     /// reported with the deleted files of that instance (D145). The loop hands them to <c>ICleanupFileRemovals.RecordAsync</c>,
     /// which adds one only when the candidate has none for that instance; it sets <c>CandidateId</c>, <c>LibraryId</c> and
     /// <c>CreatedAt</c> itself.
     /// </summary>
-    public IReadOnlyList<ArrUnmonitorPending> Unmonitor { get; init; } = [];
+    public IReadOnlyList<ExternalPendingAction> Unmonitor { get; init; } = [];
 
     /// <summary>
-    /// Instances whose unmonitor this step finished: the loop deletes exactly their <c>ArrUnmonitorPending</c> rows of the
+    /// Instances whose unmonitor this step finished: the loop deletes exactly their <c>ExternalPendingAction</c> rows of the
     /// candidate in the same transaction and audits each <c>Unmonitored</c>. Also set on a failed step (one instance failed).
     /// </summary>
     public IReadOnlyList<Guid> UnmonitoredInstances { get; init; } = [];
@@ -121,7 +121,7 @@ public interface ICleanupAction
 }
 
 /// <summary>
-/// Offene Unmonitor-Pflichten (<c>ArrUnmonitorPending</c>, D105 (2), D106 (3), Review B-1) abarbeiten. Jeder Lauf ruft das
+/// Offene Unmonitor-Pflichten (<c>ExternalPendingAction</c>, D105 (2), D106 (3), Review B-1) abarbeiten. Jeder Lauf ruft das
 /// zuerst, <c>UnmonitorOnly</c> nur das. Der zuletzt registrierte gewinnt: Welle 0 <see cref="NoCleanupUnmonitors"/>, die
 /// echte Umsetzung (<c>Attempts</c>, <c>LastError</c>, ab 3 Fehlversuchen <c>cleanup.unmonitor_pending</c>, Audit
 /// <c>Unmonitored</c>) bringt <c>m4-arr-delete</c>. Arbeitet mit eigenem Kontext und unter dem Lauf-Lock des Aufrufers.
@@ -140,7 +140,7 @@ public sealed class NoCleanupUnmonitors(IDbContextFactory<SnugshelfDbContext> co
     public async Task<CleanupUnmonitorOutcome> ProcessPendingAsync(CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var open = await db.ArrUnmonitorPending.CountAsync(cancellationToken).ConfigureAwait(false);
+        var open = await db.ExternalPendingActions.CountAsync(cancellationToken).ConfigureAwait(false);
         return new CleanupUnmonitorOutcome(0, 0, open);
     }
 }

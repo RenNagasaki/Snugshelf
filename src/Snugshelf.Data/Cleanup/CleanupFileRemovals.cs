@@ -6,7 +6,7 @@ namespace Snugshelf.Data.Cleanup;
 
 /// <summary>
 /// Selbst gelöschte oder verschobene Dateien (D106 (6), Review B-2, H-1). <see cref="RecordAsync"/> schreibt sie in der
-/// Transaktion des Schritts an den Kandidaten, beim ersten Eintrag einer *arr-Löschung je Instanz samt <c>ArrUnmonitorPending</c>
+/// Transaktion des Schritts an den Kandidaten, beim ersten Eintrag einer *arr-Löschung je Instanz samt <c>ExternalPendingAction</c>
 /// (D106 (3), one duty per candidate and instance since D145). <see cref="ListAsync"/> liest sie für den Scanner, damit auch ein schon laufender Scan und der Teil-Scan
 /// eines *arr-Webhooks sie als entfernt nehmen (ohne Frist, nicht im Massenverlust-Schutz).
 /// </summary>
@@ -17,7 +17,7 @@ public interface ICleanupFileRemovals
     /// <paramref name="unmonitor"/>: the unmonitor duties of a <c>DeleteViaArr</c> deletion, each added only when the
     /// candidate has none for its instance yet.
     /// </summary>
-    Task RecordAsync(SnugshelfDbContext db, Guid candidateId, IReadOnlyCollection<CleanupDeletedFile> files, IReadOnlyCollection<ArrUnmonitorPending> unmonitor,
+    Task RecordAsync(SnugshelfDbContext db, Guid candidateId, IReadOnlyCollection<CleanupDeletedFile> files, IReadOnlyCollection<ExternalPendingAction> unmonitor,
         DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary><c>MediaFile</c>-IDs aus <c>FilesDeleted</c> der Kandidaten der Bibliothek, die seit <paramref name="since"/> geändert wurden.</summary>
@@ -26,7 +26,7 @@ public interface ICleanupFileRemovals
 
 public sealed class CleanupFileRemovals : ICleanupFileRemovals
 {
-    public async Task RecordAsync(SnugshelfDbContext db, Guid candidateId, IReadOnlyCollection<CleanupDeletedFile> files, IReadOnlyCollection<ArrUnmonitorPending> unmonitor,
+    public async Task RecordAsync(SnugshelfDbContext db, Guid candidateId, IReadOnlyCollection<CleanupDeletedFile> files, IReadOnlyCollection<ExternalPendingAction> unmonitor,
         DateTimeOffset now, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
@@ -40,16 +40,16 @@ public sealed class CleanupFileRemovals : ICleanupFileRemovals
         candidate.ChangedAt = now;
         if (known.Count == 0)
             return;
-        foreach (var duty in unmonitor.DistinctBy(d => d.ArrInstanceId))
+        foreach (var duty in unmonitor.DistinctBy(d => d.ServiceId))
         {
-            var instance = duty.ArrInstanceId;
-            if (db.ArrUnmonitorPending.Local.Any(a => a.CandidateId == candidateId && a.ArrInstanceId == instance)
-                || await db.ArrUnmonitorPending.AnyAsync(a => a.CandidateId == candidateId && a.ArrInstanceId == instance, cancellationToken).ConfigureAwait(false))
+            var instance = duty.ServiceId;
+            if (db.ExternalPendingActions.Local.Any(a => a.CandidateId == candidateId && a.ServiceId == instance)
+                || await db.ExternalPendingActions.AnyAsync(a => a.CandidateId == candidateId && a.ServiceId == instance, cancellationToken).ConfigureAwait(false))
                 continue;
             duty.CandidateId = candidateId;
             duty.LibraryId ??= candidate.LibraryId;
             duty.CreatedAt = now;
-            db.ArrUnmonitorPending.Add(duty);
+            db.ExternalPendingActions.Add(duty);
         }
     }
 

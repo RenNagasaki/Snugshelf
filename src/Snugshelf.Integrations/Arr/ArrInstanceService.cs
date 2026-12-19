@@ -132,7 +132,7 @@ public sealed record ArrResult<T>(T? Value, int Status, string? Code = null, str
 /// prüfen die Rolle. Die URL setzt nur ein Admin und darf intern sein (ARCHITECTURE §5 SSRF).
 /// <para>
 /// D145: request targets per instance, library coverage through <see cref="IArrOwnership"/>, and the
-/// <see cref="IArrInstanceChangeParticipant"/>s on create, update and delete. Their lock keys are taken in
+/// <see cref="IExternalServiceChangeParticipant"/>s on create, update and delete. Their lock keys are taken in
 /// <see cref="JobLockKeys"/> order with <see cref="IJobLock.TryAcquireAsync"/> before the transaction (taken: 409
 /// <see cref="CleanupErrors.RunInProgress"/>) and held until after the commit, like <c>ItemPurger</c>.
 /// A committed target create, update or delete asks for a library sync run (<see cref="IArrLibrarySync"/>, D148).
@@ -148,20 +148,21 @@ public sealed class ArrInstanceService(
     ArrLibraryFolders libraries,
     ArrEntryLoader loader,
     IArrOwnership ownership,
-    IEnumerable<IArrInstanceChangeParticipant> participants,
+    IEnumerable<IExternalServiceChangeParticipant> participants,
     IJobLock locks,
     IArrLibrarySync librarySync)
 {
     public const int MaxPathMappings = 50;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    /// <summary>Upper bound of the serialized path mappings (the length the old mapping column allowed).</summary>
+    public const int MaxPathMappingsLength = 8000;
 
-    private readonly IReadOnlyList<IArrInstanceChangeParticipant> _participants = [.. participants];
+    private readonly IReadOnlyList<IExternalServiceChangeParticipant> _participants = [.. participants];
 
     public async Task<IReadOnlyList<ArrInstanceView>> ListAsync(CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var instances = await db.ArrInstances.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+        var instances = await ArrServices.Of(db.ExternalServices.AsNoTracking()).ToListAsync(cancellationToken).ConfigureAwait(false);
         var targets = await TargetsAsync(db, instances, cancellationToken).ConfigureAwait(false);
         return [.. instances.OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ThenBy(i => i.Id).Select(i => View(i, targets))];
     }
@@ -169,7 +170,7 @@ public sealed class ArrInstanceService(
     public async Task<ArrInstanceView?> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var instance = await db.ArrInstances.AsNoTracking().SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
+        var instance = await ArrServices.Of(db.ExternalServices.AsNoTracking()).SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
         return instance is null ? null : View(instance, await TargetsAsync(db, [instance], cancellationToken).ConfigureAwait(false));
     }
 
@@ -181,19 +182,20 @@ public sealed class ArrInstanceService(
         if (string.IsNullOrWhiteSpace(input.ApiKey))
             return ArrResult<ArrInstanceCreated>.Fail(StatusCodes.Status400BadRequest, ArrErrors.ApiKeyRequired, "An API key is required.");
         var secret = ArrSecrets.NewWebhookSecret();
-        var instance = new ArrInstance
+        var instance = new ExternalService
         {
-            Kind = kind,
+            AddonId = TransitionalArr.AddonId,
+            Kind = ArrKinds.ToKey(kind),
             Name = string.Empty,
             BaseUrl = string.Empty,
-            ApiKeyEncrypted = string.Empty,
+            SecretEncrypted = string.Empty,
             WebhookSecretHash = ArrSecrets.HashWebhookSecret(secret),
             CreatedAt = time.GetUtcNow(),
         };
         if (Apply(instance, input) is { } error)
             return ArrResult<ArrInstanceCreated>.Fail(StatusCodes.Status400BadRequest, error.Code, error.Message);
 
-        var change = new ArrInstanceChange(ArrInstanceChangeKind.Created, instance.Id, kind);
+        var change = Change(ExternalServiceChangeKind.Created, instance);
         var held = await TakeParticipantLocksAsync(change, cancellationToken).ConfigureAwait(false);
         if (held is null)
             return RunInProgress<ArrInstanceCreated>();
@@ -201,7 +203,7 @@ public sealed class ArrInstanceService(
         {
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-            db.ArrInstances.Add(instance);
+            db.ExternalServices.Add(instance);
             AuditSecretIssued(db, instance.Id, renewed: false, actorId, ip);
             if (await ApplyParticipantsAsync(db, change, cancellationToken).ConfigureAwait(false) is { } refused)
                 return Refused<ArrInstanceCreated>(refused);
@@ -216,19 +218,20 @@ public sealed class ArrInstanceService(
     {
         ArgumentNullException.ThrowIfNull(input);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var instance = await db.ArrInstances.SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
+        var instance = await ArrServices.Of(db.ExternalServices).SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
         if (instance is null)
             return ArrResult<ArrInstanceView>.Fail(StatusCodes.Status404NotFound, ArrErrors.NotFound, "*arr instance not found.");
-        if (input.Kind is { } kind && kind != instance.Kind)
+        if (input.Kind is { } kind && ArrKinds.ToKey(kind) != instance.Kind)
             return ArrResult<ArrInstanceView>.Fail(StatusCodes.Status400BadRequest, ArrErrors.KindInvalid, "The kind of an instance cannot change.");
-        var (baseUrl, mappings, removeEntry) = (instance.BaseUrl, instance.PathMappings, instance.RemoveEntryAfterDelete);
+        var (baseUrl, settings) = (instance.BaseUrl, instance.Settings);
         if (Apply(instance, input) is { } error)
             return ArrResult<ArrInstanceView>.Fail(StatusCodes.Status400BadRequest, error.Code, error.Message);
 
-        var change = new ArrInstanceChange(ArrInstanceChangeKind.Updated, id, instance.Kind,
-            BaseUrlChanged: !string.Equals(baseUrl, instance.BaseUrl, StringComparison.Ordinal),
-            PathMappingsChanged: !string.Equals(mappings, instance.PathMappings, StringComparison.Ordinal),
-            RemoveEntryAfterDeleteChanged: removeEntry != instance.RemoveEntryAfterDelete);
+        var change = Change(ExternalServiceChangeKind.Updated, instance) with
+        {
+            BaseUrlChanged = !string.Equals(baseUrl, instance.BaseUrl, StringComparison.Ordinal),
+            SettingsChanged = !ArrSettingsJson.ValueEquals<ArrServiceSettings>(settings, instance.Settings),
+        };
         var held = await TakeParticipantLocksAsync(change, cancellationToken).ConfigureAwait(false);
         if (held is null)
             return RunInProgress<ArrInstanceView>();
@@ -254,16 +257,16 @@ public sealed class ArrInstanceService(
     public async Task<ArrResult<ArrInstanceView>> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var instance = await db.ArrInstances.SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
+        var instance = await ArrServices.Of(db.ExternalServices).SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
         if (instance is null)
             return ArrResult<ArrInstanceView>.Fail(StatusCodes.Status404NotFound, ArrErrors.NotFound, "*arr instance not found.");
-        var pending = await db.ArrUnmonitorPending.CountAsync(a => a.ArrInstanceId == id, cancellationToken).ConfigureAwait(false);
+        var pending = await db.ExternalPendingActions.CountAsync(a => a.ServiceId == id, cancellationToken).ConfigureAwait(false);
         if (pending > 0)
             return ArrResult<ArrInstanceView>.Fail(StatusCodes.Status409Conflict, ArrErrors.UnmonitorPending,
                 $"{pending} items deleted through this instance still have to be unmonitored. Wait for the next cleanup run or fix the connection.");
         var view = View(instance, await TargetsAsync(db, [instance], cancellationToken).ConfigureAwait(false));
 
-        var change = new ArrInstanceChange(ArrInstanceChangeKind.Deleted, id, instance.Kind);
+        var change = Change(ExternalServiceChangeKind.Deleted, instance);
         var held = await TakeParticipantLocksAsync(change, cancellationToken).ConfigureAwait(false);
         if (held is null)
             return RunInProgress<ArrInstanceView>();
@@ -272,7 +275,7 @@ public sealed class ArrInstanceService(
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             if (await ApplyParticipantsAsync(db, change, cancellationToken).ConfigureAwait(false) is { } refused)
                 return Refused<ArrInstanceView>(refused);
-            db.ArrInstances.Remove(instance);
+            db.ExternalServices.Remove(instance);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -283,7 +286,7 @@ public sealed class ArrInstanceService(
     public async Task<ArrResult<ArrWebhookSecret>> RenewWebhookSecretAsync(Guid id, Guid actorId, string? ip, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var instance = await db.ArrInstances.SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
+        var instance = await ArrServices.Of(db.ExternalServices).SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
         if (instance is null)
             return ArrResult<ArrWebhookSecret>.Fail(StatusCodes.Status404NotFound, ArrErrors.NotFound, "*arr instance not found.");
         var secret = ArrSecrets.NewWebhookSecret();
@@ -305,11 +308,11 @@ public sealed class ArrInstanceService(
     /// </summary>
     public async Task<ArrResult<ArrTestResult>> TestAsync(Guid id, CancellationToken cancellationToken)
     {
-        ArrInstance? row;
+        ExternalService? row;
         IReadOnlyList<ArrKindLibrary> all;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
-            row = await db.ArrInstances.AsNoTracking().SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
+            row = await ArrServices.Of(db.ExternalServices.AsNoTracking()).SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
             if (row is null)
                 return ArrResult<ArrTestResult>.Fail(StatusCodes.Status404NotFound, ArrErrors.NotFound, "*arr instance not found.");
             all = await libraries.LoadAsync(db, cancellationToken).ConfigureAwait(false);
@@ -326,7 +329,7 @@ public sealed class ArrInstanceService(
         {
             return Ok(new ArrTestResult(false, e.Code, e.Message, null, null, [], [], [], null));
         }
-        var expected = row.Kind.ToString();
+        var expected = instance.Kind.ToString();
         if (!string.Equals(status.AppName, expected, StringComparison.OrdinalIgnoreCase))
             return Ok(new ArrTestResult(false, ArrErrors.KindMismatch, $"The instance is {status.AppName ?? "unknown"}, not {expected}.", status.AppName, status.Version, [], [], [], null));
         List<ArrRootFolder> roots;
@@ -350,7 +353,7 @@ public sealed class ArrInstanceService(
         List<ArrTestQualityProfile> profileViews = [.. profiles.Select(p => new ArrTestQualityProfile(p.Id, p.Name ?? string.Empty)).OrderBy(p => p.Id)];
         List<ArrTestTag> tagViews = [.. tags.Select(t => new ArrTestTag(t.Id, t.Label ?? string.Empty)).OrderBy(t => t.Id)];
 
-        var loaded = await loader.LoadAsync(instance, ArrLibraryFolders.FoldersOf(all, row.Kind), cancellationToken).ConfigureAwait(false);
+        var loaded = await loader.LoadAsync(instance, ArrLibraryFolders.FoldersOf(all, instance.Kind), cancellationToken).ConfigureAwait(false);
         if (loaded.State != ArrInstanceState.Ok)
             return Ok(new ArrTestResult(false, loaded.Code, "The instance did not list its entries.", status.AppName, status.Version, folders, profileViews, tagViews, null));
         var placed = loaded.Entries.Count(e => e.LocalPath is not null);
@@ -361,10 +364,10 @@ public sealed class ArrInstanceService(
     }
 
     /// <summary>Instanz, deren Webhook-Secret passt, sonst <c>null</c> (auch bei unbekannter ID, damit die Antwort nichts verrät).</summary>
-    public async Task<ArrInstance?> VerifyWebhookSecretAsync(Guid id, string? secret, CancellationToken cancellationToken)
+    public async Task<ExternalService?> VerifyWebhookSecretAsync(Guid id, string? secret, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var instance = await db.ArrInstances.AsNoTracking().SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
+        var instance = await ArrServices.Of(db.ExternalServices.AsNoTracking()).SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
         var matches = ArrSecrets.WebhookSecretMatches(instance?.WebhookSecretHash, secret);
         return matches ? instance : null;
     }
@@ -373,14 +376,14 @@ public sealed class ArrInstanceService(
     public async Task<ArrInstanceConnection?> LoadConnectionAsync(Guid id, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var instance = await db.ArrInstances.AsNoTracking().SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
+        var instance = await ArrServices.Of(db.ExternalServices.AsNoTracking()).SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
         return instance is null ? null : connections.Connect(instance);
     }
 
-    public static IReadOnlyList<PathMapping> ReadMappings(string json) =>
-        JsonSerializer.Deserialize<List<PathMapping>>(json, Json) ?? [];
+    private static ExternalServiceChange Change(ExternalServiceChangeKind change, ExternalService instance) =>
+        new(change, instance.Id, instance.AddonId, instance.Kind, ArrKinds.ContentOf(ArrKinds.Parse(instance.Kind)));
 
-    private (string Code, string Message)? Apply(ArrInstance instance, ArrInstanceInput input)
+    private (string Code, string Message)? Apply(ExternalService instance, ArrInstanceInput input)
     {
         var name = input.Name?.Trim() ?? string.Empty;
         if (name.Length is 0 or > 200)
@@ -404,22 +407,24 @@ public sealed class ArrInstanceService(
         }
         if (mappings.Count > MaxPathMappings)
             return (ArrErrors.PathMappingInvalid, $"At most {MaxPathMappings} path mappings.");
-        var serialized = JsonSerializer.Serialize(mappings, Json);
-        if (serialized.Length > 8000)
+        if (JsonSerializer.Serialize(mappings, ArrSettingsJson.Options).Length > MaxPathMappingsLength)
             return (ArrErrors.PathMappingInvalid, "The path mappings are too long.");
 
         if (!string.IsNullOrWhiteSpace(input.ApiKey))
         {
             if (input.ApiKey.Trim().Length > 200)
                 return (ArrErrors.ApiKeyRequired, "The API key is too long.");
-            instance.ApiKeyEncrypted = secrets.ProtectApiKey(input.ApiKey.Trim());
+            instance.SecretEncrypted = secrets.ProtectApiKey(input.ApiKey.Trim());
         }
 
         instance.Name = name;
         instance.BaseUrl = uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
-        instance.PathMappings = serialized;
-        if (input.RemoveEntryAfterDelete is { } remove)
-            instance.RemoveEntryAfterDelete = remove;
+        var settings = ArrServices.SettingsOf(instance);
+        instance.Settings = (settings with
+        {
+            PathMappings = mappings,
+            RemoveEntryAfterDelete = input.RemoveEntryAfterDelete ?? settings.RemoveEntryAfterDelete,
+        }).Write();
         return null;
     }
 
@@ -427,7 +432,7 @@ public sealed class ArrInstanceService(
     /// The keys of every participant, sorted by <see cref="JobLockKeys.Compare"/>, each taken without waiting. <c>null</c>
     /// when one is taken (the ones already held are released). A change that does not affect ownership takes none.
     /// </summary>
-    private async Task<HeldLocks?> TakeParticipantLocksAsync(ArrInstanceChange change, CancellationToken cancellationToken)
+    private async Task<HeldLocks?> TakeParticipantLocksAsync(ExternalServiceChange change, CancellationToken cancellationToken)
     {
         var held = new HeldLocks();
         if (!change.AffectsOwnership)
@@ -454,7 +459,7 @@ public sealed class ArrInstanceService(
         return held;
     }
 
-    private async Task<string?> ApplyParticipantsAsync(SnugshelfDbContext db, ArrInstanceChange change, CancellationToken cancellationToken)
+    private async Task<string?> ApplyParticipantsAsync(SnugshelfDbContext db, ExternalServiceChange change, CancellationToken cancellationToken)
     {
         if (!change.AffectsOwnership)
             return null;
@@ -493,7 +498,7 @@ public sealed class ArrInstanceService(
     public async Task<ArrResult<IReadOnlyList<ArrLibraryCoverageView>>> ListLibraryCoverageAsync(CancellationToken cancellationToken)
     {
         var coverage = await ownership.GetLibraryCoverageAsync(cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<ArrLibraryCoverageView> views = [.. coverage.Select(c => new ArrLibraryCoverageView(c.LibraryId, c.Kind, c.InstanceIds, c.Complete))];
+        IReadOnlyList<ArrLibraryCoverageView> views = [.. coverage.Select(c => new ArrLibraryCoverageView(c.LibraryId, ArrKinds.ForContent(c.Content), c.InstanceIds, c.Complete))];
         return new ArrResult<IReadOnlyList<ArrLibraryCoverageView>>(views, StatusCodes.Status200OK);
     }
 
@@ -501,20 +506,21 @@ public sealed class ArrInstanceService(
     {
         ArgumentNullException.ThrowIfNull(input);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var instance = await db.ArrInstances.AsNoTracking().SingleOrDefaultAsync(i => i.Id == instanceId, cancellationToken).ConfigureAwait(false);
+        var instance = await ArrServices.Of(db.ExternalServices.AsNoTracking()).SingleOrDefaultAsync(i => i.Id == instanceId, cancellationToken)
+            .ConfigureAwait(false);
         if (instance is null)
             return ArrResult<ArrRequestTargetView>.Fail(StatusCodes.Status404NotFound, ArrErrors.NotFound, "*arr instance not found.");
-        var target = new ArrRequestTarget
+        var target = new ExternalServiceTarget
         {
-            ArrInstanceId = instance.Id,
-            Kind = instance.Kind,
+            ServiceId = instance.Id,
+            ContentKind = ExternalContentKinds.ToKey(ArrKinds.ContentOf(ArrKinds.Parse(instance.Kind))),
             Name = string.Empty,
-            RootFolderPath = string.Empty,
+            Quality = ExternalQuality.Standard,
             CreatedAt = time.GetUtcNow(),
         };
         if (await ApplyTargetAsync(db, instance, target, input, cancellationToken).ConfigureAwait(false) is { } refused)
             return refused;
-        db.ArrRequestTargets.Add(target);
+        db.ExternalServiceTargets.Add(target);
         if (await SaveTargetAsync(db, target, cancellationToken).ConfigureAwait(false) is { } failed)
             return failed;
         librarySync.Trigger();
@@ -526,7 +532,7 @@ public sealed class ArrInstanceService(
     {
         ArgumentNullException.ThrowIfNull(input);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var target = await db.ArrRequestTargets.SingleOrDefaultAsync(t => t.Id == targetId, cancellationToken).ConfigureAwait(false);
+        var target = await db.ExternalServiceTargets.SingleOrDefaultAsync(t => t.Id == targetId, cancellationToken).ConfigureAwait(false);
         if (target is null)
             return TargetNotFound();
         if (input.Version is not { } version)
@@ -534,7 +540,7 @@ public sealed class ArrInstanceService(
         if (version != target.Version)
             return VersionConflict();
         db.Entry(target).Property(t => t.Version).OriginalValue = version;
-        var instance = await db.ArrInstances.AsNoTracking().SingleAsync(i => i.Id == target.ArrInstanceId, cancellationToken).ConfigureAwait(false);
+        var instance = await db.ExternalServices.AsNoTracking().SingleAsync(i => i.Id == target.ServiceId, cancellationToken).ConfigureAwait(false);
         if (await ApplyTargetAsync(db, instance, target, input, cancellationToken).ConfigureAwait(false) is { } refused)
             return refused;
         if (await SaveTargetAsync(db, target, cancellationToken).ConfigureAwait(false) is { } failed)
@@ -548,11 +554,11 @@ public sealed class ArrInstanceService(
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        var target = await db.ArrRequestTargets.SingleOrDefaultAsync(t => t.Id == targetId, cancellationToken).ConfigureAwait(false);
+        var target = await db.ExternalServiceTargets.SingleOrDefaultAsync(t => t.Id == targetId, cancellationToken).ConfigureAwait(false);
         if (target is null)
             return TargetNotFound();
         var view = TargetView(target, []);
-        db.ArrRequestTargets.Remove(target);
+        db.ExternalServiceTargets.Remove(target);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         librarySync.Trigger();
@@ -564,12 +570,12 @@ public sealed class ArrInstanceService(
     /// tags, the anime ones too) and writes it into <paramref name="target"/>. Omitted values take their defaults.
     /// </summary>
     private async Task<ArrResult<ArrRequestTargetView>?> ApplyTargetAsync(
-        SnugshelfDbContext db, ArrInstance instance, ArrRequestTarget target, ArrRequestTargetInput input, CancellationToken cancellationToken)
+        SnugshelfDbContext db, ExternalService instance, ExternalServiceTarget target, ArrRequestTargetInput input, CancellationToken cancellationToken)
     {
         var name = input.Name?.Trim() ?? string.Empty;
-        if (name.Length is 0 or > ArrRequestTarget.MaxNameLength)
-            return Invalid(ArrErrors.TargetNameInvalid, $"The name needs 1 to {ArrRequestTarget.MaxNameLength} characters.");
-        var radarr = instance.Kind == ArrKind.Radarr;
+        if (name.Length is 0 or > ExternalServiceTarget.MaxNameLength)
+            return Invalid(ArrErrors.TargetNameInvalid, $"The name needs 1 to {ExternalServiceTarget.MaxNameLength} characters.");
+        var radarr = ArrKinds.Parse(instance.Kind) == ArrKind.Radarr;
         var foreign = radarr
             ? input.SeriesType is not null || input.SeasonFolders is not null || input.AnimeQualityProfileId is not null
                 || input.AnimeRootFolderPath is not null || input.AnimeTags is { Count: > 0 }
@@ -580,10 +586,10 @@ public sealed class ArrInstanceService(
             return Invalid(ArrErrors.TargetFieldInvalid, "Unknown minimumAvailability or seriesType.");
         if (input.QualityProfileId is not { } profileId)
             return Invalid(ArrErrors.TargetProfileInvalid, "qualityProfileId is required.");
-        if (string.IsNullOrWhiteSpace(input.RootFolderPath) || input.RootFolderPath.Length > ArrRequestTarget.MaxRootFolderLength
-            || input.AnimeRootFolderPath is { Length: > ArrRequestTarget.MaxRootFolderLength })
+        if (string.IsNullOrWhiteSpace(input.RootFolderPath) || input.RootFolderPath.Length > ArrTargetSettings.MaxRootFolderLength
+            || input.AnimeRootFolderPath is { Length: > ArrTargetSettings.MaxRootFolderLength })
             return Invalid(ArrErrors.TargetRootInvalid, "rootFolderPath is required.");
-        if (await db.ArrRequestTargets.AnyAsync(t => t.ArrInstanceId == instance.Id && t.Name == name && t.Id != target.Id, cancellationToken)
+        if (await db.ExternalServiceTargets.AnyAsync(t => t.ServiceId == instance.Id && t.Name == name && t.Id != target.Id, cancellationToken)
             .ConfigureAwait(false))
             return Invalid(ArrErrors.TargetNameTaken, "Another target of this instance has this name.");
 
@@ -615,19 +621,22 @@ public sealed class ArrInstanceService(
             return Invalid(ArrErrors.TargetTagInvalid, "A tag does not exist on the instance.");
 
         target.Name = name;
-        target.Is4K = input.Is4K ?? false;
+        target.Quality = input.Is4K == true ? ExternalQuality.Uhd : ExternalQuality.Standard;
         target.IsDefault = input.IsDefault ?? false;
-        target.QualityProfileId = profileId;
-        target.RootFolderPath = root;
-        target.Tags = [.. (input.Tags ?? []).Distinct().Order()];
-        target.SearchOnAdd = input.SearchOnAdd ?? true;
-        target.TagRequestsWithUser = input.TagRequestsWithUser ?? false;
-        target.MinimumAvailability = radarr ? input.MinimumAvailability ?? ArrMinimumAvailability.Released : null;
-        target.SeriesType = radarr ? null : input.SeriesType ?? ArrSeriesType.Standard;
-        target.SeasonFolders = radarr ? null : input.SeasonFolders ?? true;
-        target.AnimeQualityProfileId = radarr ? null : input.AnimeQualityProfileId;
-        target.AnimeRootFolderPath = radarr ? null : animeRoot;
-        target.AnimeTags = radarr ? [] : [.. (input.AnimeTags ?? []).Distinct().Order()];
+        target.Settings = new ArrTargetSettings
+        {
+            QualityProfileId = profileId,
+            RootFolderPath = root,
+            Tags = [.. (input.Tags ?? []).Distinct().Order()],
+            SearchOnAdd = input.SearchOnAdd ?? true,
+            TagRequestsWithUser = input.TagRequestsWithUser ?? false,
+            MinimumAvailability = radarr ? input.MinimumAvailability ?? ArrMinimumAvailability.Released : null,
+            SeriesType = radarr ? null : input.SeriesType ?? ArrSeriesType.Standard,
+            SeasonFolders = radarr ? null : input.SeasonFolders ?? true,
+            AnimeQualityProfileId = radarr ? null : input.AnimeQualityProfileId,
+            AnimeRootFolderPath = radarr ? null : animeRoot,
+            AnimeTags = radarr ? [] : [.. (input.AnimeTags ?? []).Distinct().Order()],
+        }.Write();
         return null;
 
         static ArrResult<ArrRequestTargetView> Invalid(string code, string message) =>
@@ -643,18 +652,18 @@ public sealed class ArrInstanceService(
     }
 
     /// <summary>
-    /// Saves in an explicit transaction. A new default first clears the previous default of the same (kind, quality) with
+    /// Saves in an explicit transaction. A new default first clears the previous default of the same (content kind, quality) with
     /// <c>ExecuteUpdateAsync</c>, so the partial unique index never sees two; a parallel save that wins anyway gives 409.
     /// </summary>
-    private static async Task<ArrResult<ArrRequestTargetView>?> SaveTargetAsync(SnugshelfDbContext db, ArrRequestTarget target, CancellationToken cancellationToken)
+    private static async Task<ArrResult<ArrRequestTargetView>?> SaveTargetAsync(SnugshelfDbContext db, ExternalServiceTarget target, CancellationToken cancellationToken)
     {
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             if (target.IsDefault)
             {
-                await db.ArrRequestTargets
-                    .Where(t => t.Kind == target.Kind && t.Is4K == target.Is4K && t.IsDefault && t.Id != target.Id)
+                await db.ExternalServiceTargets
+                    .Where(t => t.ContentKind == target.ContentKind && t.Quality == target.Quality && t.IsDefault && t.Id != target.Id)
                     .ExecuteUpdateAsync(s => s.SetProperty(t => t.IsDefault, false).SetProperty(t => t.Version, t => t.Version + 1), cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -669,7 +678,7 @@ public sealed class ArrInstanceService(
         catch (DbUpdateException)
         {
             db.ChangeTracker.Clear();
-            if (await db.ArrRequestTargets.AnyAsync(t => t.ArrInstanceId == target.ArrInstanceId && t.Name == target.Name && t.Id != target.Id,
+            if (await db.ExternalServiceTargets.AnyAsync(t => t.ServiceId == target.ServiceId && t.Name == target.Name && t.Id != target.Id,
                 cancellationToken).ConfigureAwait(false))
                 return ArrResult<ArrRequestTargetView>.Fail(StatusCodes.Status400BadRequest, ArrErrors.TargetNameTaken,
                     "Another target of this instance has this name.");
@@ -684,73 +693,91 @@ public sealed class ArrInstanceService(
     private static ArrResult<ArrRequestTargetView> VersionConflict() =>
         ArrResult<ArrRequestTargetView>.Fail(StatusCodes.Status409Conflict, ArrErrors.VersionConflict, "The target was changed in the meantime.");
 
-    private async Task<ArrRequestTargetView> TargetViewAsync(SnugshelfDbContext db, ArrInstance instance, ArrRequestTarget target, CancellationToken cancellationToken)
+    private async Task<ArrRequestTargetView> TargetViewAsync(SnugshelfDbContext db, ExternalService instance, ExternalServiceTarget target, CancellationToken cancellationToken)
     {
         var all = await libraries.LoadAsync(db, cancellationToken).ConfigureAwait(false);
-        return TargetView(target, Warnings(target, ReadMappings(instance.PathMappings), ArrLibraryFolders.FoldersOf(all, instance.Kind)));
+        return TargetView(target, Warnings(target, ArrServices.SettingsOf(instance).PathMappings, ArrLibraryFolders.FoldersOf(all, ArrKinds.Parse(instance.Kind))));
     }
 
     /// <summary><see cref="ArrErrors.TargetRootOutsideLibraries"/> when a mapped root folder lies under no library folder of the kind.</summary>
-    private IReadOnlyList<string> Warnings(ArrRequestTarget target, IReadOnlyList<PathMapping> mappings, IReadOnlyList<string> folders)
+    private IReadOnlyList<string> Warnings(ExternalServiceTarget target, IReadOnlyList<PathMapping> mappings, IReadOnlyList<string> folders)
     {
-        var outside = new[] { target.RootFolderPath, target.AnimeRootFolderPath }.OfType<string>()
+        var settings = TargetSettingsOf(target);
+        var outside = new[] { settings.RootFolderPath, settings.AnimeRootFolderPath }.OfType<string>()
             .Any(root => mapper.ToLocal(root, mappings) is not { } local || !ArrLibraryFolders.IsUnderAny(local, folders));
         return outside ? [ArrErrors.TargetRootOutsideLibraries] : [];
     }
 
     /// <summary>Targets of <paramref name="instances"/> with warnings: standard before 4K, default first, then name.</summary>
     private async Task<Dictionary<Guid, List<ArrRequestTargetView>>> TargetsAsync(
-        SnugshelfDbContext db, IReadOnlyList<ArrInstance> instances, CancellationToken cancellationToken)
+        SnugshelfDbContext db, IReadOnlyList<ExternalService> instances, CancellationToken cancellationToken)
     {
         var ids = instances.Select(i => i.Id).ToList();
-        var rows = await db.ArrRequestTargets.AsNoTracking().Where(t => ids.Contains(t.ArrInstanceId))
+        var rows = await db.ExternalServiceTargets.AsNoTracking().Where(t => ids.Contains(t.ServiceId))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         if (rows.Count == 0)
             return [];
         var all = await libraries.LoadAsync(db, cancellationToken).ConfigureAwait(false);
         var byId = instances.ToDictionary(i => i.Id);
         return rows
-            .OrderBy(t => t.Is4K).ThenByDescending(t => t.IsDefault).ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ThenBy(t => t.Id)
-            .GroupBy(t => t.ArrInstanceId)
+            .OrderBy(t => t.Quality == ExternalQuality.Uhd).ThenByDescending(t => t.IsDefault).ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ThenBy(t => t.Id)
+            .GroupBy(t => t.ServiceId)
             .ToDictionary(group => group.Key, group =>
             {
                 var instance = byId[group.Key];
-                var mappings = ReadMappings(instance.PathMappings);
-                var folders = ArrLibraryFolders.FoldersOf(all, instance.Kind);
+                var mappings = ArrServices.SettingsOf(instance).PathMappings;
+                var folders = ArrLibraryFolders.FoldersOf(all, ArrKinds.Parse(instance.Kind));
                 return group.Select(t => TargetView(t, Warnings(t, mappings, folders))).ToList();
             });
     }
 
-    internal static ArrRequestTargetView TargetView(ArrRequestTarget target, IReadOnlyList<string> warnings) => new(
-        target.Id,
-        target.ArrInstanceId,
-        target.Kind,
-        target.Name,
-        target.Is4K,
-        target.IsDefault,
-        target.QualityProfileId,
-        target.RootFolderPath,
-        [.. target.Tags],
-        target.MinimumAvailability,
-        target.SeriesType,
-        target.SeasonFolders,
-        target.AnimeQualityProfileId,
-        target.AnimeRootFolderPath,
-        [.. target.AnimeTags],
-        target.SearchOnAdd,
-        target.Version,
-        warnings,
-        target.CreatedAt,
-        target.TagRequestsWithUser);
+    /// <summary>The target's settings; a row the *arr code did not write reads as the record's defaults.</summary>
+    internal static ArrTargetSettings TargetSettingsOf(ExternalServiceTarget target) => ArrTargetSettings.Parse(target.Settings) ?? new ArrTargetSettings();
 
-    private static ArrInstanceView View(ArrInstance instance, IReadOnlyDictionary<Guid, List<ArrRequestTargetView>> targets) => new(
-        instance.Id,
-        instance.Kind,
-        instance.Name,
-        instance.BaseUrl,
-        ReadMappings(instance.PathMappings),
-        instance.RemoveEntryAfterDelete,
-        !string.IsNullOrEmpty(instance.WebhookSecretHash),
-        instance.CreatedAt,
-        targets.TryGetValue(instance.Id, out var list) ? list : []);
+    /// <summary>The *arr kind of a target from its content kind (a copy of its instance's).</summary>
+    internal static ArrKind KindOf(ExternalServiceTarget target) =>
+        ExternalContentKinds.TryParse(target.ContentKind, out var content) && ArrKinds.ForContent(content) is { } kind
+            ? kind
+            : throw new InvalidOperationException($"Target {target.Id} has no *arr content kind.");
+
+    internal static ArrRequestTargetView TargetView(ExternalServiceTarget target, IReadOnlyList<string> warnings)
+    {
+        var settings = TargetSettingsOf(target);
+        return new(
+            target.Id,
+            target.ServiceId,
+            KindOf(target),
+            target.Name,
+            target.Quality == ExternalQuality.Uhd,
+            target.IsDefault,
+            settings.QualityProfileId,
+            settings.RootFolderPath,
+            [.. settings.Tags],
+            settings.MinimumAvailability,
+            settings.SeriesType,
+            settings.SeasonFolders,
+            settings.AnimeQualityProfileId,
+            settings.AnimeRootFolderPath,
+            [.. settings.AnimeTags],
+            settings.SearchOnAdd,
+            target.Version,
+            warnings,
+            target.CreatedAt,
+            settings.TagRequestsWithUser);
+    }
+
+    private static ArrInstanceView View(ExternalService instance, IReadOnlyDictionary<Guid, List<ArrRequestTargetView>> targets)
+    {
+        var settings = ArrServices.SettingsOf(instance);
+        return new(
+            instance.Id,
+            ArrKinds.Parse(instance.Kind),
+            instance.Name,
+            instance.BaseUrl,
+            settings.PathMappings,
+            settings.RemoveEntryAfterDelete,
+            !string.IsNullOrEmpty(instance.WebhookSecretHash),
+            instance.CreatedAt,
+            targets.TryGetValue(instance.Id, out var list) ? list : []);
+    }
 }

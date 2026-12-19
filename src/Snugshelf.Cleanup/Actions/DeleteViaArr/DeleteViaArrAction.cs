@@ -40,7 +40,7 @@ public sealed class DeleteViaArrAction(
     IDbContextFactory<SnugshelfDbContext> contexts, IArrClient arr, IArrOwnership ownership, ILibraryPathGuard guard, IItemKinds kinds)
     : ICleanupAction
 {
-    public CleanupAction Action => CleanupAction.DeleteViaArr;
+    public CleanupAction Action => CleanupAction.DeleteViaManager;
 
     /// <summary>
     /// Every library of the rule must be *arr-managed (D145: an instance of its kind covers one of its folders); read-only
@@ -54,7 +54,7 @@ public sealed class DeleteViaArrAction(
         string? code = null;
         foreach (var library in context.Libraries)
         {
-            if (!coverage.TryGetValue(library.Id, out var row) || row.Kind is null)
+            if (!coverage.TryGetValue(library.Id, out var row) || row.Content is null)
                 return CleanupErrors.RuleArrMissing;
             if (row.InstanceIds.Count > 0)
                 continue;
@@ -177,25 +177,25 @@ public sealed class DeleteViaArrAction(
     /// </summary>
     private async Task<CleanupStepResult> UnmonitorAsync(CleanupExecution execution, CancellationToken cancellationToken)
     {
-        List<ArrUnmonitorPending> duties;
+        List<ExternalPendingAction> duties;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
-            duties = await db.ArrUnmonitorPending.AsNoTracking().Where(a => a.CandidateId == execution.CandidateId).ToListAsync(cancellationToken)
+            duties = await db.ExternalPendingActions.AsNoTracking().Where(a => a.CandidateId == execution.CandidateId).ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
         }
         var done = new List<Guid>();
         CleanupStepResult? failed = null;
-        foreach (var duty in duties.OrderBy(d => d.ArrInstanceId).ThenBy(d => d.CreatedAt))
+        foreach (var duty in duties.OrderBy(d => d.ServiceId).ThenBy(d => d.CreatedAt))
         {
-            var ids = ArrUnmonitorIds.Read(duty.ArrIds);
-            if (ids is null)
+            var ids = ArrUnmonitorIds.Parse(duty.Payload);
+            if (ids is null || !ArrActionKinds.TryParse(duty.ActionKind, out var kind))
             {
                 failed ??= CleanupStepResult.Fail(CleanupErrors.ArrMismatch, $"Unmonitor duty {duty.Id} has unreadable *arr IDs.");
                 continue;
             }
-            var result = await ArrUnmonitor.RunAsync(arr, duty.ArrInstanceId, duty.Kind, ids, cancellationToken).ConfigureAwait(false);
+            var result = await ArrUnmonitor.RunAsync(arr, duty.ServiceId, kind, ids, cancellationToken).ConfigureAwait(false);
             if (result.IsOk)
-                done.Add(duty.ArrInstanceId);
+                done.Add(duty.ServiceId);
             else
                 failed ??= Unavailable(result);
         }
@@ -214,12 +214,16 @@ public sealed class DeleteViaArrAction(
             return CleanupStepResult.Done;
         var instanceIds = execution.FilesDeleted.Select(f => f.InstanceId!.Value).Distinct().Order().ToList();
         Dictionary<Guid, (ArrKind Kind, bool RemoveEntry)> instances;
-        List<ArrUnmonitorPending> duties;
+        List<ExternalPendingAction> duties;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
-            instances = await db.ArrInstances.AsNoTracking().Where(a => instanceIds.Contains(a.Id))
-                .ToDictionaryAsync(a => a.Id, a => (a.Kind, a.RemoveEntryAfterDelete), cancellationToken).ConfigureAwait(false);
-            duties = await db.ArrUnmonitorPending.AsNoTracking().Where(a => a.CandidateId == execution.CandidateId).ToListAsync(cancellationToken)
+            instances = (await db.ExternalServices.AsNoTracking()
+                    .Where(a => instanceIds.Contains(a.Id) && a.AddonId == TransitionalArr.AddonId)
+                    .Select(a => new { a.Id, a.Kind, a.Settings })
+                    .ToListAsync(cancellationToken).ConfigureAwait(false))
+                .Where(a => ArrKinds.TryParse(a.Kind, out _))
+                .ToDictionary(a => a.Id, a => (ArrKinds.Parse(a.Kind), ArrServiceSettings.Parse(a.Settings)?.RemoveEntryAfterDelete == true));
+            duties = await db.ExternalPendingActions.AsNoTracking().Where(a => a.CandidateId == execution.CandidateId).ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
         }
 
@@ -229,7 +233,7 @@ public sealed class DeleteViaArrAction(
             if (!instances.TryGetValue(instanceId, out var instance) || !instance.RemoveEntry)
                 continue;
             var entryId = execution.FilesDeleted.Where(f => f.InstanceId == instanceId).Select(f => f.ArrEntryId).FirstOrDefault(e => e is not null)
-                ?? duties.Where(d => d.ArrInstanceId == instanceId).Select(d => ArrUnmonitorIds.Read(d.ArrIds)).Select(i => i?.MovieId ?? i?.SeriesId)
+                ?? duties.Where(d => d.ServiceId == instanceId).Select(d => ArrUnmonitorIds.Parse(d.Payload)).Select(i => i?.MovieId ?? i?.SeriesId)
                     .FirstOrDefault(e => e is not null);
             if (entryId is null)
             {
@@ -437,8 +441,8 @@ public sealed class DeleteViaArrAction(
 
     private Task<IArrOwnershipSnapshot> SnapshotAsync(CleanupExecution execution, ArrKind kind, CancellationToken cancellationToken) =>
         execution.Cache is { } cache
-            ? cache.GetOrAddAsync("arr-ownership:" + kind, () => ownership.LoadAsync(kind, cancellationToken))
-            : ownership.LoadAsync(kind, cancellationToken);
+            ? cache.GetOrAddAsync("arr-ownership:" + kind, () => ownership.LoadAsync(ArrKinds.ContentOf(kind), cancellationToken))
+            : ownership.LoadAsync(ArrKinds.ContentOf(kind), cancellationToken);
 
     /// <summary>
     /// The *arr files of the scope and the unmonitor ids for one deletion target, read from its instance only: Radarr
@@ -614,6 +618,6 @@ public sealed class DeleteViaArrAction(
                 : CleanupPlan.Fail(CleanupErrors.ArrUnavailable, $"The *arr instance failed with {result.Status} ({result.Code})."),
         };
 
-        public ArrUnmonitorPending Duty() => new() { ArrInstanceId = InstanceId, Kind = Unmonitor, ArrIds = Ids!.Write() };
+        public ExternalPendingAction Duty() => new() { ServiceId = InstanceId, ActionKind = ArrActionKinds.Of(Unmonitor), Payload = Ids!.Write() };
     }
 }

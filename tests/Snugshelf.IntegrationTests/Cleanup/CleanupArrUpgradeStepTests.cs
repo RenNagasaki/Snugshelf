@@ -39,10 +39,10 @@ public sealed class CleanupArrUpgradeStepTests(PostgresFixture postgres)
         try
         {
             var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-            var viaArr = Rule("Via arr", CleanupAction.DeleteViaArr, And(AddedOver(30)));
-            var monitored = Rule("Unmonitored", CleanupAction.NotifyOnly, And(Leaf(CleanupConditionFields.InArrMonitored, CleanupConditionOps.Equal, false)));
+            var viaArr = Rule("Via arr", CleanupAction.DeleteViaManager, And(AddedOver(30)));
+            var monitored = Rule("Unmonitored", CleanupAction.NotifyOnly, And(Leaf(CleanupConditionFields.ManagerMonitored, CleanupConditionOps.Equal, false)));
             var plain = Rule("Plain", CleanupAction.NotifyOnly, And(AddedOver(30)));
-            var disarmed = Rule("Disarmed", CleanupAction.DeleteViaArr, And(AddedOver(30)));
+            var disarmed = Rule("Disarmed", CleanupAction.DeleteViaManager, And(AddedOver(30)));
             disarmed.DryRun = true;
             await using (var db = await host.ContextAsync())
             {

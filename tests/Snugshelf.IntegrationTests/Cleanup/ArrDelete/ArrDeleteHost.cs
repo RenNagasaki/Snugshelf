@@ -7,6 +7,7 @@ using Snugshelf.Cleanup.Runs;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.Integrations.Arr;
@@ -62,7 +63,7 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
 
     public Dictionary<int, (Guid FileId, Guid VersionId, string Path)> Files { get; } = [];
 
-    public ICleanupAction Action => Host.Host.Services.GetRequiredService<CleanupActionRegistry>().For(CleanupAction.DeleteViaArr);
+    public ICleanupAction Action => Host.Host.Services.GetRequiredService<CleanupActionRegistry>().For(CleanupAction.DeleteViaManager);
 
     public ICleanupUnmonitors Unmonitors => Host.Host.Services.GetRequiredService<ICleanupUnmonitors>();
 
@@ -261,7 +262,7 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
         var rule = new CleanupRule
         {
             Name = "r" + Guid.NewGuid().ToString("N")[..8], NameKey = Guid.NewGuid().ToString("N"), DryRun = false, GraceDays = 0,
-            Action = CleanupAction.DeleteViaArr, Scope = scope, CreatedAt = T0, ChangedAt = T0,
+            Action = CleanupAction.DeleteViaManager, Scope = scope, CreatedAt = T0, ChangedAt = T0,
         };
         var run = new CleanupRun { RuleId = rule.Id, StartedAt = T0 };
         var candidates = Host.Host.Services.GetRequiredService<ICleanupCandidates>();
@@ -303,10 +304,10 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
         return await db.CleanupCandidates.AsNoTracking().SingleAsync(c => c.Id == candidateId, Ct);
     }
 
-    public async Task<List<ArrUnmonitorPending>> DutiesAsync()
+    public async Task<List<ExternalPendingAction>> DutiesAsync()
     {
         await using var db = await Host.ContextAsync();
-        return await db.ArrUnmonitorPending.AsNoTracking().ToListAsync(Ct);
+        return await db.ExternalPendingActions.AsNoTracking().ToListAsync(Ct);
     }
 
     public async Task<List<CleanupAuditEntry>> AuditAsync(CleanupAuditAction action)
@@ -318,8 +319,9 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
     public async Task SetRemoveEntryAsync(Guid instanceId)
     {
         await using var db = await Host.ContextAsync();
-        var instance = await db.ArrInstances.SingleAsync(a => a.Id == instanceId, Ct);
-        instance.RemoveEntryAfterDelete = true;
+        var instance = await db.ExternalServices.SingleAsync(a => a.Id == instanceId, Ct);
+        var settings = ArrServiceSettings.Parse(instance.Settings) ?? new ArrServiceSettings();
+        instance.Settings = (settings with { RemoveEntryAfterDelete = true }).Write();
         await db.SaveChangesAsync(Ct);
     }
 

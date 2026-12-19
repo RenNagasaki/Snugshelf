@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
+using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Paths;
 using Snugshelf.Data;
@@ -10,16 +12,17 @@ namespace Snugshelf.Integrations.Arr;
 public sealed record ArrKindLibrary(Guid LibraryId, ArrKind? Kind, IReadOnlyList<string> Folders);
 
 /// <summary>
-/// Libraries by *arr kind (D145). The kind comes only from <see cref="ILibraryTypeHandler.ArrKind"/>; libraries with
-/// <c>DeletingAt</c> never count. Replaces the library link of D20 for webhook, coverage, placement and warnings.
+/// Libraries by *arr kind (D145). The kind comes from the content kind of the library type
+/// (<see cref="LibraryContentKinds"/>) through <see cref="ArrKinds.ForContent"/>; libraries with <c>DeletingAt</c> never
+/// count. Replaces the library link of D20 for webhook, coverage, placement and warnings.
 /// </summary>
 public sealed class ArrLibraryFolders
 {
-    private readonly IReadOnlyDictionary<string, ArrKind?> kinds;
+    private readonly IReadOnlyDictionary<string, ContentKind?> kinds;
 
-    public ArrLibraryFolders(IEnumerable<ILibraryTypeHandler> handlers) => kinds = LibraryArrKinds.Map(handlers);
+    public ArrLibraryFolders(IEnumerable<ILibraryTypeHandler> handlers) => kinds = LibraryContentKinds.Map(handlers);
 
-    public ArrKind? KindOf(string libraryType) => kinds.TryGetValue(libraryType, out var kind) ? kind : null;
+    public ArrKind? KindOf(string libraryType) => ArrKinds.ForContent(kinds.GetValueOrDefault(libraryType));
 
     /// <summary>Every library without <c>DeletingAt</c>, ordered by id, folders ordered ordinally.</summary>
     public async Task<IReadOnlyList<ArrKindLibrary>> LoadAsync(SnugshelfDbContext db, CancellationToken cancellationToken)

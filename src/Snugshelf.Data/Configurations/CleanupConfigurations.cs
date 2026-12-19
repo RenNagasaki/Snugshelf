@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Data.Configurations;
@@ -20,6 +22,13 @@ internal static class CleanupFilters
     internal const string NotLocked = "NOT \"Locked\"";
 }
 
+internal static class CleanupConversions
+{
+    // DeleteViaManager keeps the stored value DeleteViaArr (CleanupActions.StoredName).
+    internal static readonly ValueConverter<CleanupAction, string> Action =
+        new(a => CleanupActions.StoredName(a), s => CleanupActions.FromStored(s));
+}
+
 internal sealed class CleanupRuleConfiguration : IEntityTypeConfiguration<CleanupRule>
 {
     public void Configure(EntityTypeBuilder<CleanupRule> builder)
@@ -31,7 +40,7 @@ internal sealed class CleanupRuleConfiguration : IEntityTypeConfiguration<Cleanu
         builder.Property(r => r.DryRunReason).HasMaxLength(64);
         builder.Property(r => r.UserSet).HasConversion<string>().HasMaxLength(16);
         builder.Property(r => r.Scope).HasConversion<string>().HasMaxLength(16);
-        builder.Property(r => r.Action).HasConversion<string>().HasMaxLength(16);
+        builder.Property(r => r.Action).HasConversion(CleanupConversions.Action).HasMaxLength(16);
         builder.Property(r => r.Conditions).HasMaxLength(CleanupRule.MaxConditionsLength);
         builder.Property(r => r.Schedule).HasMaxLength(CleanupRule.MaxScheduleLength);
     }
@@ -87,7 +96,7 @@ internal sealed class CleanupRunItemConfiguration : IEntityTypeConfiguration<Cle
         builder.ToTable("CleanupRunItem");
         builder.HasKey(i => new { i.RunId, i.ItemId });
         builder.Property(i => i.Title).HasMaxLength(CleanupRunItem.MaxTitleLength);
-        builder.Property(i => i.Action).HasConversion<string>().HasMaxLength(16);
+        builder.Property(i => i.Action).HasConversion(CleanupConversions.Action).HasMaxLength(16);
         builder.HasOne<CleanupRun>().WithMany().HasForeignKey(i => i.RunId).OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -99,7 +108,7 @@ internal sealed class CleanupCandidateConfiguration : IEntityTypeConfiguration<C
         builder.ToTable("CleanupCandidate");
         builder.Property(c => c.State).HasConversion<string>().HasMaxLength(16);
         builder.Property(c => c.ReleasedReason).HasMaxLength(32);
-        builder.Property(c => c.Action).HasConversion<string>().HasMaxLength(16);
+        builder.Property(c => c.Action).HasConversion(CleanupConversions.Action).HasMaxLength(16);
         builder.Property(c => c.Step).HasConversion<string>().HasMaxLength(16);
         builder.Property(c => c.FilesDeleted).HasMaxLength(CleanupCandidate.MaxFilesDeletedLength);
         builder.Property(c => c.LastError).HasMaxLength(Job.MaxErrorLength);
@@ -176,22 +185,5 @@ internal sealed class TrashEntryConfiguration : IEntityTypeConfiguration<TrashEn
         builder.HasIndex(t => new { t.PurgedAt, t.RestoredAt });
         builder.HasIndex(t => t.MediaFileId);
         builder.HasIndex(t => t.CandidateId);
-    }
-}
-
-internal sealed class ArrUnmonitorPendingConfiguration : IEntityTypeConfiguration<ArrUnmonitorPending>
-{
-    public void Configure(EntityTypeBuilder<ArrUnmonitorPending> builder)
-    {
-        builder.ToTable("ArrUnmonitorPending");
-        builder.Property(a => a.Kind).HasConversion<string>().HasMaxLength(16);
-        builder.Property(a => a.ArrIds).HasMaxLength(ArrUnmonitorPending.MaxArrIdsLength);
-        builder.Property(a => a.LastError).HasMaxLength(Job.MaxErrorLength);
-        builder.HasOne<ArrInstance>().WithMany().HasForeignKey(a => a.ArrInstanceId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Library>().WithMany().HasForeignKey(a => a.LibraryId).OnDelete(DeleteBehavior.SetNull);
-        builder.HasOne<CleanupCandidate>().WithMany().HasForeignKey(a => a.CandidateId).OnDelete(DeleteBehavior.SetNull);
-        builder.HasIndex(a => a.ArrInstanceId);
-        builder.HasIndex(a => a.CandidateId);
-        builder.HasIndex(a => a.LibraryId);
     }
 }

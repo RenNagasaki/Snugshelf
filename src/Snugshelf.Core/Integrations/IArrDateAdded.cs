@@ -1,4 +1,4 @@
-using Snugshelf.Core.Entities;
+using Snugshelf.Core.Items.Kinds;
 
 namespace Snugshelf.Core.Integrations;
 
@@ -9,9 +9,10 @@ namespace Snugshelf.Core.Integrations;
 public interface IArrDateAdded
 {
     /// <summary>
-    /// Every instance of <paramref name="kind"/>, restricted to files under <paramref name="libraryFolders"/>: the earliest
-    /// date any instance reports per mapped path (D19 minimum, D145).
+    /// Every instance that fills <paramref name="content"/>, restricted to files under <paramref name="libraryFolders"/>:
+    /// the earliest date any instance reports per mapped path (D19 minimum, D145). Empty without such an instance, with no
+    /// *arr call.
     /// </summary>
     Task<IReadOnlyDictionary<string, DateTimeOffset>> GetByPathAsync(
-        ArrKind kind, IReadOnlyList<string> libraryFolders, CancellationToken cancellationToken);
+        ContentKind content, IReadOnlyList<string> libraryFolders, CancellationToken cancellationToken);
 }

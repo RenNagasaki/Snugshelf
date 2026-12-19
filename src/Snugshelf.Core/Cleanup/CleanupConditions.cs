@@ -39,7 +39,8 @@ public static class CleanupConditionFields
     public const string Genre = "genre";
     public const string Tag = "tag";
     public const string Collection = "collection";
-    public const string InArrMonitored = "inArrMonitored";
+    /// <summary>Whether the owning media manager monitors the item; the field name stays <c>inArrMonitored</c> until the arr addon registers it.</summary>
+    public const string ManagerMonitored = "inArrMonitored";
 
     /// <summary>Felder, die Historie auswerten: scharf erst nach <c>HistoryBaselineAt</c> (D19).</summary>
     public static readonly IReadOnlySet<string> History = new HashSet<string>(StringComparer.Ordinal)
@@ -138,7 +139,7 @@ public static class CleanupConditions
         [CleanupConditionFields.Genre] = new(Set("in", "notIn"), ValueKind.StringList, Facet: "genres"),
         [CleanupConditionFields.Tag] = new(Set("in", "notIn"), ValueKind.StringList, TopLevelOnly: Set("notIn"), Facet: "tags"),
         [CleanupConditionFields.Collection] = new(Set("in", "notIn"), ValueKind.StringList, TopLevelOnly: Set("notIn"), Facet: "collections"),
-        [CleanupConditionFields.InArrMonitored] = new(Set("="), ValueKind.Bool),
+        [CleanupConditionFields.ManagerMonitored] = new(Set("="), ValueKind.Bool),
     };
 
     /// <summary>Darf <paramref name="field"/> mit <paramref name="op"/> nur auf der obersten <c>and</c>-Ebene stehen?</summary>

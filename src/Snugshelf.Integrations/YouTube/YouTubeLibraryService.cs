@@ -310,13 +310,14 @@ public sealed class YouTubeLibraryService(
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             if (!await db.YouTubeAccountLinks.AnyAsync(l => l.UserId == viewer.UserId, cancellationToken).ConfigureAwait(false))
                 return YouTubeResult<YouTubeVideoStateView>.Fail(StatusCodes.Status409Conflict, YouTubeErrors.NotLinked, "No YouTube account is linked.");
-            var state = await db.YouTubeVideoStates.SingleOrDefaultAsync(s => s.UserId == viewer.UserId && s.VideoId == videoId, cancellationToken)
+            var state = await db.FeedEntryStates
+                .SingleOrDefaultAsync(s => s.UserId == viewer.UserId && s.SourceKind == TransitionalFeeds.YouTubeSourceKind && s.ExternalId == videoId, cancellationToken)
                 .ConfigureAwait(false);
             var now = time.GetUtcNow();
             if (state is null)
             {
-                state = new YouTubeVideoState { UserId = viewer.UserId, VideoId = videoId };
-                db.YouTubeVideoStates.Add(state);
+                state = new FeedEntryState { UserId = viewer.UserId, SourceKind = TransitionalFeeds.YouTubeSourceKind, ExternalId = videoId };
+                db.FeedEntryStates.Add(state);
             }
             if (input.Watched is { } watched)
                 state.WatchedAt = watched ? state.WatchedAt ?? now : null;
@@ -502,18 +503,19 @@ public sealed class YouTubeLibraryService(
             .ConfigureAwait(false)).ToHashSet(StringComparer.Ordinal);
     }
 
-    private async Task<Dictionary<string, YouTubeVideoState>> StatesAsync(Guid userId, IEnumerable<string> videoIds, CancellationToken cancellationToken)
+    private async Task<Dictionary<string, FeedEntryState>> StatesAsync(Guid userId, IEnumerable<string> videoIds, CancellationToken cancellationToken)
     {
         var ids = videoIds.Distinct(StringComparer.Ordinal).ToList();
-        var result = new Dictionary<string, YouTubeVideoState>(StringComparer.Ordinal);
+        var result = new Dictionary<string, FeedEntryState>(StringComparer.Ordinal);
         if (ids.Count == 0)
             return result;
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         foreach (var chunk in ids.Chunk(500))
         {
-            foreach (var state in await db.YouTubeVideoStates.AsNoTracking().Where(s => s.UserId == userId && chunk.Contains(s.VideoId))
+            foreach (var state in await db.FeedEntryStates.AsNoTracking()
+                         .Where(s => s.UserId == userId && s.SourceKind == TransitionalFeeds.YouTubeSourceKind && chunk.Contains(s.ExternalId))
                          .ToListAsync(cancellationToken).ConfigureAwait(false))
-                result[state.VideoId] = state;
+                result[state.ExternalId] = state;
         }
         return result;
     }
@@ -523,7 +525,7 @@ public sealed class YouTubeLibraryService(
 
     private static FeedVideo Of(YouTubeVideoInfo info) => new(info.VideoId, info.Title, info.ChannelId, info.ChannelTitle, info.PublishedAt);
 
-    private static YouTubeVideoView View(FeedVideo video, Dictionary<string, YouTubeVideoState> states)
+    private static YouTubeVideoView View(FeedVideo video, Dictionary<string, FeedEntryState> states)
     {
         var state = states.GetValueOrDefault(video.VideoId);
         return new YouTubeVideoView(video.VideoId, video.Title, video.ChannelId, video.ChannelTitle, video.PublishedAt, YouTubeApi.ThumbnailUrl(video.VideoId),

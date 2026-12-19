@@ -328,231 +328,6 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Snugshelf.Core.Entities.ArrInstance", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ApiKeyEncrypted")
-                        .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("BaseUrl")
-                        .IsRequired()
-                        .HasMaxLength(2048)
-                        .HasColumnType("TEXT");
-
-                    b.Property<long>("CreatedAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("PathMappings")
-                        .IsRequired()
-                        .HasMaxLength(8000)
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("RemoveEntryAfterDelete")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("WebhookSecretHash")
-                        .HasMaxLength(512)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("ArrInstance", (string)null);
-                });
-
-            modelBuilder.Entity("Snugshelf.Core.Entities.ArrLibraryEntry", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("ArrInstanceId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("EntryId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("HeldSeasons")
-                        .HasMaxLength(4000)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("QualityProfileId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<long>("SyncedAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("TmdbId")
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("TvdbId")
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ArrInstanceId", "EntryId")
-                        .IsUnique();
-
-                    b.HasIndex("Kind", "TmdbId");
-
-                    b.HasIndex("Kind", "TvdbId");
-
-                    b.ToTable("ArrLibraryEntry", (string)null);
-                });
-
-            modelBuilder.Entity("Snugshelf.Core.Entities.ArrRequestTarget", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int?>("AnimeQualityProfileId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("AnimeRootFolderPath")
-                        .HasMaxLength(2048)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("AnimeTags")
-                        .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("ArrInstanceId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<long>("CreatedAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("Is4K")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("IsDefault")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("MinimumAvailability")
-                        .HasMaxLength(16)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("QualityProfileId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("RootFolderPath")
-                        .IsRequired()
-                        .HasMaxLength(2048)
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("SearchOnAdd")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool?>("SeasonFolders")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("SeriesType")
-                        .HasMaxLength(16)
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("TagRequestsWithUser")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Tags")
-                        .IsRequired()
-                        .HasMaxLength(4000)
-                        .HasColumnType("TEXT");
-
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("INTEGER");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ArrInstanceId", "Name")
-                        .IsUnique();
-
-                    b.HasIndex(new[] { "Kind", "Is4K" }, "IX_ArrRequestTarget_DefaultPerKind")
-                        .IsUnique()
-                        .HasFilter("\"IsDefault\"");
-
-                    b.ToTable("ArrRequestTarget", (string)null);
-                });
-
-            modelBuilder.Entity("Snugshelf.Core.Entities.ArrUnmonitorPending", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ArrIds")
-                        .IsRequired()
-                        .HasMaxLength(20000)
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("ArrInstanceId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("Attempts")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<Guid?>("CandidateId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<long>("CreatedAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("LastError")
-                        .HasMaxLength(4000)
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid?>("LibraryId")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ArrInstanceId");
-
-                    b.HasIndex("CandidateId");
-
-                    b.HasIndex("LibraryId");
-
-                    b.ToTable("ArrUnmonitorPending", (string)null);
-                });
-
             modelBuilder.Entity("Snugshelf.Core.Entities.Channel", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1490,6 +1265,65 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.ToTable("DeviceCode", (string)null);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.ExternalHolding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContentKind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExternalEntryKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("HeldSeasons")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("QualityKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("SyncedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceId", "ExternalEntryKey")
+                        .IsUnique();
+
+                    b.ToTable("ExternalHolding", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ExternalHoldingCatalogueId", b =>
+                {
+                    b.Property<Guid>("HoldingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("HoldingId", "Provider");
+
+                    b.HasIndex("Provider", "Key");
+
+                    b.ToTable("ExternalHoldingCatalogueId", (string)null);
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.ExternalId", b =>
                 {
                     b.Property<Guid>("ItemId")
@@ -1509,6 +1343,301 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.HasIndex("Provider", "Value");
 
                     b.ToTable("ExternalId", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ExternalPendingAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ActionKind")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("CandidateId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("LibraryId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CandidateId");
+
+                    b.HasIndex("LibraryId");
+
+                    b.HasIndex("ServiceId");
+
+                    b.ToTable("ExternalPendingAction", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ExternalService", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AddonId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BaseUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SecretEncrypted")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Settings")
+                        .IsRequired()
+                        .HasMaxLength(16000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("WebhookSecretHash")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ExternalService", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ExternalServiceTarget", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContentKind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Quality")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Settings")
+                        .IsRequired()
+                        .HasMaxLength(16000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceId", "Name")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "ContentKind", "Quality" }, "IX_ExternalServiceTarget_DefaultPerKind")
+                        .IsUnique()
+                        .HasFilter("\"IsDefault\"");
+
+                    b.ToTable("ExternalServiceTarget", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.FeedEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("FeedSourceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("FetchedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("PublishedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ThumbnailUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("UnavailableAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FeedSourceId", "ExternalId")
+                        .IsUnique();
+
+                    b.HasIndex("FeedSourceId", "PublishedAt");
+
+                    b.ToTable("FeedEntry", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.FeedEntryState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PositionSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SourceKind")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("WatchedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UpdatedAt");
+
+                    b.HasIndex("UserId", "SourceKind", "ExternalId")
+                        .IsUnique();
+
+                    b.ToTable("FeedEntryState", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.FeedFollow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("FeedSourceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FeedSourceId");
+
+                    b.HasIndex("LibraryId");
+
+                    b.HasIndex("UserId", "LibraryId", "FeedSourceId")
+                        .IsUnique();
+
+                    b.ToTable("FeedFollow", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.FeedSource", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AddonId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("FailedRuns")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("FetchState")
+                        .HasMaxLength(8000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("LastFetchedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ThumbnailUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AddonId", "ExternalId")
+                        .IsUnique();
+
+                    b.ToTable("FeedSource", (string)null);
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.FillerPreset", b =>
@@ -2525,12 +2654,6 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("TEXT");
 
-                    b.Property<int?>("ArrEntryId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<Guid?>("ArrInstanceId")
-                        .HasColumnType("TEXT");
-
                     b.Property<long?>("AvailableAt")
                         .HasColumnType("INTEGER");
 
@@ -2557,6 +2680,10 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ExternalEntryKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("FailureCode")
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
@@ -2576,13 +2703,6 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
-                    b.Property<int?>("QualityProfileId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("RootFolderPath")
-                        .HasMaxLength(2048)
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("Seasons")
                         .HasMaxLength(4000)
                         .HasColumnType("TEXT");
@@ -2590,16 +2710,19 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<long?>("SentAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("ServiceId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Tags")
-                        .HasMaxLength(4000)
+                    b.Property<Guid?>("TargetId")
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid?>("TargetId")
+                    b.Property<string>("TargetSettings")
+                        .HasMaxLength(8000)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Title")
@@ -2619,9 +2742,9 @@ namespace Snugshelf.Data.Sqlite.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ArrInstanceId");
-
                     b.HasIndex("DecidedByUserId");
+
+                    b.HasIndex("ServiceId");
 
                     b.HasIndex("Status");
 
@@ -4065,38 +4188,6 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.ToTable("YouTubeSeenVideo", (string)null);
                 });
 
-            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeVideoState", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int?>("PositionSeconds")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<long>("UpdatedAt")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("VideoId")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("TEXT");
-
-                    b.Property<long?>("WatchedAt")
-                        .HasColumnType("INTEGER");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UpdatedAt");
-
-                    b.HasIndex("UserId", "VideoId")
-                        .IsUnique();
-
-                    b.ToTable("YouTubeVideoState", (string)null);
-                });
-
             modelBuilder.Entity("Snugshelf.Core.Entities.AddonData", b =>
                 {
                     b.HasOne("Snugshelf.Core.Entities.Item", null)
@@ -4136,43 +4227,6 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("Snugshelf.Core.Entities.ArrLibraryEntry", b =>
-                {
-                    b.HasOne("Snugshelf.Core.Entities.ArrInstance", null)
-                        .WithMany()
-                        .HasForeignKey("ArrInstanceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Snugshelf.Core.Entities.ArrRequestTarget", b =>
-                {
-                    b.HasOne("Snugshelf.Core.Entities.ArrInstance", null)
-                        .WithMany()
-                        .HasForeignKey("ArrInstanceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Snugshelf.Core.Entities.ArrUnmonitorPending", b =>
-                {
-                    b.HasOne("Snugshelf.Core.Entities.ArrInstance", null)
-                        .WithMany()
-                        .HasForeignKey("ArrInstanceId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Snugshelf.Core.Entities.CleanupCandidate", null)
-                        .WithMany()
-                        .HasForeignKey("CandidateId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Snugshelf.Core.Entities.Library", null)
-                        .WithMany()
-                        .HasForeignKey("LibraryId")
-                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.Channel", b =>
@@ -4442,11 +4496,96 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.ExternalHolding", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.ExternalService", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ExternalHoldingCatalogueId", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.ExternalHolding", null)
+                        .WithMany()
+                        .HasForeignKey("HoldingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.ExternalId", b =>
                 {
                     b.HasOne("Snugshelf.Core.Entities.Item", null)
                         .WithMany()
                         .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ExternalPendingAction", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.CleanupCandidate", null)
+                        .WithMany()
+                        .HasForeignKey("CandidateId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Snugshelf.Core.Entities.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Snugshelf.Core.Entities.ExternalService", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.ExternalServiceTarget", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.ExternalService", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.FeedEntry", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.FeedSource", null)
+                        .WithMany()
+                        .HasForeignKey("FeedSourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.FeedEntryState", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.FeedFollow", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.FeedSource", null)
+                        .WithMany()
+                        .HasForeignKey("FeedSourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -4705,17 +4844,17 @@ namespace Snugshelf.Data.Sqlite.Migrations
 
             modelBuilder.Entity("Snugshelf.Core.Entities.MediaRequest", b =>
                 {
-                    b.HasOne("Snugshelf.Core.Entities.ArrInstance", null)
-                        .WithMany()
-                        .HasForeignKey("ArrInstanceId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.HasOne("Snugshelf.Core.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("DecidedByUserId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("Snugshelf.Core.Entities.ArrRequestTarget", null)
+                    b.HasOne("Snugshelf.Core.Entities.ExternalService", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Snugshelf.Core.Entities.ExternalServiceTarget", null)
                         .WithMany()
                         .HasForeignKey("TargetId")
                         .OnDelete(DeleteBehavior.SetNull);
@@ -5019,15 +5158,6 @@ namespace Snugshelf.Data.Sqlite.Migrations
                 });
 
             modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeSeenVideo", b =>
-                {
-                    b.HasOne("Snugshelf.Core.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Snugshelf.Core.Entities.YouTubeVideoState", b =>
                 {
                     b.HasOne("Snugshelf.Core.Entities.User", null)
                         .WithMany()

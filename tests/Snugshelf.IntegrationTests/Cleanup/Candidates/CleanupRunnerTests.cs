@@ -283,9 +283,9 @@ public sealed class CleanupRunnerTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task A_failed_candidate_with_arr_unavailable_is_retried_after_the_backoff_and_keeps_its_files(DatabaseKind kind)
     {
-        var s = await SeedAsync(kind, postgres, CleanupAction.DeleteViaArr, graceDays: 0);
+        var s = await SeedAsync(kind, postgres, CleanupAction.DeleteViaManager, graceDays: 0);
         await using var host = s.Host;
-        var action = host.Actions[CleanupAction.DeleteViaArr];
+        var action = host.Actions[CleanupAction.DeleteViaManager];
         action.ThrowAtStep = CleanupStep.FilesDeleting;
         await host.RunRuleAsync(s.Rule.Id);
         action.FailWith = CleanupErrors.ArrUnavailable;
@@ -313,9 +313,9 @@ public sealed class CleanupRunnerTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task A_failed_candidate_with_a_final_code_is_not_retried_and_blocks_a_new_candidate_after_deleting_files(DatabaseKind kind)
     {
-        var s = await SeedAsync(kind, postgres, CleanupAction.DeleteViaArr, graceDays: 0);
+        var s = await SeedAsync(kind, postgres, CleanupAction.DeleteViaManager, graceDays: 0);
         await using var host = s.Host;
-        var action = host.Actions[CleanupAction.DeleteViaArr];
+        var action = host.Actions[CleanupAction.DeleteViaManager];
         action.ThrowAtStep = CleanupStep.FilesDeleting;
         await host.RunRuleAsync(s.Rule.Id);
         action.FailWith = CleanupErrors.ArrMismatch;
@@ -357,9 +357,9 @@ public sealed class CleanupRunnerTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task A_plan_failure_before_the_limits_fails_the_pending_candidate_without_calling_the_action(DatabaseKind kind)
     {
-        var s = await SeedAsync(kind, postgres, CleanupAction.DeleteViaArr, graceDays: 0);
+        var s = await SeedAsync(kind, postgres, CleanupAction.DeleteViaManager, graceDays: 0);
         await using var host = s.Host;
-        var action = host.Actions[CleanupAction.DeleteViaArr];
+        var action = host.Actions[CleanupAction.DeleteViaManager];
         action.PlanFailure = CleanupErrors.ArrMismatch;
 
         var job = await host.RunRuleAsync(s.Rule.Id);

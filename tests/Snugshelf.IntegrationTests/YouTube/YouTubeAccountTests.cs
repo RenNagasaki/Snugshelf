@@ -244,7 +244,7 @@ public sealed class YouTubeAccountTests(PostgresFixture postgres)
             {
                 db.YouTubeChannelMutes.Add(new YouTubeChannelMute { UserId = who, ChannelId = ChannelA, CreatedAt = Start });
                 db.YouTubeSeenVideos.Add(new YouTubeSeenVideo { UserId = who, VideoId = "AAAAAAAAAA1", ChannelId = ChannelA, SeenAt = Start });
-                db.YouTubeVideoStates.Add(new YouTubeVideoState { UserId = who, VideoId = "AAAAAAAAAA1", WatchedAt = Start, UpdatedAt = Start });
+                db.FeedEntryStates.Add(new FeedEntryState { UserId = who, SourceKind = TransitionalFeeds.YouTubeSourceKind, ExternalId = "AAAAAAAAAA1", WatchedAt = Start, UpdatedAt = Start });
                 db.UserNotifications.Add(new UserNotification
                 {
                     UserId = who, Kind = NotificationKinds.YouTubeVideo, DedupeKey = "yt:AAAAAAAAAA1", PayloadJson = """{"videoId":"AAAAAAAAAA1"}""", CreatedAt = Start,
@@ -264,7 +264,7 @@ public sealed class YouTubeAccountTests(PostgresFixture postgres)
         Assert.Equal([other], await check.YouTubeAccountLinks.Select(l => l.UserId).ToListAsync(Ct));
         Assert.Equal([other], await check.YouTubeChannelMutes.Select(l => l.UserId).ToListAsync(Ct));
         Assert.Equal([other], await check.YouTubeSeenVideos.Select(l => l.UserId).ToListAsync(Ct));
-        Assert.Equal([other], await check.YouTubeVideoStates.Select(l => l.UserId).ToListAsync(Ct));
+        Assert.Equal([other], await check.FeedEntryStates.Select(l => l.UserId).ToListAsync(Ct));
         Assert.Equal([other], await check.UserNotifications.Select(l => l.UserId).ToListAsync(Ct));
     }
 
@@ -361,7 +361,7 @@ public sealed class YouTubeAccountTests(PostgresFixture postgres)
         {
             db.YouTubeChannelMutes.Add(new YouTubeChannelMute { UserId = user, ChannelId = ChannelA, CreatedAt = Start });
             db.YouTubeSeenVideos.Add(new YouTubeSeenVideo { UserId = user, VideoId = "AAAAAAAAAA1", ChannelId = ChannelA, SeenAt = Start });
-            db.YouTubeVideoStates.Add(new YouTubeVideoState { UserId = user, VideoId = "AAAAAAAAAA1", UpdatedAt = Start });
+            db.FeedEntryStates.Add(new FeedEntryState { UserId = user, SourceKind = TransitionalFeeds.YouTubeSourceKind, ExternalId = "AAAAAAAAAA1", UpdatedAt = Start });
             await db.SaveChangesAsync(Ct);
         }
 
@@ -372,7 +372,7 @@ public sealed class YouTubeAccountTests(PostgresFixture postgres)
         Assert.Equal(0, await CountAsync(host, db => db.YouTubeAccountLinks));
         Assert.Equal(0, await CountAsync(host, db => db.YouTubeChannelMutes));
         Assert.Equal(0, await CountAsync(host, db => db.YouTubeSeenVideos));
-        Assert.Equal(0, await CountAsync(host, db => db.YouTubeVideoStates));
+        Assert.Equal(0, await CountAsync(host, db => db.FeedEntryStates));
     }
 
     [Theory]

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Postgres;
@@ -44,19 +45,20 @@ public sealed class ArrRequestSenderTests(PostgresFixture postgres)
 
         public async Task<Guid> InstanceAsync(ArrKind kind, string host) => (await Running.CreateInstanceAtAsync(kind, host)).Instance.Id;
 
-        public async Task<ArrRequestTarget> TargetAsync(Guid instance, object body)
+        public async Task<ExternalServiceTarget> TargetAsync(Guid instance, object body)
         {
             var view = await Running.ReadAsync<ArrRequestTargetView>(
                 await Running.SendAsync(HttpMethod.Post, $"/integrations/arr/{instance}/targets", body), HttpStatusCode.Created);
             await using var context = await Running.ContextAsync();
-            return await context.ArrRequestTargets.AsNoTracking().SingleAsync(t => t.Id == view.Id, Ct);
+            return await context.ExternalServiceTargets.AsNoTracking().SingleAsync(t => t.Id == view.Id, Ct);
         }
 
         /// <summary>Sends with the target's own values, as the request service resolves them without overrides.</summary>
-        public async Task<RequestSendResult> SendAsync(MediaRequest request, ArrRequestTarget target, bool anime = false, string user = "jane")
+        public async Task<RequestSendResult> SendAsync(MediaRequest request, ExternalServiceTarget target, bool anime = false, string user = "jane")
         {
             Arr.Log.Clear();
-            return await Sender.SendAsync(new RequestSendInput(request, target, user, anime, target.QualityProfileId, target.RootFolderPath, target.Tags), Ct);
+            var settings = ArrInstanceService.TargetSettingsOf(target);
+            return await Sender.SendAsync(new RequestSendInput(request, target, user, anime, settings.QualityProfileId, settings.RootFolderPath, settings.Tags), Ct);
         }
 
         public List<string> Calls() => [.. Arr.Log.Select(r => r.WithHost)];

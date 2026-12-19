@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Database;
@@ -46,12 +47,12 @@ public sealed class ArrTargetTests(PostgresFixture postgres)
         var second = await CreateAsync(running, radarr4k.Id, new { name = "Standard too", isDefault = true, qualityProfileId = 6, rootFolderPath = "/movies" });
         await using (var context = await running.ContextAsync())
         {
-            var defaults = await context.ArrRequestTargets.AsNoTracking().Where(t => t.IsDefault).Select(t => new { t.Id, t.Is4K }).ToListAsync(Ct);
+            var defaults = await context.ExternalServiceTargets.AsNoTracking().Where(t => t.IsDefault).Select(t => new { t.Id, Is4K = t.Quality == ExternalQuality.Uhd }).ToListAsync(Ct);
             Assert.Equal([(second.Id, false), (uhd.Id, true)], defaults.OrderBy(d => d.Is4K).Select(d => (d.Id, d.Is4K)));
-            var kinds = await context.ArrRequestTargets.AsNoTracking()
-                .Join(context.ArrInstances.AsNoTracking(), t => t.ArrInstanceId, i => i.Id, (t, i) => new { Target = t.Kind, Instance = i.Kind }).ToListAsync(Ct);
+            var kinds = await context.ExternalServiceTargets.AsNoTracking()
+                .Join(context.ExternalServices.AsNoTracking(), t => t.ServiceId, i => i.Id, (t, i) => new { Target = t.ContentKind, Instance = i.Kind }).ToListAsync(Ct);
             Assert.Equal(3, kinds.Count);
-            Assert.All(kinds, k => Assert.Equal(k.Instance, k.Target));
+            Assert.All(kinds, k => Assert.Equal(ExternalContentKinds.ToKey(ArrKinds.ContentOf(ArrKinds.Parse(k.Instance))), k.Target));
         }
 
         // The cleared default got a new version: the old one is stale.
@@ -67,13 +68,13 @@ public sealed class ArrTargetTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.NoContent, (await running.SendAsync(HttpMethod.Delete, $"/integrations/arr/{radarr4k.Id}")).StatusCode);
         await using (var context = await running.ContextAsync())
-            Assert.Equal([standard.Id], await context.ArrRequestTargets.AsNoTracking().Select(t => t.Id).ToListAsync(Ct));
+            Assert.Equal([standard.Id], await context.ExternalServiceTargets.AsNoTracking().Select(t => t.Id).ToListAsync(Ct));
 
         Assert.Equal(HttpStatusCode.NoContent, (await running.SendAsync(HttpMethod.Delete, $"/integrations/arr/targets/{standard.Id}")).StatusCode);
         Assert.Equal((HttpStatusCode.NotFound, ArrErrors.TargetNotFound),
             await ProblemAsync(await running.SendAsync(HttpMethod.Delete, $"/integrations/arr/targets/{standard.Id}")));
         await using (var context = await running.ContextAsync())
-            Assert.Equal(0, await context.ArrRequestTargets.CountAsync(Ct));
+            Assert.Equal(0, await context.ExternalServiceTargets.CountAsync(Ct));
     }
 
     [Fact]

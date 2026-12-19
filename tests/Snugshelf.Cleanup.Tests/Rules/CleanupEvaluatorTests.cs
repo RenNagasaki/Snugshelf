@@ -332,7 +332,7 @@ public sealed class CleanupEvaluatorTests
     public void Unreachable_arr_is_unknown_and_never_matches_even_in_an_or()
     {
         var film = Movie();
-        var conditions = Or(Leaf(CleanupConditionFields.InArrMonitored, CleanupConditionOps.Equal, false),
+        var conditions = Or(Leaf(CleanupConditionFields.ManagerMonitored, CleanupConditionOps.Equal, false),
             Leaf(CleanupConditionFields.AddedDaysAgo, CleanupConditionOps.Less, 1));
         var unknown = Evaluate(Rule(), conditions, Unit(film), [], arr: CleanupArrState.Unknown);
         Assert.False(unknown.Matched);
@@ -341,7 +341,7 @@ public sealed class CleanupEvaluatorTests
 
         var known = Evaluate(Rule(), conditions, Unit(film), [], arr: CleanupArrState.Of(false));
         Assert.True(known.Matched);
-        Assert.Equal([CleanupConditionFields.InArrMonitored], known.Reasons);
+        Assert.Equal([CleanupConditionFields.ManagerMonitored], known.Reasons);
         Assert.False(Evaluate(Rule(), conditions, Unit(film), [], arr: CleanupArrState.Of(true)).Matched);
 
         // Ein wahrer Zweig trägt das "or" trotz unbekanntem Nachbarn.

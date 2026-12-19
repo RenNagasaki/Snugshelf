@@ -4,6 +4,7 @@ using Snugshelf.Cleanup.Actions;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
 
@@ -82,7 +83,7 @@ public sealed class CleanupStepLoop(
     /// Schreibt das Ergebnis eines Schritts in einer Transaktion, danach Events und Teil-Scan. Ohne Abbruch-Token: Der Seiteneffekt
     /// ist schon geschehen, ein Abbruch hier verlöre <c>FilesDeleted</c>, die Unmonitor-Pflicht oder die Papierkorb-Zeile.
     /// D110: Scheitert nach dem Löschen aller Dateien nur der Unmonitor (Schritt <c>FilesDeleted</c>, <c>arr_unavailable</c>) und
-    /// liegt die Pflicht in <c>ArrUnmonitorPending</c>, endet der Kandidat <c>Deleted</c>; die Pflicht erledigt der nächste Lauf.
+    /// liegt die Pflicht in <c>ExternalPendingAction</c>, endet der Kandidat <c>Deleted</c>; die Pflicht erledigt der nächste Lauf.
     /// <c>true</c> = so als gelöscht abgeschlossen.
     /// </summary>
     private async Task<bool> FinishAsync(CleanupExecution execution, CleanupStep step, CleanupStepResult result, IReadOnlyList<CleanupDeletedFile> allFiles)
@@ -107,8 +108,8 @@ public sealed class CleanupStepLoop(
                 db.TrashEntries.Add(entry);
             }
             if (result.FailedCode is { } failed && step == CleanupStep.FilesDeleted && failed == CleanupErrors.ArrUnavailable
-                && (db.ArrUnmonitorPending.Local.Any(a => a.CandidateId == id)
-                    || await db.ArrUnmonitorPending.AnyAsync(a => a.CandidateId == id && !unmonitored.Contains(a.Id), ct).ConfigureAwait(false)))
+                && (db.ExternalPendingActions.Local.Any(a => a.CandidateId == id)
+                    || await db.ExternalPendingActions.AnyAsync(a => a.CandidateId == id && !unmonitored.Contains(a.Id), ct).ConfigureAwait(false)))
             {
                 deletedWithDuty = true;
                 change = await candidates.CompleteAsync(db, id, allFiles.Sum(f => f.Size), now, ct).ConfigureAwait(false);
@@ -139,19 +140,19 @@ public sealed class CleanupStepLoop(
         var id = execution.CandidateId;
         var wanted = instances.Distinct().ToList();
         // Im Change Tracker: RecordAsync kann die Pflicht im selben Schritt gerade erst angelegt haben.
-        var duties = db.ArrUnmonitorPending.Local.Where(a => a.CandidateId == id && wanted.Contains(a.ArrInstanceId)).ToList();
-        duties.AddRange(await db.ArrUnmonitorPending.Where(a => a.CandidateId == id && wanted.Contains(a.ArrInstanceId))
+        var duties = db.ExternalPendingActions.Local.Where(a => a.CandidateId == id && wanted.Contains(a.ServiceId)).ToList();
+        duties.AddRange(await db.ExternalPendingActions.Where(a => a.CandidateId == id && wanted.Contains(a.ServiceId))
             .ToListAsync(CancellationToken.None).ConfigureAwait(false));
         duties = [.. duties.DistinctBy(a => a.Id)];
         var runId = await db.CleanupCandidates.Where(c => c.Id == id).Select(c => c.RunId).SingleAsync(CancellationToken.None).ConfigureAwait(false);
         foreach (var instance in wanted)
         {
-            var mine = duties.Where(d => d.ArrInstanceId == instance).ToList();
+            var mine = duties.Where(d => d.ServiceId == instance).ToList();
             foreach (var duty in mine)
             {
                 CleanupAudit.Add(db, CleanupAuditAction.Unmonitored, execution.ItemId, id, runId, null, now,
-                    new JsonObject { ["arrInstanceId"] = duty.ArrInstanceId.ToString("D"), ["kind"] = duty.Kind.ToString() });
-                db.ArrUnmonitorPending.Remove(duty);
+                    new JsonObject { ["arrInstanceId"] = duty.ServiceId.ToString("D"), ["kind"] = ArrActionKinds.DetailName(duty.ActionKind) });
+                db.ExternalPendingActions.Remove(duty);
             }
             if (mine.Count == 0)
             {
