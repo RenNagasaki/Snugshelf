@@ -171,11 +171,13 @@ public sealed partial class ImportRunJob(
                 continue;
             }
             readLibraries.Add(library.Key);
+            var libraryItems = new List<SourceItem>();
             await foreach (var item in handler.GetItemsAsync(connection, library, cancellationToken).ConfigureAwait(false))
             {
                 if (item.LibraryKey == library.Key)
-                    read.Add((mapping, item));
+                    libraryItems.Add(item);
             }
+            read.AddRange(SourceItemDuplicates.Merge(libraryItems).Select(item => (mapping, item)));
         }
 
         var accounts = new List<SourceAccount>();

@@ -11,6 +11,7 @@ using Snugshelf.Core.Paths;
 using Snugshelf.Core.Security;
 using Snugshelf.Data.History;
 using Snugshelf.Import;
+using Snugshelf.Import.Matching;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
@@ -54,6 +55,42 @@ public sealed class ImportRunTests(PostgresFixture postgres)
         Assert.False(await db.UserItemStates.AnyAsync(Ct));
         Assert.All(await db.Items.Select(i => i.AddedAtSource).ToListAsync(Ct), s => Assert.Equal(AddedAtSource.Scan, s));
         Assert.Null((await db.Libraries.SingleAsync(l => l.Id == h.LibraryId, Ct)).HistoryBaselineAt);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Two_source_items_with_the_same_key_are_imported_as_one(DatabaseKind kind)
+    {
+        await using var h = await RunHarness.StartAsync(kind, postgres);
+        await h.MarkScannedAsync();
+        var movie = await h.AddMovieAsync("Matrix", "603");
+        var older = RunHarness.Movie("m1", "603", path: "/source/movies-4k/Matrix.mkv", addedAt: T0.AddYears(-5)) with
+        {
+            ExternalIds = new Dictionary<string, string> { ["tmdb"] = "603", ["imdb"] = "tt0133093" },
+        };
+        var newer = RunHarness.Movie("m1", "603", path: "/source/movies/Matrix.mkv", addedAt: T0.AddYears(-2));
+        h.Fake.Items.AddRange([newer, older]);
+        var user = await h.AddAccountAsync("a");
+        h.SetStates("a", RunHarness.State("m1", 2, [1, 2], watched: true, watchedAt: T0.AddDays(2)));
+
+        var (_, dry) = await h.RunAsync(dryRun: true);
+        var (_, run) = await h.RunAsync();
+
+        Assert.Equal(ImportRunStatus.Succeeded, dry!.Status);
+        Assert.Equal(ImportRunStatus.Succeeded, run!.Status);
+        Assert.Equal(1L, Assert.Single(run.Report!.Libraries).Items);
+        Assert.Equal(1, Assert.Single(run.Report.Users).Imported);
+        Assert.Equal(2, (await h.EventsAsync(user)).Count);
+        var state = (await h.StateAsync(user, movie.Id))!;
+        Assert.Equal((2, true), (state.PlayCount, state.Watched));
+        await using var db = await h.Host.ContextAsync();
+        var row = await db.ImportSourceItems.SingleAsync(Ct);
+        Assert.Equal((ImportMatchStatus.Matched, movie.Id), (row.Status, row.ItemId));
+        Assert.Equal(SourcePaths.Key("/source/movies/Matrix.mkv", SourcePlatform.Posix), row.SourcePath);
+        Assert.Equal(["imdb=tt0133093", "tmdb=603"],
+            (await db.ImportSourceItemKeys.Where(k => k.ImportSourceItemId == row.Id).ToListAsync(Ct)).Select(k => k.Provider + "=" + k.Value).Order().ToArray());
+        var item = await db.Items.SingleAsync(i => i.Id == movie.Id, Ct);
+        Assert.Equal((T0.AddYears(-5), AddedAtSource.Import), (item.AddedAt, item.AddedAtSource));
     }
 
     [Theory]
