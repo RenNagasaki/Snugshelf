@@ -1,0 +1,4 @@
+# Fake test values in the history that `gitleaks git` reports (rewritten history of 2026-12-20, DEPLOYMENT "Publishing"):
+# a label key variable name in the e2e repeat runner and the constant fake API key of the *arr fakes.
+0320ef712245d87d0e757da635af4256b4fa267d:tools/e2e-repeat.sh:generic-api-key:39
+b7cf274dae6378648a8de5d37b962eb40caf657b:tests/Snugshelf.IntegrationTests/Arr/ArrFakes.cs:generic-api-key:33

@@ -16,7 +16,7 @@ export function defaultSourceUrl(csprojText) {
 
 /**
  * Basis des Quell-Links: `SNUGSHELF_SOURCE_URL` oder der Standard aus dem csproj. `build:image` hängt bei Tags
- * `/tree/<tag>` an. Geprüft wird die Basis: Den Tag schiebt erst `mirror:github` nach GitHub, und das läuft nach
+ * `/tree/<tag>` an. Geprüft wird die Basis: Den Tag schiebt erst `mirror-to-github` nach GitHub, und das läuft nach
  * `license:check`.
  */
 export function sourceBaseUrl(root, env = process.env) {

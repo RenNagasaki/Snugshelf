@@ -7,7 +7,7 @@
 //   node tools/publish-ffmpeg-source-github.mjs <owner>/<repo>
 //
 // Umgebung: CI_API_V4_URL, CI_PROJECT_ID, CI_JOB_TOKEN (Package lesen), GITHUB_PAT (Contents: write, wird nie
-// ausgegeben). Der Release-Tag entsteht auf `main` des Mirrors, also erst nach dem ersten `mirror:github`.
+// ausgegeben). Der Release-Tag entsteht auf `main` des Mirrors.
 import { createWriteStream, mkdirSync, openAsBlob, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Readable } from 'node:stream';

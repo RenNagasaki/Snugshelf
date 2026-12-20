@@ -74,7 +74,7 @@ release-check: testplan=docs/release/TESTPLAN.md live=src/Snugshelf.Data.*/Migra
 ## Important for working in the repo
 
 - Never touch or commit: `bin/`, `obj/`, `TestResults/`, `src/Snugshelf.Server/wwwroot/`, `web/e2e-results/`, `bench-results/`, generated `THIRD-PARTY-NOTICES.md`; `web/src/api/schema.gen.ts` only via `npm run api:generate`.
-- Public mirror: everything except `*CLAUDE.md` is published; no host, node, VM or pipeline names in tracked files (privacy gate); environment knowledge only in the local `CLAUDE.local.md`.
+- Public mirror (full history of `main` and tags, `mirror-to-github`, 2026-12-20): every tracked file is published, `*CLAUDE.md` included; no host, node, VM or pipeline names in tracked files (privacy gate); environment knowledge only in the local `CLAUDE.local.md`.
 - No raw SQL and no `if (isSqlite)` outside `Data.Postgres`/`Data.Sqlite`; never `dotnet ef` for one provider; start steps only via `TestHost`, never `WebApplicationFactory`.
 - Never filter `dotnet test` output when the exit code matters (stdout buffering, `tests/CLAUDE.md`); no ASP.NET environment config file, settings only via `settings.json` and `SNUGSHELF__` env.
 - The secrets hook blocks Bash commands that name secret-bearing file names: use Write/Edit (`src/CLAUDE.md`).

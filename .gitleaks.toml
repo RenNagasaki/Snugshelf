@@ -1,5 +1,5 @@
-# gitleaks für den CI-Job `gitleaks` (vor `mirror:github`, DEPLOYMENT „Veröffentlichung“). Geprüft wird der Baum des
-# Checkouts (`gitleaks dir`), also genau das, was der Snapshot nach GitHub trägt, nicht die GitLab-Historie.
+# gitleaks für den CI-Job `gitleaks` (vor `mirror-to-github`, DEPLOYMENT „Publishing“). Geprüft wird die Historie des
+# Checkouts (`gitleaks git`), also genau das, was der Mirror nach GitHub trägt; Fake-Testwerte in `.gitleaksignore`.
 # Standardregeln plus Ausnahmen nur für Dateien, die prüfbar keine Geheimnisse enthalten.
 
 [extend]

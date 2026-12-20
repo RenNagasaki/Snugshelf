@@ -16,13 +16,23 @@ const GATED_STAGES = new Set(['mirror', 'publish', 'deploy', '.post']);
 const BACKEND_JOBS = ['test:server:pg18', 'migrations:check', 'openapi:check'];
 const INCLUDES = [
   'private/claude:tools/ci/privacy-gate.gitlab-ci.yml',
+  'private/claude:tools/ci/github-mirror.gitlab-ci.yml',
   'private/claude:tools/ci/github-about.gitlab-ci.yml',
   'private/claude:tools/ci/site-check.gitlab-ci.yml',
 ];
 // Included jobs are invisible here; the local key of an included gated job may only add needs, and the chain check
 // runs on it with the stage and resource_group of the template. The site-check template (site-check without needs,
 // so after every earlier stage; update-website needs only site-check) forbids a local key (site-check ci.own-job).
-const INCLUDED_GATED = { 'github-about': { stage: '.post', resource_group: 'github-mirror' } };
+const INCLUDED_GATED = {
+  'github-about': { stage: '.post', resource_group: 'github-mirror' },
+  'mirror-to-github': { stage: 'mirror', resource_group: 'github-mirror' },
+};
+// Local keys of included jobs that must exist and set only `needs`; github-about's needs are all optional.
+const OPTIONAL_NEEDS_ONLY = ['github-about'];
+const NEEDS_ONLY = ['github-about', 'mirror-to-github', 'privacy-gate'];
+// The template mirror job has no schedule guard; in the weekly schedule pipeline its commit is the unchanged head of
+// main, so the fast-forward push changes nothing on GitHub.
+const SCHEDULE_NOOP = new Set(['mirror-to-github']);
 const SHORT_CIRCUIT = 'if [ "$BACKEND_COVERED" = "covered:$CI_PIPELINE_ID" ]; then';
 const KEYWORDS = new Set(['stages', 'include', 'workflow', 'default', 'variables', 'image', 'services', 'cache', 'before_script', 'after_script']);
 
@@ -116,12 +126,26 @@ test('includes are only the allowed ones (an included job is invisible to the ch
   assert.deepEqual(includes, INCLUDES);
 });
 
-test('the local key of an included gated job sets only optional needs, so the chain check sees the real job', () => {
-  for (const name of Object.keys(INCLUDED_GATED)) {
+test('the local key of an included job sets only needs, so the chain check sees the real job', () => {
+  for (const name of NEEDS_ONLY) {
     const def = config[name];
     assert.ok(def, `${name} has no local key: the chain check cannot see the included job`);
     assert.deepEqual(Object.keys(def), ['needs'], `${name} sets more than needs and overrides the template`);
-    for (const need of def.needs) assert.equal(need.optional, true, `${name} needs ${need.job ?? need} without optional: true`);
+  }
+  for (const name of OPTIONAL_NEEDS_ONLY) {
+    for (const need of config[name].needs) assert.equal(need.optional, true, `${name} needs ${need.job ?? need} without optional: true`);
+  }
+});
+
+test('mirror-to-github needs privacy-gate, and every job it needs runs in every pipeline the mirror runs in', () => {
+  const needs = needNames(config['mirror-to-github']);
+  assert.ok(needs.includes('privacy-gate'), 'mirror-to-github does not need privacy-gate');
+  for (const need of config['mirror-to-github'].needs) assert.ok(typeof need === 'string' || !need.optional, `mirror-to-github needs ${need.job} optionally`);
+  for (const name of needs) {
+    const job = jobs[name];
+    assert.ok(job, `mirror-to-github needs the unknown job ${name}`);
+    assert.equal(job.rules, undefined, `${name} has rules and may be missing from a main, tag or schedule pipeline`);
+    assert.notEqual(job.when, 'manual', `${name} only starts by hand`);
   }
 });
 
@@ -130,13 +154,13 @@ const SCHEDULE_NEVER = { if: '$CI_PIPELINE_SOURCE == "schedule"', when: 'never' 
 /** Mirror, publish and deploy jobs that a schedule pipeline would start without a hand on the button. */
 export function scheduleUnguarded(jobs) {
   return Object.entries(jobs)
-    .filter(([, job]) => ['mirror', 'publish', 'deploy'].includes(job.stage) && job.when !== 'manual')
+    .filter(([name, job]) => ['mirror', 'publish', 'deploy'].includes(job.stage) && job.when !== 'manual' && !SCHEDULE_NOOP.has(name))
     .filter(([, job]) => !(job.rules?.length && job.rules.every((rule) => rule.when === 'manual')))
     .filter(([, job]) => !job.rules || JSON.stringify(job.rules[0]) !== JSON.stringify(SCHEDULE_NEVER))
     .map(([name]) => name);
 }
 
-test('no mirror, publish or deploy job runs in the weekly github-about schedule pipeline', () => {
+test('no mirror, publish or deploy job except the no-op template mirror runs in the weekly github-about schedule pipeline', () => {
   assert.deepEqual(scheduleUnguarded(jobs), []);
 });
 
@@ -148,6 +172,7 @@ by-rule: { stage: publish, rules: [{ if: $CI_COMMIT_BRANCH, when: manual }], scr
 open: { stage: deploy, rules: [{ if: $CI_COMMIT_BRANCH }], script: [x] }
 bare: { stage: deploy, script: [x] }
 mirror: { stage: mirror, rules: [{ if: $CI_COMMIT_BRANCH }], script: [x] }
+mirror-to-github: { needs: [privacy-gate] }
 `));
   assert.deepEqual(scheduleUnguarded(synthetic), ['open', 'bare', 'mirror']);
 });
