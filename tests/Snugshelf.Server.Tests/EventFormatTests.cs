@@ -107,6 +107,9 @@ public sealed class EventFormatTests(SnugshelfFactory factory) : IClassFixture<S
         [ClientEventTypes.UserBlocks] = (
             new UserBlocksChangedEvent(A, B, true),
             """{"userId":"0193a1b2-0000-7000-8000-00000000000b","blocked":true}"""),
+        [ClientEventTypes.AddonsChanged] = (
+            new AddonsChangedEvent("org.example.books", false),
+            """{"addonId":"org.example.books","enabled":false}"""),
     };
 
     /// <summary>Addon types are <c>&lt;addonId&gt;:&lt;name&gt;</c>, not constants of <see cref="ClientEventTypes"/>; the payload goes out unchanged.</summary>

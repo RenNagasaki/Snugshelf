@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Snugshelf.Data/Snugshelf.Data.csproj" />
+    <ProjectReference Include="../Snugshelf.Addons.Abstractions/Snugshelf.Addons.Abstractions.csproj" />
   </ItemGroup>
 
 </Project>

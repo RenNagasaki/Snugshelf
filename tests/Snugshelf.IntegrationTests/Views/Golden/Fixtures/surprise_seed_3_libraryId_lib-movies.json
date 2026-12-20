@@ -1,0 +1,58 @@
+{
+  "route": "surprise?seed=3&libraryId={lib-movies}",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "surprise?seed=3&libraryId={lib-movies}",
+      "lang": "de",
+      "kind": "page",
+      "redirect": "item/{arrival}",
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "surprise?seed=3&libraryId={lib-movies}",
+      "lang": "de",
+      "kind": "page",
+      "redirect": "item/{arrival}",
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "surprise?seed=3&libraryId={lib-movies}",
+      "lang": "de",
+      "kind": "page",
+      "redirect": "item/{arrival}",
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "surprise?seed=3&libraryId={lib-movies}",
+      "lang": "de",
+      "kind": "page",
+      "redirect": "item/{arrival}",
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [],
+      "toolbar": []
+    }
+  }
+}

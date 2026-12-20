@@ -12,7 +12,7 @@ import { ErrorText, Notice } from '../ui/forms';
 import { IconButton } from '../ui/IconButton';
 import { imageUrl, ItemEventTypes } from '../ui/items';
 import { JobStatus } from '../ui/jobStatus';
-import { isBrowsableLibrary, useLibraries } from '../ui/libraries';
+import { isBrowsableLibrary, useLibraries, useLibraryTypes } from '../ui/libraries';
 import { keepScroll } from '../ui/scroll';
 import { ListBones, Skeleton } from '../ui/Skeleton';
 import { adminContentKeys } from './adminContentKeys';
@@ -65,7 +65,8 @@ export function AdminContentPage({ search }: { readonly search: AdminContentSear
   const libraryId = useId();
   const searchId = useId();
   const libraries = useLibraries();
-  const usable = libraries.data?.filter((l) => l.deletingAt === null && isBrowsableLibrary(l)) ?? [];
+  const types = useLibraryTypes();
+  const usable = libraries.data?.filter((l) => l.deletingAt === null && isBrowsableLibrary(l, types.data)) ?? [];
   const selected = usable.find((l) => l.id === search.library) ?? usable[0];
   const [term, setTerm] = useState(search.q ?? '');
   const debounced = useDebounced(term, searchDelayMs);

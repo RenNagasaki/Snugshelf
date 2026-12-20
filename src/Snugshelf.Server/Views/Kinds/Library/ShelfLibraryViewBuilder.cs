@@ -5,6 +5,7 @@ using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items.Kinds;
+using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
 using Snugshelf.Metadata.Anime;
 using Snugshelf.Metadata.Collections;
@@ -35,7 +36,7 @@ public sealed class ShelfLibraryViewBuilder(
     ViewModels models,
     IServerTexts texts,
     IDbContextFactory<SnugshelfDbContext> contexts,
-    IItemKinds kinds) : ILibraryViewBuilder
+    IItemKinds kinds) : LibraryViewContributor
 {
     public const string Start = "start";
     public const string Browse = "browse";
@@ -55,9 +56,14 @@ public sealed class ShelfLibraryViewBuilder(
 
     private static readonly string[] Sorts = ["title", "addedAt", "year", "rating", "releaseDate"];
 
-    public bool CanBuild(string libraryType) => TopKind(libraryType) is not null;
+    /// <summary>The built-in types this view answers: those with a listed top-level kind (a capability check, D165).</summary>
+    public static bool Covers(ILibraryTypeHandler type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        return type.Kinds.Any(d => d.Role.IsTopLevel() && d.Flags.HasFlag(ItemKindFlags.Listed));
+    }
 
-    public async Task<ViewDocument?> BuildAsync(LibraryViewRequest request, CancellationToken cancellationToken)
+    public override async Task<ViewDocument?> BuildAsync(LibraryViewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var (view, library) = (request.View, request.Library);

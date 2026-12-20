@@ -12,6 +12,7 @@ import * as account from '../routes/account';
 import * as browse from '../routes/browse';
 import * as devices from '../routes/devices';
 import { rootRoute } from '../routes/root';
+import { withLibraryTypes } from '../ui/testLibraryTypes';
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
@@ -25,7 +26,7 @@ function renderAt(path: string, sidebarOrder: readonly string[] | null) {
     '/api/v1/libraries': [{ id: 'm', name: 'Movies', type: 'movies', deletingAt: null }],
   };
   const fetch = (request: Request) => Promise.resolve(json(bodies[new URL(request.url).pathname] ?? {}));
-  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: { subscribe: () => () => undefined } as unknown as EventHub };
+  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events: { subscribe: () => () => undefined } as unknown as EventHub };
   const home = createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => <h2>home page</h2> });
   const sections = createRoute({ getParentRoute: () => rootRoute, path: '/sections', component: () => <h2>sections page</h2> });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

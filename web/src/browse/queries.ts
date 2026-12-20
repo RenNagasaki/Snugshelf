@@ -1,7 +1,8 @@
 import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query';
 import { unwrap, type ApiClient } from '../api/client';
 import { itemKeys } from '../ui/items';
-import { libraryQuery, librariesQuery } from '../ui/libraries';
+import i18n from 'i18next';
+import { libraryQuery, librariesQuery, libraryTypesQuery } from '../ui/libraries';
 import { meQuery } from '../ui/me';
 import { facetQuery, pageSize, topKind, type GridSearch } from './gridState';
 import { homeSeed } from './homeSeed';
@@ -63,13 +64,17 @@ export async function preloadHome(client: QueryClient, api: ApiClient): Promise<
     client.query({ ...homeQuery(api), staleTime: 'static' }),
     client.query({ ...meQuery(api), staleTime: 'static' }),
     client.query({ ...librariesQuery(api), staleTime: 'static' }),
+    client.query(libraryTypesQuery(api, i18n.language)).catch(() => []),
   ]);
 }
 
 /** Loader `/library/$id`: Bibliothek (bestimmt die Art), dann die erste Seite und die Facetten. */
 export async function preloadGrid(client: QueryClient, api: ApiClient, libraryId: string, search: GridSearch): Promise<void> {
-  const library = await client.query({ ...libraryQuery(api, libraryId), staleTime: 'static' });
-  const kind = topKind(library.type);
+  const [library, types] = await Promise.all([
+    client.query({ ...libraryQuery(api, libraryId), staleTime: 'static' }),
+    client.query(libraryTypesQuery(api, i18n.language)).catch(() => []),
+  ]);
+  const kind = topKind(types.find((t) => t.name === library.type));
   await Promise.all([
     client.infiniteQuery({ ...gridItemsQuery(api, libraryId, search, kind), staleTime: 'static' }),
     client.query({ ...gridFacetsQuery(api, libraryId, search, kind), staleTime: 'static' }),

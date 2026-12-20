@@ -12,6 +12,7 @@ import { initI18n } from '../../i18n';
 import { ItemPage } from '../../pages/item';
 import { collectSlots, ItemSlotsContext, type CollectedSlots, type ItemSlotProps } from '../slots';
 import { formatRuntime } from './format';
+import { withLibraryTypes } from '../../ui/testLibraryTypes';
 
 const userState = { watched: false, playCount: 0, favorite: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
 
@@ -52,7 +53,7 @@ function services(routes: Record<string, unknown>, requests: string[] = []): App
     return body === undefined ? json({ code: 'item.not_found', status: 404, title: 'x' }, 404) : json(body);
   };
   const events = { subscribe: () => () => undefined } as unknown as EventHub;
-  return { baseUrl: '/base', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
+  return { baseUrl: '/base', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events };
 }
 
 function renderAt(path: string, app: AppServices, slots: CollectedSlots = collectSlots([])) {
@@ -182,12 +183,23 @@ describe('Detailseite', () => {
     expect(screen.queryByRole('region', { name: 'Trailers' })).toBeNull();
   });
 
-  it('Folge: kein Rücklink aufs Regal und keine Abfrage der Bibliotheken', async () => {
+  it('Folge: kein Rücklink aufs Regal und keine Abfrage ihrer Bibliothek', async () => {
     const requests: string[] = [];
     renderAt('/item/e', services({ '/api/v1/items/e': detail({ id: 'e', kind: 'episode', title: 'Pilot', parentId: null }) }, requests));
     expect(await screen.findByRole('heading', { name: 'Pilot' })).toBeDefined();
     expect(screen.getByText('Episode').className).toBe('eyebrow');
-    expect(requests.filter((r) => r.startsWith('/api/v1/libraries'))).toEqual([]);
+    // Only the list, for the check whether this WebUI draws the item's library (m8-ext decision 7).
+    expect(requests.filter((r) => r.startsWith('/api/v1/libraries'))).toEqual(['/api/v1/libraries']);
+  });
+
+  it('an item of a library of a type this WebUI does not draw shows the app hint instead of the page', async () => {
+    renderAt('/item/b', services({
+      '/api/v1/items/b': detail({ id: 'b', libraryId: 'lib-b', kind: 'book', title: 'Dune' }),
+      '/api/v1/libraries': [{ id: 'lib-b', name: 'Books', type: 'books', deletingAt: null }],
+    }));
+    expect(await screen.findByText('This title is only available in an app.')).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Dune' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Play/ })).toBeNull();
   });
 
   it('Serie: Staffel per Auswahlliste, Episodenliste mit Gesehen-Marke', async () => {

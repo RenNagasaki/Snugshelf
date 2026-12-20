@@ -8,6 +8,7 @@ import { ConfirmButton } from '../ui/ConfirmButton';
 import { ErrorText } from '../ui/forms';
 import { IconButton, IconLink } from '../ui/IconButton';
 import { Image } from '../ui/Image';
+import { useDrawableItems } from '../ui/items';
 import { cardSubtitle } from '../ui/PosterCard';
 import '../playlists/playlists.css';
 import { ListBones, Skeleton, TitleBones } from '../ui/Skeleton';
@@ -93,17 +94,20 @@ function Rename({ playlist }: { readonly playlist: PlaylistView }) {
 export function PlaylistPage({ id }: { readonly id: string }) {
   const { t } = useTranslation();
   const playlist = usePlaylist(id);
+  const drawable = useDrawableItems(playlist.data);
   const actions = usePlaylistActions();
   const navigate = useNavigate();
-  if (playlist.isPending)
+  if (playlist.isError) return <ErrorText error={playlist.error} />;
+  if (drawable === undefined)
     return (
       <Skeleton>
         <TitleBones />
         <ListBones />
       </Skeleton>
     );
-  if (playlist.isError) return <ErrorText error={playlist.error} />;
-  const view = playlist.data;
+  const view = drawable;
+  // Moving needs every entry of the order; an entry of a library this WebUI does not draw is missing from `view`.
+  const movable = drawable === playlist.data;
   const ids = view.entries.map((e) => e.entryId);
   const first = view.entries[0];
   const error = actions.reorder.error ?? actions.remove.error ?? actions.destroy.error;
@@ -152,7 +156,7 @@ export function PlaylistPage({ id }: { readonly id: string }) {
                     icon="up"
                     label={t('playlists.up', { title: entry.item.title })}
                     tipAlign="end"
-                    disabled={i === 0 || actions.reorder.isPending}
+                    disabled={!movable || i === 0 || actions.reorder.isPending}
                     onClick={() => {
                       actions.reorder.mutate({ id: view.id, entryIds: moveEntry(ids, entry.entryId, -1) });
                     }}
@@ -161,7 +165,7 @@ export function PlaylistPage({ id }: { readonly id: string }) {
                     icon="down"
                     label={t('playlists.down', { title: entry.item.title })}
                     tipAlign="end"
-                    disabled={i === ids.length - 1 || actions.reorder.isPending}
+                    disabled={!movable || i === ids.length - 1 || actions.reorder.isPending}
                     onClick={() => {
                       actions.reorder.mutate({ id: view.id, entryIds: moveEntry(ids, entry.entryId, 1) });
                     }}

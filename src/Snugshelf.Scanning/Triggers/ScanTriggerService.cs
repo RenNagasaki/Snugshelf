@@ -97,8 +97,10 @@ public sealed partial class ScanTriggerService(IServiceProvider services, TimePr
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             var rows = await db.Libraries.AsNoTracking().Where(l => l.DeletingAt == null).Include(l => l.Folders)
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
-            var withoutItems = services.GetServices<ILibraryTypeHandler>().Where(h => !h.HasItems).Select(h => h.LibraryType).ToHashSet(StringComparer.Ordinal);
-            libraries = [.. rows.Where(l => !withoutItems.Contains(l.Type)).Select(l => (l.Id, l.ScanSchedule, l.Folders.Select(f => f.Path).ToList()))];
+            // Types without items and types not registered at this start (ADDONS.md 9.2) get no schedule and no watcher.
+            var libraryTypes = services.GetRequiredService<ILibraryTypeRegistry>();
+            libraries = [.. rows.Where(l => libraryTypes.Find(l.Type) is { HasItems: true })
+                .Select(l => (l.Id, l.ScanSchedule, l.Folders.Select(f => f.Path).ToList()))];
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

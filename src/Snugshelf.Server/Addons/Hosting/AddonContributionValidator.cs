@@ -4,24 +4,44 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Snugshelf.Addons.Abstractions;
 using Snugshelf.Addons.Abstractions.Events;
+using Snugshelf.Addons.Abstractions.LibraryTypes;
 using Snugshelf.Addons.Abstractions.Lifecycle;
 using Snugshelf.Addons.Abstractions.Store;
+using Snugshelf.Addons.Abstractions.ViewContributions;
 using Snugshelf.Server.Addons.Loading;
+using Snugshelf.Server.Addons.Registries;
+using Snugshelf.Server.Views.Engine;
 
 namespace Snugshelf.Server.Addons.Hosting;
 
-/// <summary>Step and export part names, read from instances because the contract declares them as properties.</summary>
+/// <summary>
+/// Step and export part names, read from instances because the contract declares them as properties, and the library
+/// types with the kinds they returned at load (fixed for the start).
+/// </summary>
 public sealed record AddonNamedTypes(
     IReadOnlyList<(string Name, Type Type)> HousekeepingSteps,
     IReadOnlyList<(string Name, Type Type)> RestoreFollowUpSteps,
     IReadOnlyList<(string Name, Type Type)> StartupSteps,
-    IReadOnlyList<(string Name, Type Type)> ExportParts);
+    IReadOnlyList<(string Name, Type Type)> ExportParts,
+    IReadOnlyList<AddonLibraryType> LibraryTypes);
+
+/// <summary>A library type of an addon as read at load: the singleton instance and its kinds.</summary>
+public sealed record AddonLibraryType(string Name, ILibraryType Type, IReadOnlyList<KindDescriptor> Kinds);
+
+/// <summary>What an addon's contributions may not take: the built-in names and the addons committed before it (id order).</summary>
+public sealed record AddonTakenNames(BuiltInContributionNames BuiltIns, IReadOnlyList<LoadedAddon> Earlier)
+{
+    public static AddonTakenNames None { get; } = new(new BuiltInContributionNames([], []), []);
+}
 
 /// <summary>
 /// The check "contributions valid" of work package scope item 3: local names, no duplicate inside a registry (names are
 /// prefixed with the addon id, so nothing collides with core or another addon), rank and order bands, timer interval
 /// 1 min..24 h, setting types and values, CSP directive and host syntax, a rule for every client event type and the
-/// visibility self-check, reserved endpoint segments, and every contribution listed in <c>contributes</c>.
+/// visibility self-check, reserved endpoint segments, and every contribution listed in <c>contributes</c>. Contract
+/// 1.3.0 adds (plan m8-ext-library-types scope 2): library type and kind names against the built-in types and earlier
+/// addons, valid role chains, engines, the English label, views only for own kinds and types, slots, route shapes,
+/// navigation and settings tab keys, notification kinds and endpoint names.
 /// </summary>
 public static partial class AddonContributionValidator
 {
@@ -44,12 +64,27 @@ public static partial class AddonContributionValidator
     /// <summary>Host syntax of a CSP source: a host name, optionally <c>*.</c> in front and a port, no scheme or path.</summary>
     public static bool IsCspHost(string? host) => host is { Length: > 0 and <= 253 } && CspHostPattern().IsMatch(host);
 
+    /// <summary>The translation key of a library type's label.</summary>
+    public static string LibraryTypeLabelKey(string name) => "libraryTypes." + name;
+
+    /// <summary>The view route of a settings tab, relative to <c>addon/&lt;addonId&gt;/</c>.</summary>
+    public static string SettingsTabRoute(string key) => "settings/" + key;
+
+    /// <summary>The key of an addon's navigation entry or settings tab: <c>addon:&lt;addonId&gt;:&lt;key&gt;</c>.</summary>
+    public static string ViewKey(string addonId, string key) => "addon:" + addonId + ":" + key;
+
+    /// <summary>The full view route pattern of an addon route: <c>addon/&lt;addonId&gt;/&lt;pattern&gt;</c>.</summary>
+    public static string RoutePattern(string addonId, string pattern) => "addon/" + addonId + "/" + pattern;
+
     /// <summary>Throws <see cref="AddonContributionException"/> with the first problem; returns the names read from instances.</summary>
-    public static AddonNamedTypes Validate(AddonManifest manifest, AddonContributions contributions, IServiceProvider services)
+    public static AddonNamedTypes Validate(AddonManifest manifest, AddonContributions contributions, IServiceProvider services,
+        AddonTexts texts, AddonTakenNames taken)
     {
         ArgumentNullException.ThrowIfNull(manifest);
         ArgumentNullException.ThrowIfNull(contributions);
         ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(texts);
+        ArgumentNullException.ThrowIfNull(taken);
 
         Names("job", contributions.Jobs.Select(j => j.Name));
         Names("timer", contributions.Timers.Select(t => t.Name));
@@ -61,6 +96,11 @@ public static partial class AddonContributionValidator
         Names("health check", contributions.HealthChecks.Select(h => h.Name));
         Names("meter", contributions.Meters);
         Names("theme source", contributions.ThemeSources.Select(t => t.Name));
+        Names("notification kind", contributions.NotificationKinds.Select(k => k.Name));
+        Names("navigation entry", contributions.NavigationEntries.Select(n => n.Key));
+        Names("settings tab", contributions.SettingsTabs.Select(t => t.Key));
+        Names("slot section", contributions.SlotSections.Select(t => t.Name));
+        Names("endpoint name", contributions.Endpoints.Select(e => e.Name).OfType<string>());
 
         foreach (var timer in contributions.Timers)
         {
@@ -97,12 +137,15 @@ public static partial class AddonContributionValidator
         if (contributions.StoreUpgrades.Count > 1)
             Fail("more than one store upgrade is registered.");
         CheckEndpoints(contributions.Endpoints);
+        var libraryTypes = CheckLibraryTypes(contributions.LibraryTypes, services, texts, taken);
+        CheckViews(manifest.Id, contributions, libraryTypes, taken.BuiltIns);
 
         var named = new AddonNamedTypes(
             Instances<IAddonHousekeepingStep>(services, contributions.HousekeepingSteps, s => s.Name),
             Instances<IAddonRestoreFollowUpStep>(services, contributions.RestoreFollowUpSteps, s => s.Name),
             Instances<IAddonStartupStep>(services, contributions.StartupSteps, s => s.Name),
-            Instances<IAddonExportPart>(services, contributions.ExportParts, p => p.Name));
+            Instances<IAddonExportPart>(services, contributions.ExportParts, p => p.Name),
+            libraryTypes);
         Names("step", [.. named.HousekeepingSteps.Select(s => s.Name), .. named.RestoreFollowUpSteps.Select(s => s.Name), .. named.StartupSteps.Select(s => s.Name)]);
         Names("export part", named.ExportParts.Select(p => p.Name));
         if (named.ExportParts.FirstOrDefault(p => p.Name is "user" or "userItem") is { Name: { } reserved })
@@ -121,7 +164,146 @@ public static partial class AddonContributionValidator
             [.. named.HousekeepingSteps.Select(s => s.Name), .. named.RestoreFollowUpSteps.Select(s => s.Name), .. named.StartupSteps.Select(s => s.Name)]);
         Listed(manifest, AddonContributes.HealthChecks, contributions.HealthChecks.Select(h => h.Name));
         Listed(manifest, AddonContributes.ThemeSources, contributions.ThemeSources.Select(t => t.Name));
+        Listed(manifest, AddonContributes.LibraryTypes, libraryTypes.Select(t => t.Name));
+        Listed(manifest, AddonContributes.Engines, libraryTypes.SelectMany(t => t.Kinds).Select(k => k.Engine).OfType<string>().Distinct(StringComparer.Ordinal));
+        Listed(manifest, AddonContributes.Routes, contributions.ViewRoutes.Select(r => r.Pattern));
+        Listed(manifest, AddonContributes.Slots, contributions.SlotSections.Select(s => s.ToString()));
+        Listed(manifest, AddonContributes.Navigation, contributions.NavigationEntries.Select(n => n.Key));
+        Listed(manifest, AddonContributes.SettingsTabs, contributions.SettingsTabs.Select(t => t.Key));
+        Listed(manifest, AddonContributes.NotificationKinds, contributions.NotificationKinds.Select(k => k.Name));
         return named;
+    }
+
+    private static List<AddonLibraryType> CheckLibraryTypes(IReadOnlyList<AddonLibraryTypeRegistration> registrations, IServiceProvider services,
+        AddonTexts texts, AddonTakenNames taken)
+    {
+        if (registrations.FirstOrDefault(r => !LibraryTypeRules.IsValidName(r.Name)) is { } invalid)
+            Fail($"library type '{invalid.Name}': the name does not match {LibraryTypeRules.NamePattern}.");
+        Unique("library type", registrations.Select(r => r.Name));
+
+        var builtInTypes = taken.BuiltIns.LibraryTypes;
+        var earlier = taken.Earlier.SelectMany(a => a.Named.LibraryTypes.Select(t => (Owner: "addon " + a.Id, t.Name, t.Kinds))).ToList();
+        var known = new Dictionary<string, (KindDescriptor Descriptor, string Owner)>(StringComparer.Ordinal);
+        foreach (var (name, kinds) in builtInTypes)
+            Remember(known, kinds, $"built-in library type '{name}'");
+        foreach (var (owner, name, kinds) in earlier)
+            Remember(known, kinds, $"library type '{name}' of {owner}");
+
+        var result = new List<AddonLibraryType>();
+        foreach (var registration in registrations)
+        {
+            var name = registration.Name;
+            if (builtInTypes.Any(t => t.Name == name))
+                Fail($"library type '{name}' is already registered by the built-in library types.");
+            if (earlier.FirstOrDefault(t => t.Name == name) is { Owner: { } owner })
+                Fail($"library type '{name}' is already registered by {owner}.");
+
+            var (type, kinds, hasItems) = Read(registration, services);
+            if (kinds.Any(k => k is null))
+                Fail($"library type '{name}' lists a null kind.");
+            Unique($"kind of library type '{name}'", kinds.Select(k => k.Name));
+            if (!hasItems && kinds.Count > 0)
+                Fail($"library type '{name}' holds no items but registers kinds.");
+            if (hasItems && !KindRoles.FormChain(kinds.Select(k => k.Role)))
+                Fail($"the kinds of library type '{name}' form no valid chain (a standalone kind, or a series, a series-group and a series-entry kind).");
+            foreach (var kind in kinds)
+            {
+                if (known.TryGetValue(kind.Name, out var existing) && existing.Descriptor != kind)
+                    Fail($"kind '{kind.Name}' of library type '{name}' differs from the kind of the same name of {existing.Owner}.");
+            }
+            Remember(known, kinds, $"library type '{name}'");
+            if (!texts.Contains(AddonTexts.Fallback, LibraryTypeLabelKey(name)))
+                Fail($"library type '{name}' has no English label ('{LibraryTypeLabelKey(name)}' in {AddonTexts.FolderName}/{AddonTexts.Fallback}.json).");
+            result.Add(new AddonLibraryType(name, type, kinds));
+        }
+        return result;
+    }
+
+    private static (ILibraryType Type, List<KindDescriptor> Kinds, bool HasItems) Read(AddonLibraryTypeRegistration registration, IServiceProvider services)
+    {
+        var name = registration.Name;
+        try
+        {
+            var type = (ILibraryType)services.GetRequiredService(registration.TypeType);
+            List<KindDescriptor> kinds = [.. type.Kinds ?? throw new InvalidOperationException("its kinds are null.")];
+            if (type.Name != name)
+                Fail($"library type '{name}': the type calls itself '{type.Name}'.");
+            return (type, kinds, type.HasItems);
+        }
+        catch (AddonContributionException)
+        {
+            throw;
+        }
+#pragma warning disable CA1031 // A library type that throws while it is read (an invalid kind descriptor) refuses the addon with the reason.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            throw new AddonContributionException($"library type '{name}': {e.Message}");
+        }
+    }
+
+    private static void Remember(Dictionary<string, (KindDescriptor, string)> known, IEnumerable<KindDescriptor> kinds, string owner)
+    {
+        foreach (var kind in kinds)
+            known.TryAdd(kind.Name, (kind, owner));
+    }
+
+    private static void CheckViews(string addonId, AddonContributions contributions, IReadOnlyList<AddonLibraryType> libraryTypes, BuiltInContributionNames builtIns)
+    {
+        var ownTypes = libraryTypes.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
+        var ownKinds = libraryTypes.SelectMany(t => t.Kinds).Select(k => k.Name).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var view in contributions.ItemViews)
+        {
+            if (view.Kinds.Count == 0)
+                Fail($"item view {view.ContributorType.Name} names no kind.");
+            if (view.Kinds.FirstOrDefault(k => !ownKinds.Contains(k)) is { } foreign)
+                Fail($"item view for kind '{foreign}': the kind is not a kind of this addon's library types.");
+        }
+        Unique("item view for kind", contributions.ItemViews.SelectMany(v => v.Kinds));
+        if (contributions.LibraryViews.FirstOrDefault(v => !ownTypes.Contains(v.LibraryType)) is { } library)
+            Fail($"library view for '{library.LibraryType}': the library type is not one of this addon's.");
+        Unique("library view for", contributions.LibraryViews.Select(v => v.LibraryType));
+        foreach (var tab in contributions.LibraryTabs)
+        {
+            if (!ownTypes.Contains(tab.LibraryType))
+                Fail($"library tab '{tab.Key}' for '{tab.LibraryType}': the library type is not one of this addon's.");
+            if (!AddonNames.IsValidLocalName(tab.Key))
+                Fail($"library tab '{tab.Key}': the key does not match {AddonNames.LocalNamePattern}.");
+        }
+        Unique("library tab", contributions.LibraryTabs.Select(t => t.LibraryType + "/" + t.Key));
+        if (contributions.SlotSections.FirstOrDefault(s => !ViewSlots.IsKnown(s.Slot)) is { } section)
+            Fail($"slot section '{section}': the slot is not one of {string.Join(", ", ViewSlots.All)}.");
+        if (contributions.NavigationEntries.FirstOrDefault(n => builtIns.NavigationKeys.Contains(ViewKey(addonId, n.Key))) is { } entry)
+            Fail($"navigation entry '{entry.Key}': the key {ViewKey(addonId, entry.Key)} is taken by a built-in entry.");
+        if (contributions.SettingsTabs.FirstOrDefault(t => builtIns.SettingsTabKeys.Contains(ViewKey(addonId, t.Key))) is { } settings)
+            Fail($"settings tab '{settings.Key}': the key {ViewKey(addonId, settings.Key)} is taken by a built-in tab.");
+        CheckRoutes(addonId, contributions, builtIns);
+    }
+
+    private static void CheckRoutes(string addonId, AddonContributions contributions, BuiltInContributionNames builtIns)
+    {
+        var shapes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var pattern in builtIns.RoutePatterns)
+            shapes.TryAdd(new ViewRoutePattern(pattern).Shape, $"the built-in route '{pattern}'");
+        var routes = contributions.ViewRoutes.Select(r => (Pattern: r.Pattern, What: $"route '{r.Pattern}'"))
+            .Concat(contributions.SettingsTabs.Select(t => (Pattern: SettingsTabRoute(t.Key), What: $"settings tab '{t.Key}'")));
+        foreach (var (pattern, what) in routes)
+        {
+            if (string.IsNullOrWhiteSpace(pattern) || pattern.StartsWith('/') || pattern.EndsWith('/'))
+                Fail($"{what}: the pattern is relative, not empty and has no leading or trailing '/'.");
+            ViewRoutePattern parsed;
+            try
+            {
+                parsed = new ViewRoutePattern(RoutePattern(addonId, pattern));
+            }
+            catch (ArgumentException e)
+            {
+                throw new AddonContributionException($"{what}: the pattern is invalid ({e.Message})");
+            }
+            if (!shapes.TryAdd(parsed.Shape, what))
+                Fail($"{what} has the shape of {shapes[parsed.Shape]}.");
+        }
     }
 
     /// <summary>

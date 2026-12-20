@@ -6,7 +6,7 @@ import { useServices } from '../app/context';
 import { topKind } from '../browse/gridState';
 import { gridFacetsQuery } from '../browse/queries';
 import { ErrorText } from '../ui/forms';
-import type { LibraryView } from '../ui/libraries';
+import { useLibraryTypes, type LibraryView } from '../ui/libraries';
 import { PosterGridBones, Skeleton } from '../ui/Skeleton';
 import { decades, genreTiles } from './genres';
 import { LibraryFrame } from './LibraryTabs';
@@ -14,7 +14,8 @@ import { LibraryFrame } from './LibraryTabs';
 function Genres({ library }: { readonly library: LibraryView }) {
   const { t, i18n } = useTranslation();
   const { api } = useServices();
-  const facets = useQuery(gridFacetsQuery(api, library.id, {}, topKind(library.type)));
+  const types = useLibraryTypes();
+  const facets = useQuery({ ...gridFacetsQuery(api, library.id, {}, topKind(types.data?.get(library.type))), enabled: !types.isPending });
   if (facets.isError) return <ErrorText error={facets.error} />;
   if (facets.data === undefined)
     return (

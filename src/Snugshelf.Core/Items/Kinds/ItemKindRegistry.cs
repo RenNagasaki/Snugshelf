@@ -4,7 +4,7 @@ using Snugshelf.Core.Libraries;
 namespace Snugshelf.Core.Items.Kinds;
 
 /// <summary>
-/// <see cref="IItemKinds"/> from the library type handlers (D165), a singleton built once at start. Item kinds are not
+/// <see cref="IItemKinds"/> from the library type handlers (D165), built once by the frozen <see cref="ILibraryTypeRegistry"/>. Item kinds are not
 /// namespaced: a kind registered twice with different descriptors throws naming both library types, the same descriptor
 /// twice is accepted.
 /// </summary>

@@ -3755,7 +3755,6 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("NotificationPrefs")
-                        .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("PasswordHash")
@@ -3952,7 +3951,7 @@ namespace Snugshelf.Data.Sqlite.Migrations
 
                     b.Property<string>("Kind")
                         .IsRequired()
-                        .HasMaxLength(32)
+                        .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("PayloadJson")

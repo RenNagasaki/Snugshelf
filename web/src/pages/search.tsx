@@ -6,7 +6,7 @@ import { unwrap } from '../api/client';
 import { ApiError } from '../api/problem';
 import { useAuth, useServices } from '../app/context';
 import { ErrorText } from '../ui/forms';
-import { itemKeys, type SearchResult } from '../ui/items';
+import { itemKeys, useDrawableItems, type SearchResult } from '../ui/items';
 import { PersonCard } from '../ui/PersonCard';
 import { PosterCard } from '../ui/PosterCard';
 import { keepScroll } from '../ui/scroll';
@@ -70,7 +70,8 @@ export function useItemSearch(term: string) {
     retry: false,
     placeholderData: keepPreviousData,
   });
-  return { debounced, enabled, query };
+  const result = useDrawableItems(query.data);
+  return { debounced, enabled, query, result };
 }
 
 /** Links der Treffer in der Reihenfolge der Seite: Personen, Filme und Serien, Folgen (D124). */
@@ -229,7 +230,7 @@ export function SearchPage({ q }: { readonly q?: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const term = useSearchTerm();
-  const { debounced, enabled, query } = useItemSearch(term);
+  const { debounced, enabled, query, result } = useItemSearch(term);
 
   // Beim ersten Aufruf mit ?q= (Neuladen, geteilter Link) den Begriff übernehmen.
   const initial = useRef(q);
@@ -256,19 +257,19 @@ export function SearchPage({ q }: { readonly q?: string }) {
       </p>
     );
   else if (query.isError) body = <ErrorText error={query.error} />;
-  else if (query.data === undefined)
+  else if (result === undefined)
     body = (
       <Skeleton>
         <PosterRowBones />
       </Skeleton>
     );
-  else if (resultCount(query.data) === 0)
+  else if (resultCount(result) === 0)
     body = (
       <p role="status">
         {t('search.noResults', { query: debounced })}
       </p>
     );
-  else body = <SearchResults result={query.data} />;
+  else body = <SearchResults result={result} />;
   return (
     <section className="search-page" aria-busy={query.isFetching}>
       <PageHeader title={t('search.title')} />

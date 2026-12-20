@@ -23,6 +23,12 @@ public sealed record ViewAnnotation
 
     /// <summary>Never sent under store policy <c>apple</c>.</summary>
     public bool StoreHidden { get; init; }
+
+    /// <summary>
+    /// The addon whose contribution built this section or toolbar block (D168 (5)): its URLs may name that addon's named
+    /// endpoints besides host operations (<c>ViewUrlGuard</c>); host content has none.
+    /// </summary>
+    public string? AddonOwner { get; init; }
 }
 
 /// <summary>
@@ -56,6 +62,10 @@ public static class ViewAnnotations
     public static T StoreHidden<T>(this T node)
         where T : class =>
         Set(node, a => a with { StoreHidden = true });
+
+    public static T OwnedBy<T>(this T node, string addonId)
+        where T : class =>
+        Set(node, a => a with { AddonOwner = NonEmpty(addonId, nameof(addonId)) });
 
     /// <summary>The marks of <paramref name="node"/>, or <c>null</c> when it has none.</summary>
     public static ViewAnnotation? Of(object? node) =>

@@ -9,6 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Events;
 using Snugshelf.IntegrationTests.Database;
+using Snugshelf.Server.Addons.OpenApi;
+using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Tests;
 using Snugshelf.Server.Views.Catalogue;
@@ -58,14 +60,15 @@ public sealed partial class ViewTestKit
     private static readonly HashSet<string> EventTypes = [.. typeof(ClientEventTypes).GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(f => f is { IsLiteral: true } && f.FieldType == typeof(string)).Select(f => (string)f.GetRawConstantValue()!)];
 
-    private ViewTestKit(TestHost host, HttpClient client, Dictionary<KitCatalogue, string> hashes, JsonObject openApi)
+    private ViewTestKit(TestHost host, HttpClient client, Dictionary<KitCatalogue, string> hashes, JsonObject openApi, IReadOnlyList<JsonObject> addonApis)
     {
         _host = host;
         _client = client;
         _hashes = hashes;
         OpenApi = openApi;
+        AddonApis = addonApis;
         _operations = new Dictionary<string, List<(string, string)>>(StringComparer.Ordinal);
-        foreach (var (path, item) in openApi["paths"]!.AsObject())
+        foreach (var (path, item) in addonApis.Prepend(openApi).SelectMany(api => api["paths"]!.AsObject()))
         {
             foreach (var (method, operation) in item!.AsObject())
             {
@@ -80,11 +83,18 @@ public sealed partial class ViewTestKit
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    /// <summary>The host's OpenAPI document; <see cref="SchemaCheck"/> validates against it alone, so addon models are not checked.</summary>
     public JsonObject OpenApi { get; }
+
+    /// <summary>The OpenAPI documents of the loaded addons: their named operations count for <see cref="OperationMatches"/>.</summary>
+    public IReadOnlyList<JsonObject> AddonApis { get; }
 
     public string Hash(KitCatalogue catalogue) => _hashes[catalogue];
 
-    /// <summary>Registers the four catalogues as <paramref name="registrar"/> (any signed-in user) and reads the OpenAPI document.</summary>
+    /// <summary>
+    /// Registers the four catalogues as <paramref name="registrar"/> (any signed-in user) and reads the OpenAPI document of
+    /// the host and of every loaded addon.
+    /// </summary>
     public static async Task<ViewTestKit> CreateAsync(TestHost host, HttpClient client, AuthenticationHeaderValue registrar)
     {
         var hashes = new Dictionary<KitCatalogue, string>();
@@ -99,11 +109,17 @@ public sealed partial class ViewTestKit
             hashes[catalogue] = JsonNode.Parse(text)!["hash"]!.GetValue<string>();
         }
         var openApi = JsonNode.Parse(await client.GetStringAsync("/api/v1/openapi.json", Ct))!.AsObject();
-        return new ViewTestKit(host, client, hashes, openApi);
+        return new ViewTestKit(host, client, hashes, openApi, LoadAddonApis(host));
     }
 
     /// <summary>The same registered catalogues against another host on the same database (after a restart).</summary>
-    public ViewTestKit On(TestHost host, HttpClient client) => new(host, client, _hashes, OpenApi);
+    public ViewTestKit On(TestHost host, HttpClient client) => new(host, client, _hashes, OpenApi, LoadAddonApis(host));
+
+    private static List<JsonObject> LoadAddonApis(TestHost host)
+    {
+        var documents = host.Services.GetRequiredService<IAddonOpenApiDocument>();
+        return [.. host.Services.GetRequiredService<AddonRegistry>().Addons.Select(documents.Build)];
+    }
 
     /// <summary>The registration body of <paramref name="catalogue"/>.</summary>
     public static JsonObject Body(KitCatalogue catalogue)

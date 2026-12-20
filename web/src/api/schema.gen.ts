@@ -176,6 +176,7 @@ export interface paths {
          *     - `notification-prefs`: the own notification switches changed (off: the kinds switched off). The own user only, not admins.
          *     - `home-shelves`: the own home shelves changed (shelves: the ordered { key, on } list as GET /users/me/home-shelves returns it). The own user only, not admins.
          *     - `user-blocks`: the own blocks changed (userId: the other user, blocked: true after a block, false after an unblock); reload blocks, reviews, recommendations and notifications. The own user only, not admins.
+         *     - `addons-changed`: an admin enabled or disabled an addon (addonId, enabled); its view routes, slot sections, navigation entries and settings tabs appear or go at once, reload views stale on it. All signed-in users.
          */
         get: operations["getEvents"];
         put?: never;
@@ -200,6 +201,26 @@ export interface paths {
          * @description 403 auth.invalid_credentials: the password is wrong. 409 feature.unavailable: Server:AllowRestart is false. 409 server.busy: a backup job is running.
          */
         post: operations["restartServer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The library types registered at this start, built-in and of addons, with localized label, capabilities and item kinds.
+         * @description Built-in types first, then addon types by addon id. A library whose type is missing here is unavailable (its addon is disabled or missing): only admins see it, with typeAvailable false.
+         */
+        get: operations["listLibraryTypes"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -234,7 +255,7 @@ export interface paths {
         put?: never;
         /**
          * Scan a library: without folders a full scan, otherwise a partial scan of these folders. Runs as job scan.
-         * @description A waiting scan of the same library absorbs the request (same jobId). 400 scan.folder_outside_library, 404 library.not_found, 409 library.deleting. Job errors: scan.mass_loss (nothing changed, see admin notices), library.deleting.
+         * @description A waiting scan of the same library absorbs the request (same jobId). 400 scan.folder_outside_library, 404 library.not_found, 409 library.deleting, 409 library.no_items, 409 library.type_unavailable (the type's addon is disabled or missing). Job errors: scan.mass_loss (nothing changed, see admin notices), library.deleting.
          */
         post: operations["scanLibrary"];
         delete?: never;
@@ -254,7 +275,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh the metadata of every top-level item of the library as job metadata-refresh, 202 { jobId }.
-         * @description Also merges duplicates with the same safe external id into one item with several versions (D75, D79). A waiting refresh of the same library absorbs the request. 404 library.not_found, 409 library.deleting.
+         * @description Also merges duplicates with the same safe external id into one item with several versions (D75, D79). A waiting refresh of the same library absorbs the request. 404 library.not_found, 409 library.deleting, 409 library.no_items, 409 library.type_unavailable.
          */
         post: operations["refreshLibrary"];
         delete?: never;
@@ -274,7 +295,7 @@ export interface paths {
         put?: never;
         /**
          * Rebuild the preview frames (trickplay, D126) of every movie and episode of the library as job trickplay, 202 { jobId }. Also retries remembered failures.
-         * @description Job result counters trickplay.created, trickplay.failed, trickplay.skipped (no duration). Job error trickplay.ffmpeg_unavailable. 404 library.not_found, 409 library.deleting.
+         * @description Job result counters trickplay.created, trickplay.failed, trickplay.skipped (no duration). Job error trickplay.ffmpeg_unavailable. 404 library.not_found, 409 library.deleting, 409 library.no_items, 409 library.type_unavailable.
          */
         post: operations["buildLibraryTrickplay"];
         delete?: never;
@@ -1308,7 +1329,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Replace the own sidebar order (D150): client-defined keys, at most 200, each 1 to 100 characters of a-z, 0-9 and ':._-' starting with a letter or digit, no duplicates. An empty list restores the default order. The event sidebar-order carries the stored order to the user's other clients; GET /users/me returns it as sidebarOrder.
+         * Replace the own sidebar order (D150): client-defined keys, at most 200, each 1 to 200 characters of a-z, 0-9 and ':._-' starting with a letter or digit, no duplicates. An empty list restores the default order. The event sidebar-order carries the stored order to the user's other clients; GET /users/me returns it as sidebarOrder.
          * @description 400 request.invalid: missing body or list, an invalid or duplicate key, more than 200 keys.
          */
         put: operations["setOwnSidebarOrder"];
@@ -1745,7 +1766,7 @@ export interface paths {
         put?: never;
         /**
          * Start a job by hand: rebuild-playcounts, cleanup-import-orphans, backup, db-maintenance, housekeeping, trash-purge, stream-details, scan, metadata-refresh or trickplay.
-         * @description scan, metadata-refresh and trickplay take an optional libraryId (like POST /libraries/{id}/scan, /refresh, /trickplay). Without it scan and metadata-refresh start one job per library (jobIds), trickplay one job over all libraries that only fills missing previews. libraryId on another kind → 400 request.invalid. 400 jobs.kind_not_allowed, 404 library.not_found, 409 library.deleting, 409 jobs.no_libraries, 409 jobs.kind_unavailable (this server version cannot run the kind yet).
+         * @description scan, metadata-refresh and trickplay take an optional libraryId (like POST /libraries/{id}/scan, /refresh, /trickplay). Without it scan and metadata-refresh start one job per library (jobIds), trickplay one job over all libraries that only fills missing previews. libraryId on another kind → 400 request.invalid. 400 jobs.kind_not_allowed, 404 library.not_found, 409 library.deleting, 409 library.type_unavailable, 409 jobs.no_libraries, 409 jobs.kind_unavailable (this server version cannot run the kind yet).
          */
         post: operations["startJob"];
         delete?: never;
@@ -1801,7 +1822,7 @@ export interface paths {
         get: operations["getLibrary"];
         /**
          * Change a library. folders is the complete new list, files of removed folders become missing.
-         * @description Errors as for create, plus 409 library.deleting and 409 library.busy (a scan is running).
+         * @description Errors as for create, plus 409 library.deleting, 409 library.busy (a scan is running) and 409 library.type_unavailable (the type's addon is disabled or missing).
          */
         put: operations["updateLibrary"];
         post?: never;
@@ -4011,7 +4032,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The own notifications, newest first, with the unread count. before = nextBefore of the previous page, limit 1 to 100 (default 30). An entry whose target item, library or Discover title the caller cannot see is neither listed nor counted; details per kind: request-available quality (4k, standard); episode-on-shelf showId, season, episode, episodeTitle; episode-aired showId (local show only), season, episode, airDate.
+         * The own notifications, newest first, with the unread count. before = nextBefore of the previous page, limit 1 to 100 (default 30). An entry whose target item, library or Discover title the caller cannot see is neither listed nor counted; details per kind: request-available quality (4k, standard); episode-on-shelf showId, season, episode, episodeTitle; episode-aired showId (local show only), season, episode, airDate. text is the line of the entry in the request language (addon kinds write it themselves). Entries of a kind not registered now (its addon disabled or missing) are neither listed nor counted.
          * @description 400 request.invalid: before is not a cursor of this list, limit outside 1 to 100.
          */
         get: operations["listNotifications"];
@@ -4087,11 +4108,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The own notification switches: off = the kinds switched off, kinds = every kind there is. */
+        /** The own notification switches: off = the kinds switched off, kinds = every kind registered now (core kinds, then addon kinds <addonId>:<name>), switches = per kind its label in the request language and whether it is on. */
         get: operations["getOwnNotificationPrefs"];
         /**
-         * Replace the own notification switches with the kinds to switch off (empty = all on). A kind switched off creates no new notifications; existing ones stay. The event notification-prefs carries the stored list to the user's other clients.
-         * @description 400 request.invalid: missing body or list, an unknown kind or a kind twice.
+         * Replace the own notification switches with the kinds to switch off (empty = all on). A kind switched off creates no new notifications; existing ones stay. Switches of kinds not registered now stay stored. The event notification-prefs carries the stored list to the user's other clients.
+         * @description 400 request.invalid: missing body or list, a kind not registered now or a kind twice.
          */
         put: operations["setOwnNotificationPrefs"];
         post?: never;
@@ -5610,6 +5631,8 @@ export interface components {
             };
             view?: components["schemas"]["ModelView"];
         };
+        /** @enum {unknown} */
+        ContentKind: "movie" | "series" | null;
         CreateApiKeyRequest: {
             name: null | string;
         };
@@ -6363,8 +6386,10 @@ export interface components {
             url: string;
             blurHash: null | string;
         };
+        /** @description An item kind registered by a library type. The first-party kinds are movie, show, season, episode and clip; addon library types register more (GET /library-types lists them with their roles), so clients must accept unknown kinds. */
+        ItemKind: string;
         /** @enum {unknown} */
-        ItemKind: "movie" | "show" | "season" | "episode" | "clip";
+        ItemKindRole: "standalone" | "series" | "seriesGroup" | "seriesEntry";
         ItemMatchInput: {
             provider: null | string;
             value: null | string;
@@ -6579,6 +6604,28 @@ export interface components {
             scanSchedule: null | string;
             settings?: null | components["schemas"]["JsonObject"];
         };
+        LibraryTypeKindView: {
+            name: string;
+            role: components["schemas"]["ItemKindRole"];
+            flags: string[];
+            contentKind: null | components["schemas"]["ContentKind"];
+            engine: null | string;
+        };
+        LibraryTypeList: {
+            types: components["schemas"]["LibraryTypeView"][];
+        };
+        LibraryTypeView: {
+            name: string;
+            addonId: null | string;
+            label: string;
+            hasFolders: boolean;
+            hasItems: boolean;
+            listed: boolean;
+            fillerCapable: boolean;
+            series: boolean;
+            contentKind: null | components["schemas"]["ContentKind"];
+            kinds: components["schemas"]["LibraryTypeKindView"][];
+        };
         LibraryView: {
             /** Format: uuid */
             id: string;
@@ -6595,6 +6642,7 @@ export interface components {
             deleteJobId: null | string;
             settings: components["schemas"]["JsonObject"];
             arrKind: null | components["schemas"]["ArrKind"];
+            typeAvailable: boolean;
         };
         LivePlay: {
             /** Format: uuid */
@@ -6712,6 +6760,11 @@ export interface components {
             };
             webUrl?: null | string;
         };
+        NotificationKindSwitch: {
+            kind: string;
+            label: string;
+            on: boolean;
+        };
         NotificationPage: {
             items: components["schemas"]["NotificationView"][];
             /** Format: int32 */
@@ -6724,6 +6777,7 @@ export interface components {
         NotificationPrefsView: {
             off: string[];
             kinds: string[];
+            switches?: null | components["schemas"]["NotificationKindSwitch"][];
         };
         NotificationTargetView: {
             /** Format: uuid */
@@ -6745,6 +6799,7 @@ export interface components {
             details: {
                 [key: string]: string;
             };
+            text?: null | string;
             /** @description Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header. */
             labels?: {
                 [key: string]: string;
@@ -8345,6 +8400,35 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listLibraryTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryTypeList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

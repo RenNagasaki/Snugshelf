@@ -1,5 +1,5 @@
 using System.Globalization;
-using Snugshelf.Core.Entities;
+using Snugshelf.Addons.Abstractions.LibraryTypes;
 using Snugshelf.Core.Libraries;
 using Snugshelf.LibraryTypes.Video;
 
@@ -26,11 +26,11 @@ public class ParserTableTests
     [Fact]
     public void Every_row_of_the_table_parses_as_expected()
     {
-        var handlers = new Dictionary<string, ILibraryTypeHandler>(StringComparer.Ordinal)
+        var handlers = new Dictionary<string, ILibraryType>(StringComparer.Ordinal)
         {
-            [LibraryTypeNames.Clips] = new ClipsHandler(),
-            [LibraryTypeNames.Movies] = new MoviesHandler(),
-            [LibraryTypeNames.Shows] = new ShowsHandler(),
+            [LibraryTypeNames.Clips] = new ClipsType(),
+            [LibraryTypeNames.Movies] = new MoviesType(),
+            [LibraryTypeNames.Shows] = new ShowsType(),
         };
         var failures = new List<string>();
         foreach (var row in Rows())
@@ -51,12 +51,12 @@ public class ParserTableTests
     [Fact]
     public void Anchor_groups_versions_of_a_movie_and_episodes_of_a_show()
     {
-        var movies = new MoviesHandler();
+        var movies = new MoviesType();
         Assert.Equal(movies.ParsePath("Inception (2010)/Inception (2010).mkv")!.AnchorKey, movies.ParsePath("Inception (2010)/Inception (2010) - 4K.mkv")!.AnchorKey);
         Assert.NotEqual(movies.ParsePath("Action/Heat (1995).mkv")!.AnchorKey, movies.ParsePath("Action/Alien (1979).mkv")!.AnchorKey);
         Assert.Equal(movies.ParsePath("Heat (1995).mkv")!.AnchorKey, movies.ParsePath("Heat (1995) - 4K.mkv")!.AnchorKey);
 
-        var shows = new ShowsHandler();
+        var shows = new ShowsType();
         Assert.Equal("Dark (2017)", shows.ParsePath("Dark (2017)/Season 01/Dark - S01E01.mkv")!.AnchorKey);
         Assert.Equal("Dark (2017)", shows.ParsePath("Dark (2017)/Season 02/Dark.S02E01.1080p.WEB.h264-GRP/dark.s02e01.mkv")!.AnchorKey);
         Assert.Equal(shows.ParsePath("Dark.S01E01.720p.HDTV.x264-GRP.mkv")!.AnchorKey, shows.ParsePath("Dark.S03E08.1080p.WEB.x264-GRP.mkv")!.AnchorKey);
@@ -65,7 +65,7 @@ public class ParserTableTests
     [Fact]
     public void Parts_of_a_movie_share_anchor_and_stack_key_and_differ_from_other_versions()
     {
-        var movies = new MoviesHandler();
+        var movies = new MoviesType();
         var cd1 = movies.ParsePath("Inception (2010)/Inception (2010) - cd1.mkv")!;
         var cd2 = movies.ParsePath("Inception (2010)/Inception (2010) - CD2.mkv")!;
         var uhd = movies.ParsePath("Inception (2010)/Inception (2010) - 4K - cd1.mkv")!;
@@ -78,29 +78,28 @@ public class ParserTableTests
         Assert.Null(movies.ParsePath("Inception (2010)/Inception (2010).mkv")!.StackKey);
     }
 
-    private static string Describe(string type, ParsedMediaPath? parsed)
+    private static string Describe(string type, ParsedPath? parsed)
     {
         if (parsed is null)
             return "<none>";
-        var top = parsed.Hierarchy[0];
-        var leaf = parsed.Hierarchy[^1];
-        var ids = top.ExternalIds is null ? string.Empty
-            : string.Join(',', top.ExternalIds.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}={kv.Value}"));
+        var top = parsed.Levels[0];
+        var leaf = parsed.Levels[^1];
+        var ids = string.Join(',', top.ExternalIds.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}={kv.Value}"));
         if (type == LibraryTypeNames.Movies)
         {
-            Assert.Single(parsed.Hierarchy);
-            Assert.Equal(VideoKinds.Movie, top.Kind);
+            Assert.Single(parsed.Levels);
+            Assert.Equal(VideoKinds.Movie.Value, top.Kind);
             return $"{top.Title}|{N(top.Year)}|||||{parsed.VersionName}|{ids}|{N(parsed.PartNumber)}";
         }
         if (type == LibraryTypeNames.Clips)
         {
-            Assert.Single(parsed.Hierarchy);
-            Assert.Equal(VideoKinds.Clip, top.Kind);
+            Assert.Single(parsed.Levels);
+            Assert.Equal(VideoKinds.Clip.Value, top.Kind);
             return $"{top.Title}|{N(top.Year)}|||||{parsed.VersionName}|{ids}|{N(parsed.PartNumber)}";
         }
-        Assert.Equal([VideoKinds.Show, VideoKinds.Season, VideoKinds.Episode], parsed.Hierarchy.Select(h => h.Kind));
-        Assert.Equal(leaf.ParentIndexNumber, parsed.Hierarchy[1].IndexNumber);
-        var end = leaf.Extra is not null && leaf.Extra.TryGetValue(ShowsHandler.IndexNumberEnd, out var e) ? N(e) : string.Empty;
+        Assert.Equal([VideoKinds.Show.Value, VideoKinds.Season.Value, VideoKinds.Episode.Value], parsed.Levels.Select(h => h.Kind));
+        Assert.Equal(leaf.ParentIndexNumber, parsed.Levels[1].IndexNumber);
+        var end = N(leaf.IndexNumberEnd);
         return $"{top.Title}|{N(top.Year)}|{N(leaf.ParentIndexNumber)}|{N(leaf.IndexNumber)}|{end}|{leaf.Title}|{parsed.VersionName}|{ids}|{N(parsed.PartNumber)}";
     }
 

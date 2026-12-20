@@ -1,0 +1,1142 @@
+{
+  "route": "library/{lib-shows}/shelf",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "library/{lib-shows}/shelf",
+      "title": "Serien",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Start",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}/start",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Start"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Regal",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}/shelf",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Regal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Kollektionen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}/collections",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Kollektionen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Genres",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}/genres",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Genres"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "filters",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "sort",
+                  "label": "Sortieren nach",
+                  "options": [
+                    {
+                      "value": "title",
+                      "label": "Titel"
+                    },
+                    {
+                      "value": "addedAt",
+                      "label": "Eingeräumt am"
+                    },
+                    {
+                      "value": "year",
+                      "label": "Jahr"
+                    },
+                    {
+                      "value": "rating",
+                      "label": "Bewertung"
+                    },
+                    {
+                      "value": "releaseDate",
+                      "label": "Erscheinungsdatum"
+                    }
+                  ],
+                  "value": "title"
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "genre",
+                  "label": "Genre",
+                  "options": [
+                    {
+                      "value": "",
+                      "label": "Alle Genres"
+                    },
+                    {
+                      "value": "Drama",
+                      "label": "Drama"
+                    }
+                  ],
+                  "value": ""
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "watched",
+                  "label": "Gesehen",
+                  "options": [
+                    {
+                      "value": "",
+                      "label": "Alle"
+                    },
+                    {
+                      "value": "false",
+                      "label": "Ungesehen"
+                    },
+                    {
+                      "value": "true",
+                      "label": "Gesehen"
+                    }
+                  ],
+                  "value": ""
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "resolution",
+                  "label": "Auflösung",
+                  "options": [
+                    {
+                      "value": "",
+                      "label": "Jede Auflösung"
+                    },
+                    {
+                      "value": "sd",
+                      "label": "SD"
+                    },
+                    {
+                      "value": "hd",
+                      "label": "HD"
+                    },
+                    {
+                      "value": "uhd",
+                      "label": "4K"
+                    }
+                  ],
+                  "value": ""
+                }
+              }
+            ],
+            "action": {
+              "type": "navigate",
+              "route": "library/{lib-shows}/shelf",
+              "replace": true
+            },
+            "a11y": {
+              "label": "Filter und Sortierung"
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "grid",
+          "block": {
+            "type": "grid",
+            "v": 1,
+            "props": {
+              "letterIndex": true
+            },
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?libraryId={lib-shows}&kind=show&sort=title&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "item-state",
+            "user-language"
+          ],
+          "empty": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Dieses Regal ist leer.",
+                  "style": "headline"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Full": {
+      "format": 1,
+      "route": "library/{lib-shows}/shelf",
+      "title": "Serien",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "shelf",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-shows}/start"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-shows}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-shows}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-shows}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "filters",
+          "block": {
+            "type": "filterBar",
+            "v": 1,
+            "props": {
+              "sort": "title",
+              "sortLabel": "Sortieren nach",
+              "sortOptions": [
+                {
+                  "value": "title",
+                  "label": "Titel"
+                },
+                {
+                  "value": "addedAt",
+                  "label": "Eingeräumt am"
+                },
+                {
+                  "value": "year",
+                  "label": "Jahr"
+                },
+                {
+                  "value": "rating",
+                  "label": "Bewertung"
+                },
+                {
+                  "value": "releaseDate",
+                  "label": "Erscheinungsdatum"
+                }
+              ],
+              "desc": false,
+              "filters": [
+                {
+                  "name": "genre",
+                  "label": "Genre",
+                  "options": [
+                    {
+                      "value": "",
+                      "label": "Alle Genres"
+                    },
+                    {
+                      "value": "Drama",
+                      "label": "Drama"
+                    }
+                  ],
+                  "value": ""
+                },
+                {
+                  "name": "watched",
+                  "label": "Gesehen",
+                  "options": [
+                    {
+                      "value": "",
+                      "label": "Alle"
+                    },
+                    {
+                      "value": "false",
+                      "label": "Ungesehen"
+                    },
+                    {
+                      "value": "true",
+                      "label": "Gesehen"
+                    }
+                  ],
+                  "value": ""
+                },
+                {
+                  "name": "resolution",
+                  "label": "Auflösung",
+                  "options": [
+                    {
+                      "value": "",
+                      "label": "Jede Auflösung"
+                    },
+                    {
+                      "value": "sd",
+                      "label": "SD"
+                    },
+                    {
+                      "value": "hd",
+                      "label": "HD"
+                    },
+                    {
+                      "value": "uhd",
+                      "label": "4K"
+                    }
+                  ],
+                  "value": ""
+                }
+              ],
+              "facetsUrl": "/api/v1/items/facets?libraryId={lib-shows}&kind=show"
+            },
+            "action": {
+              "type": "navigate",
+              "route": "library/{lib-shows}/shelf",
+              "replace": true
+            },
+            "a11y": {
+              "label": "Filter und Sortierung"
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "grid",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "props": {
+              "letterIndex": true
+            },
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "watched": {
+                  "$bind": "userState.watched"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?libraryId={lib-shows}&kind=show&sort=title&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "item-state",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Dieses Regal ist leer."
+            }
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Apple": {
+      "format": 1,
+      "route": "library/{lib-shows}/shelf",
+      "title": "Serien",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "shelf",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-shows}/start"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-shows}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-shows}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-shows}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "filters",
+          "block": {
+            "type": "filterBar",
+            "v": 1,
+            "props": {
+              "sort": "title",
+              "sortLabel": "Sortieren nach",
+              "sortOptions": [
+                {
+                  "value": "title",
+                  "label": "Titel"
+                },
+                {
+                  "value": "addedAt",
+                  "label": "Eingeräumt am"
+                },
+                {
+                  "value": "year",
+                  "label": "Jahr"
+                },
+                {
+                  "value": "rating",
+                  "label": "Bewertung"
+                },
+                {
+                  "value": "releaseDate",
+                  "label": "Erscheinungsdatum"
+                }
+              ],
+              "desc": false,
+              "filters": [
+                {
+                  "name": "genre",
+                  "label": "Genre",
+                  "options": [
+                    {
+                      "value": "",
+                      "label": "Alle Genres"
+                    },
+                    {
+                      "value": "Drama",
+                      "label": "Drama"
+                    }
+                  ],
+                  "value": ""
+                },
+                {
+                  "name": "watched",
+                  "label": "Gesehen",
+                  "options": [
+                    {
+                      "value": "",
+                      "label": "Alle"
+                    },
+                    {
+                      "value": "false",
+                      "label": "Ungesehen"
+                    },
+                    {
+                      "value": "true",
+                      "label": "Gesehen"
+                    }
+                  ],
+                  "value": ""
+                },
+                {
+                  "name": "resolution",
+                  "label": "Auflösung",
+                  "options": [
+                    {
+                      "value": "",
+                      "label": "Jede Auflösung"
+                    },
+                    {
+                      "value": "sd",
+                      "label": "SD"
+                    },
+                    {
+                      "value": "hd",
+                      "label": "HD"
+                    },
+                    {
+                      "value": "uhd",
+                      "label": "4K"
+                    }
+                  ],
+                  "value": ""
+                }
+              ],
+              "facetsUrl": "/api/v1/items/facets?libraryId={lib-shows}&kind=show"
+            },
+            "action": {
+              "type": "navigate",
+              "route": "library/{lib-shows}/shelf",
+              "replace": true
+            },
+            "a11y": {
+              "label": "Filter und Sortierung"
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "grid",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "props": {
+              "letterIndex": true
+            },
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "watched": {
+                  "$bind": "userState.watched"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?libraryId={lib-shows}&kind=show&sort=title&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "item-state",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Dieses Regal ist leer."
+            }
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Tv": {
+      "format": 1,
+      "route": "library/{lib-shows}/shelf",
+      "title": "Serien",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "shelf",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-shows}/start"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-shows}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-shows}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-shows}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "filters",
+          "block": {
+            "type": "filterBar",
+            "v": 1,
+            "props": {
+              "sort": "title",
+              "sortLabel": "Sortieren nach",
+              "sortOptions": [
+                {
+                  "value": "title",
+                  "label": "Titel"
+                },
+                {
+                  "value": "addedAt",
+                  "label": "Eingeräumt am"
+                },
+                {
+                  "value": "year",
+                  "label": "Jahr"
+                },
+                {
+                  "value": "rating",
+                  "label": "Bewertung"
+                },
+                {
+                  "value": "releaseDate",
+                  "label": "Erscheinungsdatum"
+                }
+              ],
+              "desc": false,
+              "filters": [
+                {
+                  "name": "genre",
+                  "label": "Genre",
+                  "options": [
+                    {
+                      "value": "",
+                      "label": "Alle Genres"
+                    },
+                    {
+                      "value": "Drama",
+                      "label": "Drama"
+                    }
+                  ],
+                  "value": ""
+                },
+                {
+                  "name": "watched",
+                  "label": "Gesehen",
+                  "options": [
+                    {
+                      "value": "",
+                      "label": "Alle"
+                    },
+                    {
+                      "value": "false",
+                      "label": "Ungesehen"
+                    },
+                    {
+                      "value": "true",
+                      "label": "Gesehen"
+                    }
+                  ],
+                  "value": ""
+                },
+                {
+                  "name": "resolution",
+                  "label": "Auflösung",
+                  "options": [
+                    {
+                      "value": "",
+                      "label": "Jede Auflösung"
+                    },
+                    {
+                      "value": "sd",
+                      "label": "SD"
+                    },
+                    {
+                      "value": "hd",
+                      "label": "HD"
+                    },
+                    {
+                      "value": "uhd",
+                      "label": "4K"
+                    }
+                  ],
+                  "value": ""
+                }
+              ],
+              "facetsUrl": "/api/v1/items/facets?libraryId={lib-shows}&kind=show"
+            },
+            "action": {
+              "type": "navigate",
+              "route": "library/{lib-shows}/shelf",
+              "replace": true
+            },
+            "a11y": {
+              "label": "Filter und Sortierung"
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "grid",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "props": {
+              "letterIndex": true
+            },
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "watched": {
+                  "$bind": "userState.watched"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?libraryId={lib-shows}&kind=show&sort=title&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "item-state",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Dieses Regal ist leer."
+            }
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -16,11 +16,9 @@ namespace Snugshelf.Server.Views.Kinds.Video;
 /// the image gallery, the reviews and the similar titles. Sources: <c>getItem</c>, <c>getPlayTarget</c>, <c>getItemExtras</c>,
 /// <c>listItemReviews</c>, <c>getSimilarItems</c>.
 /// </summary>
-public sealed class MovieViewBuilder(VideoSections video, SimilarSection similar) : IItemViewBuilder
+public sealed class MovieViewBuilder(VideoSections video, SimilarSection similar) : ItemViewContributor
 {
-    public bool CanBuild(ItemKind kind) => kind == VideoKinds.Movie;
-
-    public async Task<ViewDocument?> BuildAsync(ItemViewRequest request, CancellationToken cancellationToken)
+    public override async Task<ViewDocument?> BuildAsync(ItemViewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var (view, item) = (request.View, request.Item);
@@ -56,11 +54,9 @@ public sealed class MovieViewBuilder(VideoSections video, SimilarSection similar
 /// the image gallery and the reviews. Sources: <c>getItem</c>, <c>getItemChildren</c>, <c>getPlayTarget</c>,
 /// <c>getItemExtras</c>, <c>listItemReviews</c>.
 /// </summary>
-public sealed class ShowViewBuilder(VideoSections video, IServerTexts texts) : IItemViewBuilder
+public sealed class ShowViewBuilder(VideoSections video, IServerTexts texts) : ItemViewContributor
 {
-    public bool CanBuild(ItemKind kind) => kind == VideoKinds.Show;
-
-    public async Task<ViewDocument?> BuildAsync(ItemViewRequest request, CancellationToken cancellationToken)
+    public override async Task<ViewDocument?> BuildAsync(ItemViewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var (view, item) = (request.View, request.Item);
@@ -113,11 +109,9 @@ public sealed class ShowViewBuilder(VideoSections video, IServerTexts texts) : I
 /// <c>getPlayTarget</c> picks, watched) and the season's <c>episodeList</c>. Sources: <c>getItem</c>,
 /// <c>getPlayTarget</c>, <c>getItemChildren</c>.
 /// </summary>
-public sealed class SeasonViewBuilder(VideoSections video, ItemService items) : IItemViewBuilder
+public sealed class SeasonViewBuilder(VideoSections video, ItemService items) : ItemViewContributor
 {
-    public bool CanBuild(ItemKind kind) => kind == VideoKinds.Season;
-
-    public async Task<ViewDocument?> BuildAsync(ItemViewRequest request, CancellationToken cancellationToken)
+    public override async Task<ViewDocument?> BuildAsync(ItemViewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var (view, item) = (request.View, request.Item);
@@ -137,11 +131,9 @@ public sealed class SeasonViewBuilder(VideoSections video, ItemService items) : 
 /// <c>item/{id}</c> of an episode or a clip (VIEWS.md 8.2): <c>detailHeader</c> with the episode code, <c>actionBar</c>
 /// (play or resume, watched, keep) and <c>versionPicker</c>. Sources: <c>getItem</c>, <c>getPlayTarget</c>.
 /// </summary>
-public sealed class EpisodeViewBuilder(VideoSections video) : IItemViewBuilder
+public sealed class EpisodeViewBuilder(VideoSections video) : ItemViewContributor
 {
-    public bool CanBuild(ItemKind kind) => kind == VideoKinds.Episode || kind == VideoKinds.Clip;
-
-    public async Task<ViewDocument?> BuildAsync(ItemViewRequest request, CancellationToken cancellationToken)
+    public override async Task<ViewDocument?> BuildAsync(ItemViewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var (view, item) = (request.View, request.Item);

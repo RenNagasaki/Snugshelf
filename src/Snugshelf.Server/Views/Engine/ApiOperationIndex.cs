@@ -4,7 +4,8 @@ namespace Snugshelf.Server.Views.Engine;
 
 /// <summary>
 /// The operations of the running host by <c>operationId</c> (endpoint name), read from its endpoint data source and
-/// rebuilt when the endpoints change (addon endpoints appear at start step 15). The view URL guard asks it whether a
+/// rebuilt when the endpoints change (addon endpoints appear at start step 15): the host operations and the named addon
+/// endpoints (<c>&lt;addonId&gt;:&lt;name&gt;</c>, contract 1.3.0). The view URL guard asks it whether a
 /// <c>source</c>, <c>call</c> or <c>submit</c> names a real operation with the right method and a matching path.
 /// </summary>
 public sealed class ApiOperationIndex(EndpointDataSource endpoints)
@@ -29,6 +30,14 @@ public sealed class ApiOperationIndex(EndpointDataSource endpoints)
             return false;
         var path = url is null ? null : Path(url);
         return candidates.Any(c => string.Equals(c.Method, method, StringComparison.OrdinalIgnoreCase) && (path is null || PathMatches(c.Pattern, path)));
+    }
+
+    /// <summary>The addon of a named addon endpoint's operation id (<c>&lt;addonId&gt;:&lt;name&gt;</c>), <c>null</c> for a host operation.</summary>
+    public static string? AddonOf(string operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        var colon = operation.IndexOf(':', StringComparison.Ordinal);
+        return colon > 0 ? operation[..colon] : null;
     }
 
     private Dictionary<string, List<(string Method, RoutePattern Pattern)>> Operations()

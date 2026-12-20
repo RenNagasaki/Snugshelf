@@ -10,6 +10,7 @@ import { shelfKeys, type HomeShelf, type HomeShelves } from '../browse/shelves';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { SectionsPage } from './sections';
+import { withLibraryTypes } from '../ui/testLibraryTypes';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -65,7 +66,7 @@ function renderSections(state: Server) {
     return json({}, 501);
   };
   const events = { subscribe: () => () => undefined } as unknown as EventHub;
-  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
+  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events };
   const router = createRouter({ routeTree: createRootRoute({ component: SectionsPage }), history: createMemoryHistory({ initialEntries: ['/'] }) });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(

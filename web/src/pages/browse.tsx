@@ -17,7 +17,8 @@ import type { GridSearch } from '../browse/gridState';
 import { defaultShelves, homeOrder, hubsOf, isShelfOn, shelfHubs, unshelvedHubs, useHomeShelves, type ShelfKey } from '../browse/shelves';
 import { readCachedAppearance, useAppearance } from '../ui/appearance';
 import { ErrorText } from '../ui/forms';
-import { useLibraries } from '../ui/libraries';
+import { useDrawableItems } from '../ui/items';
+import { useLibraries, useLibraryTypes } from '../ui/libraries';
 import { useMe } from '../ui/me';
 import { forgetHomeBackdrop } from '../ui/PageBackdrop';
 import '../browse/browse.css';
@@ -35,14 +36,16 @@ export function BrowseHomePage() {
   const libraries = useLibraries();
   const appearance = useAppearance();
   const home = useQuery(homeQuery(api));
-  const visible = useMemo(() => shelfLibraries(libraries.data ?? []), [libraries.data]);
+  const homeData = useDrawableItems(home.data);
+  const types = useLibraryTypes();
+  const visible = useMemo(() => shelfLibraries(libraries.data ?? [], types.data), [libraries.data, types.data]);
   const names = useMemo(() => new Map(visible.map((l) => [l.id, l.name])), [visible]);
   const own = useHomeShelves(me.data?.id);
   const shelves = own.shelves ?? (me.isError ? defaultShelves.shelves : undefined);
-  const loaded = home.data !== undefined && libraries.data !== undefined && shelves !== undefined;
+  const loaded = homeData !== undefined && libraries.data !== undefined && !types.isPending && shelves !== undefined;
   const hubs = useMemo(
-    () => (loaded ? namedHubs(shelfHubs(home.data.hubs, shelves), names) : []),
-    [loaded, home.data, shelves, names],
+    () => (loaded ? namedHubs(shelfHubs(homeData.hubs, shelves), names) : []),
+    [loaded, homeData, shelves, names],
   );
   const homeHero = (appearance.data?.homeHero ?? readCachedAppearance().homeHero) && (shelves === undefined || isShelfOn(shelves, featuredKey));
   const featured = homeHero ? featuredCards(hubs) : [];
@@ -77,10 +80,10 @@ export function BrowseHomePage() {
   return (
     <div className="home">
       <h2 className="home-welcome">{t('home.welcome', { name: me.data?.name ?? '' })}</h2>
-      {libraries.isSuccess && visible.length === 0 && <p>{t('home.empty')}</p>}
+      {libraries.isSuccess && types.isSuccess && visible.length === 0 && <p>{t('home.empty')}</p>}
       {home.isError && <ErrorText error={home.error} />}
       {libraries.isError && <ErrorText error={libraries.error} />}
-      {(home.isPending || libraries.isPending || shelves === undefined) && <HomeSkeleton shape={readHomeShape(homeHero)} />}
+      {(home.isPending || libraries.isPending || types.isPending || shelves === undefined) && <HomeSkeleton shape={readHomeShape(homeHero)} />}
       {shelves !== undefined && homeOrder(shelves).map(block)}
       <HomeHubs hubs={unshelvedHubs(hubs)} libraries={names} />
     </div>

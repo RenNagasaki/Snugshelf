@@ -28,6 +28,7 @@ const library = (id: string, name: string, type: string): LibraryView => ({
   deletingAt: null,
   deleteJobId: null,
   settings: {},
+  typeAvailable: true,
 });
 
 const libraries = [library('lib-1', 'Bumpers', 'clips'), library('lib-m', 'Movies', 'movies'), library('lib-2', 'Idents', 'clips')];

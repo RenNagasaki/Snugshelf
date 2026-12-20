@@ -24,4 +24,6 @@ public static class ExitCodes
     public const int InstanceLocked = 75;
     /// <summary>Ungültige Konfiguration (Schritt 1) oder unpassende Datenbank (Schritte 4, 6, 8: Version, Pooler, Provider, <c>pg_trgm</c>).</summary>
     public const int Config = 78;
+    /// <summary>The built-in library types register an item kind with different descriptors or a type twice (D168).</summary>
+    public const int LibraryTypesInvalid = 79;
 }

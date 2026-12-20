@@ -34,6 +34,12 @@ public sealed record ScanSummary(int Added, int Changed, int Missing, int Reappe
 
     /// <summary>Bestehende Versionen, die als Teil in eine andere eingegangen sind (D88) und dabei Grabstein wurden.</summary>
     public int PartsJoined { get; init; }
+
+    /// <summary>New files the library type could not place (it threw or answered an invalid level chain); not imported.</summary>
+    public int ParseErrors { get; init; }
+
+    /// <summary>The library's type is not registered at this start (ADDONS.md 9.2): the scan did nothing.</summary>
+    public bool TypeUnavailable { get; init; }
 }
 
 /// <summary>Fehlercodes des Jobs <c>scan</c> in <c>Job.Error</c>.</summary>
@@ -45,7 +51,6 @@ public static class ScanErrors
     /// <summary>Wie <c>LibraryService.DeletingCode</c>: Die Bibliothek wurde gelöscht, während der Scan wartete (Review E-2).</summary>
     public const string LibraryDeleting = "library.deleting";
 
-    public const string TypeUnknown = "library.type_unknown";
     public const string InvalidTarget = "scan.invalid_target";
 
     /// <summary>Massenverlust-Schutz (ARCHITECTURE §5): Der Scan hat nichts geschrieben, ein Admin-Hinweis nennt die Zahlen.</summary>
@@ -63,7 +68,7 @@ public static class ScanErrors
 /// </summary>
 public sealed partial class LibraryScanner(
     IDbContextFactory<SnugshelfDbContext> contexts,
-    IEnumerable<ILibraryTypeHandler> handlers,
+    ILibraryTypeRegistry libraryTypes,
     IMediaProbe probe,
     IJobLock locks,
     IEventBus events,
@@ -103,8 +108,11 @@ public sealed partial class LibraryScanner(
             ?? throw new JobFailedException(ScanErrors.LibraryNotFound);
         if (library.DeletingAt is not null)
             throw new JobFailedException(ScanErrors.LibraryDeleting);
-        var handler = handlers.FirstOrDefault(h => h.LibraryType == library.Type)
-            ?? throw new JobFailedException(ScanErrors.TypeUnknown);
+        if (libraryTypes.Find(library.Type) is not { } handler)
+        {
+            LogTypeUnavailable(logger, library.Id, library.Type);
+            return new ScanSummary(0, 0, 0, 0, 0, 0, 0) { TypeUnavailable = true };
+        }
         if (!handler.HasItems)
             return new ScanSummary(0, 0, 0, 0, 0, 0, 0);
 
@@ -166,6 +174,7 @@ public sealed partial class LibraryScanner(
         private readonly HashSet<string> _restoredPaths = new(StringComparer.Ordinal);
         private int _reappeared;
         private int _skipped;
+        private int _parseErrors;
         private int _presentBefore;
         private IReadOnlyDictionary<string, DateTimeOffset>? _arrDates;
 
@@ -212,7 +221,7 @@ public sealed partial class LibraryScanner(
                 if (file.LibraryFolderId is not { } folderId || !_folders.TryGetValue(folderId, out var folder)
                     || !_versions.TryGetValue(file.MediaVersionId, out var version) || !_items.TryGetValue(version.ItemId, out var leaf))
                     continue;
-                if (handler.ParsePath(Relative(folder, file.Path)) is { } parsed)
+                if (TryParse(Relative(folder, file.Path), countError: false) is { } parsed)
                 {
                     _anchors.TryAdd(AnchorKey(folder, parsed), Top(leaf).Id);
                     _parsedKnown[file.Id] = parsed;
@@ -240,6 +249,25 @@ public sealed partial class LibraryScanner(
                 if (entry.MediaFileId is { } id)
                     _restoredIds.Add(id);
                 _restoredPaths.Add(entry.OriginalPath);
+            }
+        }
+
+        /// <summary>
+        /// The type's placement of a file; a file the type could not place is a scan error of that file only (decision 8),
+        /// counted for new files.
+        /// </summary>
+        private ParsedMediaPath? TryParse(string relativePath, bool countError)
+        {
+            try
+            {
+                return handler.ParsePath(relativePath);
+            }
+            catch (LibraryPathParseException e)
+            {
+                if (countError)
+                    _parseErrors++;
+                LogParseFailed(owner.Logger, library.Id, relativePath, e.Message);
+                return null;
             }
         }
 
@@ -291,7 +319,7 @@ public sealed partial class LibraryScanner(
                     continue;
                 }
                 // Was der Handler nicht einordnet (Untertitel, NFO, Bilder, Extras), ist keine Mediendatei.
-                if (!ExternalSubtitles.IsSubtitle(path) && handler.ParsePath(Relative(root.Folder, path)) is { } parsed)
+                if (!ExternalSubtitles.IsSubtitle(path) && TryParse(Relative(root.Folder, path), countError: true) is { } parsed)
                     _new.Add((file, root, parsed));
             }
 
@@ -404,6 +432,7 @@ public sealed partial class LibraryScanner(
             {
                 VersionsRemoved = tombstones,
                 PartsJoined = joined,
+                ParseErrors = _parseErrors,
             };
         }
 
@@ -1033,6 +1062,12 @@ public sealed partial class LibraryScanner(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Scan of library {LibraryId} ({Mode}) finished: {Added} added, {Changed} changed, {Missing} missing, {Reappeared} reappeared, {Removed} items removed, {Reactivated} items reactivated, {Skipped} skipped")]
     private static partial void LogFinished(ILogger logger, Guid libraryId, string mode, int added, int changed, int missing, int reappeared, int removed, int reactivated, int skipped);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scan of library {LibraryId}: {Path} not imported: {Reason}")]
+    private static partial void LogParseFailed(ILogger logger, Guid libraryId, string path, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scan of library {LibraryId} skipped: its type {Type} is not available at this start")]
+    private static partial void LogTypeUnavailable(ILogger logger, Guid libraryId, string type);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Scan of library {LibraryId} stopped by the mass-loss guard: {Missing} of {Present} files missing")]
     private static partial void LogMassLoss(ILogger logger, Guid libraryId, int missing, int present);

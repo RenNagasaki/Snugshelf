@@ -29,6 +29,9 @@ public static class AddonHostRegistration
         services.AddSingleton<IAddonSignatureCheck, ConfirmedSignatureCheck>();
         services.AddSingleton<IAddonLoader, AddonLoader>();
         services.AddSingleton<IAddonAvailability, AddonAvailability>();
+        services.AddSingleton<IBuiltInLibraryTypes, ServiceLibraryTypes>();
+        services.AddSingleton<ContractLibraryTypes>();
+        services.AddSingleton<ContractViews>();
 
         services.AddSingleton<IJobKindCatalog, AddonJobKindCatalog>();
         services.AddSingleton<IAddonLockCatalog, AddonLockCatalog>();
@@ -41,6 +44,7 @@ public static class AddonHostRegistration
         services.AddSingleton<IHousekeepingStep, AddonHousekeepingSteps>();
         services.AddSingleton<IHomeHub, AddonHomeHubs>();
         services.AddSingleton<IThemeSourceProvider, AddonThemeSources>();
+        services.AddAddonNotificationKinds();
         services.AddHealthChecks().AddCheck<AddonsHealthCheck>(AddonsHealthCheck.Name, tags: [HealthEndpoints.ReadyTag]);
 
         services.AddSingleton<AddonTimers>();

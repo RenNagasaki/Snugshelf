@@ -21,6 +21,9 @@ import { LibraryShelfTab } from './LibraryShelfTab';
 import { LibraryGenresTab } from './LibraryGenresTab';
 import { libraryRows } from './libraryHome';
 import { libraryTabs, tabKeyTarget } from './LibraryTabs';
+import { libraryTypesByName, withLibraryTypes } from '../ui/testLibraryTypes';
+
+const types = libraryTypesByName();
 
 type Hub = HomeView['hubs'][number];
 
@@ -31,7 +34,7 @@ const card = (id: string, title = `Title ${id}`): ItemCard => ({
 const hub = (key: string, ids: string[], libraryId: string | null = 'lib'): Hub => ({ key, libraryId, items: ids.map((id) => card(id)) });
 const library = (over: Partial<LibraryView> = {}): LibraryView => ({
   id: 'lib', name: 'Cartoons', type: 'shows', ratingCountry: 'DE', scanSchedule: null, historyBaselineAt: null, folders: [], deletingAt: null,
-  deleteJobId: null, settings: {}, arrKind: null, ...over,
+  deleteJobId: null, settings: {}, arrKind: null, typeAvailable: true, ...over,
 });
 
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
@@ -40,7 +43,7 @@ const notFound = () => json({ code: 'not_found', message: 'none' }, 404);
 function services(fetch: (request: Request) => Promise<Response>): AppServices {
   const state: AuthState = { status: 'signedIn', userId: 'u1', role: 'user', deviceId: 'd1' };
   const session = { subscribe: () => () => undefined, getState: () => state } as unknown as AuthSession;
-  return { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: { subscribe: () => () => undefined } as unknown as EventHub };
+  return { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events: { subscribe: () => () => undefined } as unknown as EventHub };
 }
 
 async function renderAt(fetch: (request: Request) => Promise<Response>, url: string, routes: Record<string, () => ReactNode>) {
@@ -122,11 +125,11 @@ describe('libraryRows', () => {
   const hubs = [hub('watchlist', ['w']), hub('unwatched', ['u']), hub('next-up', ['n']), hub('soon-deleted', ['s']), hub('recently-added', ['r']), hub('soon-deleted', [])];
 
   it('orders next up, soon deleted, unwatched and drops the watchlist, empty hubs and the blocks', () => {
-    expect(libraryRows(hubs, 'shows').map((h) => h.key)).toEqual(['next-up', 'soon-deleted', 'unwatched']);
+    expect(libraryRows(hubs, true).map((h) => h.key)).toEqual(['next-up', 'soon-deleted', 'unwatched']);
   });
 
-  it('has no next up row in a movie library', () => {
-    expect(libraryRows(hubs, 'movies').map((h) => h.key)).toEqual(['soon-deleted', 'unwatched']);
+  it('has no next up row in a library of a type without series', () => {
+    expect(libraryRows(hubs, false).map((h) => h.key)).toEqual(['soon-deleted', 'unwatched']);
   });
 });
 
@@ -149,28 +152,32 @@ describe('withAnime', () => {
   const body = (over: Partial<LibraryInput> = {}): LibraryInput => ({ name: 'A', type: 'shows', folders: [], ratingCountry: null, scanSchedule: null, settings: null, ...over });
 
   it('keeps settings unchanged while the switch did not change', () => {
-    expect(withAnime(body(), library({ settings: {} }), false).settings).toBeNull();
-    expect(withAnime(body(), library({ settings: { Anime: true } as unknown as LibraryView['settings'] }), true).settings).toBeNull();
+    expect(withAnime(body(), library({ settings: {} }), false, types.get('shows')).settings).toBeNull();
+    expect(withAnime(body(), library({ settings: { Anime: true } as unknown as LibraryView['settings'] }), true, types.get('shows')).settings).toBeNull();
   });
 
   it('adds Anime to the other settings and removes it again', () => {
     const before = library({ settings: { Language: 'de-DE' } as unknown as LibraryView['settings'] });
-    expect(withAnime(body(), before, true).settings).toEqual({ Language: 'de-DE', Anime: true });
+    expect(withAnime(body(), before, true, types.get('shows')).settings).toEqual({ Language: 'de-DE', Anime: true });
     const on = library({ settings: { Language: 'de-DE', Anime: true } as unknown as LibraryView['settings'] });
-    expect(withAnime(body(), on, false).settings).toEqual({ Language: 'de-DE' });
-    expect(withAnime(body({ settings: { EpisodeOrdering: 'dvd' } as unknown as NonNullable<LibraryInput['settings']> }), on, false).settings).toEqual({ EpisodeOrdering: 'dvd' });
+    expect(withAnime(body(), on, false, types.get('shows')).settings).toEqual({ Language: 'de-DE' });
+    expect(withAnime(body({ settings: { EpisodeOrdering: 'dvd' } as unknown as NonNullable<LibraryInput['settings']> }), on, false, types.get('shows')).settings).toEqual({ EpisodeOrdering: 'dvd' });
   });
 
-  it('never sends Anime for clips, even when the checkbox state is on', () => {
-    expect(withAnime(body({ type: 'clips' }), undefined, true).settings).toBeNull();
-    expect(withAnime(body({ type: 'movies' }), undefined, true).settings).toEqual({ Anime: true });
+  it('never sends Anime for clips or an addon type, even when the checkbox state is on', () => {
+    expect(withAnime(body({ type: 'clips' }), undefined, true, types.get('clips')).settings).toBeNull();
+    expect(withAnime(body({ type: 'books' }), undefined, true, types.get('books')).settings).toBeNull();
+    expect(withAnime(body({ type: 'movies' }), undefined, true, types.get('movies')).settings).toEqual({ Anime: true });
   });
 });
 
 describe('tab bar', () => {
-  it('has Stoebern only for movies and shows', () => {
-    expect(libraryTabs('shows')).toEqual(['start', 'browse', 'shelf', 'collections', 'genres']);
-    expect(libraryTabs('youtube')).toEqual(['start', 'shelf', 'collections', 'genres']);
+  it('has Stoebern only for types with a content kind (movies and shows)', () => {
+    expect(libraryTabs(types.get('shows'))).toEqual(['start', 'browse', 'shelf', 'collections', 'genres']);
+    expect(libraryTabs(types.get('movies'))).toEqual(['start', 'browse', 'shelf', 'collections', 'genres']);
+    expect(libraryTabs(types.get('youtube'))).toEqual(['start', 'shelf', 'collections', 'genres']);
+    expect(libraryTabs(types.get('books'))).toEqual(['start', 'shelf', 'collections', 'genres']);
+    expect(libraryTabs(undefined)).toEqual(['start', 'shelf', 'collections', 'genres']);
   });
 
   it('moves with arrows around, Home and End, other keys do nothing', () => {
@@ -196,10 +203,19 @@ describe('library tabs', () => {
     requests.length = 0;
   });
 
+  it('a library of a type this WebUI does not draw shows the app hint instead of its tabs, and asks no hubs or items', async () => {
+    await renderAt(fetchWith(library({ type: 'books', name: 'Comics' })), '/library/lib/shelf', { '/library/$id/shelf': () => <LibraryShelfTab id="lib" search={{}} /> });
+    expect(await screen.findByText('This shelf is only available in an app.')).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Comics' })).toBeDefined();
+    expect(screen.queryByRole('navigation', { name: 'Sections of Comics' })).toBeNull();
+    expect(requests.map((u) => u.pathname)).toEqual(['/api/v1/libraries/lib']);
+  });
+
   it('marks the active tab from the URL and moves the focus with the arrow keys', async () => {
     await renderAt(fetchWith(library()), '/library/lib/genres', { '/library/$id/genres': () => <LibraryGenresTab id="lib" /> });
 
     const nav = await screen.findByRole('navigation', { name: 'Sections of Cartoons' });
+    await within(nav).findByRole('link', { name: 'Browse' });
     const links = within(nav).getAllByRole('link');
     expect(links.map((a) => a.textContent)).toEqual(['Start', 'Browse', 'Shelf', 'Collections', 'Genres']);
     expect(links.map((a) => a.getAttribute('aria-current'))).toEqual([null, null, null, null, 'page']);

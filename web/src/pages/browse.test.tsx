@@ -10,6 +10,7 @@ import { initI18n } from '../i18n';
 import { resetHomeSeed, setHomeSeedSource } from '../browse/homeSeed';
 import { itemKeys } from '../ui/items';
 import { BrowseHomePage } from './browse';
+import { withLibraryTypes } from '../ui/testLibraryTypes';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -25,7 +26,7 @@ function renderHome(libraries: unknown[] | Promise<unknown[]>, hubs: unknown[] =
     return Promise.resolve(json({}, 501));
   };
   const events = { subscribe: () => () => undefined } as unknown as EventHub;
-  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
+  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events };
   const root = createRootRoute({ component: BrowseHomePage });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -30,6 +30,22 @@ public sealed class AddonRegistry : IAsyncDisposable
 
     public LoadedAddon? Find(string addonId) => _addons.FirstOrDefault(a => string.Equals(a.Id, addonId, StringComparison.Ordinal));
 
+    /// <summary>The library types of the loaded addons with their owner, by addon id and registration order.</summary>
+    public IReadOnlyList<(LoadedAddon Addon, AddonLibraryType Type)> LibraryTypes =>
+        [.. _addons.SelectMany(a => a.Named.LibraryTypes.Select(t => (a, t)))];
+
+    /// <summary>The loaded addon whose named endpoint has the operation id <c>&lt;addonId&gt;:&lt;name&gt;</c>, with the endpoint.</summary>
+    public (LoadedAddon Addon, AddonEndpointDescriptor Endpoint)? FindOperation(string operationId)
+    {
+        ArgumentNullException.ThrowIfNull(operationId);
+        foreach (var addon in _addons)
+        {
+            if (addon.Contributions.Endpoints.FirstOrDefault(e => e.OperationId(addon.Id) == operationId) is { } endpoint)
+                return (addon, endpoint);
+        }
+        return null;
+    }
+
     public void SetEnabledAtStart(IReadOnlyDictionary<string, bool> enabled)
     {
         ArgumentNullException.ThrowIfNull(enabled);

@@ -7,6 +7,7 @@ import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import type { ServerEvent } from '../events/sse';
 import type { ImportSourceItemView } from './matching';
+import { withLibraryTypes } from '../ui/testLibraryTypes';
 
 /* Gemockte API und Events für die Komponententests des Bereichs (nur Tests importieren diese Datei). */
 export const json = (body: unknown, status = 200) =>
@@ -26,7 +27,7 @@ export const users = [
   { id: 'u1', name: 'anna', role: 'user', isGuest: false, disabled: false, disabledAt: null, createdAt: '', lastLoginAt: null, lastActivityAt: null },
   { id: 'u2', name: 'ben', role: 'user', isGuest: false, disabled: false, disabledAt: null, createdAt: '', lastLoginAt: null, lastActivityAt: null },
 ];
-export const libraries = [{ id: 'lib-1', name: 'Movies', deletingAt: null }, { id: 'lib-2', name: 'Shows', deletingAt: null }];
+export const libraries = [{ id: 'lib-1', name: 'Movies', type: 'movies', deletingAt: null }, { id: 'lib-2', name: 'Shows', type: 'shows', deletingAt: null }];
 
 /** Gemockte API: Handler je Aufruf, sonst Benutzer und Bibliotheken, sonst 501 wie heute der Server. */
 export function setup(handler: Handler, ui: ReactNode) {
@@ -49,7 +50,7 @@ export function setup(handler: Handler, ui: ReactNode) {
       return () => listeners.delete(listener);
     },
   } as unknown as EventHub;
-  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
+  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events };
   render(
     <ServicesProvider services={services}>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>

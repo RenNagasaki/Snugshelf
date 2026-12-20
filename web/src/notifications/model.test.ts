@@ -108,3 +108,33 @@ describe('relativeTime', () => {
     expect(relativeTime('2026-11-14T12:00:00Z', now, 'en-US')).toBe('11/14/2026');
   });
 });
+
+describe('addon notification kinds (m8-ext)', () => {
+  const addon = (id: string, target: Partial<NotificationView['target']>) =>
+    view(id, 'org.example.books:new-book', '2026-12-12T09:00:00Z', { target: { itemId: null, libraryId: null, kind: null, catalogueId: null, ...target } });
+
+  it('lead to their item or library target, never into a library this WebUI does not draw', () => {
+    const items = [
+      addon('i', { itemId: 'book-1', libraryId: 'lib-m' }),
+      addon('l', { libraryId: 'lib-m' }),
+      addon('h', { itemId: 'book-2', libraryId: 'lib-b' }),
+      addon('hl', { libraryId: 'lib-b' }),
+      addon('n', {}),
+      addon('o', { itemId: 'book-3' }),
+    ];
+    expect(groupNotifications(items, 'UTC', new Set(['lib-b'])).map((g) => [g.newest.id, g.link])).toEqual([
+      ['i', { to: 'item', id: 'book-1' }],
+      ['l', { to: 'library', id: 'lib-m' }],
+      ['h', null],
+      ['hl', null],
+      ['n', null],
+      ['o', { to: 'item', id: 'book-3' }],
+    ]);
+  });
+
+  it('are never grouped, even with the details of a core kind', () => {
+    const one = view('a', 'org.example.books:new-book', '2026-12-12T09:00:00Z', { details: { showId: 's', airDate: '2026-12-12' } });
+    const two = view('b', 'org.example.books:new-book', '2026-12-12T08:00:00Z', { details: { showId: 's', airDate: '2026-12-12' } });
+    expect(groupNotifications([one, two], 'UTC').map((g) => g.entries.length)).toEqual([1, 1]);
+  });
+});

@@ -1,38 +1,35 @@
-using Snugshelf.Core.Entities;
-using Snugshelf.Core.Items.Kinds;
+using Snugshelf.Addons.Abstractions.LibraryTypes;
 using Snugshelf.Core.Libraries;
 using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.LibraryTypes.Video.Tests;
 
-/// <summary>The video handlers register the kinds of D165 (work package decision 2).</summary>
+/// <summary>The video library types register the kinds of D165 with their engines (D168 (2)) through the contract.</summary>
 public sealed class VideoKindsTests
 {
-    private static readonly ILibraryTypeHandler[] Handlers = [new ClipsHandler(), new MoviesHandler(), new ShowsHandler(), new YouTubeHandler()];
-
     [Fact]
-    public void Each_handler_registers_its_kinds()
+    public void Each_type_registers_its_kinds()
     {
-        Assert.Equal([new ItemKindDescriptor(VideoKinds.Movie, ItemKindRole.Standalone, ItemKindFlags.Progress | ItemKindFlags.Listed, ContentKind.Movie)],
-            new MoviesHandler().Kinds);
+        Assert.Equal([new KindDescriptor("movie", KindRole.Standalone, KindFlags.Progress | KindFlags.Listed, KindContent.Movie, Engines.VideoPlayer)],
+            new MoviesType().Kinds);
         Assert.Equal(
         [
-            new ItemKindDescriptor(VideoKinds.Show, ItemKindRole.Series, ItemKindFlags.Listed, ContentKind.Series),
-            new ItemKindDescriptor(VideoKinds.Season, ItemKindRole.SeriesGroup, ItemKindFlags.Listed, null),
-            new ItemKindDescriptor(VideoKinds.Episode, ItemKindRole.SeriesEntry, ItemKindFlags.Progress | ItemKindFlags.Listed, null),
-        ], new ShowsHandler().Kinds);
-        Assert.Equal([new ItemKindDescriptor(VideoKinds.Clip, ItemKindRole.Standalone, ItemKindFlags.FillerCapable, null)], new ClipsHandler().Kinds);
-        Assert.Empty(((ILibraryTypeHandler)new YouTubeHandler()).Kinds);
+            new KindDescriptor("show", KindRole.Series, KindFlags.Listed, KindContent.Series),
+            new KindDescriptor("season", KindRole.SeriesGroup, KindFlags.Listed),
+            new KindDescriptor("episode", KindRole.SeriesEntry, KindFlags.Progress | KindFlags.Listed, engine: Engines.VideoPlayer),
+        ], new ShowsType().Kinds);
+        Assert.Equal([new KindDescriptor("clip", KindRole.Standalone, KindFlags.FillerCapable, engine: Engines.VideoPlayer)], new ClipsType().Kinds);
+        Assert.Empty(new YouTubeType().Kinds);
     }
 
     [Fact]
-    public void The_registry_of_the_video_handlers_keeps_the_api_enum_order()
+    public void Names_and_capabilities_stay_those_of_the_built_in_types()
     {
-        var registry = new ItemKindRegistry(Handlers);
+        ILibraryType[] types = [new ClipsType(), new MoviesType(), new ShowsType(), new YouTubeType()];
 
-        Assert.Equal([VideoKinds.Movie, VideoKinds.Show, VideoKinds.Season, VideoKinds.Episode, VideoKinds.Clip], registry.All);
-        Assert.Equal([LibraryTypeNames.Shows], registry.LibraryTypesWith(ItemKindRole.Series));
-        Assert.Equal([LibraryTypeNames.Clips], registry.LibraryTypesWith(ItemKindFlags.FillerCapable));
-        Assert.Equal([LibraryTypeNames.Movies, LibraryTypeNames.Shows], registry.LibraryTypesWith(ItemKindFlags.Listed));
+        Assert.Equal(
+            [(LibraryTypeNames.Clips, true, true), (LibraryTypeNames.Movies, true, true), (LibraryTypeNames.Shows, true, true), (LibraryTypeNames.YouTube, false, false)],
+            types.Select(t => (t.Name, t.HasFolders, t.HasItems)));
+        Assert.Null(new YouTubeType().ParsePath("a.mkv"));
     }
 }

@@ -10,6 +10,7 @@ using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
+using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data.Items;
@@ -106,16 +107,20 @@ public static class SnugshelfHost
         services.AddHostedService<TimerScheduler>();
         services.AddSnugshelfJobs();
         services.AddSingleton<LibraryService>();
+        services.AddSingleton<LibraryTypeListing>();
         services.AddSingleton<LibraryAccessService>();
         services.AddSingleton<AppearanceService>();
         services.AddSingleton<ServerSettingsService>();
         // Sichtbarkeit von Items (VisibleItemsFor, ARCHITECTURE §7/§11), Länder mit Freigabe-Tabelle bis m1-age leer.
-        services.AddSingleton<IItemVisibilityCache, ItemVisibilityCache>();
+        services.AddSingleton<ItemVisibilityCache>();
+        services.AddSingleton<IItemVisibilityCache, AvailableTypeVisibility>();
         services.AddSingleton<IRatingCountryCatalog>(NoRatingCountries.Instance);
         // Fachmodule (M1): jedes trägt seine Dienste in seiner eigenen Methode ein, nicht hier.
         services.AddSnugshelfVideoLibraries();
-        // Item kinds of every library type handler (D165); resolved in UseSnugshelf, so a conflict fails the start.
-        services.AddSingleton<IItemKinds, ItemKindRegistry>();
+        // Library types and item kinds (D165, D168): frozen right after start step 8a, read on use only.
+        services.AddSingleton<LibraryTypeRegistry>();
+        services.AddSingleton<ILibraryTypeRegistry>(sp => sp.GetRequiredService<LibraryTypeRegistry>());
+        services.AddSingleton<IItemKinds, RegisteredItemKinds>();
         services.AddSnugshelfScanning();
         services.AddSnugshelfMetadata();
         services.AddSnugshelfIntegrations();
@@ -182,7 +187,6 @@ public static class SnugshelfHost
     public static WebApplication UseSnugshelf(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        _ = app.Services.GetRequiredService<IItemKinds>();
         // Zuerst die Client-Adresse (§11), alles danach sieht die echte: Log, Limits, Admin-Netze, HSTS.
         app.UseSnugshelfForwardedHeaders();
         app.UseSnugshelfTrafficCounting();
@@ -292,8 +296,9 @@ public static class SnugshelfHost
     }
 
     /// <summary>
-    /// The component <c>ItemKind</c> as an enum of the registered kinds in <see cref="IItemKinds.All"/> order (D165); the
-    /// generator alone emits an empty schema for the value type.
+    /// The component <c>ItemKind</c> as an open string (D168 (6)): library types of addons register kinds, so no list is
+    /// fixed; the generator alone emits an empty schema for the value type. Built without the registry, which the export
+    /// never freezes.
     /// </summary>
     private static OpenApiOptions DocumentItemKind(this OpenApiOptions options)
     {
@@ -303,16 +308,21 @@ public static class SnugshelfHost
         {
             if (!IsItemKind(context.JsonTypeInfo.Type))
                 return Task.CompletedTask;
-            schema.Type = null;
+            schema.Type = JsonSchemaType.String;
             schema.Format = null;
             schema.Pattern = null;
+            schema.Enum = null;
             schema.Properties?.Clear();
             schema.Required?.Clear();
-            schema.Enum = [.. context.ApplicationServices.GetRequiredService<IItemKinds>().All.Select(k => (JsonNode)JsonValue.Create(k.Value))];
+            schema.Description = ItemKindDescription;
             return Task.CompletedTask;
         });
         return options;
     }
+
+    private const string ItemKindDescription =
+        "An item kind registered by a library type. The first-party kinds are movie, show, season, episode and clip; addon "
+        + "library types register more (GET /library-types lists them with their roles), so clients must accept unknown kinds.";
 
     private static bool IsItemKind(Type type) => (Nullable.GetUnderlyingType(type) ?? type) == typeof(ItemKind);
 

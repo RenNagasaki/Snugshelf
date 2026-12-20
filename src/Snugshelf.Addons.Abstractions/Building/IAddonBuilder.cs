@@ -6,9 +6,13 @@ using Snugshelf.Addons.Abstractions.Http;
 using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Addons.Abstractions.Jobs;
 using Snugshelf.Addons.Abstractions.Lifecycle;
+using Snugshelf.Addons.Abstractions.LibraryTypes;
+using Snugshelf.Addons.Abstractions.Notifications;
 using Snugshelf.Addons.Abstractions.Security;
 using Snugshelf.Addons.Abstractions.Store;
+using Snugshelf.Addons.Abstractions.Texts;
 using Snugshelf.Addons.Abstractions.Themes;
+using Snugshelf.Addons.Abstractions.ViewContributions;
 
 namespace Snugshelf.Addons.Abstractions.Building;
 
@@ -23,8 +27,8 @@ namespace Snugshelf.Addons.Abstractions.Building;
 /// addon's own service provider in a scope per call; that provider also resolves the host services of the contract
 /// (<see cref="IAddonStore"/>, <see cref="IAddonJobScheduler"/>, <see cref="IAddonLocks"/>, <see cref="IAddonClientEvents"/>,
 /// <see cref="IAddonAudit"/>, <see cref="IAddonNotices"/>, <see cref="Settings.IAddonSettings"/>, <see cref="IAddonSecrets"/>,
-/// <see cref="IAddonHttpClients"/>, <see cref="IItemQuery"/>, <see cref="ILibraryQuery"/>, <see cref="TimeProvider"/>,
-/// logging).</para>
+/// <see cref="IAddonHttpClients"/>, <see cref="IItemQuery"/>, <see cref="ILibraryQuery"/>, <see cref="IAddonTexts"/>,
+/// <see cref="IAddonNotifications"/>, <see cref="TimeProvider"/>, logging).</para>
 /// </summary>
 public interface IAddonBuilder
 {
@@ -139,4 +143,73 @@ public interface IAddonBuilder
     IAddonEndpointBuilder MapPut(string pattern, AddonEndpointPolicy policy, AddonRateLimit rateLimit, Func<AddonRequest, Task<AddonResult>> handler);
 
     IAddonEndpointBuilder MapDelete(string pattern, AddonEndpointPolicy policy, AddonRateLimit rateLimit, Func<AddonRequest, Task<AddonResult>> handler);
+
+    /// <summary>
+    /// A named <c>GET</c> endpoint (contract 1.3.0): <paramref name="name"/> follows <see cref="AddonNames.LocalNamePattern"/>
+    /// and gives the operation id <c>&lt;addonId&gt;:&lt;name&gt;</c> in the addon's OpenAPI document. Only named endpoints
+    /// may appear as <c>source</c>, <c>call</c> or <c>submit</c> URL in the addon's views.
+    /// </summary>
+    IAddonEndpointBuilder MapGet(string pattern, AddonEndpointPolicy policy, AddonRateLimit rateLimit, Func<AddonRequest, Task<AddonResult>> handler, string name);
+
+    IAddonEndpointBuilder MapPost(string pattern, AddonEndpointPolicy policy, AddonRateLimit rateLimit, Func<AddonRequest, Task<AddonResult>> handler, string name);
+
+    IAddonEndpointBuilder MapPut(string pattern, AddonEndpointPolicy policy, AddonRateLimit rateLimit, Func<AddonRequest, Task<AddonResult>> handler, string name);
+
+    IAddonEndpointBuilder MapDelete(string pattern, AddonEndpointPolicy policy, AddonRateLimit rateLimit, Func<AddonRequest, Task<AddonResult>> handler, string name);
+
+    /// <summary>
+    /// A library type <paramref name="name"/> (contract 1.3.0, <see cref="LibraryTypeRules.NamePattern"/>, not prefixed),
+    /// listed in <c>contributes.libraryTypes</c>; every engine of its kinds is listed in <c>contributes.engines</c> and
+    /// the translation <c>libraryTypes.&lt;name&gt;</c> exists in <c>en</c>. A name or kind a built-in type or an addon
+    /// earlier in id order registered (a kind: with a different descriptor) refuses this addon.
+    /// </summary>
+    void AddLibraryType<T>(string name)
+        where T : class, ILibraryType;
+
+    /// <summary>
+    /// A view route <c>addon/&lt;addonId&gt;/&lt;pattern&gt;</c> (literals, <c>{name}</c>, <c>{name:guid}</c>, a last
+    /// <c>{*name}</c>), listed in <c>contributes.routes</c> as <paramref name="pattern"/>. Two routes of the same shape refuse the addon.
+    /// </summary>
+    void AddViewRoute<T>(string pattern)
+        where T : class, IViewContributor;
+
+    /// <summary><c>item/{id}</c> for items of <paramref name="kinds"/>, each a kind of this addon's own library types.</summary>
+    void AddItemView<T>(params string[] kinds)
+        where T : class, IViewContributor;
+
+    /// <summary><c>library/{id}</c> for libraries of <paramref name="libraryType"/>, one of this addon's own library types.</summary>
+    void AddLibraryView<T>(string libraryType)
+        where T : class, IViewContributor;
+
+    /// <summary>
+    /// A tab of libraries of <paramref name="libraryType"/> (one of this addon's own types) at the sub-route
+    /// <c>library/{id}/addon/&lt;addonId&gt;/&lt;key&gt;</c>.
+    /// </summary>
+    void AddLibraryTab<T>(string libraryType, string key)
+        where T : class, IViewContributor;
+
+    /// <summary>
+    /// A section <paramref name="name"/> in <paramref name="slot"/> (<see cref="ViewSlots"/>), listed in
+    /// <c>contributes.slots</c> as <c>"&lt;slot&gt;:&lt;name&gt;"</c>; its section id is <c>&lt;addonId&gt;:&lt;name&gt;</c>.
+    /// </summary>
+    void AddSlotSection<T>(string slot, string name)
+        where T : class, IViewContributor;
+
+    /// <summary>A root navigation entry <c>addon:&lt;addonId&gt;:&lt;key&gt;</c>, listed in <c>contributes.navigation</c>.</summary>
+    void AddNavigationEntry<T>(string key)
+        where T : class, IViewContributor;
+
+    /// <summary>
+    /// A tab of the own settings with key <c>addon:&lt;addonId&gt;:&lt;key&gt;</c> and route
+    /// <c>addon/&lt;addonId&gt;/settings/&lt;key&gt;</c>, listed in <c>contributes.settingsTabs</c>.
+    /// </summary>
+    void AddSettingsTab<T>(string key)
+        where T : class, IViewContributor;
+
+    /// <summary>
+    /// A notification kind <c>&lt;addonId&gt;:&lt;name&gt;</c>, listed in <c>contributes.notificationKinds</c>, published
+    /// through <see cref="IAddonNotifications"/> and displayed through <typeparamref name="T"/>.
+    /// </summary>
+    void AddNotificationKind<T>(string name)
+        where T : class, IAddonNotificationDetails;
 }

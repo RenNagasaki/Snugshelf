@@ -1,3 +1,4 @@
+using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Views.Engine;
 using Snugshelf.Server.Views.Kinds.Library;
 
@@ -5,7 +6,7 @@ namespace Snugshelf.Server.Views.Routes.Browse;
 
 public static class BrowseViewServices
 {
-    /// <summary>The browse routes (home, surprise, collections, Discover, requests, search) and the library builder of movie and show libraries.</summary>
+    /// <summary>The browse routes (home, surprise, collections, Discover, requests, search) and the built-in library view of movie and show libraries.</summary>
     public static IServiceCollection AddBrowseViews(this IServiceCollection services)
     {
         services.AddSingleton<HomeSections>();
@@ -18,7 +19,8 @@ public static class BrowseViewServices
         services.AddSingleton<IViewRoute, RequestSheetViewRoute>();
         services.AddSingleton<IViewRoute, RequestsViewRoute>();
         services.AddSingleton<IViewRoute, SearchViewRoute>();
-        services.AddSingleton<ILibraryViewBuilder, ShelfLibraryViewBuilder>();
+        services.AddSingleton<ShelfLibraryViewBuilder>();
+        services.AddSingleton(new BuiltInLibraryView(ShelfLibraryViewBuilder.Covers, typeof(ShelfLibraryViewBuilder)));
         return services;
     }
 }

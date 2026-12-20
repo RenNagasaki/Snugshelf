@@ -3,9 +3,9 @@
 Binding: `docs/features/VIEWS.md` (D159 to D163), `docs/features/REQUESTS.md` D147 "Native apps". Folders:
 `Catalogue/` client catalogues (T3); `Resolution/` the resolver (`ViewResolver`, block catalogue v1 with fallbacks,
 engines, icons, annotations) and its seam (`ResolveContext`, `IDocumentDataTransform`); `Enrichment/` model enrichment
-(T7, T12); `Engine/` view engine, route table, builder seams and helpers (T8); `Root/` the `root` route (T8); `Routes/`
-view routes per area (`Browse`, `Items`, `Other`, `EntryActions`); `Kinds/` item and library builders (`Library`,
-`Video`, `YouTube`; wave 2 moves them into addons). Endpoints: `Api/ViewEndpoints.cs`.
+(T7, T12); `Engine/` view engine, route table, contribution dispatch and helpers (T8, D168); `Root/` the `root` route (T8); `Routes/`
+view routes per area (`Browse`, `Items`, `Other`, `EntryActions`); `Kinds/` built-in item and library contributions
+(`Library`, `Video`, `YouTube`; the first-party addon plans move them). Endpoints: `Api/ViewEndpoints.cs`.
 
 ## Enriched models
 
@@ -25,7 +25,8 @@ resource, an unknown or dropped section, a merged item's old id -> 404 `view.not
 
 Pipeline (`ViewPipeline`): `RouteString.Parse` (max 2048 chars, 16 segments of `[A-Za-z0-9._~:-]`, no `.`/`..`,
 query via `QueryHelpers`) -> `ViewRouteTable.Match` -> `ViewRequest` (user, `ItemService.ViewerAsync` viewer,
-language, `ResolveContext`, format, route values, query) -> `IViewRoute.BuildAsync` -> `A11yDefaults` + accent
+language, `ResolveContext`, format, route values, query, `Addons`: one lazy `IAddonAvailability` snapshot per request)
+-> `IViewRoute.BuildAsync` -> `IViewDecorator`s (`SettingsSwitcher`) -> `A11yDefaults` + accent
 (`AppearanceService`) -> `ViewResolver.Resolve` with `IDocumentDataTransform` -> `ViewUrlGuard` -> `WebUiLinks`
 (hand-off URLs not starting with `http` become `origin + path base` or `Http.BaseUrl` + path) -> `ViewJson`.
 
@@ -40,25 +41,20 @@ language, `ResolveContext`, format, route values, query) -> `IViewRoute.BuildAsy
   full catalogue v1: the resolver drops what the client lacks. Return `null` when the viewer may not see the resource
   (404). Filter every data source with `request.Viewer` (never a raw `DbSet`). `request.Redirect(route)` for a removed
   tab. Override `BuildSectionAsync` only when one section is much cheaper than the whole document.
-- `item/{id:guid}` and `library/{id:guid}` (+ `library/{id:guid}/{*sub}`) are owned by T8 and dispatch: implement
-  `IItemViewBuilder` (`CanBuild(ItemKind)`, `BuildAsync(ItemViewRequest(View, Item))`) or `ILibraryViewBuilder`
-  (`CanBuild(string libraryType)`, `BuildAsync(LibraryViewRequest(View, Library, SubRoute))`, `SubRoute` null for
-  `library/{id}`, else the rest such as `shelf`; return `null` for an unknown sub-route -> 404; a library without views,
-  `LibraryPages.Has(type)` false (clip libraries, as the WebUI's `hasLibraryPage`), is 404 before any builder). Register as singleton
-  `IItemViewBuilder`/`ILibraryViewBuilder`; the first `CanBuild` wins, else the core defaults
-  (`DefaultItemViewBuilder`: header `detailHeader` over `getItem`, actions with Play `engine video-player` when the
-  item has a version, children list over `getItemChildren`; `DefaultLibraryViewBuilder`: `posterGrid` over
-  `listItems`, no sub-routes). Defaults name no video terms and decide by role (D165): Play for a playable role with a
-  version, children for a container role. `LibraryPages.Has` and the shelf builder's `CanBuild` are capability checks
-  (a `listed` kind; the shelf grid kind = the type's first listed top-level kind); video item builders match
-  `VideoKinds` in `Kinds/Video/` only (`ArchitectureTests/ItemKindNames`). Test types: `IntegrationTests/Kinds/RoleBrowseTests`.
+- View contributions (`item/{id}`, `library/{id}`, `addon/...`, slots, navigation, settings and library tabs; built-in
+  and addon, D168): `contributions.CLAUDE.md`, read before touching `Kinds/`, `Engine/ViewDispatch` or
+  `Engine/ContributionRoutes`.
 - Video item builders (`Kinds/Video/`, Feedback J) read the play target only through `ItemService.PlayTargetAsync`
   (`resume`, `openSeasonId`, numbers, progress; no second rule in the views); `detailHeader` carries `progress` and
   `caption` as literal props from it. The YouTube library builder answers the sub-routes `videos`, `channel/{id}` and
   `playlist/{id}` and an empty state with the link handoff without a link (D164).
 - Every URL in a document must be an operation of this server: `source.url`/`next` GET, `call`/`submit`/`toggle`
   with the operation's method. `ViewUrlGuard` removes a section with a wrong source and a button with a wrong action
-  and logs an error; the kit fails on it. Build URLs only with `SourceLink`.
+  and logs an error; the kit fails on it. Build URLs only with `SourceLink`. A named addon operation
+  (`<addonId>:<name>`, indexed by `ApiOperationIndex` from the addon endpoints) counts only inside a section or toolbar
+  block whose `ViewAnnotation.AddonOwner` is that addon (set by the dispatch); host content never names one. The kit
+  reads the OpenAPI of every loaded addon for its operation check; `SchemaCheck` validates against the host document
+  only, so addon models are not schema-checked.
 - Per-entry calls (T14) bind the entry's `view.actions` through `Routes/EntryActions`: `Call(model, name, then?,
   confirm?, bodyFields...)` takes operation and method from `ModelActions.ByModel`, binds `view.actions.<name>.url` and
   each body field to `view.actions.<name>.body.<field>`. Never put action or text objects into entries and never use

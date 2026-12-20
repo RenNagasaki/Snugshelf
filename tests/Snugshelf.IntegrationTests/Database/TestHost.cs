@@ -9,8 +9,8 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Core;
+using Snugshelf.Addons.Abstractions.LibraryTypes;
 using Snugshelf.Core.Data;
-using Snugshelf.Core.Libraries;
 using Snugshelf.Server;
 using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Http;
@@ -54,10 +54,10 @@ public sealed class TestHost : IAsyncDisposable
     public string Messages => string.Join(Environment.NewLine, Logs.RenderedWithProperties());
 
     /// <param name="extraLibraryTypes">
-    /// Library type handlers registered in addition to the built-in ones (D165 role tests with test library types).
+    /// Contract library types registered as built-ins after the video types (D165 role tests with test library types).
     /// </param>
     public static async Task<TestHost> StartAsync(string root, IReadOnlyDictionary<string, string?> settings, CancellationToken cancellationToken,
-        Action<IServiceCollection>? configureServices = null, IReadOnlyList<ILibraryTypeHandler>? extraLibraryTypes = null)
+        Action<IServiceCollection>? configureServices = null, IReadOnlyList<ILibraryType>? extraLibraryTypes = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         var startedUtc = DateTime.UtcNow;
@@ -93,8 +93,8 @@ public sealed class TestHost : IAsyncDisposable
                     builder.Services.Remove(setup);
                 builder.Services.Configure<KestrelServerOptions>(o => o.Listen(IPAddress.Loopback, 0));
             }
-            foreach (var handler in extraLibraryTypes ?? [])
-                builder.Services.AddSingleton<ILibraryTypeHandler>(handler);
+            foreach (var type in extraLibraryTypes ?? [])
+                builder.Services.AddSingleton(type);
             configureServices?.Invoke(builder.Services);
 
             var app = builder.Build();

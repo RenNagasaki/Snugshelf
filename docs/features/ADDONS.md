@@ -5,8 +5,10 @@
 > the M8 plans "Addon contract and loader", "Addon installation and updates" and "Neutral core tables and first-party
 > addons" (ROADMAP M8). **Built (M8 wave 1, D161):** the contract (2.1), the host registries (3), manifest and loading
 > (4.1, 4.2), enable and disable (4.3), the addon store (6.2) and the endpoints with the admin API and the restart
-> (10); sections marked "as built" describe the code. Installation (7), the extension points of 1.1 and 9.2, views,
-> forms and translations (5) follow in the later plans.
+> (10); sections marked "as built" describe the code. **Built (M8 wave 2, D168, contract 1.3.0):** library types,
+> view contributions, notification kinds, translations, named endpoints, the library type rows of 9.2 and the
+> built-in video types on the contract (2.1, 3, 4.1, 5, 9.2, 10). Installation (7), the other extension points of 1.1
+> and 9.2 and settings forms (5.4) follow in the later plans.
 
 An **addon** is a .NET package that the server loads in-process and that contributes functions through one public
 contract. First-party addons ship in the image and use only that contract; third-party addons are installed by the
@@ -30,7 +32,6 @@ point** (a contract kind an addon can fill), **core** (everything that is not an
 | Request backend | sends approved requests, reports state and holdings (D146, D148) | Sonarr/Radarr |
 | Media manager | ownership of files by path, unmonitor, file deletion through the manager, a "monitored" rule condition, webhook (D12, D20, D145) | Sonarr/Radarr |
 | Import source | `IWatchHistorySource` (D22, D40, D90, D91) and the self-import flow | Plex |
-| Notification transport | delivery of notification box entries over another transport (mail, push) | none yet; the box itself is core |
 | Feed source | external channels with entries users follow and watch through an embedded engine (D155 (i)); YouTube reads live from each user's linked account instead (D164) and uses no feed-source rows | none yet (podcasts later) |
 | Theme source | theme music candidates (URL, ISO 639-1 language or unknown, audio media type) for a movie or show; the host downloads, filters by language and selects per user (contract 1.1.0, D162; amends D155 (c): addon sources may serve movies) | tvthemes (built-in source `snugshelf:tvthemes`, shows only, first in order) |
 
@@ -38,11 +39,16 @@ Per addon, beside its extension points: views and sections (section 5), settings
 timers, home hubs, notification kinds, D63 steps, purge, merge, user deletion and export handling of its data, client
 event types, security audit kinds, CSP sources, endpoints, health and metrics (section 3).
 
+**Order (D168 (1)):** four serial plans, one contract minor each: library types and views 1.3.0 (built), metadata and
+catalogue providers 1.4.0, request backends and media managers 1.5.0, import and feed sources with user-scoped secrets
+1.6.0.
+
 ### 1.2 Later extension points
 
-Not part of M8, named so the contract leaves room: deletion actions beyond the media manager, rule conditions beyond
-"monitored", external sources, subtitle providers, auth (OIDC), scrobbling, home blocks as a kind of their own, Live TV
-sources, metadata export.
+Not part of M8, named so the contract leaves room: notification transport (delivery of notification box entries over
+mail or push; comes with e-mail and push, D168 (1); the box itself is core), deletion actions beyond the media manager,
+rule conditions beyond "monitored", external sources, subtitle providers, auth (OIDC), scrobbling, home blocks as a kind
+of their own, Live TV sources, metadata export.
 
 ## 2. Contract
 
@@ -70,11 +76,13 @@ sources, metadata export.
   `VisibleItemsFor`, never removed items, at most 500 per result), `TimeProvider` and logging. Health uses the own
   types `IAddonHealthCheck` and `AddonHealthResult` (`Healthy` or `Degraded`), HTTP the own endpoint abstraction of
   section 10 (`AddonRequest`, `AddonResult`, no ASP.NET type), so the shared list stays the measured one of 4.2.
-  `IHttpClientFactory` and HealthChecks are not exposed. `INotificationPublisher`, addon translations and the item
-  writer for library types come with the first-party addons plan (D161 (7)). Local names (job, timer, lock, event,
+  `IHttpClientFactory` and HealthChecks are not exposed. Addon notification kinds (published through
+  `IAddonNotifications`), addon translations and the parse result that feeds the scanner as the item writer of library
+  types came with contract 1.3.0 (D161 (7), amended by D168 (1)). Local names (job, timer, lock, event,
   audit kind, setting, hub, health check, meter, client name, notice code) match `^[a-z0-9][a-z0-9-]{0,63}$`; the host
   prefixes them with the addon id. One namespace per folder: `Building`, `Jobs`, `Events`, `Store`, `Settings`,
-  `Security`, `Http`, `Items`, `Lifecycle`, `Health`, `Themes` (1.1.0), plus `Views` (1.2.0) of the server views plan.
+  `Security`, `Http`, `Items`, `Lifecycle`, `Health`, `Themes` (1.1.0), plus `Views` (1.2.0) of the server views plan
+  and `LibraryTypes`, `ViewContributions`, `Notifications`, `Texts` (1.3.0).
 - **As built (contract 1.1.0, D162, minor = additive):** namespace `Themes` with `IThemeSource.FindAsync(ThemeQuery,
   CancellationToken)`, `ThemeQuery(ContentKind, Title, Year, ExternalIds, OriginalLanguage)` (`ThemeContentKind.Movie`
   `movie` or `Series` `series`; external ids such as `tmdb`, `tvdb`, `imdb`; original language ISO 639-1 or `null`),
@@ -94,6 +102,30 @@ sources, metadata export.
   the fixture `Snugshelf.Addons.Fixtures.Full` still requires `>=1.1`. The resolver, the block catalogue v1 and the
   binding-position rules stay in the host (`src/Snugshelf.Server/Views/Resolution/`); an addon builds unresolved
   documents and the host resolves them (VIEWS.md 6.4).
+- **As built (contract 1.3.0, D168, minor = additive):** `ContractInfo.Version` and the assembly version are 1.3.0;
+  the fixture `Snugshelf.Addons.Fixtures.Library` (`org.example.books`) requires `>=1.3 <2`.
+  - `LibraryTypes`: `ILibraryType` (`Name`, `Kinds`, `HasFolders`, `HasItems`, `ParsePath` to `ParsedPath`,
+    `LibrarySettingsImpact`/`ItemSettingsImpact` to `SettingsImpact` `None`/`Rematch`/`RefreshThenRematch`,
+    `ValidateLibrarySettings`/`ValidateItemSettings` to `SettingsProblem(code, field, detail)` or `null`);
+    `KindDescriptor(name, role, flags, content, engine)` with `KindRole` (`Standalone`, `Series`, `SeriesGroup`,
+    `SeriesEntry`), `KindFlags` (`Progress`, `Listed`, `FillerCapable`), `KindContent` (`Movie`, `Series`) and the
+    engine (required for a playable role, refused for a container); `ParsedPath`/`ParsedLevel` compared by value (a
+    double episode's end in `ParsedLevel.IndexNumberEnd`); `KindRoles.FormChain`; `LibraryTypeRules`
+    (`^[a-z0-9][a-z0-9-]{0,31}$`, named apart from the core's `LibraryTypeNames`); `Engines` (the five native engines
+    of 5.3). A type without items has no kinds.
+  - `ViewContributions`: `IViewContributor` (`BuildAsync`; default `BuildSectionAsync` takes a section of the built
+    document; default `BuildNavigationEntryAsync` returns `null`), `AddonViewRequest` (viewer, user id, `AdminView` =
+    admin user in an admin-capable catalogue, language, format, route, values, query, slot, and the `getItem`/
+    `getLibrary` JSON the host already loaded), `AddonNavigationEntry(label, route, icon, badge)`, `ViewSlots`
+    (`item.after-header`, `item.after-actions`, `item.after-children`, `item.end`, `search.results`).
+  - `Notifications`: `IAddonNotifications.PublishAsync(AddonNotificationDraft)` (local kind, dedupe key, payload,
+    item, library or `AddonCatalogueTarget`), `IAddonNotificationDetails.ResolveAsync` per kind (title, details,
+    line).
+  - `Texts`: `IAddonTexts` over `translations/<lang>.json` (5.5).
+  - Builder: `AddLibraryType<T>(name)`, `AddItemView<T>(kinds)`, `AddLibraryView<T>(type)`, `AddLibraryTab<T>(type,
+    key)`, `AddViewRoute<T>(pattern)`, `AddSlotSection<T>(slot, name)`, `AddNavigationEntry<T>(key)`,
+    `AddSettingsTab<T>(key)`, `AddNotificationKind<T>(name)`; named endpoints are extra `Map*` overloads with a
+    trailing `name` (overloads, not an optional parameter, so 1.2 binaries keep binding).
 - Layout (D160): the namespace `Snugshelf.Addons.Abstractions.Views` holds the document model of VIEWS.md and is owned
   by the server views code (contract 1.2.0, D163); the rest of the assembly is the addon contract. The assembly carries its own version
   (1.0.0 at the start) and requests Microsoft.Extensions at the baseline 10.0.0 (section 4.2), checked by
@@ -102,6 +134,19 @@ sources, metadata export.
 - **Compatibility:** an addon names the contract range it was built against (`>=1.3 <2`). The server provides one
   contract version; an addon outside the range is not loaded (section 4.2). Minor versions only add; a major version
   is a break and the server supports the previous major for at least 12 months (like the view format, VIEWS.md 7.1).
+
+**Core and contract (as built, 1.3.0, D168 (2)).** Built-in and addon contributions meet the core through one host
+adapter each, so the first-party addon plans only move code into packages:
+
+| Core side | Contract side | Host adapter |
+|---|---|---|
+| `ILibraryTypeHandler` (Core), reached only through the frozen `ILibraryTypeRegistry` | `ILibraryType` (built-in `MoviesType`, `ShowsType`, `ClipsType`, `YouTubeType` in `Snugshelf.LibraryTypes.Video`, and addon types) | `Server/Addons/Registries/ContractLibraryTypes` (built-ins first, then addon types by addon id; frozen after start step 8a) |
+| `ItemKindDescriptor`, `ItemKindRole`, `ItemKindFlags`, `ContentKind`; `IItemKinds` (`RegisteredItemKinds` over the registry) | `KindDescriptor`, `KindRole`, `KindFlags`, `KindContent` (same values) | the same adapter |
+| `ParsedMediaPath`/`ParsedItem`; `LibraryPathParseException` (a scan error of one file) | `ParsedPath`/`ParsedLevel` | the same adapter checks the chain |
+| type-owned settings checks (`ValidateLibrarySettings`, `ValidateItemSettings`; core `ISettingsValidator`s run after them) | `SettingsProblem` | the same adapter; an addon code answers 400 `<addonId>.<code>` |
+| view routes (`IViewRoute`) for `item/{id}`, `library/{id}`, `addon/{addonId}/{*path}`; built-in `ItemViewContributor`, `LibraryViewContributor`, `RouteViewContributor` | `IViewContributor`, `AddonViewRequest` | `Server/Addons/Registries/ContractViews` and `Server/Views/Engine/ViewDispatch` |
+| `INotificationKinds`, `INotificationPublisher`, `INotificationKindDetails` | `IAddonNotifications`, `IAddonNotificationDetails` | `Server/Addons/Registries/AddonNotificationKinds`, `Server/Addons/Hosting/AddonNotifications` |
+| server texts (`IServerTexts`), localized problem details | `IAddonTexts` | `Server/Addons/Hosting/AddonTexts`, `Server/Addons/Http/AddonProblemTexts` |
 
 ### 2.2 Neutral terms in core contracts
 
@@ -161,8 +206,9 @@ exist, and refuses the later addon once addons register kinds.
 **As built (M8 wave 1, D161 (4)).** The builder has one method group per row. The host validates every registration
 after `Configure` returns and commits the addon to the registries only when every check passed (section 4.2); the
 registries are sealed before start step 15, so nothing changes while the server runs. Because every name carries the
-addon id, a collision can only happen inside one addon (registered twice refuses it); library types, routes and root
-navigation keys are not registered in wave 1.
+addon id, a collision can only happen inside one addon (registered twice refuses it). Library types and item kinds
+(not prefixed), view routes, navigation and settings tab keys can collide with built-ins and earlier addons since
+contract 1.3.0 (rows below, D168 (4)).
 
 | Registry | As built |
 |---|---|
@@ -179,7 +225,11 @@ navigation keys are not registered in wave 1.
 | D63 steps | housekeeping: one host step `addons` (order 1000) runs one batch of one addon step per call inside a savepoint, a failing step is rolled back to the savepoint, reported and skipped, and the run fails at its end; restore follow-up: in start step 9 (section 6.2); start-up: one host step in `StartupSlots.Addons` (20) runs the addon steps by addon id then step name, a failing step is logged, raises a notice and the start continues |
 | Home hubs | `AddHomeHub<T>(name, order, titles)`, order 100..199, title per language with `en` required; one host hub (order 100) asks every addon hub in order, keys `<addonId>:<name>`, title from `Accept-Language` (`en`, `de`, fallback `en`); the hub returns item ids, the host filters them by visibility and the request's library and trims them |
 | Health and metrics | `AddHealthCheck<T>(name)`: one host check `addons` (ready tag) runs every addon check with a 2 s timeout, an exception or timeout reports degraded, never unhealthy; `AddMeter(name)` returns `<addonId>.<name>` for the addon's own `Meter`, listed in `GET /addons`; there is no metrics export |
-| Endpoints | `MapGet`, `MapPost`, `MapPut`, `MapDelete` (section 10) |
+| Endpoints | `MapGet`, `MapPost`, `MapPut`, `MapDelete` (section 10); since 1.3.0 an overload with a trailing `name` per method gives the operation id `<addonId>:<name>` in the addon's OpenAPI (`AddonRegistry.FindOperation` maps it back); only named endpoints may appear in the addon's views |
+| Library types (1.3.0, D168) | `AddLibraryType<T>(name)`, listed in `contributes.libraryTypes`, resolved once as a singleton. Refused: a name outside `^[a-z0-9][a-z0-9-]{0,31}$` or already registered by a built-in type or an addon earlier in id order; a kind with a different descriptor than the same kind elsewhere (an equal descriptor is accepted); kinds that cannot form a chain (`standalone`, or `series` + `series-group` + `series-entry`); a type without items that registers kinds; a playable kind without an engine or with one missing from `contributes.engines`, a container with an engine; no `en` translation `libraryTypes.<name>`. Built-in conflicts end the start with exit code 79 (`LibraryTypesInvalid`). The registry is frozen right after start step 8a; types and kinds change only at the next start |
+| View contributions (1.3.0, D168) | `AddItemView<T>(kinds)` (own kinds only), `AddLibraryView<T>(type)` and `AddLibraryTab<T>(type, key)` (own types only; tab at `library/{id}/addon/<addonId>/<key>`), `AddViewRoute<T>(pattern)` (`addon/<addonId>/<pattern>`, listed in `contributes.routes`), `AddSlotSection<T>(slot, name)` (`contributes.slots` as `<slot>:<name>`, section id `<addonId>:<name>`), `AddNavigationEntry<T>(key)` (`contributes.navigation`, key `addon:<addonId>:<key>`), `AddSettingsTab<T>(key)` (`contributes.settingsTabs`, key `addon:<addonId>:<key>`, route `addon/<addonId>/settings/<key>`). Refused: an unknown slot, a key a built-in uses, two routes of the same shape (also against built-in routes). Served per section 5.1 |
+| Notification kinds (1.3.0, D168) | `AddNotificationKind<T>(name)` (`contributes.notificationKinds`), kind `<addonId>:<name>` (`UserNotification.Kind` up to 200 characters); published through `IAddonNotifications` (the host prefixes the kind, the publisher refuses a kind outside the registry), displayed through `T` (`IAddonNotificationDetails`, inside `AddonFailureGuard`; a failure lists the rows without details). The kind registry `INotificationKinds` lists the core kinds, then the kinds of addons `IAddonAvailability` counts for `notificationKinds`, by addon id and registration order, asked per call |
+| Translations (1.3.0, D168) | `translations/<lang>.json` loaded before `Configure` (section 4.2) and exposed as `IAddonTexts` (5.5) |
 | Theme sources | `AddThemeSource<T>(name)` (contract 1.1.0, D162), stored source name `<addonId>:<name>` (`ItemTheme.SourceName`, at most 200 characters); the host adapter `AddonThemeSources` implements the core `IThemeSourceProvider`: built-in `snugshelf:tvthemes` first, then addon sources by addon id and registration order. A metadata refresh run (only with `ThemeDownload` on) asks each source once per movie or show outside core transactions, inside `AddonFailureGuard` with a 10 s limit; an exception or the limit keeps the source's rows, an empty answer removes them. The host keeps per language at most one candidate whose language is `null`, the original language or a UI language and for which no local file of that language exists, downloads it (10 MiB, media type checked) to `{Paths:Cache}/themes/<sha256(source+url)[..16]>.<ext>` and selects the variant per user (D162) |
 
 Failures of addon code outside core transactions (event handlers, rules, timers, steps) are caught, logged with the
@@ -227,9 +277,11 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
   `timers`, `locks`, `clientEvents`, `auditKinds`, `settings`, `hubs`, `healthChecks`, `themeSources` (contract 1.1.0,
   D162) and `steps` (local names; steps of
   all three D63 kinds by their `Name`), `endpoints` (`"<METHOD> <pattern>"`, for example `"GET items/{id}"`) and `csp`
-  (`"<directive> <host>"`, for example `"img-src images.example.org"`). Every registration under a checked key must be
-  listed; the manifest may list more. `libraryTypes`, `engines` and `routes` are accepted and shown, but nothing
-  registers them in wave 1. Meters, merge policies, the store upgrade, export parts, domain event subscriptions and
+  (`"<directive> <host>"`, for example `"img-src images.example.org"`); since contract 1.3.0 (D168) also
+  `libraryTypes` (type names), `engines` (every engine of the addon's playable kinds), `routes` (route patterns relative
+  to `addon/<addonId>/`), `slots` (`"<slot>:<name>"`, for example `"item.end:notes"`), `navigation`, `settingsTabs`
+  (local keys) and `notificationKinds` (local names). Every registration under a checked key must be listed; the
+  manifest may list more. Item and library views and library tabs need no entry (they follow the library type). Meters, merge policies, the store upgrade, export parts, domain event subscriptions and
   store callbacks need no entry.
 
 ### 4.2 Loading
@@ -299,12 +351,18 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
   8. shared assembly versions: no assembly of the addon references a shared assembly in a higher version than the
      host carries; read from metadata before anything loads, the reason names the assembly, the referenced and the
      host version;
-  9. the own load context resolves the entry assembly and the entry type;
-  10. `Configure` without exception;
-  11. setting values valid;
-  12. contributions valid (section 3 rules, `contributes` of 4.1);
-  13. the store upgrade (6.2);
-  14. pending restore follow-up steps (6.2), when the row is marked `RestorePending`.
+  9. translations (5.5, contract 1.3.0): every `translations/<lang>.json` parses and every pattern formats ("Invalid
+     translations: ...");
+  10. the own load context resolves the entry assembly and the entry type;
+  11. `Configure` without exception;
+  12. setting values valid;
+  13. contributions valid (section 3 rules, `contributes` of 4.1), checked against the built-in names and the addons
+      loaded earlier in id order;
+  14. the store upgrade (6.2);
+  15. pending restore follow-up steps (6.2), when the row is marked `RestorePending`.
+
+  After the last addon the library type registry is frozen (start step 8a ends in a `finally`, so a loader that throws
+  still freezes the built-in types); a built-in conflict ends the start with exit code 79 (D168 (5)).
 
   Registrations collect in a staging registry and reach the host registries only after the last check; a failure
   discards them, disposes the addon's service provider and unloads its load context. A failed addon gets
@@ -326,6 +384,13 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
   keeps running until then, but `IAddonAvailability` no longer counts it. `GET /api/v1/addons` reports
   `restartPending` while any `Enabled` value differs from this start (a row created after the start counts when it is
   enabled).
+- **What follows at once and what at the next start (D168 (5), as built):** library types and item kinds are fixed per
+  start: a type whose addon is disabled while the server runs stays registered (scanned, listed in
+  `listLibraryTypes`) until the restart. Everything that reads `IAddonAvailability` follows at once: the addon's view
+  routes answer 404, its slot sections, navigation entries, settings tabs and library tabs are left out, its item and
+  library views give way to the core default views, its notification kinds drop out of the registry (rows hidden,
+  prefs kept) and its theme sources are not asked. `setAddonEnabled` publishes the client event `addons-changed`
+  (`addonId`, `enabled`, every signed-in user) after the commit, so clients reload the views stale on it.
 - **Remove** deletes the package at the next start and keeps its data (store rows and neutral table rows) marked as
   belonging to a missing addon; the admin deletes the data explicitly ("Delete data", a job, security audit entry).
   Reinstalling the same id finds its data again.
@@ -344,6 +409,37 @@ An addon contributes through `IViewContributor`:
   and capabilities for addon content exactly as for core content (VIEWS.md 6.4), and validates every `call` and
   `submit` URL against the routes the server and the addon registered.
 
+**As built (contract 1.3.0, D168).** One dispatch serves built-in and addon contributions (`ContractViews`,
+`ViewDispatch`); the slots map to builder methods:
+
+| Slot | Contribution | Placement |
+|---|---|---|
+| `home` | `AddHomeHub` (contract 1.0.0, section 3), not a view contribution | the host hub, order 100..199 |
+| `item/{id}` `after-header`, `after-actions`, `after-children`, `end` | `AddSlotSection` with `item.after-header`, `item.after-actions`, `item.after-children`, `item.end` | behind the sections `header`, `actions`, `children`/`seasons`/`episodes` (each falling back to the slot before when the document lacks it), `item.end` last |
+| `library/{id}` tab | `AddLibraryTab` (own types only) | `library/{id}/addon/<addonId>/<key>`; the library view and every tab start with a `tabs` switcher (Start, then each tab labelled with its document's title) |
+| `search` | `AddSlotSection` with `search.results` | appended after the core result sections |
+| `settings` | `AddSettingsTab` | key `addon:<addonId>:<key>`, route `addon/<addonId>/settings/<key>`, after the built-in tabs in every settings switcher |
+| `notifications` | `AddNotificationKind` (section 3) | the rows of the kind in `notifications` and a switch in `settings/notifications` |
+| `root` | `AddNavigationEntry` (`BuildNavigationEntryAsync`) | key `addon:<addonId>:<key>` to `addon/<addonId>/<route>`, after the core entries in the default order and by `User.SidebarOrder` like every entry; an icon outside the icon list (VIEWS.md 6.5) is dropped |
+
+- **Order:** core sections first, then addon sections by addon id and registration order. Slot section ids are
+  `<addonId>:<name>`.
+- **Availability:** one `IAddonAvailability` snapshot per view request; only contributions of available addons are
+  asked. `addon/{addonId}/{*path}` of an unknown or unavailable addon, or a path none of its routes matches, is 404
+  `view.not_found`.
+- **Limits and failures:** every addon call runs in `AddonFailureGuard` with 5 s. A slot section, tab label or
+  navigation entry that throws, is late or is `null` is left out; an addon document (route, item, library or tab view)
+  that throws or is late answers 500 `server.internal_error` with the addon id in `detail`.
+- **URL guard:** a `call`, `submit` or `source` URL in addon content may name a documented host operation or a named
+  endpoint of the addon that owns the section or toolbar block (`ViewAnnotation.AddonOwner`, set by the dispatch);
+  anything else, also another addon's endpoint, is removed like an unknown host URL. Host content never names an addon
+  operation.
+- **Admin content:** `AddonViewRequest.AdminView` is true only for an admin whose catalogue reports `admin: true`; an
+  admin with `admin: false` gets no admin section (VIEWS.md 11).
+- **Staleness:** a view carries `addons-changed` in `staleOn` only where a loaded addon has a contribution of the
+  matching key (slot sections, navigation, settings tabs) or the item or library is of a type that is not built in;
+  documents without addon content stay as before (golden fixtures, `tests/Snugshelf.IntegrationTests/Views/Golden`).
+
 ### 5.2 Library type views
 
 A library type owns the views of its items and libraries: it answers `item/{id}` for items of its kinds and may add
@@ -351,24 +447,17 @@ or replace library tabs. The core provides the default views (detail header, chi
 playable role, the generic grid tab); a type replaces only what it needs. Clips, movies and shows of the video addon
 use exactly this mechanism, so the core views carry no video terms.
 
-**Pre-contract seams (M8 wave 1, D163):** until wave 2 brings `IViewContributor`, the host uses three internal
-interfaces in `src/Snugshelf.Server/Views/Engine/`, which wave 2 replaces with the contract:
-
-- `IViewRoute` (`Pattern`, `BuildAsync`, optional `BuildSectionAsync`): one route of the route table (literals,
-  `{name}`, `{name:guid}`, a last `{*name}`; more literals win, two routes of the same shape refuse the start).
-- `IItemViewBuilder` (`CanBuild(ItemKind)`): answers `item/{id}` for its kinds; the host owns the route and dispatches
-  to the first builder that accepts the kind, else to the core default (`DefaultItemViewBuilder`: header over
-  `getItem`, play action when the item has a version, children list over `getItemChildren`).
-- `ILibraryViewBuilder` (`CanBuild(libraryType)`): answers `library/{id}` and its sub-routes (`SubRoute`, `null` for
-  the library itself; an unknown sub-route answers 404); default `DefaultLibraryViewBuilder` (a `posterGrid` over
-  `listItems`, no sub-routes).
-
-The video builders (movie, show, season, episode and clip in `Views/Kinds/Video/`, the tabbed shelf builder for movie,
-show and clip libraries in `Views/Kinds/Library/`) and the YouTube library builder (`Views/Kinds/YouTube/`, with the
-watched toggle over `view.actions.watched`/`unwatched`) are host builders that move into `snugshelf.video` and
-`snugshelf.youtube` in wave 2. Because every core library type has a host builder, `DefaultLibraryViewBuilder` is
-reached only by addon library types today and has no host test through a real library yet; a test with a fixture
-addon library type belongs to wave 2.
+**As built (contract 1.3.0, D168 (2), (5)).** `IItemViewBuilder` and `ILibraryViewBuilder` (the pre-contract seams of
+D163) are gone. `item/{id}` loads the item for the viewer (a hidden, unknown or merged-away id answers 404 before any
+contribution runs) and dispatches by its kind: the built-in view (`Views/Kinds/Video/`), else `AddItemView` of the
+kind's addon while it is available, else the core default (`DefaultItemViewBuilder`: header over `getItem`, play with
+the engine of the kind's descriptor for a playable role with a version, children list over `getItemChildren` for a
+container role). `library/{id}` and its sub-routes load the library for the user (hidden, unknown or a library without
+views answers 404) and dispatch by its type: the built-in shelf or YouTube view answers its own sub-routes; an addon
+type's `AddLibraryView` answers `library/{id}` and its tabs; a type not registered at this start or whose addon is
+unavailable gets `DefaultLibraryViewBuilder` (a `posterGrid` over `listItems`, no sub-routes). The built-in views are
+`ItemViewContributor`, `LibraryViewContributor` and `RouteViewContributor` subclasses that keep their names and
+documents (D168 (3)); the first-party addon plans move them into `snugshelf.video` and `snugshelf.youtube`.
 
 ### 5.3 Engines
 
@@ -382,13 +471,23 @@ Library settings, item settings and addon settings are described as forms (VIEWS
 addon's validator (the current `ISettingsValidator` pattern). Addon settings forms appear under
 `admin/addons/<addonId>` and are served to admin-capable clients only; library settings forms appear in the library
 editor of the same clients. Secret fields are write-only and stored through the contract's secret store (encrypted with
-the server's keys like today's API keys of external services).
+the server's keys like today's API keys of external services). The library settings of an addon type are stored and handed
+to the type with their keys exactly as the client sent them; built-in types keep the upper-case first letter their
+handlers read (`episodeOrdering` -> `EpisodeOrdering`, DATA_MODEL `Library`).
 
 ### 5.5 Translations
 
 `translations/<lang>.json` holds the addon's texts by key; the server resolves them with the request language and
 falls back to the addon's English text. Texts follow [sprache.md](../sprache.md); first-party addon texts are checked
 by the same tests as core server texts. Addon problem codes carry the addon id as prefix.
+
+**As built (contract 1.3.0, D168):** one file per language below `translations/` (lowercase tag, a flat JSON object of
+strings), each value an ICU MessageFormat pattern (the server's `MessageFormat` package); a file that does not parse or
+a pattern that does not format refuses the addon at load. `IAddonTexts.Format(language, key, arguments)` takes the language, else
+its primary subtag (`de` for `de-AT`), else `en`, else the key itself (CLDR plural rules of the language). Keys the host reads: `libraryTypes.<name>` (the
+type's label in `listLibraryTypes`, `en` required), `notificationKinds.<name>` (the switch label, else the kind) and
+`problems.<code>`: a problem of the addon without `detail` gets this translation in the request language (else `en`);
+without one `detail` stays absent.
 
 ## 6. Storage
 
@@ -554,7 +653,7 @@ list of `https` URLs; there is no built-in repository and no repository URL in t
 | Addon | Contributes | From today's module |
 |---|---|---|
 | `snugshelf.video` | library types movies, shows, clips; kinds `movie`, `show`, `season`, `episode`, `clip`; their views; anime setting | `Snugshelf.LibraryTypes.Video` |
-| `snugshelf.youtube` | library type `youtube`, the per-user account link (D164), `youtube-embed` engine use, notification kind, job `youtube-feeds` | `YouTubeHandler`, `Snugshelf.Integrations/YouTube` |
+| `snugshelf.youtube` | library type `youtube`, the per-user account link (D164), `youtube-embed` engine use, notification kind, job `youtube-feeds` | `YouTubeType`, `Snugshelf.Integrations/YouTube` |
 | `snugshelf.tmdb` | metadata provider and catalogue provider (Discover lists, title details, trailers, person titles, TMDB collections, the AniList current season list with its mapping job) | `Snugshelf.Metadata` (TMDB, Discover, anime) |
 | `snugshelf.nfo` | metadata provider from NFO files | `Snugshelf.Metadata` (NFO) |
 | `snugshelf.arr` | request backend and media manager for Sonarr and Radarr (ownership, unmonitor, deletion, `inArrMonitored`, webhook, path mappings, library sync) | `Snugshelf.Integrations` (*arr), *arr parts of `Snugshelf.Cleanup` |
@@ -571,13 +670,14 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
 
 | Feature | Behaviour |
 |---|---|
-| Libraries of a disabled library type | stay, are not scanned or refreshed, are hidden from non-admins; admins see them marked "addon disabled"; items, history and states stay |
-| Deletion rules on such libraries | armed rules go to DryRun with an admin notice (pattern of D145 (4)) |
+| Libraries of a disabled library type | stay, are not scanned or refreshed, are hidden from non-admins; admins see them marked "addon disabled"; items, history and states stay. **As built (D168), for a type not registered at this start:** non-admin viewers lose the library from `ItemViewer.LibraryIds` (`AvailableTypeVisibility`), so every list, root entry, view and event leaves it out and `getLibrary` and its items answer 404; items of kinds no registered type provides are inert for admins too (`getItem` 404, D165 (7)); admins see the library in `listLibraries` with `typeAvailable: false` (WebUI marker "addon disabled"); manual scan, refresh and trickplay, a job start with its `libraryId` and `PUT /libraries/{id}` answer 409 `library.type_unavailable`; scheduled, watcher, nightly and queued `scan`, `metadata-refresh` and `trickplay` jobs on it succeed without work with the result counter `typeUnavailable` 1; the scan schedule and the watcher skip it. A type disabled while the server runs stays registered until the next start (4.3) |
+| Deletion rules on such libraries | armed rules go to DryRun with an admin notice (pattern of D145 (4)). **As built (D168):** start step `cleanup-library-type` (slot 12, every start) puts every armed rule with a library whose type is not registered at this start into DryRun with reason and notice `cleanup.rule.library_type_unavailable`; the rule stays in DryRun after the addon is back (D145 (4)) |
 | Deletion through a media manager (`DeleteViaArr`) | armed rules that need the manager go to DryRun with notice `cleanup.rule.manager_unavailable`; never a fallback to direct deletion (D12); the rule condition "monitored" counts as unknown, so rules with it do not match |
 | Requests without a request backend | creating is refused with 409 `feature.unavailable`; open requests stay and show their last state |
 | Discover, requests, recommendations of Discover titles, person titles, TMDB collections without a catalogue provider | off: their views and navigation entries are absent, their operations answer 409 `feature.unavailable`; stored wishes, requests and recommendations stay |
 | Metadata without any provider | items keep their metadata; refresh and match report "no provider" |
-| Live TV fillers | Live TV asks the capability "filler-capable kinds"; without the video addon no kind is filler-capable: channels run without fillers and an admin notice names them |
+| Live TV fillers | Live TV asks the capability "filler-capable kinds"; without the video addon no kind is filler-capable: channels run without fillers and an admin notice names them. **As built (D168):** the clip filter takes only filler-capable kinds of registered types, so fillers of an unregistered type drop out by themselves; start step `livetv-fillers` (slot 12, every start) raises `livetv.fillers_unavailable` (scope = channel id) for each channel whose every filler preset draws from a library of a type not registered at this start |
+| Notifications of an addon kind (D168 (9), as built) | rows of a kind outside the registry (addon disabled or missing) stay stored, are not listed and do not count as unread; stored prefs keep the kind; both are back when the addon is available again, without a restart |
 | Import without its source | archived sources stay archived; runs are refused; matched events stay (D44) |
 | YouTube (D164) | links, mutes, seen ids and watched states stay; nothing is read from YouTube; the library is hidden as above |
 | Theme sources (D162, as built) | sources follow `IAddonAvailability` when a refresh run starts, no restart needed: from the next refresh of a movie or show a disabled addon's sources are not asked and their `ItemTheme` rows of that item are removed; local and `snugshelf:tvthemes` rows stay; until then the stored rows keep playing |
@@ -608,8 +708,10 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
   given inputs (a hash over the addon id and the length-prefixed inputs; a matching `If-None-Match` answers 304). A
   handler that throws answers 500 `server.internal_error` with the addon id in `detail`; an invalid JSON body answers
   400 `request.invalid`. Endpoints exist only after the registries are sealed and are left out of the host's
-  `openapi.json`; how first-party addons keep their legacy paths in it is designed in wave 2. Problem texts are not
-  localized yet (wave 2).
+  `openapi.json`; first-party addons keep their legacy paths in it with the video/youtube first-party addon plan
+  (D168 (1)). Since contract 1.3.0 a named endpoint (`Map*` overload with a trailing `name`) carries the operation id
+  `<addonId>:<name>` in the addon's OpenAPI and may appear in the addon's views (5.1); a problem without `detail` gets
+  the addon's `problems.<code>` translation (5.5).
 - **`GET /api/v1/addons`** (`listAddons`, admin): `{ restartAllowed, restartPending, addons[] }`; per addon id,
   version, status, reason, enabled, `restartPending`, names, publisher, license, source, contributes, contract range,
   CSP sources, engines and meters. An addon that is not loaded shows the manifest data when its folder is readable;
@@ -619,7 +721,7 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
   404 `addon.not_found` for an unknown id.
 - **`GET /api/v1/addons/{id}/openapi.json`** (`getAddonOpenApi`, admin): OpenAPI 3.1.1 built from the addon's endpoint
   descriptors with the host's JSON options, paths from the server root, `x-snugshelf-policy` and
-  `x-snugshelf-rate-limit` per operation, no `operationId`, a `default` response when the addon declared none; 404
+  `x-snugshelf-rate-limit` per operation, `operationId` `<addonId>:<name>` only for named endpoints, a `default` response when the addon declared none; 404
   `addon.not_found` for an unknown or not loaded addon.
 - **`POST /api/v1/admin/restart`** (`restartServer`, admin, rate limit `auth`, body `{ password }`): checks in this
   order: password present (400), `Server:AllowRestart` (409 `feature.unavailable`), the caller still an active admin
@@ -649,3 +751,14 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
   rows are gone after the next refresh; a 100-character addon id with a 64-character name fits `SourceName`.
 - First-party addons: the existing test suites keep passing through the contract only (architecture test: no
   first-party addon project references `Snugshelf.Data` or `SnugshelfDbContext`).
+- Library types, views and notifications (D168, as built): `Addons.Abstractions.Tests` (name and engine rules, parse
+  result round trips, `BaselineTests` 1.3.0); `IntegrationTests/Addons/LoaderContributionTests` (every refusal of
+  section 3 names the colliding name and owner), `LibraryFixtureLoadTests` (`Fixtures.Library` next to
+  `Fixtures.Old`), `LibraryTypeTests` (scan of the books fixture, invalid chain, `shelf_color_invalid`,
+  `listLibraryTypes`), `LibraryTypeUnavailableTests` (the 9.2 rows), `AddonViewTests` (slots, tabs, routes, navigation,
+  settings, URL guard, runtime disable, 500 with the addon id, the 5 s limit), `AddonNotificationTests`,
+  `AddonProblemTextTests`, `Kinds/RegistryStartTests` (exit code 79), `Core.Tests/Items/Kinds/LibraryTypeRegistryTests`
+  (access before the freeze throws),
+  `Database/WiderAddonKeysTests`; golden views of every built-in route in all four catalogues
+  (`Views/Golden/GoldenViewTests`); `ArchitectureTests/RegistrySourceScans` (no `IEnumerable<ILibraryTypeHandler>`,
+  no `NotificationKinds.Core` outside the registries, each with a negative control).

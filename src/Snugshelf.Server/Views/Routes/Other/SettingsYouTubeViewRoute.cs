@@ -12,9 +12,9 @@ namespace Snugshelf.Server.Views.Routes.Other;
 /// <c>getYouTubeAccount</c>: the state with the reason of <c>needs-relink</c>; link and relink need the Google consent in
 /// a browser, so they are a <c>handoff</c> to the WebUI page <c>/account/youtube</c>; unlink is a <c>call</c> of
 /// <c>unlinkYouTubeAccount</c> with a confirm; the Google permissions page opens as an external link. Without an OAuth
-/// client the admin hint replaces link and relink.
+/// client the admin hint replaces link and relink. A built-in settings tab (D168 (2)), served at <c>settings/youtube</c>.
 /// </summary>
-public sealed class SettingsYouTubeViewRoute(YouTubeAccountService accounts, WebUiPages pages, IServerTexts texts) : IViewRoute
+public sealed class SettingsYouTubeViewRoute(YouTubeAccountService accounts, WebUiPages pages, IServerTexts texts) : RouteViewContributor
 {
     public const string Key = "youtube";
     public const string AccountSection = "account";
@@ -30,15 +30,13 @@ public sealed class SettingsYouTubeViewRoute(YouTubeAccountService accounts, Web
         [YouTubeErrors.OAuthNotConfigured] = TextKeys.OtherYouTubeReasonOAuthNotConfigured,
     };
 
-    public string Pattern => "settings/youtube";
-
-    public async Task<ViewDocument?> BuildAsync(ViewRequest request, CancellationToken cancellationToken)
+    public override async Task<ViewDocument?> BuildAsync(ViewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         return SettingsTabs.Document(request, texts, Key, [await SectionAsync(request, cancellationToken).ConfigureAwait(false)]);
     }
 
-    public async Task<ViewSection?> BuildSectionAsync(ViewRequest request, string sectionId, CancellationToken cancellationToken)
+    public override async Task<ViewSection?> BuildSectionAsync(ViewRequest request, string sectionId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         return sectionId == AccountSection ? await SectionAsync(request, cancellationToken).ConfigureAwait(false) : null;

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { ErrorText } from '../ui/forms';
 import { formatDate } from '../ui/format';
-import { useArrCoverage, useLibraries, type LibraryView } from '../ui/libraries';
+import { isBrowsableLibrary, useArrCoverage, useLibraries, useLibraryTypes, type LibraryView } from '../ui/libraries';
 import { draftTree, usesField } from './conditions';
 import { Modal } from './Dialogs';
 import { cleanupKeys } from './keys';
@@ -27,6 +27,7 @@ export function RulesPage() {
   const { api } = useServices();
   const rules = useRules();
   const libraries = useLibraries();
+  const libraryTypes = useLibraryTypes();
   const templates = useQuery({ queryKey: cleanupKeys.templates, queryFn: async () => unwrap(await api.GET('/api/v1/cleanup/rules/templates')) });
   const ruleState = useRuleState();
   const [creating, setCreating] = useState<CleanupRuleTemplate | 'empty' | null>(null);
@@ -97,7 +98,7 @@ export function RulesPage() {
       {creating !== null && (
         <CreateRuleDialog
           template={creating === 'empty' ? null : creating}
-          libraries={(libraries.data ?? []).filter((l) => l.deletingAt == null)}
+          libraries={(libraries.data ?? []).filter((l) => l.deletingAt == null && isBrowsableLibrary(l, libraryTypes.data))}
           onClose={() => {
             setCreating(null);
             opener.current?.focus();
@@ -133,19 +134,22 @@ export function CreateRuleDialog({
   const [libraryIds, setLibraryIds] = useState<string[]>([]);
   const [scope, setScope] = useState<CleanupScope>(template?.rule.scope ?? 'movie');
   const coverage = useArrCoverage();
+  const types = useLibraryTypes();
   const [action, setAction] = useState<CleanupAction>(() => defaultAction([], undefined, disk));
   const selected = libraries.filter((l) => libraryIds.includes(l.id));
+  // The library types can arrive after a library was ticked; the scope then fits them on render.
+  const fitted = fitScope(scope, selected, types.data);
   const changeLibraries = (ids: string[]) => {
     const next = libraries.filter((l) => ids.includes(l.id));
     setLibraryIds(ids);
-    setScope((s) => fitScope(s, next));
+    setScope((s) => fitScope(s, next, types.data));
     setAction(defaultAction(next, coverage, disk));
   };
   const create = useMutation({
     mutationFn: async () =>
       unwrap(
         await api.POST('/api/v1/cleanup/rules', {
-          body: { ...(template?.rule ?? {}), name: name.trim(), libraryIds, scope, action },
+          body: { ...(template?.rule ?? {}), name: name.trim(), libraryIds, scope: fitted, action },
         }),
       ),
     onSuccess: async (rule) => {
@@ -177,8 +181,8 @@ export function CreateRuleDialog({
         />
         <div className="field">
           <label htmlFor={scopeId}>{t('admin.cleanup.editor.scope')}</label>
-          <select id={scopeId} value={scope} onChange={(e) => { setScope(e.target.value as CleanupScope); }}>
-            {scopesFor(selected).map((s) => (
+          <select id={scopeId} value={fitted} onChange={(e) => { setScope(e.target.value as CleanupScope); }}>
+            {scopesFor(selected, types.data).map((s) => (
               <option key={s} value={s}>
                 {t(`admin.cleanup.scopes.${s}`)}
               </option>

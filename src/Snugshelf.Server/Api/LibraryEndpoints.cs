@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Libraries;
+using Snugshelf.Server.Localization;
 
 namespace Snugshelf.Server.Api;
 
@@ -16,6 +17,12 @@ public static class LibraryEndpoints
     {
         ArgumentNullException.ThrowIfNull(api);
         var libraries = api.MapGroup("/libraries").WithTags("Libraries")
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        api.MapGet("/library-types", ListTypesAsync).WithTags("Libraries")
+            .WithName("listLibraryTypes")
+            .WithSummary("The library types registered at this start, built-in and of addons, with localized label, capabilities and item kinds.")
+            .WithDescription("Built-in types first, then addon types by addon id. A library whose type is missing here is unavailable (its addon is disabled or missing): only admins see it, with typeAvailable false.")
+            .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         libraries.MapGet("/", ListAsync)
             .WithName("listLibraries")
@@ -36,7 +43,7 @@ public static class LibraryEndpoints
         libraries.MapPut("/{id:guid}", UpdateAsync)
             .WithName("updateLibrary")
             .WithSummary("Change a library. folders is the complete new list, files of removed folders become missing.")
-            .WithDescription("Errors as for create, plus 409 library.deleting and 409 library.busy (a scan is running).")
+            .WithDescription("Errors as for create, plus 409 library.deleting, 409 library.busy (a scan is running) and 409 library.type_unavailable (the type's addon is disabled or missing).")
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -44,6 +51,10 @@ public static class LibraryEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
         return api;
     }
+
+    private static async Task<Ok<LibraryTypeList>> ListTypesAsync(
+        LibraryTypeListing listing, IRequestLanguage language, CancellationToken cancellationToken) =>
+        TypedResults.Ok(listing.List(await language.GetAsync(cancellationToken)));
 
     private static async Task<Results<Ok<IReadOnlyList<LibraryView>>, ProblemHttpResult>> ListAsync(
         ClaimsPrincipal user, LibraryService libraries, CancellationToken cancellationToken)

@@ -1,0 +1,34 @@
+# CLAUDE.md: view contributions (`src/Snugshelf.Server/Views`, D168)
+
+Moved verbatim from `src/Snugshelf.Server/Views/CLAUDE.md` "Registering a route" (2026-12-20, size budget). Read that
+file first; behaviour: `docs/features/ADDONS.md` 5.1 and 5.2 (as built), `docs/features/VIEWS.md` 8.
+
+- View contributions (D168 (2), contract 1.3.0): `Addons/Registries/ContractViews` holds every item view, library view,
+  library tab, addon route, slot section, navigation entry and settings tab, built-in and addon; `Engine/ViewDispatch`
+  is the one call path (`IViewContributor`, built-ins get their typed request through `HostViewRequests`). Built-in
+  contributions derive from `ItemViewContributor` (`BuildAsync(ItemViewRequest(View, Item))`),
+  `LibraryViewContributor` (`LibraryViewRequest(View, Library, SubRoute)`, `SubRoute` null for `library/{id}`; `null`
+  for an unknown sub-route -> 404) or `RouteViewContributor`, are registered as singletons plus a
+  `BuiltInItemView(kinds, type)` / `BuiltInLibraryView(covers, type)` row, a settings tab via
+  `AddBuiltInSettingsTab<T>(key)` (route `settings/<key>`, YouTube). Built-in documents pass through as the same
+  objects (annotations kept). `Engine/ContributionRoutes`: `item/{id}` by the item's kind (built-in view, else the
+  available addon's, else `DefaultItemViewBuilder`), `library/{id}` and `library/{id}/{*sub}` by the library's type
+  (a type not registered at this start or whose addon is unavailable gets `DefaultLibraryViewBuilder`; a library without
+  views, `LibraryPages.Has` false, is 404 before any contribution), `addon/{addonId}/{*path}` (routes and settings tabs
+  of available addons). Defaults name no video terms and decide by role (D165): Play with the kind descriptor's
+  engine for a playable role with a version, children for a container role. `LibraryPages.Has` and
+  `ShelfLibraryViewBuilder.Covers` are capability checks (a `listed` kind; the shelf grid kind = the type's first
+  listed top-level kind); video item builders match `VideoKinds` in `Kinds/Video/` only
+  (`ArchitectureTests/ItemKindNames`). Test types: `IntegrationTests/Kinds/RoleBrowseTests`.
+- Addon content: every addon call runs in `AddonFailureGuard` with 5 s (`ContractViews.InvokeAsync`); a failing or
+  late addon document is 500 `server.internal_error` with the addon id in `detail` (`AddonViewFailedException`), a
+  failing, late or `null` slot section, tab label or navigation entry is left out. Slot sections get the id
+  `<addonId>:<name>`, core first, then by addon id and registration order (`ViewDispatch.PlaceItemSlots`: behind
+  `header`, `actions`, `children`/`seasons`/`episodes`, each falling back to the slot before, `item.end` last; search
+  appends `search.results`). Navigation entries `addon:<addonId>:<key>` to `addon/<addonId>/<route>` follow the core
+  entries in the default order (icons outside `ViewIcons` dropped); settings tabs `addon:<addonId>:<key>` follow the
+  built-in tabs in every settings switcher (labels from the tab document's title); library tabs
+  `addon:<addonId>:<key>` at `library/{id}/addon/<addonId>/<key>` after a host Start tab. Addon content and views that
+  may carry it are also stale on `addons-changed` (published by `setAddonEnabled`); while no addon contributes the
+  key the documents stay as before (golden fixtures). `BuiltInViewKeys` gives the addon validator every registered
+  route pattern, `RootViewRoute.Keys` and the built-in settings tab keys. Tests: `IntegrationTests/Addons/AddonViewTests`.

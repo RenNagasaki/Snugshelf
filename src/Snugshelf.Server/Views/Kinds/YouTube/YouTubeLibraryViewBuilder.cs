@@ -14,8 +14,8 @@ using Snugshelf.Server.Views.Routes.Other;
 namespace Snugshelf.Server.Views.Kinds.YouTube;
 
 /// <summary>
-/// <c>library/{id}</c> of a YouTube library and its sub-routes (VIEWS.md 8.2, D164; move to <c>addon/snugshelf.youtube/</c>
-/// in wave 2, ADDONS.md 5.2), all live from the caller's linked account. Without an active link one <c>emptyState</c>:
+/// <c>library/{id}</c> of a YouTube library and its sub-routes (VIEWS.md 8.2, D164; a built-in contribution, D168 (2); the YouTube addon plan moves it to
+/// <c>addon/snugshelf.youtube/</c>), all live from the caller's linked account. Without an active link one <c>emptyState</c>:
 /// the hand-off to the WebUI page <c>/account/youtube</c> to link or relink, or without an OAuth client the admin hint.
 /// With a link: the subscriptions as a <c>hubRow</c> over <c>listYouTubeSubscriptions</c> (each opens
 /// <c>channel/{channelId}</c>, the bell a toggle over <c>view.actions.bellOn</c>/<c>bellOff</c>), the new videos as a
@@ -25,7 +25,7 @@ namespace Snugshelf.Server.Views.Kinds.YouTube;
 /// cards hand over to <c>youtube-embed</c> with <c>videoId</c>, <c>libraryId</c> and <c>from</c> (the list it was opened
 /// from), else to <c>view.webUrl</c>; each has a watched toggle over <c>view.actions.watched</c>/<c>unwatched</c>.
 /// </summary>
-public sealed class YouTubeLibraryViewBuilder(YouTubeLibraryService youTube, ViewModels models, WebUiPages pages, IServerTexts texts) : ILibraryViewBuilder
+public sealed class YouTubeLibraryViewBuilder(YouTubeLibraryService youTube, ViewModels models, WebUiPages pages, IServerTexts texts) : LibraryViewContributor
 {
     public const string VideosRoute = "videos";
     public const string ChannelRoute = "channel/";
@@ -37,9 +37,14 @@ public sealed class YouTubeLibraryViewBuilder(YouTubeLibraryService youTube, Vie
     public const string UploadsSection = "uploads";
     public const string EntriesSection = "entries";
 
-    public bool CanBuild(string libraryType) => string.Equals(libraryType, LibraryTypeNames.YouTube, StringComparison.Ordinal);
+    /// <summary>The built-in type this view answers.</summary>
+    public static bool Covers(ILibraryTypeHandler type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        return string.Equals(type.LibraryType, LibraryTypeNames.YouTube, StringComparison.Ordinal);
+    }
 
-    public async Task<ViewDocument?> BuildAsync(LibraryViewRequest request, CancellationToken cancellationToken)
+    public override async Task<ViewDocument?> BuildAsync(LibraryViewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var (view, libraryId, sub) = (request.View, request.Library.Id, request.SubRoute);

@@ -7,6 +7,7 @@ using Snugshelf.Core.Playback;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.Integrations.Arr;
+using Snugshelf.Server.Libraries;
 
 namespace Snugshelf.ArchitectureTests;
 
@@ -51,11 +52,11 @@ public sealed class WebContractTests
     {
         Cleanup = new
         {
-            Errors = Sorted(CleanupErrors.All.Append(CleanupDataErrors.TrashLeft).Distinct()),
+            Errors = Sorted(CleanupErrors.All.Append(CleanupDataErrors.TrashLeft).Append(CleanupDryRunReasons.LibraryTypeUnavailable).Distinct()),
             MetadataErrors = Sorted([CleanupDataErrors.ItemProtected]),
-            LibrariesErrors = Sorted([ArrErrors.UnmonitorPending, ArrErrors.EntryNotFound, "library.busy", .. ArrTargetErrors]),
+            LibrariesErrors = Sorted([ArrErrors.UnmonitorPending, ArrErrors.EntryNotFound, "library.busy", LibraryService.TypeUnavailableCode, .. ArrTargetErrors]),
         },
-        LiveTv = new { Errors = Sorted(LiveTvErrors.All) },
+        LiveTv = new { Errors = Sorted(LiveTvErrors.All), Notices = Sorted(LiveTvNotices.All) },
         Playback = new
         {
             Errors = Sorted(PlaybackErrors.All),

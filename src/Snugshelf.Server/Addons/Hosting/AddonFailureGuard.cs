@@ -54,6 +54,27 @@ public sealed partial class AddonFailureGuard(IServiceProvider services, TimePro
         }
     }
 
+    /// <summary>
+    /// Runs synchronous addon code (library type members); a throw is reported and answered with
+    /// <paramref name="fallback"/> of the exception.
+    /// </summary>
+    public T Run<T>(string addonId, string what, Func<T> action, Func<Exception, T> fallback)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ArgumentNullException.ThrowIfNull(fallback);
+        try
+        {
+            return action();
+        }
+#pragma warning disable CA1031 // Addon code outside a core transaction never stops the core or other addons.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            Report(addonId, what, e);
+            return fallback(e);
+        }
+    }
+
     public void Report(string addonId, string what, Exception exception)
     {
         LogFailed(logger, exception, addonId, what);

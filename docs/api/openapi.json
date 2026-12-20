@@ -376,7 +376,7 @@
           "Events"
         ],
         "summary": "Server-Sent Events stream. Authorization header only, resume with Last-Event-ID.",
-        "description": "Data is JSON. An unknown Last-Event-ID yields resync. Event types and recipients:\n- `notice`: admin notice raised, repeated or acknowledged. Admins only.\n- `job`: job created, state or progress changed. Admins only.\n- `server-updated`: server version changed since the client's last event ID. All signed-in users.\n- `resync`: missed events cannot be replayed, reload data. All signed-in users.\n- `item`: item added or changed. Users who can see the item (library access and age rating).\n- `item-merged`: item merged, old ID to target. Users who can see the target.\n- `item-state`: user state of an item changed. The own user only, not other admins.\n- `library-changed`: many items of a library changed. Admins and users with access to the library; with a user (YouTube per user) only that user.\n- `session`: playback session started, active/idle or ended with endReason. The own user and admins.\n- `progress`: playback progress of a session. The own user only, not admins.\n- `import-progress`: progress and counters of an import run or rematch. Admins only.\n- `cleanup-candidate`: state of a cleanup candidate on an item, without user and note. Users who can see the item.\n- `cleanup-run`: cleanup rule run started, paused or finished. Admins only.\n- `channel`: Live TV channel updated, its programs changed, or removed (change: updated, programs, removed). Admins, the owner and users who may see the channel; removed goes to users who could see it before and no longer can.\n- `request-changed`: a media request was created, changed status or was cancelled (status: pending, approved, sent, available, declined, failed, cancelled). The owner and admins.\n- `sidebar-order`: the own sidebar order changed (order: the stored keys, empty = default). The own user only, not admins.\n- `home-carousel`: the own home carousel choice changed (mode: newest or random, libraryIds: the stored libraries, empty = the server default set). The own user only, not admins.\n- `user-language`: the own user language changed (language: de, en or null = server default; effectiveLanguage: the UI language that applies). The own user only, not admins.\n- `theme-language`: the own theme option changed (ownLanguage: prefer theme music in the user language); item views carry new themeUrl values. The own user only, not admins.\n- `notification`: the own notification box changed (change: created, read, read-all, deleted; notificationId, null for read-all); reload list and unread count. The own user only, not admins.\n- `notification-prefs`: the own notification switches changed (off: the kinds switched off). The own user only, not admins.\n- `home-shelves`: the own home shelves changed (shelves: the ordered { key, on } list as GET /users/me/home-shelves returns it). The own user only, not admins.\n- `user-blocks`: the own blocks changed (userId: the other user, blocked: true after a block, false after an unblock); reload blocks, reviews, recommendations and notifications. The own user only, not admins.",
+        "description": "Data is JSON. An unknown Last-Event-ID yields resync. Event types and recipients:\n- `notice`: admin notice raised, repeated or acknowledged. Admins only.\n- `job`: job created, state or progress changed. Admins only.\n- `server-updated`: server version changed since the client's last event ID. All signed-in users.\n- `resync`: missed events cannot be replayed, reload data. All signed-in users.\n- `item`: item added or changed. Users who can see the item (library access and age rating).\n- `item-merged`: item merged, old ID to target. Users who can see the target.\n- `item-state`: user state of an item changed. The own user only, not other admins.\n- `library-changed`: many items of a library changed. Admins and users with access to the library; with a user (YouTube per user) only that user.\n- `session`: playback session started, active/idle or ended with endReason. The own user and admins.\n- `progress`: playback progress of a session. The own user only, not admins.\n- `import-progress`: progress and counters of an import run or rematch. Admins only.\n- `cleanup-candidate`: state of a cleanup candidate on an item, without user and note. Users who can see the item.\n- `cleanup-run`: cleanup rule run started, paused or finished. Admins only.\n- `channel`: Live TV channel updated, its programs changed, or removed (change: updated, programs, removed). Admins, the owner and users who may see the channel; removed goes to users who could see it before and no longer can.\n- `request-changed`: a media request was created, changed status or was cancelled (status: pending, approved, sent, available, declined, failed, cancelled). The owner and admins.\n- `sidebar-order`: the own sidebar order changed (order: the stored keys, empty = default). The own user only, not admins.\n- `home-carousel`: the own home carousel choice changed (mode: newest or random, libraryIds: the stored libraries, empty = the server default set). The own user only, not admins.\n- `user-language`: the own user language changed (language: de, en or null = server default; effectiveLanguage: the UI language that applies). The own user only, not admins.\n- `theme-language`: the own theme option changed (ownLanguage: prefer theme music in the user language); item views carry new themeUrl values. The own user only, not admins.\n- `notification`: the own notification box changed (change: created, read, read-all, deleted; notificationId, null for read-all); reload list and unread count. The own user only, not admins.\n- `notification-prefs`: the own notification switches changed (off: the kinds switched off). The own user only, not admins.\n- `home-shelves`: the own home shelves changed (shelves: the ordered { key, on } list as GET /users/me/home-shelves returns it). The own user only, not admins.\n- `user-blocks`: the own blocks changed (userId: the other user, blocked: true after a block, false after an unblock); reload blocks, reviews, recommendations and notifications. The own user only, not admins.\n- `addons-changed`: an admin enabled or disabled an addon (addonId, enabled); its view routes, slot sections, navigation entries and settings tabs appear or go at once, reload views stale on it. All signed-in users.",
         "operationId": "getEvents",
         "responses": {
           "200": {
@@ -480,6 +480,38 @@
         }
       }
     },
+    "/api/v1/library-types": {
+      "get": {
+        "tags": [
+          "Libraries"
+        ],
+        "summary": "The library types registered at this start, built-in and of addons, with localized label, capabilities and item kinds.",
+        "description": "Built-in types first, then addon types by addon id. A library whose type is missing here is unavailable (its addon is disabled or missing): only admins see it, with typeAvailable false.",
+        "operationId": "listLibraryTypes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryTypeList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/libraries/rating-countries": {
       "get": {
         "tags": [
@@ -527,7 +559,7 @@
           "Libraries"
         ],
         "summary": "Scan a library: without folders a full scan, otherwise a partial scan of these folders. Runs as job scan.",
-        "description": "A waiting scan of the same library absorbs the request (same jobId). 400 scan.folder_outside_library, 404 library.not_found, 409 library.deleting. Job errors: scan.mass_loss (nothing changed, see admin notices), library.deleting.",
+        "description": "A waiting scan of the same library absorbs the request (same jobId). 400 scan.folder_outside_library, 404 library.not_found, 409 library.deleting, 409 library.no_items, 409 library.type_unavailable (the type's addon is disabled or missing). Job errors: scan.mass_loss (nothing changed, see admin notices), library.deleting.",
         "operationId": "scanLibrary",
         "parameters": [
           {
@@ -626,7 +658,7 @@
           "Libraries"
         ],
         "summary": "Refresh the metadata of every top-level item of the library as job metadata-refresh, 202 { jobId }.",
-        "description": "Also merges duplicates with the same safe external id into one item with several versions (D75, D79). A waiting refresh of the same library absorbs the request. 404 library.not_found, 409 library.deleting.",
+        "description": "Also merges duplicates with the same safe external id into one item with several versions (D75, D79). A waiting refresh of the same library absorbs the request. 404 library.not_found, 409 library.deleting, 409 library.no_items, 409 library.type_unavailable.",
         "operationId": "refreshLibrary",
         "parameters": [
           {
@@ -699,7 +731,7 @@
           "Libraries"
         ],
         "summary": "Rebuild the preview frames (trickplay, D126) of every movie and episode of the library as job trickplay, 202 { jobId }. Also retries remembered failures.",
-        "description": "Job result counters trickplay.created, trickplay.failed, trickplay.skipped (no duration). Job error trickplay.ffmpeg_unavailable. 404 library.not_found, 409 library.deleting.",
+        "description": "Job result counters trickplay.created, trickplay.failed, trickplay.skipped (no duration). Job error trickplay.ffmpeg_unavailable. 404 library.not_found, 409 library.deleting, 409 library.no_items, 409 library.type_unavailable.",
         "operationId": "buildLibraryTrickplay",
         "parameters": [
           {
@@ -4725,7 +4757,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "Replace the own sidebar order (D150): client-defined keys, at most 200, each 1 to 100 characters of a-z, 0-9 and ':._-' starting with a letter or digit, no duplicates. An empty list restores the default order. The event sidebar-order carries the stored order to the user's other clients; GET /users/me returns it as sidebarOrder.",
+        "summary": "Replace the own sidebar order (D150): client-defined keys, at most 200, each 1 to 200 characters of a-z, 0-9 and ':._-' starting with a letter or digit, no duplicates. An empty list restores the default order. The event sidebar-order carries the stored order to the user's other clients; GET /users/me returns it as sidebarOrder.",
         "description": "400 request.invalid: missing body or list, an invalid or duplicate key, more than 200 keys.",
         "operationId": "setOwnSidebarOrder",
         "requestBody": {
@@ -6436,7 +6468,7 @@
           "Admin"
         ],
         "summary": "Start a job by hand: rebuild-playcounts, cleanup-import-orphans, backup, db-maintenance, housekeeping, trash-purge, stream-details, scan, metadata-refresh or trickplay.",
-        "description": "scan, metadata-refresh and trickplay take an optional libraryId (like POST /libraries/{id}/scan, /refresh, /trickplay). Without it scan and metadata-refresh start one job per library (jobIds), trickplay one job over all libraries that only fills missing previews. libraryId on another kind → 400 request.invalid. 400 jobs.kind_not_allowed, 404 library.not_found, 409 library.deleting, 409 jobs.no_libraries, 409 jobs.kind_unavailable (this server version cannot run the kind yet).",
+        "description": "scan, metadata-refresh and trickplay take an optional libraryId (like POST /libraries/{id}/scan, /refresh, /trickplay). Without it scan and metadata-refresh start one job per library (jobIds), trickplay one job over all libraries that only fills missing previews. libraryId on another kind → 400 request.invalid. 400 jobs.kind_not_allowed, 404 library.not_found, 409 library.deleting, 409 library.type_unavailable, 409 jobs.no_libraries, 409 jobs.kind_unavailable (this server version cannot run the kind yet).",
         "operationId": "startJob",
         "requestBody": {
           "content": {
@@ -6732,7 +6764,7 @@
           "Libraries"
         ],
         "summary": "Change a library. folders is the complete new list, files of removed folders become missing.",
-        "description": "Errors as for create, plus 409 library.deleting and 409 library.busy (a scan is running).",
+        "description": "Errors as for create, plus 409 library.deleting, 409 library.busy (a scan is running) and 409 library.type_unavailable (the type's addon is disabled or missing).",
         "operationId": "updateLibrary",
         "parameters": [
           {
@@ -17836,7 +17868,7 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "The own notifications, newest first, with the unread count. before = nextBefore of the previous page, limit 1 to 100 (default 30). An entry whose target item, library or Discover title the caller cannot see is neither listed nor counted; details per kind: request-available quality (4k, standard); episode-on-shelf showId, season, episode, episodeTitle; episode-aired showId (local show only), season, episode, airDate.",
+        "summary": "The own notifications, newest first, with the unread count. before = nextBefore of the previous page, limit 1 to 100 (default 30). An entry whose target item, library or Discover title the caller cannot see is neither listed nor counted; details per kind: request-available quality (4k, standard); episode-on-shelf showId, season, episode, episodeTitle; episode-aired showId (local show only), season, episode, airDate. text is the line of the entry in the request language (addon kinds write it themselves). Entries of a kind not registered now (its addon disabled or missing) are neither listed nor counted.",
         "description": "400 request.invalid: before is not a cursor of this list, limit outside 1 to 100.",
         "operationId": "listNotifications",
         "parameters": [
@@ -18033,7 +18065,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "The own notification switches: off = the kinds switched off, kinds = every kind there is.",
+        "summary": "The own notification switches: off = the kinds switched off, kinds = every kind registered now (core kinds, then addon kinds <addonId>:<name>), switches = per kind its label in the request language and whether it is on.",
         "operationId": "getOwnNotificationPrefs",
         "responses": {
           "401": {
@@ -18062,8 +18094,8 @@
         "tags": [
           "Account"
         ],
-        "summary": "Replace the own notification switches with the kinds to switch off (empty = all on). A kind switched off creates no new notifications; existing ones stay. The event notification-prefs carries the stored list to the user's other clients.",
-        "description": "400 request.invalid: missing body or list, an unknown kind or a kind twice.",
+        "summary": "Replace the own notification switches with the kinds to switch off (empty = all on). A kind switched off creates no new notifications; existing ones stay. Switches of kinds not registered now stay stored. The event notification-prefs carries the stored list to the user's other clients.",
+        "description": "400 request.invalid: missing body or list, a kind not registered now or a kind twice.",
         "operationId": "setOwnNotificationPrefs",
         "requestBody": {
           "content": {
@@ -25134,6 +25166,13 @@
           }
         }
       },
+      "ContentKind": {
+        "enum": [
+          "movie",
+          "series",
+          null
+        ]
+      },
       "CreateApiKeyRequest": {
         "required": [
           "name"
@@ -28277,12 +28316,15 @@
         }
       },
       "ItemKind": {
+        "type": "string",
+        "description": "An item kind registered by a library type. The first-party kinds are movie, show, season, episode and clip; addon library types register more (GET /library-types lists them with their roles), so clients must accept unknown kinds."
+      },
+      "ItemKindRole": {
         "enum": [
-          "movie",
-          "show",
-          "season",
-          "episode",
-          "clip"
+          "standalone",
+          "series",
+          "seriesGroup",
+          "seriesEntry"
         ]
       },
       "ItemMatchInput": {
@@ -29239,6 +29281,120 @@
           }
         }
       },
+      "LibraryTypeKindView": {
+        "required": [
+          "name",
+          "role",
+          "flags",
+          "contentKind",
+          "engine"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/ItemKindRole"
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "contentKind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ContentKind"
+              }
+            ]
+          },
+          "engine": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LibraryTypeList": {
+        "required": [
+          "types"
+        ],
+        "type": "object",
+        "properties": {
+          "types": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryTypeView"
+            }
+          }
+        }
+      },
+      "LibraryTypeView": {
+        "required": [
+          "name",
+          "addonId",
+          "label",
+          "hasFolders",
+          "hasItems",
+          "listed",
+          "fillerCapable",
+          "series",
+          "contentKind",
+          "kinds"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "addonId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "hasFolders": {
+            "type": "boolean"
+          },
+          "hasItems": {
+            "type": "boolean"
+          },
+          "listed": {
+            "type": "boolean"
+          },
+          "fillerCapable": {
+            "type": "boolean"
+          },
+          "series": {
+            "type": "boolean"
+          },
+          "contentKind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ContentKind"
+              }
+            ]
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryTypeKindView"
+            }
+          }
+        }
+      },
       "LibraryView": {
         "required": [
           "id",
@@ -29251,7 +29407,8 @@
           "deletingAt",
           "deleteJobId",
           "settings",
-          "arrKind"
+          "arrKind",
+          "typeAvailable"
         ],
         "type": "object",
         "properties": {
@@ -29313,6 +29470,9 @@
                 "$ref": "#/components/schemas/ArrKind"
               }
             ]
+          },
+          "typeAvailable": {
+            "type": "boolean"
           }
         }
       },
@@ -29786,6 +29946,25 @@
         },
         "description": "Presentation values of an enriched model (VIEWS.md 4.4); absent values are left out. poster and backdrop are signed image URLs, webUrl the absolute web page of the entry outside this server (a YouTube video), the hand-off target of a client without the engine. actions: per-entry call targets by name, present only when the caller may perform them now; left out when empty."
       },
+      "NotificationKindSwitch": {
+        "required": [
+          "kind",
+          "label",
+          "on"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          }
+        }
+      },
       "NotificationPage": {
         "required": [
           "items",
@@ -29850,6 +30029,15 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "switches": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/NotificationKindSwitch"
             }
           }
         }
@@ -29939,6 +30127,12 @@
             "additionalProperties": {
               "type": "string"
             }
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "labels": {
             "type": "object",

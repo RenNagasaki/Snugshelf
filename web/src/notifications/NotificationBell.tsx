@@ -6,6 +6,7 @@ import { ConfirmButton } from '../ui/ConfirmButton';
 import { useDisclosure } from '../ui/disclosure';
 import { ErrorText } from '../ui/forms';
 import { IconButton } from '../ui/IconButton';
+import { libraryHome, useHiddenLibraryIds, useLibraries } from '../ui/libraries';
 import { Icon, iconPaths, type IconName } from '../ui/icons';
 import { useNotificationActions, useNotificationEvents, useNotifications } from './api';
 import { badgeText, groupNotifications, relativeTime, type NotificationGroup } from './model';
@@ -45,7 +46,8 @@ function useGroupText() {
           : t('notifications.text.recommendation', { from, title });
       }
       default:
-        return t('notifications.text.other', { title });
+        // Kinds of addons bring their line in the request language (`text`); an older server sends none.
+        return newest.text ?? t('notifications.text.other', { title });
     }
   };
 }
@@ -73,7 +75,11 @@ function GroupRow({ group, now }: { readonly group: NotificationGroup; readonly 
           <Link className="notification-text" to="/item/$id" params={{ id: link.id }} onClick={open}>
             {text}
           </Link>
-        ) : link.to === 'youtube' ? (
+        ) : link.to === 'library' ? (
+          <LibraryTargetLink id={link.id} onClick={open}>
+            {text}
+          </LibraryTargetLink>
+        ) : link.to === 'youtubeVideo' ? (
           <Link className="notification-text" to="/youtube/$libraryId/watch/$videoId" params={{ libraryId: link.libraryId, videoId: link.videoId }} onClick={open}>
             {text}
           </Link>
@@ -102,6 +108,22 @@ function GroupRow({ group, now }: { readonly group: NotificationGroup; readonly 
   );
 }
 
+/** Link to a library target: its page or its YouTube feed (`libraryHome`), the library page while the list loads. */
+function LibraryTargetLink({ id, onClick, children }: { readonly id: string; readonly onClick: () => void; readonly children: string }) {
+  const libraries = useLibraries();
+  const library = libraries.data?.find((l) => l.id === id);
+  const home = libraryHome({ id, type: library?.type ?? '' });
+  return home.to === '/youtube/$libraryId' ? (
+    <Link className="notification-text" to={home.to} params={home.params} onClick={onClick}>
+      {children}
+    </Link>
+  ) : (
+    <Link className="notification-text" to={home.to} params={home.params} onClick={onClick}>
+      {children}
+    </Link>
+  );
+}
+
 /** Report and block on a recommendation from another user (VIEWS.md 8.2); other kinds have no author. */
 function RecommendationActions({ group }: { readonly group: NotificationGroup }) {
   const { t } = useTranslation();
@@ -124,7 +146,8 @@ function Panel({ id, onClose }: { readonly id: string; readonly onClose: () => v
   const panel = useRef<HTMLDivElement>(null);
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const unread = Number(list.data?.pages[0]?.unread ?? 0);
-  const groups = groupNotifications(items);
+  const hidden = useHiddenLibraryIds();
+  const groups = groupNotifications(items, undefined, hidden);
   const now = new Date();
   useEffect(() => {
     panel.current?.focus();

@@ -1,18 +1,23 @@
 using System.Text.Json.Nodes;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items.Kinds;
+using Snugshelf.Core.Metadata;
 
 namespace Snugshelf.Core.Libraries;
 
 /// <summary>
 /// Ein Bibliothekstyp als Plugin (ARCHITECTURE §1, Leitprinzip 2). Der Kern kennt keine typspezifischen Begriffe, er
 /// fragt den Handler. Welle 0 legt Identität und die Identitätsfrage aus D48 fest, der Plan <c>m1-scan</c> die
-/// Einordnung einer Datei in die Hierarchie (<see cref="ParsePath"/>).
+/// Einordnung einer Datei in die Hierarchie (<see cref="ParsePath"/>). Since contract 1.3.0 every handler is the host
+/// adapter over a contract library type (built-in or addon), reached only through <see cref="ILibraryTypeRegistry"/>.
 /// </summary>
 public interface ILibraryTypeHandler
 {
-    /// <summary>Wert aus <see cref="LibraryTypeNames"/>.</summary>
+    /// <summary>The type name as stored in <c>Library.Type</c>.</summary>
     string LibraryType { get; }
+
+    /// <summary>The addon that registers the type, <c>null</c> for a built-in type.</summary>
+    string? AddonId => null;
 
     /// <summary>
     /// Betrifft eine Änderung von <c>Library.Settings</c> die Identität der Items (D48, IMPORT „Neuabgleich“)?
@@ -27,8 +32,16 @@ public interface ILibraryTypeHandler
     /// Ordnet eine Datei in die Hierarchie ein (ARCHITECTURE §5 „Parse“). <paramref name="relativePath"/> ist relativ zum
     /// Bibliotheksordner, Trenner immer <c>/</c>. <c>null</c>: keine Mediendatei dieses Typs (Untertitel, NFO, Extras,
     /// Samples) oder nicht einzuordnen. Reine Funktion ohne Dateizugriff, deshalb über die Parser-Tabelle testbar.
+    /// Throws <see cref="LibraryPathParseException"/> when the type failed or answered an invalid chain: a scan error
+    /// for that file only.
     /// </summary>
     ParsedMediaPath? ParsePath(string relativePath);
+
+    /// <summary>The first problem of the library settings of this type, <c>null</c> when they are valid.</summary>
+    SettingsError? ValidateLibrarySettings(JsonObject settings) => null;
+
+    /// <summary>The first problem of the settings of an item of <paramref name="kind"/>, <c>null</c> when they are valid.</summary>
+    SettingsError? ValidateItemSettings(ItemKind kind, JsonObject settings) => null;
 
     /// <summary>Libraries of this type have folders (D155); without, <c>library.folders_required</c> does not apply.</summary>
     bool HasFolders => true;
@@ -69,6 +82,24 @@ public sealed record ParsedMediaPath(
     string? VersionName = null,
     int? PartNumber = null,
     string? StackKey = null);
+
+/// <summary>
+/// A file the library type could not place (ADDONS.md 2.1 "item writer", work package decision 8): the type threw or
+/// answered a level chain other than one standalone level or series &gt; series group &gt; series entry. The scan
+/// counts it as an error of that file and imports the others.
+/// </summary>
+public sealed class LibraryPathParseException(string? addonId, string message, Exception? inner = null) : Exception(message, inner)
+{
+    /// <summary>The addon of the library type, <c>null</c> for a built-in type.</summary>
+    public string? AddonId { get; } = addonId;
+}
+
+/// <summary>Keys of <see cref="ParsedItem.Extra"/> the core reads.</summary>
+public static class ParsedItemExtras
+{
+    /// <summary>The last number of an entry that spans several (a double episode), stored in <c>Item.ExtraJson</c>.</summary>
+    public const string IndexNumberEnd = "IndexNumberEnd";
+}
 
 /// <summary>Eine Ebene der Hierarchie, wie sie der Pfad nennt.</summary>
 /// <param name="Kind">Art des Items.</param>
@@ -111,22 +142,9 @@ public static class LibraryContentKinds
         var kinds = handler.Kinds.Where(k => k.Role.IsTopLevel() && k.ContentKind is not null).Select(k => k.ContentKind!.Value).Distinct().ToList();
         return kinds.Count == 1 ? kinds[0] : null;
     }
-
-    /// <summary>Per library type; the first handler of a type wins.</summary>
-    public static IReadOnlyDictionary<string, ContentKind?> Map(IEnumerable<ILibraryTypeHandler> handlers)
-    {
-        ArgumentNullException.ThrowIfNull(handlers);
-        var kinds = new Dictionary<string, ContentKind?>(StringComparer.Ordinal);
-        foreach (var handler in handlers)
-        {
-            if (!kinds.ContainsKey(handler.LibraryType))
-                kinds.Add(handler.LibraryType, Of(handler));
-        }
-        return kinds;
-    }
 }
 
-/// <summary>Die Bibliothekstypen. Ein neuer Typ kommt hierher und bringt seinen Handler mit.</summary>
+/// <summary>The built-in library types of the video code (names stay until the video addon plan, D168 (3)).</summary>
 public static class LibraryTypeNames
 {
     public const string Movies = "movies";

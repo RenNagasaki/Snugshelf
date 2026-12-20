@@ -20,7 +20,7 @@ code updates its document in the same commit. The AI index is [../CLAUDE.md](../
 | [features/LIVE_TV.md](features/LIVE_TV.md) | Live TV channels: spikes M6, sessions, contracts for wave 0 | - |
 | [features/REQUESTS.md](features/REQUESTS.md) | Requests from Discover into Sonarr/Radarr: rights, quotas, sending, sync, status per quality | - |
 | [features/VIEWS.md](features/VIEWS.md) | Server-driven views: document format, catalogue, fallbacks, versioning, covered views (D159) | - |
-| [features/ADDONS.md](features/ADDONS.md) | Addons: contract, registries, packages, loading, storage, neutral tables, first-party cut (D159) | - |
+| [features/ADDONS.md](features/ADDONS.md) | Addons: contract, registries, library types, view contributions, notification kinds, translations, packages, loading, storage, neutral tables, first-party cut (D159, D168) | - |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Dockerfile, GitLab pipeline, operation | [DEPLOYMENT_DE.md](DEPLOYMENT_DE.md) |
 | [ROADMAP.md](ROADMAP.md) | Milestones M0 to M5 (plus M3.5 "Migration" before deletion), Backlog; read "Parallel work (waves)" with its rules and bottleneck files before every plan | [ROADMAP_DE.md](ROADMAP_DE.md) |
 | [release/TESTPLAN.md](release/TESTPLAN.md) | Release test plan, status, mixed states (read before a rollout) | [release/TESTPLAN_DE.md](release/TESTPLAN_DE.md) |

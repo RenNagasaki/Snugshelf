@@ -82,7 +82,10 @@ public sealed class UserBlockExportPart : IUserExportPart
     }
 }
 
-/// <summary>Data export <c>notifications</c>: the switches and every entry that is not a tombstone.</summary>
+/// <summary>
+/// Data export <c>notifications</c>: the switches and every entry that is not a tombstone, kinds as stored (also those of an
+/// addon not registered now, D168 (9)).
+/// </summary>
 public sealed class NotificationExportPart : IUserExportPart
 {
     public string Key => "notifications";

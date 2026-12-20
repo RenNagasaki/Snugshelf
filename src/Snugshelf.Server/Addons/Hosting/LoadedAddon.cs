@@ -14,7 +14,8 @@ public sealed class LoadedAddon(
     AddonContributions contributions,
     AddonNamedTypes named,
     IReadOnlyDictionary<string, object?> settings,
-    AddonStore store) : IAsyncDisposable
+    AddonStore store,
+    AddonTexts texts) : IAsyncDisposable
 {
     private int _disposed;
 
@@ -37,6 +38,9 @@ public sealed class LoadedAddon(
 
     /// <summary>The addon's standalone store; <see cref="AddonStore.Bind"/> gives the one for a core transaction.</summary>
     public AddonStore Store { get; } = store;
+
+    /// <summary>The addon's translations, read and checked at load.</summary>
+    public AddonTexts Texts { get; } = texts;
 
     /// <summary>The registered meter names as the addon's meters carry them: <c>&lt;addonId&gt;.&lt;name&gt;</c>.</summary>
     public IReadOnlyList<string> MeterNames => [.. Contributions.Meters.Select(m => Id + "." + m)];

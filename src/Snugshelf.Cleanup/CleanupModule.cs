@@ -37,6 +37,7 @@ public static class CleanupModule
         services.AddSingleton<IModuleJobRecovery, CleanupRunRecovery>();
         services.AddSingleton<IStartupStep, CleanupStartupStep>();
         services.AddSingleton<IStartupStep, ArrOwnershipUpgradeStep>();
+        services.AddSingleton<IStartupStep, LibraryTypeUnavailableStep>();
         services.AddSingleton<ArrDependentRules>();
         services.AddExternalServiceChangeParticipant<ArrInstanceChangeParticipant>();
         services.AddSingleton<IRestoreFollowUpStep, CleanupRestoreFollowUpStep>();

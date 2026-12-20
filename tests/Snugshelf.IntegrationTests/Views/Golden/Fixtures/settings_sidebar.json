@@ -1,0 +1,4332 @@
+{
+  "route": "settings/sidebar",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "settings/sidebar",
+      "title": "Seitenleiste",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Profil und Sicherheit",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/account",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Profil und Sicherheit"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Fächer",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/sections",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Fächer"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Wiedergabe",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/playback",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Wiedergabe"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sprache",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/languages",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Sprache"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Benachrichtigungen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/notifications",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Benachrichtigungen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Darstellung",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/appearance",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Darstellung"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Für dich",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/home",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Für dich"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Seitenleiste",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/sidebar",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Seitenleiste"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Geräte",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/devices",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Geräte"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "API-Schlüssel",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/api-keys",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "API-Schlüssel"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Von Plex übernehmen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/self-import",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Von Plex übernehmen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "YouTube",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/youtube",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "YouTube"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Blockierte Personen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/blocked",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Blockierte Personen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Daten exportieren",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/export",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Daten exportieren"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "entries",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "props": {
+              "label": "Seitenleiste"
+            },
+            "children": [
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Für dich",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Für dich nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "livetv",
+                              "home",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Für dich nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Live-TV",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Live-TV nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "livetv",
+                              "home",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Live-TV nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Live-TV nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "library:{lib-movies}",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Live-TV nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Filme",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Filme nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "library:{lib-movies}",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Filme nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Filme nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Filme nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Serien",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Serien nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Serien nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Serien nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Serien nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "YouTube",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "YouTube nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "YouTube nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "YouTube nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "YouTube nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Merkregal",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Merkregal nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Merkregal nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Merkregal nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "watchlist",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Merkregal nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Lieblingsregal",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Lieblingsregal nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "watchlist",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Lieblingsregal nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Lieblingsregal nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "playlists",
+                              "favorites",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Lieblingsregal nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Playlists",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Playlists nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "playlists",
+                              "favorites",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Playlists nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Playlists nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "search",
+                              "playlists",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Playlists nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Suche",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Suche nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "search",
+                              "playlists",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Suche nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Suche nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "notifications",
+                              "search"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Suche nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Benachrichtigungen",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Benachrichtigungen nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "notifications",
+                              "search"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Benachrichtigungen nach oben"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "staleOn": [
+            "sidebar-order",
+            "library-changed",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "settings/sidebar",
+      "title": "Seitenleiste",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "sidebar",
+              "tabs": [
+                {
+                  "key": "account",
+                  "label": "Profil und Sicherheit",
+                  "route": "settings/account"
+                },
+                {
+                  "key": "sections",
+                  "label": "Fächer",
+                  "route": "settings/sections"
+                },
+                {
+                  "key": "playback",
+                  "label": "Wiedergabe",
+                  "route": "settings/playback"
+                },
+                {
+                  "key": "languages",
+                  "label": "Sprache",
+                  "route": "settings/languages"
+                },
+                {
+                  "key": "notifications",
+                  "label": "Benachrichtigungen",
+                  "route": "settings/notifications"
+                },
+                {
+                  "key": "appearance",
+                  "label": "Darstellung",
+                  "route": "settings/appearance"
+                },
+                {
+                  "key": "home",
+                  "label": "Für dich",
+                  "route": "settings/home"
+                },
+                {
+                  "key": "sidebar",
+                  "label": "Seitenleiste",
+                  "route": "settings/sidebar"
+                },
+                {
+                  "key": "devices",
+                  "label": "Geräte",
+                  "route": "settings/devices"
+                },
+                {
+                  "key": "api-keys",
+                  "label": "API-Schlüssel",
+                  "route": "settings/api-keys"
+                },
+                {
+                  "key": "self-import",
+                  "label": "Von Plex übernehmen",
+                  "route": "settings/self-import"
+                },
+                {
+                  "key": "youtube",
+                  "label": "YouTube",
+                  "route": "settings/youtube"
+                },
+                {
+                  "key": "blocked",
+                  "label": "Blockierte Personen",
+                  "route": "settings/blocked"
+                },
+                {
+                  "key": "export",
+                  "label": "Daten exportieren",
+                  "route": "settings/export"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "entries",
+          "block": {
+            "type": "sortableList",
+            "v": 1,
+            "props": {
+              "label": "Seitenleiste"
+            },
+            "children": [
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Für dich",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Für dich nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "livetv",
+                              "home",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Für dich nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Live-TV",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Live-TV nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "livetv",
+                              "home",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Live-TV nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Live-TV nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "library:{lib-movies}",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Live-TV nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Filme",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Filme nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "library:{lib-movies}",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Filme nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Filme nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Filme nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Serien",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Serien nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Serien nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Serien nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Serien nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "YouTube",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "YouTube nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "YouTube nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "YouTube nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "YouTube nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Merkregal",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Merkregal nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Merkregal nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Merkregal nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "watchlist",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Merkregal nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Lieblingsregal",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Lieblingsregal nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "watchlist",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Lieblingsregal nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Lieblingsregal nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "playlists",
+                              "favorites",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Lieblingsregal nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Playlists",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Playlists nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "playlists",
+                              "favorites",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Playlists nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Playlists nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "search",
+                              "playlists",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Playlists nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Suche",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Suche nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "search",
+                              "playlists",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Suche nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Suche nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "notifications",
+                              "search"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Suche nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Benachrichtigungen",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Benachrichtigungen nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "notifications",
+                              "search"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Benachrichtigungen nach oben"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "staleOn": [
+            "sidebar-order",
+            "library-changed",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "settings/sidebar",
+      "title": "Seitenleiste",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "sidebar",
+              "tabs": [
+                {
+                  "key": "account",
+                  "label": "Profil und Sicherheit",
+                  "route": "settings/account"
+                },
+                {
+                  "key": "sections",
+                  "label": "Fächer",
+                  "route": "settings/sections"
+                },
+                {
+                  "key": "playback",
+                  "label": "Wiedergabe",
+                  "route": "settings/playback"
+                },
+                {
+                  "key": "languages",
+                  "label": "Sprache",
+                  "route": "settings/languages"
+                },
+                {
+                  "key": "notifications",
+                  "label": "Benachrichtigungen",
+                  "route": "settings/notifications"
+                },
+                {
+                  "key": "appearance",
+                  "label": "Darstellung",
+                  "route": "settings/appearance"
+                },
+                {
+                  "key": "home",
+                  "label": "Für dich",
+                  "route": "settings/home"
+                },
+                {
+                  "key": "sidebar",
+                  "label": "Seitenleiste",
+                  "route": "settings/sidebar"
+                },
+                {
+                  "key": "devices",
+                  "label": "Geräte",
+                  "route": "settings/devices"
+                },
+                {
+                  "key": "api-keys",
+                  "label": "API-Schlüssel",
+                  "route": "settings/api-keys"
+                },
+                {
+                  "key": "self-import",
+                  "label": "Von Plex übernehmen",
+                  "route": "settings/self-import"
+                },
+                {
+                  "key": "youtube",
+                  "label": "YouTube",
+                  "route": "settings/youtube"
+                },
+                {
+                  "key": "blocked",
+                  "label": "Blockierte Personen",
+                  "route": "settings/blocked"
+                },
+                {
+                  "key": "export",
+                  "label": "Daten exportieren",
+                  "route": "settings/export"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "entries",
+          "block": {
+            "type": "sortableList",
+            "v": 1,
+            "props": {
+              "label": "Seitenleiste"
+            },
+            "children": [
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Für dich",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Für dich nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "livetv",
+                              "home",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Für dich nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Live-TV",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Live-TV nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "livetv",
+                              "home",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Live-TV nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Live-TV nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "library:{lib-movies}",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Live-TV nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Filme",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Filme nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "library:{lib-movies}",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Filme nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Filme nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Filme nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Serien",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Serien nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Serien nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Serien nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Serien nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "YouTube",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "YouTube nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "YouTube nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "YouTube nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "YouTube nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Merkregal",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Merkregal nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Merkregal nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Merkregal nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "watchlist",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Merkregal nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Lieblingsregal",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Lieblingsregal nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "watchlist",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Lieblingsregal nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Lieblingsregal nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "playlists",
+                              "favorites",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Lieblingsregal nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Playlists",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Playlists nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "playlists",
+                              "favorites",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Playlists nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Playlists nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "search",
+                              "playlists",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Playlists nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Suche",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Suche nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "search",
+                              "playlists",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Suche nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Suche nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "notifications",
+                              "search"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Suche nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Benachrichtigungen",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Benachrichtigungen nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "notifications",
+                              "search"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Benachrichtigungen nach oben"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "staleOn": [
+            "sidebar-order",
+            "library-changed",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "settings/sidebar",
+      "title": "Seitenleiste",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "sidebar",
+              "tabs": [
+                {
+                  "key": "account",
+                  "label": "Profil und Sicherheit",
+                  "route": "settings/account"
+                },
+                {
+                  "key": "sections",
+                  "label": "Fächer",
+                  "route": "settings/sections"
+                },
+                {
+                  "key": "playback",
+                  "label": "Wiedergabe",
+                  "route": "settings/playback"
+                },
+                {
+                  "key": "languages",
+                  "label": "Sprache",
+                  "route": "settings/languages"
+                },
+                {
+                  "key": "notifications",
+                  "label": "Benachrichtigungen",
+                  "route": "settings/notifications"
+                },
+                {
+                  "key": "appearance",
+                  "label": "Darstellung",
+                  "route": "settings/appearance"
+                },
+                {
+                  "key": "home",
+                  "label": "Für dich",
+                  "route": "settings/home"
+                },
+                {
+                  "key": "sidebar",
+                  "label": "Seitenleiste",
+                  "route": "settings/sidebar"
+                },
+                {
+                  "key": "devices",
+                  "label": "Geräte",
+                  "route": "settings/devices"
+                },
+                {
+                  "key": "api-keys",
+                  "label": "API-Schlüssel",
+                  "route": "settings/api-keys"
+                },
+                {
+                  "key": "self-import",
+                  "label": "Von Plex übernehmen",
+                  "route": "settings/self-import"
+                },
+                {
+                  "key": "youtube",
+                  "label": "YouTube",
+                  "route": "settings/youtube"
+                },
+                {
+                  "key": "blocked",
+                  "label": "Blockierte Personen",
+                  "route": "settings/blocked"
+                },
+                {
+                  "key": "export",
+                  "label": "Daten exportieren",
+                  "route": "settings/export"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "entries",
+          "block": {
+            "type": "sortableList",
+            "v": 1,
+            "props": {
+              "label": "Seitenleiste"
+            },
+            "children": [
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Für dich",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Für dich nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "livetv",
+                              "home",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Für dich nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Live-TV",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Live-TV nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "livetv",
+                              "home",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Live-TV nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Live-TV nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "library:{lib-movies}",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Live-TV nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Filme",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Filme nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "library:{lib-movies}",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Filme nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Filme nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Filme nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Serien",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Serien nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-shows}",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Serien nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Serien nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Serien nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "YouTube",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "YouTube nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-youtube}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "YouTube nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "YouTube nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "YouTube nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Merkregal",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Merkregal nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "watchlist",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Merkregal nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Merkregal nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "watchlist",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Merkregal nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Lieblingsregal",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Lieblingsregal nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "favorites",
+                              "watchlist",
+                              "playlists",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Lieblingsregal nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Lieblingsregal nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "playlists",
+                              "favorites",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Lieblingsregal nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Playlists",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Playlists nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "playlists",
+                              "favorites",
+                              "search",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Playlists nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Playlists nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "search",
+                              "playlists",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Playlists nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Suche",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Suche nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "search",
+                              "playlists",
+                              "notifications"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Suche nach oben"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Suche nach unten",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "notifications",
+                              "search"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Suche nach unten"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "vertical"
+                },
+                "children": [
+                  {
+                    "type": "text",
+                    "v": 1,
+                    "props": {
+                      "text": "Benachrichtigungen",
+                      "style": "body"
+                    }
+                  },
+                  {
+                    "type": "stack",
+                    "v": 1,
+                    "props": {
+                      "axis": "horizontal"
+                    },
+                    "children": [
+                      {
+                        "type": "button",
+                        "v": 1,
+                        "props": {
+                          "label": "Benachrichtigungen nach oben",
+                          "style": "plain"
+                        },
+                        "action": {
+                          "type": "call",
+                          "operation": "setOwnSidebarOrder",
+                          "method": "PUT",
+                          "url": "/api/v1/users/me/sidebar-order",
+                          "body": {
+                            "order": [
+                              "home",
+                              "livetv",
+                              "library:{lib-movies}",
+                              "library:{lib-shows}",
+                              "library:{lib-youtube}",
+                              "watchlist",
+                              "favorites",
+                              "playlists",
+                              "notifications",
+                              "search"
+                            ]
+                          },
+                          "then": {
+                            "type": "refresh",
+                            "sections": [
+                              "entries"
+                            ]
+                          }
+                        },
+                        "a11y": {
+                          "label": "Benachrichtigungen nach oben"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "staleOn": [
+            "sidebar-order",
+            "library-changed",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

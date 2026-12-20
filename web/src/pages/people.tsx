@@ -10,7 +10,7 @@ import { PageHeader } from '../ui/blocks';
 import { formatCalendarDay, yearsBetween } from '../ui/format';
 import { ErrorText } from '../ui/forms';
 import { IconButton } from '../ui/IconButton';
-import { imageUrl } from '../ui/items';
+import { imageUrl, useDrawableItems } from '../ui/items';
 import { PosterCard } from '../ui/PosterCard';
 import '../ui/media.css';
 import { DetailBones, PosterRowBones, Skeleton } from '../ui/Skeleton';
@@ -82,6 +82,7 @@ export function PersonPage({ id }: { readonly id: string }) {
   const { t } = useTranslation();
   const { api, baseUrl } = useServices();
   const person = useQuery(personQuery(api, id));
+  const drawable = useDrawableItems(person.data);
   if (person.isPending)
     return (
       <Skeleton>
@@ -98,7 +99,7 @@ export function PersonPage({ id }: { readonly id: string }) {
       </section>
     );
   }
-  const view = person.data;
+  const view = drawable ?? person.data;
   const knownFor = view.knownFor ?? null;
   return (
     <section className="person-page" aria-labelledby="person-title">

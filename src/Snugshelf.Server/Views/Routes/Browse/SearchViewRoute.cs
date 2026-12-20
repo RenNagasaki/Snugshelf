@@ -1,9 +1,11 @@
+using Snugshelf.Addons.Abstractions.ViewContributions;
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Api;
+using Snugshelf.Server.Addons.Loading;
 using Snugshelf.Server.Localization;
 using Snugshelf.Server.Search;
 using Snugshelf.Server.Views.Engine;
@@ -13,10 +15,12 @@ namespace Snugshelf.Server.Views.Routes.Browse;
 
 /// <summary>
 /// <c>search</c> and <c>search?q=</c> (VIEWS.md 8.2): a <c>searchField</c> that navigates here with <c>q</c>, then one
-/// section per result kind (movies, shows, episodes, people) over <c>search</c>. Without a valid query a hint, without
-/// hits an empty state.
+/// section per result kind (movies, shows, episodes, people) over <c>search</c>, then the <c>search.results</c> sections of
+/// the available addons (by addon id and registration order; one that fails or is late is left out). Without a valid
+/// query a hint, without hits an empty state. While a loaded addon contributes slot sections every section is also stale
+/// on <c>addons-changed</c>.
 /// </summary>
-public sealed class SearchViewRoute(SearchReader search, ViewModels models, IServerTexts texts, IItemKinds kinds) : IViewRoute
+public sealed class SearchViewRoute(SearchReader search, ViewModels models, IServerTexts texts, IItemKinds kinds, ViewDispatch dispatch) : IViewRoute
 {
     public const string Route = "search";
 
@@ -55,7 +59,8 @@ public sealed class SearchViewRoute(SearchReader search, ViewModels models, ISer
         if (query is null)
         {
             sections.Add(ViewBlocks.Section("hint", ViewBlocks.Text(texts.Format(language, TextKeys.BrowseSearchHint), "secondary")));
-            return request.Document(texts.Format(language, TextKeys.ViewSearch), ViewKind.Page, sections);
+            var hint = request.Document(texts.Format(language, TextKeys.ViewSearch), ViewKind.Page, sections);
+            return dispatch.Views.AnyAddon(AddonContributes.Slots) ? ViewDispatch.StaleOnAddons(hint) : hint;
         }
 
         var limit = ItemSearch.Limit(null);
@@ -76,11 +81,13 @@ public sealed class SearchViewRoute(SearchReader search, ViewModels models, ISer
             sections.Add(ViewBlocks.Section("people", ViewBlocks.ListOf("hubRow", BrowseBlocks.Card("name")), texts.Format(language, TextKeys.BrowseSearchPeople),
                 models.List("PersonHit", result.People, source), staleOn));
         }
+        sections.AddRange(await dispatch.SlotAsync(request, ViewSlots.SearchResults, request, null, cancellationToken).ConfigureAwait(false));
         if (sections.Count == 1)
         {
             sections.Add(BrowseBlocks.EmptySection("empty", ViewBlocks.EmptyState(
                 texts.Format(language, TextKeys.BrowseSearchNoResults, new Dictionary<string, object?> { ["query"] = query }))));
         }
-        return request.Document(texts.Format(language, TextKeys.ViewSearch), ViewKind.Page, sections);
+        var document = request.Document(texts.Format(language, TextKeys.ViewSearch), ViewKind.Page, sections);
+        return dispatch.Views.AnyAddon(AddonContributes.Slots) ? ViewDispatch.StaleOnAddons(document) : document;
     }
 }

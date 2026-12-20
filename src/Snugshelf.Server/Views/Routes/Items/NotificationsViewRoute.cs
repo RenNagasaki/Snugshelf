@@ -34,7 +34,7 @@ public sealed class NotificationsViewRoute(
         ArgumentNullException.ThrowIfNull(request);
         var language = request.Language;
         var before = request.QueryValue("before");
-        var page = await notifications.ListAsync(request.Viewer, before, NotificationService.DefaultLimit, cancellationToken).ConfigureAwait(false);
+        var page = await notifications.ListAsync(request.Viewer, language, before, NotificationService.DefaultLimit, cancellationToken).ConfigureAwait(false);
         if (page is null)
             return null;
         var sections = new List<ViewSection> { Notifications(request, before, page) };

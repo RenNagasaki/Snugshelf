@@ -1,3 +1,4 @@
+using Snugshelf.Core.Notifications;
 using Snugshelf.Data.Notifications;
 
 namespace Snugshelf.Data.Tests.Notifications;
@@ -36,8 +37,8 @@ public sealed class NotificationRulesTests
     [Fact]
     public void Known_distinct_kinds_and_an_empty_list_are_valid()
     {
-        Assert.Null(NotificationService.Validate([]));
-        Assert.Null(NotificationService.Validate(["episode-aired", "request-available"]));
+        Assert.Null(NotificationService.Validate([], NotificationKinds.Core));
+        Assert.Null(NotificationService.Validate(["episode-aired", "request-available"], NotificationKinds.Core));
     }
 
     [Theory]
@@ -45,12 +46,12 @@ public sealed class NotificationRulesTests
     [InlineData("Episode-Aired", "Unknown notification kind 'Episode-Aired'.")]
     [InlineData(null, "Unknown notification kind ''.")]
     public void An_unknown_kind_is_refused_with_its_name(string? kind, string expected) =>
-        Assert.Equal(expected, NotificationService.Validate(["recommendation", kind]));
+        Assert.Equal(expected, NotificationService.Validate(["recommendation", kind], NotificationKinds.Core));
 
     [Fact]
     public void A_missing_list_and_a_duplicate_are_refused()
     {
-        Assert.Equal("off is required.", NotificationService.Validate(null));
-        Assert.Equal("off holds a kind twice.", NotificationService.Validate(["recommendation", "recommendation"]));
+        Assert.Equal("off is required.", NotificationService.Validate(null, NotificationKinds.Core));
+        Assert.Equal("off holds a kind twice.", NotificationService.Validate(["recommendation", "recommendation"], NotificationKinds.Core));
     }
 }

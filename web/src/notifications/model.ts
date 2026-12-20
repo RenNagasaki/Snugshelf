@@ -16,11 +16,12 @@ export function isNotificationKind(kind: string): kind is NotificationKind {
   return (notificationKinds as readonly string[]).includes(kind);
 }
 
-/** Where an entry leads: a local item, a Discover title, a YouTube video, or nowhere. */
+/** Where an entry leads: a local item, a library, a Discover title, a YouTube video, or nowhere. */
 export type NotificationLink =
   | { readonly to: 'item'; readonly id: string }
+  | { readonly to: 'library'; readonly id: string }
   | { readonly to: 'discover'; readonly kind: 'movie' | 'show'; readonly catalogueId: string }
-  | { readonly to: 'youtube'; readonly libraryId: string; readonly videoId: string }
+  | { readonly to: 'youtubeVideo'; readonly libraryId: string; readonly videoId: string }
   | null;
 
 /**
@@ -36,10 +37,22 @@ export interface NotificationGroup {
   readonly link: NotificationLink;
 }
 
-function targetLink(view: NotificationView): NotificationLink {
+/**
+ * A kind of an addon (`<addonId>:<name>`) leads to its item or library target, but only into a library this WebUI
+ * draws (`hidden` holds the others).
+ */
+function addonLink(view: NotificationView, hidden: ReadonlySet<string>): NotificationLink {
+  const { itemId, libraryId } = view.target;
+  if (libraryId !== null && hidden.has(libraryId)) return null;
+  if (itemId !== null) return { to: 'item', id: itemId };
+  return libraryId === null ? null : { to: 'library', id: libraryId };
+}
+
+function targetLink(view: NotificationView, hidden: ReadonlySet<string>): NotificationLink {
+  if (!isNotificationKind(view.kind)) return addonLink(view, hidden);
   if (view.kind === 'youtube-video') {
     const videoId = view.details.videoId;
-    return view.target.libraryId !== null && videoId ? { to: 'youtube', libraryId: view.target.libraryId, videoId } : null;
+    return view.target.libraryId !== null && videoId ? { to: 'youtubeVideo', libraryId: view.target.libraryId, videoId } : null;
   }
   if (view.target.itemId !== null) return { to: 'item', id: view.target.itemId };
   if (view.target.kind !== null && view.target.catalogueId !== null) return { to: 'discover', kind: view.target.kind, catalogueId: view.target.catalogueId };
@@ -63,17 +76,20 @@ function groupKey(view: NotificationView, timeZone: string | undefined): string 
   return null;
 }
 
-function groupLink(kind: string, first: NotificationView, many: boolean): NotificationLink {
+function groupLink(kind: string, first: NotificationView, many: boolean, hidden: ReadonlySet<string>): NotificationLink {
   // Several episodes lead to the show, one leads to the episode itself.
   if (kind === 'episode-on-shelf' && many) {
     const show = first.details.showId;
     return show === undefined ? null : { to: 'item', id: show };
   }
-  return targetLink(first);
+  return targetLink(first, hidden);
 }
 
-/** Groups the loaded entries in their order (newest first); a group sits where its newest entry is. */
-export function groupNotifications(items: readonly NotificationView[], timeZone?: string): NotificationGroup[] {
+/**
+ * Groups the loaded entries in their order (newest first); a group sits where its newest entry is. `hidden`: libraries
+ * this WebUI does not draw, an addon entry targeting one gets no link.
+ */
+export function groupNotifications(items: readonly NotificationView[], timeZone?: string, hidden: ReadonlySet<string> = new Set()): NotificationGroup[] {
   const groups: { key: string; kind: string; entries: NotificationView[] }[] = [];
   const byKey = new Map<string, { key: string; kind: string; entries: NotificationView[] }>();
   for (const item of items) {
@@ -95,7 +111,7 @@ export function groupNotifications(items: readonly NotificationView[], timeZone?
       entries: g.entries,
       newest,
       read: g.entries.every((e) => e.read),
-      link: groupLink(g.kind, newest, g.entries.length > 1),
+      link: groupLink(g.kind, newest, g.entries.length > 1, hidden),
     };
   });
 }

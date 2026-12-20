@@ -1,5 +1,6 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { unwrap, type ApiClient } from '../api/client';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
@@ -62,25 +63,100 @@ export function arrManaged(libraryId: string, coverage: ArrCoverage | undefined)
   return entry.complete ? 'unmanaged' : 'unknown';
 }
 
-/** Typen aus `LibraryTypeNames` (Core). Die API hat keine Liste dazu. */
-export const libraryTypes = ['movies', 'shows', 'clips', 'youtube'] as const;
+export type LibraryTypeView = components['schemas']['LibraryTypeView'];
+
+/** Registered library types by name, in registry order (built-ins, then addon types by addon id). */
+export type LibraryTypes = ReadonlyMap<string, LibraryTypeView>;
+
+/** `GET /library-types`: fixed per server start, labels in the request language. */
+export function libraryTypesQuery(api: ApiClient, language: string) {
+  return queryOptions({
+    queryKey: ['library-types', language],
+    queryFn: async () => unwrap(await api.GET('/api/v1/library-types')).types,
+    staleTime: Infinity,
+  });
+}
+
+const byName = (types: LibraryTypeView[]): LibraryTypes => new Map(types.map((t) => [t.name, t]));
+
+/** Every registered type by name; `data` is `undefined` while loading or after an error. */
+export function useLibraryTypes() {
+  const { api } = useServices();
+  const { i18n } = useTranslation();
+  return useQuery({ ...libraryTypesQuery(api, i18n.language), select: byName });
+}
 
 /**
- * Clips libraries hold filler for Live TV only, YouTube libraries (D155) hold no items: no browse, hubs, featured,
- * import, deletion rules or unmatched list.
+ * The library types this WebUI has pages for (work package m8-ext decision 7). Libraries of every other type, also of a
+ * type whose addon is disabled, are left out of the sidebar, the home page, the library tabs and every item list; only
+ * the admin library page lists them. The only list of library type names in the WebUI besides YouTube and Discover code.
  */
-export function isBrowsableLibrary(library: Pick<LibraryView, 'type'>): boolean {
-  return library.type !== 'clips' && library.type !== 'youtube';
+export const webDrawableLibraryTypes: readonly string[] = ['movies', 'shows', 'clips', 'youtube'];
+
+export function isDrawableLibrary(library: Pick<LibraryView, 'type'>): boolean {
+  return webDrawableLibraryTypes.includes(library.type);
 }
 
-/** Libraries with an own page in the sidebar: every type except clips (YouTube opens its channel feed). */
-export function hasLibraryPage(library: Pick<LibraryView, 'type'>): boolean {
-  return library.type !== 'clips';
+/** Ids of the libraries this WebUI does not draw; empty while the libraries load. */
+export function hiddenLibraryIds(libraries: readonly Pick<LibraryView, 'id' | 'type'>[] | undefined): ReadonlySet<string> {
+  return new Set((libraries ?? []).filter((l) => !isDrawableLibrary(l)).map((l) => l.id));
 }
 
-/** Libraries without folders and items (D155): no folder field, no scan, refresh or previews. */
-export function hasLibraryFolders(type: string): boolean {
-  return type !== 'youtube';
+export function useHiddenLibraryIds(): ReadonlySet<string> {
+  const libraries = useLibraries();
+  return useMemo(() => hiddenLibraryIds(libraries.data), [libraries.data]);
+}
+
+/**
+ * Drawable libraries whose items are listed (movies, shows): browse, hubs, featured, import, deletion rules and the
+ * unmatched list. Clips hold filler for Live TV only, YouTube libraries (D155) hold no items. `false` while the types load.
+ */
+export function isBrowsableLibrary(library: Pick<LibraryView, 'type'>, types: LibraryTypes | undefined): boolean {
+  return isDrawableLibrary(library) && types?.get(library.type)?.listed === true;
+}
+
+/** Drawable libraries with an own page in the sidebar: listed items or a type without items (YouTube opens its feed). */
+export function hasLibraryPage(library: Pick<LibraryView, 'type'>, types: LibraryTypes | undefined): boolean {
+  const type = types?.get(library.type);
+  return isDrawableLibrary(library) && type !== undefined && (type.listed || !type.hasItems);
+}
+
+/** Libraries without folders and items (D155) have no folder field, no scan, refresh or previews. */
+export function hasLibraryFolders(type: LibraryTypeView | undefined): boolean {
+  return type?.hasFolders === true;
+}
+
+/** Engine name of the video player (ADDONS.md 5.3). */
+const videoEngine = 'video-player';
+
+/** Hover previews (D126) exist for listed kinds the video player plays. */
+export function hasPreviewFrames(type: LibraryTypeView | undefined): boolean {
+  return type?.kinds.some((k) => k.engine === videoEngine && k.flags.includes('listed')) === true;
+}
+
+/** Episode ordering and file numbering (D48) belong to series of the series content kind. */
+export function hasEpisodeSettings(type: LibraryTypeView | undefined): boolean {
+  return type?.series === true && type.contentKind === 'series';
+}
+
+/** The metadata language (D120) applies to types whose items match a content kind. */
+export function hasMetadataLanguage(type: LibraryTypeView | undefined): boolean {
+  return type?.contentKind != null;
+}
+
+/** Filler for Live TV: the default age rating of its libraries (`ClipRules.DefaultAgeRatingKey`). */
+export function isFillerLibraryType(type: LibraryTypeView | undefined): boolean {
+  return type?.fillerCapable === true;
+}
+
+/** Drawable libraries of filler for Live TV (clip tags, filler presets). */
+export function isFillerLibrary(library: Pick<LibraryView, 'type'>, types: LibraryTypes | undefined): boolean {
+  return isDrawableLibrary(library) && isFillerLibraryType(types?.get(library.type));
+}
+
+/** Some library of `libraries` is of a series type (show, season and episode scopes). */
+export function hasSeriesLibrary(libraries: readonly Pick<LibraryView, 'type'>[], types: LibraryTypes | undefined): boolean {
+  return libraries.some((l) => types?.get(l.type)?.series === true);
 }
 
 export type LibraryHome =
@@ -137,10 +213,11 @@ function settingNumber(settings: LibraryView['settings'] | undefined, key: strin
   return typeof value === 'number' ? String(value) : '';
 }
 
-export function draftFrom(library?: LibraryView): LibraryDraft {
+/** `type`: the preset type of a new library (the first registered type). */
+export function draftFrom(library?: LibraryView, type = ''): LibraryDraft {
   return {
     name: library?.name ?? '',
-    type: library?.type ?? 'movies',
+    type: library?.type ?? type,
     folders: library?.folders.map((f) => f.path).join('\n') ?? '',
     ratingCountry: library?.ratingCountry ?? defaultRatingCountry,
     scanSchedule: library?.scanSchedule ?? '',
@@ -167,23 +244,23 @@ function sameSettings(a: Record<string, unknown>, b: Record<string, unknown>): b
  * M-1: ein gespeichertes Land ohne Tabelle bleibt so), sonst `null` (= bisheriger Wert bzw. Standard). `settings` nur bei
  * einer Änderung, auf Basis der vorhandenen Einstellungen (unbekannte Schlüssel bleiben erhalten).
  */
-export function toLibraryInput(draft: LibraryDraft, original?: LibraryView): LibraryInput {
+export function toLibraryInput(draft: LibraryDraft, original: LibraryView | undefined, type: LibraryTypeView | undefined): LibraryInput {
   const baseCountry = original?.ratingCountry ?? defaultRatingCountry;
   const country = draft.ratingCountry.trim().toUpperCase();
   const before = { ...((original?.settings ?? {}) as Record<string, unknown>) };
-  const shows = draft.type === 'shows';
-  const clips = draft.type === 'clips';
-  const set = (value: string) => (shows && value.trim() !== '' ? value.trim() : undefined);
+  const episodes = hasEpisodeSettings(type);
+  const filler = isFillerLibraryType(type);
+  const folders = hasLibraryFolders(type);
+  const set = (value: string) => (episodes && value.trim() !== '' ? value.trim() : undefined);
   const changes: Record<string, string | number | undefined> = {
     [orderingKey]: set(draft.episodeOrdering),
     [numberingKey]: set(draft.fileNumbering),
-    [languageKey]: clips || !hasLibraryFolders(draft.type) || draft.language.trim() === '' ? undefined : draft.language.trim(),
-    [defaultAgeRatingKey]: clips && draft.defaultAgeRating !== '' ? Number(draft.defaultAgeRating) : undefined,
+    [languageKey]: !hasMetadataLanguage(type) || !folders || draft.language.trim() === '' ? undefined : draft.language.trim(),
+    [defaultAgeRatingKey]: filler && draft.defaultAgeRating !== '' ? Number(draft.defaultAgeRating) : undefined,
   };
   const after = Object.fromEntries(
     [...Object.entries(before).filter(([key]) => !(key in changes)), ...Object.entries(changes)].filter(([, value]) => value !== undefined),
   );
-  const folders = hasLibraryFolders(draft.type);
   return {
     name: draft.name.trim(),
     type: draft.type,

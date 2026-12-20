@@ -9,6 +9,7 @@ Server side: `src/Snugshelf.Data/Notifications/CLAUDE.md`.
   the trash icon (D153). SSE `notification` refetches list and count (`api.ts`, query keys there).
 - `account/NotificationPrefsSection.tsx` on `/account`: one switch per kind, `PUT` of the whole `off` list, SSE
   `notification-prefs` updates other devices live.
+- Addon kinds (m8-ext): the line is the server `text` (fallback the title), the link goes to the item, else the library, and only when that library is drawable (`model.ts` `addonLink`, never grouped); preferences list every kind of `kinds` with the `switches` label.
 - Texts `locales/<lang>/notifications.json` (keys under `notifications`, plus `errors.notification.not_found`).
 - Tests `notifications/*.test.ts(x)`, `account/NotificationPrefsSection.test.tsx`, E2E `e2e/notifications.spec.ts` (base
   projects next to onboarding; relies on two seasons arriving on the same local day, so it can fail exactly at midnight).

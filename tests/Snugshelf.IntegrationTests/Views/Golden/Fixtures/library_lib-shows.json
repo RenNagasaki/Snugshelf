@@ -1,0 +1,2303 @@
+{
+  "route": "library/{lib-shows}",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "library/{lib-shows}",
+      "title": "Serien",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Start",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}/start",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Start"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Regal",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}/shelf",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Regal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Kollektionen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}/collections",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Kollektionen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Genres",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}/genres",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Genres"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "featured",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "props": {
+              "mode": "newest"
+            },
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.backdrop"
+                    },
+                    "aspect": "16:9",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item",
+            "home-carousel",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ]
+        },
+        {
+          "id": "continue-watching",
+          "title": "Griffbereit",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "props": {
+              "style": "landscape"
+            },
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.backdrop"
+                    },
+                    "aspect": "16:9",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "progress",
+                  "v": 1,
+                  "props": {
+                    "value": {
+                      "$bind": "view.progress"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark-s1e2}",
+                "libraryId": "{lib-shows}",
+                "kind": "episode",
+                "title": "Lügen",
+                "year": null,
+                "indexNumber": 2,
+                "parentIndexNumber": null,
+                "showId": "{dark}",
+                "showTitle": "Dark",
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 1,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": "2026-12-12T20:00:00+00:00",
+                  "positionTicks": 6000000000,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": 1200,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "noch 10 Min.",
+                  "runtime": "20 Min.",
+                  "duration": "20 Min.",
+                  "remaining": "noch 10 Min."
+                },
+                "view": {
+                  "route": "item/{dark-s1e2}",
+                  "progress": 0.5
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "progress",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recently-added-{lib-shows}",
+          "title": "Frisch eingeräumt in Serien",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "item-state",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "surprise",
+          "title": "Überrasch mich",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Ein zufälliger Titel aus deinen Regalen",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Überrasch mich",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "surprise?seed=11&libraryId={lib-shows}"
+                },
+                "a11y": {
+                  "label": "Überrasch mich"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "watchlist",
+          "title": "Merkregal",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "item",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "unwatched",
+          "title": "Ungesehen",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "item",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Full": {
+      "format": 1,
+      "route": "library/{lib-shows}",
+      "title": "Serien",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "start",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-shows}/start"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-shows}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-shows}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-shows}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "featured",
+          "block": {
+            "type": "hero",
+            "v": 1,
+            "props": {
+              "mode": "newest"
+            },
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.backdrop"
+                },
+                "style": "backdrop"
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item",
+            "home-carousel",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ]
+        },
+        {
+          "id": "continue-watching",
+          "title": "Griffbereit",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "props": {
+              "style": "landscape"
+            },
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.backdrop"
+                },
+                "style": "landscape",
+                "progress": {
+                  "$bind": "view.progress"
+                }
+              },
+              "action": {
+                "type": "engine",
+                "engine": "video-player",
+                "params": {
+                  "itemId": {
+                    "$bind": "id"
+                  },
+                  "resume": true
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark-s1e2}",
+                "libraryId": "{lib-shows}",
+                "kind": "episode",
+                "title": "Lügen",
+                "year": null,
+                "indexNumber": 2,
+                "parentIndexNumber": null,
+                "showId": "{dark}",
+                "showTitle": "Dark",
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 1,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": "2026-12-12T20:00:00+00:00",
+                  "positionTicks": 6000000000,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": 1200,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "noch 10 Min.",
+                  "runtime": "20 Min.",
+                  "duration": "20 Min.",
+                  "remaining": "noch 10 Min."
+                },
+                "view": {
+                  "route": "item/{dark-s1e2}",
+                  "progress": 0.5
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "progress",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recently-added-{lib-shows}",
+          "title": "Frisch eingeräumt in Serien",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "item-state",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "surprise",
+          "title": "Überrasch mich",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Ein zufälliger Titel aus deinen Regalen",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Überrasch mich",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "surprise?seed=11&libraryId={lib-shows}"
+                },
+                "a11y": {
+                  "label": "Überrasch mich"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "watchlist",
+          "title": "Merkregal",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "item",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "unwatched",
+          "title": "Ungesehen",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "item",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Apple": {
+      "format": 1,
+      "route": "library/{lib-shows}",
+      "title": "Serien",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "start",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-shows}/start"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-shows}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-shows}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-shows}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "featured",
+          "block": {
+            "type": "hero",
+            "v": 1,
+            "props": {
+              "mode": "newest"
+            },
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.backdrop"
+                },
+                "style": "backdrop"
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item",
+            "home-carousel",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ]
+        },
+        {
+          "id": "continue-watching",
+          "title": "Griffbereit",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "props": {
+              "style": "landscape"
+            },
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.backdrop"
+                },
+                "style": "landscape",
+                "progress": {
+                  "$bind": "view.progress"
+                }
+              },
+              "action": {
+                "type": "engine",
+                "engine": "video-player",
+                "params": {
+                  "itemId": {
+                    "$bind": "id"
+                  },
+                  "resume": true
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark-s1e2}",
+                "libraryId": "{lib-shows}",
+                "kind": "episode",
+                "title": "Lügen",
+                "year": null,
+                "indexNumber": 2,
+                "parentIndexNumber": null,
+                "showId": "{dark}",
+                "showTitle": "Dark",
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 1,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": "2026-12-12T20:00:00+00:00",
+                  "positionTicks": 6000000000,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": 1200,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "noch 10 Min.",
+                  "runtime": "20 Min.",
+                  "duration": "20 Min.",
+                  "remaining": "noch 10 Min."
+                },
+                "view": {
+                  "route": "item/{dark-s1e2}",
+                  "progress": 0.5
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "progress",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recently-added-{lib-shows}",
+          "title": "Frisch eingeräumt in Serien",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "item-state",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "surprise",
+          "title": "Überrasch mich",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Ein zufälliger Titel aus deinen Regalen",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Überrasch mich",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "surprise?seed=11&libraryId={lib-shows}"
+                },
+                "a11y": {
+                  "label": "Überrasch mich"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "watchlist",
+          "title": "Merkregal",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "item",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "unwatched",
+          "title": "Ungesehen",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "item",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Tv": {
+      "format": 1,
+      "route": "library/{lib-shows}",
+      "title": "Serien",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "start",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-shows}/start"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-shows}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-shows}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-shows}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "featured",
+          "block": {
+            "type": "hero",
+            "v": 1,
+            "props": {
+              "mode": "newest"
+            },
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.backdrop"
+                },
+                "style": "backdrop"
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item",
+            "home-carousel",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ]
+        },
+        {
+          "id": "continue-watching",
+          "title": "Griffbereit",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "props": {
+              "style": "landscape"
+            },
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.backdrop"
+                },
+                "style": "landscape",
+                "progress": {
+                  "$bind": "view.progress"
+                }
+              },
+              "action": {
+                "type": "engine",
+                "engine": "video-player",
+                "params": {
+                  "itemId": {
+                    "$bind": "id"
+                  },
+                  "resume": true
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark-s1e2}",
+                "libraryId": "{lib-shows}",
+                "kind": "episode",
+                "title": "Lügen",
+                "year": null,
+                "indexNumber": 2,
+                "parentIndexNumber": null,
+                "showId": "{dark}",
+                "showTitle": "Dark",
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 1,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": "2026-12-12T20:00:00+00:00",
+                  "positionTicks": 6000000000,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": 1200,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "noch 10 Min.",
+                  "runtime": "20 Min.",
+                  "duration": "20 Min.",
+                  "remaining": "noch 10 Min."
+                },
+                "view": {
+                  "route": "item/{dark-s1e2}",
+                  "progress": 0.5
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "progress",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recently-added-{lib-shows}",
+          "title": "Frisch eingeräumt in Serien",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "item-state",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "surprise",
+          "title": "Überrasch mich",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Ein zufälliger Titel aus deinen Regalen",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Überrasch mich",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "surprise?seed=11&libraryId={lib-shows}"
+                },
+                "a11y": {
+                  "label": "Überrasch mich"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "watchlist",
+          "title": "Merkregal",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "item",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "unwatched",
+          "title": "Ungesehen",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=11&libraryId={lib-shows}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "item",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    }
+  }
+}

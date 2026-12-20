@@ -10,12 +10,8 @@
       "editTitle": "{{name}} bearbeiten",
       "name": "Name",
       "type": "Typ",
-      "types": {
-        "movies": "Filme",
-        "shows": "Serien",
-        "clips": "Füllmaterial",
-        "youtube": "YouTube"
-      },
+      "typeUnavailable": "Addon deaktiviert",
+      "typeUnavailableHint": "Das Addon dieses Bibliothekstyps ist deaktiviert oder fehlt. Die Bibliothek bleibt erhalten, ist für Benutzer ausgeblendet und lässt sich erst wieder bearbeiten oder scannen, wenn das Addon aktiv ist.",
       "folders": "Ordner",
       "foldersHint": "Ein absoluter Pfad je Zeile, wie der Server ihn sieht (z. B. /media/filme).",
       "ratingCountry": "Land der Altersfreigabe",
@@ -109,6 +105,7 @@
       "delete_failed": "Das Löschen der Bibliothek ist gescheitert. Erneut löschen oder zurückholen.",
       "delete_resumed": "Das Löschen der Bibliothek wurde fortgesetzt.",
       "type_unknown": "Der Bibliothekstyp ist unbekannt.",
+      "type_unavailable": "Das Addon dieses Bibliothekstyps ist deaktiviert oder fehlt. Aktiviere oder installiere es, um die Bibliothek zu ändern oder zu scannen.",
       "not_found": "Diese Bibliothek gibt es nicht.",
       "name_invalid": "Der Name muss 1 bis 200 Zeichen lang sein.",
       "folders_required": "Eine Bibliothek braucht mindestens einen Ordner.",

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.Extensions.Primitives;
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Items;
+using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Views.Resolution;
 
 namespace Snugshelf.Server.Views.Engine;
@@ -46,6 +47,9 @@ public sealed record ViewRequest(
 {
     public IReadOnlyDictionary<string, StringValues> Query => Route.Query;
 
+    /// <summary>The one availability snapshot of this request (D168 (5)), read on first use.</summary>
+    public ViewAddons Addons { get; init; } = ViewAddons.None;
+
     /// <summary>The route parameter <paramref name="name"/> as a GUID (patterns with <c>{name:guid}</c> always have one).</summary>
     public Guid Id(string name = "id") => Guid.ParseExact(Values[name], "D");
 
@@ -68,4 +72,20 @@ public sealed record ViewRequest(
     /// <summary>A document that sends the client to <paramref name="route"/> (VIEWS.md 4.1): no sections.</summary>
     public ViewDocument Redirect(string route) =>
         new() { Format = Format, Route = Route.Value, Lang = Language, Kind = ViewKind.Page, Redirect = route };
+}
+
+/// <summary>
+/// The addon availability of one view request: read once on first use (no database read while no loaded addon
+/// contributes views), so every contribution of the request sees the same addons.
+/// </summary>
+public sealed class ViewAddons(IAddonAvailability? availability)
+{
+    public static ViewAddons None { get; } = new(null);
+
+    private Task<AddonAvailabilitySnapshot>? _snapshot;
+
+    public Task<AddonAvailabilitySnapshot> GetAsync(CancellationToken cancellationToken) =>
+        availability is null
+            ? Task.FromResult(AddonAvailabilitySnapshot.None)
+            : _snapshot ??= availability.SnapshotAsync(ContractViews.Keys, cancellationToken);
 }

@@ -10,23 +10,15 @@ using Snugshelf.Server.Views.Engine.Blocks;
 namespace Snugshelf.Server.Views.Routes.Other;
 
 /// <summary>
-/// <c>settings/notifications</c> (VIEWS.md 8.3): one choice per notification kind the server offers, as the list of
-/// switched-off kinds the operation stores, submitted to <c>setOwnNotificationPrefs</c>. Kinds without a server text
-/// (addon kinds) show their key. Source: <c>getOwnNotificationPrefs</c>; stale on <c>notification-prefs</c>.
+/// <c>settings/notifications</c> (VIEWS.md 8.3): one choice per notification kind registered now (core and available
+/// addon kinds, <see cref="INotificationKinds"/>), labelled by <see cref="INotificationTexts"/>, as the list of
+/// switched-off kinds the operation stores, submitted to <c>setOwnNotificationPrefs</c>. Source:
+/// <c>getOwnNotificationPrefs</c>; stale on <c>notification-prefs</c>.
 /// </summary>
-public sealed class SettingsNotificationsViewRoute(NotificationService notifications, IServerTexts texts) : IViewRoute
+public sealed class SettingsNotificationsViewRoute(NotificationService notifications, INotificationTexts kinds, IServerTexts texts) : IViewRoute
 {
     public const string Key = "notifications";
     public const string PrefsSection = "prefs";
-
-    private static readonly IReadOnlyDictionary<string, string> KindTexts = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        [NotificationKinds.Recommendation] = TextKeys.OtherNotificationsKindRecommendation,
-        [NotificationKinds.RequestAvailable] = TextKeys.OtherNotificationsKindRequestAvailable,
-        [NotificationKinds.EpisodeOnShelf] = TextKeys.OtherNotificationsKindEpisodeOnShelf,
-        [NotificationKinds.EpisodeAired] = TextKeys.OtherNotificationsKindEpisodeAired,
-        [NotificationKinds.YouTubeVideo] = TextKeys.OtherNotificationsKindYouTubeVideo,
-    };
 
     public string Pattern => "settings/notifications";
 
@@ -41,7 +33,7 @@ public sealed class SettingsNotificationsViewRoute(NotificationService notificat
         var form = OtherBlocks.Form(
             [
                 OtherBlocks.Field("multiSelect", "off", Text(TextKeys.OtherNotificationsOff), help: Text(TextKeys.OtherNotificationsHelp),
-                    options: prefs.Kinds.Select(k => ((string?)k, KindTexts.TryGetValue(k, out var key) ? Text(key) : k))),
+                    options: prefs.Kinds.Select(k => ((string?)k, kinds.Label(k, language)))),
             ],
             new JsonObject { ["off"] = OtherBlocks.Strings(prefs.Off) },
             OtherBlocks.Submit("setOwnNotificationPrefs", "PUT", "users/me/notification-prefs", new ToastThen { Text = Text(TextKeys.OtherSaved) }),

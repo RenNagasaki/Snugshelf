@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Snugshelf.Addons.Abstractions.LibraryTypes;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 

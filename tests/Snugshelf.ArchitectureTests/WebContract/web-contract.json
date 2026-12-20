@@ -19,6 +19,7 @@
       "cleanup.rule.condition_invalid",
       "cleanup.rule.history_baseline_missing",
       "cleanup.rule.library_invalid",
+      "cleanup.rule.library_type_unavailable",
       "cleanup.rule.limits_invalid",
       "cleanup.rule.name_invalid",
       "cleanup.rule.name_taken",
@@ -64,7 +65,8 @@
       "arr.target_root_outside_libraries",
       "arr.target_tag_invalid",
       "arr.unmonitor_pending",
-      "library.busy"
+      "library.busy",
+      "library.type_unavailable"
     ]
   },
   "liveTv": {
@@ -84,6 +86,9 @@
       "logo.too_large",
       "logo.unsupported",
       "schedule.invalid"
+    ],
+    "notices": [
+      "livetv.fillers_unavailable"
     ]
   },
   "playback": {

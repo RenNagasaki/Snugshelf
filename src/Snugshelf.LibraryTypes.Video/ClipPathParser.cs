@@ -1,5 +1,4 @@
-using Snugshelf.Core.Entities;
-using Snugshelf.Core.Libraries;
+using Snugshelf.Addons.Abstractions.LibraryTypes;
 
 namespace Snugshelf.LibraryTypes.Video;
 
@@ -9,7 +8,7 @@ namespace Snugshelf.LibraryTypes.Video;
 /// </summary>
 internal static class ClipPathParser
 {
-    public static ParsedMediaPath? Parse(string relativePath)
+    public static ParsedPath? Parse(string relativePath)
     {
         var segments = VideoNames.Segments(relativePath);
         if (segments.Length == 0)
@@ -26,6 +25,6 @@ internal static class ClipPathParser
         var title = VideoNames.CleanTitle(stem, dotted: true);
         if (title.Length == 0)
             title = stem;
-        return new ParsedMediaPath([new ParsedItem(VideoKinds.Clip, title)], string.Join('/', segments));
+        return new ParsedPath([new ParsedLevel(VideoKinds.Clip.Value, title)], string.Join('/', segments));
     }
 }

@@ -1,8 +1,4 @@
 using System.Text.Json.Nodes;
-using Snugshelf.Core.Notifications;
-using Snugshelf.Data.Notifications;
-using Snugshelf.Data.Social;
-using Snugshelf.Integrations.YouTube;
 using Snugshelf.Server.Localization;
 using static Snugshelf.Server.Views.Enrichment.JsonRead;
 
@@ -32,10 +28,11 @@ public sealed class PersonHitEnricher(ILabelFormatter labels) : IModelEnricher
 }
 
 /// <summary>
-/// <c>NotificationView</c>: the line the WebUI bell shows (<c>text</c>) and the relative time; the route of the target (an
-/// item, else a Discover title); actions <c>markRead</c> (unread only) and <c>delete</c>.
+/// <c>NotificationView</c>: the line the WebUI bell shows (<c>text</c>, the raw list's <c>text</c> when it has one, else
+/// the same formatter, <see cref="INotificationTexts"/>) and the relative time; the route of the target (an item, else a
+/// Discover title); actions <c>markRead</c> (unread only) and <c>delete</c>.
 /// </summary>
-public sealed class NotificationEnricher(ILabelFormatter labels, IServerTexts texts) : IModelEnricher
+public sealed class NotificationEnricher(ILabelFormatter labels, INotificationTexts texts) : IModelEnricher
 {
     public string Model => EnrichedModels.NotificationView;
 
@@ -57,29 +54,10 @@ public sealed class NotificationEnricher(ILabelFormatter labels, IServerTexts te
 
     private string Line(JsonObject entry, string language)
     {
-        var title = String(entry, "title") ?? texts.Format(language, TextKeys.LabelsUnknownTitle);
-        var details = Object(entry, "details");
-        string Detail(string key) => details is not null && String(details, key) is { } value ? value : string.Empty;
-        Dictionary<string, object?> Episode() => new()
-        {
-            ["show"] = title,
-            ["season"] = Detail(NotificationDetailKeys.Season),
-            ["episode"] = Detail(NotificationDetailKeys.Episode),
-        };
-        return String(entry, "kind") switch
-        {
-            NotificationKinds.YouTubeVideo when String(entry, "title") is null => texts.Format(language, TextKeys.LabelsTextYouTubeVideoGeneric),
-            NotificationKinds.RequestAvailable => texts.Format(language,
-                Detail(NotificationDetailKeys.Quality) == "4k" ? TextKeys.LabelsTextRequestAvailableUhd : TextKeys.LabelsTextRequestAvailable,
-                new Dictionary<string, object?> { ["title"] = title }),
-            NotificationKinds.EpisodeOnShelf => texts.Format(language, TextKeys.LabelsTextEpisodeOnShelf, Episode()),
-            NotificationKinds.EpisodeAired => texts.Format(language, TextKeys.LabelsTextEpisodeAired, Episode()),
-            NotificationKinds.YouTubeVideo when Detail(YouTubeVideoDetails.ChannelTitle) is { Length: > 0 } channel =>
-                texts.Format(language, TextKeys.LabelsTextYouTubeVideo, new Dictionary<string, object?> { ["channel"] = channel, ["title"] = title }),
-            NotificationKinds.Recommendation => RecommendationEnricher.Line(texts, language,
-                Detail(RecommendationDetailKeys.FromName) is { Length: > 0 } from ? from : null, title),
-            _ => texts.Format(language, TextKeys.LabelsTextOther, new Dictionary<string, object?> { ["title"] = title }),
-        };
+        var details = Object(entry, "details")?
+            .Where(p => p.Value is JsonValue value && value.GetValueKind() == System.Text.Json.JsonValueKind.String)
+            .ToDictionary(p => p.Key, p => p.Value!.GetValue<string>(), StringComparer.Ordinal) ?? [];
+        return texts.Line(String(entry, "kind") ?? string.Empty, String(entry, "title"), details, String(entry, "text"), language);
     }
 }
 

@@ -96,4 +96,18 @@ public static class ClientEventTypes
     public const string HomeShelves = "home-shelves";
     /// <summary>The own blocks changed (VIEWS.md 8.2): a user was blocked or unblocked. Only the own user.</summary>
     public const string UserBlocks = "user-blocks";
+
+    /// <summary>An addon was enabled or disabled (D168 (5)): its view contributions appear or go at once. Every signed-in user.</summary>
+    public const string AddonsChanged = "addons-changed";
+}
+
+/// <summary>
+/// Client event <c>addons-changed</c> (D168 (5)): an admin enabled or disabled <see cref="AddonId"/>; its routes, slot
+/// sections, navigation entries and settings tabs follow at once, so views stale on it reload. Every signed-in user.
+/// </summary>
+public sealed record AddonsChangedEvent(string AddonId, bool Enabled) : IClientEvent
+{
+    public string EventType => ClientEventTypes.AddonsChanged;
+
+    public object Data => new { addonId = AddonId, enabled = Enabled };
 }

@@ -13,6 +13,7 @@ import { iconPaths } from '../ui/icons';
 import type { ItemCard, ItemDetail } from '../ui/items';
 import { CardPlaylistAction, PlaylistAction } from './AddToPlaylist';
 import { moveEntry, nextEntry, type PlaylistView } from './api';
+import { withLibraryApi } from '../ui/testLibraryTypes';
 
 const userState = { watched: false, playCount: 0, favorite: false, watchlist: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
 const card = (id: string): ItemCard => ({
@@ -46,7 +47,7 @@ const signedIn: AuthState = { status: 'signedIn', userId: 'u1', role: 'user', de
 
 function services(fetch: (request: Request) => Promise<Response>): AppServices {
   const session = { subscribe: () => () => undefined, getState: () => signedIn } as unknown as AuthSession;
-  return { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: { subscribe: () => () => undefined } as unknown as EventHub };
+  return { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryApi(fetch) }), events: { subscribe: () => () => undefined } as unknown as EventHub };
 }
 
 const iconOf = (button: HTMLElement) => [button.textContent, button.getAttribute('data-tip'), button.querySelector('path')?.getAttribute('d')];

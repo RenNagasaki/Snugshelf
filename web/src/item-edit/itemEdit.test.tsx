@@ -53,7 +53,7 @@ describe('form', () => {
   });
 
   it('Episodenordnung nur bei Serien', () => {
-    const show = { ...movie, kind: 'show' } as ItemDetail;
+    const show: ItemDetail = { ...movie, kind: 'show' };
     expect(patchFromDraft(show, { ...draftFromItem(show), episodeOrdering: 'file' }, new Set()).patch.episodeOrdering).toBe('file');
     expect(patchFromDraft(movie, { ...draftFromItem(movie), episodeOrdering: 'file' }, new Set()).patch.episodeOrdering).toBeNull();
   });

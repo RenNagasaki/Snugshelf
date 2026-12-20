@@ -65,6 +65,18 @@ public static class LiveTvErrors
     ];
 }
 
+/// <summary>Admin notice codes of Live TV (scope = channel id).</summary>
+public static class LiveTvNotices
+{
+    /// <summary>
+    /// Every filler preset of the channel draws from a library whose type is not registered at this start (its addon is
+    /// disabled or missing, ADDONS.md 9.2): the channel plays no fillers until the addon is back.
+    /// </summary>
+    public const string FillersUnavailable = "livetv.fillers_unavailable";
+
+    public static IReadOnlyList<string> All { get; } = [FillersUnavailable];
+}
+
 /// <summary>Value or error of a Live TV operation: <see cref="Status"/> with <see cref="Code"/> (<see cref="LiveTvErrors"/>).</summary>
 public sealed record LiveTvResult<T>(T? Value, int Status, string? Code = null, string? Message = null)
 {

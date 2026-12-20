@@ -1,0 +1,3289 @@
+{
+  "route": "home?seed=7",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "home?seed=7",
+      "title": "Für dich",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "featured",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "props": {
+              "mode": "newest"
+            },
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.backdrop"
+                    },
+                    "aspect": "16:9",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              },
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              },
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              },
+              {
+                "id": "{casablanca}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Casablanca",
+                "year": 1942,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "1942"
+                },
+                "view": {
+                  "route": "item/{casablanca}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item",
+            "home-carousel",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ]
+        },
+        {
+          "id": "continue-watching",
+          "title": "Griffbereit",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "props": {
+              "style": "landscape"
+            },
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.backdrop"
+                    },
+                    "aspect": "16:9",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "progress",
+                  "v": 1,
+                  "props": {
+                    "value": {
+                      "$bind": "view.progress"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark-s1e2}",
+                "libraryId": "{lib-shows}",
+                "kind": "episode",
+                "title": "Lügen",
+                "year": null,
+                "indexNumber": 2,
+                "parentIndexNumber": null,
+                "showId": "{dark}",
+                "showTitle": "Dark",
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 1,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": "2026-12-12T20:00:00+00:00",
+                  "positionTicks": 6000000000,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": 1200,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "noch 10 Min.",
+                  "runtime": "20 Min.",
+                  "duration": "20 Min.",
+                  "remaining": "noch 10 Min."
+                },
+                "view": {
+                  "route": "item/{dark-s1e2}",
+                  "progress": 0.5
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "progress",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recommendations",
+          "title": "Empfohlen für dich",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "labels.title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "from.name"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "RecommendationView",
+            "items": [
+              {
+                "id": "{recommendation}",
+                "from": {
+                  "id": "{bob}",
+                  "name": "Bob",
+                  "avatarUrl": null
+                },
+                "note": "Musst du sehen.",
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "kind": "movie",
+                "catalogueId": "tmdb:329865",
+                "item": {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                },
+                "title": null,
+                "labels": {
+                  "title": "Arrival",
+                  "text": "Bob empfiehlt dir Arrival.",
+                  "relative": "gerade eben"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "actions": {
+                    "dismiss": {
+                      "url": "/api/v1/recommendations/{recommendation}/dismiss"
+                    },
+                    "report": {
+                      "url": "/api/v1/recommendations/{recommendation}/report"
+                    },
+                    "blockSender": {
+                      "url": "/api/v1/users/me/blocks/{bob}"
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listRecommendations",
+              "url": "/api/v1/recommendations",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "notification",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recently-added-{lib-movies}",
+          "title": "Frisch eingeräumt in Filme",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              },
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              },
+              {
+                "id": "{casablanca}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Casablanca",
+                "year": 1942,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "1942"
+                },
+                "view": {
+                  "route": "item/{casablanca}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recently-added-{lib-shows}",
+          "title": "Frisch eingeräumt in Serien",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "item-state",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "surprise",
+          "title": "Überrasch mich",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Ein zufälliger Titel aus deinen Regalen",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Überrasch mich",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "surprise?seed=7"
+                },
+                "a11y": {
+                  "label": "Überrasch mich"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "watchlist",
+          "title": "Merkregal",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "item",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Full": {
+      "format": 1,
+      "route": "home?seed=7",
+      "title": "Für dich",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "featured",
+          "block": {
+            "type": "hero",
+            "v": 1,
+            "props": {
+              "mode": "newest"
+            },
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.backdrop"
+                },
+                "style": "backdrop"
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              },
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              },
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              },
+              {
+                "id": "{casablanca}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Casablanca",
+                "year": 1942,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "1942"
+                },
+                "view": {
+                  "route": "item/{casablanca}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item",
+            "home-carousel",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ]
+        },
+        {
+          "id": "continue-watching",
+          "title": "Griffbereit",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "props": {
+              "style": "landscape"
+            },
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.backdrop"
+                },
+                "style": "landscape",
+                "progress": {
+                  "$bind": "view.progress"
+                }
+              },
+              "action": {
+                "type": "engine",
+                "engine": "video-player",
+                "params": {
+                  "itemId": {
+                    "$bind": "id"
+                  },
+                  "resume": true
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark-s1e2}",
+                "libraryId": "{lib-shows}",
+                "kind": "episode",
+                "title": "Lügen",
+                "year": null,
+                "indexNumber": 2,
+                "parentIndexNumber": null,
+                "showId": "{dark}",
+                "showTitle": "Dark",
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 1,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": "2026-12-12T20:00:00+00:00",
+                  "positionTicks": 6000000000,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": 1200,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "noch 10 Min.",
+                  "runtime": "20 Min.",
+                  "duration": "20 Min.",
+                  "remaining": "noch 10 Min."
+                },
+                "view": {
+                  "route": "item/{dark-s1e2}",
+                  "progress": 0.5
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "progress",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recommendations",
+          "title": "Empfohlen für dich",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "labels.title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "from.name"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "RecommendationView",
+            "items": [
+              {
+                "id": "{recommendation}",
+                "from": {
+                  "id": "{bob}",
+                  "name": "Bob",
+                  "avatarUrl": null
+                },
+                "note": "Musst du sehen.",
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "kind": "movie",
+                "catalogueId": "tmdb:329865",
+                "item": {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                },
+                "title": null,
+                "labels": {
+                  "title": "Arrival",
+                  "text": "Bob empfiehlt dir Arrival.",
+                  "relative": "gerade eben"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "actions": {
+                    "dismiss": {
+                      "url": "/api/v1/recommendations/{recommendation}/dismiss"
+                    },
+                    "report": {
+                      "url": "/api/v1/recommendations/{recommendation}/report"
+                    },
+                    "blockSender": {
+                      "url": "/api/v1/users/me/blocks/{bob}"
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listRecommendations",
+              "url": "/api/v1/recommendations",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "notification",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recently-added-{lib-movies}",
+          "title": "Frisch eingeräumt in Filme",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              },
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              },
+              {
+                "id": "{casablanca}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Casablanca",
+                "year": 1942,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "1942"
+                },
+                "view": {
+                  "route": "item/{casablanca}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recently-added-{lib-shows}",
+          "title": "Frisch eingeräumt in Serien",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "item-state",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "surprise",
+          "title": "Überrasch mich",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Ein zufälliger Titel aus deinen Regalen",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Überrasch mich",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "surprise?seed=7"
+                },
+                "a11y": {
+                  "label": "Überrasch mich"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "watchlist",
+          "title": "Merkregal",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "item",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Apple": {
+      "format": 1,
+      "route": "home?seed=7",
+      "title": "Für dich",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "featured",
+          "block": {
+            "type": "hero",
+            "v": 1,
+            "props": {
+              "mode": "newest"
+            },
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.backdrop"
+                },
+                "style": "backdrop"
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              },
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              },
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              },
+              {
+                "id": "{casablanca}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Casablanca",
+                "year": 1942,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "1942"
+                },
+                "view": {
+                  "route": "item/{casablanca}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item",
+            "home-carousel",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ]
+        },
+        {
+          "id": "continue-watching",
+          "title": "Griffbereit",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "props": {
+              "style": "landscape"
+            },
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.backdrop"
+                },
+                "style": "landscape",
+                "progress": {
+                  "$bind": "view.progress"
+                }
+              },
+              "action": {
+                "type": "engine",
+                "engine": "video-player",
+                "params": {
+                  "itemId": {
+                    "$bind": "id"
+                  },
+                  "resume": true
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark-s1e2}",
+                "libraryId": "{lib-shows}",
+                "kind": "episode",
+                "title": "Lügen",
+                "year": null,
+                "indexNumber": 2,
+                "parentIndexNumber": null,
+                "showId": "{dark}",
+                "showTitle": "Dark",
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 1,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": "2026-12-12T20:00:00+00:00",
+                  "positionTicks": 6000000000,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": 1200,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "noch 10 Min.",
+                  "runtime": "20 Min.",
+                  "duration": "20 Min.",
+                  "remaining": "noch 10 Min."
+                },
+                "view": {
+                  "route": "item/{dark-s1e2}",
+                  "progress": 0.5
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "progress",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recommendations",
+          "title": "Empfohlen für dich",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "labels.title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "from.name"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "RecommendationView",
+            "items": [
+              {
+                "id": "{recommendation}",
+                "from": {
+                  "id": "{bob}",
+                  "name": "Bob",
+                  "avatarUrl": null
+                },
+                "note": "Musst du sehen.",
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "kind": "movie",
+                "catalogueId": "tmdb:329865",
+                "item": {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                },
+                "title": null,
+                "labels": {
+                  "title": "Arrival",
+                  "text": "Bob empfiehlt dir Arrival.",
+                  "relative": "gerade eben"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "actions": {
+                    "dismiss": {
+                      "url": "/api/v1/recommendations/{recommendation}/dismiss"
+                    },
+                    "report": {
+                      "url": "/api/v1/recommendations/{recommendation}/report"
+                    },
+                    "blockSender": {
+                      "url": "/api/v1/users/me/blocks/{bob}"
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listRecommendations",
+              "url": "/api/v1/recommendations",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "notification",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recently-added-{lib-movies}",
+          "title": "Frisch eingeräumt in Filme",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              },
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              },
+              {
+                "id": "{casablanca}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Casablanca",
+                "year": 1942,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "1942"
+                },
+                "view": {
+                  "route": "item/{casablanca}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recently-added-{lib-shows}",
+          "title": "Frisch eingeräumt in Serien",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "item-state",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "surprise",
+          "title": "Überrasch mich",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Ein zufälliger Titel aus deinen Regalen",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Überrasch mich",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "surprise?seed=7"
+                },
+                "a11y": {
+                  "label": "Überrasch mich"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "watchlist",
+          "title": "Merkregal",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "item",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Tv": {
+      "format": 1,
+      "route": "home?seed=7",
+      "title": "Für dich",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "featured",
+          "block": {
+            "type": "hero",
+            "v": 1,
+            "props": {
+              "mode": "newest"
+            },
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.backdrop"
+                },
+                "style": "backdrop"
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              },
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              },
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              },
+              {
+                "id": "{casablanca}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Casablanca",
+                "year": 1942,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "1942"
+                },
+                "view": {
+                  "route": "item/{casablanca}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item",
+            "home-carousel",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ]
+        },
+        {
+          "id": "continue-watching",
+          "title": "Griffbereit",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "props": {
+              "style": "landscape"
+            },
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.backdrop"
+                },
+                "style": "landscape",
+                "progress": {
+                  "$bind": "view.progress"
+                }
+              },
+              "action": {
+                "type": "engine",
+                "engine": "video-player",
+                "params": {
+                  "itemId": {
+                    "$bind": "id"
+                  },
+                  "resume": true
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark-s1e2}",
+                "libraryId": "{lib-shows}",
+                "kind": "episode",
+                "title": "Lügen",
+                "year": null,
+                "indexNumber": 2,
+                "parentIndexNumber": null,
+                "showId": "{dark}",
+                "showTitle": "Dark",
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 1,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": "2026-12-12T20:00:00+00:00",
+                  "positionTicks": 6000000000,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": 1200,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "noch 10 Min.",
+                  "runtime": "20 Min.",
+                  "duration": "20 Min.",
+                  "remaining": "noch 10 Min."
+                },
+                "view": {
+                  "route": "item/{dark-s1e2}",
+                  "progress": 0.5
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "progress",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recommendations",
+          "title": "Empfohlen für dich",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "labels.title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "from.name"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "RecommendationView",
+            "items": [
+              {
+                "id": "{recommendation}",
+                "from": {
+                  "id": "{bob}",
+                  "name": "Bob",
+                  "avatarUrl": null
+                },
+                "note": "Musst du sehen.",
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "kind": "movie",
+                "catalogueId": "tmdb:329865",
+                "item": {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                },
+                "title": null,
+                "labels": {
+                  "title": "Arrival",
+                  "text": "Bob empfiehlt dir Arrival.",
+                  "relative": "gerade eben"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "actions": {
+                    "dismiss": {
+                      "url": "/api/v1/recommendations/{recommendation}/dismiss"
+                    },
+                    "report": {
+                      "url": "/api/v1/recommendations/{recommendation}/report"
+                    },
+                    "blockSender": {
+                      "url": "/api/v1/users/me/blocks/{bob}"
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listRecommendations",
+              "url": "/api/v1/recommendations",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "notification",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recently-added-{lib-movies}",
+          "title": "Frisch eingeräumt in Filme",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              },
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              },
+              {
+                "id": "{casablanca}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Casablanca",
+                "year": 1942,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "1942"
+                },
+                "view": {
+                  "route": "item/{casablanca}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "recently-added-{lib-shows}",
+          "title": "Frisch eingeräumt in Serien",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark}",
+                "libraryId": "{lib-shows}",
+                "kind": "show",
+                "title": "Dark",
+                "year": 2017,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": 3,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2017"
+                },
+                "view": {
+                  "route": "item/{dark}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-shows}",
+            "item-state",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "surprise",
+          "title": "Überrasch mich",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Ein zufälliger Titel aus deinen Regalen",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Überrasch mich",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "surprise?seed=7"
+                },
+                "a11y": {
+                  "label": "Überrasch mich"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "watchlist",
+          "title": "Merkregal",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getHome",
+              "url": "/api/v1/home?seed=7",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "item",
+            "home-shelves",
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    }
+  }
+}

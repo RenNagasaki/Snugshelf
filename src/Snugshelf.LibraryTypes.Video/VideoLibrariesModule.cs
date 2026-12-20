@@ -1,69 +1,92 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
-using Snugshelf.Core.Entities;
-using Snugshelf.Core.Items.Kinds;
+using Snugshelf.Addons.Abstractions.LibraryTypes;
 using Snugshelf.Core.Libraries;
-using Snugshelf.Core.Metadata;
 
 namespace Snugshelf.LibraryTypes.Video;
 
-/// <summary>Typ-Handler für Filme und Serien (ARCHITECTURE §3): Identitätsfrage (D48) und Namens-Parser (§5 „Parse“).</summary>
+/// <summary>
+/// The built-in video library types (ARCHITECTURE §3) as contract library types (contract 1.3.0, D168 (2)): identity
+/// question (D48), name parser (§5 "Parse") and settings validation. The host turns every registered
+/// <see cref="ILibraryType"/> into a core library type through the same adapter as addon types.
+/// </summary>
 public static class VideoLibrariesModule
 {
     public static IServiceCollection AddSnugshelfVideoLibraries(this IServiceCollection services)
     {
-        services.AddSingleton<ILibraryTypeHandler, ClipsHandler>();
-        services.AddSingleton<ILibraryTypeHandler, MoviesHandler>();
-        services.AddSingleton<ILibraryTypeHandler, ShowsHandler>();
-        services.AddSingleton<ILibraryTypeHandler, YouTubeHandler>();
-        services.AddSingleton<ISettingsValidator, ClipSettingsValidator>();
-        services.AddSingleton<ISettingsValidator, AnimeSettingsValidator>();
+        services.AddSingleton<ILibraryType, ClipsType>();
+        services.AddSingleton<ILibraryType, MoviesType>();
+        services.AddSingleton<ILibraryType, ShowsType>();
+        services.AddSingleton<ILibraryType, YouTubeType>();
         return services;
     }
 }
 
 /// <summary>Filme: keine Einstellung betrifft die Identität.</summary>
-public sealed class MoviesHandler : ILibraryTypeHandler
+public sealed class MoviesType : ILibraryType
 {
-    public string LibraryType => LibraryTypeNames.Movies;
+    public string Name => LibraryTypeNames.Movies;
 
-    public IReadOnlyList<ItemKindDescriptor> Kinds { get; } = [VideoKindDescriptors.Movie];
+    public IReadOnlyList<KindDescriptor> Kinds { get; } = [VideoKindDescriptors.Movie];
 
-    public IdentityImpact SettingsAffectIdentity(JsonObject? oldSettings, JsonObject? newSettings) => IdentityImpact.None;
+    public bool HasFolders => true;
 
-    public IdentityImpact ItemSettingsAffectIdentity(JsonObject? oldExtra, JsonObject? newExtra) => IdentityImpact.None;
+    public bool HasItems => true;
 
-    public ParsedMediaPath? ParsePath(string relativePath) => MoviePathParser.Parse(relativePath);
+    public ParsedPath? ParsePath(string relativePath) => MoviePathParser.Parse(relativePath);
+
+    public SettingsImpact LibrarySettingsImpact(JsonObject? oldSettings, JsonObject? newSettings) => SettingsImpact.None;
+
+    public SettingsImpact ItemSettingsImpact(JsonObject? oldSettings, JsonObject? newSettings) => SettingsImpact.None;
+
+    public SettingsProblem? ValidateLibrarySettings(JsonObject settings) => VideoSettings.Validate(Name, settings);
+
+    public SettingsProblem? ValidateItemSettings(string kind, JsonObject settings) => null;
 }
 
 /// <summary>Serien (D48): <c>EpisodeOrdering</c> braucht einen Refresh, <c>FileNumbering</c> nur einen Neuabgleich.</summary>
-public sealed class ShowsHandler : ILibraryTypeHandler
+public sealed class ShowsType : ILibraryType
 {
     public const string EpisodeOrdering = EpisodeOrderingRules.EpisodeOrderingKey;
     public const string FileNumbering = EpisodeOrderingRules.FileNumberingKey;
 
-    /// <summary>Folgenummer-Ende einer Doppelfolge (<c>S01E01-E02</c>) in <c>Item.ExtraJson</c>.</summary>
-    public const string IndexNumberEnd = "IndexNumberEnd";
-
     /// <summary>1, wenn die Folgenummer eine Absolutnummer ist (Anime ohne Staffelangabe).</summary>
     public const string AbsoluteNumbering = "AbsoluteNumbering";
 
-    public string LibraryType => LibraryTypeNames.Shows;
+    public string Name => LibraryTypeNames.Shows;
 
-    public IReadOnlyList<ItemKindDescriptor> Kinds { get; } = [VideoKindDescriptors.Show, VideoKindDescriptors.Season, VideoKindDescriptors.Episode];
+    public IReadOnlyList<KindDescriptor> Kinds { get; } = [VideoKindDescriptors.Show, VideoKindDescriptors.Season, VideoKindDescriptors.Episode];
 
-    public IdentityImpact SettingsAffectIdentity(JsonObject? oldSettings, JsonObject? newSettings)
+    public bool HasFolders => true;
+
+    public bool HasItems => true;
+
+    public ParsedPath? ParsePath(string relativePath) => ShowPathParser.Parse(relativePath);
+
+    public SettingsImpact LibrarySettingsImpact(JsonObject? oldSettings, JsonObject? newSettings)
     {
         if (Changed(oldSettings, newSettings, EpisodeOrdering))
-            return IdentityImpact.RefreshThenRematch;
-        return Changed(oldSettings, newSettings, FileNumbering) ? IdentityImpact.Rematch : IdentityImpact.None;
+            return SettingsImpact.RefreshThenRematch;
+        return Changed(oldSettings, newSettings, FileNumbering) ? SettingsImpact.Rematch : SettingsImpact.None;
     }
 
-    public IdentityImpact ItemSettingsAffectIdentity(JsonObject? oldExtra, JsonObject? newExtra) =>
-        Changed(oldExtra, newExtra, EpisodeOrdering) ? IdentityImpact.RefreshThenRematch : IdentityImpact.None;
+    public SettingsImpact ItemSettingsImpact(JsonObject? oldSettings, JsonObject? newSettings) =>
+        Changed(oldSettings, newSettings, EpisodeOrdering) ? SettingsImpact.RefreshThenRematch : SettingsImpact.None;
 
-    public ParsedMediaPath? ParsePath(string relativePath) => ShowPathParser.Parse(relativePath);
+    public SettingsProblem? ValidateLibrarySettings(JsonObject settings) => VideoSettings.Validate(Name, settings);
+
+    public SettingsProblem? ValidateItemSettings(string kind, JsonObject settings) => null;
 
     private static bool Changed(JsonObject? before, JsonObject? after, string key) =>
         !JsonNode.DeepEquals(before?[key], after?[key]);
+}
+
+/// <summary>The library settings every video type checks: the clips rules first, then the anime switch.</summary>
+internal static class VideoSettings
+{
+    private static readonly ClipSettingsValidator Clips = new();
+    private static readonly AnimeSettingsValidator Anime = new();
+
+    public static SettingsProblem? Validate(string libraryType, JsonObject settings) =>
+        Clips.ValidateLibrarySettings(libraryType, settings) ?? Anime.ValidateLibrarySettings(libraryType, settings);
 }

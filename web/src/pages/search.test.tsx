@@ -9,6 +9,7 @@ import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import type { ItemCard } from '../ui/items';
 import { SearchBox, SearchPage, searchDelayMs, searchInputId, setSearchTerm } from './search';
+import { withLibraryApi } from '../ui/testLibraryTypes';
 
 const userState = { watched: false, playCount: 0, favorite: false, watchlist: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
 
@@ -21,13 +22,13 @@ function card(id: string, title: string): ItemCard {
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-function services(fetch: (request: Request) => Promise<Response>): AppServices {
+function services(fetch: (request: Request) => Promise<Response>, libraries: readonly unknown[] = []): AppServices {
   const state: AuthState = { status: 'signedIn', userId: 'u1', role: 'user', deviceId: 'd1' };
   const session = { subscribe: () => () => undefined, getState: () => state } as unknown as AuthSession;
-  return { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
+  return { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryApi(fetch, libraries) }), events: {} as unknown as EventHub };
 }
 
-function renderSearch(fetch: (request: Request) => Promise<Response>, path = '/search') {
+function renderSearch(fetch: (request: Request) => Promise<Response>, path = '/search', libraries: readonly unknown[] = []) {
   const root = createRootRoute({
     component: () => (
       <>
@@ -59,7 +60,7 @@ function renderSearch(fetch: (request: Request) => Promise<Response>, path = '/s
     history: createMemoryHistory({ initialEntries: [path] }),
   });
   render(
-    <ServicesProvider services={services(fetch)}>
+    <ServicesProvider services={services(fetch, libraries)}>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <RouterProvider router={router} />
       </QueryClientProvider>
@@ -180,6 +181,21 @@ describe('Suche', () => {
 
     renderSearch(() => Promise.resolve(json({ items: [card('m1', 'Drive')], episodes: [], people: [] })), '/search?q=dr');
     await screen.findByRole('article', { name: 'Drive' });
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Movies and shows']);
+  });
+
+  it('leaves out the hits of a library this WebUI does not draw', async () => {
+    const book = { ...card('b1', 'Dune'), libraryId: 'lib-b', kind: 'book' };
+    renderSearch(
+      () => Promise.resolve(json({ items: [card('m1', 'Drive'), book], episodes: [{ ...book, id: 'b2', title: 'Dune 2' }], people: [] })),
+      '/search?q=du',
+      [{ id: 'lib', name: 'Movies', type: 'movies', deletingAt: null }, { id: 'lib-b', name: 'Books', type: 'books', deletingAt: null }],
+    );
+    await screen.findByRole('article', { name: 'Drive' });
+    await waitFor(() => {
+      expect(screen.queryByRole('article', { name: 'Dune' })).toBeNull();
+    });
+    expect(screen.queryByRole('article', { name: 'Dune 2' })).toBeNull();
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Movies and shows']);
   });
 

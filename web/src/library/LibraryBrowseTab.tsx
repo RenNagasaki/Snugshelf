@@ -1,16 +1,24 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { libraryDiscoverArea, type DiscoverList } from '../discover/discover';
+import { discoverLibraryType, libraryDiscoverArea, type DiscoverLibraryType, type DiscoverList } from '../discover/discover';
 import { DiscoverResults } from '../discover/DiscoverResults';
-import type { LibraryView } from '../ui/libraries';
+import { useLibraryTypes, type LibraryView } from '../ui/libraries';
 import { keepScroll } from '../ui/scroll';
 import { isAnimeLibrary } from './anime';
 import { LibraryFrame } from './LibraryTabs';
 
-function LibraryDiscover({ library, chosen }: { readonly library: LibraryView; readonly chosen: DiscoverList | undefined }) {
+function LibraryDiscover({
+  library,
+  type,
+  chosen,
+}: {
+  readonly library: LibraryView;
+  readonly type: DiscoverLibraryType;
+  readonly chosen: DiscoverList | undefined;
+}) {
   const { t } = useTranslation();
-  const area = libraryDiscoverArea(library.type === 'shows' ? 'shows' : 'movies', isAnimeLibrary(library));
+  const area = libraryDiscoverArea(type, isAnimeLibrary(library));
   const navigate = useNavigate();
   const list = chosen !== undefined && area.lists.includes(chosen) ? chosen : 'trending';
   return (
@@ -39,11 +47,14 @@ function LibraryDiscover({ library, chosen }: { readonly library: LibraryView; r
 /** Library tab Stoebern `/library/$id/browse` (D155): the Discover lists of the library's area, the chosen list in `?list=`. */
 export const LibraryBrowseTab: (props: { readonly id: string; readonly list?: DiscoverList | undefined }) => ReactNode = ({ id, list }) => {
   const { t } = useTranslation();
+  const types = useLibraryTypes();
   return (
     <LibraryFrame id={id}>
-      {(library) =>
-        library.type === 'movies' || library.type === 'shows' ? <LibraryDiscover library={library} chosen={list} /> : <p>{t('library.noDiscover')}</p>
-      }
+      {(library) => {
+        if (types.isPending) return <p className="sr-only" role="status" />;
+        const type = discoverLibraryType(types.data?.get(library.type)?.contentKind);
+        return type === null ? <p>{t('library.noDiscover')}</p> : <LibraryDiscover library={library} type={type} chosen={list} />;
+      }}
     </LibraryFrame>
   );
 };

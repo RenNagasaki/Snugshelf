@@ -3782,8 +3782,7 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasColumnType("character varying(256)");
 
                     b.Property<string>("NotificationPrefs")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
+                        .HasColumnType("text");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -3979,8 +3978,8 @@ namespace Snugshelf.Data.Postgres.Migrations
 
                     b.Property<string>("Kind")
                         .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("PayloadJson")
                         .IsRequired()

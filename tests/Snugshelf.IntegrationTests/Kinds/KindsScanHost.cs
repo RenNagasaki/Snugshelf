@@ -17,7 +17,7 @@ using Snugshelf.Server.Tests;
 namespace Snugshelf.IntegrationTests.Kinds;
 
 /// <summary>
-/// A host with <see cref="TestLibraryTypes.Handlers"/>, a fake clock, fake ffprobe, no watcher and a <c>metadata-refresh</c>
+/// A host with <see cref="TestLibraryTypes.Types"/>, a fake clock, fake ffprobe, no watcher and a <c>metadata-refresh</c>
 /// that does nothing, so the tests see what the scan wrote. Scans run directly through <see cref="LibraryScanner"/>.
 /// </summary>
 internal sealed class KindsScanHost : IAsyncDisposable
@@ -47,7 +47,7 @@ internal sealed class KindsScanHost : IAsyncDisposable
             s.AddSingleton<TimeProvider>(time);
             s.AddSingleton<IMediaProbe>(new FakeProbe());
             s.AddSingleton<IJobHandler>(new NoJob(JobKinds.MetadataRefresh));
-        }, TestLibraryTypes.Handlers);
+        }, TestLibraryTypes.Types);
         Assert.True(host.ExitCode == ExitCodes.Ok, host.Messages);
         return new KindsScanHost(db, host, time);
     }

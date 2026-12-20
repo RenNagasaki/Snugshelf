@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Addons.Abstractions;
 using Snugshelf.Addons.Abstractions.Store;
+using Snugshelf.Addons.Abstractions.Texts;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Notices;
@@ -48,6 +49,8 @@ public sealed partial class AddonLoader(
     SnugshelfSettings settings,
     ILoggerFactory loggerFactory,
     TimeProvider time,
+    IEnumerable<IBuiltInLibraryTypes> builtInLibraryTypes,
+    IEnumerable<IBuiltInViewKeys> builtInViewKeys,
     ILogger<AddonLoader> logger) : IAddonLoader
 {
     public const string FolderName = "addons";
@@ -73,6 +76,7 @@ public sealed partial class AddonLoader(
         await ReportFoldersWithoutStateAsync(root, rows, cancellationToken).ConfigureAwait(false);
 
         var resolved = FileSecretResolver.Resolve(configuration, new List<string>());
+        var builtIns = new BuiltInContributionNames(builtInLibraryTypes, builtInViewKeys);
         foreach (var row in rows)
         {
             if (!row.Enabled)
@@ -90,7 +94,7 @@ public sealed partial class AddonLoader(
             LoadedAddon loaded;
             try
             {
-                loaded = await LoadOneAsync(row, folder, resolved, cancellationToken).ConfigureAwait(false);
+                loaded = await LoadOneAsync(row, folder, resolved, new AddonTakenNames(builtIns, registry.Addons), cancellationToken).ConfigureAwait(false);
             }
             catch (AddonLoadException e)
             {
@@ -119,7 +123,8 @@ public sealed partial class AddonLoader(
         }
     }
 
-    private async Task<LoadedAddon> LoadOneAsync(AddonState row, string folder, IConfiguration resolved, CancellationToken cancellationToken)
+    private async Task<LoadedAddon> LoadOneAsync(AddonState row, string folder, IConfiguration resolved, AddonTakenNames taken,
+        CancellationToken cancellationToken)
     {
         var signature = await signatures.CheckAsync(row.AddonId, folder, cancellationToken).ConfigureAwait(false);
         if (!signature.Confirmed)
@@ -140,6 +145,15 @@ public sealed partial class AddonLoader(
                 + $"this version of the addon supports up to {manifest.StoreSchemaVersion}.");
         if (SharedAssemblyCheck.FindNewerReference(folder, manifest.EntryAssembly, SharedAssemblyCheck.HostVersion) is { } newer)
             throw new AddonLoadException(newer);
+        AddonTexts texts;
+        try
+        {
+            texts = AddonTexts.Load(folder);
+        }
+        catch (AddonTextsException e)
+        {
+            throw new AddonLoadException("Invalid translations: " + e.Message, e);
+        }
 
         AddonLoadContext loadContext;
         try
@@ -168,9 +182,10 @@ public sealed partial class AddonLoader(
 
             var values = AddonContributionValidator.ReadSettings(builder.Contributions.Settings, resolved.GetSection("Addons:" + manifest.Id));
             var store = providers.CreateStore(manifest.Id);
+            builder.Services.AddSingleton<IAddonTexts>(texts);
             services = providers.Build(builder, store, values);
-            var named = AddonContributionValidator.Validate(manifest, builder.Contributions, services);
-            var loaded = new LoadedAddon(manifest, folder, loadContext, services, builder.Contributions, named, values, store);
+            var named = AddonContributionValidator.Validate(manifest, builder.Contributions, services, texts, taken);
+            var loaded = new LoadedAddon(manifest, folder, loadContext, services, builder.Contributions, named, values, store, texts);
             await UpgradeStoreAsync(loaded, row.StoreSchemaVersion, cancellationToken).ConfigureAwait(false);
             if (row.RestorePending)
                 await RunPendingRestoreAsync(loaded, cancellationToken).ConfigureAwait(false);

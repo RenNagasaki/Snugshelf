@@ -1,0 +1,1558 @@
+{
+  "route": "collection/{collection}",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "collection/{collection}",
+      "title": "Abend",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "image",
+                "v": 1,
+                "props": {
+                  "url": {
+                    "$bind": "view.poster"
+                  },
+                  "aspect": "2:3"
+                },
+                "a11y": {
+                  "decorative": true
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "name"
+                  },
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "labels.subtitle"
+                  },
+                  "style": "secondary"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "CollectionView",
+            "item": {
+              "id": "{collection}",
+              "name": "Abend",
+              "kind": "manual",
+              "provider": null,
+              "shared": false,
+              "libraryId": "{lib-movies}",
+              "canEdit": true,
+              "itemCount": 2,
+              "preview": [
+                {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "filter": null,
+              "containsItem": null,
+              "createdAt": "2026-12-13T20:00:00+00:00",
+              "labels": {
+                "subtitle": "2 Titel"
+              },
+              "view": {
+                "route": "collection/{collection}",
+                "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+              }
+            },
+            "source": {
+              "operation": "getCollection",
+              "url": "/api/v1/collections/{collection}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ]
+        },
+        {
+          "id": "grid",
+          "title": "Titel in Abend",
+          "block": {
+            "type": "grid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "stack",
+                  "v": 1,
+                  "props": {
+                    "axis": "vertical"
+                  },
+                  "children": [
+                    {
+                      "type": "image",
+                      "v": 1,
+                      "props": {
+                        "url": {
+                          "$bind": "view.poster"
+                        },
+                        "aspect": "2:3",
+                        "placeholder": {
+                          "$bind": "title"
+                        }
+                      },
+                      "a11y": {
+                        "decorative": true
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "v": 1,
+                      "props": {
+                        "text": {
+                          "$bind": "title"
+                        },
+                        "style": "body",
+                        "maxLines": 2
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "v": 1,
+                      "props": {
+                        "text": {
+                          "$bind": "labels.subtitle"
+                        },
+                        "style": "secondary",
+                        "maxLines": 1
+                      }
+                    }
+                  ],
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Herausnehmen",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "changeCollectionItems",
+                    "method": "PUT",
+                    "url": {
+                      "$bind": "view.actions.removeFromCollection.url"
+                    },
+                    "body": {
+                      "remove": {
+                        "$bind": "view.actions.removeFromCollection.body.remove"
+                      }
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "header",
+                        "grid"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Herausnehmen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "actions": {
+                    "removeFromCollection": {
+                      "url": "/api/v1/collections/{collection}/items",
+                      "body": {
+                        "remove": [
+                          "{arrival}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}",
+                  "actions": {
+                    "removeFromCollection": {
+                      "url": "/api/v1/collections/{collection}/items",
+                      "body": {
+                        "remove": [
+                          "{dune}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?collectionId={collection}&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ],
+          "empty": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "In dieser Kollektion ist gerade nichts zu sehen.",
+                  "style": "headline"
+                }
+              }
+            ]
+          },
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "rename",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "name": "Abend"
+              }
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true,
+                  "maxLength": 300
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "updateCollection",
+              "method": "PATCH",
+              "url": "/api/v1/collections/{collection}",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "header",
+                  "grid"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Speichern"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Kollektion löschen",
+                  "style": "destructive"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "deleteCollection",
+                  "method": "DELETE",
+                  "url": "/api/v1/collections/{collection}",
+                  "then": {
+                    "type": "back"
+                  },
+                  "confirm": {
+                    "title": "Kollektion löschen",
+                    "message": "„Abend“ löschen? Die Titel bleiben im Regal.",
+                    "confirmLabel": "Ja, löschen",
+                    "destructive": true
+                  }
+                },
+                "a11y": {
+                  "label": "Kollektion löschen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "collection/{collection}",
+      "title": "Abend",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "name"
+              },
+              "meta": {
+                "$bind": "labels.subtitle"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "CollectionView",
+            "item": {
+              "id": "{collection}",
+              "name": "Abend",
+              "kind": "manual",
+              "provider": null,
+              "shared": false,
+              "libraryId": "{lib-movies}",
+              "canEdit": true,
+              "itemCount": 2,
+              "preview": [
+                {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "filter": null,
+              "containsItem": null,
+              "createdAt": "2026-12-13T20:00:00+00:00",
+              "labels": {
+                "subtitle": "2 Titel"
+              },
+              "view": {
+                "route": "collection/{collection}",
+                "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+              }
+            },
+            "source": {
+              "operation": "getCollection",
+              "url": "/api/v1/collections/{collection}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ]
+        },
+        {
+          "id": "grid",
+          "title": "Titel in Abend",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "itemCard",
+                  "v": 1,
+                  "props": {
+                    "title": {
+                      "$bind": "title"
+                    },
+                    "subtitle": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "image": {
+                      "$bind": "view.poster"
+                    },
+                    "watched": {
+                      "$bind": "userState.watched"
+                    }
+                  },
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Herausnehmen",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "changeCollectionItems",
+                    "method": "PUT",
+                    "url": {
+                      "$bind": "view.actions.removeFromCollection.url"
+                    },
+                    "body": {
+                      "remove": {
+                        "$bind": "view.actions.removeFromCollection.body.remove"
+                      }
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "header",
+                        "grid"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Herausnehmen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "actions": {
+                    "removeFromCollection": {
+                      "url": "/api/v1/collections/{collection}/items",
+                      "body": {
+                        "remove": [
+                          "{arrival}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}",
+                  "actions": {
+                    "removeFromCollection": {
+                      "url": "/api/v1/collections/{collection}/items",
+                      "body": {
+                        "remove": [
+                          "{dune}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?collectionId={collection}&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "In dieser Kollektion ist gerade nichts zu sehen."
+            }
+          },
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "rename",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "name": "Abend"
+              }
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true,
+                  "maxLength": 300
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "updateCollection",
+              "method": "PATCH",
+              "url": "/api/v1/collections/{collection}",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "header",
+                  "grid"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Speichern"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Kollektion löschen",
+                  "icon": "delete",
+                  "style": "destructive"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "deleteCollection",
+                  "method": "DELETE",
+                  "url": "/api/v1/collections/{collection}",
+                  "then": {
+                    "type": "back"
+                  },
+                  "confirm": {
+                    "title": "Kollektion löschen",
+                    "message": "„Abend“ löschen? Die Titel bleiben im Regal.",
+                    "confirmLabel": "Ja, löschen",
+                    "destructive": true
+                  }
+                },
+                "a11y": {
+                  "label": "Kollektion löschen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "collection/{collection}",
+      "title": "Abend",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "name"
+              },
+              "meta": {
+                "$bind": "labels.subtitle"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "CollectionView",
+            "item": {
+              "id": "{collection}",
+              "name": "Abend",
+              "kind": "manual",
+              "provider": null,
+              "shared": false,
+              "libraryId": "{lib-movies}",
+              "canEdit": true,
+              "itemCount": 2,
+              "preview": [
+                {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "filter": null,
+              "containsItem": null,
+              "createdAt": "2026-12-13T20:00:00+00:00",
+              "labels": {
+                "subtitle": "2 Titel"
+              },
+              "view": {
+                "route": "collection/{collection}",
+                "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+              }
+            },
+            "source": {
+              "operation": "getCollection",
+              "url": "/api/v1/collections/{collection}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ]
+        },
+        {
+          "id": "grid",
+          "title": "Titel in Abend",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "itemCard",
+                  "v": 1,
+                  "props": {
+                    "title": {
+                      "$bind": "title"
+                    },
+                    "subtitle": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "image": {
+                      "$bind": "view.poster"
+                    },
+                    "watched": {
+                      "$bind": "userState.watched"
+                    }
+                  },
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Herausnehmen",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "changeCollectionItems",
+                    "method": "PUT",
+                    "url": {
+                      "$bind": "view.actions.removeFromCollection.url"
+                    },
+                    "body": {
+                      "remove": {
+                        "$bind": "view.actions.removeFromCollection.body.remove"
+                      }
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "header",
+                        "grid"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Herausnehmen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "actions": {
+                    "removeFromCollection": {
+                      "url": "/api/v1/collections/{collection}/items",
+                      "body": {
+                        "remove": [
+                          "{arrival}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}",
+                  "actions": {
+                    "removeFromCollection": {
+                      "url": "/api/v1/collections/{collection}/items",
+                      "body": {
+                        "remove": [
+                          "{dune}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?collectionId={collection}&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "In dieser Kollektion ist gerade nichts zu sehen."
+            }
+          },
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "rename",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "name": "Abend"
+              }
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true,
+                  "maxLength": 300
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "updateCollection",
+              "method": "PATCH",
+              "url": "/api/v1/collections/{collection}",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "header",
+                  "grid"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Speichern"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Kollektion löschen",
+                  "icon": "delete",
+                  "style": "destructive"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "deleteCollection",
+                  "method": "DELETE",
+                  "url": "/api/v1/collections/{collection}",
+                  "then": {
+                    "type": "back"
+                  },
+                  "confirm": {
+                    "title": "Kollektion löschen",
+                    "message": "„Abend“ löschen? Die Titel bleiben im Regal.",
+                    "confirmLabel": "Ja, löschen",
+                    "destructive": true
+                  }
+                },
+                "a11y": {
+                  "label": "Kollektion löschen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "collection/{collection}",
+      "title": "Abend",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "name"
+              },
+              "meta": {
+                "$bind": "labels.subtitle"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "CollectionView",
+            "item": {
+              "id": "{collection}",
+              "name": "Abend",
+              "kind": "manual",
+              "provider": null,
+              "shared": false,
+              "libraryId": "{lib-movies}",
+              "canEdit": true,
+              "itemCount": 2,
+              "preview": [
+                {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "filter": null,
+              "containsItem": null,
+              "createdAt": "2026-12-13T20:00:00+00:00",
+              "labels": {
+                "subtitle": "2 Titel"
+              },
+              "view": {
+                "route": "collection/{collection}",
+                "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+              }
+            },
+            "source": {
+              "operation": "getCollection",
+              "url": "/api/v1/collections/{collection}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ]
+        },
+        {
+          "id": "grid",
+          "title": "Titel in Abend",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "itemCard",
+                  "v": 1,
+                  "props": {
+                    "title": {
+                      "$bind": "title"
+                    },
+                    "subtitle": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "image": {
+                      "$bind": "view.poster"
+                    },
+                    "watched": {
+                      "$bind": "userState.watched"
+                    }
+                  },
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Herausnehmen",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "changeCollectionItems",
+                    "method": "PUT",
+                    "url": {
+                      "$bind": "view.actions.removeFromCollection.url"
+                    },
+                    "body": {
+                      "remove": {
+                        "$bind": "view.actions.removeFromCollection.body.remove"
+                      }
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "header",
+                        "grid"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Herausnehmen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "actions": {
+                    "removeFromCollection": {
+                      "url": "/api/v1/collections/{collection}/items",
+                      "body": {
+                        "remove": [
+                          "{arrival}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}",
+                  "actions": {
+                    "removeFromCollection": {
+                      "url": "/api/v1/collections/{collection}/items",
+                      "body": {
+                        "remove": [
+                          "{dune}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?collectionId={collection}&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "In dieser Kollektion ist gerade nichts zu sehen."
+            }
+          },
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "rename",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "name": "Abend"
+              }
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true,
+                  "maxLength": 300
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "updateCollection",
+              "method": "PATCH",
+              "url": "/api/v1/collections/{collection}",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "header",
+                  "grid"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Speichern"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Kollektion löschen",
+                  "icon": "delete",
+                  "style": "destructive"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "deleteCollection",
+                  "method": "DELETE",
+                  "url": "/api/v1/collections/{collection}",
+                  "then": {
+                    "type": "back"
+                  },
+                  "confirm": {
+                    "title": "Kollektion löschen",
+                    "message": "„Abend“ löschen? Die Titel bleiben im Regal.",
+                    "confirmLabel": "Ja, löschen",
+                    "destructive": true
+                  }
+                },
+                "a11y": {
+                  "label": "Kollektion löschen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

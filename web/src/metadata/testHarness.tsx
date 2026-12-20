@@ -8,6 +8,7 @@ import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import type { ServerEvent } from '../events/sse';
 import { parseAdminContentSearch } from './adminContentSearch';
+import { withLibraryTypes } from '../ui/testLibraryTypes';
 
 export interface Call {
   readonly method: string;
@@ -60,7 +61,7 @@ export function renderMetadata(
       return () => listeners.delete(listener);
     },
   } as unknown as EventHub;
-  const services: AppServices = { baseUrl: '/base', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
+  const services: AppServices = { baseUrl: '/base', session, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events };
   const root = createRootRoute({ component: Outlet });
   const content = createRoute({
     getParentRoute: () => root,

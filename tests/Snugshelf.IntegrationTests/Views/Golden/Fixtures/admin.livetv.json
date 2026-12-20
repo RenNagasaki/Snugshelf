@@ -1,0 +1,856 @@
+{
+  "route": "livetv",
+  "user": "admin",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "livetv",
+      "title": "Senderliste",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "channels",
+          "block": {
+            "type": "grid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "1:1"
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "headline"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "now.title"
+                    },
+                    "style": "secondary"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "ChannelSummary",
+            "items": [
+              {
+                "id": "{channel}",
+                "number": 1,
+                "name": "Kino",
+                "logoUrl": null,
+                "ageRating": null,
+                "now": {
+                  "id": "{program-1}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-13T20:00:00+00:00",
+                  "endsAt": "2026-12-14T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "4 Std.",
+                    "time": "20:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "next": {
+                  "id": "{program-2}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-14T00:00:00+00:00",
+                  "endsAt": "2026-12-15T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "24 Std.",
+                    "time": "00:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "canEdit": true,
+                "labels": {
+                  "title": "1 Kino"
+                },
+                "view": {
+                  "route": "livetv/channels/{channel}",
+                  "actions": {
+                    "delete": {
+                      "url": "/api/v1/channels/{channel}"
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{channel-jane}",
+                "number": 2,
+                "name": "Nachrichten",
+                "logoUrl": null,
+                "ageRating": null,
+                "now": {
+                  "id": "{program-3}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-13T20:00:00+00:00",
+                  "endsAt": "2026-12-14T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "4 Std.",
+                    "time": "20:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "next": {
+                  "id": "{program-4}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-14T00:00:00+00:00",
+                  "endsAt": "2026-12-15T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "24 Std.",
+                    "time": "00:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "canEdit": true,
+                "labels": {
+                  "title": "2 Nachrichten"
+                },
+                "view": {
+                  "route": "livetv/channels/{channel-jane}",
+                  "actions": {
+                    "delete": {
+                      "url": "/api/v1/channels/{channel-jane}"
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listChannels",
+              "url": "/api/v1/channels",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "channel",
+            "user-language"
+          ],
+          "empty": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Gerade läuft nichts.",
+                  "style": "headline"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sender verwalten",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "livetv/channels"
+                },
+                "a11y": {
+                  "label": "Sender verwalten"
+                }
+              }
+            ],
+            "a11y": {
+              "label": "Sender verwalten"
+            }
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Programmübersicht"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "livetv/guide"
+          },
+          "a11y": {
+            "label": "Programmübersicht"
+          }
+        },
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Sender verwalten"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "livetv/channels"
+          },
+          "a11y": {
+            "label": "Sender verwalten"
+          }
+        }
+      ]
+    },
+    "Full": {
+      "format": 1,
+      "route": "livetv",
+      "title": "Senderliste",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "channels",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "channelTile",
+              "v": 1,
+              "props": {
+                "logo": {
+                  "$bind": "view.poster"
+                },
+                "name": {
+                  "$bind": "name"
+                },
+                "program": {
+                  "$bind": "now.title"
+                }
+              },
+              "action": {
+                "type": "engine",
+                "engine": "live-player",
+                "params": {
+                  "channelId": {
+                    "$bind": "id"
+                  }
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ChannelSummary",
+            "items": [
+              {
+                "id": "{channel}",
+                "number": 1,
+                "name": "Kino",
+                "logoUrl": null,
+                "ageRating": null,
+                "now": {
+                  "id": "{program-1}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-13T20:00:00+00:00",
+                  "endsAt": "2026-12-14T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "4 Std.",
+                    "time": "20:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "next": {
+                  "id": "{program-2}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-14T00:00:00+00:00",
+                  "endsAt": "2026-12-15T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "24 Std.",
+                    "time": "00:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "canEdit": true,
+                "labels": {
+                  "title": "1 Kino"
+                },
+                "view": {
+                  "route": "livetv/channels/{channel}",
+                  "actions": {
+                    "delete": {
+                      "url": "/api/v1/channels/{channel}"
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{channel-jane}",
+                "number": 2,
+                "name": "Nachrichten",
+                "logoUrl": null,
+                "ageRating": null,
+                "now": {
+                  "id": "{program-3}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-13T20:00:00+00:00",
+                  "endsAt": "2026-12-14T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "4 Std.",
+                    "time": "20:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "next": {
+                  "id": "{program-4}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-14T00:00:00+00:00",
+                  "endsAt": "2026-12-15T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "24 Std.",
+                    "time": "00:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "canEdit": true,
+                "labels": {
+                  "title": "2 Nachrichten"
+                },
+                "view": {
+                  "route": "livetv/channels/{channel-jane}",
+                  "actions": {
+                    "delete": {
+                      "url": "/api/v1/channels/{channel-jane}"
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listChannels",
+              "url": "/api/v1/channels",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "channel",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Gerade läuft nichts.",
+              "actionLabel": "Sender verwalten"
+            },
+            "action": {
+              "type": "navigate",
+              "route": "livetv/channels"
+            },
+            "a11y": {
+              "label": "Sender verwalten"
+            }
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Programmübersicht"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "livetv/guide"
+          },
+          "a11y": {
+            "label": "Programmübersicht"
+          }
+        },
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Sender verwalten"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "livetv/channels"
+          },
+          "a11y": {
+            "label": "Sender verwalten"
+          }
+        }
+      ]
+    },
+    "Apple": {
+      "format": 1,
+      "route": "livetv",
+      "title": "Senderliste",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "channels",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "channelTile",
+              "v": 1,
+              "props": {
+                "logo": {
+                  "$bind": "view.poster"
+                },
+                "name": {
+                  "$bind": "name"
+                },
+                "program": {
+                  "$bind": "now.title"
+                }
+              },
+              "action": {
+                "type": "engine",
+                "engine": "live-player",
+                "params": {
+                  "channelId": {
+                    "$bind": "id"
+                  }
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ChannelSummary",
+            "items": [
+              {
+                "id": "{channel}",
+                "number": 1,
+                "name": "Kino",
+                "logoUrl": null,
+                "ageRating": null,
+                "now": {
+                  "id": "{program-1}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-13T20:00:00+00:00",
+                  "endsAt": "2026-12-14T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "4 Std.",
+                    "time": "20:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "next": {
+                  "id": "{program-2}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-14T00:00:00+00:00",
+                  "endsAt": "2026-12-15T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "24 Std.",
+                    "time": "00:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "canEdit": true,
+                "labels": {
+                  "title": "1 Kino"
+                },
+                "view": {
+                  "route": "livetv/channels/{channel}",
+                  "actions": {
+                    "delete": {
+                      "url": "/api/v1/channels/{channel}"
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{channel-jane}",
+                "number": 2,
+                "name": "Nachrichten",
+                "logoUrl": null,
+                "ageRating": null,
+                "now": {
+                  "id": "{program-3}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-13T20:00:00+00:00",
+                  "endsAt": "2026-12-14T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "4 Std.",
+                    "time": "20:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "next": {
+                  "id": "{program-4}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-14T00:00:00+00:00",
+                  "endsAt": "2026-12-15T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "24 Std.",
+                    "time": "00:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "canEdit": true,
+                "labels": {
+                  "title": "2 Nachrichten"
+                },
+                "view": {
+                  "route": "livetv/channels/{channel-jane}",
+                  "actions": {
+                    "delete": {
+                      "url": "/api/v1/channels/{channel-jane}"
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listChannels",
+              "url": "/api/v1/channels",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "channel",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Gerade läuft nichts.",
+              "actionLabel": "Sender verwalten"
+            },
+            "action": {
+              "type": "navigate",
+              "route": "livetv/channels"
+            },
+            "a11y": {
+              "label": "Sender verwalten"
+            }
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Programmübersicht"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "livetv/guide"
+          },
+          "a11y": {
+            "label": "Programmübersicht"
+          }
+        },
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Sender verwalten"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "livetv/channels"
+          },
+          "a11y": {
+            "label": "Sender verwalten"
+          }
+        }
+      ]
+    },
+    "Tv": {
+      "format": 1,
+      "route": "livetv",
+      "title": "Senderliste",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "channels",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "channelTile",
+              "v": 1,
+              "props": {
+                "logo": {
+                  "$bind": "view.poster"
+                },
+                "name": {
+                  "$bind": "name"
+                },
+                "program": {
+                  "$bind": "now.title"
+                }
+              },
+              "action": {
+                "type": "engine",
+                "engine": "live-player",
+                "params": {
+                  "channelId": {
+                    "$bind": "id"
+                  }
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ChannelSummary",
+            "items": [
+              {
+                "id": "{channel}",
+                "number": 1,
+                "name": "Kino",
+                "logoUrl": null,
+                "ageRating": null,
+                "now": {
+                  "id": "{program-1}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-13T20:00:00+00:00",
+                  "endsAt": "2026-12-14T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "4 Std.",
+                    "time": "20:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "next": {
+                  "id": "{program-2}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-14T00:00:00+00:00",
+                  "endsAt": "2026-12-15T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "24 Std.",
+                    "time": "00:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "canEdit": true,
+                "labels": {
+                  "title": "1 Kino"
+                },
+                "view": {
+                  "route": "livetv/channels/{channel}",
+                  "actions": {
+                    "delete": {
+                      "url": "/api/v1/channels/{channel}"
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{channel-jane}",
+                "number": 2,
+                "name": "Nachrichten",
+                "logoUrl": null,
+                "ageRating": null,
+                "now": {
+                  "id": "{program-3}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-13T20:00:00+00:00",
+                  "endsAt": "2026-12-14T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "4 Std.",
+                    "time": "20:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "next": {
+                  "id": "{program-4}",
+                  "itemId": null,
+                  "title": "",
+                  "role": "fallback",
+                  "startsAt": "2026-12-14T00:00:00+00:00",
+                  "endsAt": "2026-12-15T00:00:00+00:00",
+                  "inPointMs": 0,
+                  "outPointMs": 0,
+                  "labels": {
+                    "duration": "24 Std.",
+                    "time": "00:00 – 00:00"
+                  },
+                  "view": {}
+                },
+                "canEdit": true,
+                "labels": {
+                  "title": "2 Nachrichten"
+                },
+                "view": {
+                  "route": "livetv/channels/{channel-jane}",
+                  "actions": {
+                    "delete": {
+                      "url": "/api/v1/channels/{channel-jane}"
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listChannels",
+              "url": "/api/v1/channels",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "channel",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Gerade läuft nichts.",
+              "actionLabel": "Sender verwalten"
+            },
+            "action": {
+              "type": "navigate",
+              "route": "livetv/channels"
+            },
+            "a11y": {
+              "label": "Sender verwalten"
+            }
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Programmübersicht"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "livetv/guide"
+          },
+          "a11y": {
+            "label": "Programmübersicht"
+          }
+        },
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Sender verwalten"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "livetv/channels"
+          },
+          "a11y": {
+            "label": "Sender verwalten"
+          }
+        }
+      ]
+    }
+  }
+}

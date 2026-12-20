@@ -1,0 +1,23 @@
+{
+  "libraryTypes.books": "Bücher",
+  "navigation.stats": "Lesestatistik",
+  "settingsTabs.books": "Bücher",
+  "libraryTabs.authors": "Autoren",
+  "routes.stats.title": "Lesestatistik",
+  "stats.count": "{count, plural, one {# Buch} other {# Bücher}}",
+  "sections.library": "Deine Bücher",
+  "sections.details": "Details",
+  "sections.about": "Über dieses Buch",
+  "sections.shelf": "Im Regal",
+  "sections.related": "Weitere Bücher",
+  "sections.notes": "Notizen",
+  "sections.admin": "Regalverwaltung",
+  "sections.search": "Bücher",
+  "sections.empty": "Hier ist noch nichts.",
+  "sections.foreign": "Geliehene Liste",
+  "settings.books.hint": "Regalfarben stellst du je Bibliothek im Bibliothekseditor ein.",
+  "notificationKinds.new-book": "Neues Buch",
+  "notifications.new-book": "Neues Buch in deinem Regal: {title}",
+  "problems.shelf_full": "Das Regal ist voll.",
+  "problems.shelf_color_invalid": "Eine Regalfarbe hat höchstens 20 Zeichen."
+}

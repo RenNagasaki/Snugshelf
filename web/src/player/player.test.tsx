@@ -152,7 +152,7 @@ describe('PlayAction und PlayerPage', () => {
   });
 
   it('abspielbar sind Film und Episode', () => {
-    expect(['movie', 'show', 'season', 'episode'].filter((k) => isPlayable(k as ItemDetail['kind']))).toEqual(['movie', 'episode']);
+    expect(['movie', 'show', 'season', 'episode'].filter((k) => isPlayable(k))).toEqual(['movie', 'episode']);
   });
 
   const target = (over: Record<string, unknown> = {}) => ({

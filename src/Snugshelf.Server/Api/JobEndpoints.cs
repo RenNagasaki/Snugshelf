@@ -43,7 +43,7 @@ public static class JobEndpoints
         jobs.MapPost("/", StartAsync)
             .WithName("startJob")
             .WithSummary("Start a job by hand: rebuild-playcounts, cleanup-import-orphans, backup, db-maintenance, housekeeping, trash-purge, stream-details, scan, metadata-refresh or trickplay.")
-            .WithDescription("scan, metadata-refresh and trickplay take an optional libraryId (like POST /libraries/{id}/scan, /refresh, /trickplay). Without it scan and metadata-refresh start one job per library (jobIds), trickplay one job over all libraries that only fills missing previews. libraryId on another kind → 400 request.invalid. 400 jobs.kind_not_allowed, 404 library.not_found, 409 library.deleting, 409 jobs.no_libraries, 409 jobs.kind_unavailable (this server version cannot run the kind yet).")
+            .WithDescription("scan, metadata-refresh and trickplay take an optional libraryId (like POST /libraries/{id}/scan, /refresh, /trickplay). Without it scan and metadata-refresh start one job per library (jobIds), trickplay one job over all libraries that only fills missing previews. libraryId on another kind → 400 request.invalid. 400 jobs.kind_not_allowed, 404 library.not_found, 409 library.deleting, 409 library.type_unavailable, 409 jobs.no_libraries, 409 jobs.kind_unavailable (this server version cannot run the kind yet).")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -74,7 +74,7 @@ public static class JobEndpoints
     }
 
     private static async Task<Results<Accepted<JobsAccepted>, ProblemHttpResult>> StartAsync(
-        JobStartRequest request, JobScheduler scheduler, IDbContextFactory<SnugshelfDbContext> contexts, [FromServices] IEnumerable<ILibraryTypeHandler> handlers,
+        JobStartRequest request, JobScheduler scheduler, IDbContextFactory<SnugshelfDbContext> contexts, ILibraryTypeRegistry libraryTypes,
         CancellationToken cancellationToken)
     {
         var kind = request.Kind?.Trim() ?? string.Empty;
@@ -90,9 +90,9 @@ public static class JobEndpoints
         {
             var single = kind switch
             {
-                JobKinds.Scan => await ScanRequests.StartAsync(libraryId, null, contexts, scheduler, handlers, cancellationToken),
-                JobKinds.MetadataRefresh => await ScanRequests.RefreshAsync(libraryId, contexts, scheduler, handlers, cancellationToken),
-                _ => await ScanRequests.TrickplayAsync(libraryId, contexts, scheduler, handlers, cancellationToken),
+                JobKinds.Scan => await ScanRequests.StartAsync(libraryId, null, contexts, scheduler, libraryTypes, cancellationToken),
+                JobKinds.MetadataRefresh => await ScanRequests.RefreshAsync(libraryId, contexts, scheduler, libraryTypes, cancellationToken),
+                _ => await ScanRequests.TrickplayAsync(libraryId, contexts, scheduler, libraryTypes, cancellationToken),
             };
             return single.JobId is { } id ? Accepted([id]) : ApiProblem.Create(single.Status, single.Code!, single.Message!);
         }
@@ -109,8 +109,8 @@ public static class JobEndpoints
             foreach (var id in libraries)
             {
                 var started = kind == JobKinds.Scan
-                    ? await ScanRequests.StartAsync(id, null, contexts, scheduler, handlers, cancellationToken)
-                    : await ScanRequests.RefreshAsync(id, contexts, scheduler, handlers, cancellationToken);
+                    ? await ScanRequests.StartAsync(id, null, contexts, scheduler, libraryTypes, cancellationToken)
+                    : await ScanRequests.RefreshAsync(id, contexts, scheduler, libraryTypes, cancellationToken);
                 if (started.JobId is { } jobId)
                     ids.Add(jobId);
             }

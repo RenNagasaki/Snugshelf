@@ -15,6 +15,7 @@ import { ItemReviews } from './ItemReviews';
 import { recommendTarget, resultKey, reviewStars } from './model';
 import { RecommendationsBlock } from './RecommendationsBlock';
 import { RecommendButton } from './RecommendButton';
+import { withLibraryApi } from '../ui/testLibraryTypes';
 
 beforeAll(async () => {
   await initI18n(['en']);
@@ -47,7 +48,7 @@ function renderWith(node: ReactNode, handler: Handler, auth: { userId?: string; 
   const session = { subscribe: () => () => undefined, getState: () => state } as unknown as AuthSession;
   const listeners = new Set<(event: ServerEvent) => void>();
   const events = { subscribe: (l: (event: ServerEvent) => void) => (listeners.add(l), () => listeners.delete(l)) } as unknown as EventHub;
-  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
+  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryApi(fetch) }), events };
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const root = createRootRoute({ component: () => <Outlet /> });
   const home = createRoute({ getParentRoute: () => root, path: '/', component: () => node });

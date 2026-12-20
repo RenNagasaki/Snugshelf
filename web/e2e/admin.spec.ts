@@ -52,6 +52,10 @@ test('Bibliothek anlegen und scannen, Fortschritt live auf der Aufgaben-Seite', 
   await expect(page.getByText('No libraries yet.')).toBeVisible();
   await page.getByRole('button', { name: 'Add library' }).click();
   const form = page.getByRole('form', { name: 'New library' });
+  // m8-ext: the type list and its labels come from GET /library-types.
+  const type = form.getByLabel('Type');
+  await expect(type.getByRole('option')).toHaveText(['Movies', 'Shows', 'Filler', 'YouTube']);
+  await type.selectOption({ label: 'Movies' });
   await form.getByLabel('Name').fill(library);
   await form.getByLabel('Folders').fill(`${mediaPath}/movies`);
   // Seit m1-age liefert rating-countries Tabellen: Auswahl mit dem Standard US (D66 Punkt 10).

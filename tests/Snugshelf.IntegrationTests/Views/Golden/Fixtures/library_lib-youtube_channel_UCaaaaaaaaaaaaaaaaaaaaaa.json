@@ -1,0 +1,699 @@
+{
+  "route": "library/{lib-youtube}/channel/UCaaaaaaaaaaaaaaaaaaaaaa",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "library/{lib-youtube}/channel/UCaaaaaaaaaaaaaaaaaaaaaa",
+      "title": "Kochkanal",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "uploads",
+          "title": "Videos",
+          "block": {
+            "type": "grid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "stack",
+                  "v": 1,
+                  "props": {
+                    "axis": "vertical"
+                  },
+                  "children": [
+                    {
+                      "type": "image",
+                      "v": 1,
+                      "props": {
+                        "url": {
+                          "$bind": "view.poster"
+                        },
+                        "aspect": "16:9",
+                        "placeholder": {
+                          "$bind": "title"
+                        }
+                      },
+                      "a11y": {
+                        "decorative": true
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "v": 1,
+                      "props": {
+                        "text": {
+                          "$bind": "title"
+                        },
+                        "style": "body",
+                        "maxLines": 2
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "v": 1,
+                      "props": {
+                        "text": {
+                          "$bind": "labels.subtitle"
+                        },
+                        "style": "secondary",
+                        "maxLines": 1
+                      }
+                    }
+                  ],
+                  "action": {
+                    "type": "handoff",
+                    "url": {
+                      "$bind": "view.webUrl"
+                    },
+                    "label": "Abspielen"
+                  },
+                  "a11y": {
+                    "label": "Abspielen"
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Gesehen",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "toggle",
+                    "bind": "watched",
+                    "on": {
+                      "type": "call",
+                      "operation": "setYouTubeVideoState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.watched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.watched.body.watched"
+                        }
+                      }
+                    },
+                    "off": {
+                      "type": "call",
+                      "operation": "setYouTubeVideoState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.unwatched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.unwatched.body.watched"
+                        }
+                      }
+                    }
+                  },
+                  "a11y": {
+                    "label": "Gesehen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "YouTubeVideoView",
+            "items": [
+              {
+                "videoId": "vidAAAAAAA1",
+                "title": "Pasta",
+                "channelId": "UCaaaaaaaaaaaaaaaaaaaaaa",
+                "channelTitle": "Kochkanal",
+                "publishedAt": "2026-12-12T20:00:00+00:00",
+                "thumbUrl": "https://i.ytimg.com/vi/vidAAAAAAA1/hqdefault.jpg",
+                "watched": false,
+                "positionSeconds": null,
+                "position": null,
+                "durationSeconds": null,
+                "labels": {
+                  "subtitle": "Kochkanal · vor 1 Tag",
+                  "relative": "vor 1 Tag"
+                },
+                "view": {
+                  "poster": "https://i.ytimg.com/vi/vidAAAAAAA1/hqdefault.jpg",
+                  "webUrl": "https://www.youtube.com/watch?v=vidAAAAAAA1",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/youtube/libraries/{lib-youtube}/videos/vidAAAAAAA1/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/youtube/libraries/{lib-youtube}/videos/vidAAAAAAA1/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listYouTubeChannelUploads",
+              "url": "/api/v1/youtube/libraries/{lib-youtube}/channels/UCaaaaaaaaaaaaaaaaaaaaaa/videos",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-youtube}",
+            "user-language"
+          ],
+          "empty": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Dieser Kanal hat keine Videos.",
+                  "style": "headline"
+                }
+              }
+            ]
+          },
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "library/{lib-youtube}/channel/UCaaaaaaaaaaaaaaaaaaaaaa",
+      "title": "Kochkanal",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "uploads",
+          "title": "Videos",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "itemCard",
+                  "v": 1,
+                  "props": {
+                    "title": {
+                      "$bind": "title"
+                    },
+                    "subtitle": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "image": {
+                      "$bind": "view.poster"
+                    },
+                    "watched": {
+                      "$bind": "watched"
+                    },
+                    "style": "landscape"
+                  },
+                  "action": {
+                    "type": "engine",
+                    "engine": "youtube-embed",
+                    "params": {
+                      "videoId": {
+                        "$bind": "videoId"
+                      },
+                      "libraryId": "{lib-youtube}",
+                      "from": "channel:UCaaaaaaaaaaaaaaaaaaaaaa"
+                    }
+                  },
+                  "a11y": {
+                    "label": "Abspielen"
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Gesehen",
+                    "icon": "check",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "toggle",
+                    "bind": "watched",
+                    "on": {
+                      "type": "call",
+                      "operation": "setYouTubeVideoState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.watched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.watched.body.watched"
+                        }
+                      }
+                    },
+                    "off": {
+                      "type": "call",
+                      "operation": "setYouTubeVideoState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.unwatched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.unwatched.body.watched"
+                        }
+                      }
+                    }
+                  },
+                  "a11y": {
+                    "label": "Gesehen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "YouTubeVideoView",
+            "items": [
+              {
+                "videoId": "vidAAAAAAA1",
+                "title": "Pasta",
+                "channelId": "UCaaaaaaaaaaaaaaaaaaaaaa",
+                "channelTitle": "Kochkanal",
+                "publishedAt": "2026-12-12T20:00:00+00:00",
+                "thumbUrl": "https://i.ytimg.com/vi/vidAAAAAAA1/hqdefault.jpg",
+                "watched": false,
+                "positionSeconds": null,
+                "position": null,
+                "durationSeconds": null,
+                "labels": {
+                  "subtitle": "Kochkanal · vor 1 Tag",
+                  "relative": "vor 1 Tag"
+                },
+                "view": {
+                  "poster": "https://i.ytimg.com/vi/vidAAAAAAA1/hqdefault.jpg",
+                  "webUrl": "https://www.youtube.com/watch?v=vidAAAAAAA1",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/youtube/libraries/{lib-youtube}/videos/vidAAAAAAA1/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/youtube/libraries/{lib-youtube}/videos/vidAAAAAAA1/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listYouTubeChannelUploads",
+              "url": "/api/v1/youtube/libraries/{lib-youtube}/channels/UCaaaaaaaaaaaaaaaaaaaaaa/videos",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-youtube}",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Dieser Kanal hat keine Videos."
+            }
+          },
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "library/{lib-youtube}/channel/UCaaaaaaaaaaaaaaaaaaaaaa",
+      "title": "Kochkanal",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "uploads",
+          "title": "Videos",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "itemCard",
+                  "v": 1,
+                  "props": {
+                    "title": {
+                      "$bind": "title"
+                    },
+                    "subtitle": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "image": {
+                      "$bind": "view.poster"
+                    },
+                    "watched": {
+                      "$bind": "watched"
+                    },
+                    "style": "landscape"
+                  },
+                  "action": {
+                    "type": "engine",
+                    "engine": "youtube-embed",
+                    "params": {
+                      "videoId": {
+                        "$bind": "videoId"
+                      },
+                      "libraryId": "{lib-youtube}",
+                      "from": "channel:UCaaaaaaaaaaaaaaaaaaaaaa"
+                    }
+                  },
+                  "a11y": {
+                    "label": "Abspielen"
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Gesehen",
+                    "icon": "check",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "toggle",
+                    "bind": "watched",
+                    "on": {
+                      "type": "call",
+                      "operation": "setYouTubeVideoState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.watched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.watched.body.watched"
+                        }
+                      }
+                    },
+                    "off": {
+                      "type": "call",
+                      "operation": "setYouTubeVideoState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.unwatched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.unwatched.body.watched"
+                        }
+                      }
+                    }
+                  },
+                  "a11y": {
+                    "label": "Gesehen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "YouTubeVideoView",
+            "items": [
+              {
+                "videoId": "vidAAAAAAA1",
+                "title": "Pasta",
+                "channelId": "UCaaaaaaaaaaaaaaaaaaaaaa",
+                "channelTitle": "Kochkanal",
+                "publishedAt": "2026-12-12T20:00:00+00:00",
+                "thumbUrl": "https://i.ytimg.com/vi/vidAAAAAAA1/hqdefault.jpg",
+                "watched": false,
+                "positionSeconds": null,
+                "position": null,
+                "durationSeconds": null,
+                "labels": {
+                  "subtitle": "Kochkanal · vor 1 Tag",
+                  "relative": "vor 1 Tag"
+                },
+                "view": {
+                  "poster": "https://i.ytimg.com/vi/vidAAAAAAA1/hqdefault.jpg",
+                  "webUrl": "https://www.youtube.com/watch?v=vidAAAAAAA1",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/youtube/libraries/{lib-youtube}/videos/vidAAAAAAA1/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/youtube/libraries/{lib-youtube}/videos/vidAAAAAAA1/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listYouTubeChannelUploads",
+              "url": "/api/v1/youtube/libraries/{lib-youtube}/channels/UCaaaaaaaaaaaaaaaaaaaaaa/videos",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-youtube}",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Dieser Kanal hat keine Videos."
+            }
+          },
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "library/{lib-youtube}/channel/UCaaaaaaaaaaaaaaaaaaaaaa",
+      "title": "Kochkanal",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "uploads",
+          "title": "Videos",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "itemCard",
+                  "v": 1,
+                  "props": {
+                    "title": {
+                      "$bind": "title"
+                    },
+                    "subtitle": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "image": {
+                      "$bind": "view.poster"
+                    },
+                    "watched": {
+                      "$bind": "watched"
+                    },
+                    "style": "landscape"
+                  },
+                  "action": {
+                    "type": "handoff",
+                    "url": {
+                      "$bind": "view.webUrl"
+                    },
+                    "label": "Abspielen"
+                  },
+                  "a11y": {
+                    "label": "Abspielen"
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Gesehen",
+                    "icon": "check",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "toggle",
+                    "bind": "watched",
+                    "on": {
+                      "type": "call",
+                      "operation": "setYouTubeVideoState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.watched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.watched.body.watched"
+                        }
+                      }
+                    },
+                    "off": {
+                      "type": "call",
+                      "operation": "setYouTubeVideoState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.unwatched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.unwatched.body.watched"
+                        }
+                      }
+                    }
+                  },
+                  "a11y": {
+                    "label": "Gesehen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "YouTubeVideoView",
+            "items": [
+              {
+                "videoId": "vidAAAAAAA1",
+                "title": "Pasta",
+                "channelId": "UCaaaaaaaaaaaaaaaaaaaaaa",
+                "channelTitle": "Kochkanal",
+                "publishedAt": "2026-12-12T20:00:00+00:00",
+                "thumbUrl": "https://i.ytimg.com/vi/vidAAAAAAA1/hqdefault.jpg",
+                "watched": false,
+                "positionSeconds": null,
+                "position": null,
+                "durationSeconds": null,
+                "labels": {
+                  "subtitle": "Kochkanal · vor 1 Tag",
+                  "relative": "vor 1 Tag"
+                },
+                "view": {
+                  "poster": "https://i.ytimg.com/vi/vidAAAAAAA1/hqdefault.jpg",
+                  "webUrl": "https://www.youtube.com/watch?v=vidAAAAAAA1",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/youtube/libraries/{lib-youtube}/videos/vidAAAAAAA1/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/youtube/libraries/{lib-youtube}/videos/vidAAAAAAA1/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listYouTubeChannelUploads",
+              "url": "/api/v1/youtube/libraries/{lib-youtube}/channels/UCaaaaaaaaaaaaaaaaaaaaaa/videos",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-youtube}",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Dieser Kanal hat keine Videos."
+            }
+          },
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

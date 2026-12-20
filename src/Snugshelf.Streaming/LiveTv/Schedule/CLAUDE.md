@@ -96,3 +96,4 @@ plan `docs/plans/2026-12-02-m6-schedule.md` (archived after the merge). Endpoint
   and channels directly; `DeterminismTests` is the M6 exit criterion; `ScheduleJobTests`, `TickerTests`, API, rating,
   trigger, maintenance and export classes), `LiveTv/AudioPins/` (pin API), `LiveTv/LiveTvApiTests` (route table), benchmarks
   `Benchmarks/LiveTvNowBenchmark`, `LiveTvBuildBenchmark` (DEPLOYMENT B9/B10).
+- **Fillers of an unavailable library type (ADDONS.md 9.2, D168):** `Maintenance/FillersUnavailableStep` (start slot 12, `livetv-fillers`) raises `livetv.fillers_unavailable` (scope = channel id, `LiveTvNotices`) for each channel whose every filler preset draws from a library whose type is not registered at this start; the clip filter skips such clips by itself (only filler-capable kinds of registered types).

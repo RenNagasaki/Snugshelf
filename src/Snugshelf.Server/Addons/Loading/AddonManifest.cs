@@ -43,15 +43,22 @@ public static class AddonContributes
     public const string LibraryTypes = "libraryTypes";
     public const string Engines = "engines";
     public const string Routes = "routes";
+    public const string Slots = "slots";
+    public const string Navigation = "navigation";
+    public const string SettingsTabs = "settingsTabs";
+    public const string NotificationKinds = "notificationKinds";
 
-    /// <summary>Keys whose registrations the loader checks against the manifest.</summary>
+    /// <summary>
+    /// Keys whose registrations the loader checks against the manifest; <see cref="Engines"/> lists the engines of the
+    /// addon's kinds, <see cref="Slots"/> its slot sections as <c>"&lt;slot&gt;:&lt;name&gt;"</c>.
+    /// </summary>
     public static IReadOnlyList<string> Checked { get; } =
-        [Jobs, Timers, Locks, ClientEvents, AuditKinds, Settings, Csp, Hubs, Endpoints, Steps, HealthChecks, ThemeSources];
+    [
+        Jobs, Timers, Locks, ClientEvents, AuditKinds, Settings, Csp, Hubs, Endpoints, Steps, HealthChecks, ThemeSources,
+        LibraryTypes, Engines, Routes, Slots, Navigation, SettingsTabs, NotificationKinds,
+    ];
 
-    /// <summary>Keys accepted and shown, but not registered through the builder in wave 1.</summary>
-    public static IReadOnlyList<string> Informative { get; } = [LibraryTypes, Engines, Routes];
-
-    public static IReadOnlySet<string> All { get; } = new HashSet<string>([.. Checked, .. Informative], StringComparer.Ordinal);
+    public static IReadOnlySet<string> All { get; } = new HashSet<string>(Checked, StringComparer.Ordinal);
 }
 
 /// <summary>A manifest that failed a rule; <see cref="Reason"/> is the text for <c>AddonState.Reason</c>.</summary>

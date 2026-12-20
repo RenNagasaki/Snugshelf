@@ -1,0 +1,960 @@
+{
+  "route": "item/{hidden-movie}",
+  "user": "admin",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "item/{hidden-movie}",
+      "title": "Verborgen",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "image",
+                "v": 1,
+                "props": {
+                  "url": {
+                    "$bind": "view.poster"
+                  },
+                  "aspect": "2:3"
+                },
+                "a11y": {
+                  "decorative": true
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "title"
+                  },
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "labels.meta"
+                  },
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "summary"
+                  },
+                  "style": "body"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{hidden-movie}",
+              "libraryId": "{lib-private}",
+              "parentId": null,
+              "kind": "movie",
+              "title": "Verborgen",
+              "sortTitle": "Verborgen",
+              "originalTitle": null,
+              "year": 2020,
+              "indexNumber": null,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-09T20:00:00+00:00",
+              "addedAtSource": "import",
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": null,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [],
+              "tags": [],
+              "collections": [],
+              "credits": [],
+              "images": [],
+              "versions": [],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": null,
+                "watchlist": false
+              },
+              "lockedFields": [],
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {
+                "meta": "2020"
+              },
+              "view": {
+                "route": "item/{hidden-movie}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{hidden-movie}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{hidden-movie}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.favorite",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "favorite": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "favorite": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watchlist": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watchlist": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Rezension schreiben"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{hidden-movie}/review"
+                },
+                "a11y": {
+                  "label": "Rezension schreiben"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{hidden-movie}",
+            "user-language"
+          ],
+          "focus": "initial"
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "item/{hidden-movie}",
+      "title": "Verborgen",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "summary"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{hidden-movie}",
+              "libraryId": "{lib-private}",
+              "parentId": null,
+              "kind": "movie",
+              "title": "Verborgen",
+              "sortTitle": "Verborgen",
+              "originalTitle": null,
+              "year": 2020,
+              "indexNumber": null,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-09T20:00:00+00:00",
+              "addedAtSource": "import",
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": null,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [],
+              "tags": [],
+              "collections": [],
+              "credits": [],
+              "images": [],
+              "versions": [],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": null,
+                "watchlist": false
+              },
+              "lockedFields": [],
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {
+                "meta": "2020"
+              },
+              "view": {
+                "route": "item/{hidden-movie}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{hidden-movie}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{hidden-movie}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal",
+                  "icon": "heart"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.favorite",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "favorite": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "favorite": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watchlist": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watchlist": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Rezension schreiben",
+                  "icon": "edit"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{hidden-movie}/review"
+                },
+                "a11y": {
+                  "label": "Rezension schreiben"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{hidden-movie}",
+            "user-language"
+          ],
+          "focus": "initial"
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "item/{hidden-movie}",
+      "title": "Verborgen",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "summary"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{hidden-movie}",
+              "libraryId": "{lib-private}",
+              "parentId": null,
+              "kind": "movie",
+              "title": "Verborgen",
+              "sortTitle": "Verborgen",
+              "originalTitle": null,
+              "year": 2020,
+              "indexNumber": null,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-09T20:00:00+00:00",
+              "addedAtSource": "import",
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": null,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [],
+              "tags": [],
+              "collections": [],
+              "credits": [],
+              "images": [],
+              "versions": [],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": null,
+                "watchlist": false
+              },
+              "lockedFields": [],
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {
+                "meta": "2020"
+              },
+              "view": {
+                "route": "item/{hidden-movie}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{hidden-movie}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{hidden-movie}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal",
+                  "icon": "heart"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.favorite",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "favorite": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "favorite": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watchlist": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watchlist": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Rezension schreiben",
+                  "icon": "edit"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{hidden-movie}/review"
+                },
+                "a11y": {
+                  "label": "Rezension schreiben"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{hidden-movie}",
+            "user-language"
+          ],
+          "focus": "initial"
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "item/{hidden-movie}",
+      "title": "Verborgen",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "summary"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{hidden-movie}",
+              "libraryId": "{lib-private}",
+              "parentId": null,
+              "kind": "movie",
+              "title": "Verborgen",
+              "sortTitle": "Verborgen",
+              "originalTitle": null,
+              "year": 2020,
+              "indexNumber": null,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-09T20:00:00+00:00",
+              "addedAtSource": "import",
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": null,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [],
+              "tags": [],
+              "collections": [],
+              "credits": [],
+              "images": [],
+              "versions": [],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": null,
+                "watchlist": false
+              },
+              "lockedFields": [],
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {
+                "meta": "2020"
+              },
+              "view": {
+                "route": "item/{hidden-movie}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{hidden-movie}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{hidden-movie}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal",
+                  "icon": "heart"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.favorite",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "favorite": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "favorite": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watchlist": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{hidden-movie}/state",
+                    "body": {
+                      "watchlist": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Rezension schreiben",
+                  "icon": "edit"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{hidden-movie}/review"
+                },
+                "a11y": {
+                  "label": "Rezension schreiben"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{hidden-movie}",
+            "user-language"
+          ],
+          "focus": "initial"
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

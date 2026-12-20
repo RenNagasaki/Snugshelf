@@ -99,7 +99,7 @@ public static class UserEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         me.MapPut("/sidebar-order", SetSidebarOrderAsync)
             .WithName("setOwnSidebarOrder")
-            .WithSummary("Replace the own sidebar order (D150): client-defined keys, at most 200, each 1 to 100 characters of a-z, 0-9 and ':._-' starting with a letter or digit, no duplicates. An empty list restores the default order. The event sidebar-order carries the stored order to the user's other clients; GET /users/me returns it as sidebarOrder.")
+            .WithSummary("Replace the own sidebar order (D150): client-defined keys, at most 200, each 1 to 200 characters of a-z, 0-9 and ':._-' starting with a letter or digit, no duplicates. An empty list restores the default order. The event sidebar-order carries the stored order to the user's other clients; GET /users/me returns it as sidebarOrder.")
             .WithDescription("400 request.invalid: missing body or list, an invalid or duplicate key, more than 200 keys.")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status400BadRequest)

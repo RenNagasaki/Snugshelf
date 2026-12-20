@@ -122,6 +122,11 @@ The execution **checks again immediately before deleting** rule, exceptions and 
 - New or changed rules start in **DryRun** and must be armed deliberately.
 - If the mount is read-only, a rule with `DeleteFiles` or `MoveToTrash` cannot be activated (clear message in the UI). `DeleteViaArr` and `NotifyOnly` work with read-only.
 - **Media manager addon disabled (D159):** since D159 *arr deletion comes from the addon `snugshelf.arr` (media manager, [ADDONS.md](ADDONS.md) section 9.2). While it is disabled or missing, armed rules that need it go to DryRun with notice `cleanup.rule.manager_unavailable`, the condition `inArrMonitored` counts as unknown (rules with it do not match), and there is never a fallback to direct deletion.
+- **Library type unavailable (D168, ADDONS.md 9.2):** a library whose type is not registered at this start (its addon
+  disabled or missing) is not scanned and hidden from non-admins. The start step `cleanup-library-type` (slot 12, every
+  start) puts every armed rule with such a library into DryRun with reason `cleanup.rule.library_type_unavailable`
+  (`CleanupDryRunReasons.LibraryTypeUnavailable`) and an admin notice per rule; the rule stays in DryRun after the addon
+  is back and the admin arms it again (D145 (4)).
 - `DeleteViaArr` without a reachable or matching *arr instance (no ID assignment) leads to `FAILED` with an admin notice, never to a fallback to direct deletion.
 - `arm` of a `DeleteViaArr` rule needs every library of the rule to be *arr-managed: no covering instance -> 409 `cleanup.rule.arr_missing`, coverage unknown because an instance did not answer -> 409 `cleanup.arr_unavailable`.
 - **Instance changes (D145):** creating or deleting an instance, or changing its base URL, path mappings or `RemoveEntryAfterDelete`, puts every armed rule that depends on ownership (`DeleteViaArr` or an `inArrMonitored` condition) with a library of the instance's kind into DryRun with reason `cleanup.rule.arr_changed` and an admin notice per rule; rules of the other kind stay armed. A rename or a new API key changes nothing. The change takes the run lock without waiting (409 `cleanup.run_in_progress`), deleting an instance answers 409 `arr.instance_busy` while an `Executing` candidate has a file deleted through it, and 409 `arr.unmonitor_pending` while it has open unmonitors.

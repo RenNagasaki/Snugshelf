@@ -1,0 +1,1145 @@
+{
+  "route": "library/{lib-movies}/genres",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "library/{lib-movies}/genres",
+      "title": "Filme",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Start",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}/start",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Start"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Regal",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}/shelf",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Regal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Kollektionen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}/collections",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Kollektionen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Genres",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}/genres",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Genres"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "genre-0",
+          "title": "Science Fiction · 2 Titel",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              },
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?libraryId={lib-movies}&kind=movie&genre=Science%20Fiction&limit=20",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "genre-1",
+          "title": "Drama · 1 Titel",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{casablanca}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Casablanca",
+                "year": 1942,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "1942"
+                },
+                "view": {
+                  "route": "item/{casablanca}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?libraryId={lib-movies}&kind=movie&genre=Drama&limit=20",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Full": {
+      "format": 1,
+      "route": "library/{lib-movies}/genres",
+      "title": "Filme",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "genres",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-movies}/start"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-movies}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-movies}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-movies}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "genre-0",
+          "title": "Science Fiction · 2 Titel",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              },
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?libraryId={lib-movies}&kind=movie&genre=Science%20Fiction&limit=20",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "genre-1",
+          "title": "Drama · 1 Titel",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{casablanca}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Casablanca",
+                "year": 1942,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "1942"
+                },
+                "view": {
+                  "route": "item/{casablanca}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?libraryId={lib-movies}&kind=movie&genre=Drama&limit=20",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Apple": {
+      "format": 1,
+      "route": "library/{lib-movies}/genres",
+      "title": "Filme",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "genres",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-movies}/start"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-movies}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-movies}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-movies}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "genre-0",
+          "title": "Science Fiction · 2 Titel",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              },
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?libraryId={lib-movies}&kind=movie&genre=Science%20Fiction&limit=20",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "genre-1",
+          "title": "Drama · 1 Titel",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{casablanca}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Casablanca",
+                "year": 1942,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "1942"
+                },
+                "view": {
+                  "route": "item/{casablanca}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?libraryId={lib-movies}&kind=movie&genre=Drama&limit=20",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Tv": {
+      "format": 1,
+      "route": "library/{lib-movies}/genres",
+      "title": "Filme",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "genres",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-movies}/start"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-movies}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-movies}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-movies}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "genre-0",
+          "title": "Science Fiction · 2 Titel",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              },
+              {
+                "id": "{dune}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Dune",
+                "year": 2021,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": true
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2021"
+                },
+                "view": {
+                  "route": "item/{dune}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?libraryId={lib-movies}&kind=movie&genre=Science%20Fiction&limit=20",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "genre-1",
+          "title": "Drama · 1 Titel",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{casablanca}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Casablanca",
+                "year": 1942,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "1942"
+                },
+                "view": {
+                  "route": "item/{casablanca}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?libraryId={lib-movies}&kind=movie&genre=Drama&limit=20",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    }
+  }
+}

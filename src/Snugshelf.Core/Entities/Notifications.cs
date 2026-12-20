@@ -7,7 +7,8 @@ namespace Snugshelf.Core.Entities;
 /// </summary>
 public sealed class UserNotification : Entity
 {
-    public const int MaxKindLength = 32;
+    /// <summary>Fits <c>&lt;addonId&gt;:&lt;name&gt;</c> of an addon kind (D168 (10)).</summary>
+    public const int MaxKindLength = 200;
 
     public const int MaxDedupeKeyLength = 200;
 
@@ -15,7 +16,7 @@ public sealed class UserNotification : Entity
 
     public Guid UserId { get; set; }
 
-    /// <summary>One of <c>Snugshelf.Core.Notifications.NotificationKinds</c>.</summary>
+    /// <summary>A kind of <c>Snugshelf.Core.Notifications.INotificationKinds</c>: core or <c>&lt;addonId&gt;:&lt;name&gt;</c>.</summary>
     public required string Kind { get; set; }
 
     public required string DedupeKey { get; set; }

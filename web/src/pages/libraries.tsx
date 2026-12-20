@@ -1,5 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PageHeader } from '../ui/blocks';
+import { PageHeader, Tag } from '../ui/blocks';
 import { useCallback, useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap, type UserView } from '../api/client';
@@ -18,13 +18,19 @@ import {
   countryOptions,
   draftFrom,
   episodeOrderings,
+  hasEpisodeSettings,
   hasLibraryFolders,
-  libraryTypes,
+  hasMetadataLanguage,
+  hasPreviewFrames,
+  isFillerLibraryType,
   toggleAccess,
   toLibraryInput,
   type LibraryDraft,
+  type LibraryTypes,
+  type LibraryTypeView,
   type LibraryView,
   useLibraries,
+  useLibraryTypes,
 } from '../ui/libraries';
 import { hasAnimeSwitch, isAnimeLibrary, withAnime } from '../library/anime';
 
@@ -63,22 +69,34 @@ function RatingCountryField({ value, onChange }: { readonly value: string; reado
   );
 }
 
-/** Anlegen und Bearbeiten (Typ nur beim Anlegen, D48-Einstellungen nur bei Serien). */
-function LibraryForm({ library, onDone }: { readonly library: LibraryView | undefined; readonly onDone: (saved: LibraryView | null) => void }) {
+/**
+ * Anlegen und Bearbeiten (Typ nur beim Anlegen, jeder Typ aus `GET /library-types`); welche Felder es gibt, sagen die
+ * Fähigkeiten des Typs (D48-Einstellungen nur bei Serien-Typen).
+ */
+function LibraryForm({
+  library,
+  types,
+  onDone,
+}: {
+  readonly library: LibraryView | undefined;
+  readonly types: LibraryTypes;
+  readonly onDone: (saved: LibraryView | null) => void;
+}) {
   const { t, i18n } = useTranslation();
   const { api } = useServices();
   const queries = useQueryClient();
-  const [draft, setDraft] = useState<LibraryDraft>(() => draftFrom(library));
+  const [draft, setDraft] = useState<LibraryDraft>(() => draftFrom(library, types.keys().next().value ?? ''));
   const [anime, setAnime] = useState(() => library !== undefined && isAnimeLibrary(library));
   const ids = { type: useId(), folders: useId(), ordering: useId(), language: useId(), age: useId(), ageHint: useId(), animeHint: useId() };
-  const clips = draft.type === 'clips';
-  const folders = hasLibraryFolders(draft.type);
+  const type = types.get(draft.type);
+  const filler = isFillerLibraryType(type);
+  const folders = hasLibraryFolders(type);
   const set = (patch: Partial<LibraryDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
   };
   const save = useMutation({
     mutationFn: async () => {
-      const body = withAnime(toLibraryInput(draft, library), library, anime);
+      const body = withAnime(toLibraryInput(draft, library, type), library, anime, type);
       return library === undefined
         ? unwrap(await api.POST('/api/v1/libraries', { body }))
         : unwrap(await api.PUT('/api/v1/libraries/{id}', { params: { path: { id: library.id } }, body }));
@@ -101,9 +119,9 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
       <div className="field">
         <label htmlFor={ids.type}>{t('admin.libraries.type')}</label>
         <select id={ids.type} value={draft.type} disabled={library !== undefined} onChange={(e) => { set({ type: e.target.value }); }}>
-          {libraryTypes.map((type) => (
-            <option key={type} value={type}>
-              {t(`admin.libraries.types.${type}`)}
+          {[...types.values()].map((option) => (
+            <option key={option.name} value={option.name}>
+              {option.label}
             </option>
           ))}
         </select>
@@ -116,7 +134,7 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
         </div>
       )}
       <RatingCountryField value={draft.ratingCountry} onChange={(code) => { set({ ratingCountry: code }); }} />
-      {clips ? (
+      {filler ? (
         <div className="field">
           <label htmlFor={ids.age}>{t('admin.libraries.defaultAgeRating')}</label>
           <select
@@ -136,7 +154,7 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
             {t('admin.libraries.defaultAgeRatingHint')}
           </p>
         </div>
-      ) : folders && (
+      ) : folders && hasMetadataLanguage(type) && (
         <div className="field">
           <label htmlFor={ids.language}>{t('admin.libraries.language')}</label>
           <select id={ids.language} value={draft.language} onChange={(e) => { set({ language: e.target.value }); }}>
@@ -161,7 +179,7 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
           <p className="hint">{t('admin.libraries.scanScheduleHint')}</p>
         </>
       )}
-      {draft.type === 'shows' && (
+      {hasEpisodeSettings(type) && (
         <>
           <div className="field">
             <label htmlFor={ids.ordering}>{t('admin.libraries.episodeOrdering')}</label>
@@ -183,7 +201,7 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
           <p className="hint">{t('admin.libraries.fileNumberingHint')}</p>
         </>
       )}
-      {hasAnimeSwitch(draft.type) && (
+      {hasAnimeSwitch(type) && (
         <div className="field">
           <label className="choice">
             <input type="checkbox" checked={anime} aria-describedby={ids.animeHint} onChange={(e) => { setAnime(e.target.checked); }} />
@@ -203,7 +221,7 @@ function LibraryForm({ library, onDone }: { readonly library: LibraryView | unde
   );
 }
 
-function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readonly onEdit: () => void }) {
+function LibraryRow({ library, type, onEdit }: { readonly library: LibraryView; readonly type: LibraryTypeView | undefined; readonly onEdit: () => void }) {
   const { t, i18n } = useTranslation();
   const { api } = useServices();
   const queries = useQueryClient();
@@ -241,10 +259,23 @@ function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readon
     run.mutate(async () => unwrap(await api.POST('/api/v1/libraries/{id}/cancel-delete', path)));
   };
   const deleting = library.deletingAt !== null;
+  // The API refuses changes, scans, refreshes and previews of a library whose type's addon is disabled or missing.
+  const unavailable = !library.typeAvailable;
+  const folders = unavailable ? library.folders.length > 0 : hasLibraryFolders(type);
   return (
     <tr>
       <th scope="row">{library.name}</th>
-      <td>{t(`admin.libraries.types.${library.type}`, { defaultValue: library.type })}</td>
+      <td>
+        {type?.label ?? library.type}
+        {unavailable && (
+          <>
+            {' '}
+            <Tag tone="warn" title={t('admin.libraries.typeUnavailableHint')}>
+              {t('admin.libraries.typeUnavailable')}
+            </Tag>
+          </>
+        )}
+      </td>
       <td>
         <ul className="plain-list">
           {library.folders.map((f) => (
@@ -274,14 +305,14 @@ function LibraryRow({ library, onEdit }: { readonly library: LibraryView; readon
           <IconButton icon="restore" label={t('admin.libraries.cancelDelete')} onClick={cancelDelete} disabled={run.isPending} />
         ) : (
           <>
-            <IconButton icon="edit" label={t('admin.libraries.editFor', { name: library.name })} onClick={onEdit} />
-            {hasLibraryFolders(library.type) && (
+            <IconButton icon="edit" label={t('admin.libraries.editFor', { name: library.name })} onClick={onEdit} disabled={unavailable} />
+            {folders && (
             <>
-            <button type="button" onClick={scan} disabled={run.isPending} aria-label={t('admin.libraries.scanFor', { name: library.name })}>
+            <button type="button" onClick={scan} disabled={run.isPending || unavailable} aria-label={t('admin.libraries.scanFor', { name: library.name })}>
               {t('admin.libraries.scan')}
             </button>
-            <IconButton icon="refresh" label={t('admin.libraries.refreshFor', { name: library.name })} onClick={refresh} disabled={run.isPending} />
-            {library.type !== 'clips' && (
+            <IconButton icon="refresh" label={t('admin.libraries.refreshFor', { name: library.name })} onClick={refresh} disabled={run.isPending || unavailable} />
+            {hasPreviewFrames(type) && (
               <button type="button" onClick={trickplay} disabled={run.isPending} aria-label={t('admin.libraries.trickplayFor', { name: library.name })}>
                 {t('admin.libraries.trickplay')}
               </button>
@@ -390,6 +421,7 @@ export function AdminLibrariesPage() {
   const { t } = useTranslation();
   const queries = useQueryClient();
   const libraries = useLibraries();
+  const types = useLibraryTypes();
   const [editing, setEditing] = useState<LibraryView | 'new' | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   // Scan (erster Scan je Ordner) und library-delete ändern die Liste: nach dem Ende neu laden.
@@ -408,13 +440,13 @@ export function AdminLibrariesPage() {
   return (
     <section>
       <PageHeader title={t('admin.libraries.title')} />
-      {editing === null ? (
-        <IconButton icon="plus" label={t('admin.libraries.add')} onClick={() => { setSaved(null); setEditing('new'); }} />
+      {editing === null || types.data === undefined ? (
+        <IconButton icon="plus" label={t('admin.libraries.add')} disabled={types.data === undefined} onClick={() => { setSaved(null); setEditing('new'); }} />
       ) : (
-        <LibraryForm key={editing === 'new' ? 'new' : editing.id} library={editing === 'new' ? undefined : editing} onDone={done} />
+        <LibraryForm key={editing === 'new' ? 'new' : editing.id} library={editing === 'new' ? undefined : editing} types={types.data} onDone={done} />
       )}
       {saved !== null && <Notice>{t('admin.libraries.saved', { name: saved })}</Notice>}
-      <ErrorText error={libraries.error} />
+      <ErrorText error={libraries.error ?? types.error} />
       {libraries.data?.length === 0 && <p>{t('admin.libraries.none')}</p>}
       {libraries.data !== undefined && libraries.data.length > 0 && (
         <table>
@@ -429,7 +461,7 @@ export function AdminLibrariesPage() {
           </thead>
           <tbody>
             {libraries.data.map((library) => (
-              <LibraryRow key={library.id} library={library} onEdit={() => { setSaved(null); setEditing(library); }} />
+              <LibraryRow key={library.id} library={library} type={types.data?.get(library.type)} onEdit={() => { setSaved(null); setEditing(library); }} />
             ))}
           </tbody>
         </table>

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Snugshelf.Core.Entities;
+using Snugshelf.Addons.Abstractions.LibraryTypes;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.LibraryTypes.Video;
@@ -45,7 +46,7 @@ public class ClipSettingsValidatorTests
     {
         var error = validator.ValidateLibrarySettings(type, Settings("""{"DefaultAgeRating":16}"""));
 
-        Assert.Equal(new SettingsError(ItemErrors.SettingInvalid, "DefaultAgeRating is a setting of clips libraries."), error);
+        Assert.Equal(new SettingsProblem(ItemErrors.SettingInvalid, detail: "DefaultAgeRating is a setting of clips libraries."), error);
     }
 
     [Fact]
@@ -59,13 +60,7 @@ public class ClipSettingsValidatorTests
     {
         var error = validator.ValidateLibrarySettings(LibraryTypeNames.Clips, Settings("""{"Language":"de-DE"}"""));
 
-        Assert.Equal(new SettingsError(ItemErrors.SettingInvalid, "Language is not a setting of clips libraries."), error);
+        Assert.Equal(new SettingsProblem(ItemErrors.SettingInvalid, detail: "Language is not a setting of clips libraries."), error);
         Assert.Null(validator.ValidateLibrarySettings(LibraryTypeNames.Movies, Settings("""{"Language":"de-DE"}""")));
-    }
-
-    [Fact]
-    public void Item_settings_are_not_checked()
-    {
-        Assert.Null(validator.ValidateItemSettings(VideoKinds.Clip, Settings("""{"DefaultAgeRating":7}""")));
     }
 }

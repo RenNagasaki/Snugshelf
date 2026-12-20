@@ -1,0 +1,508 @@
+{
+  "route": "about",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "about",
+      "title": "Über Snugshelf",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "server",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Snugshelf",
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Version 0.1.0-dev",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Lizenz AGPL-3.0-only",
+                  "style": "secondary"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "source",
+          "title": "Quellcode",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Snugshelf ist freie Software unter der GNU Affero General Public License 3.0. Den Quellcode dieser Version kannst du dir holen, ändern und weitergeben.",
+                  "style": "body"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Quellcode dieser Version",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "openUrl",
+                  "url": "https://github.com/RenNagasaki/Snugshelf"
+                },
+                "a11y": {
+                  "label": "Quellcode dieser Version"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Dieses Produkt nutzt die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert.",
+                  "style": "caption"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "licenses",
+          "block": {
+            "type": "button",
+            "v": 1,
+            "props": {
+              "label": "Lizenzen der Drittsoftware",
+              "style": "secondary"
+            },
+            "action": {
+              "type": "openUrl",
+              "url": "http://localhost/about"
+            },
+            "a11y": {
+              "label": "Lizenzen der Drittsoftware"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "about",
+      "title": "Über Snugshelf",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "server",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Snugshelf",
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Version 0.1.0-dev",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Lizenz AGPL-3.0-only",
+                  "style": "secondary"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "source",
+          "title": "Quellcode",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Snugshelf ist freie Software unter der GNU Affero General Public License 3.0. Den Quellcode dieser Version kannst du dir holen, ändern und weitergeben.",
+                  "style": "body"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Quellcode dieser Version",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "openUrl",
+                  "url": "https://github.com/RenNagasaki/Snugshelf"
+                },
+                "a11y": {
+                  "label": "Quellcode dieser Version"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Dieses Produkt nutzt die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert.",
+                  "style": "caption"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "licenses",
+          "block": {
+            "type": "button",
+            "v": 1,
+            "props": {
+              "label": "Lizenzen der Drittsoftware",
+              "style": "secondary"
+            },
+            "action": {
+              "type": "openUrl",
+              "url": "http://localhost/about"
+            },
+            "a11y": {
+              "label": "Lizenzen der Drittsoftware"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "about",
+      "title": "Über Snugshelf",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "server",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Snugshelf",
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Version 0.1.0-dev",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Lizenz AGPL-3.0-only",
+                  "style": "secondary"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "source",
+          "title": "Quellcode",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Snugshelf ist freie Software unter der GNU Affero General Public License 3.0. Den Quellcode dieser Version kannst du dir holen, ändern und weitergeben.",
+                  "style": "body"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Quellcode dieser Version",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "openUrl",
+                  "url": "https://github.com/RenNagasaki/Snugshelf"
+                },
+                "a11y": {
+                  "label": "Quellcode dieser Version"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Dieses Produkt nutzt die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert.",
+                  "style": "caption"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "licenses",
+          "block": {
+            "type": "button",
+            "v": 1,
+            "props": {
+              "label": "Lizenzen der Drittsoftware",
+              "style": "secondary"
+            },
+            "action": {
+              "type": "openUrl",
+              "url": "http://localhost/about"
+            },
+            "a11y": {
+              "label": "Lizenzen der Drittsoftware"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "about",
+      "title": "Über Snugshelf",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "server",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Snugshelf",
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Version 0.1.0-dev",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Lizenz AGPL-3.0-only",
+                  "style": "secondary"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "source",
+          "title": "Quellcode",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Snugshelf ist freie Software unter der GNU Affero General Public License 3.0. Den Quellcode dieser Version kannst du dir holen, ändern und weitergeben.",
+                  "style": "body"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Quellcode dieser Version",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "handoff",
+                  "url": "https://github.com/RenNagasaki/Snugshelf",
+                  "label": "Quellcode dieser Version"
+                },
+                "a11y": {
+                  "label": "Quellcode dieser Version"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Dieses Produkt nutzt die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert.",
+                  "style": "caption"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "licenses",
+          "block": {
+            "type": "button",
+            "v": 1,
+            "props": {
+              "label": "Lizenzen der Drittsoftware",
+              "style": "secondary"
+            },
+            "action": {
+              "type": "handoff",
+              "url": "http://localhost/about",
+              "label": "Lizenzen der Drittsoftware"
+            },
+            "a11y": {
+              "label": "Lizenzen der Drittsoftware"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

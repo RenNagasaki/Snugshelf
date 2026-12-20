@@ -1,6 +1,8 @@
 import type { Query, QueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import type { components } from '../api/schema.gen';
 import type { ServerEvent } from '../events/sse';
+import { useHiddenLibraryIds } from './libraries';
 
 /**
  * Items in der WebUI (ROADMAP M2 „0c WebUI“): DTO-Typen, Query-Schlüssel und die Pflege des Caches aus den Events
@@ -82,6 +84,47 @@ export function containsItem(data: unknown, ids: ReadonlySet<string>): boolean {
     return card;
   });
   return found;
+}
+
+function belongsTo(value: unknown, hidden: ReadonlySet<string>): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  const { libraryId, item } = value as { libraryId?: unknown; item?: unknown };
+  return (typeof libraryId === 'string' && hidden.has(libraryId)) || (item !== value && belongsTo(item, hidden));
+}
+
+/**
+ * The card filter of every item list (work package m8-ext decision 7): drops from every array of `data` the entries of
+ * a hidden library, cards and what carries one in `item` (playlist entries, recommendations) or names the library
+ * (hubs, collections). Containers stay, so infinite query pages keep their count; unchanged parts stay the same objects.
+ */
+export function withoutLibraries<T>(data: T, hidden: ReadonlySet<string>): T {
+  if (hidden.size === 0) return data;
+  return drop(data, hidden) as T;
+}
+
+function drop(data: unknown, hidden: ReadonlySet<string>): unknown {
+  if (Array.isArray(data)) {
+    const kept = data.filter((x: unknown) => !belongsTo(x, hidden));
+    const mapped = kept.map((x: unknown) => drop(x, hidden));
+    return mapped.length === data.length && mapped.every((x, i) => x === data[i]) ? data : mapped;
+  }
+  if (typeof data !== 'object' || data === null) return data;
+  let changed = false;
+  const copy: Record<string, unknown> = { ...data };
+  for (const [key, value] of Object.entries(copy)) {
+    const next = drop(value, hidden);
+    if (next !== value) {
+      copy[key] = next;
+      changed = true;
+    }
+  }
+  return changed ? copy : data;
+}
+
+/** `data` without the entries of libraries this WebUI does not draw (`withoutLibraries`), the same object while unchanged. */
+export function useDrawableItems<T>(data: T): T {
+  const hidden = useHiddenLibraryIds();
+  return useMemo(() => withoutLibraries(data, hidden), [data, hidden]);
 }
 
 /** Setzt den eigenen Status eines Items in alle geladenen Abfragen (nach `PUT /items/{id}/state`). */

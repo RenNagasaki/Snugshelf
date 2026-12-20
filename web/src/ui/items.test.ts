@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
-import { applyItemEvent, applyUserState, ProgressEventType, containsItem, imageUrl, itemKeys, mapCards, type ItemCard, type UserState } from './items';
+import { applyItemEvent, applyUserState, ProgressEventType, containsItem, imageUrl, itemKeys, mapCards, withoutLibraries, type ItemCard, type UserState } from './items';
 
 const state: UserState = { watched: false, playCount: 0, favorite: false, watchlist: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
 
@@ -149,5 +149,38 @@ describe('items', () => {
     expect(imageUrl('', 'api/v1/images/1?st=x', 320)).toBe('/api/v1/images/1?st=x&w=320');
     expect(imageUrl('/media', 'api/v1/images/1', 160)).toBe('/media/api/v1/images/1?w=160');
     expect(imageUrl('/media', 'api/v1/images/1')).toBe('/media/api/v1/images/1');
+  });
+});
+
+describe('card filter of libraries this WebUI does not draw (m8-ext decision 7)', () => {
+  const hidden = new Set(['lib-b']);
+
+  it('drops cards of a hidden library from pages, hubs and search results and keeps the containers', () => {
+    const page = { pages: [{ items: [card('m1'), card('b1', 'lib-b')], nextCursor: 'x' }, { items: [card('b2', 'lib-b')], nextCursor: null }], pageParams: [null, 'x'] };
+    const out = withoutLibraries(page, hidden);
+    expect(out.pages.map((p) => p.items.map((c) => c.id))).toEqual([['m1'], []]);
+    expect(out.pageParams).toEqual([null, 'x']);
+    const search = { items: [card('b1', 'lib-b'), card('m1')], episodes: [card('b2', 'lib-b')], people: [{ id: 'p1' }] };
+    expect(withoutLibraries(search, hidden)).toEqual({ items: [card('m1')], episodes: [], people: [{ id: 'p1' }] });
+  });
+
+  it('drops hubs and collections of a hidden library, and entries that carry a hidden card in item', () => {
+    const home = { hubs: [{ key: 'recently-added', libraryId: 'lib-b', items: [card('b1', 'lib-b')] }, { key: 'continue-watching', libraryId: null, items: [card('b2', 'lib-b'), card('m1')] }] };
+    expect(withoutLibraries(home, hidden)).toEqual({ hubs: [{ key: 'continue-watching', libraryId: null, items: [card('m1')] }] });
+    const playlist = { id: 'p', entries: [{ entryId: 'e1', item: card('b1', 'lib-b') }, { entryId: 'e2', item: card('m1') }] };
+    expect(withoutLibraries(playlist, hidden).entries.map((e) => e.entryId)).toEqual(['e2']);
+    const recommendations = [{ id: 'r1', item: card('b1', 'lib-b') }, { id: 'r2', item: null }, { id: 'r3', item: card('m1') }];
+    expect(withoutLibraries(recommendations, hidden).map((r) => r.id)).toEqual(['r2', 'r3']);
+  });
+
+  it('returns the same objects when nothing is hidden or nothing matches', () => {
+    const page = { items: [card('m1')], nextCursor: null };
+    expect(withoutLibraries(page, new Set())).toBe(page);
+    expect(withoutLibraries(page, hidden)).toBe(page);
+    const mixed = { a: { items: [card('m1')] }, b: { items: [card('b1', 'lib-b')] } };
+    const out = withoutLibraries(mixed, hidden);
+    expect(out.a).toBe(mixed.a);
+    expect(out.b.items).toEqual([]);
+    expect(withoutLibraries<unknown>(undefined, hidden)).toBeUndefined();
   });
 });

@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import type { SidebarLink } from '../ui/sidebar/order';
-import { hasLibraryPage, libraryHome, useLibraries } from '../ui/libraries';
+import { hasLibraryPage, libraryHome, useLibraries, useLibraryTypes } from '../ui/libraries';
 import { browserStorage } from '../ui/storage';
 
 const idsKey = 'snugshelf-library-ids';
@@ -30,16 +30,20 @@ export function rememberLibraryIds(ids: readonly string[], storage: Pick<Storage
 
 export const libraryKey = (id: string) => `library:${id}`;
 
-/** One sidebar link per visible library, libraries being deleted and clips libraries not; placeholders while loading. */
+/**
+ * One sidebar link per visible library with a page (`hasLibraryPage`: no clips, no type this WebUI does not draw),
+ * libraries being deleted not; placeholders while loading.
+ */
 export function useLibraryLinks(): SidebarLink[] {
   const libraries = useLibraries();
-  const visible = libraries.data?.filter((l) => l.deletingAt === null && hasLibraryPage(l));
+  const types = useLibraryTypes();
+  const visible = types.isPending ? undefined : libraries.data?.filter((l) => l.deletingAt === null && hasLibraryPage(l, types.data));
   const ids = visible?.map((l) => l.id).join('\n');
   useEffect(() => {
     if (ids !== undefined) rememberLibraryIds(ids === '' ? [] : ids.split('\n'));
   }, [ids]);
   if (visible === undefined) {
-    return (libraries.isPending ? readLibraryIds() : []).map((id) => ({
+    return (libraries.isPending || types.isPending ? readLibraryIds() : []).map((id) => ({
       key: libraryKey(id),
       label: '',
       placeholder: true,

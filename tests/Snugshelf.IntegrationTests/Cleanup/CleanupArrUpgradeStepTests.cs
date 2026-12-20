@@ -9,6 +9,7 @@ using Snugshelf.Data.Lifecycle;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Streaming.LiveTv.Schedule.Maintenance;
 using static Snugshelf.IntegrationTests.Cleanup.Rules.RuleHostExtensions;
 
 namespace Snugshelf.IntegrationTests.Cleanup;
@@ -82,9 +83,11 @@ public sealed class CleanupArrUpgradeStepTests(PostgresFixture postgres)
 
             var again = await StatesAsync();
             Assert.All(new[] { viaArr.Id, monitored.Id, plain.Id }, id => Assert.Equal((false, (string?)null), again[id]));
-            // Same slot as the resume of Executing candidates, and it runs first there (steps of a slot are ordered by name).
+            // Same slot as the resume of Executing candidates and the unavailable library type steps, and it runs first there
+            // (steps of a slot are ordered by name).
             var slot = host.Host.Services.GetServices<IStartupStep>().Where(s => s.Slot == StartupSlots.CleanupRuns).OrderBy(s => s.Name, StringComparer.Ordinal).ToList();
-            Assert.Equal([typeof(ArrOwnershipUpgradeStep), typeof(CleanupStartupStep)], slot.Select(s => s.GetType()));
+            Assert.Equal([typeof(ArrOwnershipUpgradeStep), typeof(LibraryTypeUnavailableStep), typeof(CleanupStartupStep), typeof(FillersUnavailableStep)],
+                slot.Select(s => s.GetType()));
         }
         finally
         {

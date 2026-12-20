@@ -10,7 +10,7 @@ import { IconButton, IconLink } from '../ui/IconButton';
 import { PageHeader } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
 import type { ItemCard } from '../ui/items';
-import { libraryQuery } from '../ui/libraries';
+import { libraryQuery, useLibraryTypes } from '../ui/libraries';
 import { PosterCard } from '../ui/PosterCard';
 import { PosterGridBones, Skeleton, TitleBones } from '../ui/Skeleton';
 import { keepScroll } from '../ui/scroll';
@@ -51,7 +51,7 @@ function GridFilters({
   readonly libraryId: string;
   readonly search: GridSearch;
   readonly genres: readonly string[];
-  readonly kind: 'movie' | 'show' | undefined;
+  readonly kind: string | undefined;
   readonly onChange: (next: GridSearch) => void;
 }) {
   const { t } = useTranslation();
@@ -210,9 +210,11 @@ export function LibraryGrid({
   const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
   const library = useQuery(libraryQuery(api, libraryId));
-  const kind = library.data === undefined ? undefined : topKind(library.data.type);
-  const facets = useQuery({ ...gridFacetsQuery(api, libraryId, search, kind), enabled: library.isSuccess, placeholderData: keepPreviousData });
-  const items = useInfiniteQuery({ ...gridItemsQuery(api, libraryId, search, kind), enabled: library.isSuccess });
+  const types = useLibraryTypes();
+  const kind = library.data === undefined ? undefined : topKind(types.data?.get(library.data.type));
+  const ready = library.isSuccess && !types.isPending;
+  const facets = useQuery({ ...gridFacetsQuery(api, libraryId, search, kind), enabled: ready, placeholderData: keepPreviousData });
+  const items = useInfiniteQuery({ ...gridItemsQuery(api, libraryId, search, kind), enabled: ready });
   const change = useCallback(
     (next: GridSearch) => {
       void navigate({ to: path, params: { id: libraryId }, search: next, ...keepScroll });

@@ -11,7 +11,8 @@ public static partial class SidebarOrderRules
 {
     public const int MaxKeys = 200;
 
-    public const int MaxKeyLength = 100;
+    /// <summary>Fits a prefixed addon key such as <c>addon:&lt;addonId&gt;:&lt;key&gt;</c> (D168 (10)).</summary>
+    public const int MaxKeyLength = 200;
 
     [GeneratedRegex("^[a-z0-9][a-z0-9:._-]*$", RegexOptions.CultureInvariant)]
     private static partial Regex KeyPattern();

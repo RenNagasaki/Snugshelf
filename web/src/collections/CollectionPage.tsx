@@ -6,6 +6,7 @@ import { PageHeader } from '../ui/blocks';
 import { ConfirmButton } from '../ui/ConfirmButton';
 import { ErrorText } from '../ui/forms';
 import { IconButton, IconLink } from '../ui/IconButton';
+import { useDrawableItems } from '../ui/items';
 import { PosterCard } from '../ui/PosterCard';
 import { PosterGridBones, Skeleton, TitleBones } from '../ui/Skeleton';
 import { maxCollectionName } from './AddToCollectionButton';
@@ -46,6 +47,7 @@ function Rename({ collection }: { readonly collection: CollectionView }) {
 export const CollectionPage: (props: { readonly id: string }) => ReactNode = ({ id }) => {
   const { t } = useTranslation();
   const collection = useCollection(id);
+  const drawable = useDrawableItems(collection.data);
   const actions = useCollectionActions();
   const navigate = useNavigate();
   if (collection.isPending)
@@ -66,11 +68,12 @@ export const CollectionPage: (props: { readonly id: string }) => ReactNode = ({ 
       <ErrorText error={collection.error} />
     );
   }
-  const first = collection.data.pages[0];
+  const first = drawable?.pages[0];
   if (first === undefined) return null;
   const view = first.collection;
-  const cards = collection.data.pages.flatMap((p) => p.items);
-  const arrangeable = view.kind === 'manual' && view.canEdit;
+  const cards = drawable?.pages.flatMap((p) => p.items) ?? [];
+  // Moving needs every id of the order; a title of a library this WebUI does not draw is missing from `cards`.
+  const arrangeable = view.kind === 'manual' && view.canEdit && drawable === collection.data;
   const complete = !collection.hasNextPage;
   const ids = cards.map((c) => c.id);
   const error = actions.change.error ?? actions.destroy.error;

@@ -1,0 +1,538 @@
+{
+  "route": "playlists",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "playlists",
+      "title": "Playlists",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "playlists",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.backdrop"
+                    },
+                    "aspect": "16:9",
+                    "placeholder": {
+                      "$bind": "name"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "PlaylistSummary",
+            "items": [
+              {
+                "id": "{playlist}",
+                "name": "Kinoabend",
+                "entryCount": 2,
+                "updatedAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "subtitle": "2 Titel"
+                },
+                "view": {
+                  "route": "playlist/{playlist}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listPlaylists",
+              "url": "/api/v1/playlists",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "empty": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Noch keine Playlists.",
+                  "style": "headline"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "create",
+          "title": "Neue Playlist",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "name": "",
+                "itemIds": []
+              },
+              "submitLabel": "Anlegen"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "createPlaylist",
+              "method": "POST",
+              "url": "/api/v1/playlists",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "playlists",
+                  "create"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Anlegen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "playlists",
+      "title": "Playlists",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "playlists",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "name"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "style": "landscape"
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "PlaylistSummary",
+            "items": [
+              {
+                "id": "{playlist}",
+                "name": "Kinoabend",
+                "entryCount": 2,
+                "updatedAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "subtitle": "2 Titel"
+                },
+                "view": {
+                  "route": "playlist/{playlist}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listPlaylists",
+              "url": "/api/v1/playlists",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Noch keine Playlists."
+            }
+          }
+        },
+        {
+          "id": "create",
+          "title": "Neue Playlist",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "name": "",
+                "itemIds": []
+              },
+              "submitLabel": "Anlegen"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "createPlaylist",
+              "method": "POST",
+              "url": "/api/v1/playlists",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "playlists",
+                  "create"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Anlegen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "playlists",
+      "title": "Playlists",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "playlists",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "name"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "style": "landscape"
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "PlaylistSummary",
+            "items": [
+              {
+                "id": "{playlist}",
+                "name": "Kinoabend",
+                "entryCount": 2,
+                "updatedAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "subtitle": "2 Titel"
+                },
+                "view": {
+                  "route": "playlist/{playlist}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listPlaylists",
+              "url": "/api/v1/playlists",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Noch keine Playlists."
+            }
+          }
+        },
+        {
+          "id": "create",
+          "title": "Neue Playlist",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "name": "",
+                "itemIds": []
+              },
+              "submitLabel": "Anlegen"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "createPlaylist",
+              "method": "POST",
+              "url": "/api/v1/playlists",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "playlists",
+                  "create"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Anlegen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "playlists",
+      "title": "Playlists",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "playlists",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "name"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "style": "landscape"
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "PlaylistSummary",
+            "items": [
+              {
+                "id": "{playlist}",
+                "name": "Kinoabend",
+                "entryCount": 2,
+                "updatedAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "subtitle": "2 Titel"
+                },
+                "view": {
+                  "route": "playlist/{playlist}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listPlaylists",
+              "url": "/api/v1/playlists",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Noch keine Playlists."
+            }
+          }
+        },
+        {
+          "id": "create",
+          "title": "Neue Playlist",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "name": "",
+                "itemIds": []
+              },
+              "submitLabel": "Anlegen"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "createPlaylist",
+              "method": "POST",
+              "url": "/api/v1/playlists",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "playlists",
+                  "create"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Anlegen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

@@ -1,0 +1,514 @@
+{
+  "route": "search?q=verb",
+  "user": "admin",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "search?q=verb",
+      "title": "Suche",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "query",
+          "block": {
+            "type": "textField",
+            "v": 1,
+            "props": {
+              "name": "q",
+              "label": "Suche",
+              "placeholder": "Titel und Personen suchen",
+              "value": "verb",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "action": {
+              "type": "navigate",
+              "route": "search",
+              "replace": true
+            },
+            "a11y": {
+              "label": "Suche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "movies",
+          "title": "Filme",
+          "block": {
+            "type": "grid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{hidden-movie}",
+                "libraryId": "{lib-private}",
+                "kind": "movie",
+                "title": "Verborgen",
+                "year": 2020,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2020"
+                },
+                "view": {
+                  "route": "item/{hidden-movie}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "search",
+              "url": "/api/v1/search?q=verb&limit=20",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "search?q=verb",
+      "title": "Suche",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "query",
+          "block": {
+            "type": "searchField",
+            "v": 1,
+            "props": {
+              "name": "q",
+              "label": "Suche",
+              "placeholder": "Titel und Personen suchen",
+              "value": "verb",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "action": {
+              "type": "navigate",
+              "route": "search",
+              "replace": true
+            },
+            "a11y": {
+              "label": "Suche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "movies",
+          "title": "Filme",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{hidden-movie}",
+                "libraryId": "{lib-private}",
+                "kind": "movie",
+                "title": "Verborgen",
+                "year": 2020,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2020"
+                },
+                "view": {
+                  "route": "item/{hidden-movie}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "search",
+              "url": "/api/v1/search?q=verb&limit=20",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "search?q=verb",
+      "title": "Suche",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "query",
+          "block": {
+            "type": "searchField",
+            "v": 1,
+            "props": {
+              "name": "q",
+              "label": "Suche",
+              "placeholder": "Titel und Personen suchen",
+              "value": "verb",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "action": {
+              "type": "navigate",
+              "route": "search",
+              "replace": true
+            },
+            "a11y": {
+              "label": "Suche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "movies",
+          "title": "Filme",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{hidden-movie}",
+                "libraryId": "{lib-private}",
+                "kind": "movie",
+                "title": "Verborgen",
+                "year": 2020,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2020"
+                },
+                "view": {
+                  "route": "item/{hidden-movie}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "search",
+              "url": "/api/v1/search?q=verb&limit=20",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "search?q=verb",
+      "title": "Suche",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "query",
+          "block": {
+            "type": "searchField",
+            "v": 1,
+            "props": {
+              "name": "q",
+              "label": "Suche",
+              "placeholder": "Titel und Personen suchen",
+              "value": "verb",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "action": {
+              "type": "navigate",
+              "route": "search",
+              "replace": true
+            },
+            "a11y": {
+              "label": "Suche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "movies",
+          "title": "Filme",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{hidden-movie}",
+                "libraryId": "{lib-private}",
+                "kind": "movie",
+                "title": "Verborgen",
+                "year": 2020,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2020"
+                },
+                "view": {
+                  "route": "item/{hidden-movie}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "search",
+              "url": "/api/v1/search?q=verb&limit=20",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

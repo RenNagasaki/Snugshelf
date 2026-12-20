@@ -1,0 +1,1000 @@
+{
+  "route": "item/{dark-s0}",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "item/{dark-s0}",
+      "title": "Specials",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "image",
+                "v": 1,
+                "props": {
+                  "url": {
+                    "$bind": "view.poster"
+                  },
+                  "aspect": "2:3"
+                },
+                "a11y": {
+                  "decorative": true
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "title"
+                  },
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "labels.meta"
+                  },
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "summary"
+                  },
+                  "style": "body"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{dark-s0}",
+              "libraryId": "{lib-shows}",
+              "parentId": "{dark}",
+              "kind": "season",
+              "title": "Specials",
+              "sortTitle": "Specials",
+              "originalTitle": null,
+              "year": null,
+              "indexNumber": 0,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-08T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": null,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [],
+              "tags": [],
+              "collections": [],
+              "credits": [],
+              "images": [],
+              "versions": [],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": 1,
+                "watchlist": false
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {},
+              "view": {
+                "route": "item/{dark-s0}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{dark-s0}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{dark-s0}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s0}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s0}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{dark-s0}",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "episodes",
+          "title": "Folgen",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.backdrop"
+                    },
+                    "aspect": "16:9",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "progress",
+                  "v": 1,
+                  "props": {
+                    "value": {
+                      "$bind": "view.progress"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark-s0e1}",
+                "libraryId": "{lib-shows}",
+                "kind": "episode",
+                "title": "Hinter der Kamera",
+                "year": null,
+                "indexNumber": 1,
+                "parentIndexNumber": null,
+                "showId": "{dark}",
+                "showTitle": "Dark",
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {},
+                "view": {
+                  "route": "item/{dark-s0e1}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getItemChildren",
+              "url": "/api/v1/items/{dark-s0}/children",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed:{lib-shows}",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "item/{dark-s0}",
+      "title": "Specials",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "summary"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{dark-s0}",
+              "libraryId": "{lib-shows}",
+              "parentId": "{dark}",
+              "kind": "season",
+              "title": "Specials",
+              "sortTitle": "Specials",
+              "originalTitle": null,
+              "year": null,
+              "indexNumber": 0,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-08T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": null,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [],
+              "tags": [],
+              "collections": [],
+              "credits": [],
+              "images": [],
+              "versions": [],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": 1,
+                "watchlist": false
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {},
+              "view": {
+                "route": "item/{dark-s0}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{dark-s0}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{dark-s0}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s0}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s0}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{dark-s0}",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "episodes",
+          "title": "Folgen",
+          "block": {
+            "type": "episodeList",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.backdrop"
+                },
+                "style": "landscape",
+                "progress": {
+                  "$bind": "view.progress"
+                },
+                "watched": {
+                  "$bind": "userState.watched"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark-s0e1}",
+                "libraryId": "{lib-shows}",
+                "kind": "episode",
+                "title": "Hinter der Kamera",
+                "year": null,
+                "indexNumber": 1,
+                "parentIndexNumber": null,
+                "showId": "{dark}",
+                "showTitle": "Dark",
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {},
+                "view": {
+                  "route": "item/{dark-s0e1}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getItemChildren",
+              "url": "/api/v1/items/{dark-s0}/children",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed:{lib-shows}",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "item/{dark-s0}",
+      "title": "Specials",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "summary"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{dark-s0}",
+              "libraryId": "{lib-shows}",
+              "parentId": "{dark}",
+              "kind": "season",
+              "title": "Specials",
+              "sortTitle": "Specials",
+              "originalTitle": null,
+              "year": null,
+              "indexNumber": 0,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-08T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": null,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [],
+              "tags": [],
+              "collections": [],
+              "credits": [],
+              "images": [],
+              "versions": [],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": 1,
+                "watchlist": false
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {},
+              "view": {
+                "route": "item/{dark-s0}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{dark-s0}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{dark-s0}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s0}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s0}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{dark-s0}",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "episodes",
+          "title": "Folgen",
+          "block": {
+            "type": "episodeList",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.backdrop"
+                },
+                "style": "landscape",
+                "progress": {
+                  "$bind": "view.progress"
+                },
+                "watched": {
+                  "$bind": "userState.watched"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark-s0e1}",
+                "libraryId": "{lib-shows}",
+                "kind": "episode",
+                "title": "Hinter der Kamera",
+                "year": null,
+                "indexNumber": 1,
+                "parentIndexNumber": null,
+                "showId": "{dark}",
+                "showTitle": "Dark",
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {},
+                "view": {
+                  "route": "item/{dark-s0e1}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getItemChildren",
+              "url": "/api/v1/items/{dark-s0}/children",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed:{lib-shows}",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "item/{dark-s0}",
+      "title": "Specials",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "summary"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{dark-s0}",
+              "libraryId": "{lib-shows}",
+              "parentId": "{dark}",
+              "kind": "season",
+              "title": "Specials",
+              "sortTitle": "Specials",
+              "originalTitle": null,
+              "year": null,
+              "indexNumber": 0,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-08T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": null,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [],
+              "tags": [],
+              "collections": [],
+              "credits": [],
+              "images": [],
+              "versions": [],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": 1,
+                "watchlist": false
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {},
+              "view": {
+                "route": "item/{dark-s0}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{dark-s0}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{dark-s0}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s0}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s0}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{dark-s0}",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "episodes",
+          "title": "Folgen",
+          "block": {
+            "type": "episodeList",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.backdrop"
+                },
+                "style": "landscape",
+                "progress": {
+                  "$bind": "view.progress"
+                },
+                "watched": {
+                  "$bind": "userState.watched"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{dark-s0e1}",
+                "libraryId": "{lib-shows}",
+                "kind": "episode",
+                "title": "Hinter der Kamera",
+                "year": null,
+                "indexNumber": 1,
+                "parentIndexNumber": null,
+                "showId": "{dark}",
+                "showTitle": "Dark",
+                "poster": null,
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": false,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {},
+                "view": {
+                  "route": "item/{dark-s0e1}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getItemChildren",
+              "url": "/api/v1/items/{dark-s0}/children",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed:{lib-shows}",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

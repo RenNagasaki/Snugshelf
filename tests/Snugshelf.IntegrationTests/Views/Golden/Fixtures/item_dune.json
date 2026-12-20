@@ -1,0 +1,1264 @@
+{
+  "route": "item/{dune}",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "item/{dune}",
+      "title": "Dune",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "image",
+                "v": 1,
+                "props": {
+                  "url": {
+                    "$bind": "view.poster"
+                  },
+                  "aspect": "2:3"
+                },
+                "a11y": {
+                  "decorative": true
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "title"
+                  },
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "labels.meta"
+                  },
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "summary"
+                  },
+                  "style": "body"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{dune}",
+              "libraryId": "{lib-movies}",
+              "parentId": null,
+              "kind": "movie",
+              "title": "Dune",
+              "sortTitle": "Dune",
+              "originalTitle": null,
+              "year": 2021,
+              "indexNumber": null,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-11T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": 7,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [
+                "Science Fiction"
+              ],
+              "tags": [],
+              "collections": [
+                "Abend"
+              ],
+              "credits": [],
+              "images": [],
+              "versions": [
+                {
+                  "id": "{dune-v2}",
+                  "name": null,
+                  "width": 3840,
+                  "height": 2160,
+                  "videoRange": null
+                },
+                {
+                  "id": "{dune-v1}",
+                  "name": null,
+                  "width": 1920,
+                  "height": 1080,
+                  "videoRange": null
+                }
+              ],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": null,
+                "watchlist": true
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": {
+                "deleteAt": null,
+                "action": null,
+                "keptByMe": true,
+                "keptByMeUntil": "2026-12-16T20:00:00+00:00",
+                "locked": false,
+                "ruleNames": null
+              },
+              "themeUrl": null,
+              "labels": {
+                "meta": "2021"
+              },
+              "view": {
+                "route": "item/{dune}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{dune}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{dune}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.favorite",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "favorite": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "favorite": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watchlist": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watchlist": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Rezension schreiben"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{dune}/review"
+                },
+                "a11y": {
+                  "label": "Rezension schreiben"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Behalten bis 16. Dezember 2026 – nicht mehr behalten"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "unkeepItem",
+                  "method": "DELETE",
+                  "url": "/api/v1/items/{dune}/keep",
+                  "then": {
+                    "type": "refresh",
+                    "sections": [
+                      "actions",
+                      "header"
+                    ]
+                  }
+                },
+                "a11y": {
+                  "label": "Behalten bis 16. Dezember 2026 – nicht mehr behalten"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{dune}",
+            "cleanup-candidate",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "versions",
+          "block": {
+            "type": "select",
+            "v": 1,
+            "props": {
+              "name": "mediaVersionId",
+              "label": "Version",
+              "options": [
+                {
+                  "value": "{dune-v2}",
+                  "label": "2160p"
+                },
+                {
+                  "value": "{dune-v1}",
+                  "label": "1080p"
+                }
+              ],
+              "value": "{dune-v2}"
+            }
+          },
+          "staleOn": [
+            "item:{dune}",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "item/{dune}",
+      "title": "Dune",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "summary"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{dune}",
+              "libraryId": "{lib-movies}",
+              "parentId": null,
+              "kind": "movie",
+              "title": "Dune",
+              "sortTitle": "Dune",
+              "originalTitle": null,
+              "year": 2021,
+              "indexNumber": null,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-11T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": 7,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [
+                "Science Fiction"
+              ],
+              "tags": [],
+              "collections": [
+                "Abend"
+              ],
+              "credits": [],
+              "images": [],
+              "versions": [
+                {
+                  "id": "{dune-v2}",
+                  "name": null,
+                  "width": 3840,
+                  "height": 2160,
+                  "videoRange": null
+                },
+                {
+                  "id": "{dune-v1}",
+                  "name": null,
+                  "width": 1920,
+                  "height": 1080,
+                  "videoRange": null
+                }
+              ],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": null,
+                "watchlist": true
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": {
+                "deleteAt": null,
+                "action": null,
+                "keptByMe": true,
+                "keptByMeUntil": "2026-12-16T20:00:00+00:00",
+                "locked": false,
+                "ruleNames": null
+              },
+              "themeUrl": null,
+              "labels": {
+                "meta": "2021"
+              },
+              "view": {
+                "route": "item/{dune}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{dune}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{dune}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal",
+                  "icon": "heart"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.favorite",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "favorite": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "favorite": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watchlist": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watchlist": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Rezension schreiben",
+                  "icon": "edit"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{dune}/review"
+                },
+                "a11y": {
+                  "label": "Rezension schreiben"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Behalten bis 16. Dezember 2026 – nicht mehr behalten"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "unkeepItem",
+                  "method": "DELETE",
+                  "url": "/api/v1/items/{dune}/keep",
+                  "then": {
+                    "type": "refresh",
+                    "sections": [
+                      "actions",
+                      "header"
+                    ]
+                  }
+                },
+                "a11y": {
+                  "label": "Behalten bis 16. Dezember 2026 – nicht mehr behalten"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{dune}",
+            "cleanup-candidate",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "versions",
+          "block": {
+            "type": "versionPicker",
+            "v": 1,
+            "props": {
+              "name": "mediaVersionId",
+              "label": "Version",
+              "options": [
+                {
+                  "value": "{dune-v2}",
+                  "label": "2160p"
+                },
+                {
+                  "value": "{dune-v1}",
+                  "label": "1080p"
+                }
+              ],
+              "value": "{dune-v2}"
+            }
+          },
+          "staleOn": [
+            "item:{dune}",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "item/{dune}",
+      "title": "Dune",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "summary"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{dune}",
+              "libraryId": "{lib-movies}",
+              "parentId": null,
+              "kind": "movie",
+              "title": "Dune",
+              "sortTitle": "Dune",
+              "originalTitle": null,
+              "year": 2021,
+              "indexNumber": null,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-11T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": 7,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [
+                "Science Fiction"
+              ],
+              "tags": [],
+              "collections": [
+                "Abend"
+              ],
+              "credits": [],
+              "images": [],
+              "versions": [
+                {
+                  "id": "{dune-v2}",
+                  "name": null,
+                  "width": 3840,
+                  "height": 2160,
+                  "videoRange": null
+                },
+                {
+                  "id": "{dune-v1}",
+                  "name": null,
+                  "width": 1920,
+                  "height": 1080,
+                  "videoRange": null
+                }
+              ],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": null,
+                "watchlist": true
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": {
+                "deleteAt": null,
+                "action": null,
+                "keptByMe": true,
+                "keptByMeUntil": "2026-12-16T20:00:00+00:00",
+                "locked": false,
+                "ruleNames": null
+              },
+              "themeUrl": null,
+              "labels": {
+                "meta": "2021"
+              },
+              "view": {
+                "route": "item/{dune}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{dune}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{dune}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal",
+                  "icon": "heart"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.favorite",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "favorite": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "favorite": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watchlist": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watchlist": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Rezension schreiben",
+                  "icon": "edit"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{dune}/review"
+                },
+                "a11y": {
+                  "label": "Rezension schreiben"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Behalten bis 16. Dezember 2026 – nicht mehr behalten"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "unkeepItem",
+                  "method": "DELETE",
+                  "url": "/api/v1/items/{dune}/keep",
+                  "then": {
+                    "type": "refresh",
+                    "sections": [
+                      "actions",
+                      "header"
+                    ]
+                  }
+                },
+                "a11y": {
+                  "label": "Behalten bis 16. Dezember 2026 – nicht mehr behalten"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{dune}",
+            "cleanup-candidate",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "versions",
+          "block": {
+            "type": "versionPicker",
+            "v": 1,
+            "props": {
+              "name": "mediaVersionId",
+              "label": "Version",
+              "options": [
+                {
+                  "value": "{dune-v2}",
+                  "label": "2160p"
+                },
+                {
+                  "value": "{dune-v1}",
+                  "label": "1080p"
+                }
+              ],
+              "value": "{dune-v2}"
+            }
+          },
+          "staleOn": [
+            "item:{dune}",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "item/{dune}",
+      "title": "Dune",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "summary"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{dune}",
+              "libraryId": "{lib-movies}",
+              "parentId": null,
+              "kind": "movie",
+              "title": "Dune",
+              "sortTitle": "Dune",
+              "originalTitle": null,
+              "year": 2021,
+              "indexNumber": null,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-11T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": 7,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [
+                "Science Fiction"
+              ],
+              "tags": [],
+              "collections": [
+                "Abend"
+              ],
+              "credits": [],
+              "images": [],
+              "versions": [
+                {
+                  "id": "{dune-v2}",
+                  "name": null,
+                  "width": 3840,
+                  "height": 2160,
+                  "videoRange": null
+                },
+                {
+                  "id": "{dune-v1}",
+                  "name": null,
+                  "width": 1920,
+                  "height": 1080,
+                  "videoRange": null
+                }
+              ],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": null,
+                "watchlist": true
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": {
+                "deleteAt": null,
+                "action": null,
+                "keptByMe": true,
+                "keptByMeUntil": "2026-12-16T20:00:00+00:00",
+                "locked": false,
+                "ruleNames": null
+              },
+              "themeUrl": null,
+              "labels": {
+                "meta": "2021"
+              },
+              "view": {
+                "route": "item/{dune}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{dune}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{dune}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal",
+                  "icon": "heart"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.favorite",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "favorite": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "favorite": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watchlist": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dune}/state",
+                    "body": {
+                      "watchlist": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Rezension schreiben",
+                  "icon": "edit"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{dune}/review"
+                },
+                "a11y": {
+                  "label": "Rezension schreiben"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Behalten bis 16. Dezember 2026 – nicht mehr behalten"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "unkeepItem",
+                  "method": "DELETE",
+                  "url": "/api/v1/items/{dune}/keep",
+                  "then": {
+                    "type": "refresh",
+                    "sections": [
+                      "actions",
+                      "header"
+                    ]
+                  }
+                },
+                "a11y": {
+                  "label": "Behalten bis 16. Dezember 2026 – nicht mehr behalten"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{dune}",
+            "cleanup-candidate",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "versions",
+          "block": {
+            "type": "versionPicker",
+            "v": 1,
+            "props": {
+              "name": "mediaVersionId",
+              "label": "Version",
+              "options": [
+                {
+                  "value": "{dune-v2}",
+                  "label": "2160p"
+                },
+                {
+                  "value": "{dune-v1}",
+                  "label": "1080p"
+                }
+              ],
+              "value": "{dune-v2}"
+            }
+          },
+          "staleOn": [
+            "item:{dune}",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

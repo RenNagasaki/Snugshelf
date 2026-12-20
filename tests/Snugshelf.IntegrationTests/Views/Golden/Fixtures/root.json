@@ -1,0 +1,913 @@
+{
+  "route": "root",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "root",
+      "title": "Snugshelf",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "navigation",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Für dich",
+                  "key": "home"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "home"
+                },
+                "a11y": {
+                  "label": "Für dich"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Live-TV",
+                  "key": "livetv"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "livetv"
+                },
+                "a11y": {
+                  "label": "Live-TV"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Filme",
+                  "key": "library:{lib-movies}"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}"
+                },
+                "a11y": {
+                  "label": "Filme"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Serien",
+                  "key": "library:{lib-shows}"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}"
+                },
+                "a11y": {
+                  "label": "Serien"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "YouTube",
+                  "key": "library:{lib-youtube}"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-youtube}"
+                },
+                "a11y": {
+                  "label": "YouTube"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal",
+                  "key": "watchlist"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "watchlist"
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal",
+                  "key": "favorites"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "favorites"
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Playlists",
+                  "key": "playlists"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "playlists"
+                },
+                "a11y": {
+                  "label": "Playlists"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Suche",
+                  "key": "search"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "search"
+                },
+                "a11y": {
+                  "label": "Suche"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Benachrichtigungen",
+                  "key": "notifications",
+                  "badge": 1
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "notifications"
+                },
+                "a11y": {
+                  "label": "Benachrichtigungen, 1 ungelesen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "sidebar-order",
+            "notification",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "foot",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Einstellungen",
+                  "key": "settings"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings"
+                },
+                "a11y": {
+                  "label": "Einstellungen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Über",
+                  "key": "about"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "about"
+                },
+                "a11y": {
+                  "label": "Über"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "root",
+      "title": "Snugshelf",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "navigation",
+          "block": {
+            "type": "navigation",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Für dich",
+                  "key": "home"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "home"
+                },
+                "a11y": {
+                  "label": "Für dich"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Live-TV",
+                  "key": "livetv"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "livetv"
+                },
+                "a11y": {
+                  "label": "Live-TV"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Filme",
+                  "key": "library:{lib-movies}"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}"
+                },
+                "a11y": {
+                  "label": "Filme"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Serien",
+                  "key": "library:{lib-shows}"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}"
+                },
+                "a11y": {
+                  "label": "Serien"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "YouTube",
+                  "key": "library:{lib-youtube}"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-youtube}"
+                },
+                "a11y": {
+                  "label": "YouTube"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal",
+                  "key": "watchlist"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "watchlist"
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal",
+                  "icon": "heart",
+                  "key": "favorites"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "favorites"
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Playlists",
+                  "key": "playlists"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "playlists"
+                },
+                "a11y": {
+                  "label": "Playlists"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Suche",
+                  "icon": "search",
+                  "key": "search"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "search"
+                },
+                "a11y": {
+                  "label": "Suche"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Benachrichtigungen",
+                  "icon": "bell",
+                  "key": "notifications",
+                  "badge": 1
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "notifications"
+                },
+                "a11y": {
+                  "label": "Benachrichtigungen, 1 ungelesen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "sidebar-order",
+            "notification",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "foot",
+          "block": {
+            "type": "navigation",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Einstellungen",
+                  "icon": "settings",
+                  "key": "settings"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings"
+                },
+                "a11y": {
+                  "label": "Einstellungen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Über",
+                  "icon": "info",
+                  "key": "about"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "about"
+                },
+                "a11y": {
+                  "label": "Über"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "root",
+      "title": "Snugshelf",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "navigation",
+          "block": {
+            "type": "navigation",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Für dich",
+                  "key": "home"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "home"
+                },
+                "a11y": {
+                  "label": "Für dich"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Live-TV",
+                  "key": "livetv"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "livetv"
+                },
+                "a11y": {
+                  "label": "Live-TV"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Filme",
+                  "key": "library:{lib-movies}"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}"
+                },
+                "a11y": {
+                  "label": "Filme"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Serien",
+                  "key": "library:{lib-shows}"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}"
+                },
+                "a11y": {
+                  "label": "Serien"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "YouTube",
+                  "key": "library:{lib-youtube}"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-youtube}"
+                },
+                "a11y": {
+                  "label": "YouTube"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal",
+                  "key": "watchlist"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "watchlist"
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal",
+                  "icon": "heart",
+                  "key": "favorites"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "favorites"
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Playlists",
+                  "key": "playlists"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "playlists"
+                },
+                "a11y": {
+                  "label": "Playlists"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Suche",
+                  "icon": "search",
+                  "key": "search"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "search"
+                },
+                "a11y": {
+                  "label": "Suche"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Benachrichtigungen",
+                  "icon": "bell",
+                  "key": "notifications",
+                  "badge": 1
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "notifications"
+                },
+                "a11y": {
+                  "label": "Benachrichtigungen, 1 ungelesen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "sidebar-order",
+            "notification",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "foot",
+          "block": {
+            "type": "navigation",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Einstellungen",
+                  "icon": "settings",
+                  "key": "settings"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings"
+                },
+                "a11y": {
+                  "label": "Einstellungen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Über",
+                  "icon": "info",
+                  "key": "about"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "about"
+                },
+                "a11y": {
+                  "label": "Über"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "root",
+      "title": "Snugshelf",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "navigation",
+          "block": {
+            "type": "navigation",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Für dich",
+                  "key": "home"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "home"
+                },
+                "a11y": {
+                  "label": "Für dich"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Live-TV",
+                  "key": "livetv"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "livetv"
+                },
+                "a11y": {
+                  "label": "Live-TV"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Filme",
+                  "key": "library:{lib-movies}"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}"
+                },
+                "a11y": {
+                  "label": "Filme"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Serien",
+                  "key": "library:{lib-shows}"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}"
+                },
+                "a11y": {
+                  "label": "Serien"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "YouTube",
+                  "key": "library:{lib-youtube}"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-youtube}"
+                },
+                "a11y": {
+                  "label": "YouTube"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal",
+                  "key": "watchlist"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "watchlist"
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal",
+                  "icon": "heart",
+                  "key": "favorites"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "favorites"
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Playlists",
+                  "key": "playlists"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "playlists"
+                },
+                "a11y": {
+                  "label": "Playlists"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Suche",
+                  "icon": "search",
+                  "key": "search"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "search"
+                },
+                "a11y": {
+                  "label": "Suche"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Benachrichtigungen",
+                  "icon": "bell",
+                  "key": "notifications",
+                  "badge": 1
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "notifications"
+                },
+                "a11y": {
+                  "label": "Benachrichtigungen, 1 ungelesen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "sidebar-order",
+            "notification",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "foot",
+          "block": {
+            "type": "navigation",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Einstellungen",
+                  "icon": "settings",
+                  "key": "settings"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings"
+                },
+                "a11y": {
+                  "label": "Einstellungen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Über",
+                  "icon": "info",
+                  "key": "about"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "about"
+                },
+                "a11y": {
+                  "label": "Über"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

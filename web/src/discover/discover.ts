@@ -32,6 +32,13 @@ export type DiscoverList = (typeof discoverLists)[number] | (typeof libraryOnlyL
 /** Library types with a Stoebern tab; the other types have no Discover area. */
 export type DiscoverLibraryType = 'movies' | 'shows';
 
+/** The Discover area of a library type by its content kind (`LibraryTypeView.contentKind`); `null` has none. */
+export function discoverLibraryType(contentKind: components['schemas']['ContentKind'] | undefined): DiscoverLibraryType | null {
+  if (contentKind === 'movie') return 'movies';
+  if (contentKind === 'series') return 'shows';
+  return null;
+}
+
 /** Discover area of a library (D155): its kind, the anime switch picks the anime category. */
 export function libraryDiscoverArea(type: DiscoverLibraryType, anime: boolean) {
   const kind: DiscoverKind = type === 'movies' ? 'movie' : 'show';

@@ -1,0 +1,23 @@
+{
+  "libraryTypes.books": "Books",
+  "navigation.stats": "Reading stats",
+  "settingsTabs.books": "Books",
+  "libraryTabs.authors": "Authors",
+  "routes.stats.title": "Reading stats",
+  "stats.count": "{count, plural, one {# book} other {# books}}",
+  "sections.library": "Your books",
+  "sections.details": "Details",
+  "sections.about": "About this book",
+  "sections.shelf": "On the shelf",
+  "sections.related": "More books",
+  "sections.notes": "Notes",
+  "sections.admin": "Shelf administration",
+  "sections.search": "Books",
+  "sections.empty": "Nothing here yet.",
+  "sections.foreign": "Borrowed list",
+  "settings.books.hint": "Shelf colours are set per library in the library editor.",
+  "notificationKinds.new-book": "New book",
+  "notifications.new-book": "New book on your shelf: {title}",
+  "problems.shelf_full": "The shelf is full.",
+  "problems.shelf_color_invalid": "A shelf colour has at most 20 characters."
+}

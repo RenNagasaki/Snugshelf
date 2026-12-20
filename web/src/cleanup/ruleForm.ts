@@ -1,4 +1,4 @@
-import { arrManaged, type ArrCoverage, type LibraryView } from '../ui/libraries';
+import { arrManaged, hasSeriesLibrary, type ArrCoverage, type LibraryTypes, type LibraryView } from '../ui/libraries';
 import { canonicalTree, draftTree, toConditionNode, usesField, validateTree, type ConditionVocabulary, type DraftGroup, type TreeError } from './conditions';
 import { toNumber, type CleanupAction, type CleanupRuleInput, type CleanupRuleUser, type CleanupRuleView, type CleanupScope, type CleanupUserSet } from './model';
 
@@ -160,16 +160,16 @@ export function switchUserSet(draft: RuleDraft, userSet: CleanupUserSet): { draf
 }
 
 /** Scopes passend zum Bibliothekstyp (`CleanupRuleService.ApplyAsync`): gemischt nur `mediaVersion`. */
-export function scopesFor(libraries: readonly Pick<LibraryView, 'type'>[]): CleanupScope[] {
-  const types = new Set(libraries.map((l) => l.type));
-  if (types.size === 0) return ['movie', 'show', 'season', 'episode', 'mediaVersion'];
-  if (types.size > 1) return ['mediaVersion'];
-  return types.has('shows') ? ['show', 'season', 'episode', 'mediaVersion'] : ['movie', 'mediaVersion'];
+export function scopesFor(libraries: readonly Pick<LibraryView, 'type'>[], types: LibraryTypes | undefined): CleanupScope[] {
+  const names = new Set(libraries.map((l) => l.type));
+  if (names.size === 0) return ['movie', 'show', 'season', 'episode', 'mediaVersion'];
+  if (names.size > 1) return ['mediaVersion'];
+  return hasSeriesLibrary(libraries, types) ? ['show', 'season', 'episode', 'mediaVersion'] : ['movie', 'mediaVersion'];
 }
 
 /** `scope` bleibt, wenn er passt, sonst der erste passende (Vorlage mit Scope `movie` auf einer Serien-Bibliothek → `show`). */
-export function fitScope(scope: CleanupScope, libraries: readonly Pick<LibraryView, 'type'>[]): CleanupScope {
-  const allowed = scopesFor(libraries);
+export function fitScope(scope: CleanupScope, libraries: readonly Pick<LibraryView, 'type'>[], types: LibraryTypes | undefined): CleanupScope {
+  const allowed = scopesFor(libraries, types);
   return allowed.includes(scope) ? scope : (allowed[0] ?? scope);
 }
 

@@ -11,6 +11,7 @@ import { initI18n } from '../i18n';
 import { iconPaths } from '../ui/icons';
 import type { NotificationView } from './model';
 import { NotificationBell } from './NotificationBell';
+import { withLibraryApi } from '../ui/testLibraryTypes';
 
 beforeAll(async () => {
   await initI18n(['en']);
@@ -41,7 +42,7 @@ interface Box {
   unread: number;
 }
 
-function renderBell(box: Box) {
+function renderBell(box: Box, libraries: readonly unknown[] = []) {
   const calls: string[] = [];
   const fetch = (request: Request) => {
     const url = new URL(request.url);
@@ -51,7 +52,7 @@ function renderBell(box: Box) {
   };
   const listeners = new Set<(event: ServerEvent) => void>();
   const events = { subscribe: (l: (event: ServerEvent) => void) => (listeners.add(l), () => listeners.delete(l)) } as unknown as EventHub;
-  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
+  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryApi(fetch, libraries) }), events };
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const root = createRootRoute({
     component: () => (
@@ -65,7 +66,8 @@ function renderBell(box: Box) {
   const home = createRoute({ getParentRoute: () => root, path: '/', component: () => <h2>home</h2> });
   const item = createRoute({ getParentRoute: () => root, path: '/item/$id', component: () => <h2>item page</h2> });
   const discover = createRoute({ getParentRoute: () => root, path: '/discover/$kind/$catalogueId', component: () => <h2>discover page</h2> });
-  const router = createRouter({ routeTree: root.addChildren([home, item, discover]), history: createMemoryHistory({ initialEntries: ['/'] }) });
+  const library = createRoute({ getParentRoute: () => root, path: '/library/$id', component: () => <h2>library page</h2> });
+  const router = createRouter({ routeTree: root.addChildren([home, item, discover, library]), history: createMemoryHistory({ initialEntries: ['/'] }) });
   render(
     <ServicesProvider services={services}>
       <QueryClientProvider client={queryClient}>
@@ -278,5 +280,36 @@ describe('NotificationBell (D155)', () => {
       expect(writes(calls)).toEqual(['POST /api/v1/recommendations/rec-1/report', 'PUT /api/v1/users/me/blocks/anna']);
     });
     expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeTruthy();
+  });
+
+  it('renders an addon kind with its server line and links it only into a library this WebUI draws', async () => {
+    const book = (id: string, extra: Partial<NotificationView>) => entry(id, 'org.example.books:new-book', { title: 'Dune', ...extra });
+    const target = (over: Partial<NotificationView['target']>) => ({ itemId: null, libraryId: null, kind: null, catalogueId: null, ...over });
+    const { router } = renderBell(
+      {
+        items: [
+          book('a', { text: 'New book on your shelf: Dune', target: target({ itemId: 'book-1', libraryId: 'lib-m' }) }),
+          book('b', { text: 'New book on your shelf: Emma', target: target({ itemId: 'book-2', libraryId: 'lib-b' }) }),
+          book('c', { text: null, title: 'Persuasion', target: target({ libraryId: 'lib-m' }) }),
+        ],
+        unread: 3,
+      },
+      [
+        { id: 'lib-m', name: 'Movies', type: 'movies', deletingAt: null },
+        { id: 'lib-b', name: 'Books', type: 'books', deletingAt: null },
+      ],
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 3 unread' }));
+    const panel = await screen.findByRole('dialog', { name: 'Notifications' });
+    // The libraries load after the list: until then nothing is known to be hidden.
+    await waitFor(() => {
+      expect(within(panel).getByText('New book on your shelf: Emma').tagName).toBe('SPAN');
+    });
+    expect(within(panel).getByRole('link', { name: 'New book on your shelf: Dune' }).getAttribute('href')).toBe('/item/book-1');
+    expect(within(panel).getByRole('link', { name: 'Persuasion' }).getAttribute('href')).toBe('/library/lib-m');
+    fireEvent.click(within(panel).getByRole('link', { name: 'New book on your shelf: Dune' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/item/book-1');
+    });
   });
 });

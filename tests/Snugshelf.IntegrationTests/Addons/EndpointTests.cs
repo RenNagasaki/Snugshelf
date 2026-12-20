@@ -1,11 +1,14 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Addons;
+using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Tests;
 
 namespace Snugshelf.IntegrationTests.Addons;
@@ -36,6 +39,31 @@ public sealed class EndpointTests(PostgresFixture postgres)
     }
 
     private static List<string> PropertyNames(JsonNode? schema) => [.. schema!["properties"]!.AsObject().Select(p => p.Key)];
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_named_endpoint_carries_the_prefixed_operation_id_and_endpoint_name(DatabaseKind kind)
+    {
+        await using var host = await AddonFixtures.StartWithAsync(kind, postgres, AddonFixture.Library);
+        const string prefix = "/api/v1/addons/org.example.books/";
+
+        var document = await DocumentAsync(await host.SendAsync(HttpMethod.Get, "/addons/org.example.books/openapi.json"));
+
+        var operations = document["paths"]!.AsObject()
+            .SelectMany(p => p.Value!.AsObject().Select(o => (Operation: o.Key.ToUpperInvariant() + " " + p.Key[prefix.Length..], Id: o.Value!["operationId"]?.GetValue<string>())))
+            .Where(o => o.Id is not null)
+            .OrderBy(o => o.Operation, StringComparer.Ordinal);
+        Assert.Equal([("GET books/{id}/details", (string?)"org.example.books:details"), ("POST books/notify", "org.example.books:notify")], operations);
+        var names = host.Host.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .Select(e => e.Metadata.GetMetadata<EndpointNameMetadata>()?.EndpointName)
+            .Where(n => n?.StartsWith("org.example.books:", StringComparison.Ordinal) == true)
+            .Order(StringComparer.Ordinal);
+        Assert.Equal(["org.example.books:details", "org.example.books:notify"], names);
+        var registry = host.Host.Services.GetRequiredService<AddonRegistry>();
+        Assert.Equal(("org.example.books", "POST books/notify"),
+            registry.FindOperation("org.example.books:notify") is var (addon, endpoint) ? (addon.Id, endpoint.ToString()) : default);
+        Assert.Null(registry.FindOperation("org.example.books:shelf"));
+    }
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]

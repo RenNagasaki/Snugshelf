@@ -6,6 +6,8 @@ import { ItemDetailView } from '../item/detail/ItemDetailView';
 import { ErrorText } from '../ui/forms';
 import { useItemDetail } from '../ui/itemDetail';
 import { ItemEventTypes } from '../ui/items';
+import { useHiddenLibraryIds } from '../ui/libraries';
+import { OnlyInApp } from '../ui/OnlyInApp';
 import { keepScroll } from '../ui/scroll';
 import { DetailBones, Skeleton, TitleBones } from '../ui/Skeleton';
 
@@ -40,11 +42,13 @@ export function ItemSkeleton() {
 /**
  * Detailseite `/item/$id` (Plan `m2-browse`): lädt `GET /items/{id}` (Schlüssel `itemKeys.detail`, `item`-Events laden
  * sie neu), zeigt Film, Serie mit Staffel-Tabs, Staffel mit Episodenliste oder Episode auf dem gemeinsamen Detail-Layout
- * (`item/detail/`, `detail/DetailLayout`, das die Slots `banner`, `actions` und `panels` rendert, D155 (11)).
+ * (`item/detail/`, `detail/DetailLayout`, das die Slots `banner`, `actions` und `panels` rendert, D155 (11)). An item
+ * of a library this WebUI does not draw shows the app hint.
  */
 export function ItemPage({ id }: { readonly id: string }) {
   const navigate = useNavigate();
   const item = useItemDetail(id);
+  const hidden = useHiddenLibraryIds();
   useItemMerged(
     id,
     useCallback(
@@ -57,5 +61,6 @@ export function ItemPage({ id }: { readonly id: string }) {
 
   if (item.isPending) return <ItemSkeleton />;
   if (item.isError) return <ErrorText error={item.error} />;
+  if (hidden.has(item.data.libraryId)) return <OnlyInApp title={item.data.title} subject="item" />;
   return <ItemDetailView item={item.data} />;
 }

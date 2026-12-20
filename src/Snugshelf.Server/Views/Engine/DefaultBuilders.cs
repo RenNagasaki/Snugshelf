@@ -10,15 +10,13 @@ using Snugshelf.Server.Views.Resolution;
 namespace Snugshelf.Server.Views.Engine;
 
 /// <summary>
-/// The core item view for kinds no <see cref="IItemViewBuilder"/> claims, free of library type terms: a
-/// <c>detailHeader</c> over <c>getItem</c>, a play button for a playable role with a media version and, for a container
-/// role, a list of its children over <c>getItemChildren</c> (D165).
+/// The core item view for kinds without a view of their own (or whose addon is not available, decision 5), free of
+/// library type terms: a <c>detailHeader</c> over <c>getItem</c>, a play button with the kind's engine for a playable
+/// role with a media version and, for a container role, a list of its children over <c>getItemChildren</c> (D165).
 /// </summary>
-public sealed class DefaultItemViewBuilder(ItemService items, ViewModels models, IServerTexts texts, IItemKinds kinds) : IItemViewBuilder
+public sealed class DefaultItemViewBuilder(ItemService items, ViewModels models, IServerTexts texts, IItemKinds kinds) : ItemViewContributor
 {
-    public bool CanBuild(ItemKind kind) => true;
-
-    public async Task<ViewDocument?> BuildAsync(ItemViewRequest request, CancellationToken cancellationToken)
+    public override async Task<ViewDocument?> BuildAsync(ItemViewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var (view, item) = (request.View, request.Item);
@@ -40,12 +38,13 @@ public sealed class DefaultItemViewBuilder(ItemService items, ViewModels models,
                 data: models.Single("ItemView", item, SourceLink.For("getItem", $"items/{item.Id}")),
                 staleOn: [$"{ClientEventTypes.Item}:{item.Id}"]),
         };
-        var role = kinds.RoleOf(item.Kind);
-        if (role?.IsPlayable() == true && item.Versions.Count > 0)
+        var descriptor = kinds.Describe(item.Kind);
+        var role = descriptor?.Role;
+        if (role?.IsPlayable() == true && descriptor?.Engine is { } engine && item.Versions.Count > 0)
         {
             var play = ViewBlocks.Button(
                 texts.Format(view.Language, TextKeys.ViewPlay),
-                new EngineAction { Engine = ViewEngines.VideoPlayer, Params = ValueMap.Of(("itemId", item.Id.ToString()), ("resume", false)) },
+                new EngineAction { Engine = engine, Params = ValueMap.Of(("itemId", item.Id.ToString()), ("resume", false)) },
                 icon: "play",
                 style: "primary");
             sections.Add(ViewBlocks.Section(
@@ -73,14 +72,12 @@ public sealed class DefaultItemViewBuilder(ItemService items, ViewModels models,
 }
 
 /// <summary>
-/// The core library view for types no <see cref="ILibraryViewBuilder"/> claims: one grid of the library's items over
-/// <c>listItems</c> (sorted by title, cursor paging), no sub-routes.
+/// The core library view for types without a view of their own (or whose addon is not available, or not registered at
+/// this start): one grid of the library's items over <c>listItems</c> (sorted by title, cursor paging), no sub-routes.
 /// </summary>
-public sealed class DefaultLibraryViewBuilder(ItemService items, ViewModels models, IServerTexts texts) : ILibraryViewBuilder
+public sealed class DefaultLibraryViewBuilder(ItemService items, ViewModels models, IServerTexts texts) : LibraryViewContributor
 {
-    public bool CanBuild(string libraryType) => true;
-
-    public async Task<ViewDocument?> BuildAsync(LibraryViewRequest request, CancellationToken cancellationToken)
+    public override async Task<ViewDocument?> BuildAsync(LibraryViewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.SubRoute is not null)

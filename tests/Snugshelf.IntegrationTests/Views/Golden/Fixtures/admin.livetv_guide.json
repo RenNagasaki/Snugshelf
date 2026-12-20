@@ -1,0 +1,683 @@
+{
+  "route": "livetv/guide",
+  "user": "admin",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "livetv/guide",
+      "title": "Programmübersicht",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "guide",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "props": {
+              "from": "2026-12-13T20:00:00Z",
+              "to": "2026-12-14T02:00:00Z"
+            },
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "1:1"
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "headline"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "GuideChannel",
+            "items": [
+              {
+                "id": "{channel}",
+                "number": 1,
+                "name": "Kino",
+                "logoUrl": null,
+                "programs": [
+                  {
+                    "id": "{program-1}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-13T20:00:00+00:00",
+                    "endsAt": "2026-12-14T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "4 Std.",
+                      "time": "20:00 – 00:00"
+                    },
+                    "view": {}
+                  },
+                  {
+                    "id": "{program-2}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-14T00:00:00+00:00",
+                    "endsAt": "2026-12-15T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "24 Std.",
+                      "time": "00:00 – 00:00"
+                    },
+                    "view": {}
+                  }
+                ],
+                "labels": {},
+                "view": {}
+              },
+              {
+                "id": "{channel-jane}",
+                "number": 2,
+                "name": "Nachrichten",
+                "logoUrl": null,
+                "programs": [
+                  {
+                    "id": "{program-3}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-13T20:00:00+00:00",
+                    "endsAt": "2026-12-14T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "4 Std.",
+                      "time": "20:00 – 00:00"
+                    },
+                    "view": {}
+                  },
+                  {
+                    "id": "{program-4}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-14T00:00:00+00:00",
+                    "endsAt": "2026-12-15T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "24 Std.",
+                      "time": "00:00 – 00:00"
+                    },
+                    "view": {}
+                  }
+                ],
+                "labels": {},
+                "view": {}
+              }
+            ],
+            "source": {
+              "operation": "getGuide",
+              "url": "/api/v1/guide?from=2026-12-13T20%3A00%3A00Z&to=2026-12-14T02%3A00%3A00Z",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "channel",
+            "user-language"
+          ],
+          "empty": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Gerade läuft nichts.",
+                  "style": "headline"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Senderliste"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "livetv"
+          },
+          "a11y": {
+            "label": "Senderliste"
+          }
+        }
+      ]
+    },
+    "Full": {
+      "format": 1,
+      "route": "livetv/guide",
+      "title": "Programmübersicht",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "guide",
+          "block": {
+            "type": "guideGrid",
+            "v": 1,
+            "props": {
+              "from": "2026-12-13T20:00:00Z",
+              "to": "2026-12-14T02:00:00Z"
+            },
+            "item": {
+              "type": "channelTile",
+              "v": 1,
+              "props": {
+                "logo": {
+                  "$bind": "view.poster"
+                },
+                "name": {
+                  "$bind": "name"
+                }
+              },
+              "action": {
+                "type": "engine",
+                "engine": "live-player",
+                "params": {
+                  "channelId": {
+                    "$bind": "id"
+                  }
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "GuideChannel",
+            "items": [
+              {
+                "id": "{channel}",
+                "number": 1,
+                "name": "Kino",
+                "logoUrl": null,
+                "programs": [
+                  {
+                    "id": "{program-1}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-13T20:00:00+00:00",
+                    "endsAt": "2026-12-14T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "4 Std.",
+                      "time": "20:00 – 00:00"
+                    },
+                    "view": {}
+                  },
+                  {
+                    "id": "{program-2}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-14T00:00:00+00:00",
+                    "endsAt": "2026-12-15T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "24 Std.",
+                      "time": "00:00 – 00:00"
+                    },
+                    "view": {}
+                  }
+                ],
+                "labels": {},
+                "view": {}
+              },
+              {
+                "id": "{channel-jane}",
+                "number": 2,
+                "name": "Nachrichten",
+                "logoUrl": null,
+                "programs": [
+                  {
+                    "id": "{program-3}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-13T20:00:00+00:00",
+                    "endsAt": "2026-12-14T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "4 Std.",
+                      "time": "20:00 – 00:00"
+                    },
+                    "view": {}
+                  },
+                  {
+                    "id": "{program-4}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-14T00:00:00+00:00",
+                    "endsAt": "2026-12-15T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "24 Std.",
+                      "time": "00:00 – 00:00"
+                    },
+                    "view": {}
+                  }
+                ],
+                "labels": {},
+                "view": {}
+              }
+            ],
+            "source": {
+              "operation": "getGuide",
+              "url": "/api/v1/guide?from=2026-12-13T20%3A00%3A00Z&to=2026-12-14T02%3A00%3A00Z",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "channel",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Gerade läuft nichts."
+            }
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Senderliste"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "livetv"
+          },
+          "a11y": {
+            "label": "Senderliste"
+          }
+        }
+      ]
+    },
+    "Apple": {
+      "format": 1,
+      "route": "livetv/guide",
+      "title": "Programmübersicht",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "guide",
+          "block": {
+            "type": "guideGrid",
+            "v": 1,
+            "props": {
+              "from": "2026-12-13T20:00:00Z",
+              "to": "2026-12-14T02:00:00Z"
+            },
+            "item": {
+              "type": "channelTile",
+              "v": 1,
+              "props": {
+                "logo": {
+                  "$bind": "view.poster"
+                },
+                "name": {
+                  "$bind": "name"
+                }
+              },
+              "action": {
+                "type": "engine",
+                "engine": "live-player",
+                "params": {
+                  "channelId": {
+                    "$bind": "id"
+                  }
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "GuideChannel",
+            "items": [
+              {
+                "id": "{channel}",
+                "number": 1,
+                "name": "Kino",
+                "logoUrl": null,
+                "programs": [
+                  {
+                    "id": "{program-1}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-13T20:00:00+00:00",
+                    "endsAt": "2026-12-14T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "4 Std.",
+                      "time": "20:00 – 00:00"
+                    },
+                    "view": {}
+                  },
+                  {
+                    "id": "{program-2}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-14T00:00:00+00:00",
+                    "endsAt": "2026-12-15T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "24 Std.",
+                      "time": "00:00 – 00:00"
+                    },
+                    "view": {}
+                  }
+                ],
+                "labels": {},
+                "view": {}
+              },
+              {
+                "id": "{channel-jane}",
+                "number": 2,
+                "name": "Nachrichten",
+                "logoUrl": null,
+                "programs": [
+                  {
+                    "id": "{program-3}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-13T20:00:00+00:00",
+                    "endsAt": "2026-12-14T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "4 Std.",
+                      "time": "20:00 – 00:00"
+                    },
+                    "view": {}
+                  },
+                  {
+                    "id": "{program-4}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-14T00:00:00+00:00",
+                    "endsAt": "2026-12-15T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "24 Std.",
+                      "time": "00:00 – 00:00"
+                    },
+                    "view": {}
+                  }
+                ],
+                "labels": {},
+                "view": {}
+              }
+            ],
+            "source": {
+              "operation": "getGuide",
+              "url": "/api/v1/guide?from=2026-12-13T20%3A00%3A00Z&to=2026-12-14T02%3A00%3A00Z",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "channel",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Gerade läuft nichts."
+            }
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Senderliste"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "livetv"
+          },
+          "a11y": {
+            "label": "Senderliste"
+          }
+        }
+      ]
+    },
+    "Tv": {
+      "format": 1,
+      "route": "livetv/guide",
+      "title": "Programmübersicht",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "guide",
+          "block": {
+            "type": "guideGrid",
+            "v": 1,
+            "props": {
+              "from": "2026-12-13T20:00:00Z",
+              "to": "2026-12-14T02:00:00Z"
+            },
+            "item": {
+              "type": "channelTile",
+              "v": 1,
+              "props": {
+                "logo": {
+                  "$bind": "view.poster"
+                },
+                "name": {
+                  "$bind": "name"
+                }
+              },
+              "action": {
+                "type": "engine",
+                "engine": "live-player",
+                "params": {
+                  "channelId": {
+                    "$bind": "id"
+                  }
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "GuideChannel",
+            "items": [
+              {
+                "id": "{channel}",
+                "number": 1,
+                "name": "Kino",
+                "logoUrl": null,
+                "programs": [
+                  {
+                    "id": "{program-1}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-13T20:00:00+00:00",
+                    "endsAt": "2026-12-14T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "4 Std.",
+                      "time": "20:00 – 00:00"
+                    },
+                    "view": {}
+                  },
+                  {
+                    "id": "{program-2}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-14T00:00:00+00:00",
+                    "endsAt": "2026-12-15T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "24 Std.",
+                      "time": "00:00 – 00:00"
+                    },
+                    "view": {}
+                  }
+                ],
+                "labels": {},
+                "view": {}
+              },
+              {
+                "id": "{channel-jane}",
+                "number": 2,
+                "name": "Nachrichten",
+                "logoUrl": null,
+                "programs": [
+                  {
+                    "id": "{program-3}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-13T20:00:00+00:00",
+                    "endsAt": "2026-12-14T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "4 Std.",
+                      "time": "20:00 – 00:00"
+                    },
+                    "view": {}
+                  },
+                  {
+                    "id": "{program-4}",
+                    "itemId": null,
+                    "title": "",
+                    "role": "fallback",
+                    "startsAt": "2026-12-14T00:00:00+00:00",
+                    "endsAt": "2026-12-15T00:00:00+00:00",
+                    "inPointMs": 0,
+                    "outPointMs": 0,
+                    "labels": {
+                      "duration": "24 Std.",
+                      "time": "00:00 – 00:00"
+                    },
+                    "view": {}
+                  }
+                ],
+                "labels": {},
+                "view": {}
+              }
+            ],
+            "source": {
+              "operation": "getGuide",
+              "url": "/api/v1/guide?from=2026-12-13T20%3A00%3A00Z&to=2026-12-14T02%3A00%3A00Z",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "channel",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Gerade läuft nichts."
+            }
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Senderliste"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "livetv"
+          },
+          "a11y": {
+            "label": "Senderliste"
+          }
+        }
+      ]
+    }
+  }
+}

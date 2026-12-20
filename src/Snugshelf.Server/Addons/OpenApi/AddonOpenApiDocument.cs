@@ -22,7 +22,8 @@ public interface IAddonOpenApiDocument
 /// Builds an OpenAPI 3.1 document from the addon's endpoint descriptors: one operation per descriptor under its full
 /// path, route parameters as path parameters, the declared request and response types as JSON schemas from
 /// <see cref="JsonSchemaExporter"/> with the host's serializer options (the wire format). Policy and rate limit are
-/// carried as <c>x-snugshelf-policy</c> and <c>x-snugshelf-rate-limit</c>.
+/// carried as <c>x-snugshelf-policy</c> and <c>x-snugshelf-rate-limit</c>; a named endpoint (contract 1.3.0) carries the
+/// operation id <c>&lt;addonId&gt;:&lt;name&gt;</c>, an unnamed one none.
 /// </summary>
 public sealed class AddonOpenApiDocument(IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> json) : IAddonOpenApiDocument
 {
@@ -69,6 +70,8 @@ public sealed class AddonOpenApiDocument(IOptions<Microsoft.AspNetCore.Http.Json
             ["x-snugshelf-policy"] = PolicyName(descriptor.Policy),
             ["x-snugshelf-rate-limit"] = AddonEndpointDataSource.RateLimit(descriptor.RateLimit),
         };
+        if (descriptor.OperationId(addonId) is { } operationId)
+            operation.Insert(0, "operationId", operationId);
         if (parameters.Count > 0)
             operation["parameters"] = parameters;
         if (descriptor.RequestType is { } request)

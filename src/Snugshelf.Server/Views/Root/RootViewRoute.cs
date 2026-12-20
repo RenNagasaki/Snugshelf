@@ -4,6 +4,8 @@ using Snugshelf.Core.Events;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Notifications;
+using Snugshelf.Server.Addons.Hosting;
+using Snugshelf.Server.Addons.Loading;
 using Snugshelf.Server.Appearance;
 using Snugshelf.Server.Libraries;
 using Snugshelf.Server.Localization;
@@ -19,8 +21,12 @@ namespace Snugshelf.Server.Views.Root;
 /// Live TV (only when the user sees or may create a channel), one entry per visible library with views (no clip libraries), Watchlist, Favorites,
 /// Playlists, Search and Notifications (badge with the unread count), ordered by <c>User.SidebarOrder</c> with missing
 /// entries appended in this default order and unknown keys ignored; then the section <c>foot</c> with Settings, About
-/// and Administration (admin content). Every entry is a <c>button</c> with the prop <c>key</c> and a <c>navigate</c>.
-/// Sources: <c>listLibraries</c>, <c>getOwnUser</c> (<c>sidebarOrder</c>), <c>listNotifications</c> (unread count).
+/// and Administration (admin content). The navigation entries of available addons (<c>addon:&lt;addonId&gt;:&lt;key&gt;</c>,
+/// to <c>addon/&lt;addonId&gt;/&lt;route&gt;</c>) follow the core entries in the default order, by addon id and
+/// registration order; an entry that fails, is late or answers <c>null</c> is left out, and while a loaded addon
+/// contributes entries the section is also stale on <c>addons-changed</c>. Every entry is a <c>button</c> with the prop
+/// <c>key</c> and a <c>navigate</c>. Sources: <c>listLibraries</c>, <c>getOwnUser</c> (<c>sidebarOrder</c>),
+/// <c>listNotifications</c> (unread count).
 /// </summary>
 public sealed class RootViewRoute(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -29,9 +35,14 @@ public sealed class RootViewRoute(
     ViewFeatures features,
     AppearanceService appearance,
     IServerTexts texts,
-    IItemKinds kinds) : IViewRoute
+    IItemKinds kinds,
+    ViewDispatch dispatch) : IViewRoute
 {
     public const string Route = "root";
+
+    /// <summary>The fixed keys of the built-in entries (library entries are <c>library:&lt;id&gt;</c>).</summary>
+    public static IReadOnlyList<string> Keys { get; } =
+        ["home", "discover", "livetv", "watchlist", "favorites", "playlists", "search", "notifications", "settings", "about", "admin"];
 
     public const string NavigationSection = "navigation";
     public const string FootSection = "foot";
@@ -58,12 +69,15 @@ public sealed class RootViewRoute(
         var unread = (await notifications.ListAsync(request.Viewer, null, 1, cancellationToken).ConfigureAwait(false))?.Unread ?? 0;
         entries.Add(new("notifications", "notifications", Text(TextKeys.ViewRootNotifications), "bell", unread,
             unread > 0 ? texts.Format(language, TextKeys.ViewRootNotificationsUnread, new Dictionary<string, object?> { ["count"] = unread, ["n"] = unread }) : null));
+        entries.AddRange(await AddonEntriesAsync(request, cancellationToken).ConfigureAwait(false));
 
         var order = await SidebarOrderAsync(request.UserId, cancellationToken).ConfigureAwait(false);
         var navigation = ViewBlocks.Section(
             NavigationSection,
             Navigation(Ordered(entries, order)),
-            staleOn: [ClientEventTypes.SidebarOrder, ClientEventTypes.Notification, ClientEventTypes.LibraryChanged, ClientEventTypes.UserLanguage]);
+            staleOn: dispatch.Views.AnyAddon(AddonContributes.Navigation)
+                ? [ClientEventTypes.SidebarOrder, ClientEventTypes.Notification, ClientEventTypes.LibraryChanged, ClientEventTypes.UserLanguage, ClientEventTypes.AddonsChanged]
+                : [ClientEventTypes.SidebarOrder, ClientEventTypes.Notification, ClientEventTypes.LibraryChanged, ClientEventTypes.UserLanguage]);
         var foot = ViewBlocks.Section(
             FootSection,
             Navigation(
@@ -76,6 +90,25 @@ public sealed class RootViewRoute(
 
         var title = (await appearance.GetAsync(cancellationToken).ConfigureAwait(false)).ServerName ?? "Snugshelf";
         return request.Document(title, ViewKind.Page, [navigation, foot]);
+    }
+
+    private async Task<IReadOnlyList<Entry>> AddonEntriesAsync(ViewRequest request, CancellationToken cancellationToken)
+    {
+        var addons = await request.Addons.GetAsync(cancellationToken).ConfigureAwait(false);
+        var entries = new List<Entry>();
+        foreach (var (key, contribution) in dispatch.Views.NavigationEntries(addons))
+        {
+            var entryRequest = dispatch.Request(request, request);
+            var built = await dispatch.Views.InvokeAsync(contribution, (c, token) => c.BuildNavigationEntryAsync(entryRequest, token), cancellationToken)
+                .ConfigureAwait(false);
+            if (built.Value is { } entry)
+            {
+                // Only icons of the view vocabulary: the resolver would drop any other in every catalogue.
+                var icon = ViewIcons.Contains(entry.Icon) ? entry.Icon : null;
+                entries.Add(new(key, AddonContributionValidator.RoutePattern(contribution.AddonId!, entry.Route), entry.Label, icon, entry.Badge));
+            }
+        }
+        return entries;
     }
 
     /// <summary>Stored keys first in their order (unknown ones skipped), then every other entry in default order.</summary>

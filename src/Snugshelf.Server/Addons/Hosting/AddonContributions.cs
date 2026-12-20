@@ -44,6 +44,37 @@ public sealed record AddonHealthCheckRegistration(string Name, Type CheckType);
 /// <summary>A theme source (contract 1.1.0): <see cref="SourceType"/> implements <c>IThemeSource</c>.</summary>
 public sealed record AddonThemeSourceRegistration(string Name, Type SourceType);
 
+/// <summary>A library type (contract 1.3.0): <see cref="TypeType"/> implements <c>ILibraryType</c>, a singleton of the addon.</summary>
+public sealed record AddonLibraryTypeRegistration(string Name, Type TypeType);
+
+/// <summary>A view route <c>addon/&lt;addonId&gt;/&lt;pattern&gt;</c>; <see cref="ContributorType"/> implements <c>IViewContributor</c>.</summary>
+public sealed record AddonViewRouteRegistration(string Pattern, Type ContributorType);
+
+/// <summary><c>item/{id}</c> for items of <see cref="Kinds"/>.</summary>
+public sealed record AddonItemViewRegistration(IReadOnlyList<string> Kinds, Type ContributorType);
+
+/// <summary><c>library/{id}</c> for libraries of <see cref="LibraryType"/>.</summary>
+public sealed record AddonLibraryViewRegistration(string LibraryType, Type ContributorType);
+
+/// <summary>A library tab at <c>library/{id}/addon/&lt;addonId&gt;/&lt;key&gt;</c> for libraries of <see cref="LibraryType"/>.</summary>
+public sealed record AddonLibraryTabRegistration(string LibraryType, string Key, Type ContributorType);
+
+/// <summary>A section <see cref="Name"/> in <see cref="Slot"/>.</summary>
+public sealed record AddonSlotSectionRegistration(string Slot, string Name, Type ContributorType)
+{
+    /// <summary>The entry as the manifest's <c>contributes.slots</c> names it: <c>"&lt;slot&gt;:&lt;name&gt;"</c>.</summary>
+    public override string ToString() => Slot + ":" + Name;
+}
+
+/// <summary>A root navigation entry <c>addon:&lt;addonId&gt;:&lt;key&gt;</c>.</summary>
+public sealed record AddonNavigationEntryRegistration(string Key, Type ContributorType);
+
+/// <summary>A settings tab <c>addon:&lt;addonId&gt;:&lt;key&gt;</c> at <c>addon/&lt;addonId&gt;/settings/&lt;key&gt;</c>.</summary>
+public sealed record AddonSettingsTabRegistration(string Key, Type ContributorType);
+
+/// <summary>A notification kind <c>&lt;addonId&gt;:&lt;name&gt;</c>; <see cref="DetailsType"/> implements <c>IAddonNotificationDetails</c>.</summary>
+public sealed record AddonNotificationKindRegistration(string Name, Type DetailsType);
+
 /// <summary>A declared JSON response of an endpoint for the addon's OpenAPI document.</summary>
 public sealed record AddonEndpointResponse(int StatusCode, Type Type);
 
@@ -52,7 +83,7 @@ public sealed record AddonEndpointResponse(int StatusCode, Type Type);
 /// described in the addon's own OpenAPI document, never in the host document.
 /// </summary>
 public sealed class AddonEndpointDescriptor(string method, string pattern, AddonEndpointPolicy policy, AddonRateLimit rateLimit,
-    Func<AddonRequest, Task<AddonResult>> handler) : IAddonEndpointBuilder
+    Func<AddonRequest, Task<AddonResult>> handler, string? name = null) : IAddonEndpointBuilder
 {
     private readonly List<AddonEndpointResponse> _responses = [];
 
@@ -66,6 +97,12 @@ public sealed class AddonEndpointDescriptor(string method, string pattern, Addon
     public AddonRateLimit RateLimit { get; } = rateLimit;
 
     public Func<AddonRequest, Task<AddonResult>> Handler { get; } = handler;
+
+    /// <summary>The local name of a named endpoint (contract 1.3.0), <c>null</c> when unnamed.</summary>
+    public string? Name { get; } = name;
+
+    /// <summary>The operation id of a named endpoint, <c>&lt;addonId&gt;:&lt;name&gt;</c>; <c>null</c> when unnamed.</summary>
+    public string? OperationId(string addonId) => Name is null ? null : addonId + ":" + Name;
 
     public Type? RequestType { get; private set; }
 
@@ -137,4 +174,23 @@ public sealed class AddonContributions
 
     /// <summary>Theme sources in registration order (the query order inside the addon).</summary>
     public List<AddonThemeSourceRegistration> ThemeSources { get; } = [];
+
+    public List<AddonLibraryTypeRegistration> LibraryTypes { get; } = [];
+
+    public List<AddonViewRouteRegistration> ViewRoutes { get; } = [];
+
+    public List<AddonItemViewRegistration> ItemViews { get; } = [];
+
+    public List<AddonLibraryViewRegistration> LibraryViews { get; } = [];
+
+    public List<AddonLibraryTabRegistration> LibraryTabs { get; } = [];
+
+    /// <summary>Slot sections in registration order (the order inside a slot).</summary>
+    public List<AddonSlotSectionRegistration> SlotSections { get; } = [];
+
+    public List<AddonNavigationEntryRegistration> NavigationEntries { get; } = [];
+
+    public List<AddonSettingsTabRegistration> SettingsTabs { get; } = [];
+
+    public List<AddonNotificationKindRegistration> NotificationKinds { get; } = [];
 }

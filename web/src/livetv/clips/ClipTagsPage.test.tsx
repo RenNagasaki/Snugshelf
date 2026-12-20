@@ -34,6 +34,7 @@ const library = (id: string, name: string, type: string): LibraryView => ({
   deletingAt: null,
   deleteJobId: null,
   settings: {},
+  typeAvailable: true,
 });
 
 const clip = (id: string, title: string, tags: ClipView['tags'], over: Partial<ClipView> = {}): ClipView => ({

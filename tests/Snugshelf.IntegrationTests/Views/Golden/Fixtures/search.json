@@ -1,0 +1,226 @@
+{
+  "route": "search",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "search",
+      "title": "Suche",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "query",
+          "block": {
+            "type": "textField",
+            "v": 1,
+            "props": {
+              "name": "q",
+              "label": "Suche",
+              "placeholder": "Titel und Personen suchen",
+              "value": "",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "action": {
+              "type": "navigate",
+              "route": "search",
+              "replace": false
+            },
+            "a11y": {
+              "label": "Suche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "hint",
+          "block": {
+            "type": "text",
+            "v": 1,
+            "props": {
+              "text": "Mindestens 2 Zeichen eingeben, um Filme, Serien, Folgen und Personen zu suchen.",
+              "style": "secondary"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "search",
+      "title": "Suche",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "query",
+          "block": {
+            "type": "searchField",
+            "v": 1,
+            "props": {
+              "name": "q",
+              "label": "Suche",
+              "placeholder": "Titel und Personen suchen",
+              "value": "",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "action": {
+              "type": "navigate",
+              "route": "search",
+              "replace": false
+            },
+            "a11y": {
+              "label": "Suche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "hint",
+          "block": {
+            "type": "text",
+            "v": 1,
+            "props": {
+              "text": "Mindestens 2 Zeichen eingeben, um Filme, Serien, Folgen und Personen zu suchen.",
+              "style": "secondary"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "search",
+      "title": "Suche",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "query",
+          "block": {
+            "type": "searchField",
+            "v": 1,
+            "props": {
+              "name": "q",
+              "label": "Suche",
+              "placeholder": "Titel und Personen suchen",
+              "value": "",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "action": {
+              "type": "navigate",
+              "route": "search",
+              "replace": false
+            },
+            "a11y": {
+              "label": "Suche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "hint",
+          "block": {
+            "type": "text",
+            "v": 1,
+            "props": {
+              "text": "Mindestens 2 Zeichen eingeben, um Filme, Serien, Folgen und Personen zu suchen.",
+              "style": "secondary"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "search",
+      "title": "Suche",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "query",
+          "block": {
+            "type": "searchField",
+            "v": 1,
+            "props": {
+              "name": "q",
+              "label": "Suche",
+              "placeholder": "Titel und Personen suchen",
+              "value": "",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "action": {
+              "type": "navigate",
+              "route": "search",
+              "replace": false
+            },
+            "a11y": {
+              "label": "Suche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "hint",
+          "block": {
+            "type": "text",
+            "v": 1,
+            "props": {
+              "text": "Mindestens 2 Zeichen eingeben, um Filme, Serien, Folgen und Personen zu suchen.",
+              "style": "secondary"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

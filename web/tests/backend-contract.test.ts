@@ -8,7 +8,7 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 interface Contract {
   cleanup: { errors: string[]; metadataErrors: string[]; librariesErrors: string[] };
-  liveTv: { errors: string[] };
+  liveTv: { errors: string[]; notices: string[] };
   playback: { errors: string[]; notices: string[]; reasons: string[] };
   requests: { errors: string[]; notices: string[] };
   users: { errors: string[] };
@@ -94,13 +94,19 @@ describe.each(languages)('locale %s against the backend contract', (language) =>
     expect(exactCodes(child(locale(language, 'cleanup.json'), 'errors'), contract.cleanup.errors)).toEqual([]);
   });
 
+  it('libraries.json has the library type code of the 9.2 rows', () => {
+    expect(contract.cleanup.librariesErrors).toContain('library.type_unavailable');
+    expect(contract.cleanup.errors).toContain('cleanup.rule.library_type_unavailable');
+  });
+
   it('metadata.json and libraries.json have the cleanup codes they show', () => {
     expect(hasCodes(child(locale(language, 'metadata.json'), 'errors'), contract.cleanup.metadataErrors)).toEqual([]);
     expect(hasCodes(child(locale(language, 'libraries.json'), 'errors'), contract.cleanup.librariesErrors)).toEqual([]);
   });
 
-  it('livetv.json holds exactly the Live TV codes', () => {
-    expect(exactCodes(child(locale(language, 'livetv.json'), 'errors'), contract.liveTv.errors)).toEqual([]);
+  it('livetv.json holds exactly the Live TV codes and notices', () => {
+    expect(contract.liveTv.notices).toContain('livetv.fillers_unavailable');
+    expect(exactCodes(child(locale(language, 'livetv.json'), 'errors'), [...contract.liveTv.errors, ...contract.liveTv.notices])).toEqual([]);
   });
 
   it('player.json holds exactly the playback codes, notices and reasons', () => {

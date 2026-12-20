@@ -8,6 +8,7 @@ import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { Fragment } from 'react';
+import { withLibraryTypes } from '../ui/testLibraryTypes';
 import { readLibraryIds, rememberLibraryIds, useLibraryLinks } from './LibraryNav';
 
 function LibraryNav() {
@@ -17,13 +18,13 @@ function LibraryNav() {
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
 const libraries = [
-  { id: 'a', name: 'Anime', deletingAt: null },
-  { id: 'm', name: 'Movies', deletingAt: null },
-  { id: 'x', name: 'Old', deletingAt: '2026-11-01T00:00:00Z' },
+  { id: 'a', name: 'Anime', type: 'shows', deletingAt: null },
+  { id: 'm', name: 'Movies', type: 'movies', deletingAt: null },
+  { id: 'x', name: 'Old', type: 'movies', deletingAt: '2026-11-01T00:00:00Z' },
 ];
 
 function renderNav(path = '/', fetch: () => Promise<Response> = () => Promise.resolve(json(libraries))) {
-  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
+  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events: {} as unknown as EventHub };
   const root = createRootRoute({
     component: () => (
       <>
@@ -66,7 +67,7 @@ describe('Bibliotheken in der Hauptnavigation', () => {
         </ul>
       );
     }
-    const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: () => Promise.resolve(json(libraries)) }), events: {} as unknown as EventHub };
+    const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(() => Promise.resolve(json(libraries))) }), events: {} as unknown as EventHub };
     render(
       <ServicesProvider services={services}>
         <QueryClientProvider client={new QueryClient()}>
@@ -93,6 +94,21 @@ describe('Bibliotheken in der Hauptnavigation', () => {
     expect(await screen.findByRole('link', { name: 'Movies' })).toBeDefined();
     expect(screen.queryByRole('link', { name: 'Filler' })).toBeNull();
     expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('a library of a type this WebUI does not draw gets no link, also when its addon is disabled', async () => {
+    renderNav('/', () =>
+      Promise.resolve(
+        json([
+          { id: 'm', name: 'Movies', type: 'movies', deletingAt: null },
+          { id: 'b', name: 'Books', type: 'books', deletingAt: null },
+          { id: 'g', name: 'Gone', type: 'gone', typeAvailable: false, deletingAt: null },
+          { id: 'y', name: 'Tube', type: 'youtube', deletingAt: null },
+        ]),
+      ),
+    );
+    expect(await screen.findByRole('link', { name: 'Movies' })).toBeDefined();
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Movies', 'Tube']);
   });
 
   it('on a library page, that library is marked as current', async () => {

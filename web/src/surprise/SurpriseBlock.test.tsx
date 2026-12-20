@@ -8,6 +8,7 @@ import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { SurpriseBlock } from './SurpriseBlock';
+import { withLibraryTypes } from '../ui/testLibraryTypes';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -48,7 +49,7 @@ function renderBlock(libraryId: string | undefined, surprise: Answer[]) {
     }
   };
   const events = { subscribe: () => () => undefined } as unknown as EventHub;
-  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
+  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events };
   const root = createRootRoute({ component: Outlet });
   const home = createRoute({ getParentRoute: () => root, path: '/', component: () => <SurpriseBlock libraryId={libraryId} /> });
   const item = createRoute({ getParentRoute: () => root, path: '/item/$id', component: function Item() {

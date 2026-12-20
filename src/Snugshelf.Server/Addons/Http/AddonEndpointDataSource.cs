@@ -58,6 +58,8 @@ public sealed class AddonEndpointDataSource(AddonRegistry registry, AddonEndpoin
                 builder.Metadata.Add(Authorization(descriptor.Policy));
                 builder.Metadata.Add(new EnableRateLimitingAttribute(RateLimit(descriptor.RateLimit)));
                 builder.Metadata.Add(new ExcludeFromDescriptionAttribute());
+                if (descriptor.OperationId(addon.Id) is { } operationId)
+                    builder.Metadata.Add(new EndpointNameMetadata(operationId));
                 builder.Metadata.Add(descriptor);
                 endpoints.Add(builder.Build());
             }

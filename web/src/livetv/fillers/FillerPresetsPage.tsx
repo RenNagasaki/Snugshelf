@@ -4,7 +4,7 @@ import { ApiError } from '../../api/problem';
 import { PageHeader } from '../../ui/blocks';
 import { ErrorText, Notice } from '../../ui/forms';
 import { IconButton } from '../../ui/IconButton';
-import { useLibraries, type LibraryView } from '../../ui/libraries';
+import { isFillerLibrary, useLibraries, useLibraryTypes, type LibraryTypes, type LibraryView } from '../../ui/libraries';
 import { ListBones, Skeleton } from '../../ui/Skeleton';
 import { useClipTags, useCreatePreset, useDeletePreset, useFillerPresets, useLiveTvOptions, usePutPreset } from '../api';
 import { useChannelEvents } from '../events';
@@ -19,9 +19,9 @@ const versionConflict = 'filler_preset.version_conflict';
 
 type Editing = { readonly kind: 'new'; readonly round: number } | { readonly kind: 'edit'; readonly preset: FillerPresetView };
 
-/** Clips libraries the caller can use for a preset (not being deleted). */
-function clipLibraries(libraries: readonly LibraryView[] | undefined): LibraryView[] {
-  return (libraries ?? []).filter((l) => l.type === 'clips' && l.deletingAt === null);
+/** Filler libraries the caller can use for a preset (not being deleted). */
+function clipLibraries(libraries: readonly LibraryView[] | undefined, types: LibraryTypes | undefined): LibraryView[] {
+  return (libraries ?? []).filter((l) => isFillerLibrary(l, types) && l.deletingAt === null);
 }
 
 /**
@@ -34,11 +34,12 @@ export function FillerPresetsPage() {
   const options = useLiveTvOptions();
   const presets = useFillerPresets();
   const libraries = useLibraries();
+  const types = useLibraryTypes();
   const [editing, setEditing] = useState<Editing | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const canCreate = options.data?.canCreateChannels === true;
   const editable = presets.data?.filter((p) => p.canEdit) ?? [];
-  const usable = clipLibraries(libraries.data);
+  const usable = clipLibraries(libraries.data, types.data);
   const { refetch } = presets;
 
   const open = (next: Editing) => {

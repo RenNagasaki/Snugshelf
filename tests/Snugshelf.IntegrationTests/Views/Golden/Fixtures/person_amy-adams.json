@@ -1,0 +1,817 @@
+{
+  "route": "person/{amy-adams}",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "person/{amy-adams}",
+      "title": "Amy Adams",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "image",
+                "v": 1,
+                "props": {
+                  "url": {
+                    "$bind": "view.poster"
+                  },
+                  "aspect": "2:3"
+                },
+                "a11y": {
+                  "decorative": true
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "name"
+                  },
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "knownFor"
+                  },
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "biography"
+                  },
+                  "style": "body"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "PersonView",
+            "item": {
+              "id": "{amy-adams}",
+              "name": "Amy Adams",
+              "photoUrl": null,
+              "items": [
+                {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "biography": null,
+              "birthDate": null,
+              "deathDate": null,
+              "birthPlace": null,
+              "knownFor": null,
+              "labels": {},
+              "view": {
+                "route": "person/{amy-adams}"
+              }
+            },
+            "source": {
+              "operation": "getPerson",
+              "url": "/api/v1/people/{amy-adams}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "titles",
+          "title": "Im Regal",
+          "block": {
+            "type": "grid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?personId={amy-adams}&sort=title&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "person/{amy-adams}",
+      "title": "Amy Adams",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "personHeader",
+            "v": 1,
+            "props": {
+              "name": {
+                "$bind": "name"
+              },
+              "photo": {
+                "$bind": "view.poster"
+              },
+              "knownFor": {
+                "$bind": "knownFor"
+              },
+              "biography": {
+                "$bind": "biography"
+              }
+            }
+          },
+          "data": {
+            "model": "PersonView",
+            "item": {
+              "id": "{amy-adams}",
+              "name": "Amy Adams",
+              "photoUrl": null,
+              "items": [
+                {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "biography": null,
+              "birthDate": null,
+              "deathDate": null,
+              "birthPlace": null,
+              "knownFor": null,
+              "labels": {},
+              "view": {
+                "route": "person/{amy-adams}"
+              }
+            },
+            "source": {
+              "operation": "getPerson",
+              "url": "/api/v1/people/{amy-adams}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "titles",
+          "title": "Im Regal",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "watched": {
+                  "$bind": "userState.watched"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?personId={amy-adams}&sort=title&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "person/{amy-adams}",
+      "title": "Amy Adams",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "personHeader",
+            "v": 1,
+            "props": {
+              "name": {
+                "$bind": "name"
+              },
+              "photo": {
+                "$bind": "view.poster"
+              },
+              "knownFor": {
+                "$bind": "knownFor"
+              },
+              "biography": {
+                "$bind": "biography"
+              }
+            }
+          },
+          "data": {
+            "model": "PersonView",
+            "item": {
+              "id": "{amy-adams}",
+              "name": "Amy Adams",
+              "photoUrl": null,
+              "items": [
+                {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "biography": null,
+              "birthDate": null,
+              "deathDate": null,
+              "birthPlace": null,
+              "knownFor": null,
+              "labels": {},
+              "view": {
+                "route": "person/{amy-adams}"
+              }
+            },
+            "source": {
+              "operation": "getPerson",
+              "url": "/api/v1/people/{amy-adams}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "titles",
+          "title": "Im Regal",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "watched": {
+                  "$bind": "userState.watched"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?personId={amy-adams}&sort=title&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "person/{amy-adams}",
+      "title": "Amy Adams",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "personHeader",
+            "v": 1,
+            "props": {
+              "name": {
+                "$bind": "name"
+              },
+              "photo": {
+                "$bind": "view.poster"
+              },
+              "knownFor": {
+                "$bind": "knownFor"
+              },
+              "biography": {
+                "$bind": "biography"
+              }
+            }
+          },
+          "data": {
+            "model": "PersonView",
+            "item": {
+              "id": "{amy-adams}",
+              "name": "Amy Adams",
+              "photoUrl": null,
+              "items": [
+                {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "biography": null,
+              "birthDate": null,
+              "deathDate": null,
+              "birthPlace": null,
+              "knownFor": null,
+              "labels": {},
+              "view": {
+                "route": "person/{amy-adams}"
+              }
+            },
+            "source": {
+              "operation": "getPerson",
+              "url": "/api/v1/people/{amy-adams}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "titles",
+          "title": "Im Regal",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "watched": {
+                  "$bind": "userState.watched"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?personId={amy-adams}&sort=title&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

@@ -8,7 +8,7 @@ import { shelfLibraries } from '../browse/carouselChoice';
 import { ErrorText } from '../ui/forms';
 import { IconButton } from '../ui/IconButton';
 import { itemKeys } from '../ui/items';
-import { useLibraries } from '../ui/libraries';
+import { useLibraries, useLibraryTypes } from '../ui/libraries';
 import { useMe } from '../ui/me';
 import { usePopover } from './popover';
 import {
@@ -58,7 +58,8 @@ export function SurpriseBlock({ libraryId }: { readonly libraryId?: string | und
   const id = useId();
   const me = useMe();
   const libraries = useLibraries();
-  const selectable = useMemo(() => shelfLibraries(libraries.data ?? []), [libraries.data]);
+  const types = useLibraryTypes();
+  const selectable = useMemo(() => shelfLibraries(libraries.data ?? [], types.data), [libraries.data, types.data]);
   const { filters, set } = useSurpriseFilters(me.data?.id, surpriseContext(libraryId));
   const query = surpriseQuery(filters, libraryId, selectable.map((l) => l.id));
   const { open, panelId, boxRef, panelRef, toggleRef, onKeyDown, onBlur, onToggle } = usePopover();

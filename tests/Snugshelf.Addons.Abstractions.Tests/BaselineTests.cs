@@ -37,12 +37,12 @@ public sealed class BaselineTests
     }
 
     [Fact]
-    public void Contract_version_is_1_2_0_independent_of_the_server()
+    public void Contract_version_is_1_3_0_independent_of_the_server()
     {
         var assembly = typeof(ContractInfo).Assembly;
 
         Assert.Equal(
-            (new Version(1, 2, 0, 0), "1.2.0"),
+            (new Version(1, 3, 0, 0), "1.3.0"),
             (assembly.GetName().Version, assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]));
     }
 
@@ -51,7 +51,7 @@ public sealed class BaselineTests
     {
         var informational = typeof(ContractInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
 
-        Assert.Equal(("1.2.0", "1.2.0"), (ContractInfo.Version, informational));
+        Assert.Equal(("1.3.0", "1.3.0"),(ContractInfo.Version, informational));
     }
 
     [Fact]

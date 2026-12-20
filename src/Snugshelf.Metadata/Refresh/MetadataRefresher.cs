@@ -82,7 +82,7 @@ public sealed partial class MetadataRefresher(
     ImageStore images,
     PersonPhotoFiles personPhotos,
     AgeRatingTables ageRatings,
-    IEnumerable<ILibraryTypeHandler> handlers,
+    ILibraryTypeRegistry libraryTypes,
     IEnumerable<IItemMergeParticipant> participants,
     ThemeFiles themes,
     IThemeSourceProvider themeSources,
@@ -92,6 +92,9 @@ public sealed partial class MetadataRefresher(
     ILogger<MetadataRefresher> logger)
 {
     private static readonly string[] IdentityProviders = ["tmdb", "imdb", "tvdb"];
+
+    // The registry is frozen after this singleton is built, so it is read on use.
+    private IReadOnlyList<ILibraryTypeHandler> handlers => libraryTypes.All;
 
     public Task<RefreshOutcome> RefreshAsync(SnugshelfDbContext db, Library library, Item item, CancellationToken cancellationToken) =>
         RefreshAsync(db, library, item, null, null, cancellationToken);

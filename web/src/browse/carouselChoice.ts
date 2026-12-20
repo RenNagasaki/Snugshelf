@@ -5,7 +5,7 @@ import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
 import type { ServerEvent } from '../events/sse';
 import { itemKeys } from '../ui/items';
-import { isBrowsableLibrary, useLibraries, type LibraryView } from '../ui/libraries';
+import { isBrowsableLibrary, useLibraries, useLibraryTypes, type LibraryTypes, type LibraryView } from '../ui/libraries';
 import { useMe } from '../ui/me';
 import type { CarouselMode } from './home';
 
@@ -40,9 +40,9 @@ function sameChoice(a: CarouselChoice, b: CarouselChoice): boolean {
   return a.mode === b.mode && a.libraryIds.length === b.libraryIds.length && a.libraryIds.every((id, i) => id === b.libraryIds[i]);
 }
 
-/** The libraries the random mode can draw from: the server's selectable set (visible, not deleting, no clips). */
-export function shelfLibraries(libraries: readonly LibraryView[]): LibraryView[] {
-  return libraries.filter((l) => l.deletingAt === null && isBrowsableLibrary(l));
+/** The libraries the random mode can draw from: the server's selectable set (visible, not deleting, browsable types). */
+export function shelfLibraries(libraries: readonly LibraryView[], types: LibraryTypes | undefined): LibraryView[] {
+  return libraries.filter((l) => l.deletingAt === null && isBrowsableLibrary(l, types));
 }
 
 /** `choice` with library `id` ticked or not, limited to `selectable` so a vanished library is not sent again. */
@@ -162,10 +162,14 @@ export function useHomeCarouselChoice() {
   const { api } = useServices();
   const me = useMe();
   const libraries = useLibraries();
+  const types = useLibraryTypes();
   const client = useQueryClient();
   const saver = useMemo(() => carouselSaverFor(client, api), [client, api]);
   const state = useSyncExternalStore(saver.subscribe, saver.getSnapshot);
-  const shelves = useMemo(() => (libraries.data === undefined ? undefined : shelfLibraries(libraries.data)), [libraries.data]);
+  const shelves = useMemo(
+    () => (libraries.data === undefined || types.data === undefined ? undefined : shelfLibraries(libraries.data, types.data)),
+    [libraries.data, types.data],
+  );
   const save = useCallback(
     (next: CarouselChoice) => {
       saver.set(next);

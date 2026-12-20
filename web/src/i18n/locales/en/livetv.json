@@ -301,7 +301,8 @@
     },
     "livetv": {
       "capacity": "No more channels can run right now. Try again later.",
-      "bitrate_limit": "This channel has no quality that fits your bandwidth limit."
+      "bitrate_limit": "This channel has no quality that fits your bandwidth limit.",
+      "fillers_unavailable": "A channel plays without filler because the addon of its filler libraries’ type is disabled or missing. Enable or install the addon and restart the server to bring the filler back."
     },
     "filler_preset": {
       "not_found": "This filler preset does not exist.",

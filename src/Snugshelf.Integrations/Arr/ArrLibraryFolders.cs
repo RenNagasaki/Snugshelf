@@ -13,16 +13,13 @@ public sealed record ArrKindLibrary(Guid LibraryId, ArrKind? Kind, IReadOnlyList
 
 /// <summary>
 /// Libraries by *arr kind (D145). The kind comes from the content kind of the library type
-/// (<see cref="LibraryContentKinds"/>) through <see cref="ArrKinds.ForContent"/>; libraries with <c>DeletingAt</c> never
-/// count. Replaces the library link of D20 for webhook, coverage, placement and warnings.
+/// (<see cref="ILibraryTypeRegistry.ContentKindOf"/>, read on use) through <see cref="ArrKinds.ForContent"/>; libraries
+/// with <c>DeletingAt</c> never count, a type not registered at this start has none. Replaces the library link of D20
+/// for webhook, coverage, placement and warnings.
 /// </summary>
-public sealed class ArrLibraryFolders
+public sealed class ArrLibraryFolders(ILibraryTypeRegistry libraryTypes)
 {
-    private readonly IReadOnlyDictionary<string, ContentKind?> kinds;
-
-    public ArrLibraryFolders(IEnumerable<ILibraryTypeHandler> handlers) => kinds = LibraryContentKinds.Map(handlers);
-
-    public ArrKind? KindOf(string libraryType) => ArrKinds.ForContent(kinds.GetValueOrDefault(libraryType));
+    public ArrKind? KindOf(string libraryType) => ArrKinds.ForContent(libraryTypes.ContentKindOf(libraryType));
 
     /// <summary>Every library without <c>DeletingAt</c>, ordered by id, folders ordered ordinally.</summary>
     public async Task<IReadOnlyList<ArrKindLibrary>> LoadAsync(SnugshelfDbContext db, CancellationToken cancellationToken)

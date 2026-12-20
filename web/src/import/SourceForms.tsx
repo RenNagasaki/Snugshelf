@@ -6,7 +6,7 @@ import { ApiError } from '../api/problem';
 import { useServices } from '../app/context';
 import { ErrorText, Field, useErrorText } from '../ui/forms';
 import { IconButton } from '../ui/IconButton';
-import { isBrowsableLibrary, useLibraries } from '../ui/libraries';
+import { isBrowsableLibrary, useLibraries, useLibraryTypes } from '../ui/libraries';
 import {
   draftFromSource,
   importKeys,
@@ -115,7 +115,8 @@ function LibraryMapping({
 }) {
   const { t } = useTranslation();
   const libraries = useLibraries();
-  const active = libraries.data?.filter((l) => l.deletingAt === null && isBrowsableLibrary(l)) ?? [];
+  const types = useLibraryTypes();
+  const active = libraries.data?.filter((l) => l.deletingAt === null && isBrowsableLibrary(l, types.data)) ?? [];
   return (
     <fieldset>
       <legend>{t('admin.import.libraries')}</legend>

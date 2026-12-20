@@ -15,6 +15,7 @@ import { posterTone } from './Image';
 import type { ItemCard, ItemDetail } from './items';
 import { cardSubtitle, PosterCard } from './PosterCard';
 import { gridColumns, gridRows, VirtualGrid } from './VirtualGrid';
+import { withLibraryApi } from './testLibraryTypes';
 
 const userState = { watched: false, playCount: 0, favorite: false, watchlist: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
 
@@ -42,7 +43,7 @@ function services(fetch: (request: Request) => Promise<Response>, listeners = ne
       return () => listeners.delete(listener);
     },
   } as unknown as EventHub;
-  return { baseUrl: '/base', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
+  return { baseUrl: '/base', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryApi(fetch) }), events };
 }
 
 /** Rendert `content` unter einem Router mit `/item/$id`, damit Links und Navigation gehen. */

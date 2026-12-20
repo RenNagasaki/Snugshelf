@@ -2,7 +2,11 @@
   "app": {
     "name": "Snugshelf",
     "loading": "Loading …",
-    "adminOnly": "This page is for admins only."
+    "adminOnly": "This page is for admins only.",
+    "onlyInApp": {
+      "library": "This shelf is only available in an app.",
+      "item": "This title is only available in an app."
+    }
   },
   "nav": {
     "discover": "Browse",

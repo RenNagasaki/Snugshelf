@@ -1,0 +1,1099 @@
+{
+  "route": "library/{lib-movies}/collections",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "library/{lib-movies}/collections",
+      "title": "Filme",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Start",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}/start",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Start"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Regal",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}/shelf",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Regal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Kollektionen",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}/collections",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Kollektionen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Genres",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}/genres",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Genres"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "collections",
+          "block": {
+            "type": "grid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "name"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "CollectionView",
+            "items": [
+              {
+                "id": "{collection}",
+                "name": "Abend",
+                "kind": "manual",
+                "provider": null,
+                "shared": false,
+                "libraryId": "{lib-movies}",
+                "canEdit": true,
+                "itemCount": 2,
+                "preview": [
+                  {
+                    "id": "{arrival}",
+                    "libraryId": "{lib-movies}",
+                    "kind": "movie",
+                    "title": "Arrival",
+                    "year": 2016,
+                    "indexNumber": null,
+                    "parentIndexNumber": null,
+                    "showId": null,
+                    "showTitle": null,
+                    "poster": {
+                      "id": "{image-arrival-poster}",
+                      "kind": "poster",
+                      "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                      "blurHash": null
+                    },
+                    "userState": {
+                      "watched": false,
+                      "playCount": 0,
+                      "favorite": true,
+                      "rating": null,
+                      "lastPlayedAt": null,
+                      "positionTicks": 0,
+                      "unwatchedCount": null,
+                      "watchlist": false
+                    },
+                    "runtimeSeconds": null,
+                    "deleteAt": null,
+                    "labels": {
+                      "subtitle": "2016"
+                    },
+                    "view": {
+                      "route": "item/{arrival}",
+                      "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                    }
+                  },
+                  {
+                    "id": "{dune}",
+                    "libraryId": "{lib-movies}",
+                    "kind": "movie",
+                    "title": "Dune",
+                    "year": 2021,
+                    "indexNumber": null,
+                    "parentIndexNumber": null,
+                    "showId": null,
+                    "showTitle": null,
+                    "poster": null,
+                    "userState": {
+                      "watched": false,
+                      "playCount": 0,
+                      "favorite": false,
+                      "rating": null,
+                      "lastPlayedAt": null,
+                      "positionTicks": 0,
+                      "unwatchedCount": null,
+                      "watchlist": true
+                    },
+                    "runtimeSeconds": null,
+                    "deleteAt": null,
+                    "labels": {
+                      "subtitle": "2021"
+                    },
+                    "view": {
+                      "route": "item/{dune}"
+                    }
+                  }
+                ],
+                "filter": null,
+                "containsItem": null,
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "subtitle": "2 Titel"
+                },
+                "view": {
+                  "route": "collection/{collection}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listLibraryCollections",
+              "url": "/api/v1/libraries/{lib-movies}/collections",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "user-language"
+          ],
+          "empty": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "In diesem Regal gibt es noch keine Kollektionen.",
+                  "style": "headline"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "create",
+          "title": "Neue Kollektion",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "libraryId": "{lib-movies}",
+                "kind": "manual",
+                "name": ""
+              }
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true,
+                  "maxLength": 300
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "createCollection",
+              "method": "POST",
+              "url": "/api/v1/collections",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "collections"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Kollektion anlegen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Full": {
+      "format": 1,
+      "route": "library/{lib-movies}/collections",
+      "title": "Filme",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "collections",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-movies}/start"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-movies}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-movies}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-movies}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "collections",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "name"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "CollectionView",
+            "items": [
+              {
+                "id": "{collection}",
+                "name": "Abend",
+                "kind": "manual",
+                "provider": null,
+                "shared": false,
+                "libraryId": "{lib-movies}",
+                "canEdit": true,
+                "itemCount": 2,
+                "preview": [
+                  {
+                    "id": "{arrival}",
+                    "libraryId": "{lib-movies}",
+                    "kind": "movie",
+                    "title": "Arrival",
+                    "year": 2016,
+                    "indexNumber": null,
+                    "parentIndexNumber": null,
+                    "showId": null,
+                    "showTitle": null,
+                    "poster": {
+                      "id": "{image-arrival-poster}",
+                      "kind": "poster",
+                      "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                      "blurHash": null
+                    },
+                    "userState": {
+                      "watched": false,
+                      "playCount": 0,
+                      "favorite": true,
+                      "rating": null,
+                      "lastPlayedAt": null,
+                      "positionTicks": 0,
+                      "unwatchedCount": null,
+                      "watchlist": false
+                    },
+                    "runtimeSeconds": null,
+                    "deleteAt": null,
+                    "labels": {
+                      "subtitle": "2016"
+                    },
+                    "view": {
+                      "route": "item/{arrival}",
+                      "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                    }
+                  },
+                  {
+                    "id": "{dune}",
+                    "libraryId": "{lib-movies}",
+                    "kind": "movie",
+                    "title": "Dune",
+                    "year": 2021,
+                    "indexNumber": null,
+                    "parentIndexNumber": null,
+                    "showId": null,
+                    "showTitle": null,
+                    "poster": null,
+                    "userState": {
+                      "watched": false,
+                      "playCount": 0,
+                      "favorite": false,
+                      "rating": null,
+                      "lastPlayedAt": null,
+                      "positionTicks": 0,
+                      "unwatchedCount": null,
+                      "watchlist": true
+                    },
+                    "runtimeSeconds": null,
+                    "deleteAt": null,
+                    "labels": {
+                      "subtitle": "2021"
+                    },
+                    "view": {
+                      "route": "item/{dune}"
+                    }
+                  }
+                ],
+                "filter": null,
+                "containsItem": null,
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "subtitle": "2 Titel"
+                },
+                "view": {
+                  "route": "collection/{collection}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listLibraryCollections",
+              "url": "/api/v1/libraries/{lib-movies}/collections",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "In diesem Regal gibt es noch keine Kollektionen."
+            }
+          }
+        },
+        {
+          "id": "create",
+          "title": "Neue Kollektion",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "libraryId": "{lib-movies}",
+                "kind": "manual",
+                "name": ""
+              }
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true,
+                  "maxLength": 300
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "createCollection",
+              "method": "POST",
+              "url": "/api/v1/collections",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "collections"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Kollektion anlegen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Apple": {
+      "format": 1,
+      "route": "library/{lib-movies}/collections",
+      "title": "Filme",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "collections",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-movies}/start"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-movies}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-movies}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-movies}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "collections",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "name"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "CollectionView",
+            "items": [
+              {
+                "id": "{collection}",
+                "name": "Abend",
+                "kind": "manual",
+                "provider": null,
+                "shared": false,
+                "libraryId": "{lib-movies}",
+                "canEdit": true,
+                "itemCount": 2,
+                "preview": [
+                  {
+                    "id": "{arrival}",
+                    "libraryId": "{lib-movies}",
+                    "kind": "movie",
+                    "title": "Arrival",
+                    "year": 2016,
+                    "indexNumber": null,
+                    "parentIndexNumber": null,
+                    "showId": null,
+                    "showTitle": null,
+                    "poster": {
+                      "id": "{image-arrival-poster}",
+                      "kind": "poster",
+                      "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                      "blurHash": null
+                    },
+                    "userState": {
+                      "watched": false,
+                      "playCount": 0,
+                      "favorite": true,
+                      "rating": null,
+                      "lastPlayedAt": null,
+                      "positionTicks": 0,
+                      "unwatchedCount": null,
+                      "watchlist": false
+                    },
+                    "runtimeSeconds": null,
+                    "deleteAt": null,
+                    "labels": {
+                      "subtitle": "2016"
+                    },
+                    "view": {
+                      "route": "item/{arrival}",
+                      "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                    }
+                  },
+                  {
+                    "id": "{dune}",
+                    "libraryId": "{lib-movies}",
+                    "kind": "movie",
+                    "title": "Dune",
+                    "year": 2021,
+                    "indexNumber": null,
+                    "parentIndexNumber": null,
+                    "showId": null,
+                    "showTitle": null,
+                    "poster": null,
+                    "userState": {
+                      "watched": false,
+                      "playCount": 0,
+                      "favorite": false,
+                      "rating": null,
+                      "lastPlayedAt": null,
+                      "positionTicks": 0,
+                      "unwatchedCount": null,
+                      "watchlist": true
+                    },
+                    "runtimeSeconds": null,
+                    "deleteAt": null,
+                    "labels": {
+                      "subtitle": "2021"
+                    },
+                    "view": {
+                      "route": "item/{dune}"
+                    }
+                  }
+                ],
+                "filter": null,
+                "containsItem": null,
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "subtitle": "2 Titel"
+                },
+                "view": {
+                  "route": "collection/{collection}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listLibraryCollections",
+              "url": "/api/v1/libraries/{lib-movies}/collections",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "In diesem Regal gibt es noch keine Kollektionen."
+            }
+          }
+        },
+        {
+          "id": "create",
+          "title": "Neue Kollektion",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "libraryId": "{lib-movies}",
+                "kind": "manual",
+                "name": ""
+              }
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true,
+                  "maxLength": 300
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "createCollection",
+              "method": "POST",
+              "url": "/api/v1/collections",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "collections"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Kollektion anlegen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Tv": {
+      "format": 1,
+      "route": "library/{lib-movies}/collections",
+      "title": "Filme",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "collections",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-movies}/start"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-movies}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-movies}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-movies}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "collections",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "name"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "CollectionView",
+            "items": [
+              {
+                "id": "{collection}",
+                "name": "Abend",
+                "kind": "manual",
+                "provider": null,
+                "shared": false,
+                "libraryId": "{lib-movies}",
+                "canEdit": true,
+                "itemCount": 2,
+                "preview": [
+                  {
+                    "id": "{arrival}",
+                    "libraryId": "{lib-movies}",
+                    "kind": "movie",
+                    "title": "Arrival",
+                    "year": 2016,
+                    "indexNumber": null,
+                    "parentIndexNumber": null,
+                    "showId": null,
+                    "showTitle": null,
+                    "poster": {
+                      "id": "{image-arrival-poster}",
+                      "kind": "poster",
+                      "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                      "blurHash": null
+                    },
+                    "userState": {
+                      "watched": false,
+                      "playCount": 0,
+                      "favorite": true,
+                      "rating": null,
+                      "lastPlayedAt": null,
+                      "positionTicks": 0,
+                      "unwatchedCount": null,
+                      "watchlist": false
+                    },
+                    "runtimeSeconds": null,
+                    "deleteAt": null,
+                    "labels": {
+                      "subtitle": "2016"
+                    },
+                    "view": {
+                      "route": "item/{arrival}",
+                      "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                    }
+                  },
+                  {
+                    "id": "{dune}",
+                    "libraryId": "{lib-movies}",
+                    "kind": "movie",
+                    "title": "Dune",
+                    "year": 2021,
+                    "indexNumber": null,
+                    "parentIndexNumber": null,
+                    "showId": null,
+                    "showTitle": null,
+                    "poster": null,
+                    "userState": {
+                      "watched": false,
+                      "playCount": 0,
+                      "favorite": false,
+                      "rating": null,
+                      "lastPlayedAt": null,
+                      "positionTicks": 0,
+                      "unwatchedCount": null,
+                      "watchlist": true
+                    },
+                    "runtimeSeconds": null,
+                    "deleteAt": null,
+                    "labels": {
+                      "subtitle": "2021"
+                    },
+                    "view": {
+                      "route": "item/{dune}"
+                    }
+                  }
+                ],
+                "filter": null,
+                "containsItem": null,
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "subtitle": "2 Titel"
+                },
+                "view": {
+                  "route": "collection/{collection}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listLibraryCollections",
+              "url": "/api/v1/libraries/{lib-movies}/collections",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "library-changed:{lib-movies}",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "In diesem Regal gibt es noch keine Kollektionen."
+            }
+          }
+        },
+        {
+          "id": "create",
+          "title": "Neue Kollektion",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "libraryId": "{lib-movies}",
+                "kind": "manual",
+                "name": ""
+              }
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true,
+                  "maxLength": 300
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "createCollection",
+              "method": "POST",
+              "url": "/api/v1/collections",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "collections"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Kollektion anlegen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -7,6 +7,7 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import type { ServerEvent } from '../events/sse';
+import { withLibraryTypes } from '../ui/testLibraryTypes';
 
 /* Fake API, events and router for the component tests of the area (only tests import this file). */
 export const json = (body: unknown, status = 200) =>
@@ -53,7 +54,7 @@ export function fakeServices(handler: Handler, auth: AuthState = user) {
     },
   } as unknown as EventHub;
   const session = { subscribe: () => () => undefined, getState: () => auth } as unknown as AuthSession;
-  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
+  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events };
   const send = (type: string, data: unknown) => {
     act(() => {
       for (const listener of listeners) listener({ id: undefined, type, data: JSON.stringify(data) });

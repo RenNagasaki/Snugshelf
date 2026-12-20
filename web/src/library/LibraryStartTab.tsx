@@ -11,12 +11,14 @@ import { libraryHomeQuery } from '../browse/queries';
 import { SurpriseBlock } from '../surprise/SurpriseBlock';
 import { readCachedAppearance, useAppearance } from '../ui/appearance';
 import { ErrorText } from '../ui/forms';
+import { useLibraryTypes } from '../ui/libraries';
 import { LibraryFrame } from './LibraryTabs';
 import { libraryRows } from './libraryHome';
 import '../browse/browse.css';
 
 function LibraryHome({ libraryId, libraryName, libraryType }: { readonly libraryId: string; readonly libraryName: string; readonly libraryType: string }) {
   const { t } = useTranslation();
+  const types = useLibraryTypes();
   const { api } = useServices();
   const appearance = useAppearance();
   const home = useQuery(libraryHomeQuery(api, libraryId));
@@ -36,7 +38,7 @@ function LibraryHome({ libraryId, libraryName, libraryType }: { readonly library
       {homeHero && <HomeCarousel cards={featuredCards(hubs)} mode={featuredMode(hubs)} onReshuffle={reshuffle} />}
       <ContinueWatching cards={continueCards(hubs)} />
       {fresh !== undefined && <HubRow hub={fresh} title={t('home.fresh')} />}
-      {libraryRows(hubs, libraryType).map((hub) => (
+      {libraryRows(hubs, types.data?.get(libraryType)?.series === true).map((hub) => (
         <HubRow key={hub.key} hub={hub} title={hubTitle(t, hub, names)} />
       ))}
       <SurpriseBlock libraryId={libraryId} />

@@ -4,6 +4,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
@@ -25,6 +26,7 @@ public sealed partial class TrickplayJobHandler(
     TrickplayFiles files,
     TrickplayExtractor extractor,
     IItemKinds kinds,
+    ILibraryTypeRegistry libraryTypes,
     TimeProvider time,
     ILogger<TrickplayJobHandler> logger) : IJobHandler
 {
@@ -37,6 +39,11 @@ public sealed partial class TrickplayJobHandler(
     public async Task RunAsync(IJobContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (await TypeUnavailableAsync(context, cancellationToken).ConfigureAwait(false))
+        {
+            context.SetResult(new Dictionary<string, long>(StringComparer.Ordinal) { [LibraryJobResults.TypeUnavailable] = 1 });
+            return;
+        }
         if (FfmpegTools.Ffmpeg is not { } ffmpeg)
             throw new JobFailedException(FfmpegUnavailableCode, "ffmpeg not found.");
         var parameters = context.ReadParameters<TrickplayJobParameters>() ?? new TrickplayJobParameters();
@@ -88,6 +95,16 @@ public sealed partial class TrickplayJobHandler(
         LogFinished(logger, created, failed, skipped);
     }
 
+    /// <summary>A library target whose type is not registered at this start (ADDONS.md 9.2) gets no previews until it is back.</summary>
+    private async Task<bool> TypeUnavailableAsync(IJobContext context, CancellationToken cancellationToken)
+    {
+        if (context.TargetType != JobTargetTypes.Library || context.TargetId is not { } libraryId)
+            return false;
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var type = await db.Libraries.AsNoTracking().Where(l => l.Id == libraryId).Select(l => l.Type).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return type is not null && !libraryTypes.IsRegistered(type);
+    }
+
     private async Task<List<Guid>> ItemIdsAsync(IJobContext context, TrickplayJobParameters parameters, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -95,6 +112,13 @@ public sealed partial class TrickplayJobHandler(
         var items = db.VisibleItemsFor(ItemViewer.Admin(Guid.Empty)).Where(i => progress.Contains(i.Kind));
         if (context.TargetType == JobTargetTypes.Library && context.TargetId is { } libraryId)
             items = items.Where(i => i.LibraryId == libraryId);
+        else
+        {
+            var libraries = await db.Libraries.AsNoTracking().Select(l => new { l.Id, l.Type }).ToListAsync(cancellationToken).ConfigureAwait(false);
+            var unavailable = libraries.Where(l => !libraryTypes.IsRegistered(l.Type)).Select(l => l.Id).ToList();
+            if (unavailable.Count > 0)
+                items = items.Where(i => !unavailable.Contains(i.LibraryId));
+        }
         if (parameters.ItemIds is null)
             return await items.OrderBy(i => i.Id).Select(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
         var found = new List<Guid>();

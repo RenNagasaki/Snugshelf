@@ -66,4 +66,5 @@ public enum ContentKind
 /// <param name="Role">The neutral role core features decide by.</param>
 /// <param name="Flags">Progress, listed, filler-capable.</param>
 /// <param name="ContentKind">Only for top-level kinds that catalogue providers know, else <c>null</c>.</param>
-public sealed record ItemKindDescriptor(ItemKind Kind, ItemKindRole Role, ItemKindFlags Flags, ContentKind? ContentKind);
+/// <param name="Engine">The native engine a playable kind plays with (ADDONS.md 5.3), <c>null</c> for a container.</param>
+public sealed record ItemKindDescriptor(ItemKind Kind, ItemKindRole Role, ItemKindFlags Flags, ContentKind? ContentKind, string? Engine = null);

@@ -1,20 +1,22 @@
-using Snugshelf.Core.Entities;
-using Snugshelf.Core.Items.Kinds;
+using Snugshelf.Addons.Abstractions.LibraryTypes;
 
 namespace Snugshelf.LibraryTypes.Video;
 
-/// <summary>The video item kinds with their role, flags and content kind (D165); the clip values reproduce the clip exclusions.</summary>
+/// <summary>
+/// The video item kinds with their role, flags, content kind and engine (D165, contract 1.3.0); the clip values
+/// reproduce the clip exclusions.
+/// </summary>
 public static class VideoKindDescriptors
 {
-    public static readonly ItemKindDescriptor Movie =
-        new(VideoKinds.Movie, ItemKindRole.Standalone, ItemKindFlags.Progress | ItemKindFlags.Listed, ContentKind.Movie);
+    public static readonly KindDescriptor Movie =
+        new(VideoKinds.Movie.Value, KindRole.Standalone, KindFlags.Progress | KindFlags.Listed, KindContent.Movie, Engines.VideoPlayer);
 
-    public static readonly ItemKindDescriptor Show = new(VideoKinds.Show, ItemKindRole.Series, ItemKindFlags.Listed, ContentKind.Series);
+    public static readonly KindDescriptor Show = new(VideoKinds.Show.Value, KindRole.Series, KindFlags.Listed, KindContent.Series);
 
-    public static readonly ItemKindDescriptor Season = new(VideoKinds.Season, ItemKindRole.SeriesGroup, ItemKindFlags.Listed, null);
+    public static readonly KindDescriptor Season = new(VideoKinds.Season.Value, KindRole.SeriesGroup, KindFlags.Listed);
 
-    public static readonly ItemKindDescriptor Episode =
-        new(VideoKinds.Episode, ItemKindRole.SeriesEntry, ItemKindFlags.Progress | ItemKindFlags.Listed, null);
+    public static readonly KindDescriptor Episode =
+        new(VideoKinds.Episode.Value, KindRole.SeriesEntry, KindFlags.Progress | KindFlags.Listed, engine: Engines.VideoPlayer);
 
-    public static readonly ItemKindDescriptor Clip = new(VideoKinds.Clip, ItemKindRole.Standalone, ItemKindFlags.FillerCapable, null);
+    public static readonly KindDescriptor Clip = new(VideoKinds.Clip.Value, KindRole.Standalone, KindFlags.FillerCapable, engine: Engines.VideoPlayer);
 }

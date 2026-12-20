@@ -11,13 +11,14 @@ import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { CandidatePoster } from '../metadata/FixMatchDialog';
 import { AdminSettingsPage, liveTvCreatorsValues, liveTvPlaybackValues } from './settings';
+import { withLibraryTypes } from '../ui/testLibraryTypes';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 function renderWith(component: () => ReactNode, fetch: (request: Request) => Promise<Response> = () => Promise.resolve(json({}, 501))) {
   const state: AuthState = { status: 'signedIn', userId: 'admin-1', role: 'admin', deviceId: 'd1' };
   const session = { subscribe: () => () => undefined, getState: () => state } as unknown as AuthSession;
-  const services: AppServices = { baseUrl: '/base', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
+  const services: AppServices = { baseUrl: '/base', session, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events: {} as unknown as EventHub };
   const root = createRootRoute({ component });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
   render(
@@ -46,7 +47,7 @@ function settingsApi(puts: unknown[], stored: typeof savedView = savedView) {
   return async (request: Request) => {
     const path = new URL(request.url).pathname;
     if (request.method === 'GET' && path === '/api/v1/server-settings') return json(stored);
-    if (request.method === 'GET' && path === '/api/v1/libraries') return json([{ id: 'lib-a', name: 'Movies', deletingAt: null }, { id: 'lib-b', name: 'Shows', deletingAt: null }]);
+    if (request.method === 'GET' && path === '/api/v1/libraries') return json([{ id: 'lib-a', name: 'Movies', type: 'movies', deletingAt: null }, { id: 'lib-b', name: 'Shows', type: 'shows', deletingAt: null }]);
     if (request.method === 'PUT' && path === '/api/v1/server-settings') {
       const body = JSON.parse(await request.text()) as typeof savedView;
       puts.push(body);

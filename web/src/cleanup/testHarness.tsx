@@ -7,6 +7,7 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import type { ServerEvent } from '../events/sse';
+import { withLibraryTypes } from '../ui/testLibraryTypes';
 
 /* Gemockte API, Events und Router für die Komponententests des Bereichs (nur Tests importieren diese Datei). */
 export const json = (body: unknown, status = 200) =>
@@ -47,7 +48,7 @@ export function setup(handler: Handler, ui: ReactNode, auth: AuthState = admin) 
     },
   } as unknown as EventHub;
   const session = { subscribe: () => () => undefined, getState: () => auth } as unknown as AuthSession;
-  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
+  const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const root = createRootRoute({
     component: () => (

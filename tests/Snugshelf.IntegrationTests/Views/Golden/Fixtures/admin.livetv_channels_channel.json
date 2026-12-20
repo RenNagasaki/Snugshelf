@@ -1,0 +1,2318 @@
+{
+  "route": "livetv/channels/{channel}",
+  "user": "admin",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "livetv/channels/{channel}",
+      "title": "Kino",
+      "lang": "de",
+      "kind": "form",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "channel",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "version": 0,
+                "name": "Kino",
+                "number": 1,
+                "description": null,
+                "visibility": "allUsers",
+                "memberIds": [],
+                "playback": "default",
+                "profileKey": "1080p",
+                "lowProfileKey": null,
+                "timeZone": "UTC",
+                "audioLanguage": null,
+                "subtitleRule": "off",
+                "subtitleLanguage": null,
+                "logoPosition": "topLeft",
+                "logoMode": "always"
+              },
+              "label": "Kino bearbeiten"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true,
+                  "maxLength": 200
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "number",
+                  "label": "Nummer",
+                  "keyboard": "number"
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "description",
+                  "label": "Beschreibung",
+                  "multiline": true
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "visibility",
+                  "label": "Wer den Sender sieht",
+                  "options": [
+                    {
+                      "value": "private",
+                      "label": "Nur ich"
+                    },
+                    {
+                      "value": "allUsers",
+                      "label": "Alle"
+                    },
+                    {
+                      "value": "selected",
+                      "label": "Ausgewählte Personen"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "multiSelect",
+                "v": 1,
+                "props": {
+                  "name": "memberIds",
+                  "label": "Ausgewählte Personen",
+                  "help": "Gilt nur, wenn ausgewählte Personen den Sender sehen.",
+                  "options": [
+                    {
+                      "value": "{admin}",
+                      "label": "Admin"
+                    },
+                    {
+                      "value": "{bob}",
+                      "label": "Bob"
+                    },
+                    {
+                      "value": "{carl}",
+                      "label": "Carl"
+                    },
+                    {
+                      "value": "{jane}",
+                      "label": "Jane"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "playback",
+                  "label": "Wiedergabe",
+                  "options": [
+                    {
+                      "value": "default",
+                      "label": "Server-Vorgabe"
+                    },
+                    {
+                      "value": "clientStitching",
+                      "label": "In der App zusammengesetzt"
+                    },
+                    {
+                      "value": "liveHls",
+                      "label": "Als Livestream vom Server"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "profileKey",
+                  "label": "Qualität",
+                  "options": [
+                    {
+                      "value": "1080p",
+                      "label": "1080p (1080p)"
+                    },
+                    {
+                      "value": "720p",
+                      "label": "720p (720p)"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "lowProfileKey",
+                  "label": "Qualität bei wenig Bandbreite",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Keine"
+                    },
+                    {
+                      "value": "1080p",
+                      "label": "1080p (1080p)"
+                    },
+                    {
+                      "value": "720p",
+                      "label": "720p (720p)"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "timeZone",
+                  "label": "Zeitzone",
+                  "help": "IANA-Name wie Europe/Berlin."
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "audioLanguage",
+                  "label": "Audiosprache",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Keine"
+                    },
+                    {
+                      "value": "ara",
+                      "label": "العربية"
+                    },
+                    {
+                      "value": "chi",
+                      "label": "中文"
+                    },
+                    {
+                      "value": "cze",
+                      "label": "Čeština"
+                    },
+                    {
+                      "value": "dan",
+                      "label": "Dansk"
+                    },
+                    {
+                      "value": "dut",
+                      "label": "Nederlands"
+                    },
+                    {
+                      "value": "eng",
+                      "label": "English"
+                    },
+                    {
+                      "value": "fin",
+                      "label": "Suomi"
+                    },
+                    {
+                      "value": "fre",
+                      "label": "Français"
+                    },
+                    {
+                      "value": "ger",
+                      "label": "Deutsch"
+                    },
+                    {
+                      "value": "gre",
+                      "label": "Ελληνικά"
+                    },
+                    {
+                      "value": "heb",
+                      "label": "עברית"
+                    },
+                    {
+                      "value": "hin",
+                      "label": "हिन्दी"
+                    },
+                    {
+                      "value": "hun",
+                      "label": "Magyar"
+                    },
+                    {
+                      "value": "ita",
+                      "label": "Italiano"
+                    },
+                    {
+                      "value": "jpn",
+                      "label": "日本語"
+                    },
+                    {
+                      "value": "kor",
+                      "label": "한국어"
+                    },
+                    {
+                      "value": "nob",
+                      "label": "Norsk bokmål"
+                    },
+                    {
+                      "value": "nor",
+                      "label": "Norsk"
+                    },
+                    {
+                      "value": "pol",
+                      "label": "Polski"
+                    },
+                    {
+                      "value": "por",
+                      "label": "Português"
+                    },
+                    {
+                      "value": "rum",
+                      "label": "Română"
+                    },
+                    {
+                      "value": "rus",
+                      "label": "Русский"
+                    },
+                    {
+                      "value": "slo",
+                      "label": "Slovenčina"
+                    },
+                    {
+                      "value": "spa",
+                      "label": "Español"
+                    },
+                    {
+                      "value": "swe",
+                      "label": "Svenska"
+                    },
+                    {
+                      "value": "tur",
+                      "label": "Türkçe"
+                    },
+                    {
+                      "value": "ukr",
+                      "label": "Українська"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "subtitleRule",
+                  "label": "Untertitel",
+                  "options": [
+                    {
+                      "value": "off",
+                      "label": "Aus"
+                    },
+                    {
+                      "value": "forced",
+                      "label": "Nur Forced"
+                    },
+                    {
+                      "value": "language",
+                      "label": "In einer Sprache"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "subtitleLanguage",
+                  "label": "Untertitelsprache",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Keine"
+                    },
+                    {
+                      "value": "ara",
+                      "label": "العربية"
+                    },
+                    {
+                      "value": "chi",
+                      "label": "中文"
+                    },
+                    {
+                      "value": "cze",
+                      "label": "Čeština"
+                    },
+                    {
+                      "value": "dan",
+                      "label": "Dansk"
+                    },
+                    {
+                      "value": "dut",
+                      "label": "Nederlands"
+                    },
+                    {
+                      "value": "eng",
+                      "label": "English"
+                    },
+                    {
+                      "value": "fin",
+                      "label": "Suomi"
+                    },
+                    {
+                      "value": "fre",
+                      "label": "Français"
+                    },
+                    {
+                      "value": "ger",
+                      "label": "Deutsch"
+                    },
+                    {
+                      "value": "gre",
+                      "label": "Ελληνικά"
+                    },
+                    {
+                      "value": "heb",
+                      "label": "עברית"
+                    },
+                    {
+                      "value": "hin",
+                      "label": "हिन्दी"
+                    },
+                    {
+                      "value": "hun",
+                      "label": "Magyar"
+                    },
+                    {
+                      "value": "ita",
+                      "label": "Italiano"
+                    },
+                    {
+                      "value": "jpn",
+                      "label": "日本語"
+                    },
+                    {
+                      "value": "kor",
+                      "label": "한국어"
+                    },
+                    {
+                      "value": "nob",
+                      "label": "Norsk bokmål"
+                    },
+                    {
+                      "value": "nor",
+                      "label": "Norsk"
+                    },
+                    {
+                      "value": "pol",
+                      "label": "Polski"
+                    },
+                    {
+                      "value": "por",
+                      "label": "Português"
+                    },
+                    {
+                      "value": "rum",
+                      "label": "Română"
+                    },
+                    {
+                      "value": "rus",
+                      "label": "Русский"
+                    },
+                    {
+                      "value": "slo",
+                      "label": "Slovenčina"
+                    },
+                    {
+                      "value": "spa",
+                      "label": "Español"
+                    },
+                    {
+                      "value": "swe",
+                      "label": "Svenska"
+                    },
+                    {
+                      "value": "tur",
+                      "label": "Türkçe"
+                    },
+                    {
+                      "value": "ukr",
+                      "label": "Українська"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "logoPosition",
+                  "label": "Position der Senderkennung",
+                  "options": [
+                    {
+                      "value": "topLeft",
+                      "label": "Oben links"
+                    },
+                    {
+                      "value": "topRight",
+                      "label": "Oben rechts"
+                    },
+                    {
+                      "value": "bottomLeft",
+                      "label": "Unten links"
+                    },
+                    {
+                      "value": "bottomRight",
+                      "label": "Unten rechts"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "logoMode",
+                  "label": "Senderlogo zeigen",
+                  "options": [
+                    {
+                      "value": "always",
+                      "label": "Immer"
+                    },
+                    {
+                      "value": "intermittent",
+                      "label": "Ab und zu"
+                    }
+                  ]
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "updateChannel",
+              "method": "PATCH",
+              "url": "/api/v1/channels/{channel}",
+              "then": {
+                "type": "toast",
+                "text": "Gespeichert."
+              }
+            },
+            "a11y": {
+              "label": "Kino bearbeiten"
+            }
+          },
+          "staleOn": [
+            "channel:{channel}",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "more",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sendeplan von Kino",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "livetv/channels/{channel}/schedule"
+                },
+                "a11y": {
+                  "label": "Sendeplan von Kino"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sender neu planen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "resetChannel",
+                  "method": "POST",
+                  "url": "/api/v1/channels/{channel}/reset",
+                  "then": {
+                    "type": "toast",
+                    "text": "Der Sender wird neu geplant."
+                  },
+                  "confirm": {
+                    "title": "Sender neu planen",
+                    "message": "Verwirft die geplanten Sendungen und plant ab jetzt neu.",
+                    "confirmLabel": "Sender neu planen",
+                    "destructive": true
+                  }
+                },
+                "a11y": {
+                  "label": "Sender neu planen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "channel:{channel}",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "livetv/channels/{channel}",
+      "title": "Kino",
+      "lang": "de",
+      "kind": "form",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "channel",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "version": 0,
+                "name": "Kino",
+                "number": 1,
+                "description": null,
+                "visibility": "allUsers",
+                "memberIds": [],
+                "playback": "default",
+                "profileKey": "1080p",
+                "lowProfileKey": null,
+                "timeZone": "UTC",
+                "audioLanguage": null,
+                "subtitleRule": "off",
+                "subtitleLanguage": null,
+                "logoPosition": "topLeft",
+                "logoMode": "always"
+              },
+              "label": "Kino bearbeiten"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true,
+                  "maxLength": 200
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "number",
+                  "label": "Nummer",
+                  "keyboard": "number"
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "description",
+                  "label": "Beschreibung",
+                  "multiline": true
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "visibility",
+                  "label": "Wer den Sender sieht",
+                  "options": [
+                    {
+                      "value": "private",
+                      "label": "Nur ich"
+                    },
+                    {
+                      "value": "allUsers",
+                      "label": "Alle"
+                    },
+                    {
+                      "value": "selected",
+                      "label": "Ausgewählte Personen"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "multiSelect",
+                "v": 1,
+                "props": {
+                  "name": "memberIds",
+                  "label": "Ausgewählte Personen",
+                  "help": "Gilt nur, wenn ausgewählte Personen den Sender sehen.",
+                  "options": [
+                    {
+                      "value": "{admin}",
+                      "label": "Admin"
+                    },
+                    {
+                      "value": "{bob}",
+                      "label": "Bob"
+                    },
+                    {
+                      "value": "{carl}",
+                      "label": "Carl"
+                    },
+                    {
+                      "value": "{jane}",
+                      "label": "Jane"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "playback",
+                  "label": "Wiedergabe",
+                  "options": [
+                    {
+                      "value": "default",
+                      "label": "Server-Vorgabe"
+                    },
+                    {
+                      "value": "clientStitching",
+                      "label": "In der App zusammengesetzt"
+                    },
+                    {
+                      "value": "liveHls",
+                      "label": "Als Livestream vom Server"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "profileKey",
+                  "label": "Qualität",
+                  "options": [
+                    {
+                      "value": "1080p",
+                      "label": "1080p (1080p)"
+                    },
+                    {
+                      "value": "720p",
+                      "label": "720p (720p)"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "lowProfileKey",
+                  "label": "Qualität bei wenig Bandbreite",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Keine"
+                    },
+                    {
+                      "value": "1080p",
+                      "label": "1080p (1080p)"
+                    },
+                    {
+                      "value": "720p",
+                      "label": "720p (720p)"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "timeZone",
+                  "label": "Zeitzone",
+                  "help": "IANA-Name wie Europe/Berlin."
+                }
+              },
+              {
+                "type": "languagePicker",
+                "v": 1,
+                "props": {
+                  "name": "audioLanguage",
+                  "label": "Audiosprache",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Keine"
+                    },
+                    {
+                      "value": "ara",
+                      "label": "العربية"
+                    },
+                    {
+                      "value": "chi",
+                      "label": "中文"
+                    },
+                    {
+                      "value": "cze",
+                      "label": "Čeština"
+                    },
+                    {
+                      "value": "dan",
+                      "label": "Dansk"
+                    },
+                    {
+                      "value": "dut",
+                      "label": "Nederlands"
+                    },
+                    {
+                      "value": "eng",
+                      "label": "English"
+                    },
+                    {
+                      "value": "fin",
+                      "label": "Suomi"
+                    },
+                    {
+                      "value": "fre",
+                      "label": "Français"
+                    },
+                    {
+                      "value": "ger",
+                      "label": "Deutsch"
+                    },
+                    {
+                      "value": "gre",
+                      "label": "Ελληνικά"
+                    },
+                    {
+                      "value": "heb",
+                      "label": "עברית"
+                    },
+                    {
+                      "value": "hin",
+                      "label": "हिन्दी"
+                    },
+                    {
+                      "value": "hun",
+                      "label": "Magyar"
+                    },
+                    {
+                      "value": "ita",
+                      "label": "Italiano"
+                    },
+                    {
+                      "value": "jpn",
+                      "label": "日本語"
+                    },
+                    {
+                      "value": "kor",
+                      "label": "한국어"
+                    },
+                    {
+                      "value": "nob",
+                      "label": "Norsk bokmål"
+                    },
+                    {
+                      "value": "nor",
+                      "label": "Norsk"
+                    },
+                    {
+                      "value": "pol",
+                      "label": "Polski"
+                    },
+                    {
+                      "value": "por",
+                      "label": "Português"
+                    },
+                    {
+                      "value": "rum",
+                      "label": "Română"
+                    },
+                    {
+                      "value": "rus",
+                      "label": "Русский"
+                    },
+                    {
+                      "value": "slo",
+                      "label": "Slovenčina"
+                    },
+                    {
+                      "value": "spa",
+                      "label": "Español"
+                    },
+                    {
+                      "value": "swe",
+                      "label": "Svenska"
+                    },
+                    {
+                      "value": "tur",
+                      "label": "Türkçe"
+                    },
+                    {
+                      "value": "ukr",
+                      "label": "Українська"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "subtitleRule",
+                  "label": "Untertitel",
+                  "options": [
+                    {
+                      "value": "off",
+                      "label": "Aus"
+                    },
+                    {
+                      "value": "forced",
+                      "label": "Nur Forced"
+                    },
+                    {
+                      "value": "language",
+                      "label": "In einer Sprache"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "languagePicker",
+                "v": 1,
+                "props": {
+                  "name": "subtitleLanguage",
+                  "label": "Untertitelsprache",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Keine"
+                    },
+                    {
+                      "value": "ara",
+                      "label": "العربية"
+                    },
+                    {
+                      "value": "chi",
+                      "label": "中文"
+                    },
+                    {
+                      "value": "cze",
+                      "label": "Čeština"
+                    },
+                    {
+                      "value": "dan",
+                      "label": "Dansk"
+                    },
+                    {
+                      "value": "dut",
+                      "label": "Nederlands"
+                    },
+                    {
+                      "value": "eng",
+                      "label": "English"
+                    },
+                    {
+                      "value": "fin",
+                      "label": "Suomi"
+                    },
+                    {
+                      "value": "fre",
+                      "label": "Français"
+                    },
+                    {
+                      "value": "ger",
+                      "label": "Deutsch"
+                    },
+                    {
+                      "value": "gre",
+                      "label": "Ελληνικά"
+                    },
+                    {
+                      "value": "heb",
+                      "label": "עברית"
+                    },
+                    {
+                      "value": "hin",
+                      "label": "हिन्दी"
+                    },
+                    {
+                      "value": "hun",
+                      "label": "Magyar"
+                    },
+                    {
+                      "value": "ita",
+                      "label": "Italiano"
+                    },
+                    {
+                      "value": "jpn",
+                      "label": "日本語"
+                    },
+                    {
+                      "value": "kor",
+                      "label": "한국어"
+                    },
+                    {
+                      "value": "nob",
+                      "label": "Norsk bokmål"
+                    },
+                    {
+                      "value": "nor",
+                      "label": "Norsk"
+                    },
+                    {
+                      "value": "pol",
+                      "label": "Polski"
+                    },
+                    {
+                      "value": "por",
+                      "label": "Português"
+                    },
+                    {
+                      "value": "rum",
+                      "label": "Română"
+                    },
+                    {
+                      "value": "rus",
+                      "label": "Русский"
+                    },
+                    {
+                      "value": "slo",
+                      "label": "Slovenčina"
+                    },
+                    {
+                      "value": "spa",
+                      "label": "Español"
+                    },
+                    {
+                      "value": "swe",
+                      "label": "Svenska"
+                    },
+                    {
+                      "value": "tur",
+                      "label": "Türkçe"
+                    },
+                    {
+                      "value": "ukr",
+                      "label": "Українська"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "logoPosition",
+                  "label": "Position der Senderkennung",
+                  "options": [
+                    {
+                      "value": "topLeft",
+                      "label": "Oben links"
+                    },
+                    {
+                      "value": "topRight",
+                      "label": "Oben rechts"
+                    },
+                    {
+                      "value": "bottomLeft",
+                      "label": "Unten links"
+                    },
+                    {
+                      "value": "bottomRight",
+                      "label": "Unten rechts"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "logoMode",
+                  "label": "Senderlogo zeigen",
+                  "options": [
+                    {
+                      "value": "always",
+                      "label": "Immer"
+                    },
+                    {
+                      "value": "intermittent",
+                      "label": "Ab und zu"
+                    }
+                  ]
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "updateChannel",
+              "method": "PATCH",
+              "url": "/api/v1/channels/{channel}",
+              "then": {
+                "type": "toast",
+                "text": "Gespeichert."
+              }
+            },
+            "a11y": {
+              "label": "Kino bearbeiten"
+            }
+          },
+          "staleOn": [
+            "channel:{channel}",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "more",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sendeplan von Kino",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "livetv/channels/{channel}/schedule"
+                },
+                "a11y": {
+                  "label": "Sendeplan von Kino"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sender neu planen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "resetChannel",
+                  "method": "POST",
+                  "url": "/api/v1/channels/{channel}/reset",
+                  "then": {
+                    "type": "toast",
+                    "text": "Der Sender wird neu geplant."
+                  },
+                  "confirm": {
+                    "title": "Sender neu planen",
+                    "message": "Verwirft die geplanten Sendungen und plant ab jetzt neu.",
+                    "confirmLabel": "Sender neu planen",
+                    "destructive": true
+                  }
+                },
+                "a11y": {
+                  "label": "Sender neu planen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "channel:{channel}",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "livetv/channels/{channel}",
+      "title": "Kino",
+      "lang": "de",
+      "kind": "form",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "channel",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "version": 0,
+                "name": "Kino",
+                "number": 1,
+                "description": null,
+                "visibility": "allUsers",
+                "memberIds": [],
+                "playback": "default",
+                "profileKey": "1080p",
+                "lowProfileKey": null,
+                "timeZone": "UTC",
+                "audioLanguage": null,
+                "subtitleRule": "off",
+                "subtitleLanguage": null,
+                "logoPosition": "topLeft",
+                "logoMode": "always"
+              },
+              "label": "Kino bearbeiten"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true,
+                  "maxLength": 200
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "number",
+                  "label": "Nummer",
+                  "keyboard": "number"
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "description",
+                  "label": "Beschreibung",
+                  "multiline": true
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "visibility",
+                  "label": "Wer den Sender sieht",
+                  "options": [
+                    {
+                      "value": "private",
+                      "label": "Nur ich"
+                    },
+                    {
+                      "value": "allUsers",
+                      "label": "Alle"
+                    },
+                    {
+                      "value": "selected",
+                      "label": "Ausgewählte Personen"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "multiSelect",
+                "v": 1,
+                "props": {
+                  "name": "memberIds",
+                  "label": "Ausgewählte Personen",
+                  "help": "Gilt nur, wenn ausgewählte Personen den Sender sehen.",
+                  "options": [
+                    {
+                      "value": "{admin}",
+                      "label": "Admin"
+                    },
+                    {
+                      "value": "{bob}",
+                      "label": "Bob"
+                    },
+                    {
+                      "value": "{carl}",
+                      "label": "Carl"
+                    },
+                    {
+                      "value": "{jane}",
+                      "label": "Jane"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "playback",
+                  "label": "Wiedergabe",
+                  "options": [
+                    {
+                      "value": "default",
+                      "label": "Server-Vorgabe"
+                    },
+                    {
+                      "value": "clientStitching",
+                      "label": "In der App zusammengesetzt"
+                    },
+                    {
+                      "value": "liveHls",
+                      "label": "Als Livestream vom Server"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "profileKey",
+                  "label": "Qualität",
+                  "options": [
+                    {
+                      "value": "1080p",
+                      "label": "1080p (1080p)"
+                    },
+                    {
+                      "value": "720p",
+                      "label": "720p (720p)"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "lowProfileKey",
+                  "label": "Qualität bei wenig Bandbreite",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Keine"
+                    },
+                    {
+                      "value": "1080p",
+                      "label": "1080p (1080p)"
+                    },
+                    {
+                      "value": "720p",
+                      "label": "720p (720p)"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "timeZone",
+                  "label": "Zeitzone",
+                  "help": "IANA-Name wie Europe/Berlin."
+                }
+              },
+              {
+                "type": "languagePicker",
+                "v": 1,
+                "props": {
+                  "name": "audioLanguage",
+                  "label": "Audiosprache",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Keine"
+                    },
+                    {
+                      "value": "ara",
+                      "label": "العربية"
+                    },
+                    {
+                      "value": "chi",
+                      "label": "中文"
+                    },
+                    {
+                      "value": "cze",
+                      "label": "Čeština"
+                    },
+                    {
+                      "value": "dan",
+                      "label": "Dansk"
+                    },
+                    {
+                      "value": "dut",
+                      "label": "Nederlands"
+                    },
+                    {
+                      "value": "eng",
+                      "label": "English"
+                    },
+                    {
+                      "value": "fin",
+                      "label": "Suomi"
+                    },
+                    {
+                      "value": "fre",
+                      "label": "Français"
+                    },
+                    {
+                      "value": "ger",
+                      "label": "Deutsch"
+                    },
+                    {
+                      "value": "gre",
+                      "label": "Ελληνικά"
+                    },
+                    {
+                      "value": "heb",
+                      "label": "עברית"
+                    },
+                    {
+                      "value": "hin",
+                      "label": "हिन्दी"
+                    },
+                    {
+                      "value": "hun",
+                      "label": "Magyar"
+                    },
+                    {
+                      "value": "ita",
+                      "label": "Italiano"
+                    },
+                    {
+                      "value": "jpn",
+                      "label": "日本語"
+                    },
+                    {
+                      "value": "kor",
+                      "label": "한국어"
+                    },
+                    {
+                      "value": "nob",
+                      "label": "Norsk bokmål"
+                    },
+                    {
+                      "value": "nor",
+                      "label": "Norsk"
+                    },
+                    {
+                      "value": "pol",
+                      "label": "Polski"
+                    },
+                    {
+                      "value": "por",
+                      "label": "Português"
+                    },
+                    {
+                      "value": "rum",
+                      "label": "Română"
+                    },
+                    {
+                      "value": "rus",
+                      "label": "Русский"
+                    },
+                    {
+                      "value": "slo",
+                      "label": "Slovenčina"
+                    },
+                    {
+                      "value": "spa",
+                      "label": "Español"
+                    },
+                    {
+                      "value": "swe",
+                      "label": "Svenska"
+                    },
+                    {
+                      "value": "tur",
+                      "label": "Türkçe"
+                    },
+                    {
+                      "value": "ukr",
+                      "label": "Українська"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "subtitleRule",
+                  "label": "Untertitel",
+                  "options": [
+                    {
+                      "value": "off",
+                      "label": "Aus"
+                    },
+                    {
+                      "value": "forced",
+                      "label": "Nur Forced"
+                    },
+                    {
+                      "value": "language",
+                      "label": "In einer Sprache"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "languagePicker",
+                "v": 1,
+                "props": {
+                  "name": "subtitleLanguage",
+                  "label": "Untertitelsprache",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Keine"
+                    },
+                    {
+                      "value": "ara",
+                      "label": "العربية"
+                    },
+                    {
+                      "value": "chi",
+                      "label": "中文"
+                    },
+                    {
+                      "value": "cze",
+                      "label": "Čeština"
+                    },
+                    {
+                      "value": "dan",
+                      "label": "Dansk"
+                    },
+                    {
+                      "value": "dut",
+                      "label": "Nederlands"
+                    },
+                    {
+                      "value": "eng",
+                      "label": "English"
+                    },
+                    {
+                      "value": "fin",
+                      "label": "Suomi"
+                    },
+                    {
+                      "value": "fre",
+                      "label": "Français"
+                    },
+                    {
+                      "value": "ger",
+                      "label": "Deutsch"
+                    },
+                    {
+                      "value": "gre",
+                      "label": "Ελληνικά"
+                    },
+                    {
+                      "value": "heb",
+                      "label": "עברית"
+                    },
+                    {
+                      "value": "hin",
+                      "label": "हिन्दी"
+                    },
+                    {
+                      "value": "hun",
+                      "label": "Magyar"
+                    },
+                    {
+                      "value": "ita",
+                      "label": "Italiano"
+                    },
+                    {
+                      "value": "jpn",
+                      "label": "日本語"
+                    },
+                    {
+                      "value": "kor",
+                      "label": "한국어"
+                    },
+                    {
+                      "value": "nob",
+                      "label": "Norsk bokmål"
+                    },
+                    {
+                      "value": "nor",
+                      "label": "Norsk"
+                    },
+                    {
+                      "value": "pol",
+                      "label": "Polski"
+                    },
+                    {
+                      "value": "por",
+                      "label": "Português"
+                    },
+                    {
+                      "value": "rum",
+                      "label": "Română"
+                    },
+                    {
+                      "value": "rus",
+                      "label": "Русский"
+                    },
+                    {
+                      "value": "slo",
+                      "label": "Slovenčina"
+                    },
+                    {
+                      "value": "spa",
+                      "label": "Español"
+                    },
+                    {
+                      "value": "swe",
+                      "label": "Svenska"
+                    },
+                    {
+                      "value": "tur",
+                      "label": "Türkçe"
+                    },
+                    {
+                      "value": "ukr",
+                      "label": "Українська"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "logoPosition",
+                  "label": "Position der Senderkennung",
+                  "options": [
+                    {
+                      "value": "topLeft",
+                      "label": "Oben links"
+                    },
+                    {
+                      "value": "topRight",
+                      "label": "Oben rechts"
+                    },
+                    {
+                      "value": "bottomLeft",
+                      "label": "Unten links"
+                    },
+                    {
+                      "value": "bottomRight",
+                      "label": "Unten rechts"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "logoMode",
+                  "label": "Senderlogo zeigen",
+                  "options": [
+                    {
+                      "value": "always",
+                      "label": "Immer"
+                    },
+                    {
+                      "value": "intermittent",
+                      "label": "Ab und zu"
+                    }
+                  ]
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "updateChannel",
+              "method": "PATCH",
+              "url": "/api/v1/channels/{channel}",
+              "then": {
+                "type": "toast",
+                "text": "Gespeichert."
+              }
+            },
+            "a11y": {
+              "label": "Kino bearbeiten"
+            }
+          },
+          "staleOn": [
+            "channel:{channel}",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "more",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sendeplan von Kino",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "livetv/channels/{channel}/schedule"
+                },
+                "a11y": {
+                  "label": "Sendeplan von Kino"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sender neu planen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "resetChannel",
+                  "method": "POST",
+                  "url": "/api/v1/channels/{channel}/reset",
+                  "then": {
+                    "type": "toast",
+                    "text": "Der Sender wird neu geplant."
+                  },
+                  "confirm": {
+                    "title": "Sender neu planen",
+                    "message": "Verwirft die geplanten Sendungen und plant ab jetzt neu.",
+                    "confirmLabel": "Sender neu planen",
+                    "destructive": true
+                  }
+                },
+                "a11y": {
+                  "label": "Sender neu planen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "channel:{channel}",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "livetv/channels/{channel}",
+      "title": "Kino",
+      "lang": "de",
+      "kind": "form",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "channel",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "version": 0,
+                "name": "Kino",
+                "number": 1,
+                "description": null,
+                "visibility": "allUsers",
+                "memberIds": [],
+                "playback": "default",
+                "profileKey": "1080p",
+                "lowProfileKey": null,
+                "timeZone": "UTC",
+                "audioLanguage": null,
+                "subtitleRule": "off",
+                "subtitleLanguage": null,
+                "logoPosition": "topLeft",
+                "logoMode": "always"
+              },
+              "label": "Kino bearbeiten"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true,
+                  "maxLength": 200
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "number",
+                  "label": "Nummer",
+                  "keyboard": "number"
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "description",
+                  "label": "Beschreibung",
+                  "multiline": true
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "visibility",
+                  "label": "Wer den Sender sieht",
+                  "options": [
+                    {
+                      "value": "private",
+                      "label": "Nur ich"
+                    },
+                    {
+                      "value": "allUsers",
+                      "label": "Alle"
+                    },
+                    {
+                      "value": "selected",
+                      "label": "Ausgewählte Personen"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "multiSelect",
+                "v": 1,
+                "props": {
+                  "name": "memberIds",
+                  "label": "Ausgewählte Personen",
+                  "help": "Gilt nur, wenn ausgewählte Personen den Sender sehen.",
+                  "options": [
+                    {
+                      "value": "{admin}",
+                      "label": "Admin"
+                    },
+                    {
+                      "value": "{bob}",
+                      "label": "Bob"
+                    },
+                    {
+                      "value": "{carl}",
+                      "label": "Carl"
+                    },
+                    {
+                      "value": "{jane}",
+                      "label": "Jane"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "playback",
+                  "label": "Wiedergabe",
+                  "options": [
+                    {
+                      "value": "default",
+                      "label": "Server-Vorgabe"
+                    },
+                    {
+                      "value": "clientStitching",
+                      "label": "In der App zusammengesetzt"
+                    },
+                    {
+                      "value": "liveHls",
+                      "label": "Als Livestream vom Server"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "profileKey",
+                  "label": "Qualität",
+                  "options": [
+                    {
+                      "value": "1080p",
+                      "label": "1080p (1080p)"
+                    },
+                    {
+                      "value": "720p",
+                      "label": "720p (720p)"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "lowProfileKey",
+                  "label": "Qualität bei wenig Bandbreite",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Keine"
+                    },
+                    {
+                      "value": "1080p",
+                      "label": "1080p (1080p)"
+                    },
+                    {
+                      "value": "720p",
+                      "label": "720p (720p)"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "timeZone",
+                  "label": "Zeitzone",
+                  "help": "IANA-Name wie Europe/Berlin."
+                }
+              },
+              {
+                "type": "languagePicker",
+                "v": 1,
+                "props": {
+                  "name": "audioLanguage",
+                  "label": "Audiosprache",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Keine"
+                    },
+                    {
+                      "value": "ara",
+                      "label": "العربية"
+                    },
+                    {
+                      "value": "chi",
+                      "label": "中文"
+                    },
+                    {
+                      "value": "cze",
+                      "label": "Čeština"
+                    },
+                    {
+                      "value": "dan",
+                      "label": "Dansk"
+                    },
+                    {
+                      "value": "dut",
+                      "label": "Nederlands"
+                    },
+                    {
+                      "value": "eng",
+                      "label": "English"
+                    },
+                    {
+                      "value": "fin",
+                      "label": "Suomi"
+                    },
+                    {
+                      "value": "fre",
+                      "label": "Français"
+                    },
+                    {
+                      "value": "ger",
+                      "label": "Deutsch"
+                    },
+                    {
+                      "value": "gre",
+                      "label": "Ελληνικά"
+                    },
+                    {
+                      "value": "heb",
+                      "label": "עברית"
+                    },
+                    {
+                      "value": "hin",
+                      "label": "हिन्दी"
+                    },
+                    {
+                      "value": "hun",
+                      "label": "Magyar"
+                    },
+                    {
+                      "value": "ita",
+                      "label": "Italiano"
+                    },
+                    {
+                      "value": "jpn",
+                      "label": "日本語"
+                    },
+                    {
+                      "value": "kor",
+                      "label": "한국어"
+                    },
+                    {
+                      "value": "nob",
+                      "label": "Norsk bokmål"
+                    },
+                    {
+                      "value": "nor",
+                      "label": "Norsk"
+                    },
+                    {
+                      "value": "pol",
+                      "label": "Polski"
+                    },
+                    {
+                      "value": "por",
+                      "label": "Português"
+                    },
+                    {
+                      "value": "rum",
+                      "label": "Română"
+                    },
+                    {
+                      "value": "rus",
+                      "label": "Русский"
+                    },
+                    {
+                      "value": "slo",
+                      "label": "Slovenčina"
+                    },
+                    {
+                      "value": "spa",
+                      "label": "Español"
+                    },
+                    {
+                      "value": "swe",
+                      "label": "Svenska"
+                    },
+                    {
+                      "value": "tur",
+                      "label": "Türkçe"
+                    },
+                    {
+                      "value": "ukr",
+                      "label": "Українська"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "subtitleRule",
+                  "label": "Untertitel",
+                  "options": [
+                    {
+                      "value": "off",
+                      "label": "Aus"
+                    },
+                    {
+                      "value": "forced",
+                      "label": "Nur Forced"
+                    },
+                    {
+                      "value": "language",
+                      "label": "In einer Sprache"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "languagePicker",
+                "v": 1,
+                "props": {
+                  "name": "subtitleLanguage",
+                  "label": "Untertitelsprache",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Keine"
+                    },
+                    {
+                      "value": "ara",
+                      "label": "العربية"
+                    },
+                    {
+                      "value": "chi",
+                      "label": "中文"
+                    },
+                    {
+                      "value": "cze",
+                      "label": "Čeština"
+                    },
+                    {
+                      "value": "dan",
+                      "label": "Dansk"
+                    },
+                    {
+                      "value": "dut",
+                      "label": "Nederlands"
+                    },
+                    {
+                      "value": "eng",
+                      "label": "English"
+                    },
+                    {
+                      "value": "fin",
+                      "label": "Suomi"
+                    },
+                    {
+                      "value": "fre",
+                      "label": "Français"
+                    },
+                    {
+                      "value": "ger",
+                      "label": "Deutsch"
+                    },
+                    {
+                      "value": "gre",
+                      "label": "Ελληνικά"
+                    },
+                    {
+                      "value": "heb",
+                      "label": "עברית"
+                    },
+                    {
+                      "value": "hin",
+                      "label": "हिन्दी"
+                    },
+                    {
+                      "value": "hun",
+                      "label": "Magyar"
+                    },
+                    {
+                      "value": "ita",
+                      "label": "Italiano"
+                    },
+                    {
+                      "value": "jpn",
+                      "label": "日本語"
+                    },
+                    {
+                      "value": "kor",
+                      "label": "한국어"
+                    },
+                    {
+                      "value": "nob",
+                      "label": "Norsk bokmål"
+                    },
+                    {
+                      "value": "nor",
+                      "label": "Norsk"
+                    },
+                    {
+                      "value": "pol",
+                      "label": "Polski"
+                    },
+                    {
+                      "value": "por",
+                      "label": "Português"
+                    },
+                    {
+                      "value": "rum",
+                      "label": "Română"
+                    },
+                    {
+                      "value": "rus",
+                      "label": "Русский"
+                    },
+                    {
+                      "value": "slo",
+                      "label": "Slovenčina"
+                    },
+                    {
+                      "value": "spa",
+                      "label": "Español"
+                    },
+                    {
+                      "value": "swe",
+                      "label": "Svenska"
+                    },
+                    {
+                      "value": "tur",
+                      "label": "Türkçe"
+                    },
+                    {
+                      "value": "ukr",
+                      "label": "Українська"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "logoPosition",
+                  "label": "Position der Senderkennung",
+                  "options": [
+                    {
+                      "value": "topLeft",
+                      "label": "Oben links"
+                    },
+                    {
+                      "value": "topRight",
+                      "label": "Oben rechts"
+                    },
+                    {
+                      "value": "bottomLeft",
+                      "label": "Unten links"
+                    },
+                    {
+                      "value": "bottomRight",
+                      "label": "Unten rechts"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "logoMode",
+                  "label": "Senderlogo zeigen",
+                  "options": [
+                    {
+                      "value": "always",
+                      "label": "Immer"
+                    },
+                    {
+                      "value": "intermittent",
+                      "label": "Ab und zu"
+                    }
+                  ]
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "updateChannel",
+              "method": "PATCH",
+              "url": "/api/v1/channels/{channel}",
+              "then": {
+                "type": "toast",
+                "text": "Gespeichert."
+              }
+            },
+            "a11y": {
+              "label": "Kino bearbeiten"
+            }
+          },
+          "staleOn": [
+            "channel:{channel}",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "more",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sendeplan von Kino",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "livetv/channels/{channel}/schedule"
+                },
+                "a11y": {
+                  "label": "Sendeplan von Kino"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sender neu planen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "resetChannel",
+                  "method": "POST",
+                  "url": "/api/v1/channels/{channel}/reset",
+                  "then": {
+                    "type": "toast",
+                    "text": "Der Sender wird neu geplant."
+                  },
+                  "confirm": {
+                    "title": "Sender neu planen",
+                    "message": "Verwirft die geplanten Sendungen und plant ab jetzt neu.",
+                    "confirmLabel": "Sender neu planen",
+                    "destructive": true
+                  }
+                },
+                "a11y": {
+                  "label": "Sender neu planen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "channel:{channel}",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

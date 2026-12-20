@@ -1,0 +1,482 @@
+{
+  "route": "requests",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "requests",
+      "title": "Meine Anfragen",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "mine",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "stack",
+                  "v": 1,
+                  "props": {
+                    "axis": "vertical"
+                  },
+                  "children": [
+                    {
+                      "type": "image",
+                      "v": 1,
+                      "props": {
+                        "url": {
+                          "$bind": "view.poster"
+                        },
+                        "aspect": "2:3",
+                        "placeholder": {
+                          "$bind": "title"
+                        }
+                      },
+                      "a11y": {
+                        "decorative": true
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "v": 1,
+                      "props": {
+                        "text": {
+                          "$bind": "title"
+                        },
+                        "style": "body",
+                        "maxLines": 2
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "v": 1,
+                      "props": {
+                        "text": {
+                          "$bind": "labels.status"
+                        },
+                        "style": "secondary",
+                        "maxLines": 1
+                      }
+                    },
+                    {
+                      "type": "badge",
+                      "v": 1,
+                      "props": {
+                        "text": {
+                          "$bind": "labels.quality"
+                        }
+                      }
+                    }
+                  ],
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Anfrage zurückziehen",
+                    "style": "destructive"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "cancelRequest",
+                    "method": "DELETE",
+                    "url": {
+                      "$bind": "view.actions.cancel.url"
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "mine"
+                      ]
+                    },
+                    "confirm": {
+                      "title": "Anfrage zurückziehen",
+                      "message": "Diese Anfrage zurückziehen?",
+                      "confirmLabel": "Ja, zurückziehen",
+                      "destructive": true
+                    }
+                  },
+                  "a11y": {
+                    "label": "Anfrage zurückziehen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "RequestView",
+            "items": [],
+            "source": {
+              "operation": "listRequests",
+              "url": "/api/v1/requests?page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "user-language"
+          ],
+          "empty": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Du hast noch nichts angefragt.",
+                  "style": "headline"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "requests",
+      "title": "Meine Anfragen",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "mine",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "requestCard",
+                  "v": 1,
+                  "props": {
+                    "title": {
+                      "$bind": "title"
+                    },
+                    "status": {
+                      "$bind": "labels.status"
+                    },
+                    "quality": {
+                      "$bind": "labels.quality"
+                    },
+                    "poster": {
+                      "$bind": "view.poster"
+                    }
+                  },
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Anfrage zurückziehen",
+                    "style": "destructive"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "cancelRequest",
+                    "method": "DELETE",
+                    "url": {
+                      "$bind": "view.actions.cancel.url"
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "mine"
+                      ]
+                    },
+                    "confirm": {
+                      "title": "Anfrage zurückziehen",
+                      "message": "Diese Anfrage zurückziehen?",
+                      "confirmLabel": "Ja, zurückziehen",
+                      "destructive": true
+                    }
+                  },
+                  "a11y": {
+                    "label": "Anfrage zurückziehen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "RequestView",
+            "items": [],
+            "source": {
+              "operation": "listRequests",
+              "url": "/api/v1/requests?page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Du hast noch nichts angefragt."
+            }
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "requests",
+      "title": "Meine Anfragen",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "mine",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "requestCard",
+                  "v": 1,
+                  "props": {
+                    "title": {
+                      "$bind": "title"
+                    },
+                    "status": {
+                      "$bind": "labels.status"
+                    },
+                    "quality": {
+                      "$bind": "labels.quality"
+                    },
+                    "poster": {
+                      "$bind": "view.poster"
+                    }
+                  },
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Anfrage zurückziehen",
+                    "style": "destructive"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "cancelRequest",
+                    "method": "DELETE",
+                    "url": {
+                      "$bind": "view.actions.cancel.url"
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "mine"
+                      ]
+                    },
+                    "confirm": {
+                      "title": "Anfrage zurückziehen",
+                      "message": "Diese Anfrage zurückziehen?",
+                      "confirmLabel": "Ja, zurückziehen",
+                      "destructive": true
+                    }
+                  },
+                  "a11y": {
+                    "label": "Anfrage zurückziehen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "RequestView",
+            "items": [],
+            "source": {
+              "operation": "listRequests",
+              "url": "/api/v1/requests?page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Du hast noch nichts angefragt."
+            }
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "requests",
+      "title": "Meine Anfragen",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "mine",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "requestCard",
+                  "v": 1,
+                  "props": {
+                    "title": {
+                      "$bind": "title"
+                    },
+                    "status": {
+                      "$bind": "labels.status"
+                    },
+                    "quality": {
+                      "$bind": "labels.quality"
+                    },
+                    "poster": {
+                      "$bind": "view.poster"
+                    }
+                  },
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Anfrage zurückziehen",
+                    "style": "destructive"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "cancelRequest",
+                    "method": "DELETE",
+                    "url": {
+                      "$bind": "view.actions.cancel.url"
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "mine"
+                      ]
+                    },
+                    "confirm": {
+                      "title": "Anfrage zurückziehen",
+                      "message": "Diese Anfrage zurückziehen?",
+                      "confirmLabel": "Ja, zurückziehen",
+                      "destructive": true
+                    }
+                  },
+                  "a11y": {
+                    "label": "Anfrage zurückziehen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "RequestView",
+            "items": [],
+            "source": {
+              "operation": "listRequests",
+              "url": "/api/v1/requests?page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Du hast noch nichts angefragt."
+            }
+          }
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

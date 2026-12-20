@@ -1,5 +1,4 @@
-using Snugshelf.Core.Entities;
-using Snugshelf.Core.Libraries;
+using Snugshelf.Addons.Abstractions.LibraryTypes;
 
 namespace Snugshelf.LibraryTypes.Video;
 
@@ -10,7 +9,7 @@ namespace Snugshelf.LibraryTypes.Video;
 /// </summary>
 internal static class MoviePathParser
 {
-    public static ParsedMediaPath? Parse(string relativePath)
+    public static ParsedPath? Parse(string relativePath)
     {
         var segments = VideoNames.Segments(relativePath);
         if (segments.Length == 0)
@@ -28,7 +27,7 @@ internal static class MoviePathParser
     }
 
     /// <summary>Mit <paramref name="part"/> <c>null</c>, wenn die Teil-Angabe zum Titel gehört (<see cref="IsPart"/>).</summary>
-    private static ParsedMediaPath? Parse(string[] segments, string stem, int? part)
+    private static ParsedPath? Parse(string[] segments, string stem, int? part)
     {
         var file = segments[^1];
         var directory = string.Join('/', segments[..^1]);
@@ -62,10 +61,9 @@ internal static class MoviePathParser
             return null;
 
         var version = VersionName(stem, fromFile, movie);
-        var item = new ParsedItem(VideoKinds.Movie, movie.Title, movie.Year,
-            ExternalIds: movie.ExternalIds.Count > 0 ? movie.ExternalIds : null);
+        var item = new ParsedLevel(VideoKinds.Movie.Value, movie.Title, movie.Year, externalIds: movie.ExternalIds);
         var stackKey = part is null ? null : directory + "/" + stem + Path.GetExtension(file).ToLowerInvariant();
-        return new ParsedMediaPath([item], anchor, version, part, stackKey);
+        return new ParsedPath([item], anchor, version, part, stackKey);
     }
 
     /// <summary>

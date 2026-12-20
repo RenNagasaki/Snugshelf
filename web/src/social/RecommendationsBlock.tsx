@@ -7,7 +7,7 @@ import { handleRowKey, rovingLinks } from '../browse/keyboard';
 import { ErrorText } from '../ui/forms';
 import { IconButton } from '../ui/IconButton';
 import { Image, PosterFallback } from '../ui/Image';
-import { imageUrl } from '../ui/items';
+import { imageUrl, useDrawableItems } from '../ui/items';
 import { useDismissRecommendation, useRecommendations, type Recommendation } from './api';
 import { ContentActions } from './ContentActions';
 import '../browse/browse.css';
@@ -26,7 +26,7 @@ export function RecommendationRow({ libraryId }: { readonly libraryId?: string }
   const row = useRef<HTMLUListElement>(null);
   const [active, setActive] = useState(0);
   const headingId = useId();
-  const items = list.data ?? [];
+  const items = useDrawableItems(list.data) ?? [];
   const index = Math.min(active, Math.max(0, items.length - 1));
   useLayoutEffect(() => {
     rovingLinks(row.current, index);

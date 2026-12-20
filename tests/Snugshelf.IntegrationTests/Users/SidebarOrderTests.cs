@@ -71,7 +71,7 @@ public sealed class SidebarOrderTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task The_limit_of_200_keys_of_100_characters_fits_the_column(DatabaseKind kind)
+    public async Task The_limit_of_200_keys_of_200_characters_fits_the_column(DatabaseKind kind)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var user = await host.AddUserAsync();

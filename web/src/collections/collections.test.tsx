@@ -16,6 +16,7 @@ import { AddToCollectionMenu } from './AddToCollectionButton';
 import { moveId, smartFilterOf, type CollectionView } from './api';
 import { CreateCollectionDialog } from './CollectionList';
 import { CollectionPage } from './CollectionPage';
+import { withLibraryApi } from '../ui/testLibraryTypes';
 
 const userState = { watched: false, playCount: 0, favorite: false, watchlist: false, rating: null, lastPlayedAt: null, positionTicks: 0, unwatchedCount: null };
 const card = (id: string): ItemCard => ({
@@ -31,7 +32,7 @@ const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.
 function services(fetch: (request: Request) => Promise<Response>, role = 'user'): AppServices {
   const state: AuthState = { status: 'signedIn', userId: 'u1', role, deviceId: 'd1' };
   const session = { subscribe: () => () => undefined, getState: () => state } as unknown as AuthSession;
-  return { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: { subscribe: () => () => undefined } as unknown as EventHub };
+  return { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryApi(fetch) }), events: { subscribe: () => () => undefined } as unknown as EventHub };
 }
 
 async function renderRouted(fetch: (request: Request) => Promise<Response>, element: () => ReactNode, role = 'user') {

@@ -1,0 +1,968 @@
+{
+  "route": "settings/languages",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "settings/languages",
+      "title": "Sprache",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Profil und Sicherheit",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/account",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Profil und Sicherheit"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Fächer",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/sections",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Fächer"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Wiedergabe",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/playback",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Wiedergabe"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sprache",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/languages",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Sprache"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Benachrichtigungen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/notifications",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Benachrichtigungen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Darstellung",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/appearance",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Darstellung"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Für dich",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/home",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Für dich"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Seitenleiste",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/sidebar",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Seitenleiste"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Geräte",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/devices",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Geräte"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "API-Schlüssel",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/api-keys",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "API-Schlüssel"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Von Plex übernehmen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/self-import",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Von Plex übernehmen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "YouTube",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/youtube",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "YouTube"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Blockierte Personen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/blocked",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Blockierte Personen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Daten exportieren",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/export",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Daten exportieren"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "language",
+          "title": "Sprache der Oberfläche",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "language": null
+              },
+              "label": "Sprache der Oberfläche"
+            },
+            "children": [
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "language",
+                  "label": "Sprache der Oberfläche",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Server-Standard"
+                    },
+                    {
+                      "value": "de",
+                      "label": "Deutsch"
+                    },
+                    {
+                      "value": "en",
+                      "label": "English"
+                    }
+                  ]
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "setOwnLanguage",
+              "method": "PUT",
+              "url": "/api/v1/users/me/language",
+              "then": {
+                "type": "toast",
+                "text": "Gespeichert."
+              }
+            },
+            "a11y": {
+              "label": "Sprache der Oberfläche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "theme",
+          "title": "Titelmelodie",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "ownLanguage": false
+              },
+              "label": "Titelmelodie in meiner Sprache bevorzugen"
+            },
+            "children": [
+              {
+                "type": "toggle",
+                "v": 1,
+                "props": {
+                  "name": "ownLanguage",
+                  "label": "Titelmelodie in meiner Sprache bevorzugen",
+                  "help": "An: zuerst die Fassung in deiner Sprache, wenn es eine gibt. Aus: zuerst die Originalsprache."
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "setOwnThemeLanguage",
+              "method": "PUT",
+              "url": "/api/v1/users/me/theme-language",
+              "then": {
+                "type": "toast",
+                "text": "Gespeichert."
+              }
+            },
+            "a11y": {
+              "label": "Titelmelodie in meiner Sprache bevorzugen"
+            }
+          },
+          "staleOn": [
+            "theme-language",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "settings/languages",
+      "title": "Sprache",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "languages",
+              "tabs": [
+                {
+                  "key": "account",
+                  "label": "Profil und Sicherheit",
+                  "route": "settings/account"
+                },
+                {
+                  "key": "sections",
+                  "label": "Fächer",
+                  "route": "settings/sections"
+                },
+                {
+                  "key": "playback",
+                  "label": "Wiedergabe",
+                  "route": "settings/playback"
+                },
+                {
+                  "key": "languages",
+                  "label": "Sprache",
+                  "route": "settings/languages"
+                },
+                {
+                  "key": "notifications",
+                  "label": "Benachrichtigungen",
+                  "route": "settings/notifications"
+                },
+                {
+                  "key": "appearance",
+                  "label": "Darstellung",
+                  "route": "settings/appearance"
+                },
+                {
+                  "key": "home",
+                  "label": "Für dich",
+                  "route": "settings/home"
+                },
+                {
+                  "key": "sidebar",
+                  "label": "Seitenleiste",
+                  "route": "settings/sidebar"
+                },
+                {
+                  "key": "devices",
+                  "label": "Geräte",
+                  "route": "settings/devices"
+                },
+                {
+                  "key": "api-keys",
+                  "label": "API-Schlüssel",
+                  "route": "settings/api-keys"
+                },
+                {
+                  "key": "self-import",
+                  "label": "Von Plex übernehmen",
+                  "route": "settings/self-import"
+                },
+                {
+                  "key": "youtube",
+                  "label": "YouTube",
+                  "route": "settings/youtube"
+                },
+                {
+                  "key": "blocked",
+                  "label": "Blockierte Personen",
+                  "route": "settings/blocked"
+                },
+                {
+                  "key": "export",
+                  "label": "Daten exportieren",
+                  "route": "settings/export"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "language",
+          "title": "Sprache der Oberfläche",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "language": null
+              },
+              "label": "Sprache der Oberfläche"
+            },
+            "children": [
+              {
+                "type": "languagePicker",
+                "v": 1,
+                "props": {
+                  "name": "language",
+                  "label": "Sprache der Oberfläche",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Server-Standard"
+                    },
+                    {
+                      "value": "de",
+                      "label": "Deutsch"
+                    },
+                    {
+                      "value": "en",
+                      "label": "English"
+                    }
+                  ]
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "setOwnLanguage",
+              "method": "PUT",
+              "url": "/api/v1/users/me/language",
+              "then": {
+                "type": "toast",
+                "text": "Gespeichert."
+              }
+            },
+            "a11y": {
+              "label": "Sprache der Oberfläche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "theme",
+          "title": "Titelmelodie",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "ownLanguage": false
+              },
+              "label": "Titelmelodie in meiner Sprache bevorzugen"
+            },
+            "children": [
+              {
+                "type": "toggle",
+                "v": 1,
+                "props": {
+                  "name": "ownLanguage",
+                  "label": "Titelmelodie in meiner Sprache bevorzugen",
+                  "help": "An: zuerst die Fassung in deiner Sprache, wenn es eine gibt. Aus: zuerst die Originalsprache."
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "setOwnThemeLanguage",
+              "method": "PUT",
+              "url": "/api/v1/users/me/theme-language",
+              "then": {
+                "type": "toast",
+                "text": "Gespeichert."
+              }
+            },
+            "a11y": {
+              "label": "Titelmelodie in meiner Sprache bevorzugen"
+            }
+          },
+          "staleOn": [
+            "theme-language",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "settings/languages",
+      "title": "Sprache",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "languages",
+              "tabs": [
+                {
+                  "key": "account",
+                  "label": "Profil und Sicherheit",
+                  "route": "settings/account"
+                },
+                {
+                  "key": "sections",
+                  "label": "Fächer",
+                  "route": "settings/sections"
+                },
+                {
+                  "key": "playback",
+                  "label": "Wiedergabe",
+                  "route": "settings/playback"
+                },
+                {
+                  "key": "languages",
+                  "label": "Sprache",
+                  "route": "settings/languages"
+                },
+                {
+                  "key": "notifications",
+                  "label": "Benachrichtigungen",
+                  "route": "settings/notifications"
+                },
+                {
+                  "key": "appearance",
+                  "label": "Darstellung",
+                  "route": "settings/appearance"
+                },
+                {
+                  "key": "home",
+                  "label": "Für dich",
+                  "route": "settings/home"
+                },
+                {
+                  "key": "sidebar",
+                  "label": "Seitenleiste",
+                  "route": "settings/sidebar"
+                },
+                {
+                  "key": "devices",
+                  "label": "Geräte",
+                  "route": "settings/devices"
+                },
+                {
+                  "key": "api-keys",
+                  "label": "API-Schlüssel",
+                  "route": "settings/api-keys"
+                },
+                {
+                  "key": "self-import",
+                  "label": "Von Plex übernehmen",
+                  "route": "settings/self-import"
+                },
+                {
+                  "key": "youtube",
+                  "label": "YouTube",
+                  "route": "settings/youtube"
+                },
+                {
+                  "key": "blocked",
+                  "label": "Blockierte Personen",
+                  "route": "settings/blocked"
+                },
+                {
+                  "key": "export",
+                  "label": "Daten exportieren",
+                  "route": "settings/export"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "language",
+          "title": "Sprache der Oberfläche",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "language": null
+              },
+              "label": "Sprache der Oberfläche"
+            },
+            "children": [
+              {
+                "type": "languagePicker",
+                "v": 1,
+                "props": {
+                  "name": "language",
+                  "label": "Sprache der Oberfläche",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Server-Standard"
+                    },
+                    {
+                      "value": "de",
+                      "label": "Deutsch"
+                    },
+                    {
+                      "value": "en",
+                      "label": "English"
+                    }
+                  ]
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "setOwnLanguage",
+              "method": "PUT",
+              "url": "/api/v1/users/me/language",
+              "then": {
+                "type": "toast",
+                "text": "Gespeichert."
+              }
+            },
+            "a11y": {
+              "label": "Sprache der Oberfläche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "theme",
+          "title": "Titelmelodie",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "ownLanguage": false
+              },
+              "label": "Titelmelodie in meiner Sprache bevorzugen"
+            },
+            "children": [
+              {
+                "type": "toggle",
+                "v": 1,
+                "props": {
+                  "name": "ownLanguage",
+                  "label": "Titelmelodie in meiner Sprache bevorzugen",
+                  "help": "An: zuerst die Fassung in deiner Sprache, wenn es eine gibt. Aus: zuerst die Originalsprache."
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "setOwnThemeLanguage",
+              "method": "PUT",
+              "url": "/api/v1/users/me/theme-language",
+              "then": {
+                "type": "toast",
+                "text": "Gespeichert."
+              }
+            },
+            "a11y": {
+              "label": "Titelmelodie in meiner Sprache bevorzugen"
+            }
+          },
+          "staleOn": [
+            "theme-language",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "settings/languages",
+      "title": "Sprache",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "languages",
+              "tabs": [
+                {
+                  "key": "account",
+                  "label": "Profil und Sicherheit",
+                  "route": "settings/account"
+                },
+                {
+                  "key": "sections",
+                  "label": "Fächer",
+                  "route": "settings/sections"
+                },
+                {
+                  "key": "playback",
+                  "label": "Wiedergabe",
+                  "route": "settings/playback"
+                },
+                {
+                  "key": "languages",
+                  "label": "Sprache",
+                  "route": "settings/languages"
+                },
+                {
+                  "key": "notifications",
+                  "label": "Benachrichtigungen",
+                  "route": "settings/notifications"
+                },
+                {
+                  "key": "appearance",
+                  "label": "Darstellung",
+                  "route": "settings/appearance"
+                },
+                {
+                  "key": "home",
+                  "label": "Für dich",
+                  "route": "settings/home"
+                },
+                {
+                  "key": "sidebar",
+                  "label": "Seitenleiste",
+                  "route": "settings/sidebar"
+                },
+                {
+                  "key": "devices",
+                  "label": "Geräte",
+                  "route": "settings/devices"
+                },
+                {
+                  "key": "api-keys",
+                  "label": "API-Schlüssel",
+                  "route": "settings/api-keys"
+                },
+                {
+                  "key": "self-import",
+                  "label": "Von Plex übernehmen",
+                  "route": "settings/self-import"
+                },
+                {
+                  "key": "youtube",
+                  "label": "YouTube",
+                  "route": "settings/youtube"
+                },
+                {
+                  "key": "blocked",
+                  "label": "Blockierte Personen",
+                  "route": "settings/blocked"
+                },
+                {
+                  "key": "export",
+                  "label": "Daten exportieren",
+                  "route": "settings/export"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "language",
+          "title": "Sprache der Oberfläche",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "language": null
+              },
+              "label": "Sprache der Oberfläche"
+            },
+            "children": [
+              {
+                "type": "languagePicker",
+                "v": 1,
+                "props": {
+                  "name": "language",
+                  "label": "Sprache der Oberfläche",
+                  "options": [
+                    {
+                      "value": null,
+                      "label": "Server-Standard"
+                    },
+                    {
+                      "value": "de",
+                      "label": "Deutsch"
+                    },
+                    {
+                      "value": "en",
+                      "label": "English"
+                    }
+                  ]
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "setOwnLanguage",
+              "method": "PUT",
+              "url": "/api/v1/users/me/language",
+              "then": {
+                "type": "toast",
+                "text": "Gespeichert."
+              }
+            },
+            "a11y": {
+              "label": "Sprache der Oberfläche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "theme",
+          "title": "Titelmelodie",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "ownLanguage": false
+              },
+              "label": "Titelmelodie in meiner Sprache bevorzugen"
+            },
+            "children": [
+              {
+                "type": "toggle",
+                "v": 1,
+                "props": {
+                  "name": "ownLanguage",
+                  "label": "Titelmelodie in meiner Sprache bevorzugen",
+                  "help": "An: zuerst die Fassung in deiner Sprache, wenn es eine gibt. Aus: zuerst die Originalsprache."
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "setOwnThemeLanguage",
+              "method": "PUT",
+              "url": "/api/v1/users/me/theme-language",
+              "then": {
+                "type": "toast",
+                "text": "Gespeichert."
+              }
+            },
+            "a11y": {
+              "label": "Titelmelodie in meiner Sprache bevorzugen"
+            }
+          },
+          "staleOn": [
+            "theme-language",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

@@ -26,6 +26,8 @@ namespace Snugshelf.Server.Libraries;
 /// Eine Bibliothek, wie <c>/libraries</c> sie zeigt. <c>DeletingAt</c> und <c>DeleteJobId</c> sehen nur Admins (GAP-8, D62).
 /// <c>Settings</c>: typspezifische Einstellungen (D48, z. B. <c>EpisodeOrdering</c>, <c>FileNumbering</c>, <c>Language</c>).
 /// <c>ArrKind</c>: the *arr kind that fills libraries of this type (D145), from its content kind; <c>null</c> for clips.
+/// <c>TypeAvailable</c>: the library type is registered at this start (ADDONS.md 9.2); only admins see libraries whose
+/// type is not, which are not scanned, refreshed or listed for others until the type's addon is back.
 /// </summary>
 public sealed record LibraryView(
     Guid Id,
@@ -38,7 +40,8 @@ public sealed record LibraryView(
     DateTimeOffset? DeletingAt,
     Guid? DeleteJobId,
     JsonObject Settings,
-    ArrKind? ArrKind);
+    ArrKind? ArrKind,
+    bool TypeAvailable);
 
 public sealed record LibraryFolderView(Guid Id, string Path, DateTimeOffset? InitialScanCompletedAt);
 
@@ -72,7 +75,7 @@ public sealed record LibraryResult(LibraryView? Library, int Status, string? Cod
 /// </summary>
 public sealed partial class LibraryService(
     IDbContextFactory<SnugshelfDbContext> contexts,
-    IEnumerable<ILibraryTypeHandler> typeHandlers,
+    ILibraryTypeRegistry libraryTypes,
     IEnumerable<IItemPurgeParticipant> purgeParticipants,
     IEnumerable<ISettingsValidator> settingsValidators,
     IItemPurger purger,
@@ -102,6 +105,9 @@ public sealed partial class LibraryService(
     public const string NoItemsCode = "library.no_items";
     public const string FoldersNotAllowedCode = "library.folders_not_allowed";
 
+    /// <summary>409: the library's type is not registered at this start (its addon is disabled or missing, ADDONS.md 9.2).</summary>
+    public const string TypeUnavailableCode = "library.type_unavailable";
+
     public async Task<IReadOnlyList<LibraryView>> ListAsync(Guid userId, bool isAdmin, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -109,6 +115,8 @@ public sealed partial class LibraryService(
         if (!isAdmin)
             query = query.Where(l => l.DeletingAt == null && db.UserLibraryAccess.Any(a => a.UserId == userId && a.LibraryId == l.Id));
         var libraries = await query.OrderBy(l => l.Name).ThenBy(l => l.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (!isAdmin)
+            libraries = [.. libraries.Where(l => libraryTypes.IsRegistered(l.Type))];
         var deleteJobs = isAdmin ? await DeleteJobsAsync(db, cancellationToken).ConfigureAwait(false) : new Dictionary<Guid, Guid>();
         return [.. libraries.Select(l => View(l, isAdmin, deleteJobs))];
     }
@@ -119,7 +127,7 @@ public sealed partial class LibraryService(
         var library = await db.Libraries.AsNoTracking().Include(l => l.Folders).SingleOrDefaultAsync(l => l.Id == id, cancellationToken).ConfigureAwait(false);
         if (library is null)
             return null;
-        if (!isAdmin && (library.DeletingAt is not null
+        if (!isAdmin && (library.DeletingAt is not null || !libraryTypes.IsRegistered(library.Type)
             || !await db.UserLibraryAccess.AnyAsync(a => a.UserId == userId && a.LibraryId == id, cancellationToken).ConfigureAwait(false)))
             return null;
         var deleteJobs = isAdmin ? await DeleteJobsAsync(db, cancellationToken).ConfigureAwait(false) : new Dictionary<Guid, Guid>();
@@ -130,7 +138,7 @@ public sealed partial class LibraryService(
     {
         ArgumentNullException.ThrowIfNull(input);
         var type = input.Type?.Trim() ?? string.Empty;
-        if (!typeHandlers.Any(h => h.LibraryType == type))
+        if (!libraryTypes.IsRegistered(type))
             return LibraryResult.Fail(StatusCodes.Status400BadRequest, TypeUnknownCode, $"Unknown library type '{type}'.");
         var library = new Library { Name = string.Empty, Type = type, CreatedAt = time.GetUtcNow() };
 
@@ -166,6 +174,8 @@ public sealed partial class LibraryService(
             return LibraryResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library is being deleted.");
         if (input.Type is { } type && type.Trim() != library.Type)
             return LibraryResult.Fail(StatusCodes.Status400BadRequest, TypeUnknownCode, "The type of a library cannot change.");
+        if (!libraryTypes.IsRegistered(library.Type))
+            return LibraryResult.Fail(StatusCodes.Status409Conflict, TypeUnavailableCode, $"The library type '{library.Type}' is not available.");
 
         var before = library.Folders.ToList();
         var settingsBefore = ParseSettings(library.Settings);
@@ -202,7 +212,7 @@ public sealed partial class LibraryService(
         // Zuordnung per metadata-refresh, danach das Event. Rematch (FileNumbering) stellt direkt einen import-rematch der Bibliothek ein.
         // D66 Punkt 4: Ein neues RatingCountry holt per metadata-refresh die Freigaben des neuen Landes und bewertet neu
         // (keine lokale Neuberechnung). Beides in einem Auftrag, der Scheduler führt wartende zusammen.
-        var impact = input.Settings is not null && typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type) is { } handler
+        var impact = input.Settings is not null && libraryTypes.Find(library.Type) is { } handler
             ? handler.SettingsAffectIdentity(settingsBefore, ParseSettings(library.Settings))
             : IdentityImpact.None;
         var orderingChanged = impact == IdentityImpact.RefreshThenRematch;
@@ -294,7 +304,7 @@ public sealed partial class LibraryService(
         visibility.InvalidateAll();
         events.Publish(new LibraryAvailabilityChanged(id));
         await settingsSnapshot.RefreshYouTubeLibraryAsync(cancellationToken).ConfigureAwait(false);
-        if (typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type) is not { HasItems: false })
+        if (libraryTypes.Find(library.Type) is { HasItems: true })
         {
             await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.Scan, JobTargetTypes.Library, id,
                 new ScanJobParameters(Trigger: ScanTriggers.CancelDelete)), cancellationToken).ConfigureAwait(false);
@@ -307,15 +317,17 @@ public sealed partial class LibraryService(
             && (j.State == JobState.Queued || j.State == JobState.Running), cancellationToken);
 
     /// <summary>
-    /// Schlüssel in <c>Library.Settings</c> stehen in PascalCase (DATA_MODEL, z. B. <c>EpisodeOrdering</c>), die Handler lesen
-    /// sie so. Clients mit camelCase-Serialisierung schicken <c>episodeOrdering</c>: Der erste Buchstabe wird groß.
+    /// Schlüssel in <c>Library.Settings</c> stehen bei den eingebauten Typen in PascalCase (DATA_MODEL, z. B. <c>EpisodeOrdering</c>),
+    /// die Handler lesen sie so. Clients mit camelCase-Serialisierung schicken <c>episodeOrdering</c>: Der erste Buchstabe wird groß.
+    /// An addon type (or a type no handler serves at this start, which only an addon can be) gets its keys exactly as sent.
     /// </summary>
-    private static JsonObject CanonicalSettings(JsonObject settings)
+    private static JsonObject CanonicalSettings(ILibraryTypeHandler? handler, JsonObject settings)
     {
+        var builtIn = handler is { AddonId: null };
         var result = new JsonObject();
         foreach (var (key, value) in settings)
         {
-            var canonical = key.Length == 0 ? key : char.ToUpperInvariant(key[0]) + key[1..];
+            var canonical = !builtIn || key.Length == 0 ? key : char.ToUpperInvariant(key[0]) + key[1..];
             result[canonical] = value?.DeepClone();
         }
         return result;
@@ -353,7 +365,7 @@ public sealed partial class LibraryService(
         if (schedule is not null && !CronPlan.TryParse(schedule, out _, out _))
             return LibraryResult.Fail(StatusCodes.Status400BadRequest, ScanScheduleInvalidCode, "The scan schedule is not a valid cron expression with five fields.");
 
-        var handler = typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type);
+        var handler = libraryTypes.Find(library.Type);
         if (schedule is not null && handler is { HasItems: false })
             return LibraryResult.Fail(StatusCodes.Status400BadRequest, ScanScheduleInvalidCode, "Libraries of this type are not scanned.");
         var hasFolders = handler?.HasFolders ?? true;
@@ -382,7 +394,9 @@ public sealed partial class LibraryService(
 
         if (input.Settings is { } rawSettings)
         {
-            var typeSettings = CanonicalSettings(rawSettings);
+            var typeSettings = CanonicalSettings(handler, rawSettings);
+            if (handler?.ValidateLibrarySettings(typeSettings) is { } refused)
+                return LibraryResult.Fail(StatusCodes.Status400BadRequest, refused.Code, refused.Message);
             foreach (var validator in settingsValidators)
             {
                 if (validator.ValidateLibrarySettings(library.Type, typeSettings) is { } invalid)
@@ -421,7 +435,8 @@ public sealed partial class LibraryService(
         isAdmin ? library.DeletingAt : null,
         isAdmin && deleteJobs.TryGetValue(library.Id, out var jobId) ? jobId : null,
         ParseSettings(library.Settings) ?? [],
-        typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type) is { } handler ? ArrKinds.ForContent(LibraryContentKinds.Of(handler)) : null);
+        ArrKinds.ForContent(libraryTypes.ContentKindOf(library.Type)),
+        libraryTypes.IsRegistered(library.Type));
 
     [GeneratedRegex("^[A-Z]{2}$")]
     private static partial Regex CountryPattern();

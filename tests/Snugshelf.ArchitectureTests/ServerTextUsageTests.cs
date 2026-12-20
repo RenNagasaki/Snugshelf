@@ -8,11 +8,13 @@ namespace Snugshelf.ArchitectureTests;
 /// Every server text key is used (VIEWS.md 9, acceptance criterion of plan m8-server-views): the <c>TextKeys</c>
 /// constants are inlined as string literals at each use, so a key counts as used when its text is a string literal in the
 /// IL of a Snugshelf assembly. <c>problems.&lt;code&gt;</c> keys are looked up by prefix (<c>LocalizedProblems</c>), so they
-/// count as used when the problem code itself is a literal.
+/// count as used when the problem code itself is a literal; <c>library_types.&lt;name&gt;</c> keys likewise when the
+/// library type name is (<c>LibraryTypeListing</c>).
 /// </summary>
 public sealed class ServerTextUsageTests
 {
     private const string ProblemPrefix = "problems.";
+    private const string LibraryTypePrefix = "library_types.";
 
     [Fact]
     public void Every_server_text_key_is_used()
@@ -21,11 +23,21 @@ public sealed class ServerTextUsageTests
         var literals = StringLiterals(Path.GetDirectoryName(typeof(ServerTextCatalogue).Assembly.Location)!);
 
         var unused = catalogue.Texts.Values.SelectMany(t => t.Keys).Distinct(StringComparer.Ordinal)
-            .Where(key => !literals.Contains(key.StartsWith(ProblemPrefix, StringComparison.Ordinal) ? key[ProblemPrefix.Length..] : key))
+            .Where(key => !literals.Contains(Literal(key)))
             .Order(StringComparer.Ordinal)
             .ToList();
 
         Assert.Empty(unused);
+    }
+
+    private static string Literal(string key)
+    {
+        foreach (var prefix in (string[])[ProblemPrefix, LibraryTypePrefix])
+        {
+            if (key.StartsWith(prefix, StringComparison.Ordinal))
+                return key[prefix.Length..];
+        }
+        return key;
     }
 
     [Fact]

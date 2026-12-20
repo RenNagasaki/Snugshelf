@@ -234,7 +234,7 @@ public sealed partial class ItemService(
     IItemPurger purger,
     IEventBus events,
     IMediaUrlSigner signer,
-    IEnumerable<ILibraryTypeHandler> typeHandlers,
+    ILibraryTypeRegistry libraryTypes,
     IItemKinds kinds,
     IEnumerable<ISettingsValidator> validators,
     ITmdbClientProvider tmdb,
@@ -430,6 +430,8 @@ public sealed partial class ItemService(
                 newExtra.Remove(LibrarySettingKeys.EpisodeOrdering);
             else
                 newExtra[LibrarySettingKeys.EpisodeOrdering] = ordering;
+            if (libraryTypes.Find(library.Type)?.ValidateItemSettings(item.Kind, newExtra) is { } refused)
+                return ItemResult<ItemView>.Fail(StatusCodes.Status400BadRequest, refused.Code, refused.Message);
             foreach (var validator in validators)
             {
                 if (validator.ValidateItemSettings(item.Kind, newExtra) is { } error)
@@ -512,7 +514,7 @@ public sealed partial class ItemService(
         events.Publish(new ItemsChanged(item.LibraryId, [item.Id, .. visibilityChanged.Where(changed => changed != item.Id)]));
 
         // D48: Die Ordnung je Serie betrifft die Identität, erst der Refresh ordnet die Episoden neu zu, dann das Event.
-        if (newExtra is not null && typeHandlers.FirstOrDefault(h => h.LibraryType == library.Type) is { } handler
+        if (newExtra is not null && libraryTypes.Find(library.Type) is { } handler
             && handler.ItemSettingsAffectIdentity(oldExtra, newExtra) == IdentityImpact.RefreshThenRematch)
         {
             await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.MetadataRefresh, JobTargetTypes.Item, item.Id,

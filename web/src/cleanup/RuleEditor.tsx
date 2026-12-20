@@ -8,7 +8,7 @@ import { ErrorText } from '../ui/forms';
 import { IconButton } from '../ui/IconButton';
 import { formatDate, formatGigabytes } from '../ui/format';
 import { JobStatus } from '../ui/jobStatus';
-import { isBrowsableLibrary, useArrCoverage, useLibraries, type ArrCoverage, type LibraryView } from '../ui/libraries';
+import { isBrowsableLibrary, useArrCoverage, useLibraries, useLibraryTypes, type ArrCoverage, type LibraryView } from '../ui/libraries';
 import { treeErrorFromPath, usesField, type TreeError } from './conditions';
 import { ConditionTree } from './ConditionTree';
 import { suggestionsFor, type ConditionVocabulary } from './conditions';
@@ -98,6 +98,7 @@ export function RuleEditor({ rule, vocabulary }: { readonly rule: CleanupRuleVie
   const ruleState = useRuleState();
   const libraries = useLibraries();
   const coverage = useArrCoverage();
+  const types = useLibraryTypes();
   const users = useUsers();
   const [base, setBase] = useState(rule);
   const [draft, setDraft] = useState<RuleDraft>(() => draftFromRule(rule));
@@ -105,7 +106,7 @@ export function RuleEditor({ rule, vocabulary }: { readonly rule: CleanupRuleVie
   const [droppedUsers, setDroppedUsers] = useState(0);
   const id = base.id;
 
-  const all = (libraries.data ?? []).filter((l) => isBrowsableLibrary(l) && (l.deletingAt == null || draft.libraryIds.includes(l.id)));
+  const all = (libraries.data ?? []).filter((l) => isBrowsableLibrary(l, types.data) && (l.deletingAt == null || draft.libraryIds.includes(l.id)));
   const selected = all.filter((l) => draft.libraryIds.includes(l.id));
   const dirty = draftSnapshot(vocabulary, draft) !== draftSnapshot(vocabulary, draftFromRule(base));
   const local = validateDraft(vocabulary, draft);
@@ -166,7 +167,7 @@ export function RuleEditor({ rule, vocabulary }: { readonly rule: CleanupRuleVie
     save.mutate(toRuleInput(vocabulary, draft, base));
   };
   const conflict = serverCode === 'item.conflict';
-  const scopes = scopesFor(selected);
+  const scopes = scopesFor(selected, types.data);
   const blocked = actionBlocked(draft.action, selected, coverage, draft.conditions);
   const shows = draft.scope === 'show' || draft.scope === 'season' || draft.scope === 'episode';
   const historyMissing = selected.some((l) => l.historyBaselineAt == null);

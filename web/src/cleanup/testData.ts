@@ -49,6 +49,7 @@ export function library(over: Partial<LibraryView> = {}): LibraryView {
     deletingAt: null,
     deleteJobId: null,
     settings: {},
+    typeAvailable: true,
     ...over,
   };
 }

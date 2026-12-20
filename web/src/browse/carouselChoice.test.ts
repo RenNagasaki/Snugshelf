@@ -12,6 +12,7 @@ import {
   toggleLibrary,
   type CarouselChoice,
 } from './carouselChoice';
+import { libraryTypesByName } from '../ui/testLibraryTypes';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -177,8 +178,10 @@ describe('choice helpers', () => {
     expect(toggleLibrary({ mode: 'random', libraryIds: ['a'] }, 'a', true, ['a'])).toEqual({ mode: 'random', libraryIds: ['a'] });
   });
 
-  it('offers only libraries that are not being deleted and not clips', () => {
+  it('offers only libraries that are not being deleted and of a browsable type (no clips, no addon type)', () => {
     const lib = (id: string, type: string, deletingAt: string | null = null) => ({ id, type, deletingAt }) as Parameters<typeof shelfLibraries>[0][number];
-    expect(shelfLibraries([lib('m', 'movies'), lib('s', 'shows'), lib('c', 'clips'), lib('d', 'movies', '2026-12-10T00:00:00Z')]).map((l) => l.id)).toEqual(['m', 's']);
+    const all = [lib('m', 'movies'), lib('s', 'shows'), lib('c', 'clips'), lib('b', 'books'), lib('d', 'movies', '2026-12-10T00:00:00Z')];
+    expect(shelfLibraries(all, libraryTypesByName()).map((l) => l.id)).toEqual(['m', 's']);
+    expect(shelfLibraries(all, undefined)).toEqual([]);
   });
 });

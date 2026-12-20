@@ -1,0 +1,2068 @@
+{
+  "route": "item/{arrival}",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "item/{arrival}",
+      "title": "Arrival",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "image",
+                "v": 1,
+                "props": {
+                  "url": {
+                    "$bind": "view.poster"
+                  },
+                  "aspect": "2:3"
+                },
+                "a11y": {
+                  "decorative": true
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "title"
+                  },
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "labels.meta"
+                  },
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "summary"
+                  },
+                  "style": "body"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{arrival}",
+              "libraryId": "{lib-movies}",
+              "parentId": null,
+              "kind": "movie",
+              "title": "Arrival",
+              "sortTitle": "Arrival",
+              "originalTitle": null,
+              "year": 2016,
+              "indexNumber": null,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-10T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": 8,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {
+                "tmdb": "329865"
+              },
+              "catalogueId": "tmdb:329865",
+              "genres": [
+                "Science Fiction"
+              ],
+              "tags": [],
+              "collections": [
+                "Abend"
+              ],
+              "credits": [
+                {
+                  "name": "Amy Adams",
+                  "kind": "actor",
+                  "role": "Louise Banks",
+                  "personId": "{amy-adams}",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{amy-adams}"
+                  }
+                }
+              ],
+              "images": [
+                {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                }
+              ],
+              "versions": [
+                {
+                  "id": "{arrival-v1}",
+                  "name": null,
+                  "width": 1920,
+                  "height": 1080,
+                  "videoRange": null
+                }
+              ],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": true,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": null,
+                "watchlist": false
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {
+                "meta": "2016"
+              },
+              "view": {
+                "route": "item/{arrival}",
+                "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{arrival}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{arrival}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.favorite",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "favorite": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "favorite": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watchlist": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watchlist": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Empfehlen"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{arrival}/recommend"
+                },
+                "a11y": {
+                  "label": "Empfehlen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Deine Rezension bearbeiten"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{arrival}/review"
+                },
+                "a11y": {
+                  "label": "Deine Rezension bearbeiten"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{arrival}",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "name"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "role"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCreditView",
+            "items": [
+              {
+                "name": "Amy Adams",
+                "kind": "actor",
+                "role": "Louise Banks",
+                "personId": "{amy-adams}",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{amy-adams}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{arrival}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "own-review",
+          "title": "Deine Rezension",
+          "block": {
+            "type": "button",
+            "v": 1,
+            "props": {
+              "label": "Deine Rezension löschen",
+              "style": "destructive"
+            },
+            "action": {
+              "type": "call",
+              "operation": "deleteOwnItemReview",
+              "method": "DELETE",
+              "url": "/api/v1/items/{arrival}/reviews/me",
+              "then": {
+                "type": "replace",
+                "route": "item/{arrival}"
+              },
+              "confirm": {
+                "message": "Deine Rezension löschen?",
+                "confirmLabel": "Ja, löschen",
+                "destructive": true
+              }
+            },
+            "a11y": {
+              "label": "Deine Rezension löschen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "reviews",
+          "title": "Rezensionen",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "author.name"
+                    },
+                    "style": "headline"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "text"
+                    },
+                    "style": "body"
+                  }
+                },
+                {
+                  "type": "stack",
+                  "v": 1,
+                  "props": {
+                    "axis": "horizontal"
+                  },
+                  "children": [
+                    {
+                      "type": "button",
+                      "v": 1,
+                      "props": {
+                        "label": "Melden",
+                        "style": "plain"
+                      },
+                      "action": {
+                        "type": "call",
+                        "operation": "reportItemReview",
+                        "method": "POST",
+                        "url": {
+                          "$bind": "view.actions.report.url"
+                        },
+                        "then": {
+                          "type": "refresh",
+                          "sections": [
+                            "reviews"
+                          ]
+                        },
+                        "confirm": {
+                          "message": "Diese Rezension den Admins melden?",
+                          "confirmLabel": "Ja, melden"
+                        }
+                      },
+                      "a11y": {
+                        "label": "Melden"
+                      }
+                    },
+                    {
+                      "type": "button",
+                      "v": 1,
+                      "props": {
+                        "label": "Person blockieren",
+                        "style": "plain"
+                      },
+                      "action": {
+                        "type": "call",
+                        "operation": "blockUser",
+                        "method": "PUT",
+                        "url": {
+                          "$bind": "view.actions.blockAuthor.url"
+                        },
+                        "then": {
+                          "type": "refresh",
+                          "sections": [
+                            "reviews"
+                          ]
+                        },
+                        "confirm": {
+                          "message": "Diese Person blockieren? Du siehst dann keine Rezensionen und Empfehlungen mehr von ihr.",
+                          "confirmLabel": "Ja, blockieren",
+                          "destructive": true
+                        }
+                      },
+                      "a11y": {
+                        "label": "Person blockieren"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "ItemReviewView",
+            "items": [
+              {
+                "id": "{review-jane}",
+                "author": {
+                  "id": "{jane}",
+                  "name": "Jane",
+                  "avatarUrl": null
+                },
+                "text": "Meine Meinung.",
+                "rating": null,
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "updatedAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "relative": "gerade eben"
+                },
+                "view": {}
+              },
+              {
+                "id": "{review-bob}",
+                "author": {
+                  "id": "{bob}",
+                  "name": "Bob",
+                  "avatarUrl": null
+                },
+                "text": "Großartig.",
+                "rating": null,
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "updatedAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "relative": "gerade eben"
+                },
+                "view": {
+                  "actions": {
+                    "report": {
+                      "url": "/api/v1/reviews/{review-bob}/report"
+                    },
+                    "blockAuthor": {
+                      "url": "/api/v1/users/me/blocks/{bob}"
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItemReviews",
+              "url": "/api/v1/items/{arrival}/reviews",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "item/{arrival}",
+      "title": "Arrival",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "summary"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{arrival}",
+              "libraryId": "{lib-movies}",
+              "parentId": null,
+              "kind": "movie",
+              "title": "Arrival",
+              "sortTitle": "Arrival",
+              "originalTitle": null,
+              "year": 2016,
+              "indexNumber": null,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-10T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": 8,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {
+                "tmdb": "329865"
+              },
+              "catalogueId": "tmdb:329865",
+              "genres": [
+                "Science Fiction"
+              ],
+              "tags": [],
+              "collections": [
+                "Abend"
+              ],
+              "credits": [
+                {
+                  "name": "Amy Adams",
+                  "kind": "actor",
+                  "role": "Louise Banks",
+                  "personId": "{amy-adams}",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{amy-adams}"
+                  }
+                }
+              ],
+              "images": [
+                {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                }
+              ],
+              "versions": [
+                {
+                  "id": "{arrival-v1}",
+                  "name": null,
+                  "width": 1920,
+                  "height": 1080,
+                  "videoRange": null
+                }
+              ],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": true,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": null,
+                "watchlist": false
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {
+                "meta": "2016"
+              },
+              "view": {
+                "route": "item/{arrival}",
+                "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{arrival}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{arrival}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal",
+                  "icon": "heart"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.favorite",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "favorite": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "favorite": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watchlist": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watchlist": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Empfehlen",
+                  "icon": "share"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{arrival}/recommend"
+                },
+                "a11y": {
+                  "label": "Empfehlen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Deine Rezension bearbeiten",
+                  "icon": "edit"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{arrival}/review"
+                },
+                "a11y": {
+                  "label": "Deine Rezension bearbeiten"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{arrival}",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "castRow",
+            "v": 1
+          },
+          "data": {
+            "model": "ItemCreditView",
+            "items": [
+              {
+                "name": "Amy Adams",
+                "kind": "actor",
+                "role": "Louise Banks",
+                "personId": "{amy-adams}",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{amy-adams}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{arrival}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "own-review",
+          "title": "Deine Rezension",
+          "block": {
+            "type": "button",
+            "v": 1,
+            "props": {
+              "label": "Deine Rezension löschen",
+              "icon": "delete",
+              "style": "destructive"
+            },
+            "action": {
+              "type": "call",
+              "operation": "deleteOwnItemReview",
+              "method": "DELETE",
+              "url": "/api/v1/items/{arrival}/reviews/me",
+              "then": {
+                "type": "replace",
+                "route": "item/{arrival}"
+              },
+              "confirm": {
+                "message": "Deine Rezension löschen?",
+                "confirmLabel": "Ja, löschen",
+                "destructive": true
+              }
+            },
+            "a11y": {
+              "label": "Deine Rezension löschen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "reviews",
+          "title": "Rezensionen",
+          "block": {
+            "type": "reviewList",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "horizontal"
+              },
+              "children": [
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Melden",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "reportItemReview",
+                    "method": "POST",
+                    "url": {
+                      "$bind": "view.actions.report.url"
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "reviews"
+                      ]
+                    },
+                    "confirm": {
+                      "message": "Diese Rezension den Admins melden?",
+                      "confirmLabel": "Ja, melden"
+                    }
+                  },
+                  "a11y": {
+                    "label": "Melden"
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Person blockieren",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "blockUser",
+                    "method": "PUT",
+                    "url": {
+                      "$bind": "view.actions.blockAuthor.url"
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "reviews"
+                      ]
+                    },
+                    "confirm": {
+                      "message": "Diese Person blockieren? Du siehst dann keine Rezensionen und Empfehlungen mehr von ihr.",
+                      "confirmLabel": "Ja, blockieren",
+                      "destructive": true
+                    }
+                  },
+                  "a11y": {
+                    "label": "Person blockieren"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "ItemReviewView",
+            "items": [
+              {
+                "id": "{review-jane}",
+                "author": {
+                  "id": "{jane}",
+                  "name": "Jane",
+                  "avatarUrl": null
+                },
+                "text": "Meine Meinung.",
+                "rating": null,
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "updatedAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "relative": "gerade eben"
+                },
+                "view": {}
+              },
+              {
+                "id": "{review-bob}",
+                "author": {
+                  "id": "{bob}",
+                  "name": "Bob",
+                  "avatarUrl": null
+                },
+                "text": "Großartig.",
+                "rating": null,
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "updatedAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "relative": "gerade eben"
+                },
+                "view": {
+                  "actions": {
+                    "report": {
+                      "url": "/api/v1/reviews/{review-bob}/report"
+                    },
+                    "blockAuthor": {
+                      "url": "/api/v1/users/me/blocks/{bob}"
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItemReviews",
+              "url": "/api/v1/items/{arrival}/reviews",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "item/{arrival}",
+      "title": "Arrival",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "summary"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{arrival}",
+              "libraryId": "{lib-movies}",
+              "parentId": null,
+              "kind": "movie",
+              "title": "Arrival",
+              "sortTitle": "Arrival",
+              "originalTitle": null,
+              "year": 2016,
+              "indexNumber": null,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-10T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": 8,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {
+                "tmdb": "329865"
+              },
+              "catalogueId": "tmdb:329865",
+              "genres": [
+                "Science Fiction"
+              ],
+              "tags": [],
+              "collections": [
+                "Abend"
+              ],
+              "credits": [
+                {
+                  "name": "Amy Adams",
+                  "kind": "actor",
+                  "role": "Louise Banks",
+                  "personId": "{amy-adams}",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{amy-adams}"
+                  }
+                }
+              ],
+              "images": [
+                {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                }
+              ],
+              "versions": [
+                {
+                  "id": "{arrival-v1}",
+                  "name": null,
+                  "width": 1920,
+                  "height": 1080,
+                  "videoRange": null
+                }
+              ],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": true,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": null,
+                "watchlist": false
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {
+                "meta": "2016"
+              },
+              "view": {
+                "route": "item/{arrival}",
+                "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{arrival}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{arrival}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal",
+                  "icon": "heart"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.favorite",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "favorite": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "favorite": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watchlist": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watchlist": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Empfehlen",
+                  "icon": "share"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{arrival}/recommend"
+                },
+                "a11y": {
+                  "label": "Empfehlen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Deine Rezension bearbeiten",
+                  "icon": "edit"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{arrival}/review"
+                },
+                "a11y": {
+                  "label": "Deine Rezension bearbeiten"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{arrival}",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "castRow",
+            "v": 1
+          },
+          "data": {
+            "model": "ItemCreditView",
+            "items": [
+              {
+                "name": "Amy Adams",
+                "kind": "actor",
+                "role": "Louise Banks",
+                "personId": "{amy-adams}",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{amy-adams}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{arrival}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "own-review",
+          "title": "Deine Rezension",
+          "block": {
+            "type": "button",
+            "v": 1,
+            "props": {
+              "label": "Deine Rezension löschen",
+              "icon": "delete",
+              "style": "destructive"
+            },
+            "action": {
+              "type": "call",
+              "operation": "deleteOwnItemReview",
+              "method": "DELETE",
+              "url": "/api/v1/items/{arrival}/reviews/me",
+              "then": {
+                "type": "replace",
+                "route": "item/{arrival}"
+              },
+              "confirm": {
+                "message": "Deine Rezension löschen?",
+                "confirmLabel": "Ja, löschen",
+                "destructive": true
+              }
+            },
+            "a11y": {
+              "label": "Deine Rezension löschen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "reviews",
+          "title": "Rezensionen",
+          "block": {
+            "type": "reviewList",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "horizontal"
+              },
+              "children": [
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Melden",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "reportItemReview",
+                    "method": "POST",
+                    "url": {
+                      "$bind": "view.actions.report.url"
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "reviews"
+                      ]
+                    },
+                    "confirm": {
+                      "message": "Diese Rezension den Admins melden?",
+                      "confirmLabel": "Ja, melden"
+                    }
+                  },
+                  "a11y": {
+                    "label": "Melden"
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Person blockieren",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "blockUser",
+                    "method": "PUT",
+                    "url": {
+                      "$bind": "view.actions.blockAuthor.url"
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "reviews"
+                      ]
+                    },
+                    "confirm": {
+                      "message": "Diese Person blockieren? Du siehst dann keine Rezensionen und Empfehlungen mehr von ihr.",
+                      "confirmLabel": "Ja, blockieren",
+                      "destructive": true
+                    }
+                  },
+                  "a11y": {
+                    "label": "Person blockieren"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "ItemReviewView",
+            "items": [
+              {
+                "id": "{review-jane}",
+                "author": {
+                  "id": "{jane}",
+                  "name": "Jane",
+                  "avatarUrl": null
+                },
+                "text": "Meine Meinung.",
+                "rating": null,
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "updatedAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "relative": "gerade eben"
+                },
+                "view": {}
+              },
+              {
+                "id": "{review-bob}",
+                "author": {
+                  "id": "{bob}",
+                  "name": "Bob",
+                  "avatarUrl": null
+                },
+                "text": "Großartig.",
+                "rating": null,
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "updatedAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "relative": "gerade eben"
+                },
+                "view": {
+                  "actions": {
+                    "report": {
+                      "url": "/api/v1/reviews/{review-bob}/report"
+                    },
+                    "blockAuthor": {
+                      "url": "/api/v1/users/me/blocks/{bob}"
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItemReviews",
+              "url": "/api/v1/items/{arrival}/reviews",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "item/{arrival}",
+      "title": "Arrival",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "summary"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{arrival}",
+              "libraryId": "{lib-movies}",
+              "parentId": null,
+              "kind": "movie",
+              "title": "Arrival",
+              "sortTitle": "Arrival",
+              "originalTitle": null,
+              "year": 2016,
+              "indexNumber": null,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-10T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": 8,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": null,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {
+                "tmdb": "329865"
+              },
+              "catalogueId": "tmdb:329865",
+              "genres": [
+                "Science Fiction"
+              ],
+              "tags": [],
+              "collections": [
+                "Abend"
+              ],
+              "credits": [
+                {
+                  "name": "Amy Adams",
+                  "kind": "actor",
+                  "role": "Louise Banks",
+                  "personId": "{amy-adams}",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{amy-adams}"
+                  }
+                }
+              ],
+              "images": [
+                {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                }
+              ],
+              "versions": [
+                {
+                  "id": "{arrival-v1}",
+                  "name": null,
+                  "width": 1920,
+                  "height": 1080,
+                  "videoRange": null
+                }
+              ],
+              "userState": {
+                "watched": false,
+                "playCount": 0,
+                "favorite": true,
+                "rating": null,
+                "lastPlayedAt": null,
+                "positionTicks": 0,
+                "unwatchedCount": null,
+                "watchlist": false
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {
+                "meta": "2016"
+              },
+              "view": {
+                "route": "item/{arrival}",
+                "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{arrival}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{arrival}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Lieblingsregal",
+                  "icon": "heart"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.favorite",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "favorite": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "favorite": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Lieblingsregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watchlist": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{arrival}/state",
+                    "body": {
+                      "watchlist": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Empfehlen",
+                  "icon": "share"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{arrival}/recommend"
+                },
+                "a11y": {
+                  "label": "Empfehlen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Deine Rezension bearbeiten",
+                  "icon": "edit"
+                },
+                "action": {
+                  "type": "present",
+                  "route": "item/{arrival}/review"
+                },
+                "a11y": {
+                  "label": "Deine Rezension bearbeiten"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{arrival}",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "castRow",
+            "v": 1
+          },
+          "data": {
+            "model": "ItemCreditView",
+            "items": [
+              {
+                "name": "Amy Adams",
+                "kind": "actor",
+                "role": "Louise Banks",
+                "personId": "{amy-adams}",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{amy-adams}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{arrival}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "own-review",
+          "title": "Deine Rezension",
+          "block": {
+            "type": "button",
+            "v": 1,
+            "props": {
+              "label": "Deine Rezension löschen",
+              "icon": "delete",
+              "style": "destructive"
+            },
+            "action": {
+              "type": "call",
+              "operation": "deleteOwnItemReview",
+              "method": "DELETE",
+              "url": "/api/v1/items/{arrival}/reviews/me",
+              "then": {
+                "type": "replace",
+                "route": "item/{arrival}"
+              },
+              "confirm": {
+                "message": "Deine Rezension löschen?",
+                "confirmLabel": "Ja, löschen",
+                "destructive": true
+              }
+            },
+            "a11y": {
+              "label": "Deine Rezension löschen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "reviews",
+          "title": "Rezensionen",
+          "block": {
+            "type": "reviewList",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "horizontal"
+              },
+              "children": [
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Melden",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "reportItemReview",
+                    "method": "POST",
+                    "url": {
+                      "$bind": "view.actions.report.url"
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "reviews"
+                      ]
+                    },
+                    "confirm": {
+                      "message": "Diese Rezension den Admins melden?",
+                      "confirmLabel": "Ja, melden"
+                    }
+                  },
+                  "a11y": {
+                    "label": "Melden"
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Person blockieren",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "blockUser",
+                    "method": "PUT",
+                    "url": {
+                      "$bind": "view.actions.blockAuthor.url"
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "reviews"
+                      ]
+                    },
+                    "confirm": {
+                      "message": "Diese Person blockieren? Du siehst dann keine Rezensionen und Empfehlungen mehr von ihr.",
+                      "confirmLabel": "Ja, blockieren",
+                      "destructive": true
+                    }
+                  },
+                  "a11y": {
+                    "label": "Person blockieren"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "ItemReviewView",
+            "items": [
+              {
+                "id": "{review-jane}",
+                "author": {
+                  "id": "{jane}",
+                  "name": "Jane",
+                  "avatarUrl": null
+                },
+                "text": "Meine Meinung.",
+                "rating": null,
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "updatedAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "relative": "gerade eben"
+                },
+                "view": {}
+              },
+              {
+                "id": "{review-bob}",
+                "author": {
+                  "id": "{bob}",
+                  "name": "Bob",
+                  "avatarUrl": null
+                },
+                "text": "Großartig.",
+                "rating": null,
+                "createdAt": "2026-12-13T20:00:00+00:00",
+                "updatedAt": "2026-12-13T20:00:00+00:00",
+                "labels": {
+                  "relative": "gerade eben"
+                },
+                "view": {
+                  "actions": {
+                    "report": {
+                      "url": "/api/v1/reviews/{review-bob}/report"
+                    },
+                    "blockAuthor": {
+                      "url": "/api/v1/users/me/blocks/{bob}"
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItemReviews",
+              "url": "/api/v1/items/{arrival}/reviews",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-blocks",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

@@ -22,13 +22,14 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.Locale).HasMaxLength(16);
         builder.Property(u => u.UnratedPolicy).HasConversion<string>().HasMaxLength(16);
         builder.Property(u => u.PlaybackPrefs).HasMaxLength(2000);
-        // No max length: up to 200 keys of 100 characters (D150) exceed any useful fixed bound.
+        // No max length: up to 200 keys of 200 characters (D150, D168) exceed any useful fixed bound.
         builder.Property(u => u.SidebarOrder);
         // No max length: the server views code bounds the section list it accepts.
         builder.Property(u => u.Sections);
         builder.Property(u => u.HomeCarouselLibraryIds).HasGuidListConversion(2000);
         builder.Property(u => u.AvatarFile).HasMaxLength(User.MaxAvatarFileLength);
-        builder.Property(u => u.NotificationPrefs).HasMaxLength(2000);
+        // No max length: switched-off addon kinds of up to 200 characters each (D168 (10)).
+        builder.Property(u => u.NotificationPrefs);
         // Systemuser deleted (D37, M0 T11): kommt mit der Migration, damit es ihn in jeder DB genau einmal gibt.
         builder.HasData(new User
         {

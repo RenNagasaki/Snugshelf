@@ -1,0 +1,295 @@
+{
+  "route": "livetv/channels/{channel}/schedule",
+  "user": "admin",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "livetv/channels/{channel}/schedule",
+      "title": "Sendeplan von Kino",
+      "lang": "de",
+      "kind": "form",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "schedule",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "blocks": [],
+                "fillers": [],
+                "version": 0
+              },
+              "label": "Sendeplan speichern"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Der Sendeplan ist noch leer.",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sendeplätze und Füllmaterial in der Web-App bearbeiten",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "openUrl",
+                  "url": "http://localhost/livetv/channels/{channel}/schedule"
+                },
+                "a11y": {
+                  "label": "Sendeplätze und Füllmaterial in der Web-App bearbeiten"
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "replaceChannelSchedule",
+              "method": "PUT",
+              "url": "/api/v1/channels/{channel}/schedule",
+              "then": {
+                "type": "toast",
+                "text": "Der Sendeplan ist gespeichert. Er wird ab dem Ende der laufenden Sendung neu geplant."
+              }
+            },
+            "a11y": {
+              "label": "Sendeplan speichern"
+            }
+          },
+          "staleOn": [
+            "channel:{channel}",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "livetv/channels/{channel}/schedule",
+      "title": "Sendeplan von Kino",
+      "lang": "de",
+      "kind": "form",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "schedule",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "blocks": [],
+                "fillers": [],
+                "version": 0
+              },
+              "label": "Sendeplan speichern"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Der Sendeplan ist noch leer.",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sendeplätze und Füllmaterial in der Web-App bearbeiten",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "openUrl",
+                  "url": "http://localhost/livetv/channels/{channel}/schedule"
+                },
+                "a11y": {
+                  "label": "Sendeplätze und Füllmaterial in der Web-App bearbeiten"
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "replaceChannelSchedule",
+              "method": "PUT",
+              "url": "/api/v1/channels/{channel}/schedule",
+              "then": {
+                "type": "toast",
+                "text": "Der Sendeplan ist gespeichert. Er wird ab dem Ende der laufenden Sendung neu geplant."
+              }
+            },
+            "a11y": {
+              "label": "Sendeplan speichern"
+            }
+          },
+          "staleOn": [
+            "channel:{channel}",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "livetv/channels/{channel}/schedule",
+      "title": "Sendeplan von Kino",
+      "lang": "de",
+      "kind": "form",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "schedule",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "blocks": [],
+                "fillers": [],
+                "version": 0
+              },
+              "label": "Sendeplan speichern"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Der Sendeplan ist noch leer.",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sendeplätze und Füllmaterial in der Web-App bearbeiten",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "openUrl",
+                  "url": "http://localhost/livetv/channels/{channel}/schedule"
+                },
+                "a11y": {
+                  "label": "Sendeplätze und Füllmaterial in der Web-App bearbeiten"
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "replaceChannelSchedule",
+              "method": "PUT",
+              "url": "/api/v1/channels/{channel}/schedule",
+              "then": {
+                "type": "toast",
+                "text": "Der Sendeplan ist gespeichert. Er wird ab dem Ende der laufenden Sendung neu geplant."
+              }
+            },
+            "a11y": {
+              "label": "Sendeplan speichern"
+            }
+          },
+          "staleOn": [
+            "channel:{channel}",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "livetv/channels/{channel}/schedule",
+      "title": "Sendeplan von Kino",
+      "lang": "de",
+      "kind": "form",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "schedule",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "blocks": [],
+                "fillers": [],
+                "version": 0
+              },
+              "label": "Sendeplan speichern"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Der Sendeplan ist noch leer.",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sendeplätze und Füllmaterial in der Web-App bearbeiten",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "handoff",
+                  "url": "http://localhost/livetv/channels/{channel}/schedule",
+                  "label": "Sendeplätze und Füllmaterial in der Web-App bearbeiten"
+                },
+                "a11y": {
+                  "label": "Sendeplätze und Füllmaterial in der Web-App bearbeiten"
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "replaceChannelSchedule",
+              "method": "PUT",
+              "url": "/api/v1/channels/{channel}/schedule",
+              "then": {
+                "type": "toast",
+                "text": "Der Sendeplan ist gespeichert. Er wird ab dem Ende der laufenden Sendung neu geplant."
+              }
+            },
+            "a11y": {
+              "label": "Sendeplan speichern"
+            }
+          },
+          "staleOn": [
+            "channel:{channel}",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

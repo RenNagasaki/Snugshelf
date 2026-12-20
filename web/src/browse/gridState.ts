@@ -1,4 +1,5 @@
 import type { components } from '../api/schema.gen';
+import type { LibraryTypeView } from '../ui/libraries';
 
 /**
  * Zustand der Rasterseite in der URL (Suchparameter von `/library/$id`, Plan `m2-browse`): Filter, Sortierung und der
@@ -104,11 +105,10 @@ export function facetQuery(search: GridSearch): GridSearch {
   return compact({ ...search, sort: undefined, desc: undefined, startAt: undefined });
 }
 
-/** Art der obersten Ebene je Bibliothekstyp (`LibraryTypeNames`, die API hat keine Liste dazu). */
-export function topKind(libraryType: string): 'movie' | 'show' | undefined {
-  if (libraryType === 'movies') return 'movie';
-  if (libraryType === 'shows') return 'show';
-  return undefined;
+/** The one listed top-level kind of a library type (`movie`, `show`); none or several give no kind filter. */
+export function topKind(type: LibraryTypeView | undefined): string | undefined {
+  const top = (type?.kinds ?? []).filter((k) => (k.role === 'standalone' || k.role === 'series') && k.flags.includes('listed'));
+  return top.length === 1 ? top[0]?.name : undefined;
 }
 
 /** Anzahl je Buchstabe aus den Facetten, fehlende = 0. */
@@ -117,6 +117,6 @@ export function letterCounts(facets: ItemFacets | undefined): ReadonlyMap<string
 }
 
 /** Bei Serien gibt es keine Versionen: der Auflösungsfilter blendet sie aus und erscheint dort nicht. */
-export function showsResolutionFilter(kind: 'movie' | 'show' | undefined): boolean {
+export function showsResolutionFilter(kind: string | undefined): boolean {
   return kind !== 'show';
 }

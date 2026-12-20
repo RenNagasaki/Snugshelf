@@ -6,6 +6,7 @@ using Snugshelf.Addons.Abstractions.Events;
 using Snugshelf.Addons.Abstractions.Http;
 using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Addons.Abstractions.Jobs;
+using Snugshelf.Addons.Abstractions.Notifications;
 using Snugshelf.Addons.Abstractions.Security;
 using Snugshelf.Addons.Abstractions.Settings;
 using Snugshelf.Addons.Abstractions.Store;
@@ -16,6 +17,7 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Notices;
+using Snugshelf.Core.Notifications;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Addons;
@@ -62,6 +64,7 @@ public sealed class AddonServiceProviderFactory(IServiceProvider host, Snugshelf
         services.AddSingleton<IAddonSecrets>(new AddonSecrets(context, host.GetRequiredService<AddonSecretStore>(),
             host.GetRequiredService<IDataProtectionProvider>()));
         services.AddSingleton<IAddonHttpClients>(new AddonHttpClients(context, host.GetRequiredService<IHttpClientFactory>()));
+        services.AddSingleton<IAddonNotifications>(new AddonNotifications(context, contributions, host.GetRequiredService<INotificationPublisher>()));
         var query = new AddonItemQuery(
             host.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>(), host.GetRequiredService<IItemVisibilityCache>(), host.GetRequiredService<IItemKinds>());
         services.AddSingleton<IItemQuery>(query);

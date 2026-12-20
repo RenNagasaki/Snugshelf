@@ -43,6 +43,7 @@ public static class EventStreamEndpoints
         - `notification-prefs`: the own notification switches changed (off: the kinds switched off). The own user only, not admins.
         - `home-shelves`: the own home shelves changed (shelves: the ordered { key, on } list as GET /users/me/home-shelves returns it). The own user only, not admins.
         - `user-blocks`: the own blocks changed (userId: the other user, blocked: true after a block, false after an unblock); reload blocks, reviews, recommendations and notifications. The own user only, not admins.
+        - `addons-changed`: an admin enabled or disabled an addon (addonId, enabled); its view routes, slot sections, navigation entries and settings tabs appear or go at once, reload views stale on it. All signed-in users.
         """;
 
     public static RouteGroupBuilder MapEventStreamEndpoints(this RouteGroupBuilder api)

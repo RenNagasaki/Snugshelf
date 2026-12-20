@@ -44,8 +44,8 @@ In `e2e/CLAUDE.md` > "E2E on the item data" (moved 2026-12-18, size budget).
 | Browse and detail page (M2 wave 1, plan `m2-browse`) | `src/browse/CLAUDE.md` |
 | Deletion rules (M4 wave 0c, plan `m4-web`) | `src/cleanup/CLAUDE.md` |
 | Admin dashboard, charts `ui/charts.tsx`, `openAdmin` in E2E (D118) | `src/activity/CLAUDE.md` |
-| Preloading/loader, skeletons, image cache, background, `server-updated` (D128 stages 2 to 5) | `src/ui/CLAUDE.md` |
-| Admin pages (M1 wave 2.1, plan `m1-web-admin`), moved out of this file 2026-11-30 | `src/routes/CLAUDE.md` |
+| Preloading/loader, skeletons, image cache, background, `server-updated` (D128 stages 2 to 5); library types from `GET /library-types`, drawable types, card filter, "only in an app" (m8-ext) | `src/ui/CLAUDE.md` |
+| Admin pages (M1 wave 2.1, plan `m1-web-admin`), moved out of this file 2026-11-30; library types and drawable types (m8-ext) | `src/routes/admin.CLAUDE.md` |
 | Integrations page: *arr instances, targets, webhook (plan `arr-web`, D145) | `src/integrations/CLAUDE.md` |
 | Devices area `devices`: own devices, API keys, `/link`, admin devices, sign-in return target `returnTarget` in `src/app/guards.tsx` (M5, D138) | `src/devices/CLAUDE.md` |
 | Requests area `requests`: request dialog, Discover badges, item slot, "Meine Anfragen", admin queue (M7, D146) | `src/requests/CLAUDE.md` |

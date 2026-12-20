@@ -1,0 +1,617 @@
+{
+  "route": "item/{arrival}/review",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "item/{arrival}/review",
+      "title": "Deine Rezension bearbeiten",
+      "lang": "de",
+      "kind": "sheet",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "rating",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "rating": null
+              },
+              "submitLabel": "Bewertung speichern"
+            },
+            "children": [
+              {
+                "type": "select",
+                "v": 1,
+                "props": {
+                  "name": "rating",
+                  "label": "Bewertung",
+                  "min": 0,
+                  "max": 100,
+                  "options": [
+                    {
+                      "value": "20",
+                      "label": "1 von 5 Sternen"
+                    },
+                    {
+                      "value": "40",
+                      "label": "2 von 5 Sternen"
+                    },
+                    {
+                      "value": "60",
+                      "label": "3 von 5 Sternen"
+                    },
+                    {
+                      "value": "80",
+                      "label": "4 von 5 Sternen"
+                    },
+                    {
+                      "value": "100",
+                      "label": "5 von 5 Sternen"
+                    }
+                  ]
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "setItemState",
+              "method": "PUT",
+              "url": "/api/v1/items/{arrival}/state",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "rating"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Bewertung speichern"
+            }
+          },
+          "staleOn": [
+            "item-state:{arrival}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "text",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "text": "Meine Meinung."
+              },
+              "submitLabel": "Speichern"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "text",
+                  "label": "Deine Rezension",
+                  "required": true,
+                  "maxLength": 4000
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "saveOwnItemReview",
+              "method": "PUT",
+              "url": "/api/v1/items/{arrival}/reviews/me",
+              "then": {
+                "type": "back"
+              }
+            },
+            "a11y": {
+              "label": "Speichern"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "delete",
+          "block": {
+            "type": "button",
+            "v": 1,
+            "props": {
+              "label": "Deine Rezension löschen",
+              "style": "destructive"
+            },
+            "action": {
+              "type": "call",
+              "operation": "deleteOwnItemReview",
+              "method": "DELETE",
+              "url": "/api/v1/items/{arrival}/reviews/me",
+              "then": {
+                "type": "back"
+              },
+              "confirm": {
+                "message": "Deine Rezension löschen?",
+                "confirmLabel": "Ja, löschen",
+                "destructive": true
+              }
+            },
+            "a11y": {
+              "label": "Deine Rezension löschen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "item/{arrival}/review",
+      "title": "Deine Rezension bearbeiten",
+      "lang": "de",
+      "kind": "sheet",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "rating",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "rating": null
+              },
+              "submitLabel": "Bewertung speichern"
+            },
+            "children": [
+              {
+                "type": "ratingControl",
+                "v": 1,
+                "props": {
+                  "name": "rating",
+                  "label": "Bewertung",
+                  "min": 0,
+                  "max": 100,
+                  "options": [
+                    {
+                      "value": "20",
+                      "label": "1 von 5 Sternen"
+                    },
+                    {
+                      "value": "40",
+                      "label": "2 von 5 Sternen"
+                    },
+                    {
+                      "value": "60",
+                      "label": "3 von 5 Sternen"
+                    },
+                    {
+                      "value": "80",
+                      "label": "4 von 5 Sternen"
+                    },
+                    {
+                      "value": "100",
+                      "label": "5 von 5 Sternen"
+                    }
+                  ]
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "setItemState",
+              "method": "PUT",
+              "url": "/api/v1/items/{arrival}/state",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "rating"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Bewertung speichern"
+            }
+          },
+          "staleOn": [
+            "item-state:{arrival}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "text",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "text": "Meine Meinung."
+              },
+              "submitLabel": "Speichern"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "text",
+                  "label": "Deine Rezension",
+                  "required": true,
+                  "maxLength": 4000
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "saveOwnItemReview",
+              "method": "PUT",
+              "url": "/api/v1/items/{arrival}/reviews/me",
+              "then": {
+                "type": "back"
+              }
+            },
+            "a11y": {
+              "label": "Speichern"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "delete",
+          "block": {
+            "type": "button",
+            "v": 1,
+            "props": {
+              "label": "Deine Rezension löschen",
+              "icon": "delete",
+              "style": "destructive"
+            },
+            "action": {
+              "type": "call",
+              "operation": "deleteOwnItemReview",
+              "method": "DELETE",
+              "url": "/api/v1/items/{arrival}/reviews/me",
+              "then": {
+                "type": "back"
+              },
+              "confirm": {
+                "message": "Deine Rezension löschen?",
+                "confirmLabel": "Ja, löschen",
+                "destructive": true
+              }
+            },
+            "a11y": {
+              "label": "Deine Rezension löschen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "item/{arrival}/review",
+      "title": "Deine Rezension bearbeiten",
+      "lang": "de",
+      "kind": "sheet",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "rating",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "rating": null
+              },
+              "submitLabel": "Bewertung speichern"
+            },
+            "children": [
+              {
+                "type": "ratingControl",
+                "v": 1,
+                "props": {
+                  "name": "rating",
+                  "label": "Bewertung",
+                  "min": 0,
+                  "max": 100,
+                  "options": [
+                    {
+                      "value": "20",
+                      "label": "1 von 5 Sternen"
+                    },
+                    {
+                      "value": "40",
+                      "label": "2 von 5 Sternen"
+                    },
+                    {
+                      "value": "60",
+                      "label": "3 von 5 Sternen"
+                    },
+                    {
+                      "value": "80",
+                      "label": "4 von 5 Sternen"
+                    },
+                    {
+                      "value": "100",
+                      "label": "5 von 5 Sternen"
+                    }
+                  ]
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "setItemState",
+              "method": "PUT",
+              "url": "/api/v1/items/{arrival}/state",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "rating"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Bewertung speichern"
+            }
+          },
+          "staleOn": [
+            "item-state:{arrival}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "text",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "text": "Meine Meinung."
+              },
+              "submitLabel": "Speichern"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "text",
+                  "label": "Deine Rezension",
+                  "required": true,
+                  "maxLength": 4000
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "saveOwnItemReview",
+              "method": "PUT",
+              "url": "/api/v1/items/{arrival}/reviews/me",
+              "then": {
+                "type": "back"
+              }
+            },
+            "a11y": {
+              "label": "Speichern"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "delete",
+          "block": {
+            "type": "button",
+            "v": 1,
+            "props": {
+              "label": "Deine Rezension löschen",
+              "icon": "delete",
+              "style": "destructive"
+            },
+            "action": {
+              "type": "call",
+              "operation": "deleteOwnItemReview",
+              "method": "DELETE",
+              "url": "/api/v1/items/{arrival}/reviews/me",
+              "then": {
+                "type": "back"
+              },
+              "confirm": {
+                "message": "Deine Rezension löschen?",
+                "confirmLabel": "Ja, löschen",
+                "destructive": true
+              }
+            },
+            "a11y": {
+              "label": "Deine Rezension löschen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "item/{arrival}/review",
+      "title": "Deine Rezension bearbeiten",
+      "lang": "de",
+      "kind": "sheet",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "rating",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "rating": null
+              },
+              "submitLabel": "Bewertung speichern"
+            },
+            "children": [
+              {
+                "type": "ratingControl",
+                "v": 1,
+                "props": {
+                  "name": "rating",
+                  "label": "Bewertung",
+                  "min": 0,
+                  "max": 100,
+                  "options": [
+                    {
+                      "value": "20",
+                      "label": "1 von 5 Sternen"
+                    },
+                    {
+                      "value": "40",
+                      "label": "2 von 5 Sternen"
+                    },
+                    {
+                      "value": "60",
+                      "label": "3 von 5 Sternen"
+                    },
+                    {
+                      "value": "80",
+                      "label": "4 von 5 Sternen"
+                    },
+                    {
+                      "value": "100",
+                      "label": "5 von 5 Sternen"
+                    }
+                  ]
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "setItemState",
+              "method": "PUT",
+              "url": "/api/v1/items/{arrival}/state",
+              "then": {
+                "type": "refresh",
+                "sections": [
+                  "rating"
+                ]
+              }
+            },
+            "a11y": {
+              "label": "Bewertung speichern"
+            }
+          },
+          "staleOn": [
+            "item-state:{arrival}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "text",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "text": "Meine Meinung."
+              },
+              "submitLabel": "Speichern"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "text",
+                  "label": "Deine Rezension",
+                  "required": true,
+                  "maxLength": 4000
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "saveOwnItemReview",
+              "method": "PUT",
+              "url": "/api/v1/items/{arrival}/reviews/me",
+              "then": {
+                "type": "back"
+              }
+            },
+            "a11y": {
+              "label": "Speichern"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "delete",
+          "block": {
+            "type": "button",
+            "v": 1,
+            "props": {
+              "label": "Deine Rezension löschen",
+              "icon": "delete",
+              "style": "destructive"
+            },
+            "action": {
+              "type": "call",
+              "operation": "deleteOwnItemReview",
+              "method": "DELETE",
+              "url": "/api/v1/items/{arrival}/reviews/me",
+              "then": {
+                "type": "back"
+              },
+              "confirm": {
+                "message": "Deine Rezension löschen?",
+                "confirmLabel": "Ja, löschen",
+                "destructive": true
+              }
+            },
+            "a11y": {
+              "label": "Deine Rezension löschen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

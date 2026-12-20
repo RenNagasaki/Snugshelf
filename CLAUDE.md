@@ -22,8 +22,8 @@ As of: 2026-12-16
 | `src/Snugshelf.Cleanup` | Deletion rules, candidates, runs, trash, `DeleteViaArr` | `src/Snugshelf.Cleanup/CLAUDE.md` |
 | `src/Snugshelf.Integrations` | Sonarr/Radarr instances, webhook, path mapping | `src/Snugshelf.Integrations/CLAUDE.md` |
 | `src/Snugshelf.Import` | Watch history import, sources (Plex first), matching | `src/Snugshelf.Import/CLAUDE.md` |
-| `src/Snugshelf.LibraryTypes.Video` | Library type handlers (movies, series, clips, YouTube), anime settings validator | `src/Snugshelf.LibraryTypes.Video/CLAUDE.md` |
-| `src/Snugshelf.Addons.Abstractions` | Addon contract (D159, D160), own version 1.0.0, Microsoft.Extensions baseline 10.0.0, no solution reference | `src/Snugshelf.Addons.Abstractions/CLAUDE.md` |
+| `src/Snugshelf.LibraryTypes.Video` | Built-in library types (movies, series, clips, YouTube) on the addon contract `ILibraryType` (D168), anime settings validator | `src/Snugshelf.LibraryTypes.Video/CLAUDE.md` |
+| `src/Snugshelf.Addons.Abstractions` | Addon contract (D159, D160), own version 1.3.0, Microsoft.Extensions baseline 10.0.0, no solution reference | `src/Snugshelf.Addons.Abstractions/CLAUDE.md` |
 | `src/Snugshelf.Server` | ASP.NET host: DI, endpoints, auth, SSE, jobs, backup, CLI, WebUI files, addon loader | `src/Snugshelf.Server/CLAUDE.md` |
 | `web` | React WebUI, built into `src/Snugshelf.Server/wwwroot` | `web/CLAUDE.md` |
 | `tests/Snugshelf.ArchitectureTests` | Project graph, namespace and raw SQL rules | `tests/CLAUDE.md` |
@@ -42,6 +42,7 @@ As of: 2026-12-16
 | `tests/Snugshelf.Addons.Abstractions.Tests` | Baseline tests of the addon contract (lock file, version, references) | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Server.Tests` | Unit tests of the host | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Addons.Fixtures.Full` | Fixture addon: one contribution of every registry, endpoints the addon tests drive | `tests/CLAUDE.md` |
+| `tests/Snugshelf.Addons.Fixtures.Library` | Fixture addon `org.example.books` (contract 1.3.0): library type `books`, views in every slot, navigation, settings tab, notification kind, translations, named endpoints; Humanizer.Core 2.14.1 | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Addons.Fixtures.Old` | Fixture addon: conflict library Humanizer.Core 2.8.26 (load-context test) | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Addons.Fixtures.New` | Fixture addon: conflict library Humanizer.Core 2.14.1 (load-context test) | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Addons.Fixtures.Throws` | Fixture addon: `Configure` throws (load refusal) | `tests/CLAUDE.md` |

@@ -6,7 +6,7 @@ import { useServices } from '../app/context';
 import { Switch, PageHeader } from '../ui/blocks';
 import { ErrorText, Notice } from '../ui/forms';
 import { languageName, languageOptions } from '../ui/languages';
-import { isBrowsableLibrary, useLibraries } from '../ui/libraries';
+import { isBrowsableLibrary, useLibraries, useLibraryTypes } from '../ui/libraries';
 import type { components } from '../api/schema.gen';
 import { ListBones, Skeleton } from '../ui/Skeleton';
 import { IconButton } from '../ui/IconButton';
@@ -53,6 +53,7 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
   const { api } = useServices();
   const queries = useQueryClient();
   const libraries = useLibraries();
+  const types = useLibraryTypes();
   const id = useId();
   const [form, setForm] = useState({
     metadataLanguage: saved.metadataLanguage,
@@ -98,7 +99,7 @@ function SettingsForm({ saved }: { readonly saved: ServerSettings }) {
     form.trailerEmbedEnabled === saved.trailerEmbedEnabled &&
     form.adminContact.trim() === (saved.adminContact ?? '');
   const contactLength = form.adminContact.trim().length;
-  const visible = (libraries.data ?? []).filter((l) => l.deletingAt === null && isBrowsableLibrary(l));
+  const visible = (libraries.data ?? []).filter((l) => l.deletingAt === null && isBrowsableLibrary(l, types.data));
   return (
     <form onSubmit={submit} aria-label={t('admin.settings.title')}>
       <div className="field">

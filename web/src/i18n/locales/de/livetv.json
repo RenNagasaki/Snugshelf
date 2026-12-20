@@ -301,7 +301,8 @@
     },
     "livetv": {
       "capacity": "Gerade können keine weiteren Sender laufen. Versuch es später noch einmal.",
-      "bitrate_limit": "Für deine Bandbreitengrenze hat dieser Sender keine passende Qualität."
+      "bitrate_limit": "Für deine Bandbreitengrenze hat dieser Sender keine passende Qualität.",
+      "fillers_unavailable": "Ein Sender läuft ohne Füllmaterial, weil das Addon des Typs seiner Füllmaterial-Bibliotheken deaktiviert ist oder fehlt. Aktiviere oder installiere das Addon und starte den Server neu, damit das Füllmaterial zurückkommt."
     },
     "filler_preset": {
       "not_found": "Diese Vorlage für Füllmaterial gibt es nicht.",

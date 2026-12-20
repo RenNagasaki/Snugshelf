@@ -6,7 +6,7 @@ import { PageHeader } from '../../ui/blocks';
 import { useDebounced } from '../../ui/debounce';
 import { ErrorText } from '../../ui/forms';
 import { IconButton } from '../../ui/IconButton';
-import { useLibraries } from '../../ui/libraries';
+import { isFillerLibrary, useLibraries, useLibraryTypes } from '../../ui/libraries';
 import { keepScroll } from '../../ui/scroll';
 import { ListBones, Skeleton } from '../../ui/Skeleton';
 import { useClips, useClipTags, usePutClipTags, type ClipFilter } from '../api';
@@ -43,7 +43,8 @@ export function ClipTagsPage() {
   const clips = useClips(filter);
   const counts = useClipTags(search.libraryId);
   const libraries = useLibraries();
-  const clipLibraries = (libraries.data ?? []).filter((l) => l.type === 'clips' && l.deletingAt === null);
+  const types = useLibraryTypes();
+  const clipLibraries = (libraries.data ?? []).filter((l) => isFillerLibrary(l, types.data) && l.deletingAt === null);
   const [title, setTitle] = useState(filter.q ?? '');
   const debounced = useDebounced(title.trim(), titleFilterDelayMs);
   const sent = useRef(debounced);

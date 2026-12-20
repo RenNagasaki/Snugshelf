@@ -101,7 +101,7 @@ public sealed class NotificationTests(PostgresFixture postgres)
         var stored = await host.ReadAsync<NotificationPrefsView>(
             await host.SendAsync(HttpMethod.Put, "/users/me/notification-prefs", new { off = new[] { "episode-aired" } }, user));
         Assert.Equal(["episode-aired"], stored.Off);
-        Assert.Equal(NotificationKinds.All, stored.Kinds);
+        Assert.Equal(NotificationKinds.Core, stored.Kinds);
         var prefsEvent = await NextEventAsync(reader);
         Assert.Equal(("notification-prefs", "episode-aired"), (prefsEvent.Event, prefsEvent.Data.GetProperty("off")[0].GetString()));
 
@@ -205,6 +205,40 @@ public sealed class NotificationTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.NoContent, (await host.SendAsync(HttpMethod.Post, "/notifications/read-all", userId: user)).StatusCode);
         Assert.Equal(0, (await ListAsync(host, user)).Unread);
         Assert.Equal(1, (await ListAsync(host, other)).Unread);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task The_list_carries_the_line_of_each_entry_in_the_request_language(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres);
+        var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Heat");
+        var user = await host.AddUserAsync();
+        await using (var db = await host.ContextAsync())
+        {
+            db.UserLibraryAccess.Add(new UserLibraryAccess { UserId = user, LibraryId = library.Id });
+            await db.SaveChangesAsync(Ct);
+        }
+        host.Host.Services.GetRequiredService<IItemVisibilityCache>().InvalidateUser(user);
+        await Publisher(host).PublishAsync(Draft(user, "request:1:4k", item: movie.Id, library: library.Id), Ct);
+        await Publisher(host).PublishAsync(Draft(user, "request:2:standard"), Ct);
+
+        async Task<string?[]> LinesAsync(string language)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/notifications");
+            request.Headers.Authorization = TestAuth.User(user);
+            request.Headers.AcceptLanguage.ParseAdd(language);
+            using var response = await host.Client.SendAsync(request, Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var page = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement;
+            return [.. page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("text").GetString())];
+        }
+
+        Assert.Equal(["Ein Titel steht jetzt im Regal.", "Heat steht jetzt im Regal."], await LinesAsync("de"));
+        await using (var db = await host.ContextAsync())
+            await db.UserNotifications.Where(n => n.DedupeKey == "request:1:4k").ExecuteUpdateAsync(u => u.SetProperty(n => n.PayloadJson, """{"is4K":true}"""), Ct);
+        Assert.Equal(["A title is on the shelf now.", "Heat is on the shelf in 4K now."], await LinesAsync("en"));
     }
 
     [Theory]

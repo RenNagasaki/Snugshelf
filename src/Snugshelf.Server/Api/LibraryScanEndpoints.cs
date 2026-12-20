@@ -24,7 +24,7 @@ public static class LibraryScanEndpoints
             .WithTags("Libraries")
             .WithName("scanLibrary")
             .WithSummary("Scan a library: without folders a full scan, otherwise a partial scan of these folders. Runs as job scan.")
-            .WithDescription("A waiting scan of the same library absorbs the request (same jobId). 400 scan.folder_outside_library, 404 library.not_found, 409 library.deleting. Job errors: scan.mass_loss (nothing changed, see admin notices), library.deleting.")
+            .WithDescription("A waiting scan of the same library absorbs the request (same jobId). 400 scan.folder_outside_library, 404 library.not_found, 409 library.deleting, 409 library.no_items, 409 library.type_unavailable (the type's addon is disabled or missing). Job errors: scan.mass_loss (nothing changed, see admin notices), library.deleting.")
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -35,7 +35,7 @@ public static class LibraryScanEndpoints
             .WithTags("Libraries")
             .WithName("refreshLibrary")
             .WithSummary("Refresh the metadata of every top-level item of the library as job metadata-refresh, 202 { jobId }.")
-            .WithDescription("Also merges duplicates with the same safe external id into one item with several versions (D75, D79). A waiting refresh of the same library absorbs the request. 404 library.not_found, 409 library.deleting.")
+            .WithDescription("Also merges duplicates with the same safe external id into one item with several versions (D75, D79). A waiting refresh of the same library absorbs the request. 404 library.not_found, 409 library.deleting, 409 library.no_items, 409 library.type_unavailable.")
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -45,7 +45,7 @@ public static class LibraryScanEndpoints
             .WithTags("Libraries")
             .WithName("buildLibraryTrickplay")
             .WithSummary("Rebuild the preview frames (trickplay, D126) of every movie and episode of the library as job trickplay, 202 { jobId }. Also retries remembered failures.")
-            .WithDescription("Job result counters trickplay.created, trickplay.failed, trickplay.skipped (no duration). Job error trickplay.ffmpeg_unavailable. 404 library.not_found, 409 library.deleting.")
+            .WithDescription("Job result counters trickplay.created, trickplay.failed, trickplay.skipped (no duration). Job error trickplay.ffmpeg_unavailable. 404 library.not_found, 409 library.deleting, 409 library.no_items, 409 library.type_unavailable.")
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -59,19 +59,19 @@ public static class LibraryScanEndpoints
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ScanStartRequest? request,
         IDbContextFactory<SnugshelfDbContext> contexts,
         IJobScheduler scheduler,
-        [FromServices] IEnumerable<ILibraryTypeHandler> handlers,
+        ILibraryTypeRegistry libraryTypes,
         CancellationToken cancellationToken) =>
-        ToHttp(await ScanRequests.StartAsync(id, request, contexts, scheduler, handlers, cancellationToken));
+        ToHttp(await ScanRequests.StartAsync(id, request, contexts, scheduler, libraryTypes, cancellationToken));
 
     private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> RefreshAsync(
-        Guid id, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, [FromServices] IEnumerable<ILibraryTypeHandler> handlers,
+        Guid id, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, ILibraryTypeRegistry libraryTypes,
         CancellationToken cancellationToken) =>
-        ToHttp(await ScanRequests.RefreshAsync(id, contexts, scheduler, handlers, cancellationToken));
+        ToHttp(await ScanRequests.RefreshAsync(id, contexts, scheduler, libraryTypes, cancellationToken));
 
     private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> TrickplayAsync(
-        Guid id, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, [FromServices] IEnumerable<ILibraryTypeHandler> handlers,
+        Guid id, IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, ILibraryTypeRegistry libraryTypes,
         CancellationToken cancellationToken) =>
-        ToHttp(await ScanRequests.TrickplayAsync(id, contexts, scheduler, handlers, cancellationToken));
+        ToHttp(await ScanRequests.TrickplayAsync(id, contexts, scheduler, libraryTypes, cancellationToken));
 
     private static Results<Accepted<JobAccepted>, ProblemHttpResult> ToHttp(ScanStartResult result) =>
         result.JobId is { } jobId

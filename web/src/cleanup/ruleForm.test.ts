@@ -16,6 +16,7 @@ import {
   type RuleDraft,
 } from './ruleForm';
 import { arrMovies, coverageList, coverageOf, library, movies, rule, shows, vocabulary as v } from './testData';
+import { libraryTypesByName } from '../ui/testLibraryTypes';
 
 const spec = (field: string) => {
   const found = specOf(v, field);
@@ -134,11 +135,12 @@ describe('ruleForm: Formular ↔ CleanupRuleInput', () => {
   });
 
   it('Scope passend zum Bibliothekstyp, eine Vorlage mit movie wird auf Serien zu show', () => {
-    expect(scopesFor([movies])).toEqual(['movie', 'mediaVersion']);
-    expect(scopesFor([shows])).toEqual(['show', 'season', 'episode', 'mediaVersion']);
-    expect(scopesFor([movies, shows])).toEqual(['mediaVersion']);
-    expect(fitScope('movie', [shows])).toBe('show');
-    expect(fitScope('episode', [shows])).toBe('episode');
+    const types = libraryTypesByName();
+    expect(scopesFor([movies], types)).toEqual(['movie', 'mediaVersion']);
+    expect(scopesFor([shows], types)).toEqual(['show', 'season', 'episode', 'mediaVersion']);
+    expect(scopesFor([movies, shows], types)).toEqual(['mediaVersion']);
+    expect(fitScope('movie', [shows], types)).toBe('show');
+    expect(fitScope('episode', [shows], types)).toBe('episode');
   });
 
   it('Snapshot ignoriert Reihenfolge der Bibliotheken und Knoten-IDs', () => {

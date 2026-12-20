@@ -377,6 +377,7 @@
         "no_library": "Der Regel ist keine Bibliothek geblieben, sie läuft nur noch als Probelauf.",
         "user_set_changed": "Die feste Auswahl der Benutzer hat sich geändert, die Regel läuft nur noch als Probelauf.",
         "arr_changed": "Die Sonarr/Radarr-Einrichtung hat sich geändert, die Regel läuft nur noch als Probelauf. Prüfe sie und schalte sie wieder scharf.",
+        "library_type_unavailable": "Das Addon eines Bibliothekstyps der Regel ist deaktiviert oder fehlt, die Regel läuft nur noch als Probelauf. Schalte sie wieder scharf, sobald das Addon zurück ist.",
         "changed": "Die Regel wurde geändert und läuft wieder als Probelauf."
       },
       "run_not_found": "Diesen Lauf gibt es nicht.",

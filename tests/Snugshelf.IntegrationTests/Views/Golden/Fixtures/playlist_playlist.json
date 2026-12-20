@@ -1,0 +1,1614 @@
+{
+  "route": "playlist/{playlist}",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "playlist/{playlist}",
+      "title": "Kinoabend",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "actions",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Playlist löschen",
+                  "style": "destructive"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "deletePlaylist",
+                  "method": "DELETE",
+                  "url": "/api/v1/playlists/{playlist}",
+                  "then": {
+                    "type": "replace",
+                    "route": "playlists"
+                  },
+                  "confirm": {
+                    "message": "Diese Playlist löschen?",
+                    "confirmLabel": "Ja, Playlist löschen",
+                    "destructive": true
+                  }
+                },
+                "a11y": {
+                  "label": "Playlist löschen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "rename",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "name": "Kinoabend",
+                "version": 0
+              },
+              "submitLabel": "Speichern"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "renamePlaylist",
+              "method": "PUT",
+              "url": "/api/v1/playlists/{playlist}",
+              "then": {
+                "type": "replace",
+                "route": "playlist/{playlist}"
+              }
+            },
+            "a11y": {
+              "label": "Speichern"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "entries",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "list",
+              "v": 1,
+              "children": [
+                {
+                  "type": "stack",
+                  "v": 1,
+                  "props": {
+                    "axis": "vertical"
+                  },
+                  "children": [
+                    {
+                      "type": "image",
+                      "v": 1,
+                      "props": {
+                        "url": {
+                          "$bind": "view.poster"
+                        },
+                        "aspect": "2:3",
+                        "placeholder": {
+                          "$bind": "item.title"
+                        }
+                      },
+                      "a11y": {
+                        "decorative": true
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "v": 1,
+                      "props": {
+                        "text": {
+                          "$bind": "item.title"
+                        },
+                        "style": "body",
+                        "maxLines": 2
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "v": 1,
+                      "props": {
+                        "text": {
+                          "$bind": "item.labels.subtitle"
+                        },
+                        "style": "secondary",
+                        "maxLines": 1
+                      }
+                    },
+                    {
+                      "type": "progress",
+                      "v": 1,
+                      "props": {
+                        "value": {
+                          "$bind": "view.progress"
+                        }
+                      }
+                    }
+                  ],
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Nach oben",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "reorderPlaylist",
+                    "method": "PUT",
+                    "url": {
+                      "$bind": "view.actions.moveUp.url"
+                    },
+                    "body": {
+                      "entryIds": {
+                        "$bind": "view.actions.moveUp.body.entryIds"
+                      }
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "entries",
+                        "actions"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Nach oben"
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Nach unten",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "reorderPlaylist",
+                    "method": "PUT",
+                    "url": {
+                      "$bind": "view.actions.moveDown.url"
+                    },
+                    "body": {
+                      "entryIds": {
+                        "$bind": "view.actions.moveDown.body.entryIds"
+                      }
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "entries",
+                        "actions"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Nach unten"
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Herausnehmen",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "removePlaylistEntry",
+                    "method": "DELETE",
+                    "url": {
+                      "$bind": "view.actions.remove.url"
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "entries",
+                        "actions"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Herausnehmen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "PlaylistEntryView",
+            "items": [
+              {
+                "entryId": "{playlist-entry-arrival}",
+                "item": {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                },
+                "labels": {},
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "actions": {
+                    "remove": {
+                      "url": "/api/v1/playlists/{playlist}/items/{playlist-entry-arrival}"
+                    },
+                    "moveDown": {
+                      "url": "/api/v1/playlists/{playlist}/order",
+                      "body": {
+                        "entryIds": [
+                          "{playlist-entry-dune}",
+                          "{playlist-entry-arrival}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "entryId": "{playlist-entry-dune}",
+                "item": {
+                  "id": "{dune}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Dune",
+                  "year": 2021,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": null,
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": false,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": true
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2021"
+                  },
+                  "view": {
+                    "route": "item/{dune}"
+                  }
+                },
+                "labels": {},
+                "view": {
+                  "route": "item/{dune}",
+                  "actions": {
+                    "remove": {
+                      "url": "/api/v1/playlists/{playlist}/items/{playlist-entry-dune}"
+                    },
+                    "moveUp": {
+                      "url": "/api/v1/playlists/{playlist}/order",
+                      "body": {
+                        "entryIds": [
+                          "{playlist-entry-dune}",
+                          "{playlist-entry-arrival}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "getPlaylist",
+              "url": "/api/v1/playlists/{playlist}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "empty": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Diese Playlist ist leer.",
+                  "style": "headline"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "playlist/{playlist}",
+      "title": "Kinoabend",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Alle abspielen",
+                  "icon": "play",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "engine",
+                  "engine": "video-player",
+                  "params": {
+                    "itemId": "{arrival}",
+                    "queue": [
+                      "{arrival}",
+                      "{dune}"
+                    ]
+                  }
+                },
+                "a11y": {
+                  "label": "Alle abspielen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Zufällig abspielen",
+                  "icon": "shuffle"
+                },
+                "action": {
+                  "type": "engine",
+                  "engine": "video-player",
+                  "params": {
+                    "queue": [
+                      "{arrival}",
+                      "{dune}"
+                    ],
+                    "shuffle": true
+                  }
+                },
+                "a11y": {
+                  "label": "Zufällig abspielen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Playlist löschen",
+                  "icon": "delete",
+                  "style": "destructive"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "deletePlaylist",
+                  "method": "DELETE",
+                  "url": "/api/v1/playlists/{playlist}",
+                  "then": {
+                    "type": "replace",
+                    "route": "playlists"
+                  },
+                  "confirm": {
+                    "message": "Diese Playlist löschen?",
+                    "confirmLabel": "Ja, Playlist löschen",
+                    "destructive": true
+                  }
+                },
+                "a11y": {
+                  "label": "Playlist löschen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "rename",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "name": "Kinoabend",
+                "version": 0
+              },
+              "submitLabel": "Speichern"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "renamePlaylist",
+              "method": "PUT",
+              "url": "/api/v1/playlists/{playlist}",
+              "then": {
+                "type": "replace",
+                "route": "playlist/{playlist}"
+              }
+            },
+            "a11y": {
+              "label": "Speichern"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "entries",
+          "block": {
+            "type": "sortableList",
+            "v": 1,
+            "item": {
+              "type": "playlistRow",
+              "v": 1,
+              "children": [
+                {
+                  "type": "itemCard",
+                  "v": 1,
+                  "props": {
+                    "title": {
+                      "$bind": "item.title"
+                    },
+                    "subtitle": {
+                      "$bind": "item.labels.subtitle"
+                    },
+                    "image": {
+                      "$bind": "view.poster"
+                    },
+                    "progress": {
+                      "$bind": "view.progress"
+                    }
+                  },
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Nach oben",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "reorderPlaylist",
+                    "method": "PUT",
+                    "url": {
+                      "$bind": "view.actions.moveUp.url"
+                    },
+                    "body": {
+                      "entryIds": {
+                        "$bind": "view.actions.moveUp.body.entryIds"
+                      }
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "entries",
+                        "actions"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Nach oben"
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Nach unten",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "reorderPlaylist",
+                    "method": "PUT",
+                    "url": {
+                      "$bind": "view.actions.moveDown.url"
+                    },
+                    "body": {
+                      "entryIds": {
+                        "$bind": "view.actions.moveDown.body.entryIds"
+                      }
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "entries",
+                        "actions"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Nach unten"
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Herausnehmen",
+                    "icon": "delete",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "removePlaylistEntry",
+                    "method": "DELETE",
+                    "url": {
+                      "$bind": "view.actions.remove.url"
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "entries",
+                        "actions"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Herausnehmen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "PlaylistEntryView",
+            "items": [
+              {
+                "entryId": "{playlist-entry-arrival}",
+                "item": {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                },
+                "labels": {},
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "actions": {
+                    "remove": {
+                      "url": "/api/v1/playlists/{playlist}/items/{playlist-entry-arrival}"
+                    },
+                    "moveDown": {
+                      "url": "/api/v1/playlists/{playlist}/order",
+                      "body": {
+                        "entryIds": [
+                          "{playlist-entry-dune}",
+                          "{playlist-entry-arrival}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "entryId": "{playlist-entry-dune}",
+                "item": {
+                  "id": "{dune}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Dune",
+                  "year": 2021,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": null,
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": false,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": true
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2021"
+                  },
+                  "view": {
+                    "route": "item/{dune}"
+                  }
+                },
+                "labels": {},
+                "view": {
+                  "route": "item/{dune}",
+                  "actions": {
+                    "remove": {
+                      "url": "/api/v1/playlists/{playlist}/items/{playlist-entry-dune}"
+                    },
+                    "moveUp": {
+                      "url": "/api/v1/playlists/{playlist}/order",
+                      "body": {
+                        "entryIds": [
+                          "{playlist-entry-dune}",
+                          "{playlist-entry-arrival}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "getPlaylist",
+              "url": "/api/v1/playlists/{playlist}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Diese Playlist ist leer."
+            }
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "playlist/{playlist}",
+      "title": "Kinoabend",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Alle abspielen",
+                  "icon": "play",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "engine",
+                  "engine": "video-player",
+                  "params": {
+                    "itemId": "{arrival}",
+                    "queue": [
+                      "{arrival}",
+                      "{dune}"
+                    ]
+                  }
+                },
+                "a11y": {
+                  "label": "Alle abspielen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Zufällig abspielen",
+                  "icon": "shuffle"
+                },
+                "action": {
+                  "type": "engine",
+                  "engine": "video-player",
+                  "params": {
+                    "queue": [
+                      "{arrival}",
+                      "{dune}"
+                    ],
+                    "shuffle": true
+                  }
+                },
+                "a11y": {
+                  "label": "Zufällig abspielen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Playlist löschen",
+                  "icon": "delete",
+                  "style": "destructive"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "deletePlaylist",
+                  "method": "DELETE",
+                  "url": "/api/v1/playlists/{playlist}",
+                  "then": {
+                    "type": "replace",
+                    "route": "playlists"
+                  },
+                  "confirm": {
+                    "message": "Diese Playlist löschen?",
+                    "confirmLabel": "Ja, Playlist löschen",
+                    "destructive": true
+                  }
+                },
+                "a11y": {
+                  "label": "Playlist löschen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "rename",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "name": "Kinoabend",
+                "version": 0
+              },
+              "submitLabel": "Speichern"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "renamePlaylist",
+              "method": "PUT",
+              "url": "/api/v1/playlists/{playlist}",
+              "then": {
+                "type": "replace",
+                "route": "playlist/{playlist}"
+              }
+            },
+            "a11y": {
+              "label": "Speichern"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "entries",
+          "block": {
+            "type": "sortableList",
+            "v": 1,
+            "item": {
+              "type": "playlistRow",
+              "v": 1,
+              "children": [
+                {
+                  "type": "itemCard",
+                  "v": 1,
+                  "props": {
+                    "title": {
+                      "$bind": "item.title"
+                    },
+                    "subtitle": {
+                      "$bind": "item.labels.subtitle"
+                    },
+                    "image": {
+                      "$bind": "view.poster"
+                    },
+                    "progress": {
+                      "$bind": "view.progress"
+                    }
+                  },
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Nach oben",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "reorderPlaylist",
+                    "method": "PUT",
+                    "url": {
+                      "$bind": "view.actions.moveUp.url"
+                    },
+                    "body": {
+                      "entryIds": {
+                        "$bind": "view.actions.moveUp.body.entryIds"
+                      }
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "entries",
+                        "actions"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Nach oben"
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Nach unten",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "reorderPlaylist",
+                    "method": "PUT",
+                    "url": {
+                      "$bind": "view.actions.moveDown.url"
+                    },
+                    "body": {
+                      "entryIds": {
+                        "$bind": "view.actions.moveDown.body.entryIds"
+                      }
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "entries",
+                        "actions"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Nach unten"
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Herausnehmen",
+                    "icon": "delete",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "removePlaylistEntry",
+                    "method": "DELETE",
+                    "url": {
+                      "$bind": "view.actions.remove.url"
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "entries",
+                        "actions"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Herausnehmen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "PlaylistEntryView",
+            "items": [
+              {
+                "entryId": "{playlist-entry-arrival}",
+                "item": {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                },
+                "labels": {},
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "actions": {
+                    "remove": {
+                      "url": "/api/v1/playlists/{playlist}/items/{playlist-entry-arrival}"
+                    },
+                    "moveDown": {
+                      "url": "/api/v1/playlists/{playlist}/order",
+                      "body": {
+                        "entryIds": [
+                          "{playlist-entry-dune}",
+                          "{playlist-entry-arrival}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "entryId": "{playlist-entry-dune}",
+                "item": {
+                  "id": "{dune}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Dune",
+                  "year": 2021,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": null,
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": false,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": true
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2021"
+                  },
+                  "view": {
+                    "route": "item/{dune}"
+                  }
+                },
+                "labels": {},
+                "view": {
+                  "route": "item/{dune}",
+                  "actions": {
+                    "remove": {
+                      "url": "/api/v1/playlists/{playlist}/items/{playlist-entry-dune}"
+                    },
+                    "moveUp": {
+                      "url": "/api/v1/playlists/{playlist}/order",
+                      "body": {
+                        "entryIds": [
+                          "{playlist-entry-dune}",
+                          "{playlist-entry-arrival}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "getPlaylist",
+              "url": "/api/v1/playlists/{playlist}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Diese Playlist ist leer."
+            }
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "playlist/{playlist}",
+      "title": "Kinoabend",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Alle abspielen",
+                  "icon": "play",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "engine",
+                  "engine": "video-player",
+                  "params": {
+                    "itemId": "{arrival}",
+                    "queue": [
+                      "{arrival}",
+                      "{dune}"
+                    ]
+                  }
+                },
+                "a11y": {
+                  "label": "Alle abspielen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Zufällig abspielen",
+                  "icon": "shuffle"
+                },
+                "action": {
+                  "type": "engine",
+                  "engine": "video-player",
+                  "params": {
+                    "queue": [
+                      "{arrival}",
+                      "{dune}"
+                    ],
+                    "shuffle": true
+                  }
+                },
+                "a11y": {
+                  "label": "Zufällig abspielen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Playlist löschen",
+                  "icon": "delete",
+                  "style": "destructive"
+                },
+                "action": {
+                  "type": "call",
+                  "operation": "deletePlaylist",
+                  "method": "DELETE",
+                  "url": "/api/v1/playlists/{playlist}",
+                  "then": {
+                    "type": "replace",
+                    "route": "playlists"
+                  },
+                  "confirm": {
+                    "message": "Diese Playlist löschen?",
+                    "confirmLabel": "Ja, Playlist löschen",
+                    "destructive": true
+                  }
+                },
+                "a11y": {
+                  "label": "Playlist löschen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "rename",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "name": "Kinoabend",
+                "version": 0
+              },
+              "submitLabel": "Speichern"
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "name",
+                  "label": "Name",
+                  "required": true
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "renamePlaylist",
+              "method": "PUT",
+              "url": "/api/v1/playlists/{playlist}",
+              "then": {
+                "type": "replace",
+                "route": "playlist/{playlist}"
+              }
+            },
+            "a11y": {
+              "label": "Speichern"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "entries",
+          "block": {
+            "type": "sortableList",
+            "v": 1,
+            "item": {
+              "type": "playlistRow",
+              "v": 1,
+              "children": [
+                {
+                  "type": "itemCard",
+                  "v": 1,
+                  "props": {
+                    "title": {
+                      "$bind": "item.title"
+                    },
+                    "subtitle": {
+                      "$bind": "item.labels.subtitle"
+                    },
+                    "image": {
+                      "$bind": "view.poster"
+                    },
+                    "progress": {
+                      "$bind": "view.progress"
+                    }
+                  },
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Nach oben",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "reorderPlaylist",
+                    "method": "PUT",
+                    "url": {
+                      "$bind": "view.actions.moveUp.url"
+                    },
+                    "body": {
+                      "entryIds": {
+                        "$bind": "view.actions.moveUp.body.entryIds"
+                      }
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "entries",
+                        "actions"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Nach oben"
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Nach unten",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "reorderPlaylist",
+                    "method": "PUT",
+                    "url": {
+                      "$bind": "view.actions.moveDown.url"
+                    },
+                    "body": {
+                      "entryIds": {
+                        "$bind": "view.actions.moveDown.body.entryIds"
+                      }
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "entries",
+                        "actions"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Nach unten"
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Herausnehmen",
+                    "icon": "delete",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "call",
+                    "operation": "removePlaylistEntry",
+                    "method": "DELETE",
+                    "url": {
+                      "$bind": "view.actions.remove.url"
+                    },
+                    "then": {
+                      "type": "refresh",
+                      "sections": [
+                        "entries",
+                        "actions"
+                      ]
+                    }
+                  },
+                  "a11y": {
+                    "label": "Herausnehmen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "PlaylistEntryView",
+            "items": [
+              {
+                "entryId": "{playlist-entry-arrival}",
+                "item": {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                },
+                "labels": {},
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "actions": {
+                    "remove": {
+                      "url": "/api/v1/playlists/{playlist}/items/{playlist-entry-arrival}"
+                    },
+                    "moveDown": {
+                      "url": "/api/v1/playlists/{playlist}/order",
+                      "body": {
+                        "entryIds": [
+                          "{playlist-entry-dune}",
+                          "{playlist-entry-arrival}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "entryId": "{playlist-entry-dune}",
+                "item": {
+                  "id": "{dune}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Dune",
+                  "year": 2021,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": null,
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": false,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": true
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2021"
+                  },
+                  "view": {
+                    "route": "item/{dune}"
+                  }
+                },
+                "labels": {},
+                "view": {
+                  "route": "item/{dune}",
+                  "actions": {
+                    "remove": {
+                      "url": "/api/v1/playlists/{playlist}/items/{playlist-entry-dune}"
+                    },
+                    "moveUp": {
+                      "url": "/api/v1/playlists/{playlist}/order",
+                      "body": {
+                        "entryIds": [
+                          "{playlist-entry-dune}",
+                          "{playlist-entry-arrival}"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "getPlaylist",
+              "url": "/api/v1/playlists/{playlist}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Diese Playlist ist leer."
+            }
+          }
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

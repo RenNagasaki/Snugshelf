@@ -7,10 +7,13 @@ using Snugshelf.Addons.Abstractions.Health;
 using Snugshelf.Addons.Abstractions.Http;
 using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Addons.Abstractions.Jobs;
+using Snugshelf.Addons.Abstractions.LibraryTypes;
 using Snugshelf.Addons.Abstractions.Lifecycle;
+using Snugshelf.Addons.Abstractions.Notifications;
 using Snugshelf.Addons.Abstractions.Security;
 using Snugshelf.Addons.Abstractions.Store;
 using Snugshelf.Addons.Abstractions.Themes;
+using Snugshelf.Addons.Abstractions.ViewContributions;
 
 namespace Snugshelf.Server.Addons.Hosting;
 
@@ -168,12 +171,84 @@ public sealed class AddonBuilder(AddonContext context) : IAddonBuilder
     public IAddonEndpointBuilder MapDelete(string pattern, AddonEndpointPolicy policy, AddonRateLimit rateLimit, Func<AddonRequest, Task<AddonResult>> handler) =>
         Map(HttpMethods.Delete, pattern, policy, rateLimit, handler);
 
+    public IAddonEndpointBuilder MapGet(string pattern, AddonEndpointPolicy policy, AddonRateLimit rateLimit, Func<AddonRequest, Task<AddonResult>> handler,
+        string name) =>
+        Map(HttpMethods.Get, pattern, policy, rateLimit, handler, Named(name));
+
+    public IAddonEndpointBuilder MapPost(string pattern, AddonEndpointPolicy policy, AddonRateLimit rateLimit, Func<AddonRequest, Task<AddonResult>> handler,
+        string name) =>
+        Map(HttpMethods.Post, pattern, policy, rateLimit, handler, Named(name));
+
+    public IAddonEndpointBuilder MapPut(string pattern, AddonEndpointPolicy policy, AddonRateLimit rateLimit, Func<AddonRequest, Task<AddonResult>> handler,
+        string name) =>
+        Map(HttpMethods.Put, pattern, policy, rateLimit, handler, Named(name));
+
+    public IAddonEndpointBuilder MapDelete(string pattern, AddonEndpointPolicy policy, AddonRateLimit rateLimit, Func<AddonRequest, Task<AddonResult>> handler,
+        string name) =>
+        Map(HttpMethods.Delete, pattern, policy, rateLimit, handler, Named(name));
+
+    public void AddLibraryType<T>(string name) where T : class, ILibraryType
+    {
+        Contributions.LibraryTypes.Add(new AddonLibraryTypeRegistration(name, typeof(T)));
+        Services.TryAddSingleton<T>();
+    }
+
+    public void AddViewRoute<T>(string pattern) where T : class, IViewContributor
+    {
+        Contributions.ViewRoutes.Add(new AddonViewRouteRegistration(pattern, typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    public void AddItemView<T>(params string[] kinds) where T : class, IViewContributor
+    {
+        Contributions.ItemViews.Add(new AddonItemViewRegistration([.. kinds ?? []], typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    public void AddLibraryView<T>(string libraryType) where T : class, IViewContributor
+    {
+        Contributions.LibraryViews.Add(new AddonLibraryViewRegistration(libraryType, typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    public void AddLibraryTab<T>(string libraryType, string key) where T : class, IViewContributor
+    {
+        Contributions.LibraryTabs.Add(new AddonLibraryTabRegistration(libraryType, key, typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    public void AddSlotSection<T>(string slot, string name) where T : class, IViewContributor
+    {
+        Contributions.SlotSections.Add(new AddonSlotSectionRegistration(slot, name, typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    public void AddNavigationEntry<T>(string key) where T : class, IViewContributor
+    {
+        Contributions.NavigationEntries.Add(new AddonNavigationEntryRegistration(key, typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    public void AddSettingsTab<T>(string key) where T : class, IViewContributor
+    {
+        Contributions.SettingsTabs.Add(new AddonSettingsTabRegistration(key, typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    public void AddNotificationKind<T>(string name) where T : class, IAddonNotificationDetails
+    {
+        Contributions.NotificationKinds.Add(new AddonNotificationKindRegistration(name, typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    private static string Named(string name) => name ?? throw new ArgumentNullException(nameof(name));
+
     private AddonEndpointDescriptor Map(string method, string pattern, AddonEndpointPolicy policy, AddonRateLimit rateLimit,
-        Func<AddonRequest, Task<AddonResult>> handler)
+        Func<AddonRequest, Task<AddonResult>> handler, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(pattern);
         ArgumentNullException.ThrowIfNull(handler);
-        var descriptor = new AddonEndpointDescriptor(method, pattern, policy, rateLimit, handler);
+        var descriptor = new AddonEndpointDescriptor(method, pattern, policy, rateLimit, handler, name);
         Contributions.Endpoints.Add(descriptor);
         return descriptor;
     }

@@ -11,7 +11,7 @@ public interface IItemKinds
 {
     /// <summary>
     /// Every registered kind: those with <see cref="ItemKindFlags.Listed"/> first, then the rest; within each by role
-    /// (<see cref="ItemKindRole"/> order), then by ordinal name. This is the order of the OpenAPI enum <c>ItemKind</c>.
+    /// (<see cref="ItemKindRole"/> order), then by ordinal name.
     /// </summary>
     IReadOnlyList<ItemKind> All { get; }
 

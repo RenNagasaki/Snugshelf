@@ -53,8 +53,19 @@ public static partial class StartupSequence
         }
 
         // 8a) Load addons (ADDONS.md 4.2): after the keys (secrets), before step 9, which runs the loaded addons'
-        // restore follow-up steps. A failing addon is marked failed and never stops the start.
-        await services.GetRequiredService<Addons.Loading.IAddonLoader>().LoadAsync(cancellationToken).ConfigureAwait(false);
+        // restore follow-up steps. A failing addon is marked failed and never stops the start. Then the library types
+        // and item kinds are frozen (D168); a crashing loader still freezes the built-in types.
+        var libraryTypesValid = false;
+        try
+        {
+            await services.GetRequiredService<Addons.Loading.IAddonLoader>().LoadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            libraryTypesValid = FreezeLibraryTypes(services, logger);
+        }
+        if (!libraryTypesValid)
+            return ExitCodes.LibraryTypesInvalid;
 
         // 9) Nachlauf einer Restore-Marke Ready (D52), in einer Transaktion, vor allen weiteren Schritten.
         await services.GetRequiredService<RestoreFollowUp>().RunAsync(cancellationToken).ConfigureAwait(false);
@@ -89,6 +100,20 @@ public static partial class StartupSequence
         services.GetRequiredService<Addons.Registries.AddonRegistry>().Seal();
         services.GetRequiredService<StartupCompletion>().MarkCompleted();
         return ExitCodes.Ok;
+    }
+
+    private static bool FreezeLibraryTypes(IServiceProvider services, ILogger logger)
+    {
+        try
+        {
+            services.GetRequiredService<Addons.Registries.ContractLibraryTypes>().Freeze();
+            return true;
+        }
+        catch (InvalidOperationException e)
+        {
+            LogLibraryTypesInvalid(logger, e, e.Message);
+            return false;
+        }
     }
 
     /// <summary>
@@ -150,6 +175,9 @@ public static partial class StartupSequence
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "Startup aborted: {Error}")]
     private static partial void LogKeysUnusable(ILogger logger, Exception exception, string error);
+
+    [LoggerMessage(Level = LogLevel.Critical, Message = "Startup aborted: {Error}")]
+    private static partial void LogLibraryTypesInvalid(ILogger logger, Exception exception, string error);
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "Startup aborted: {Error}")]
     private static partial void LogCertificateUnusable(ILogger logger, Exception exception, string error);

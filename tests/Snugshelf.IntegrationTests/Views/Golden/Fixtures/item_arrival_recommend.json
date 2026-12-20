@@ -1,0 +1,322 @@
+{
+  "route": "item/{arrival}/recommend",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "item/{arrival}/recommend",
+      "title": "Arrival empfehlen",
+      "lang": "de",
+      "kind": "sheet",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "form",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "itemId": "{arrival}",
+                "userIds": [],
+                "note": ""
+              },
+              "submitLabel": "Empfehlung senden"
+            },
+            "children": [
+              {
+                "type": "multiSelect",
+                "v": 1,
+                "props": {
+                  "name": "userIds",
+                  "label": "Wem empfiehlst du es?",
+                  "required": true,
+                  "options": [
+                    {
+                      "value": "{admin}",
+                      "label": "Admin"
+                    },
+                    {
+                      "value": "{bob}",
+                      "label": "Bob"
+                    },
+                    {
+                      "value": "{carl}",
+                      "label": "Carl"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "note",
+                  "label": "Notiz (optional)",
+                  "maxLength": 500
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "sendRecommendation",
+              "method": "POST",
+              "url": "/api/v1/recommendations",
+              "then": {
+                "type": "back"
+              }
+            },
+            "a11y": {
+              "label": "Empfehlung senden"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "item/{arrival}/recommend",
+      "title": "Arrival empfehlen",
+      "lang": "de",
+      "kind": "sheet",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "form",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "itemId": "{arrival}",
+                "userIds": [],
+                "note": ""
+              },
+              "submitLabel": "Empfehlung senden"
+            },
+            "children": [
+              {
+                "type": "multiSelect",
+                "v": 1,
+                "props": {
+                  "name": "userIds",
+                  "label": "Wem empfiehlst du es?",
+                  "required": true,
+                  "options": [
+                    {
+                      "value": "{admin}",
+                      "label": "Admin"
+                    },
+                    {
+                      "value": "{bob}",
+                      "label": "Bob"
+                    },
+                    {
+                      "value": "{carl}",
+                      "label": "Carl"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "note",
+                  "label": "Notiz (optional)",
+                  "maxLength": 500
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "sendRecommendation",
+              "method": "POST",
+              "url": "/api/v1/recommendations",
+              "then": {
+                "type": "back"
+              }
+            },
+            "a11y": {
+              "label": "Empfehlung senden"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "item/{arrival}/recommend",
+      "title": "Arrival empfehlen",
+      "lang": "de",
+      "kind": "sheet",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "form",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "itemId": "{arrival}",
+                "userIds": [],
+                "note": ""
+              },
+              "submitLabel": "Empfehlung senden"
+            },
+            "children": [
+              {
+                "type": "multiSelect",
+                "v": 1,
+                "props": {
+                  "name": "userIds",
+                  "label": "Wem empfiehlst du es?",
+                  "required": true,
+                  "options": [
+                    {
+                      "value": "{admin}",
+                      "label": "Admin"
+                    },
+                    {
+                      "value": "{bob}",
+                      "label": "Bob"
+                    },
+                    {
+                      "value": "{carl}",
+                      "label": "Carl"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "note",
+                  "label": "Notiz (optional)",
+                  "maxLength": 500
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "sendRecommendation",
+              "method": "POST",
+              "url": "/api/v1/recommendations",
+              "then": {
+                "type": "back"
+              }
+            },
+            "a11y": {
+              "label": "Empfehlung senden"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "item/{arrival}/recommend",
+      "title": "Arrival empfehlen",
+      "lang": "de",
+      "kind": "sheet",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "form",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "values": {
+                "itemId": "{arrival}",
+                "userIds": [],
+                "note": ""
+              },
+              "submitLabel": "Empfehlung senden"
+            },
+            "children": [
+              {
+                "type": "multiSelect",
+                "v": 1,
+                "props": {
+                  "name": "userIds",
+                  "label": "Wem empfiehlst du es?",
+                  "required": true,
+                  "options": [
+                    {
+                      "value": "{admin}",
+                      "label": "Admin"
+                    },
+                    {
+                      "value": "{bob}",
+                      "label": "Bob"
+                    },
+                    {
+                      "value": "{carl}",
+                      "label": "Carl"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "note",
+                  "label": "Notiz (optional)",
+                  "maxLength": 500
+                }
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "sendRecommendation",
+              "method": "POST",
+              "url": "/api/v1/recommendations",
+              "then": {
+                "type": "back"
+              }
+            },
+            "a11y": {
+              "label": "Empfehlung senden"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

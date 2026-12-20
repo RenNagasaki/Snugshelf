@@ -10,8 +10,11 @@ using Snugshelf.Data.Items;
 
 namespace Snugshelf.Data.Notifications;
 
-/// <summary>What the list shows of one entry beyond its row: the main title and string details per kind.</summary>
-public sealed record NotificationDetail(string? Title, IReadOnlyDictionary<string, string> Details);
+/// <summary>
+/// What the list shows of one entry beyond its row: the main title and string details per kind, and the ready line in
+/// the request language when the kind's source writes it itself (addon kinds); <c>null</c> = the host formats the line.
+/// </summary>
+public sealed record NotificationDetail(string? Title, IReadOnlyDictionary<string, string> Details, string? Text = null);
 
 /// <summary>
 /// Resolves the display of one notification kind at read time (D155: the row keeps ids only). Register one per kind
@@ -25,6 +28,28 @@ public interface INotificationDetailSource
     /// <summary>Only rows of <see cref="Kind"/>, already filtered by the viewer's visibility.</summary>
     Task<IReadOnlyDictionary<Guid, NotificationDetail>> ResolveAsync(SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<UserNotification> rows,
         CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The display of kinds registered at run time (addon kinds, D168), asked by kind with the request language. Rows come
+/// already filtered by the viewer's visibility; a row left out of the answer is dropped from the list like with
+/// <see cref="INotificationDetailSource"/>.
+/// </summary>
+public interface INotificationKindDetails
+{
+    bool Handles(string kind);
+
+    Task<IReadOnlyDictionary<Guid, NotificationDetail>> ResolveAsync(string kind, ItemViewer viewer, string language, IReadOnlyList<UserNotification> rows,
+        CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The localized line of one entry (VIEWS.md 9.2 <c>labels.text</c>, the raw list's <c>text</c>): <paramref name="sourceText"/>
+/// when the kind's source wrote one, else the host's text per kind.
+/// </summary>
+public interface INotificationLines
+{
+    string Line(string kind, string? title, IReadOnlyDictionary<string, string> details, string? sourceText, string language);
 }
 
 /// <summary>Payload keys of the kinds this module creates.</summary>

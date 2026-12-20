@@ -13,15 +13,13 @@ namespace Snugshelf.Cleanup.Rules;
 
 /// <summary>
 /// Rules whose effect depends on which *arr instance owns a file (D145): armed <c>DeleteViaArr</c> rules and armed rules with
-/// an <c>inArrMonitored</c> condition. The content kind of a library comes from its type handler
-/// (<see cref="LibraryContentKinds"/>).
+/// an <c>inArrMonitored</c> condition. The content kind of a library comes from its type
+/// (<see cref="ILibraryTypeRegistry.ContentKindOf"/>, read on use).
 /// </summary>
-public sealed class ArrDependentRules(IEnumerable<ILibraryTypeHandler> handlers)
+public sealed class ArrDependentRules(ILibraryTypeRegistry libraryTypes)
 {
-    private readonly IReadOnlyDictionary<string, ContentKind?> _kinds = LibraryContentKinds.Map(handlers);
-
     /// <summary>The content kind of libraries of <paramref name="libraryType"/>, <c>null</c> for types without one (clips).</summary>
-    public ContentKind? KindOf(string libraryType) => _kinds.GetValueOrDefault(libraryType);
+    public ContentKind? KindOf(string libraryType) => libraryTypes.ContentKindOf(libraryType);
 
     /// <summary>Does the rule depend on *arr ownership?</summary>
     public static bool DependsOnArr(CleanupAction action, string? conditions) =>

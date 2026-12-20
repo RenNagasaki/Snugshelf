@@ -11,6 +11,7 @@ public static partial class LiveTvScheduleModule
     {
         services.AddSingleton<IHousekeepingStep, ChannelProgramRetentionStep>();
         services.AddSingleton<IHousekeepingStep, ChannelLogoStep>();
+        services.AddSingleton<IStartupStep, FillersUnavailableStep>();
         services.AddSingleton<IUserExportPart, ChannelExportPart>();
         services.AddSingleton<IUserExportPart, ChannelMembershipExportPart>();
         services.AddSingleton<IUserExportPart, FillerPresetExportPart>();

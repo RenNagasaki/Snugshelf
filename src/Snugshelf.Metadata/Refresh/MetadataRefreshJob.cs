@@ -8,6 +8,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
@@ -41,6 +42,7 @@ public sealed partial class MetadataRefreshJobHandler(
     IAdminNotices notices,
     IItemVisibilityCache visibility,
     ISessionRegistry sessions,
+    ILibraryTypeRegistry libraryTypes,
     ILogger<MetadataRefreshJobHandler> logger) : IJobHandler
 {
     public const string LibraryNotFoundCode = "library.not_found";
@@ -87,6 +89,12 @@ public sealed partial class MetadataRefreshJobHandler(
                 ?? throw new JobFailedException(LibraryNotFoundCode, "Library not found.");
             if (library.DeletingAt is not null)
                 throw new JobFailedException(LibraryDeletingCode, "The library is being deleted.");
+            if (!libraryTypes.IsRegistered(library.Type))
+            {
+                // ADDONS.md 9.2: the type's addon is disabled or missing, nothing is refreshed until it is back.
+                context.SetResult(new Dictionary<string, long>(StringComparer.Ordinal) { [LibraryJobResults.TypeUnavailable] = 1 });
+                return;
+            }
             tops = requested is null
                 ? await db.Items.AsNoTracking().Where(i => i.LibraryId == libraryId && i.ParentId == null && i.RemovedAt == null)
                     .OrderBy(i => i.SortTitle).ThenBy(i => i.Id).Select(i => i.Id).ToListAsync(cancellationToken).ConfigureAwait(false)

@@ -18,10 +18,10 @@ afterEach(cleanup);
 const kinds = ['recommendation', 'request-available', 'episode-on-shelf', 'episode-aired', 'youtube-video'];
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-function renderSection(off: string[], put: (off: string[]) => Response = (o) => json({ off: o, kinds })) {
+function renderSection(off: string[], put: (off: string[]) => Response = (o) => json({ off: o, kinds }), extra: Record<string, unknown> = {}) {
   const puts: string[][] = [];
   const fetch = async (request: Request) => {
-    if (request.method === 'GET') return json({ off, kinds });
+    if (request.method === 'GET') return json({ off, kinds, ...extra });
     const body = (await request.json()) as { off: string[] };
     puts.push(body.off);
     return put(body.off);
@@ -95,6 +95,30 @@ describe('NotificationPrefsSection (D155)', () => {
 
     await waitFor(() => {
       expect(state().filter(([, on]) => on === false).map(([name]) => name)).toEqual(['Recommendations from others', 'New YouTube videos']);
+    });
+  });
+
+  it('lists the addon kinds of kinds with the server label, a kind without one by its name', async () => {
+    const addonKinds = [...kinds, 'org.example.books:new-book', 'org.example.books:due'];
+    const switches = [
+      ...kinds.map((kind) => ({ kind, label: `server ${kind}`, on: true })),
+      { kind: 'org.example.books:new-book', label: 'New books on the shelf', on: false },
+    ];
+    const { puts } = renderSection(['org.example.books:new-book'], (o) => json({ off: o, kinds: addonKinds, switches }), { kinds: addonKinds, switches });
+
+    await screen.findByRole('switch', { name: 'New books on the shelf' });
+    expect(state()).toEqual([
+      ['Recommendations from others', true],
+      ['Fulfilled requests', true],
+      ['New episodes on the shelf', true],
+      ['Newly aired episodes', true],
+      ['New YouTube videos', true],
+      ['New books on the shelf', false],
+      ['org.example.books:due', true],
+    ]);
+    fireEvent.click(screen.getByRole('switch', { name: 'org.example.books:due' }));
+    await waitFor(() => {
+      expect(puts).toEqual([['org.example.books:new-book', 'org.example.books:due']]);
     });
   });
 });

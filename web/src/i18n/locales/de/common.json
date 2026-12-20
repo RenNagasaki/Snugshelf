@@ -2,7 +2,11 @@
   "app": {
     "name": "Snugshelf",
     "loading": "Wird geladen …",
-    "adminOnly": "Diese Seite ist nur für Admins."
+    "adminOnly": "Diese Seite ist nur für Admins.",
+    "onlyInApp": {
+      "library": "Dieses Regal gibt es nur in einer App.",
+      "item": "Diesen Titel gibt es nur in einer App."
+    }
   },
   "nav": {
     "discover": "Stöbern",

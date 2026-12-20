@@ -377,6 +377,7 @@
         "no_library": "The rule has no library left and only runs as a dry run.",
         "user_set_changed": "The fixed user selection changed, the rule only runs as a dry run.",
         "arr_changed": "The Sonarr/Radarr setup changed, the rule only runs as a dry run. Check it and arm it again.",
+        "library_type_unavailable": "The addon of a library type of the rule is disabled or missing, the rule only runs as a dry run. Arm it again once the addon is back.",
         "changed": "The rule was changed and runs as a dry run again."
       },
       "run_not_found": "This run does not exist.",

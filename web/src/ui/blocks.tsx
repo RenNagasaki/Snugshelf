@@ -69,8 +69,12 @@ export function Card({
 export type TagTone = 'ok' | 'warn' | 'live' | 'danger' | 'info';
 
 /** Kurzer Status als Marke (Läuft, Fehler, Neu); die Farbe trägt nie allein die Bedeutung, der Text sagt sie. */
-export function Tag({ tone, children }: { readonly tone?: TagTone; readonly children: ReactNode }) {
-  return <span className={classes('tag', tone)}>{children}</span>;
+export function Tag({ tone, title, children }: { readonly tone?: TagTone; readonly title?: string; readonly children: ReactNode }) {
+  return (
+    <span className={classes('tag', tone)} title={title}>
+      {children}
+    </span>
+  );
 }
 
 /** Fortschritt in Prozent als natives `<progress>` mit Namen für Screenreader. */

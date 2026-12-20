@@ -1,0 +1,705 @@
+{
+  "route": "item/{dark-s1e2}",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "item/{dark-s1e2}",
+      "title": "Lügen",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "image",
+                "v": 1,
+                "props": {
+                  "url": {
+                    "$bind": "view.poster"
+                  },
+                  "aspect": "2:3"
+                },
+                "a11y": {
+                  "decorative": true
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "title"
+                  },
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "labels.subtitle"
+                  },
+                  "style": "headline"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "labels.meta"
+                  },
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "summary"
+                  },
+                  "style": "body"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{dark-s1e2}",
+              "libraryId": "{lib-shows}",
+              "parentId": "{dark-s1}",
+              "kind": "episode",
+              "title": "Lügen",
+              "sortTitle": "Lügen",
+              "originalTitle": null,
+              "year": null,
+              "indexNumber": 2,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-08T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": null,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": 1200,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [],
+              "tags": [],
+              "collections": [],
+              "credits": [],
+              "images": [],
+              "versions": [
+                {
+                  "id": "{dark-s1e2-v1}",
+                  "name": null,
+                  "width": 1920,
+                  "height": 1080,
+                  "videoRange": null
+                }
+              ],
+              "userState": {
+                "watched": false,
+                "playCount": 1,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": "2026-12-12T20:00:00+00:00",
+                "positionTicks": 6000000000,
+                "unwatchedCount": null,
+                "watchlist": false
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {
+                "meta": "20 Min.",
+                "runtime": "20 Min.",
+                "remaining": "noch 10 Min."
+              },
+              "view": {
+                "route": "item/{dark-s1e2}",
+                "progress": 0.5
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{dark-s1e2}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{dark-s1e2}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s1e2}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s1e2}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{dark-s1e2}",
+            "user-language"
+          ],
+          "focus": "initial"
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "item/{dark-s1e2}",
+      "title": "Lügen",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "subtitle": {
+                "$bind": "labels.subtitle"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "summary"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{dark-s1e2}",
+              "libraryId": "{lib-shows}",
+              "parentId": "{dark-s1}",
+              "kind": "episode",
+              "title": "Lügen",
+              "sortTitle": "Lügen",
+              "originalTitle": null,
+              "year": null,
+              "indexNumber": 2,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-08T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": null,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": 1200,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [],
+              "tags": [],
+              "collections": [],
+              "credits": [],
+              "images": [],
+              "versions": [
+                {
+                  "id": "{dark-s1e2-v1}",
+                  "name": null,
+                  "width": 1920,
+                  "height": 1080,
+                  "videoRange": null
+                }
+              ],
+              "userState": {
+                "watched": false,
+                "playCount": 1,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": "2026-12-12T20:00:00+00:00",
+                "positionTicks": 6000000000,
+                "unwatchedCount": null,
+                "watchlist": false
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {
+                "meta": "20 Min.",
+                "runtime": "20 Min.",
+                "remaining": "noch 10 Min."
+              },
+              "view": {
+                "route": "item/{dark-s1e2}",
+                "progress": 0.5
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{dark-s1e2}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{dark-s1e2}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s1e2}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s1e2}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{dark-s1e2}",
+            "user-language"
+          ],
+          "focus": "initial"
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "item/{dark-s1e2}",
+      "title": "Lügen",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "subtitle": {
+                "$bind": "labels.subtitle"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "summary"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{dark-s1e2}",
+              "libraryId": "{lib-shows}",
+              "parentId": "{dark-s1}",
+              "kind": "episode",
+              "title": "Lügen",
+              "sortTitle": "Lügen",
+              "originalTitle": null,
+              "year": null,
+              "indexNumber": 2,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-08T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": null,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": 1200,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [],
+              "tags": [],
+              "collections": [],
+              "credits": [],
+              "images": [],
+              "versions": [
+                {
+                  "id": "{dark-s1e2-v1}",
+                  "name": null,
+                  "width": 1920,
+                  "height": 1080,
+                  "videoRange": null
+                }
+              ],
+              "userState": {
+                "watched": false,
+                "playCount": 1,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": "2026-12-12T20:00:00+00:00",
+                "positionTicks": 6000000000,
+                "unwatchedCount": null,
+                "watchlist": false
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {
+                "meta": "20 Min.",
+                "runtime": "20 Min.",
+                "remaining": "noch 10 Min."
+              },
+              "view": {
+                "route": "item/{dark-s1e2}",
+                "progress": 0.5
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{dark-s1e2}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{dark-s1e2}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s1e2}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s1e2}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{dark-s1e2}",
+            "user-language"
+          ],
+          "focus": "initial"
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "item/{dark-s1e2}",
+      "title": "Lügen",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "subtitle": {
+                "$bind": "labels.subtitle"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "summary"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "ItemView",
+            "item": {
+              "id": "{dark-s1e2}",
+              "libraryId": "{lib-shows}",
+              "parentId": "{dark-s1}",
+              "kind": "episode",
+              "title": "Lügen",
+              "sortTitle": "Lügen",
+              "originalTitle": null,
+              "year": null,
+              "indexNumber": 2,
+              "parentIndexNumber": null,
+              "addedAt": "2026-12-08T20:00:00+00:00",
+              "addedAtSource": null,
+              "addedAtProvider": null,
+              "updatedAt": "2026-12-13T20:00:00+00:00",
+              "releaseDate": null,
+              "summary": null,
+              "rating": null,
+              "contentRating": null,
+              "ageRating": null,
+              "effectiveAgeRating": null,
+              "runtimeSeconds": 1200,
+              "removedAt": null,
+              "reactivatedAt": null,
+              "externalIds": {},
+              "catalogueId": null,
+              "genres": [],
+              "tags": [],
+              "collections": [],
+              "credits": [],
+              "images": [],
+              "versions": [
+                {
+                  "id": "{dark-s1e2-v1}",
+                  "name": null,
+                  "width": 1920,
+                  "height": 1080,
+                  "videoRange": null
+                }
+              ],
+              "userState": {
+                "watched": false,
+                "playCount": 1,
+                "favorite": false,
+                "rating": null,
+                "lastPlayedAt": "2026-12-12T20:00:00+00:00",
+                "positionTicks": 6000000000,
+                "unwatchedCount": null,
+                "watchlist": false
+              },
+              "lockedFields": null,
+              "episodeOrdering": null,
+              "version": 0,
+              "cleanup": null,
+              "themeUrl": null,
+              "labels": {
+                "meta": "20 Min.",
+                "runtime": "20 Min.",
+                "remaining": "noch 10 Min."
+              },
+              "view": {
+                "route": "item/{dark-s1e2}",
+                "progress": 0.5
+              }
+            },
+            "source": {
+              "operation": "getItem",
+              "url": "/api/v1/items/{dark-s1e2}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item:{dark-s1e2}",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "userState.watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s1e2}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setItemState",
+                    "method": "PUT",
+                    "url": "/api/v1/items/{dark-s1e2}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "item-state:{dark-s1e2}",
+            "user-language"
+          ],
+          "focus": "initial"
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

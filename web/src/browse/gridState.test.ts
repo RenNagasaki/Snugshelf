@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { facetQuery, jumpTo, letterCounts, letters, parseGridSearch, showsResolutionFilter, topKind, updateGridSearch } from './gridState';
 import { gridTarget, rowTarget } from './keyboard';
+import { libraryTypesByName } from '../ui/testLibraryTypes';
 
 describe('URL-Zustand des Rasters', () => {
   it('nimmt nur bekannte Werte und lässt Standards weg', () => {
@@ -60,9 +61,11 @@ describe('URL-Zustand des Rasters', () => {
   });
 
   it('Art der obersten Ebene je Bibliothekstyp, Auflösung nicht bei Serien', () => {
-    expect(topKind('movies')).toBe('movie');
-    expect(topKind('shows')).toBe('show');
-    expect(topKind('music')).toBeUndefined();
+    const types = libraryTypesByName();
+    expect(topKind(types.get('movies'))).toBe('movie');
+    expect(topKind(types.get('shows'))).toBe('show');
+    // clips: its only kind is not listed; books: two listed top-level kinds; an unknown type: none.
+    expect([topKind(types.get('clips')), topKind(types.get('books')), topKind(undefined)]).toEqual([undefined, undefined, undefined]);
     expect(showsResolutionFilter('show')).toBe(false);
     expect(showsResolutionFilter('movie')).toBe(true);
   });

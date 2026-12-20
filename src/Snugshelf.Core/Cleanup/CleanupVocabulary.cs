@@ -74,6 +74,9 @@ public static class CleanupDryRunReasons
     public const string UserSetChanged = "cleanup.rule.user_set_changed";
     public const string ArrChanged = "cleanup.rule.arr_changed";
     public const string Changed = "cleanup.rule.changed";
+
+    /// <summary>A library of the rule has a type not registered at this start (its addon is disabled or missing, ADDONS.md 9.2).</summary>
+    public const string LibraryTypeUnavailable = "cleanup.rule.library_type_unavailable";
 }
 
 /// <summary>Aktive Zustände eines Kandidaten (partielle Unique-Indexe).</summary>

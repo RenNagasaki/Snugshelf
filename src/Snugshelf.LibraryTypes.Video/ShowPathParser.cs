@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Snugshelf.Core.Entities;
-using Snugshelf.Core.Libraries;
+using Snugshelf.Addons.Abstractions.LibraryTypes;
 
 namespace Snugshelf.LibraryTypes.Video;
 
@@ -12,8 +11,7 @@ namespace Snugshelf.LibraryTypes.Video;
 /// </summary>
 internal static partial class ShowPathParser
 {
-    private const string IndexNumberEnd = ShowsHandler.IndexNumberEnd;
-    private const string AbsoluteNumbering = ShowsHandler.AbsoluteNumbering;
+    private const string AbsoluteNumbering = ShowsType.AbsoluteNumbering;
 
     [GeneratedRegex(@"(?<![A-Za-z0-9])S(?<s>\d{1,4})[ ._-]?E(?<e>\d{1,4})(?<more>(?:(?:[ ._]?-[ ._]?|[ ._]?)E\d{1,4}|-\d{1,4}(?![\dpP]))*)(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SeasonEpisode();
@@ -42,7 +40,7 @@ internal static partial class ShowPathParser
     [GeneratedRegex(@"\[[^\]]*\]|\((?:[^)]*\d{3,4}p[^)]*)\)")]
     private static partial Regex Brackets();
 
-    public static ParsedMediaPath? Parse(string relativePath)
+    public static ParsedPath? Parse(string relativePath)
     {
         var segments = VideoNames.Segments(relativePath);
         if (segments.Length == 0)
@@ -91,21 +89,18 @@ internal static partial class ShowPathParser
         }
 
         var ids = fromFile is null ? show.ExternalIds : VideoNames.MergeIds(show.ExternalIds, fromFile.ExternalIds);
-        var showItem = new ParsedItem(VideoKinds.Show, show.Title, show.Year, ExternalIds: ids.Count > 0 ? ids : null);
+        var showItem = new ParsedLevel(VideoKinds.Show.Value, show.Title, show.Year, externalIds: ids);
         var seasonNumber = episode.Season;
-        var seasonItem = new ParsedItem(VideoKinds.Season, seasonNumber == 0 ? "Specials" : $"Season {seasonNumber}",
-            IndexNumber: seasonNumber);
+        var seasonItem = new ParsedLevel(VideoKinds.Season.Value, seasonNumber == 0 ? "Specials" : $"Season {seasonNumber}",
+            indexNumber: seasonNumber);
 
-        Dictionary<string, int>? extra = null;
-        if (episode.End is { } end && end > episode.Number)
-            (extra ??= new(StringComparer.Ordinal))[IndexNumberEnd] = end;
-        if (episode.Absolute)
-            (extra ??= new(StringComparer.Ordinal))[AbsoluteNumbering] = 1;
+        int? indexNumberEnd = episode.End is { } end && end > episode.Number ? end : null;
+        Dictionary<string, int>? extra = episode.Absolute ? new(StringComparer.Ordinal) { [AbsoluteNumbering] = 1 } : null;
         var title = EpisodeTitle(stem[episode.Stop..]);
-        var episodeItem = new ParsedItem(VideoKinds.Episode,
+        var episodeItem = new ParsedLevel(VideoKinds.Episode.Value,
             string.IsNullOrEmpty(title) ? $"Episode {episode.Number}" : title,
-            IndexNumber: episode.Number, ParentIndexNumber: seasonNumber, Extra: extra);
-        return new ParsedMediaPath([showItem, seasonItem, episodeItem], anchor);
+            indexNumber: episode.Number, indexNumberEnd: indexNumberEnd, parentIndexNumber: seasonNumber, extra: extra);
+        return new ParsedPath([showItem, seasonItem, episodeItem], anchor);
     }
 
     /// <summary>Staffelnummer eines Staffelordners, sonst <c>null</c>.</summary>

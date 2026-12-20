@@ -1,0 +1,2044 @@
+{
+  "route": "settings/playback",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "settings/playback",
+      "title": "Wiedergabe",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Profil und Sicherheit",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/account",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Profil und Sicherheit"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Fächer",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/sections",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Fächer"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Wiedergabe",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/playback",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Wiedergabe"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Sprache",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/languages",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Sprache"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Benachrichtigungen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/notifications",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Benachrichtigungen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Darstellung",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/appearance",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Darstellung"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Für dich",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/home",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Für dich"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Seitenleiste",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/sidebar",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Seitenleiste"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Geräte",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/devices",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Geräte"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "API-Schlüssel",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/api-keys",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "API-Schlüssel"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Von Plex übernehmen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/self-import",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Von Plex übernehmen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "YouTube",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/youtube",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "YouTube"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Blockierte Personen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/blocked",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Blockierte Personen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Daten exportieren",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "settings/export",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Daten exportieren"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "form",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Gilt für jeden Film und jede Folge. Was du im Player für eine Serie wählst, merkt sich Snugshelf für diese Serie.",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "form",
+                "v": 1,
+                "props": {
+                  "values": {
+                    "playbackPrefs": {
+                      "audioLang": null,
+                      "subtitleMode": null,
+                      "subtitleLang": null,
+                      "maxQuality": null
+                    },
+                    "themeMusic": true,
+                    "ambientBackdrop": true
+                  },
+                  "label": "Wiedergabe"
+                },
+                "children": [
+                  {
+                    "type": "select",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.audioLang",
+                      "label": "Audiosprache",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Original"
+                        },
+                        {
+                          "value": "ara",
+                          "label": "العربية"
+                        },
+                        {
+                          "value": "chi",
+                          "label": "中文"
+                        },
+                        {
+                          "value": "cze",
+                          "label": "Čeština"
+                        },
+                        {
+                          "value": "dan",
+                          "label": "Dansk"
+                        },
+                        {
+                          "value": "dut",
+                          "label": "Nederlands"
+                        },
+                        {
+                          "value": "eng",
+                          "label": "English"
+                        },
+                        {
+                          "value": "fin",
+                          "label": "Suomi"
+                        },
+                        {
+                          "value": "fre",
+                          "label": "Français"
+                        },
+                        {
+                          "value": "ger",
+                          "label": "Deutsch"
+                        },
+                        {
+                          "value": "gre",
+                          "label": "Ελληνικά"
+                        },
+                        {
+                          "value": "heb",
+                          "label": "עברית"
+                        },
+                        {
+                          "value": "hin",
+                          "label": "हिन्दी"
+                        },
+                        {
+                          "value": "hun",
+                          "label": "Magyar"
+                        },
+                        {
+                          "value": "ita",
+                          "label": "Italiano"
+                        },
+                        {
+                          "value": "jpn",
+                          "label": "日本語"
+                        },
+                        {
+                          "value": "kor",
+                          "label": "한국어"
+                        },
+                        {
+                          "value": "nob",
+                          "label": "Norsk bokmål"
+                        },
+                        {
+                          "value": "nor",
+                          "label": "Norsk"
+                        },
+                        {
+                          "value": "pol",
+                          "label": "Polski"
+                        },
+                        {
+                          "value": "por",
+                          "label": "Português"
+                        },
+                        {
+                          "value": "rum",
+                          "label": "Română"
+                        },
+                        {
+                          "value": "rus",
+                          "label": "Русский"
+                        },
+                        {
+                          "value": "slo",
+                          "label": "Slovenčina"
+                        },
+                        {
+                          "value": "spa",
+                          "label": "Español"
+                        },
+                        {
+                          "value": "swe",
+                          "label": "Svenska"
+                        },
+                        {
+                          "value": "tur",
+                          "label": "Türkçe"
+                        },
+                        {
+                          "value": "ukr",
+                          "label": "Українська"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "select",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.subtitleMode",
+                      "label": "Untertitel",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Vorgabe"
+                        },
+                        {
+                          "value": "off",
+                          "label": "Aus"
+                        },
+                        {
+                          "value": "forced",
+                          "label": "Nur Forced (Übersetzung fremdsprachiger Stellen)"
+                        },
+                        {
+                          "value": "always",
+                          "label": "Immer"
+                        },
+                        {
+                          "value": "foreignAudio",
+                          "label": "Wenn das Audio in einer anderen Sprache ist"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "select",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.subtitleLang",
+                      "label": "Untertitelsprache",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Original"
+                        },
+                        {
+                          "value": "ara",
+                          "label": "العربية"
+                        },
+                        {
+                          "value": "chi",
+                          "label": "中文"
+                        },
+                        {
+                          "value": "cze",
+                          "label": "Čeština"
+                        },
+                        {
+                          "value": "dan",
+                          "label": "Dansk"
+                        },
+                        {
+                          "value": "dut",
+                          "label": "Nederlands"
+                        },
+                        {
+                          "value": "eng",
+                          "label": "English"
+                        },
+                        {
+                          "value": "fin",
+                          "label": "Suomi"
+                        },
+                        {
+                          "value": "fre",
+                          "label": "Français"
+                        },
+                        {
+                          "value": "ger",
+                          "label": "Deutsch"
+                        },
+                        {
+                          "value": "gre",
+                          "label": "Ελληνικά"
+                        },
+                        {
+                          "value": "heb",
+                          "label": "עברית"
+                        },
+                        {
+                          "value": "hin",
+                          "label": "हिन्दी"
+                        },
+                        {
+                          "value": "hun",
+                          "label": "Magyar"
+                        },
+                        {
+                          "value": "ita",
+                          "label": "Italiano"
+                        },
+                        {
+                          "value": "jpn",
+                          "label": "日本語"
+                        },
+                        {
+                          "value": "kor",
+                          "label": "한국어"
+                        },
+                        {
+                          "value": "nob",
+                          "label": "Norsk bokmål"
+                        },
+                        {
+                          "value": "nor",
+                          "label": "Norsk"
+                        },
+                        {
+                          "value": "pol",
+                          "label": "Polski"
+                        },
+                        {
+                          "value": "por",
+                          "label": "Português"
+                        },
+                        {
+                          "value": "rum",
+                          "label": "Română"
+                        },
+                        {
+                          "value": "rus",
+                          "label": "Русский"
+                        },
+                        {
+                          "value": "slo",
+                          "label": "Slovenčina"
+                        },
+                        {
+                          "value": "spa",
+                          "label": "Español"
+                        },
+                        {
+                          "value": "swe",
+                          "label": "Svenska"
+                        },
+                        {
+                          "value": "tur",
+                          "label": "Türkçe"
+                        },
+                        {
+                          "value": "ukr",
+                          "label": "Українська"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "select",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.maxQuality",
+                      "label": "Höchste Qualität",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Vorgabe"
+                        },
+                        {
+                          "value": "original",
+                          "label": "Original"
+                        },
+                        {
+                          "value": "2160p",
+                          "label": "2160p"
+                        },
+                        {
+                          "value": "1080p",
+                          "label": "1080p"
+                        },
+                        {
+                          "value": "720p",
+                          "label": "720p"
+                        },
+                        {
+                          "value": "480p",
+                          "label": "480p"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "toggle",
+                    "v": 1,
+                    "props": {
+                      "name": "themeMusic",
+                      "label": "Titelmelodie auf Film- und Serienseiten leise abspielen"
+                    }
+                  }
+                ],
+                "action": {
+                  "type": "submit",
+                  "operation": "updateOwnUser",
+                  "method": "PUT",
+                  "url": "/api/v1/users/me",
+                  "then": {
+                    "type": "toast",
+                    "text": "Gespeichert."
+                  }
+                },
+                "a11y": {
+                  "label": "Wiedergabe"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "settings/playback",
+      "title": "Wiedergabe",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "playback",
+              "tabs": [
+                {
+                  "key": "account",
+                  "label": "Profil und Sicherheit",
+                  "route": "settings/account"
+                },
+                {
+                  "key": "sections",
+                  "label": "Fächer",
+                  "route": "settings/sections"
+                },
+                {
+                  "key": "playback",
+                  "label": "Wiedergabe",
+                  "route": "settings/playback"
+                },
+                {
+                  "key": "languages",
+                  "label": "Sprache",
+                  "route": "settings/languages"
+                },
+                {
+                  "key": "notifications",
+                  "label": "Benachrichtigungen",
+                  "route": "settings/notifications"
+                },
+                {
+                  "key": "appearance",
+                  "label": "Darstellung",
+                  "route": "settings/appearance"
+                },
+                {
+                  "key": "home",
+                  "label": "Für dich",
+                  "route": "settings/home"
+                },
+                {
+                  "key": "sidebar",
+                  "label": "Seitenleiste",
+                  "route": "settings/sidebar"
+                },
+                {
+                  "key": "devices",
+                  "label": "Geräte",
+                  "route": "settings/devices"
+                },
+                {
+                  "key": "api-keys",
+                  "label": "API-Schlüssel",
+                  "route": "settings/api-keys"
+                },
+                {
+                  "key": "self-import",
+                  "label": "Von Plex übernehmen",
+                  "route": "settings/self-import"
+                },
+                {
+                  "key": "youtube",
+                  "label": "YouTube",
+                  "route": "settings/youtube"
+                },
+                {
+                  "key": "blocked",
+                  "label": "Blockierte Personen",
+                  "route": "settings/blocked"
+                },
+                {
+                  "key": "export",
+                  "label": "Daten exportieren",
+                  "route": "settings/export"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "form",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Gilt für jeden Film und jede Folge. Was du im Player für eine Serie wählst, merkt sich Snugshelf für diese Serie.",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "form",
+                "v": 1,
+                "props": {
+                  "values": {
+                    "playbackPrefs": {
+                      "audioLang": null,
+                      "subtitleMode": null,
+                      "subtitleLang": null,
+                      "maxQuality": null
+                    },
+                    "themeMusic": true,
+                    "ambientBackdrop": true
+                  },
+                  "label": "Wiedergabe"
+                },
+                "children": [
+                  {
+                    "type": "languagePicker",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.audioLang",
+                      "label": "Audiosprache",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Original"
+                        },
+                        {
+                          "value": "ara",
+                          "label": "العربية"
+                        },
+                        {
+                          "value": "chi",
+                          "label": "中文"
+                        },
+                        {
+                          "value": "cze",
+                          "label": "Čeština"
+                        },
+                        {
+                          "value": "dan",
+                          "label": "Dansk"
+                        },
+                        {
+                          "value": "dut",
+                          "label": "Nederlands"
+                        },
+                        {
+                          "value": "eng",
+                          "label": "English"
+                        },
+                        {
+                          "value": "fin",
+                          "label": "Suomi"
+                        },
+                        {
+                          "value": "fre",
+                          "label": "Français"
+                        },
+                        {
+                          "value": "ger",
+                          "label": "Deutsch"
+                        },
+                        {
+                          "value": "gre",
+                          "label": "Ελληνικά"
+                        },
+                        {
+                          "value": "heb",
+                          "label": "עברית"
+                        },
+                        {
+                          "value": "hin",
+                          "label": "हिन्दी"
+                        },
+                        {
+                          "value": "hun",
+                          "label": "Magyar"
+                        },
+                        {
+                          "value": "ita",
+                          "label": "Italiano"
+                        },
+                        {
+                          "value": "jpn",
+                          "label": "日本語"
+                        },
+                        {
+                          "value": "kor",
+                          "label": "한국어"
+                        },
+                        {
+                          "value": "nob",
+                          "label": "Norsk bokmål"
+                        },
+                        {
+                          "value": "nor",
+                          "label": "Norsk"
+                        },
+                        {
+                          "value": "pol",
+                          "label": "Polski"
+                        },
+                        {
+                          "value": "por",
+                          "label": "Português"
+                        },
+                        {
+                          "value": "rum",
+                          "label": "Română"
+                        },
+                        {
+                          "value": "rus",
+                          "label": "Русский"
+                        },
+                        {
+                          "value": "slo",
+                          "label": "Slovenčina"
+                        },
+                        {
+                          "value": "spa",
+                          "label": "Español"
+                        },
+                        {
+                          "value": "swe",
+                          "label": "Svenska"
+                        },
+                        {
+                          "value": "tur",
+                          "label": "Türkçe"
+                        },
+                        {
+                          "value": "ukr",
+                          "label": "Українська"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "select",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.subtitleMode",
+                      "label": "Untertitel",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Vorgabe"
+                        },
+                        {
+                          "value": "off",
+                          "label": "Aus"
+                        },
+                        {
+                          "value": "forced",
+                          "label": "Nur Forced (Übersetzung fremdsprachiger Stellen)"
+                        },
+                        {
+                          "value": "always",
+                          "label": "Immer"
+                        },
+                        {
+                          "value": "foreignAudio",
+                          "label": "Wenn das Audio in einer anderen Sprache ist"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "languagePicker",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.subtitleLang",
+                      "label": "Untertitelsprache",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Original"
+                        },
+                        {
+                          "value": "ara",
+                          "label": "العربية"
+                        },
+                        {
+                          "value": "chi",
+                          "label": "中文"
+                        },
+                        {
+                          "value": "cze",
+                          "label": "Čeština"
+                        },
+                        {
+                          "value": "dan",
+                          "label": "Dansk"
+                        },
+                        {
+                          "value": "dut",
+                          "label": "Nederlands"
+                        },
+                        {
+                          "value": "eng",
+                          "label": "English"
+                        },
+                        {
+                          "value": "fin",
+                          "label": "Suomi"
+                        },
+                        {
+                          "value": "fre",
+                          "label": "Français"
+                        },
+                        {
+                          "value": "ger",
+                          "label": "Deutsch"
+                        },
+                        {
+                          "value": "gre",
+                          "label": "Ελληνικά"
+                        },
+                        {
+                          "value": "heb",
+                          "label": "עברית"
+                        },
+                        {
+                          "value": "hin",
+                          "label": "हिन्दी"
+                        },
+                        {
+                          "value": "hun",
+                          "label": "Magyar"
+                        },
+                        {
+                          "value": "ita",
+                          "label": "Italiano"
+                        },
+                        {
+                          "value": "jpn",
+                          "label": "日本語"
+                        },
+                        {
+                          "value": "kor",
+                          "label": "한국어"
+                        },
+                        {
+                          "value": "nob",
+                          "label": "Norsk bokmål"
+                        },
+                        {
+                          "value": "nor",
+                          "label": "Norsk"
+                        },
+                        {
+                          "value": "pol",
+                          "label": "Polski"
+                        },
+                        {
+                          "value": "por",
+                          "label": "Português"
+                        },
+                        {
+                          "value": "rum",
+                          "label": "Română"
+                        },
+                        {
+                          "value": "rus",
+                          "label": "Русский"
+                        },
+                        {
+                          "value": "slo",
+                          "label": "Slovenčina"
+                        },
+                        {
+                          "value": "spa",
+                          "label": "Español"
+                        },
+                        {
+                          "value": "swe",
+                          "label": "Svenska"
+                        },
+                        {
+                          "value": "tur",
+                          "label": "Türkçe"
+                        },
+                        {
+                          "value": "ukr",
+                          "label": "Українська"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "select",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.maxQuality",
+                      "label": "Höchste Qualität",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Vorgabe"
+                        },
+                        {
+                          "value": "original",
+                          "label": "Original"
+                        },
+                        {
+                          "value": "2160p",
+                          "label": "2160p"
+                        },
+                        {
+                          "value": "1080p",
+                          "label": "1080p"
+                        },
+                        {
+                          "value": "720p",
+                          "label": "720p"
+                        },
+                        {
+                          "value": "480p",
+                          "label": "480p"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "toggle",
+                    "v": 1,
+                    "props": {
+                      "name": "themeMusic",
+                      "label": "Titelmelodie auf Film- und Serienseiten leise abspielen"
+                    }
+                  }
+                ],
+                "action": {
+                  "type": "submit",
+                  "operation": "updateOwnUser",
+                  "method": "PUT",
+                  "url": "/api/v1/users/me",
+                  "then": {
+                    "type": "toast",
+                    "text": "Gespeichert."
+                  }
+                },
+                "a11y": {
+                  "label": "Wiedergabe"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "settings/playback",
+      "title": "Wiedergabe",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "playback",
+              "tabs": [
+                {
+                  "key": "account",
+                  "label": "Profil und Sicherheit",
+                  "route": "settings/account"
+                },
+                {
+                  "key": "sections",
+                  "label": "Fächer",
+                  "route": "settings/sections"
+                },
+                {
+                  "key": "playback",
+                  "label": "Wiedergabe",
+                  "route": "settings/playback"
+                },
+                {
+                  "key": "languages",
+                  "label": "Sprache",
+                  "route": "settings/languages"
+                },
+                {
+                  "key": "notifications",
+                  "label": "Benachrichtigungen",
+                  "route": "settings/notifications"
+                },
+                {
+                  "key": "appearance",
+                  "label": "Darstellung",
+                  "route": "settings/appearance"
+                },
+                {
+                  "key": "home",
+                  "label": "Für dich",
+                  "route": "settings/home"
+                },
+                {
+                  "key": "sidebar",
+                  "label": "Seitenleiste",
+                  "route": "settings/sidebar"
+                },
+                {
+                  "key": "devices",
+                  "label": "Geräte",
+                  "route": "settings/devices"
+                },
+                {
+                  "key": "api-keys",
+                  "label": "API-Schlüssel",
+                  "route": "settings/api-keys"
+                },
+                {
+                  "key": "self-import",
+                  "label": "Von Plex übernehmen",
+                  "route": "settings/self-import"
+                },
+                {
+                  "key": "youtube",
+                  "label": "YouTube",
+                  "route": "settings/youtube"
+                },
+                {
+                  "key": "blocked",
+                  "label": "Blockierte Personen",
+                  "route": "settings/blocked"
+                },
+                {
+                  "key": "export",
+                  "label": "Daten exportieren",
+                  "route": "settings/export"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "form",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Gilt für jeden Film und jede Folge. Was du im Player für eine Serie wählst, merkt sich Snugshelf für diese Serie.",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "form",
+                "v": 1,
+                "props": {
+                  "values": {
+                    "playbackPrefs": {
+                      "audioLang": null,
+                      "subtitleMode": null,
+                      "subtitleLang": null,
+                      "maxQuality": null
+                    },
+                    "themeMusic": true,
+                    "ambientBackdrop": true
+                  },
+                  "label": "Wiedergabe"
+                },
+                "children": [
+                  {
+                    "type": "languagePicker",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.audioLang",
+                      "label": "Audiosprache",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Original"
+                        },
+                        {
+                          "value": "ara",
+                          "label": "العربية"
+                        },
+                        {
+                          "value": "chi",
+                          "label": "中文"
+                        },
+                        {
+                          "value": "cze",
+                          "label": "Čeština"
+                        },
+                        {
+                          "value": "dan",
+                          "label": "Dansk"
+                        },
+                        {
+                          "value": "dut",
+                          "label": "Nederlands"
+                        },
+                        {
+                          "value": "eng",
+                          "label": "English"
+                        },
+                        {
+                          "value": "fin",
+                          "label": "Suomi"
+                        },
+                        {
+                          "value": "fre",
+                          "label": "Français"
+                        },
+                        {
+                          "value": "ger",
+                          "label": "Deutsch"
+                        },
+                        {
+                          "value": "gre",
+                          "label": "Ελληνικά"
+                        },
+                        {
+                          "value": "heb",
+                          "label": "עברית"
+                        },
+                        {
+                          "value": "hin",
+                          "label": "हिन्दी"
+                        },
+                        {
+                          "value": "hun",
+                          "label": "Magyar"
+                        },
+                        {
+                          "value": "ita",
+                          "label": "Italiano"
+                        },
+                        {
+                          "value": "jpn",
+                          "label": "日本語"
+                        },
+                        {
+                          "value": "kor",
+                          "label": "한국어"
+                        },
+                        {
+                          "value": "nob",
+                          "label": "Norsk bokmål"
+                        },
+                        {
+                          "value": "nor",
+                          "label": "Norsk"
+                        },
+                        {
+                          "value": "pol",
+                          "label": "Polski"
+                        },
+                        {
+                          "value": "por",
+                          "label": "Português"
+                        },
+                        {
+                          "value": "rum",
+                          "label": "Română"
+                        },
+                        {
+                          "value": "rus",
+                          "label": "Русский"
+                        },
+                        {
+                          "value": "slo",
+                          "label": "Slovenčina"
+                        },
+                        {
+                          "value": "spa",
+                          "label": "Español"
+                        },
+                        {
+                          "value": "swe",
+                          "label": "Svenska"
+                        },
+                        {
+                          "value": "tur",
+                          "label": "Türkçe"
+                        },
+                        {
+                          "value": "ukr",
+                          "label": "Українська"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "select",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.subtitleMode",
+                      "label": "Untertitel",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Vorgabe"
+                        },
+                        {
+                          "value": "off",
+                          "label": "Aus"
+                        },
+                        {
+                          "value": "forced",
+                          "label": "Nur Forced (Übersetzung fremdsprachiger Stellen)"
+                        },
+                        {
+                          "value": "always",
+                          "label": "Immer"
+                        },
+                        {
+                          "value": "foreignAudio",
+                          "label": "Wenn das Audio in einer anderen Sprache ist"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "languagePicker",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.subtitleLang",
+                      "label": "Untertitelsprache",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Original"
+                        },
+                        {
+                          "value": "ara",
+                          "label": "العربية"
+                        },
+                        {
+                          "value": "chi",
+                          "label": "中文"
+                        },
+                        {
+                          "value": "cze",
+                          "label": "Čeština"
+                        },
+                        {
+                          "value": "dan",
+                          "label": "Dansk"
+                        },
+                        {
+                          "value": "dut",
+                          "label": "Nederlands"
+                        },
+                        {
+                          "value": "eng",
+                          "label": "English"
+                        },
+                        {
+                          "value": "fin",
+                          "label": "Suomi"
+                        },
+                        {
+                          "value": "fre",
+                          "label": "Français"
+                        },
+                        {
+                          "value": "ger",
+                          "label": "Deutsch"
+                        },
+                        {
+                          "value": "gre",
+                          "label": "Ελληνικά"
+                        },
+                        {
+                          "value": "heb",
+                          "label": "עברית"
+                        },
+                        {
+                          "value": "hin",
+                          "label": "हिन्दी"
+                        },
+                        {
+                          "value": "hun",
+                          "label": "Magyar"
+                        },
+                        {
+                          "value": "ita",
+                          "label": "Italiano"
+                        },
+                        {
+                          "value": "jpn",
+                          "label": "日本語"
+                        },
+                        {
+                          "value": "kor",
+                          "label": "한국어"
+                        },
+                        {
+                          "value": "nob",
+                          "label": "Norsk bokmål"
+                        },
+                        {
+                          "value": "nor",
+                          "label": "Norsk"
+                        },
+                        {
+                          "value": "pol",
+                          "label": "Polski"
+                        },
+                        {
+                          "value": "por",
+                          "label": "Português"
+                        },
+                        {
+                          "value": "rum",
+                          "label": "Română"
+                        },
+                        {
+                          "value": "rus",
+                          "label": "Русский"
+                        },
+                        {
+                          "value": "slo",
+                          "label": "Slovenčina"
+                        },
+                        {
+                          "value": "spa",
+                          "label": "Español"
+                        },
+                        {
+                          "value": "swe",
+                          "label": "Svenska"
+                        },
+                        {
+                          "value": "tur",
+                          "label": "Türkçe"
+                        },
+                        {
+                          "value": "ukr",
+                          "label": "Українська"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "select",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.maxQuality",
+                      "label": "Höchste Qualität",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Vorgabe"
+                        },
+                        {
+                          "value": "original",
+                          "label": "Original"
+                        },
+                        {
+                          "value": "2160p",
+                          "label": "2160p"
+                        },
+                        {
+                          "value": "1080p",
+                          "label": "1080p"
+                        },
+                        {
+                          "value": "720p",
+                          "label": "720p"
+                        },
+                        {
+                          "value": "480p",
+                          "label": "480p"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "toggle",
+                    "v": 1,
+                    "props": {
+                      "name": "themeMusic",
+                      "label": "Titelmelodie auf Film- und Serienseiten leise abspielen"
+                    }
+                  }
+                ],
+                "action": {
+                  "type": "submit",
+                  "operation": "updateOwnUser",
+                  "method": "PUT",
+                  "url": "/api/v1/users/me",
+                  "then": {
+                    "type": "toast",
+                    "text": "Gespeichert."
+                  }
+                },
+                "a11y": {
+                  "label": "Wiedergabe"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "settings/playback",
+      "title": "Wiedergabe",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "playback",
+              "tabs": [
+                {
+                  "key": "account",
+                  "label": "Profil und Sicherheit",
+                  "route": "settings/account"
+                },
+                {
+                  "key": "sections",
+                  "label": "Fächer",
+                  "route": "settings/sections"
+                },
+                {
+                  "key": "playback",
+                  "label": "Wiedergabe",
+                  "route": "settings/playback"
+                },
+                {
+                  "key": "languages",
+                  "label": "Sprache",
+                  "route": "settings/languages"
+                },
+                {
+                  "key": "notifications",
+                  "label": "Benachrichtigungen",
+                  "route": "settings/notifications"
+                },
+                {
+                  "key": "appearance",
+                  "label": "Darstellung",
+                  "route": "settings/appearance"
+                },
+                {
+                  "key": "home",
+                  "label": "Für dich",
+                  "route": "settings/home"
+                },
+                {
+                  "key": "sidebar",
+                  "label": "Seitenleiste",
+                  "route": "settings/sidebar"
+                },
+                {
+                  "key": "devices",
+                  "label": "Geräte",
+                  "route": "settings/devices"
+                },
+                {
+                  "key": "api-keys",
+                  "label": "API-Schlüssel",
+                  "route": "settings/api-keys"
+                },
+                {
+                  "key": "self-import",
+                  "label": "Von Plex übernehmen",
+                  "route": "settings/self-import"
+                },
+                {
+                  "key": "youtube",
+                  "label": "YouTube",
+                  "route": "settings/youtube"
+                },
+                {
+                  "key": "blocked",
+                  "label": "Blockierte Personen",
+                  "route": "settings/blocked"
+                },
+                {
+                  "key": "export",
+                  "label": "Daten exportieren",
+                  "route": "settings/export"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "form",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Gilt für jeden Film und jede Folge. Was du im Player für eine Serie wählst, merkt sich Snugshelf für diese Serie.",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "form",
+                "v": 1,
+                "props": {
+                  "values": {
+                    "playbackPrefs": {
+                      "audioLang": null,
+                      "subtitleMode": null,
+                      "subtitleLang": null,
+                      "maxQuality": null
+                    },
+                    "themeMusic": true,
+                    "ambientBackdrop": true
+                  },
+                  "label": "Wiedergabe"
+                },
+                "children": [
+                  {
+                    "type": "languagePicker",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.audioLang",
+                      "label": "Audiosprache",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Original"
+                        },
+                        {
+                          "value": "ara",
+                          "label": "العربية"
+                        },
+                        {
+                          "value": "chi",
+                          "label": "中文"
+                        },
+                        {
+                          "value": "cze",
+                          "label": "Čeština"
+                        },
+                        {
+                          "value": "dan",
+                          "label": "Dansk"
+                        },
+                        {
+                          "value": "dut",
+                          "label": "Nederlands"
+                        },
+                        {
+                          "value": "eng",
+                          "label": "English"
+                        },
+                        {
+                          "value": "fin",
+                          "label": "Suomi"
+                        },
+                        {
+                          "value": "fre",
+                          "label": "Français"
+                        },
+                        {
+                          "value": "ger",
+                          "label": "Deutsch"
+                        },
+                        {
+                          "value": "gre",
+                          "label": "Ελληνικά"
+                        },
+                        {
+                          "value": "heb",
+                          "label": "עברית"
+                        },
+                        {
+                          "value": "hin",
+                          "label": "हिन्दी"
+                        },
+                        {
+                          "value": "hun",
+                          "label": "Magyar"
+                        },
+                        {
+                          "value": "ita",
+                          "label": "Italiano"
+                        },
+                        {
+                          "value": "jpn",
+                          "label": "日本語"
+                        },
+                        {
+                          "value": "kor",
+                          "label": "한국어"
+                        },
+                        {
+                          "value": "nob",
+                          "label": "Norsk bokmål"
+                        },
+                        {
+                          "value": "nor",
+                          "label": "Norsk"
+                        },
+                        {
+                          "value": "pol",
+                          "label": "Polski"
+                        },
+                        {
+                          "value": "por",
+                          "label": "Português"
+                        },
+                        {
+                          "value": "rum",
+                          "label": "Română"
+                        },
+                        {
+                          "value": "rus",
+                          "label": "Русский"
+                        },
+                        {
+                          "value": "slo",
+                          "label": "Slovenčina"
+                        },
+                        {
+                          "value": "spa",
+                          "label": "Español"
+                        },
+                        {
+                          "value": "swe",
+                          "label": "Svenska"
+                        },
+                        {
+                          "value": "tur",
+                          "label": "Türkçe"
+                        },
+                        {
+                          "value": "ukr",
+                          "label": "Українська"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "select",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.subtitleMode",
+                      "label": "Untertitel",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Vorgabe"
+                        },
+                        {
+                          "value": "off",
+                          "label": "Aus"
+                        },
+                        {
+                          "value": "forced",
+                          "label": "Nur Forced (Übersetzung fremdsprachiger Stellen)"
+                        },
+                        {
+                          "value": "always",
+                          "label": "Immer"
+                        },
+                        {
+                          "value": "foreignAudio",
+                          "label": "Wenn das Audio in einer anderen Sprache ist"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "languagePicker",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.subtitleLang",
+                      "label": "Untertitelsprache",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Original"
+                        },
+                        {
+                          "value": "ara",
+                          "label": "العربية"
+                        },
+                        {
+                          "value": "chi",
+                          "label": "中文"
+                        },
+                        {
+                          "value": "cze",
+                          "label": "Čeština"
+                        },
+                        {
+                          "value": "dan",
+                          "label": "Dansk"
+                        },
+                        {
+                          "value": "dut",
+                          "label": "Nederlands"
+                        },
+                        {
+                          "value": "eng",
+                          "label": "English"
+                        },
+                        {
+                          "value": "fin",
+                          "label": "Suomi"
+                        },
+                        {
+                          "value": "fre",
+                          "label": "Français"
+                        },
+                        {
+                          "value": "ger",
+                          "label": "Deutsch"
+                        },
+                        {
+                          "value": "gre",
+                          "label": "Ελληνικά"
+                        },
+                        {
+                          "value": "heb",
+                          "label": "עברית"
+                        },
+                        {
+                          "value": "hin",
+                          "label": "हिन्दी"
+                        },
+                        {
+                          "value": "hun",
+                          "label": "Magyar"
+                        },
+                        {
+                          "value": "ita",
+                          "label": "Italiano"
+                        },
+                        {
+                          "value": "jpn",
+                          "label": "日本語"
+                        },
+                        {
+                          "value": "kor",
+                          "label": "한국어"
+                        },
+                        {
+                          "value": "nob",
+                          "label": "Norsk bokmål"
+                        },
+                        {
+                          "value": "nor",
+                          "label": "Norsk"
+                        },
+                        {
+                          "value": "pol",
+                          "label": "Polski"
+                        },
+                        {
+                          "value": "por",
+                          "label": "Português"
+                        },
+                        {
+                          "value": "rum",
+                          "label": "Română"
+                        },
+                        {
+                          "value": "rus",
+                          "label": "Русский"
+                        },
+                        {
+                          "value": "slo",
+                          "label": "Slovenčina"
+                        },
+                        {
+                          "value": "spa",
+                          "label": "Español"
+                        },
+                        {
+                          "value": "swe",
+                          "label": "Svenska"
+                        },
+                        {
+                          "value": "tur",
+                          "label": "Türkçe"
+                        },
+                        {
+                          "value": "ukr",
+                          "label": "Українська"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "select",
+                    "v": 1,
+                    "props": {
+                      "name": "playbackPrefs.maxQuality",
+                      "label": "Höchste Qualität",
+                      "options": [
+                        {
+                          "value": null,
+                          "label": "Vorgabe"
+                        },
+                        {
+                          "value": "original",
+                          "label": "Original"
+                        },
+                        {
+                          "value": "2160p",
+                          "label": "2160p"
+                        },
+                        {
+                          "value": "1080p",
+                          "label": "1080p"
+                        },
+                        {
+                          "value": "720p",
+                          "label": "720p"
+                        },
+                        {
+                          "value": "480p",
+                          "label": "480p"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "toggle",
+                    "v": 1,
+                    "props": {
+                      "name": "themeMusic",
+                      "label": "Titelmelodie auf Film- und Serienseiten leise abspielen"
+                    }
+                  }
+                ],
+                "action": {
+                  "type": "submit",
+                  "operation": "updateOwnUser",
+                  "method": "PUT",
+                  "url": "/api/v1/users/me",
+                  "then": {
+                    "type": "toast",
+                    "text": "Gespeichert."
+                  }
+                },
+                "a11y": {
+                  "label": "Wiedergabe"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

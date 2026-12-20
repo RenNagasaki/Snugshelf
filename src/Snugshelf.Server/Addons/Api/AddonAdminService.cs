@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Events;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
@@ -63,12 +64,14 @@ public interface IAddonAdminService
 /// <summary>
 /// Lists the <c>AddonState</c> rows with the loaded addons of this start and switches <c>Enabled</c>. A switch takes
 /// effect at the next start (<c>restartPending</c> against the loader's start snapshot) and writes the audit entry
-/// <c>AddonEnabled</c> or <c>AddonDisabled</c> in the same transaction; an unchanged value writes nothing.
+/// <c>AddonEnabled</c> or <c>AddonDisabled</c> in the same transaction; an unchanged value writes nothing. A change
+/// publishes <c>addons-changed</c> after the commit: the view contributions of a loaded addon follow at once (D168 (5)).
 /// </summary>
 public sealed class AddonAdminService(
     AddonRegistry registry,
     IDbContextFactory<SnugshelfDbContext> contexts,
     SnugshelfSettings settings,
+    IEventBus events,
     TimeProvider time) : IAddonAdminService
 {
     private const int MaxAttempts = 3;
@@ -100,6 +103,7 @@ public sealed class AddonAdminService(
             try
             {
                 await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                events.Publish(new AddonsChangedEvent(addonId, enabled));
                 return View(row);
             }
             catch (DbUpdateConcurrencyException) when (attempt < MaxAttempts)

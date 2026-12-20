@@ -27,6 +27,8 @@ internal sealed record AddonFixture(string Output, string Id, string Version)
     public static AddonFixture Old { get; } = new(AddonFixturePaths.Old, "org.example.old", "1.0.0");
 
     public static AddonFixture New { get; } = new(AddonFixturePaths.New, "org.example.new", "2.0.0");
+
+    public static AddonFixture Library { get; } = new(AddonFixturePaths.Library, "org.example.books", "1.0.0");
 }
 
 /// <summary>
@@ -42,13 +44,17 @@ internal static class AddonFixtures
 
     public static string Folder(TestDatabase db, AddonFixture fixture) => Path.Combine(AddonsRoot(db), fixture.Id, fixture.Version);
 
-    /// <summary>Copies the fixture's output (flat) into its addon folder; returns the folder.</summary>
+    /// <summary>Copies the fixture's output with its subfolders (<c>translations/</c>) into its addon folder; returns the folder.</summary>
     public static string Copy(TestDatabase db, AddonFixture fixture)
     {
         var folder = Folder(db, fixture);
         Directory.CreateDirectory(folder);
-        foreach (var file in Directory.EnumerateFiles(fixture.Output))
-            File.Copy(file, Path.Combine(folder, Path.GetFileName(file)), overwrite: true);
+        foreach (var file in Directory.EnumerateFiles(fixture.Output, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(folder, Path.GetRelativePath(fixture.Output, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target, overwrite: true);
+        }
         return folder;
     }
 

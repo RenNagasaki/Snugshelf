@@ -6,7 +6,7 @@ import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
 import { Card, PageHeader } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
-import { itemKeys, type ItemCard } from '../ui/items';
+import { itemKeys, useDrawableItems, type ItemCard } from '../ui/items';
 import { PosterCard } from '../ui/PosterCard';
 import { VirtualGrid } from '../ui/VirtualGrid';
 import './item-state.css';
@@ -43,7 +43,8 @@ export function StateListPage({ list, children }: { readonly list: StateList; re
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-  const cards = (items.data?.pages.flatMap((p) => p.items) ?? []).filter((card) => stillListed(list, card));
+  const pages = useDrawableItems(items.data)?.pages;
+  const cards = (pages?.flatMap((p) => p.items) ?? []).filter((card) => stillListed(list, card));
   return (
     <section className="state-list">
       <PageHeader title={t(`itemState.lists.${list}.title`)} lead={t(`itemState.lists.${list}.lead`)} />

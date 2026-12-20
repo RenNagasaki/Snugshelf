@@ -7,6 +7,7 @@ using Snugshelf.Data.Notifications;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
+using Snugshelf.Server.Localization;
 
 namespace Snugshelf.Server.Api;
 
@@ -30,7 +31,9 @@ public static class NotificationEndpoints
             .WithName("listNotifications")
             .WithSummary("The own notifications, newest first, with the unread count. before = nextBefore of the previous page, limit 1 to 100 (default 30). "
                 + "An entry whose target item, library or Discover title the caller cannot see is neither listed nor counted; details per kind: "
-                + "request-available quality (4k, standard); episode-on-shelf showId, season, episode, episodeTitle; episode-aired showId (local show only), season, episode, airDate.")
+                + "request-available quality (4k, standard); episode-on-shelf showId, season, episode, episodeTitle; episode-aired showId (local show only), season, episode, airDate. "
+                + "text is the line of the entry in the request language (addon kinds write it themselves). Entries of a kind not registered now (its addon disabled or missing) "
+                + "are neither listed nor counted.")
             .WithDescription("400 request.invalid: before is not a cursor of this list, limit outside 1 to 100.")
             .ProducesProblem(StatusCodes.Status400BadRequest);
         notifications.MapPost("/{id:guid}/read", MarkReadAsync)
@@ -51,25 +54,27 @@ public static class NotificationEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         me.MapGet("", GetPrefsAsync)
             .WithName("getOwnNotificationPrefs")
-            .WithSummary("The own notification switches: off = the kinds switched off, kinds = every kind there is.");
+            .WithSummary("The own notification switches: off = the kinds switched off, kinds = every kind registered now (core kinds, then addon kinds "
+                + "<addonId>:<name>), switches = per kind its label in the request language and whether it is on.");
         me.MapPut("", SetPrefsAsync)
             .WithName("setOwnNotificationPrefs")
             .WithSummary("Replace the own notification switches with the kinds to switch off (empty = all on). A kind switched off creates no new notifications; "
-                + "existing ones stay. The event notification-prefs carries the stored list to the user's other clients.")
-            .WithDescription("400 request.invalid: missing body or list, an unknown kind or a kind twice.")
+                + "existing ones stay. Switches of kinds not registered now stay stored. The event notification-prefs carries the stored list to the user's other clients.")
+            .WithDescription("400 request.invalid: missing body or list, a kind not registered now or a kind twice.")
             .ProducesProblem(StatusCodes.Status400BadRequest);
         return api;
     }
 
     private static async Task<Results<Ok<NotificationPage>, ProblemHttpResult>> ListAsync(
-        ClaimsPrincipal user, ItemService items, NotificationService notifications, CancellationToken cancellationToken, string? before = null, int? limit = null)
+        ClaimsPrincipal user, ItemService items, NotificationService notifications, IRequestLanguage language, CancellationToken cancellationToken,
+        string? before = null, int? limit = null)
     {
         if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var size = limit ?? NotificationService.DefaultLimit;
         if (size is < 1 or > NotificationService.MaxLimit)
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"limit must be 1 to {NotificationService.MaxLimit}.");
-        return await notifications.ListAsync(viewer, before, size, cancellationToken) is { } page
+        return await notifications.ListAsync(viewer, await language.GetAsync(cancellationToken), before, size, cancellationToken) is { } page
             ? TypedResults.Ok(page)
             : ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "before is not a cursor of this list.");
     }
@@ -100,25 +105,30 @@ public static class NotificationEndpoints
     }
 
     private static async Task<Results<Ok<NotificationPrefsView>, ProblemHttpResult>> GetPrefsAsync(
-        ClaimsPrincipal user, NotificationService notifications, CancellationToken cancellationToken)
+        ClaimsPrincipal user, NotificationService notifications, INotificationTexts texts, IRequestLanguage language, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } userId)
             return ApiProblem.NotSignedIn();
-        return await notifications.GetPrefsAsync(userId, cancellationToken) is { } view ? TypedResults.Ok(view) : ApiProblem.NotSignedIn();
+        return await notifications.GetPrefsAsync(userId, cancellationToken) is { } view
+            ? TypedResults.Ok(WithSwitches(view, texts, await language.GetAsync(cancellationToken)))
+            : ApiProblem.NotSignedIn();
     }
 
     private static async Task<Results<Ok<NotificationPrefsView>, ProblemHttpResult>> SetPrefsAsync(
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] NotificationPrefsInput? request, ClaimsPrincipal user,
-        NotificationService notifications, CancellationToken cancellationToken)
+        NotificationService notifications, INotificationTexts texts, IRequestLanguage language, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } userId)
             return ApiProblem.NotSignedIn();
-        if (NotificationService.Validate(request?.Off) is { } error)
+        if (NotificationService.Validate(request?.Off, [.. await notifications.RegisteredKindsAsync(cancellationToken)]) is { } error)
             return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, error);
         return await notifications.SetPrefsAsync(userId, [.. request!.Off!.Select(k => k!)], cancellationToken) is { } view
-            ? TypedResults.Ok(view)
+            ? TypedResults.Ok(WithSwitches(view, texts, await language.GetAsync(cancellationToken)))
             : ApiProblem.NotSignedIn();
     }
+
+    private static NotificationPrefsView WithSwitches(NotificationPrefsView view, INotificationTexts texts, string language) =>
+        view with { Switches = [.. view.Kinds.Select(k => new NotificationKindSwitch(k, texts.Label(k, language), !view.Off.Contains(k)))] };
 
     private static async Task<ItemViewer?> ViewerAsync(ClaimsPrincipal user, ItemService items, CancellationToken cancellationToken) =>
         SnugshelfClaims.UserId(user) is { } userId ? await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) : null;

@@ -1,0 +1,458 @@
+{
+  "route": "link",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "link",
+      "title": "Gerät verbinden",
+      "lang": "de",
+      "kind": "form",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "code",
+          "block": {
+            "type": "form",
+            "v": 1,
+            "props": {
+              "label": "Gerät suchen",
+              "values": {
+                "userCode": ""
+              }
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "userCode",
+                  "label": "Code",
+                  "help": "Gib den Code ein, den dein Fernseher oder deine Konsole zeigt.",
+                  "required": true,
+                  "maxLength": 16
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Gib nur eine Anmeldung frei, die du selbst auf deinem eigenen Gerät gestartet hast. Wer sie gestartet hat, bekommt Zugang zu deinem Konto.",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "horizontal"
+                },
+                "children": [
+                  {
+                    "type": "button",
+                    "v": 1,
+                    "props": {
+                      "label": "Anmeldung freigeben",
+                      "style": "primary"
+                    },
+                    "action": {
+                      "type": "submit",
+                      "operation": "approveDeviceCode",
+                      "method": "POST",
+                      "url": "/api/v1/auth/device-code/approve",
+                      "then": {
+                        "type": "toast",
+                        "text": "Das Gerät ist jetzt angemeldet. Du kannst zu ihm zurückgehen."
+                      }
+                    },
+                    "a11y": {
+                      "label": "Anmeldung freigeben"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "v": 1,
+                    "props": {
+                      "label": "Ablehnen",
+                      "style": "destructive"
+                    },
+                    "action": {
+                      "type": "submit",
+                      "operation": "denyDeviceCode",
+                      "method": "POST",
+                      "url": "/api/v1/auth/device-code/deny",
+                      "then": {
+                        "type": "toast",
+                        "text": "Die Anmeldung wurde abgelehnt. Das Gerät ist nicht angemeldet."
+                      }
+                    },
+                    "a11y": {
+                      "label": "Ablehnen"
+                    }
+                  }
+                ]
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "lookupDeviceCode",
+              "method": "POST",
+              "url": "/api/v1/auth/device-code/lookup"
+            },
+            "a11y": {
+              "label": "Gerät suchen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "focus": "initial"
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "link",
+      "title": "Gerät verbinden",
+      "lang": "de",
+      "kind": "form",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "code",
+          "block": {
+            "type": "qrSignIn",
+            "v": 1,
+            "props": {
+              "label": "Gerät suchen",
+              "values": {
+                "userCode": ""
+              }
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "userCode",
+                  "label": "Code",
+                  "help": "Gib den Code ein, den dein Fernseher oder deine Konsole zeigt.",
+                  "required": true,
+                  "maxLength": 16
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Gib nur eine Anmeldung frei, die du selbst auf deinem eigenen Gerät gestartet hast. Wer sie gestartet hat, bekommt Zugang zu deinem Konto.",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "horizontal"
+                },
+                "children": [
+                  {
+                    "type": "button",
+                    "v": 1,
+                    "props": {
+                      "label": "Anmeldung freigeben",
+                      "style": "primary"
+                    },
+                    "action": {
+                      "type": "submit",
+                      "operation": "approveDeviceCode",
+                      "method": "POST",
+                      "url": "/api/v1/auth/device-code/approve",
+                      "then": {
+                        "type": "toast",
+                        "text": "Das Gerät ist jetzt angemeldet. Du kannst zu ihm zurückgehen."
+                      }
+                    },
+                    "a11y": {
+                      "label": "Anmeldung freigeben"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "v": 1,
+                    "props": {
+                      "label": "Ablehnen",
+                      "style": "destructive"
+                    },
+                    "action": {
+                      "type": "submit",
+                      "operation": "denyDeviceCode",
+                      "method": "POST",
+                      "url": "/api/v1/auth/device-code/deny",
+                      "then": {
+                        "type": "toast",
+                        "text": "Die Anmeldung wurde abgelehnt. Das Gerät ist nicht angemeldet."
+                      }
+                    },
+                    "a11y": {
+                      "label": "Ablehnen"
+                    }
+                  }
+                ]
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "lookupDeviceCode",
+              "method": "POST",
+              "url": "/api/v1/auth/device-code/lookup"
+            },
+            "a11y": {
+              "label": "Gerät suchen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "focus": "initial"
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "link",
+      "title": "Gerät verbinden",
+      "lang": "de",
+      "kind": "form",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "code",
+          "block": {
+            "type": "qrSignIn",
+            "v": 1,
+            "props": {
+              "label": "Gerät suchen",
+              "values": {
+                "userCode": ""
+              }
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "userCode",
+                  "label": "Code",
+                  "help": "Gib den Code ein, den dein Fernseher oder deine Konsole zeigt.",
+                  "required": true,
+                  "maxLength": 16
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Gib nur eine Anmeldung frei, die du selbst auf deinem eigenen Gerät gestartet hast. Wer sie gestartet hat, bekommt Zugang zu deinem Konto.",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "horizontal"
+                },
+                "children": [
+                  {
+                    "type": "button",
+                    "v": 1,
+                    "props": {
+                      "label": "Anmeldung freigeben",
+                      "style": "primary"
+                    },
+                    "action": {
+                      "type": "submit",
+                      "operation": "approveDeviceCode",
+                      "method": "POST",
+                      "url": "/api/v1/auth/device-code/approve",
+                      "then": {
+                        "type": "toast",
+                        "text": "Das Gerät ist jetzt angemeldet. Du kannst zu ihm zurückgehen."
+                      }
+                    },
+                    "a11y": {
+                      "label": "Anmeldung freigeben"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "v": 1,
+                    "props": {
+                      "label": "Ablehnen",
+                      "style": "destructive"
+                    },
+                    "action": {
+                      "type": "submit",
+                      "operation": "denyDeviceCode",
+                      "method": "POST",
+                      "url": "/api/v1/auth/device-code/deny",
+                      "then": {
+                        "type": "toast",
+                        "text": "Die Anmeldung wurde abgelehnt. Das Gerät ist nicht angemeldet."
+                      }
+                    },
+                    "a11y": {
+                      "label": "Ablehnen"
+                    }
+                  }
+                ]
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "lookupDeviceCode",
+              "method": "POST",
+              "url": "/api/v1/auth/device-code/lookup"
+            },
+            "a11y": {
+              "label": "Gerät suchen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "focus": "initial"
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "link",
+      "title": "Gerät verbinden",
+      "lang": "de",
+      "kind": "form",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "code",
+          "block": {
+            "type": "qrSignIn",
+            "v": 1,
+            "props": {
+              "label": "Gerät suchen",
+              "values": {
+                "userCode": ""
+              }
+            },
+            "children": [
+              {
+                "type": "textField",
+                "v": 1,
+                "props": {
+                  "name": "userCode",
+                  "label": "Code",
+                  "help": "Gib den Code ein, den dein Fernseher oder deine Konsole zeigt.",
+                  "required": true,
+                  "maxLength": 16
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Gib nur eine Anmeldung frei, die du selbst auf deinem eigenen Gerät gestartet hast. Wer sie gestartet hat, bekommt Zugang zu deinem Konto.",
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "stack",
+                "v": 1,
+                "props": {
+                  "axis": "horizontal"
+                },
+                "children": [
+                  {
+                    "type": "button",
+                    "v": 1,
+                    "props": {
+                      "label": "Anmeldung freigeben",
+                      "style": "primary"
+                    },
+                    "action": {
+                      "type": "submit",
+                      "operation": "approveDeviceCode",
+                      "method": "POST",
+                      "url": "/api/v1/auth/device-code/approve",
+                      "then": {
+                        "type": "toast",
+                        "text": "Das Gerät ist jetzt angemeldet. Du kannst zu ihm zurückgehen."
+                      }
+                    },
+                    "a11y": {
+                      "label": "Anmeldung freigeben"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "v": 1,
+                    "props": {
+                      "label": "Ablehnen",
+                      "style": "destructive"
+                    },
+                    "action": {
+                      "type": "submit",
+                      "operation": "denyDeviceCode",
+                      "method": "POST",
+                      "url": "/api/v1/auth/device-code/deny",
+                      "then": {
+                        "type": "toast",
+                        "text": "Die Anmeldung wurde abgelehnt. Das Gerät ist nicht angemeldet."
+                      }
+                    },
+                    "a11y": {
+                      "label": "Ablehnen"
+                    }
+                  }
+                ]
+              }
+            ],
+            "action": {
+              "type": "submit",
+              "operation": "lookupDeviceCode",
+              "method": "POST",
+              "url": "/api/v1/auth/device-code/lookup"
+            },
+            "a11y": {
+              "label": "Gerät suchen"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "focus": "initial"
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

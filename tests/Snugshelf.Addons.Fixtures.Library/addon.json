@@ -1,0 +1,37 @@
+{
+  "id": "org.example.books",
+  "version": "1.0.0",
+  "contract": ">=1.3 <2",
+  "minServerVersion": "0.0.1",
+  "entry": { "assembly": "Snugshelf.Addons.Fixtures.Library.dll", "type": "Snugshelf.Addons.Fixtures.Library.BooksAddon" },
+  "publisher": "Example",
+  "license": "AGPL-3.0-or-later",
+  "source": "https://example.org/fixtures/books",
+  "names": { "en": "Books fixture", "de": "Buecher-Fixture" },
+  "descriptions": { "en": "A library type of its own with views and notifications.", "de": "Ein eigener Bibliothekstyp mit Ansichten und Benachrichtigungen." },
+  "contributes": {
+    "libraryTypes": ["books"],
+    "engines": ["page-reader"],
+    "routes": ["stats", "fail"],
+    "slots": [
+      "item.after-header:about",
+      "item.after-actions:shelf",
+      "item.after-children:related",
+      "item.end:notes",
+      "item.end:admin",
+      "search.results:books"
+    ],
+    "navigation": ["stats"],
+    "settingsTabs": ["books"],
+    "notificationKinds": ["new-book"],
+    "endpoints": [
+      "GET info",
+      "GET books/{id}/details",
+      "POST books/notify",
+      "POST books/shelf",
+      "PUT switches/{name}",
+      "DELETE switches/{name}"
+    ]
+  },
+  "storeSchemaVersion": 0
+}

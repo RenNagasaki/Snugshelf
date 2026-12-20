@@ -1,0 +1,232 @@
+{
+  "route": "search?q=verb",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "search?q=verb",
+      "title": "Suche",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "query",
+          "block": {
+            "type": "textField",
+            "v": 1,
+            "props": {
+              "name": "q",
+              "label": "Suche",
+              "placeholder": "Titel und Personen suchen",
+              "value": "verb",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "action": {
+              "type": "navigate",
+              "route": "search",
+              "replace": true
+            },
+            "a11y": {
+              "label": "Suche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "empty",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Keine Treffer für „verb“.",
+                  "style": "headline"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "search?q=verb",
+      "title": "Suche",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "query",
+          "block": {
+            "type": "searchField",
+            "v": 1,
+            "props": {
+              "name": "q",
+              "label": "Suche",
+              "placeholder": "Titel und Personen suchen",
+              "value": "verb",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "action": {
+              "type": "navigate",
+              "route": "search",
+              "replace": true
+            },
+            "a11y": {
+              "label": "Suche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "empty",
+          "block": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Keine Treffer für „verb“."
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "search?q=verb",
+      "title": "Suche",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "query",
+          "block": {
+            "type": "searchField",
+            "v": 1,
+            "props": {
+              "name": "q",
+              "label": "Suche",
+              "placeholder": "Titel und Personen suchen",
+              "value": "verb",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "action": {
+              "type": "navigate",
+              "route": "search",
+              "replace": true
+            },
+            "a11y": {
+              "label": "Suche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "empty",
+          "block": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Keine Treffer für „verb“."
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "search?q=verb",
+      "title": "Suche",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "query",
+          "block": {
+            "type": "searchField",
+            "v": 1,
+            "props": {
+              "name": "q",
+              "label": "Suche",
+              "placeholder": "Titel und Personen suchen",
+              "value": "verb",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "action": {
+              "type": "navigate",
+              "route": "search",
+              "replace": true
+            },
+            "a11y": {
+              "label": "Suche"
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "empty",
+          "block": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Keine Treffer für „verb“."
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

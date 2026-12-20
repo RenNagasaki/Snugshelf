@@ -16,7 +16,10 @@ Product decisions: D135 in [../OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md); milesto
   The schedule is deterministic for a channel seed.
 - **Fillers:** come from the new library type `clips` (since D159 part of the first-party addon `snugshelf.video`;
   Live TV asks the capability "filler-capable kinds", and while that addon is disabled channels run without fillers
-  with an admin notice, [ADDONS.md](ADDONS.md) section 9.2). The guide, the channel list and the editors for channel
+  with an admin notice, [ADDONS.md](ADDONS.md) section 9.2; as built, D168: the clip filter takes only filler-capable
+  kinds of library types registered at this start, and the start step `livetv-fillers` (slot 12) raises
+  `livetv.fillers_unavailable` with the channel id as scope for each channel whose every filler preset draws from a
+  library of an unregistered type). The guide, the channel list and the editors for channel
   owners are server-driven views ([VIEWS.md](VIEWS.md) section 8.2). Filler roles are pre-, mid- and post-roll, tail padding,
   fallback and channel ident. A channel can also have a logo overlay.
 - **Playback:** two modes, chosen per server default and overridable per channel. Client stitching plays normal
