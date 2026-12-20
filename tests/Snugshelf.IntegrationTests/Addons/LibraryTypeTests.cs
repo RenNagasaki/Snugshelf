@@ -109,7 +109,7 @@ public sealed class LibraryTypeTests(PostgresFixture postgres)
         Assert.Empty(loader.Failures);
         Assert.Equal(("org.example.books", true), host.Host.Services.GetRequiredService<RecordingStep>().Seen);
         var registry = host.Host.Services.GetRequiredService<ILibraryTypeRegistry>();
-        Assert.Equal(["clips", "movies", "shows", "youtube", "books"], registry.All.Select(h => h.LibraryType));
+        Assert.Equal(["movies", "shows", "clips", "youtube", "books"], registry.All.Select(h => h.LibraryType));
         Assert.Equal([ContentKind.Movie, ContentKind.Series, null], ((string[])["movies", "shows", "books"]).Select(registry.ContentKindOf));
     }
 
@@ -186,18 +186,18 @@ public sealed class LibraryTypeTests(PostgresFixture postgres)
         var types = english["types"]!.AsArray();
         Assert.Equal(
             [
-                ("clips", null, "Filler", "Füllmaterial"),
                 ("movies", null, "Movies", "Filme"),
                 ("shows", null, "Shows", "Serien"),
+                ("clips", null, "Filler", "Füllmaterial"),
                 ("youtube", null, "YouTube", "YouTube"),
                 ("books", "org.example.books", "Books", "Bücher"),
             ],
             types.Select((t, i) => ((string)t!["name"]!, (string?)t["addonId"], (string)t["label"]!, (string)german["types"]![i]!["label"]!)));
         Assert.Equal(
             [
-                ("clips", true, true, false, true, false, (string?)null),
                 ("movies", true, true, true, false, false, "movie"),
                 ("shows", true, true, true, false, true, "series"),
+                ("clips", true, true, false, true, false, (string?)null),
                 ("youtube", false, false, false, false, false, null),
                 ("books", true, true, true, false, true, null),
             ],
@@ -213,7 +213,7 @@ public sealed class LibraryTypeTests(PostgresFixture postgres)
             """), types[4]!["kinds"]), types[4]!["kinds"]!.ToJsonString());
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""
             [{ "name": "movie", "role": "standalone", "flags": ["progress", "listed"], "contentKind": "movie", "engine": "video-player" }]
-            """), types[1]!["kinds"]), types[1]!["kinds"]!.ToJsonString());
+            """), types[0]!["kinds"]), types[0]!["kinds"]!.ToJsonString());
     }
 
     [Theory]

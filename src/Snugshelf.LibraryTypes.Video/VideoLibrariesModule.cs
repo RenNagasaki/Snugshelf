@@ -14,9 +14,10 @@ public static class VideoLibrariesModule
 {
     public static IServiceCollection AddSnugshelfVideoLibraries(this IServiceCollection services)
     {
-        services.AddSingleton<ILibraryType, ClipsType>();
+        // Registration order is the order of GET /library-types and of the WebUI type choice (movies preselected).
         services.AddSingleton<ILibraryType, MoviesType>();
         services.AddSingleton<ILibraryType, ShowsType>();
+        services.AddSingleton<ILibraryType, ClipsType>();
         services.AddSingleton<ILibraryType, YouTubeType>();
         return services;
     }
