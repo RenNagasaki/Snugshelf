@@ -696,7 +696,7 @@ Mixed states (client x API, breaking change):
 - [x] Recommendations, notifications and export: `Social/RecommendationTests`, `Notifications/EpisodeAirCheckTests` (aired notification not repeated over the upgrade), `Purge/SocialRowsTests` green in the origin/main pipeline of 09cced9b (2026-12-19, the first green one after the merge commit; fix 7cba9fcf)
 - [x] People, collections, added at, items, admin content: `Metadata/ProviderLinkTests`, `Items/ItemCatalogueIdTests`, `Collections/CollectionTests`, `Scanning/ScanTests`, `Import/Runs/ImportRunTests`, `Admin/AdminContentTests` green on both providers in the origin/main pipeline of 09cced9b (2026-12-19, the first green one after the merge commit; fix 7cba9fcf)
 - [x] WebUI: `test:web` and `e2e` (discover detail on `/discover/movie/tmdb:603`, a11y) green in the origin/main pipeline of 09cced9b (2026-12-19, the first green one after the merge commit; fix 7cba9fcf)
-- [ ] By hand on `:edge` after the rollout: Discover detail, wish, request (movie and show with Sonarr), recommendation and a request-available notification work with `tmdb:` ids; a TMDB collection shows as provider collection; an old bookmark `/discover/movie/603` shows the error, a reload of an open old tab works
+- [x] By hand on `:edge` after the rollout: Discover detail, wish, request (movie and show with Sonarr), recommendation and a request-available notification work with `tmdb:` ids; a TMDB collection shows as provider collection; an old bookmark `/discover/movie/603` shows the error, a reload of an open old tab works. Checked on `:edge` 0.1.0-edge.186 on 2026-12-19: confirmed by hand, two request-available notifications written after the update
 
 ## 32. M8 wave 2: neutral core tables (plan `m8-neutral-core-tables`, D167)
 
