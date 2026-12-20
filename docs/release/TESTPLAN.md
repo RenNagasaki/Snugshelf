@@ -658,7 +658,7 @@ An open WebUI tab of the old image keeps working after the rollout: the API valu
 - [x] Registry, value type and conversion: `Core.Tests/Items/Kinds/*`, `Kinds/RegistryStartTests`, `Kinds/KindPersistenceTests`, `Kinds/KindQueryTests`, `Kinds/KindJsonTests`, `ArchitectureTests/ItemKindNames` green in the origin/main pipeline of 47d3c0da (2026-12-18)
 - [x] Roles, not names: `Kinds/Role*Tests` (test library types `testfilms`, `testserien`, `testschnipsel`) and `Kinds/OrphanKindTests` green on both providers in the origin/main pipeline of 47d3c0da (2026-12-18)
 - [x] Import hashes unchanged: `Import.Tests/SourceSnapshotTests` (golden `IdentityHash` values) green in the origin/main pipeline of 47d3c0da (2026-12-18)
-- [ ] By hand on `:edge` after the rollout: a movie, a show with seasons and episodes and a clip library browse, play, resume and schedule as before; a Plex import run finds no new unmatched items
+- [x] By hand on `:edge` after the rollout: a movie, a show with seasons and episodes and a clip library browse, play, resume and schedule as before; a Plex import run finds no new unmatched items. Checked on `:edge` on 2026-12-19/20: browse, play, resume and schedule confirmed by hand; the Plex dry run on 0.1.0-edge.187 (import fix 6dbc1d1e) succeeded with every library below 2 % unmatched, except a Plex-only library that has no Snugshelf counterpart (all unmatched by design)
 
 ## 31. M8 wave 2: catalogue ids (plan `m8-catalogue-ids`, D166)
 
