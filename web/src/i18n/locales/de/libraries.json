@@ -27,15 +27,30 @@
       "scanSchedule": "Scan-Zeitplan (Cron, optional)",
       "scanScheduleHint": "Fünf Felder in der Zeitzone des Servers, leer = kein geplanter Scan. Änderungen in den Ordnern werden ohnehin erkannt.",
       "episodeOrdering": "Episodenordnung",
-      "orderingDefault": "Standard (TMDB, Ausstrahlung)",
+      "orderingDefault": "Standard ({{ordering}})",
+      "orderingDefaultPlain": "Standard",
+      "orderingInactive": "{{label}} (Anbieter inaktiv)",
+      "orderingUnavailable": "{{label}} (nicht verfügbar)",
       "orderings": {
-        "tmdb": {
-          "aired": "TMDB, Ausstrahlung"
-        },
         "file": "Wie in den Dateien nummeriert"
       },
       "fileNumbering": "Nummerierung der Dateien (optional)",
       "fileNumberingHint": "Anbieter und Ordnung, nach der die Dateinamen nummeriert sind, z. B. tvdb.aired (Standard von Sonarr).",
+      "providers": {
+        "legend": "Metadatenanbieter",
+        "hint": "Werden von oben nach unten gefragt. Ein Anbieter weiter unten füllt nur, was die oberen leer gelassen haben. Wirkt mit der nächsten Aktualisierung der Metadaten, die beim Speichern startet.",
+        "listLabel": "Reihenfolge der Metadatenanbieter",
+        "inactive": "inaktiv",
+        "inactiveHint": "Dieser Anbieter ist gerade nicht aktiv (zum Beispiel ohne seinen API-Key oder mit deaktiviertem Addon). Er wird übersprungen, bis er wieder aktiv ist.",
+        "missing": "nicht installiert",
+        "missingHint": "Kein Anbieter mit dieser ID ist installiert. Er wird übersprungen und fällt aus der Liste, sobald du die Liste änderst.",
+        "moveUp": "{{label}} nach oben",
+        "moveDown": "{{label}} nach unten",
+        "position": "{{label}}: Platz {{position}} von {{count}}",
+        "isDefault": "Es gilt der Standard des Bibliothekstyps.",
+        "reset": "Auf Standard zurücksetzen",
+        "resetDone": "Es gilt wieder der Standard des Bibliothekstyps."
+      },
       "save": "Bibliothek speichern",
       "notScanned": "noch nicht gescannt",
       "deletingSince": "Wird seit {{date}} gelöscht",

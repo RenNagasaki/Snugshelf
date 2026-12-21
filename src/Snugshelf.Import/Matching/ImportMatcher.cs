@@ -5,6 +5,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.Core.Paths;
 using Snugshelf.Data;
 
@@ -17,7 +18,7 @@ namespace Snugshelf.Import.Matching;
 /// Nicht threadsicher, ein Lauf matcht nacheinander. Items count as the import kind of their role
 /// (<see cref="ImportItemKinds.ImportKindOf"/>, D165); items without one (clips, unregistered kinds) never match.
 /// </summary>
-public sealed class ImportMatcher(IPathMapper paths, IItemKinds kinds) : IImportMatcher
+public sealed class ImportMatcher(IPathMapper paths, IItemKinds kinds, IMetadataProviderRegistry providers) : IImportMatcher
 {
     public const string ByExternalId = "externalId";
     public const string ByShowEpisode = "showEpisode";
@@ -118,7 +119,7 @@ public sealed class ImportMatcher(IPathMapper paths, IItemKinds kinds) : IImport
     {
         var libraryId = scope.LibraryId;
         var library = await db.Libraries.AsNoTracking().Where(l => l.Id == libraryId)
-            .Select(l => new { l.Settings, l.DeletingAt }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+            .Select(l => new { l.Type, l.Settings, l.DeletingAt }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (library is null || library.DeletingAt is not null)
             return LibraryIndex.Missing;
 
@@ -140,7 +141,8 @@ public sealed class ImportMatcher(IPathMapper paths, IItemKinds kinds) : IImport
                            select new { i.Id, i.Kind, f.Path })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        var index = new LibraryIndex(true, ParseObject(library.Settings), scope.FileNumbering);
+        var settings = ParseObject(library.Settings);
+        var index = new LibraryIndex(true, settings, scope.FileNumbering, providers.DefaultOrdering(library.Type, settings));
         var byId = items.ToDictionary(i => i.Id);
         foreach (var id in ids)
         {
@@ -197,9 +199,10 @@ public sealed class ImportMatcher(IPathMapper paths, IItemKinds kinds) : IImport
 
     private sealed record ItemRow(Guid Id, ImportItemKind Kind, Guid? ParentId, int? IndexNumber, int? ParentIndexNumber, string? Extra);
 
-    private sealed class LibraryIndex(bool exists, JsonObject? librarySettings, string fileNumbering)
+    /// <summary><paramref name="defaultOrdering"/>: the library's ordering without a stored value (D169 (8)).</summary>
+    private sealed class LibraryIndex(bool exists, JsonObject? librarySettings, string fileNumbering, string defaultOrdering)
     {
-        public static LibraryIndex Missing { get; } = new(false, null, EpisodeOrderingRules.DefaultFileNumbering);
+        public static LibraryIndex Missing { get; } = new(false, null, EpisodeOrderingRules.DefaultFileNumbering, EpisodeOrderingRules.File);
 
         private readonly Dictionary<Guid, string> _idsFollow = [];
 
@@ -236,7 +239,7 @@ public sealed class ImportMatcher(IPathMapper paths, IItemKinds kinds) : IImport
                 return null;
             if (!_idsFollow.TryGetValue(show, out var follows))
             {
-                follows = EpisodeOrderingRules.IdsFollow(EpisodeOrderingRules.Effective(librarySettings, ShowExtra.GetValueOrDefault(show)), fileNumbering);
+                follows = EpisodeOrderingRules.IdsFollow(EpisodeOrderingRules.Effective(librarySettings, ShowExtra.GetValueOrDefault(show), defaultOrdering), fileNumbering);
                 _idsFollow[show] = follows;
             }
             return follows;

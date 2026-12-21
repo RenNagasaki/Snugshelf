@@ -118,7 +118,6 @@ public static partial class TextKeys
     public const string OtherAboutSourceTitle = "view.other.about.source_title";
     public const string OtherAboutAgpl = "view.other.about.agpl";
     public const string OtherAboutSource = "view.other.about.source";
-    public const string OtherAboutTmdb = "view.other.about.tmdb";
     public const string OtherAboutPrograms = "view.other.about.programs";
     public const string OtherAboutProgramSource = "view.other.about.program_source";
     public const string OtherAboutNotices = "view.other.about.notices";

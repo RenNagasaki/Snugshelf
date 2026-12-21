@@ -5,6 +5,10 @@ Per-spec notes (projects, cases, pitfalls). General E2E rules: `web/CLAUDE.md`; 
 ## Icon-button guard (Look G, D153)
 - `expectNoAxeViolations` (`helpers.ts`) also reads every visible `.icon-button` outside `[inert]` and closed dialogs (`page.evaluate`: `aria-label` (for a `label.icon-button` of `IconFileInput`: the `aria-label` of its input), `data-tip`, text, hidden `svg` count, path `d`, box) and asserts `iconButtonProblems(...)` (`src/ui/iconButtonProblems.ts`, unit-tested) `toEqual([])`: a name equal to the tooltip, no visible text, exactly one `svg[aria-hidden="true"]` with a non-empty path, at least 44 x 44 px. A red message names the element as `tag.classes "label": problem`. First import from `../src` in the specs; that file stays free of runtime imports.
 
+## Catalogue stubs (D169 (5), m8-ext-metadata-catalogue T4c)
+- The E2E server has no TMDB key, so no catalogue provider is active: `GET /discover/lists` answers `{ providers: [] }`, the sidebar has no `Browse` entry, `/library/{id}/browse` redirects to Start, the fix-match search answers 409 `metadata.no_provider`. Specs that need Discover call `stubCatalogue(context)` (`helpers.ts`) before the first page: it routes `**/api/v1/discover/lists` (default: `tmdbProvider` of `src/discover/testCatalogueLists.ts`, the same lists as the unit tests), every list page `GET /discover?provider=&list=` (one title `stubTitle(<list key>)`, a level 3 heading on the card) and the title GET `GET /discover/{kind}/{catalogueId}` (no request rights). Details stay a spec's own `page.route` (`discover-detail.spec.ts`). Users: `discover-detail`, `a11y` (both contexts), `sidebar`, `library-tabs`. `testCatalogueLists.ts` imports only schema types, so the node tsconfig of `e2e/` does not pull the app modules.
+- The case without a provider is `library-tabs.spec.ts` "Without an active catalogue provider" (own context without stubs, checks the empty lists answer).
+
 ## Player specs
 - Probe M-6, `player.spec.ts`, `playback-admin.spec.ts`, `player-queue.spec.ts`, `playback-media.spec.ts` (real media, WebKit, open GOP, styled subtitles): `player.CLAUDE.md` (moved 2026-12-12, size budget), read before working on these specs.
 
@@ -41,10 +45,11 @@ Per-spec notes (projects, cases, pitfalls). General E2E rules: `web/CLAUDE.md`; 
 
 ## Library tabs spec (Feedback I T13)
 - **Project** `<run>-library-tabs` (`libraryTabsSpec`) after `<run>-items`; `<run>-browse` depends on it. It scans the browse fixture folders like `browse.spec.ts` (two libraries on the same folder give 409 `library.folder_overlap`) and, inside `<run>-items`, its libraries came and went under `sidebar.spec.ts`, whose reset then kept their keys. Run: `npx playwright test --project=prefix-library-tabs`.
+- **Stubs:** the browser context uses `stubCatalogue`; Browse lists and the stub title of the chosen list are checked, then a second context without stubs checks the absent Discover entry and the redirect of `/browse` to Start.
 - **Helpers:** `openLibrary` (sidebar link) lands on the library Start tab; `openShelf` follows it with the "Shelf" link of the tab bar `Sections of <name>` and waits for `/shelf`. Specs that expect the grid (`browse`, `backdrop`, `age`) use `openShelf`. The Start carousel loads its slides' details, so the preload test in `browse.spec.ts` reloads on the shelf itself before hovering.
 
 ## a11y spec (Feedback I wave 5)
-- "Feedback I pages" in `a11y.spec.ts` (`<run>-items`): `/account/plex` first step, the five library tabs of `Movies`, the detail page of "Big Buck Bunny" with the reviews panel and the open recommend dialog (closed with Esc, nothing sent), the open notification panel, an own manual collection (`A11y collection <project>`, deleted in `finally`) and the empty feed of an own `youtube` library (removed in `finally`). The watch page stays with `youtube.spec.ts`: a video needs the stubbed feed.
+- "Feedback I pages" in `a11y.spec.ts` (`<run>-items`): `/account/plex` first step, the five library tabs of `Movies` (Browse through `stubCatalogue`, its first list button checked), the detail page of "Big Buck Bunny" with the reviews panel and the open recommend dialog (closed with Esc, nothing sent), the open notification panel, an own manual collection (`A11y collection <project>`, deleted in `finally`) and the empty feed of an own `youtube` library (removed in `finally`). The watch page stays with `youtube.spec.ts`: a video needs the stubbed feed.
 
 ## E2E on the item data
 Moved verbatim from `web/CLAUDE.md` (2026-12-18, size budget).

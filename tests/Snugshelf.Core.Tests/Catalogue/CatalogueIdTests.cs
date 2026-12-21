@@ -93,18 +93,5 @@ public sealed class CatalogueIdTests
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Holder>("""{"Id":"tmdb:a b"}"""));
     }
 
-    [Theory]
-    [InlineData("tmdb:603", CatalogueTitleCheck.Served)]
-    [InlineData("tmdb:0603", CatalogueTitleCheck.Invalid)]
-    [InlineData("tmdb:abc", CatalogueTitleCheck.Invalid)]
-    [InlineData("tmdb:1234567890123", CatalogueTitleCheck.Invalid)]
-    [InlineData("other:603", CatalogueTitleCheck.NotServed)]
-    [InlineData("603", CatalogueTitleCheck.Invalid)]
-    [InlineData(null, CatalogueTitleCheck.Invalid)]
-    public void Title_check_tells_a_malformed_id_from_an_unserved_provider(string? value, CatalogueTitleCheck expected)
-    {
-        Assert.Equal(expected, TransitionalCatalogue.CheckTitle(value, out _));
-    }
-
     private sealed record Holder(CatalogueId Id, CatalogueId? Optional);
 }

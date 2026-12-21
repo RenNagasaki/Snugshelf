@@ -7,18 +7,6 @@ namespace Snugshelf.Core.Tests;
 public sealed class EpisodeOrderingRulesTests
 {
     [Fact]
-    public void Effective_ordering_prefers_show_then_library_then_tmdb_aired()
-    {
-        var library = new JsonObject { ["EpisodeOrdering"] = "file" };
-        var show = new JsonObject { ["EpisodeOrdering"] = "tvdb.dvd" };
-
-        Assert.Equal("tmdb.aired", EpisodeOrderingRules.Effective(null, null));
-        Assert.Equal("file", EpisodeOrderingRules.Effective(library, null));
-        Assert.Equal("tvdb.dvd", EpisodeOrderingRules.Effective(library, show));
-        Assert.Equal("tmdb.aired", EpisodeOrderingRules.Effective(new JsonObject { ["EpisodeOrdering"] = 5 }, null));
-    }
-
-    [Fact]
     public void File_numbering_defaults_to_tvdb_aired()
     {
         Assert.Equal("tvdb.aired", EpisodeOrderingRules.FileNumberingOf(null));
@@ -45,6 +33,31 @@ public sealed class EpisodeOrderingRulesTests
     [InlineData("tvdb.absolute", "tvdb")]
     [InlineData("file", null)]
     [InlineData("nodot", null)]
+    [InlineData("my.prov.aired", "my.prov")]
+    [InlineData("a.b.c.volume", "a.b.c")]
     public void Provider_of_a_pair(string pair, string? expected) =>
         Assert.Equal(expected, EpisodeOrderingRules.ProviderOf(pair));
+
+    [Theory]
+    [InlineData("tmdb.aired", "aired")]
+    [InlineData("my.prov.volume", "volume")]
+    [InlineData("file", null)]
+    [InlineData("nodot", null)]
+    [InlineData("trailing.", null)]
+    public void Name_of_a_pair(string pair, string? expected) =>
+        Assert.Equal(expected, EpisodeOrderingRules.NameOf(pair));
+
+    [Fact]
+    public void The_default_ordering_applies_only_without_a_series_or_library_value()
+    {
+        var library = new JsonObject { ["EpisodeOrdering"] = "tvdb.dvd" };
+        var show = new JsonObject { ["EpisodeOrdering"] = "file" };
+
+        Assert.Equal(
+            ("bookdb.volume", "tvdb.dvd", "file", "bookdb.volume"),
+            (EpisodeOrderingRules.Effective(null, null, "bookdb.volume"), EpisodeOrderingRules.Effective(library, null, "bookdb.volume"),
+                EpisodeOrderingRules.Effective(library, show, "bookdb.volume"),
+                EpisodeOrderingRules.Effective(new JsonObject { ["EpisodeOrdering"] = 5 }, null, "bookdb.volume")));
+        Assert.Throws<ArgumentException>(() => EpisodeOrderingRules.Effective(null, null, ""));
+    }
 }

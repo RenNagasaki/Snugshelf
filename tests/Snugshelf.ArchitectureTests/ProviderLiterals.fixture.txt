@@ -1,0 +1,8 @@
+Negative control of ProviderLiterals: lines 2-3 name the provider as a literal, 4-5 use the transitional catalogue, 6-7 the TMDB client.
+var lists = providers.Where(p => p.Id == "tmdb");
+if (string.Equals(id, 'tmdb', StringComparison.Ordinal)) return;
+var key = TransitionalCatalogue.Tmdb(tmdbId);
+using static Snugshelf.Core.Catalogue.TransitionalCatalogue;
+public SimilarTitles(ITmdbClientProvider clients) { }
+var client = services.GetRequiredService<ITmdbClientProvider>();
+Not a hit: TransitionalCatalogues, MyTransitionalCatalogueX, ITmdbClientProviders, "tmdbId", "images/tmdb", "TMDB".

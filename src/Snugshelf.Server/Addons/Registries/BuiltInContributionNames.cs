@@ -1,4 +1,6 @@
 using Snugshelf.Addons.Abstractions.LibraryTypes;
+using Snugshelf.Metadata.Discover;
+using Snugshelf.Metadata.Providers;
 
 namespace Snugshelf.Server.Addons.Registries;
 
@@ -25,10 +27,38 @@ public interface IBuiltInViewKeys
 }
 
 /// <summary>
-/// The live built-in names the loader checks addon contributions against (work package scope 2): read from every
-/// registered <see cref="IBuiltInLibraryTypes"/> and <see cref="IBuiltInViewKeys"/> when the loader asks.
+/// The built-in provider names an addon provider may not take (contract 1.4.0): metadata provider ids, catalogue
+/// provider ids and the identity keys of the built-in metadata providers. Register one singleton per source.
 /// </summary>
-public sealed class BuiltInContributionNames(IEnumerable<IBuiltInLibraryTypes> libraryTypes, IEnumerable<IBuiltInViewKeys> viewKeys)
+public interface IBuiltInProviderIds
+{
+    IReadOnlyList<string> MetadataProviderIds { get; }
+
+    IReadOnlyList<string> CatalogueProviderIds { get; }
+
+    IReadOnlyList<string> IdentityKeys { get; }
+}
+
+/// <summary>The built-in providers of <c>Snugshelf.Metadata</c>, read from their registrations when asked.</summary>
+public sealed class MetadataBuiltInProviderIds(IEnumerable<IBuiltInMetadataProvider> metadata, IEnumerable<IBuiltInCatalogueProvider> catalogue)
+    : IBuiltInProviderIds
+{
+    public IReadOnlyList<string> MetadataProviderIds => [.. metadata.Select(p => p.Id)];
+
+    public IReadOnlyList<string> CatalogueProviderIds => [.. catalogue.Select(p => p.Id)];
+
+    public IReadOnlyList<string> IdentityKeys => [.. metadata.SelectMany(p => p.IdentityKeys).Distinct(StringComparer.Ordinal)];
+}
+
+/// <summary>
+/// The live built-in names the loader checks addon contributions against (work package scope 2): read from every
+/// registered <see cref="IBuiltInLibraryTypes"/>, <see cref="IBuiltInViewKeys"/> and <see cref="IBuiltInProviderIds"/>
+/// when the loader asks.
+/// </summary>
+public sealed class BuiltInContributionNames(
+    IEnumerable<IBuiltInLibraryTypes> libraryTypes,
+    IEnumerable<IBuiltInViewKeys> viewKeys,
+    IEnumerable<IBuiltInProviderIds> providerIds)
 {
     /// <summary>Every built-in library type with its kinds, in registration order.</summary>
     public IReadOnlyList<(string Name, IReadOnlyList<KindDescriptor> Kinds)> LibraryTypes =>
@@ -39,4 +69,10 @@ public sealed class BuiltInContributionNames(IEnumerable<IBuiltInLibraryTypes> l
     public IReadOnlySet<string> NavigationKeys => viewKeys.SelectMany(s => s.NavigationKeys).ToHashSet(StringComparer.Ordinal);
 
     public IReadOnlySet<string> SettingsTabKeys => viewKeys.SelectMany(s => s.SettingsTabKeys).ToHashSet(StringComparer.Ordinal);
+
+    public IReadOnlySet<string> MetadataProviderIds => providerIds.SelectMany(s => s.MetadataProviderIds).ToHashSet(StringComparer.Ordinal);
+
+    public IReadOnlySet<string> CatalogueProviderIds => providerIds.SelectMany(s => s.CatalogueProviderIds).ToHashSet(StringComparer.Ordinal);
+
+    public IReadOnlySet<string> IdentityKeys => providerIds.SelectMany(s => s.IdentityKeys).ToHashSet(StringComparer.Ordinal);
 }

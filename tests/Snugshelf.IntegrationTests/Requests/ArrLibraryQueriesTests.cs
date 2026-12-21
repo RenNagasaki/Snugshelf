@@ -1,3 +1,4 @@
+using Snugshelf.Core.Catalogue;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
@@ -33,9 +34,9 @@ public sealed class ArrLibraryQueriesTests(PostgresFixture postgres)
 
         await using (var db = await rig.Running.ContextAsync())
         {
-            var held = await ArrLibraryQueries.HeldAsync(db, [(DiscoverKind.Movie, "603"), (DiscoverKind.Movie, "550")], Now, Ct);
-            Assert.Equal([new HeldTitle(true, radarr, 31, null)], held[(DiscoverKind.Movie, "603")]);
-            Assert.Equal([new HeldTitle(false, radarr, 32, null)], held[(DiscoverKind.Movie, "550")]);
+            var held = await ArrLibraryQueries.HeldAsync(db, [(DiscoverKind.Movie, T("603")), (DiscoverKind.Movie, T("550"))], Now, Ct);
+            Assert.Equal([new HeldTitle(true, radarr, 31, null)], held[(DiscoverKind.Movie, T("603"))]);
+            Assert.Equal([new HeldTitle(false, radarr, 32, null)], held[(DiscoverKind.Movie, T("550"))]);
 
             var uhdTarget = await db.ExternalServiceTargets.SingleAsync(t => t.Id == uhd, Ct);
             uhdTarget.Settings = (ArrInstanceService.TargetSettingsOf(uhdTarget) with { QualityProfileId = 6 }).Write();
@@ -44,9 +45,9 @@ public sealed class ArrLibraryQueriesTests(PostgresFixture postgres)
 
         await using (var db = await rig.Running.ContextAsync())
         {
-            var held = await ArrLibraryQueries.HeldAsync(db, [(DiscoverKind.Movie, "603"), (DiscoverKind.Movie, "550")], Now, Ct);
-            Assert.Equal([new HeldTitle(false, radarr, 31, null)], held[(DiscoverKind.Movie, "603")]);
-            Assert.Equal([new HeldTitle(true, radarr, 32, null)], held[(DiscoverKind.Movie, "550")]);
+            var held = await ArrLibraryQueries.HeldAsync(db, [(DiscoverKind.Movie, T("603")), (DiscoverKind.Movie, T("550"))], Now, Ct);
+            Assert.Equal([new HeldTitle(false, radarr, 31, null)], held[(DiscoverKind.Movie, T("603"))]);
+            Assert.Equal([new HeldTitle(true, radarr, 32, null)], held[(DiscoverKind.Movie, T("550"))]);
         }
     }
 
@@ -63,10 +64,10 @@ public sealed class ArrLibraryQueriesTests(PostgresFixture postgres)
             Row(bare, 33, DiscoverKind.Movie, "550"));
 
         await using var db = await rig.Running.ContextAsync();
-        var held = await ArrLibraryQueries.HeldAsync(db, [(DiscoverKind.Movie, "603"), (DiscoverKind.Movie, "550")], Now, Ct);
+        var held = await ArrLibraryQueries.HeldAsync(db, [(DiscoverKind.Movie, T("603")), (DiscoverKind.Movie, T("550"))], Now, Ct);
 
-        Assert.Equal([(DiscoverKind.Movie, "603")], held.Keys);
-        Assert.Empty(await ArrLibraryQueries.HeldForTitleAsync(db, DiscoverKind.Movie, "550", null, Now, Ct));
+        Assert.Equal([(DiscoverKind.Movie, T("603"))], held.Keys);
+        Assert.Empty(await ArrLibraryQueries.HeldForTitleAsync(db, DiscoverKind.Movie, Ids("550", null), Now, Ct));
     }
 
     [Theory]
@@ -79,11 +80,11 @@ public sealed class ArrLibraryQueriesTests(PostgresFixture postgres)
 
         await using var db = await rig.Running.ContextAsync();
 
-        var found = Assert.Single(await ArrLibraryQueries.HeldForTitleAsync(db, DiscoverKind.Show, "1399", "121361", Now, Ct));
+        var found = Assert.Single(await ArrLibraryQueries.HeldForTitleAsync(db, DiscoverKind.Show, Ids("1399", "121361"), Now, Ct));
         Assert.Equal((false, sonarr, 41), (found.Is4K, found.InstanceId, found.EntryId));
         Assert.Equal([1, 2], found.Seasons);
-        Assert.Empty(await ArrLibraryQueries.HeldForTitleAsync(db, DiscoverKind.Show, "1399", null, Now, Ct));
-        Assert.Empty(await ArrLibraryQueries.HeldAsync(db, [(DiscoverKind.Show, "1399")], Now, Ct));
+        Assert.Empty(await ArrLibraryQueries.HeldForTitleAsync(db, DiscoverKind.Show, Ids("1399", null), Now, Ct));
+        Assert.Empty(await ArrLibraryQueries.HeldAsync(db, [(DiscoverKind.Show, T("1399"))], Now, Ct));
     }
 
     [Theory]
@@ -100,12 +101,12 @@ public sealed class ArrLibraryQueriesTests(PostgresFixture postgres)
 
         await using var db = await rig.Running.ContextAsync();
 
-        Assert.Equal([9, 10], (await ArrLibraryQueries.HeldForTitleAsync(db, DiscoverKind.Show, "1399", "121361", Now, Ct)).Select(h => h.EntryId));
-        Assert.Equal([9, 10], (await ArrLibraryQueries.HeldAsync(db, [(DiscoverKind.Show, "1399")], Now, Ct))[(DiscoverKind.Show, "1399")].Select(h => h.EntryId));
-        var tvdbOnly = Assert.Single(await ArrLibraryQueries.HeldForTitleAsync(db, DiscoverKind.Show, "4242", "999", Now, Ct));
+        Assert.Equal([9, 10], (await ArrLibraryQueries.HeldForTitleAsync(db, DiscoverKind.Show, Ids("1399", "121361"), Now, Ct)).Select(h => h.EntryId));
+        Assert.Equal([9, 10], (await ArrLibraryQueries.HeldAsync(db, [(DiscoverKind.Show, T("1399"))], Now, Ct))[(DiscoverKind.Show, T("1399"))].Select(h => h.EntryId));
+        var tvdbOnly = Assert.Single(await ArrLibraryQueries.HeldForTitleAsync(db, DiscoverKind.Show, Ids("4242", "999"), Now, Ct));
         Assert.Equal((false, sonarr, 8), (tvdbOnly.Is4K, tvdbOnly.InstanceId, tvdbOnly.EntryId));
         Assert.Equal([1], tvdbOnly.Seasons);
-        Assert.Empty(await ArrLibraryQueries.HeldForTitleAsync(db, DiscoverKind.Movie, "4242", "999", Now, Ct));
+        Assert.Empty(await ArrLibraryQueries.HeldForTitleAsync(db, DiscoverKind.Movie, Ids("4242", "999"), Now, Ct));
     }
 
     [Theory]
@@ -115,13 +116,13 @@ public sealed class ArrLibraryQueriesTests(PostgresFixture postgres)
         await using var rig = await RequestRig.StartAsync(kind, postgres);
         var (radarr, _) = await rig.RadarrAsync();
         await SeedAsync(rig, [.. Enumerable.Range(1, 1200).Select(i => Row(radarr, i, DiscoverKind.Movie, $"{100000 + i}"))]);
-        var keys = Enumerable.Range(1, 1200).Select(i => (DiscoverKind.Movie, $"{100000 + i}")).ToList();
+        var keys = Enumerable.Range(1, 1200).Select(i => (DiscoverKind.Movie, T($"{100000 + i}"))).ToList();
 
         await using var db = await rig.Running.ContextAsync();
         var held = await ArrLibraryQueries.HeldAsync(db, keys, Now, Ct);
 
         Assert.Equal(1200, held.Count);
-        Assert.Equal([new HeldTitle(false, radarr, 1200, null)], held[(DiscoverKind.Movie, "101200")]);
+        Assert.Equal([new HeldTitle(false, radarr, 1200, null)], held[(DiscoverKind.Movie, T("101200"))]);
     }
 
     private static ArrHoldingSeed Row(
@@ -135,4 +136,9 @@ public sealed class ArrLibraryQueriesTests(PostgresFixture postgres)
             row.AddTo(db);
         await db.SaveChangesAsync(Ct);
     }
+
+    private static CatalogueId T(string key) => TransitionalCatalogue.Tmdb(key);
+
+    private static CatalogueId[] Ids(string tmdb, string? tvdb) =>
+        tvdb is null ? [T(tmdb)] : [T(tmdb), CatalogueId.FromStored(TransitionalCatalogue.TvdbProviderId, tvdb)];
 }

@@ -1,7 +1,7 @@
 {
   "id": "org.example.books",
   "version": "1.0.0",
-  "contract": ">=1.3 <2",
+  "contract": ">=1.4 <2",
   "minServerVersion": "0.0.1",
   "entry": { "assembly": "Snugshelf.Addons.Fixtures.Library.dll", "type": "Snugshelf.Addons.Fixtures.Library.BooksAddon" },
   "publisher": "Example",
@@ -24,6 +24,8 @@
     "navigation": ["stats"],
     "settingsTabs": ["books"],
     "notificationKinds": ["new-book"],
+    "metadataProviders": ["bookdb"],
+    "catalogueProviders": ["bookdb"],
     "endpoints": [
       "GET info",
       "GET books/{id}/details",

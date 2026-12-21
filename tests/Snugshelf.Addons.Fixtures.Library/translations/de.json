@@ -19,5 +19,9 @@
   "notificationKinds.new-book": "Neues Buch",
   "notifications.new-book": "Neues Buch in deinem Regal: {title}",
   "problems.shelf_full": "Das Regal ist voll.",
-  "problems.shelf_color_invalid": "Eine Regalfarbe hat höchstens 20 Zeichen."
+  "problems.shelf_color_invalid": "Eine Regalfarbe hat höchstens 20 Zeichen.",
+  "metadataProviders.bookdb": "BookDB",
+  "metadataProviders.bookdb.volume": "Nach Band",
+  "catalogueProviders.bookdb": "BookDB",
+  "catalogueLists.bookdb.new-books": "Neue Bücher"
 }

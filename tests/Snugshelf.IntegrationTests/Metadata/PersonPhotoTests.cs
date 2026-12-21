@@ -9,6 +9,7 @@ using SkiaSharp;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Security;
+using Snugshelf.IntegrationTests.Addons;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
@@ -16,6 +17,7 @@ using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.People;
+using Snugshelf.Metadata.Providers.Tmdb;
 using Snugshelf.Server.Api;
 
 namespace Snugshelf.IntegrationTests.Metadata;
@@ -65,7 +67,7 @@ public sealed class PersonPhotoTests(PostgresFixture postgres)
         foreach (var (tmdbId, path, width) in new[] { ("1", "/a.jpg", 40), ("2", "/b.jpg", 50), ("3", "/c.jpg", 60) })
         {
             var person = stored[tmdbId];
-            Assert.Equal(ImageStore.PersonPhotoPathFor(path), person.PhotoPath);
+            Assert.Equal(ImageStore.PersonPhotoPathFor(TmdbIds.ProviderId, path), person.PhotoPath);
             Assert.Equal(await store.BlurHashOfAsync(person.PhotoPath!, Ct), person.PhotoBlurHash);
             using var original = SKBitmap.Decode(Path.Combine(store.Root, person.PhotoPath!));
             Assert.Equal(width, original.Width);
@@ -76,7 +78,7 @@ public sealed class PersonPhotoTests(PostgresFixture postgres)
 
         Assert.Equal([$"{Photo}a.jpg", $"{Photo}b.jpg", $"{Photo}c.jpg", $"{Photo}a2.jpg"], PhotoRequests(web));
         var ann = (await PeopleAsync(host))["1"];
-        Assert.Equal(("/a2.jpg", ImageStore.PersonPhotoPathFor("/a2.jpg")), (ann.ProfilePath, ann.PhotoPath));
+        Assert.Equal(("/a2.jpg", ImageStore.PersonPhotoPathFor(TmdbIds.ProviderId, "/a2.jpg")), (ann.ProfilePath, ann.PhotoPath));
         Assert.Equal(await store.BlurHashOfAsync(ann.PhotoPath!, Ct), ann.PhotoBlurHash);
     }
 
@@ -99,7 +101,7 @@ public sealed class PersonPhotoTests(PostgresFixture postgres)
 
         Assert.Equal(downloads, PhotoRequests(web).Count);
         var people = await PeopleAsync(host);
-        Assert.Equal(ImageStore.PersonPhotoPathFor("/shared.jpg"), people["11"].PhotoPath);
+        Assert.Equal(ImageStore.PersonPhotoPathFor(TmdbIds.ProviderId, "/shared.jpg"), people["11"].PhotoPath);
         Assert.Equal((people["10"].PhotoPath, people["10"].PhotoBlurHash), (people["11"].PhotoPath, people["11"].PhotoBlurHash));
         Assert.NotNull(people["11"].PhotoBlurHash);
     }
@@ -133,7 +135,7 @@ public sealed class PersonPhotoTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal([$"{Photo}emilia.jpg", $"{Photo}sean.jpg"], PhotoRequests(web));
         sean = (await PeopleAsync(host))["3"];
-        Assert.Equal(ImageStore.PersonPhotoPathFor("/sean.jpg"), sean.PhotoPath);
+        Assert.Equal(ImageStore.PersonPhotoPathFor(TmdbIds.ProviderId, "/sean.jpg"), sean.PhotoPath);
         Assert.Equal(await host.Host.Services.GetRequiredService<ImageStore>().BlurHashOfAsync(sean.PhotoPath!, Ct), sean.PhotoBlurHash);
     }
 
@@ -223,7 +225,7 @@ public sealed class PersonPhotoTests(PostgresFixture postgres)
         await using (var db = await scene.Host.ContextAsync())
         {
             await db.People.Where(p => p.Id == scene.Visible).ExecuteUpdateAsync(u => u
-                .SetProperty(p => p.PhotoPath, ImageStore.PersonPhotoPathFor("/p.jpg"))
+                .SetProperty(p => p.PhotoPath, ImageStore.PersonPhotoPathFor(TmdbIds.ProviderId, "/p.jpg"))
                 .SetProperty(p => p.PhotoBlurHash, "stale"), Ct);
         }
 
@@ -234,6 +236,33 @@ public sealed class PersonPhotoTests(PostgresFixture postgres)
         var person = await check.People.SingleAsync(p => p.Id == scene.Visible, Ct);
         Assert.Equal(await scene.Host.Host.Services.GetRequiredService<ImageStore>().BlurHashOfAsync(person.PhotoPath!, Ct), person.PhotoBlurHash);
         Assert.NotEqual("stale", person.PhotoBlurHash);
+    }
+
+    /// <summary>The same for a person of an addon provider: the route asks the provider in <c>Person.ProviderId</c> (D169 (13)).</summary>
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_bookdb_photo_lost_from_the_cache_is_fetched_again_from_bookdb(DatabaseKind kind)
+    {
+        var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        await AddonFixtures.InstallAsync(db, AddonFixture.Library);
+        await using var host = await AddonFixtures.StartAsync(db, s => FakeProviders.Use(s, new FakeWeb(), withTmdb: false));
+        var library = await host.CreateLibraryAsync("Books", "books", host.Folder("books"));
+        var series = await host.AddItemAsync(library.Id, ItemKind.Parse("book-series"), "The Long Road");
+        await host.RefreshItemAsync(series.Id);
+        var store = host.Host.Services.GetRequiredService<ImageStore>();
+        var path = ImageStore.PersonPhotoPathFor("bookdb", "p1.png");
+        File.Delete(Path.Combine(store.Root, path));
+        var view = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{series.Id}"));
+        var writer = Assert.Single(view.Credits!);
+
+        var response = await host.Client.GetAsync("/" + writer.PhotoUrl, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(store.Exists(path));
+        await using var check = await host.ContextAsync();
+        var person = await check.People.AsNoTracking().SingleAsync(p => p.Id == writer.PersonId, Ct);
+        Assert.Equal(("bookdb", "p1.png", path), (person.ProviderId, person.ProfilePath, person.PhotoPath));
+        Assert.Equal(await store.BlurHashOfAsync(path, Ct), person.PhotoBlurHash);
     }
 
     [Theory]

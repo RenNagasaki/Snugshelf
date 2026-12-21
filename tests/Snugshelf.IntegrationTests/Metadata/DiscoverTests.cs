@@ -11,18 +11,19 @@ using Snugshelf.Core.Events;
 using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
-using Snugshelf.Integrations.Sync;
+using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Integrations.Sync;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Home;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.People;
 using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Providers.Tmdb;
 using Snugshelf.Server.Api;
-using Snugshelf.IntegrationTests.Arr;
 
 namespace Snugshelf.IntegrationTests.Metadata;
 

@@ -322,7 +322,7 @@ describe('item page slot', () => {
     function Page() {
       return <ItemRequestAction title={{ kind: 'movie', catalogueId: 'tmdb:603', name: 'The Matrix', availability: { standard: { state: 'available' }, uhd: { state: 'none' } } }} />;
     }
-    renderWith(Page, { routes: { '/api/v1/users/me': both() } });
+    renderWith(Page, { routes: { '/api/v1/users/me': both(), [titlePath('movie', 'tmdb:603')]: withUhd() } });
     await openMenu('Request The Matrix');
     expect(menuEntries().map((b) => b.textContent)).toEqual(['4K', 'Custom']);
   });
@@ -339,12 +339,12 @@ describe('item page slot', () => {
   });
 
   it('offers a movie with a 1080p version in 4K and Custom, a show in all three', async () => {
-    renderWith(slot(item({})), { routes: { '/api/v1/users/me': both() } });
+    renderWith(slot(item({})), { routes: { '/api/v1/users/me': both(), [titlePath('movie', 'tmdb:603')]: withUhd() } });
     await openMenu();
     expect(menuEntries().map((b) => b.textContent)).toEqual(['4K', 'Custom']);
     cleanup();
 
-    renderWith(slot(item({ kind: 'show', title: 'Game of Thrones', versions: [] })), { routes: { '/api/v1/users/me': both() } });
+    renderWith(slot(item({ kind: 'show', title: 'Game of Thrones', versions: [] })), { routes: { '/api/v1/users/me': both(), [titlePath('show', 'tmdb:603')]: withUhd({ kind: 'show', seasons: [season(1, 'none')] }) } });
     await openMenu('Request Game of Thrones');
     expect(menuEntries().map((b) => b.textContent)).toEqual(['Standard', '4K', 'Custom']);
   });
@@ -363,5 +363,48 @@ describe('item page slot', () => {
       expect(screen.queryByRole('button', { name: /^Request/ })).toBeNull();
       cleanup();
     }
+  });
+});
+
+describe('requestable titles only (D169 (5))', () => {
+  const discoverTitle = () =>
+    function Page() {
+      return <ItemRequestAction title={{ kind: 'movie', catalogueId: 'bookdb:7', name: 'Long Road', availability: { standard: { state: 'none' }, uhd: { state: 'none' } } }} />;
+    };
+
+  it('shows the button of a single title page only once the title answers requestable true', async () => {
+    const { calls } = renderWith(discoverTitle(), { routes: { '/api/v1/users/me': both(), [titlePath('movie', 'bookdb:7')]: titleView({ catalogueId: 'bookdb:7', title: 'Long Road' }) } });
+    await openMenu('Request Long Road');
+    expect(calls.filter((c) => c.path === titlePath('movie', 'bookdb:7'))).toHaveLength(1);
+  });
+
+  it.each([
+    ['requestable false', json(titleView({ catalogueId: 'bookdb:7', requestable: false }))],
+    ['requestable absent', json({ ...titleView({ catalogueId: 'bookdb:7' }), requestable: undefined })],
+    ['409 feature.unavailable', problem(409, 'feature.unavailable')],
+  ])('leaves the button of a single title page out on %s', async (_name, answer) => {
+    const { calls } = renderWith(discoverTitle(), {
+      routes: { '/api/v1/users/me': both() },
+      handler: (call) => (call.path === titlePath('movie', 'bookdb:7') ? answer.clone() : undefined),
+    });
+    await waitFor(() => {
+      expect(calls.some((c) => c.path === titlePath('movie', 'bookdb:7'))).toBe(true);
+    });
+    await waitFor(() => {
+      expect(calls.some((c) => c.path === '/api/v1/users/me')).toBe(true);
+    });
+    expect(screen.queryByRole('button', { name: /^Request/ })).toBeNull();
+  });
+
+  it('removes the card button once the opened title is not requestable, and posts nothing', async () => {
+    function Page() {
+      return <CardRequestButton kind="movie" catalogueId="bookdb:7" title="Long Road" availability={undefined} />;
+    }
+    const { calls } = renderWith(Page, { routes: { '/api/v1/users/me': both(), [titlePath('movie', 'bookdb:7')]: titleView({ catalogueId: 'bookdb:7', requestable: false }) } });
+    fireEvent.click(await toggle('Request Long Road'));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Request Long Road' })).toBeNull();
+    });
+    expect(writes(calls)).toEqual([]);
   });
 });

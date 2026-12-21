@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Snugshelf.Core.Catalogue;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,16 +12,22 @@ using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Notifications;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data.Notifications;
+using Snugshelf.IntegrationTests.Addons;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.LibraryTypes.Video;
+using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Notifications;
+using Snugshelf.Metadata.Providers.Tmdb;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.IntegrationTests.Notifications;
 
-/// <summary><c>episode-air-check</c> (D155 (e)) against recorded TMDB answers, with <c>Server:TimeZone</c> Europe/Berlin. Both providers.</summary>
+/// <summary>
+/// <c>episode-air-check</c> (D155 (e), D169 (11)) against recorded TMDB answers and the fixture addon's <c>bookdb</c>, with
+/// <c>Server:TimeZone</c> Europe/Berlin. Both providers.
+/// </summary>
 public sealed class EpisodeAirCheckTests(PostgresFixture postgres)
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 12, 8, 0, 0, TimeSpan.Zero);
@@ -57,8 +64,7 @@ public sealed class EpisodeAirCheckTests(PostgresFixture postgres)
         var services = host.Host.Services;
         return new EpisodeAirCheckJob(
             services.GetRequiredService<Microsoft.EntityFrameworkCore.IDbContextFactory<Snugshelf.Data.SnugshelfDbContext>>(),
-            services.GetRequiredService<IDiscoverTitles>(),
-            services.GetRequiredService<ITmdbClientProvider>(),
+            services.GetRequiredService<CatalogueAccess>(),
             services.GetRequiredService<IItemVisibilityCache>(),
             services.GetRequiredService<INotificationPublisher>(),
             new SnugshelfSettings { Server = new Snugshelf.Core.Configuration.ServerSettings { TimeZone = zone } },
@@ -131,7 +137,7 @@ public sealed class EpisodeAirCheckTests(PostgresFixture postgres)
         await using var db = await host.ContextAsync();
         var rows = await db.UserNotifications.AsNoTracking().OrderBy(n => n.DedupeKey).ToListAsync(Ct);
         // Twin A and B on one date: two rows. "Before" aired before the watcher's date, "Eve" before the wish's date in
-        // Berlin, "Later" after today, the specials season is not fetched.
+        // Berlin, "Later" after today; specials never notify, a season replaced before the window is not fetched.
         Assert.Equal(
         [
             (wisher, "aired:200:1x2", (Guid?)null, (Guid?)null, "200"),
@@ -141,7 +147,7 @@ public sealed class EpisodeAirCheckTests(PostgresFixture postgres)
         Assert.All(rows, r => Assert.Equal((NotificationKinds.EpisodeAired, (DiscoverKind?)DiscoverKind.Show), (r.Kind, r.TargetKind)));
         Assert.Equal((3L, 2L), (counters["notifications"], counters["shows"]));
         Assert.Equal(new DateOnly(2026, 12, 12), await CheckedThroughAsync(host));
-        Assert.DoesNotContain(web.Requests, r => r.StartsWith("/3/tv/95396/season/0", StringComparison.Ordinal) || r.StartsWith("/3/tv/95396/season/1", StringComparison.Ordinal));
+        Assert.DoesNotContain(web.Requests, r => r.StartsWith("/3/tv/95396/season/1", StringComparison.Ordinal));
 
         var viewer = await host.Host.Services.GetRequiredService<IItemVisibilityCache>().GetViewerAsync(watcher, Ct);
         var page = await host.Host.Services.GetRequiredService<NotificationService>().ListAsync(viewer!, null, 30, Ct);
@@ -229,5 +235,61 @@ public sealed class EpisodeAirCheckTests(PostgresFixture postgres)
 
         Assert.Equal("metadata.provider_unavailable", failure.Code);
         Assert.Equal(new DateOnly(2026, 12, 8), await CheckedThroughAsync(host));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Without_a_catalogue_provider_the_check_only_moves_its_date(DatabaseKind kind)
+    {
+        var web = Tmdb();
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web, withTmdb: false));
+        await SeedAsync(host);
+        await SetCheckedThroughAsync(host, new DateOnly(2026, 12, 8));
+
+        var counters = await Job(host, new FakeTimeProvider(Now), "Europe/Berlin").CheckAsync(Ct);
+
+        Assert.Equal(
+            new Dictionary<string, long> { ["shows"] = 0, ["episodes"] = 0, ["notifications"] = 0, ["catalogue-missing"] = 1 },
+            counters);
+        Assert.Equal(new DateOnly(2026, 12, 12), await CheckedThroughAsync(host));
+        Assert.Equal(0, web.Calls);
+        await using var db = await host.ContextAsync();
+        Assert.Equal(0, await db.UserNotifications.CountAsync(Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_watched_bookdb_wish_notifies_once_with_the_provider_in_the_dedupe_key_and_the_catalogue_id(DatabaseKind kind)
+    {
+        var database = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        await AddonFixtures.InstallAsync(database, AddonFixture.Library);
+        await using var host = await AddonFixtures.StartAsync(database, s => FakeProviders.Use(s, new FakeWeb(), withTmdb: false));
+        var wisher = await host.AddUserAsync();
+        await using (var seed = await host.ContextAsync())
+        {
+            seed.WatchlistWishes.AddRange(
+                new WatchlistWish { UserId = wisher, Kind = DiscoverKind.Show, CatalogueProvider = "bookdb", CatalogueKey = "long-road", Title = "The Long Road", AddedAt = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero) },
+                new WatchlistWish { UserId = wisher, Kind = DiscoverKind.Show, CatalogueProvider = "bookdb", CatalogueKey = "harbour", Title = "Harbour Tales", AddedAt = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero) });
+            await seed.SaveChangesAsync(Ct);
+        }
+        await SetCheckedThroughAsync(host, new DateOnly(2026, 12, 8));
+        var job = Job(host, new FakeTimeProvider(Now), "Europe/Berlin");
+
+        var counters = await job.CheckAsync(Ct);
+
+        await using var db = await host.ContextAsync();
+        var row = Assert.Single(await db.UserNotifications.AsNoTracking().ToListAsync(Ct));
+        Assert.Equal((wisher, NotificationKinds.EpisodeAired, "aired:bookdb:long-road:1x1", "bookdb", "long-road", (Guid?)null),
+            (row.UserId, row.Kind, row.DedupeKey, row.TargetCatalogueProvider!, row.TargetCatalogueKey!, row.TargetItemId));
+        var payload = JsonNode.Parse(row.PayloadJson)!.AsObject();
+        Assert.Equal(("bookdb:long-road", 1, 1, "2026-12-12", false),
+            (payload[EpisodeAirCheckJob.CatalogueIdPayloadKey]!.GetValue<string>(), payload["season"]!.GetValue<int>(), payload["episode"]!.GetValue<int>(),
+                payload["airDate"]!.GetValue<string>(), payload.ContainsKey("tmdbId")));
+        Assert.Equal((1L, 2L, 1L), (counters["notifications"], counters["shows"], counters["episodes"]));
+
+        await SetCheckedThroughAsync(host, new DateOnly(2026, 12, 8));
+        var again = await job.CheckAsync(Ct);
+        Assert.Equal(0, again["notifications"]);
+        Assert.Equal(1, await db.UserNotifications.CountAsync(Ct));
     }
 }

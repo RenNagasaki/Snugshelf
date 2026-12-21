@@ -25,21 +25,4 @@ public static class TransitionalCatalogue
     public static CatalogueId Tmdb(string key) => CatalogueId.Create(TmdbProviderId, key);
 
     public static bool IsTmdb(CatalogueId id) => id.Provider == TmdbProviderId;
-
-    /// <summary>A TMDB id: a positive decimal number of at most 12 digits without a leading zero.</summary>
-    public static bool IsTmdbKey(string? key) =>
-        key is { Length: > 0 and <= 12 } && key[0] != '0' && key.All(char.IsAsciiDigit);
-
-    public static CatalogueTitleCheck CheckTitle(CatalogueId id) =>
-        id.Provider is null ? CatalogueTitleCheck.Invalid
-        : !IsTmdb(id) ? CatalogueTitleCheck.NotServed
-        : IsTmdbKey(id.Key) ? CatalogueTitleCheck.Served
-        : CatalogueTitleCheck.Invalid;
-
-    public static CatalogueTitleCheck CheckTitle(string? value, out CatalogueId id)
-    {
-        if (!CatalogueId.TryParse(value, out id))
-            return CatalogueTitleCheck.Invalid;
-        return CheckTitle(id);
-    }
 }

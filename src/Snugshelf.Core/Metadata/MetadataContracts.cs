@@ -43,19 +43,30 @@ public sealed record MetadataRefreshJobParameters(IReadOnlyList<Guid>? ItemIds =
 /// <summary>Parameter von <c>item-purge</c> (Ziel = Item): der auslösende Admin fürs Sicherheits-Audit.</summary>
 public sealed record ItemPurgeJobParameters(Guid ActorId);
 
+/// <summary>Codes of refused library settings.</summary>
+public static class LibrarySettingsErrors
+{
+    /// <summary>The settings are malformed, too large or name an unknown metadata provider (D169 (4)).</summary>
+    public const string SettingsInvalid = "library.settings_invalid";
+}
+
 /// <summary>Eine abgelehnte Einstellung, wird 400 mit <see cref="Code"/>.</summary>
 public sealed record SettingsError(string Code, string Message);
 
 /// <summary>
 /// Prüft die Einstellungen in <c>Library.Settings</c> und <c>Item.ExtraJson</c>, die das Metadaten-Modul auswertet
 /// (D48: <c>EpisodeOrdering</c> nur mit Werten, die ein Provider meldet, <c>FileNumbering</c> als Paar
-/// <c>&lt;anbieter&gt;.&lt;typ&gt;</c>). Der Kern ruft alle registrierten Prüfer, kennt die Schlüssel aber nicht.
+/// <c>&lt;anbieter&gt;.&lt;typ&gt;</c>). Der Kern ruft alle registrierten Prüfer, kennt die Schlüssel aber nicht. A validator
+/// gets the library with its stored settings and the stored item settings, so it can refuse only new or changed values
+/// (D169 (4)).
 /// </summary>
 public interface ISettingsValidator
 {
-    SettingsError? ValidateLibrarySettings(string libraryType, JsonObject settings);
+    /// <summary>The new <paramref name="settings"/> of <paramref name="library"/>; <c>Library.Settings</c> still holds the stored ones (<c>null</c> for a new library).</summary>
+    SettingsError? ValidateLibrarySettings(Library library, JsonObject settings);
 
-    SettingsError? ValidateItemSettings(ItemKind kind, JsonObject extra);
+    /// <summary>The new <paramref name="extra"/> of an item of <paramref name="kind"/> in <paramref name="library"/>; <paramref name="storedExtra"/> is the stored one.</summary>
+    SettingsError? ValidateItemSettings(Library library, ItemKind kind, JsonObject extra, JsonObject? storedExtra);
 }
 
 /// <summary>Dateien im Bilder-Cache (<c>/cache/images</c>). Der Purger löscht sie nach dem Commit (D53).</summary>
@@ -75,6 +86,9 @@ public static class ItemErrors
     public const string SettingInvalid = "item.setting_invalid";
     public const string FieldInvalid = "item.field_invalid";
     public const string MatchInvalid = "item.match_invalid";
+
+    /// <summary>No metadata provider of the library's list is active for the item (fix-match candidates and match, D169 (5)).</summary>
+    public const string NoProvider = "metadata.no_provider";
 }
 
 /// <summary>

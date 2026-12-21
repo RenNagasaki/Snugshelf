@@ -7,6 +7,8 @@ import type { DiscoverDetails } from './discover';
 import { DiscoverDetailPage } from './DiscoverDetailPage';
 import { collectSlots, ItemSlotsContext, type ItemSlotProps } from '../item/slots';
 import { ItemRequestAction } from '../requests/RequestButton';
+import type { DiscoverListsView } from './catalogueLists';
+import { bookProvider, noLists, tmdbLists, tmdbProvider } from './testCatalogueLists';
 
 beforeAll(async () => {
   await initI18n(['en']);
@@ -67,6 +69,7 @@ function show(
     readonly kind?: string;
     readonly handler?: Handler;
     readonly slots?: ReturnType<typeof collectSlots>;
+    readonly lists?: DiscoverListsView;
   } = {},
 ) {
   const kind = options.kind ?? 'movie';
@@ -82,6 +85,7 @@ function show(
       ...(options.handler === undefined ? {} : { handler: options.handler }),
       routes: {
         [detailsPath]: options.body ?? details(),
+        ...(options.lists === undefined ? {} : { '/api/v1/discover/lists': options.lists }),
         '/api/v1/users/me': me(),
         '/api/v1/playback/presentation': { backdropEnabled: true, themeMusicEnabled: false, themeVolume: 0, trailerEmbedEnabled: options.embed ?? true },
       },
@@ -116,6 +120,37 @@ describe('Discover detail page (D149)', () => {
     expect(screen.getByText('On your shelf')).toBeDefined();
     expect(screen.getByRole('link', { name: 'View on the shelf' }).getAttribute('href')).toBe('/item/i1');
     expect(screen.getByRole('img', { name: 'Poster of The Matrix' }).getAttribute('src')).toBe('/base/api/v1/images/tmdb/w780/poster.jpg?st=p1');
+  });
+
+  it('names the catalogue provider of the title in the source line, YouTube only with trailers', async () => {
+    show({ lists: tmdbLists });
+    expect(await screen.findByText('Titles, images and cast from TMDB, trailers from YouTube.')).toBeDefined();
+    cleanup();
+
+    show({ lists: { providers: [bookProvider, { ...tmdbProvider, label: 'The Movie Database' }] }, body: details({ trailers: [] }) });
+    expect(await screen.findByText('Titles, images and cast from The Movie Database.')).toBeDefined();
+  });
+
+  it('leaves the source line out while the provider of the title is not listed', async () => {
+    for (const lists of [{ providers: [bookProvider] }, noLists]) {
+      // The details answer only after the lists answered, so the page has both when the heading shows.
+      let listsAnswered: () => void = () => undefined;
+      const answered = new Promise<void>((resolve) => {
+        listsAnswered = resolve;
+      });
+      show({
+        handler: (call) => {
+          if (call.path === '/api/v1/discover/lists') {
+            listsAnswered();
+            return json(lists);
+          }
+          return call.path === detailsPath ? answered.then(() => json(details())) : undefined;
+        },
+      });
+      expect(await screen.findByRole('heading', { level: 2, name: 'The Matrix' })).toBeDefined();
+      expect(screen.queryByText(/Titles, images and cast from/)).toBeNull();
+      cleanup();
+    }
   });
 
   it('renders the item slots with the title and without an item, and leads back to Discover when opened directly', async () => {

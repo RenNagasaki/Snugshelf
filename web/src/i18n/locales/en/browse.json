@@ -134,7 +134,6 @@
       "genres": "Genres"
     },
     "tabsLabel": "Sections of {{library}}",
-    "noDiscover": "This library has no Browse section.",
     "genres": {
       "title": "Genres",
       "none": "No genres in this library yet.",

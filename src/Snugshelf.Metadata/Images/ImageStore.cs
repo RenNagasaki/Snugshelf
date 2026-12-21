@@ -51,14 +51,12 @@ public sealed partial class ImageStore(SnugshelfSettings settings, ILogger<Image
         StoreAtAsync(RelativePathFor(itemId, kind, sourceKey), sourceKey, data, cancellationToken);
 
     /// <summary>
-    /// Content-addressed photo of a person (D162): the same TMDB <paramref name="profilePath"/> is the same file for every
-    /// person row, so a second title or person with that path downloads nothing.
+    /// Content-addressed photo of a person (D162): the same stored photo <paramref name="stored"/> of
+    /// <paramref name="providerId"/> is the same file for every person row, so a second title or person with it downloads
+    /// nothing. The path hashes <see cref="ProviderImageKeys.CacheSource"/> (a TMDB path as before, D169 (13)).
     /// </summary>
-    public static string PersonPhotoPathFor(string profilePath)
-    {
-        ArgumentNullException.ThrowIfNull(profilePath);
-        return $"{PeopleFolder}/{Hash(profilePath)}";
-    }
+    public static string PersonPhotoPathFor(string providerId, string stored) =>
+        $"{PeopleFolder}/{Hash(ProviderImageKeys.CacheSource(providerId, stored))}";
 
     /// <summary>Folder of the person photos below <see cref="Root"/>, also below <see cref="SizesFolder"/>.</summary>
     public const string PeopleFolder = "people";
@@ -67,8 +65,8 @@ public sealed partial class ImageStore(SnugshelfSettings settings, ILogger<Image
     public const string SizesFolder = "sizes";
 
     /// <summary>Like <see cref="StoreAsync"/> at <see cref="PersonPhotoPathFor"/>; <c>null</c> when not readable.</summary>
-    public Task<StoredImage?> StorePersonPhotoAsync(string profilePath, byte[] data, CancellationToken cancellationToken) =>
-        StoreAtAsync(PersonPhotoPathFor(profilePath), profilePath, data, cancellationToken);
+    public Task<StoredImage?> StorePersonPhotoAsync(string providerId, string stored, byte[] data, CancellationToken cancellationToken) =>
+        StoreAtAsync(PersonPhotoPathFor(providerId, stored), stored, data, cancellationToken);
 
     /// <summary>BlurHash of an original already in the cache; <c>null</c> when it is missing or not readable.</summary>
     public async Task<string?> BlurHashOfAsync(string relativePath, CancellationToken cancellationToken)

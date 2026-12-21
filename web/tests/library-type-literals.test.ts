@@ -18,6 +18,8 @@ const exemptFolders = ['youtube/', 'discover/'];
 const exemptLines: readonly { readonly file: string; readonly line: RegExp }[] = [
   { file: 'livetv/api.ts', line: /^\s*clipsPrefix: \['livetv', 'clips'\] as const,$/ },
   { file: 'livetv/api.ts', line: /^\s*clips: \(filter: ClipFilter\) => \['livetv', 'clips', filter\] as const,$/ },
+  // Generated: the legacy Discover triple of listDiscoverLists (D169 (6)), a list category, not a library type.
+  { file: 'api/schema.gen.ts', line: /^\s*DiscoverCategory: "movies" \| "shows" \| "anime";$/ },
 ];
 
 const isSource = (name: string) => /\.tsx?$/.test(name) && !name.includes('.test.') && !name.startsWith('test');

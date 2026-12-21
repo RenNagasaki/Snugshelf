@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isFeatureUnavailable } from '../discover/catalogueLists';
 import type { ItemSlotProps } from '../item/slots';
 import { useDisclosure } from '../ui/disclosure';
 import { useErrorText } from '../ui/forms';
@@ -53,7 +54,9 @@ function StateIcon({ outcome }: { readonly outcome: QuickOutcome | null }) {
 
 /**
  * Request button with the menu "Standard", "4K", "Custom": the first two request at once, "Custom" opens the dialog.
- * The button shows the send state and keeps the outcome while it is mounted, also after the offer has closed.
+ * The button shows the send state and keeps the outcome while it is mounted, also after the offer has closed. It is
+ * left out once the title answers `requestable` other than true (D169 (5)) or 409 `feature.unavailable`; `eager`
+ * loads the title at once and shows the button only then (single title pages), cards load it when the menu opens.
  */
 function RequestButton({
   kind,
@@ -61,20 +64,23 @@ function RequestButton({
   title,
   offered,
   className,
+  eager = false,
 }: {
   readonly kind: RequestKind;
   readonly catalogueId: string;
   readonly title: string;
   readonly offered: readonly Quality[];
   readonly className?: string;
+  readonly eager?: boolean;
 }) {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const { open, menuId, boxRef, toggleRef, onKeyDown, onToggle } = useDisclosure();
   const [dialogOpen, setDialogOpen] = useState(false);
   const { quick, submit, outcome, sending } = useSendRequest(kind, catalogueId);
-  const detail = useDiscoverTitle(kind, catalogueId, open || outcome !== null);
-  if (offered.length === 0 && outcome === null) return null;
+  const detail = useDiscoverTitle(kind, catalogueId, eager || open || outcome !== null);
+  const refused = isFeatureUnavailable(detail.error) || (detail.data !== undefined && detail.data.requestable !== true);
+  if (outcome === null && (offered.length === 0 || refused || (eager && detail.isPending))) return null;
 
   const shown = qualities.filter((q) => offered.includes(q) || outcome?.quality === q);
   const choices = menuChoices(shown, detail.data);
@@ -187,7 +193,7 @@ export function CardRequestButton({
   return variant === 'card' ? (
     <RequestButton kind={kind} catalogueId={catalogueId} title={title} offered={offered} className="request-card-button" />
   ) : (
-    <RequestButton kind={kind} catalogueId={catalogueId} title={title} offered={offered} />
+    <RequestButton kind={kind} catalogueId={catalogueId} title={title} offered={offered} eager />
   );
 }
 
@@ -202,5 +208,5 @@ export function ItemRequestAction({ item, title }: ItemSlotProps) {
   if (catalogueId === null || (item.kind !== 'movie' && item.kind !== 'show')) return null;
   const rights = userRequestRights(me.data);
   if (!rights.canRequest && !rights.canRequest4K) return null;
-  return <RequestButton kind={item.kind} catalogueId={catalogueId} title={item.title} offered={itemOffer(rights, item.kind, item.versions)} />;
+  return <RequestButton kind={item.kind} catalogueId={catalogueId} title={item.title} offered={itemOffer(rights, item.kind, item.versions)} eager />;
 }

@@ -100,8 +100,8 @@ public static class ItemEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         items.MapGet("/{id:guid}/extras", ExtrasAsync)
             .WithName("getItemExtras")
-            .WithSummary("TMDB extras of a movie or show for its detail page (D155): trailers, gallery and the TMDB rating through the item's TMDB id.")
-            .WithDescription("trailers: YouTube trailers and teasers ranked by the viewer's trailer languages (audio language of the playback settings, server language, English, the original language; no language last), then official, then newest, at most 10; key is the YouTube video id. gallery: up to 20 backdrops (thumbUrl w300, url w1280) and 10 posters (w185, w780) as signed Snugshelf URLs. rating 0 to 100 and voteCount from TMDB. Empty (200) for seasons and episodes, without a TMDB id, without a TMDB key or when TMDB fails. TMDB data is cached for 30 minutes, shared with the Discover detail page. 404 item.not_found (unknown or not visible).")
+            .WithSummary("Catalogue extras of a movie or show for its detail page (D155): trailers, gallery and the rating.")
+            .WithDescription("trailers: YouTube trailers and teasers ranked by the viewer's trailer languages (audio language of the playback settings, server language, English, the original language; no language last), then official, then newest, at most 10; key is the YouTube video id. gallery: up to 20 backdrops (thumbUrl w300, url w1280) and 10 posters (w185, w780) as signed Snugshelf URLs. rating 0 to 100 and voteCount from the provider. From the catalogue provider of the item's catalogue id (D169 (10)). Empty (200) for seasons, episodes, items without a catalogue id, when that provider is not active or fails (logged). Data is cached for 30 minutes, shared with the Discover detail page. 404 item.not_found (unknown or not visible).")
             .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status404NotFound);
         items.MapPatch("/{id:guid}", PatchAsync)
@@ -121,19 +121,24 @@ public static class ItemEndpoints
         items.MapPost("/{id:guid}/match", MatchAsync)
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .WithName("matchItem")
-            .WithSummary("Fix-match: replace the external IDs by the given one (tmdb, imdb, tvdb) and lock them, then refresh. 202 { jobId }.")
-            .WithDescription("400 item.match_invalid. 409 library.deleting.")
+            .WithSummary("Fix-match: replace the external IDs by the given one and lock them, then refresh. 202 { jobId }.")
+            .WithDescription("provider is a metadata provider of the library's effective list (GET /metadata-providers) or one of its identity keys "
+                + "(built-in tmdb: tmdb, imdb, tvdb); the provider validates the value. 400 item.match_invalid (unknown provider, invalid value, "
+                + "season or episode). 409 library.deleting, metadata.no_provider (no metadata provider of the library is active).")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         items.MapGet("/{id:guid}/match/candidates", MatchCandidatesAsync)
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .WithName("listMatchCandidates")
-            .WithSummary("Fix-match candidates from a TMDB search (movies and shows), up to 20 in TMDB order, in the metadata language (English without a translation), with a signed posterUrl served by Snugshelf. Without query the item's title and year are used. Pick one with POST /items/{id}/match (provider, id).")
-            .WithDescription("400 item.match_invalid (season or episode), item.field_invalid. 503 metadata.provider_unavailable (no TMDB key or TMDB not reachable).")
+            .WithSummary("Fix-match candidates from the search of a metadata provider of the library (top-level items), up to 20 in the provider's order, in the metadata language, with a signed posterUrl served by Snugshelf. Without query the item's title and year are used. Pick one with POST /items/{id}/match (provider, id).")
+            .WithDescription("provider: a searching provider of the library's effective list (GET /metadata-providers), default the first active one. "
+                + "400 item.match_invalid (season or episode, provider not in the list or without search), item.field_invalid. 409 metadata.no_provider "
+                + "(no active searching provider, also TMDB without a key). 503 metadata.provider_unavailable (the provider is not reachable).")
             .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         items.MapDelete("/{id:guid}", PurgeAsync)
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
@@ -147,7 +152,7 @@ public static class ItemEndpoints
         api.MapGet("/libraries/{id:guid}/unmatched", UnmatchedAsync)
             .WithTags("Libraries")
             .WithName("listUnmatchedItems")
-            .WithSummary("Top-level items of the library without tmdb, imdb or tvdb ID, for fix-match.")
+            .WithSummary("Top-level items of the library without an external id of an identity key of its metadata providers (built-in tmdb: tmdb, imdb, tvdb), for fix-match.")
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -175,6 +180,21 @@ public static class ItemEndpoints
             .Produces(StatusCodes.Status200OK, contentType: "image/jpeg")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status502BadGateway);
+        images.MapGet("/provider/{providerId}/{key}", ProviderImageAsync)
+            .WithName("getProviderImage")
+            .WithSummary("Image of a metadata or catalogue provider by its image key (D169): posters of fix-match candidates, person photos and Discover images of addon providers. Use the URLs as given, needs st, no header.")
+            .WithDescription("key: 1 to 200 characters of A-Z, a-z, 0-9, '.', '_', '~', '-'. size: one of the provider's sizes, default its first; the size is "
+                + "part of the signed URL. Answers JPEG, PNG or WebP with ETag (304 on If-None-Match) and Cache-Control private, max-age=600. "
+                + "400 image.path_invalid (key or size). 401 media.token_invalid, media.token_expired. 404 image.not_found (unknown provider or image). "
+                + "502 metadata.provider_unavailable (provider failed or answered no image).")
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Media)
+            .Produces(StatusCodes.Status200OK, contentType: "image/jpeg")
+            .Produces(StatusCodes.Status304NotModified)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status502BadGateway);
         images.MapPost("/sign", SignAsync)
             .WithName("signImages")
@@ -376,9 +396,9 @@ public static class ItemEndpoints
         Accepted(await service.MatchAsync(id, input, cancellationToken));
 
     private static async Task<Results<Ok<IReadOnlyList<MatchCandidate>>, StatusCodeHttpResult, ProblemHttpResult>> MatchCandidatesAsync(
-        Guid id, string? query, int? year, HttpContext context, ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken)
+        Guid id, string? query, int? year, string? provider, HttpContext context, ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken)
     {
-        var result = await service.MatchCandidatesAsync(id, UserId(user), query, year, cancellationToken);
+        var result = await service.MatchCandidatesAsync(id, UserId(user), query, year, provider, cancellationToken);
         return result.Value is { } candidates ? Cached(context, candidates) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
     }
 
@@ -449,6 +469,20 @@ public static class ItemEndpoints
             return ApiProblem.Create(result.Status, result.Code!, result.Message!);
         context.Response.Headers.CacheControl = "private, max-age=600";
         return TypedResults.File(poster.Bytes, poster.ContentType);
+    }
+
+    private static async Task<Results<FileContentHttpResult, StatusCodeHttpResult, ProblemHttpResult>> ProviderImageAsync(
+        string providerId, string key, string? st, string? size, HttpContext context, ProviderImageService images, CancellationToken cancellationToken)
+    {
+        var result = await images.GetAsync(providerId, key, size, st, cancellationToken);
+        if (result.Bytes is not { } bytes)
+            return ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        context.Response.Headers.CacheControl = "private, max-age=600";
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        context.Response.Headers.ETag = result.ETag;
+        if (context.Request.Headers.IfNoneMatch.Any(v => v == result.ETag || v == "*"))
+            return TypedResults.StatusCode(StatusCodes.Status304NotModified);
+        return TypedResults.File(bytes, result.ContentType);
     }
 
     private static async Task<Results<Ok<IReadOnlyList<SignedImage>>, ProblemHttpResult>> SignAsync(

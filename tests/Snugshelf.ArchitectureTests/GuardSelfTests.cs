@@ -74,7 +74,7 @@ public class GuardSelfTests
     [InlineData("Snugshelf.Cleanup", Layering.Server)]
     [InlineData("Snugshelf.Scanning", Layering.DataSqlite)]
     [InlineData(Layering.AddonsAbstractions, Layering.Core)]
-    [InlineData("Snugshelf.Metadata", Layering.AddonsAbstractions)]
+    [InlineData("Snugshelf.Scanning", Layering.AddonsAbstractions)]
     [InlineData(Layering.LibraryTypesVideo, Layering.Server)]
     public void Layering_flags_a_forbidden_reference(string from, string to)
     {

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Snugshelf.Addons.Abstractions.ViewContributions;
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Libraries;
+using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Loading;
@@ -9,6 +10,7 @@ using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Libraries;
 using Snugshelf.Server.Localization;
 using Snugshelf.Server.Views.Engine.Blocks;
+using Snugshelf.Server.Views.Routes.Browse;
 
 namespace Snugshelf.Server.Views.Engine;
 
@@ -72,10 +74,14 @@ public sealed class ItemViewRoute(ItemService items, ILibraryTypeRegistry types,
 /// (<see cref="ContractViews.LibraryView"/>; a type not registered at this start or whose addon is not available gets the
 /// core default). A built-in view answers its own sub-routes; for an addon type the library view answers
 /// <c>library/{id}</c> and its tabs <c>library/{id}/addon/&lt;addonId&gt;/&lt;key&gt;</c>, both starting with a
-/// <c>tabs</c> switcher (Start, then each tab labelled with its document's title) when the type has tabs. Views of a
-/// type that is not built in are also stale on <c>addons-changed</c>.
+/// <c>tabs</c> switcher (Start, then each tab labelled with its document's title) when the type has tabs. An addon type
+/// gets the Stoebern tab under the rule of the built-in libraries (D169 (6)): <c>library/{id}/browse</c> lists the
+/// <c>library</c> lists of the type's content kind (<see cref="ILibraryTypeRegistry.ContentKindOf"/>) and the switcher
+/// names it after Start; without such a list the switcher leaves it out and the route redirects to <c>library/{id}</c>.
+/// Views of a type that is not built in are also stale on <c>addons-changed</c>.
 /// </summary>
-public abstract class LibraryViewRouteBase(LibraryService libraries, ILibraryTypeRegistry types, ViewDispatch dispatch, IServerTexts texts) : IViewRoute
+public abstract class LibraryViewRouteBase(LibraryService libraries, ILibraryTypeRegistry types, ViewDispatch dispatch, IServerTexts texts, DiscoverRows discover)
+    : IViewRoute
 {
     public const string TabsSection = "tabs";
     public const string StartTabKey = "library";
@@ -91,9 +97,11 @@ public abstract class LibraryViewRouteBase(LibraryService libraries, ILibraryTyp
     {
         if (await PrepareAsync(request, cancellationToken).ConfigureAwait(false) is not { } call)
             return null;
+        if (call.Browse)
+            return call.BrowseLists.Count == 0 ? request.Redirect($"library/{call.Library.Id}") : ViewDispatch.StaleOnAddons(await BrowseAsync(request, call, cancellationToken).ConfigureAwait(false));
         if (await dispatch.DocumentAsync(call.Contribution, call.Request, request, cancellationToken).ConfigureAwait(false) is not { } document)
             return null;
-        if (call.Tabs.Count > 0 && document.Redirect is null)
+        if (call.HasSwitcher && document.Redirect is null)
         {
             var switcher = await SwitcherAsync(request, call, document.Title, cancellationToken).ConfigureAwait(false);
             document = document with { Kind = ViewKind.Tabs, Sections = [switcher, .. document.Sections] };
@@ -106,7 +114,12 @@ public abstract class LibraryViewRouteBase(LibraryService libraries, ILibraryTyp
         if (await PrepareAsync(request, cancellationToken).ConfigureAwait(false) is not { } call)
             return null;
         ViewSection? section;
-        if (call.Tabs.Count > 0 && sectionId == TabsSection)
+        if (call.Browse)
+        {
+            section = call.BrowseLists.Count == 0 ? null
+                : (await BrowseAsync(request, call, cancellationToken).ConfigureAwait(false)).Sections.FirstOrDefault(s => s.Id == sectionId);
+        }
+        else if (call.HasSwitcher && sectionId == TabsSection)
         {
             var title = (await dispatch.DocumentAsync(call.Contribution, call.Request, request, cancellationToken).ConfigureAwait(false))?.Title;
             section = await SwitcherAsync(request, call, title, cancellationToken).ConfigureAwait(false);
@@ -119,7 +132,19 @@ public abstract class LibraryViewRouteBase(LibraryService libraries, ILibraryTyp
     }
 
     private sealed record Call(ViewContribution Contribution, AddonViewRequest Request, LibraryView Library, JsonObject? Json,
-        IReadOnlyList<(string Key, ViewContribution Contribution)> Tabs, string? SelectedTab, bool Stale);
+        IReadOnlyList<(string Key, ViewContribution Contribution)> Tabs, string? SelectedTab, bool Stale,
+        IReadOnlyList<DiscoverProviderLists> BrowseLists, bool Browse)
+    {
+        public bool HasSwitcher => Tabs.Count > 0 || BrowseLists.Count > 0;
+    }
+
+    /// <summary>The Stoebern tab of an addon type: the switcher with it selected, then the rows of its lists.</summary>
+    private async Task<ViewDocument> BrowseAsync(ViewRequest request, Call call, CancellationToken cancellationToken)
+    {
+        var switcher = await SwitcherAsync(request, call, null, cancellationToken).ConfigureAwait(false);
+        var rows = await discover.LibraryRowsAsync(request.Viewer, request.Language, call.BrowseLists, cancellationToken).ConfigureAwait(false);
+        return request.Document(call.Library.Name, ViewKind.Tabs, [switcher, .. rows], [ViewBlocks.SearchButton(texts, request.Language)]);
+    }
 
     private async Task<Call?> PrepareAsync(ViewRequest request, CancellationToken cancellationToken)
     {
@@ -132,8 +157,12 @@ public abstract class LibraryViewRouteBase(LibraryService libraries, ILibraryTyp
         var type = types.Find(library.Type);
         var tabs = type is null ? [] : dispatch.Views.LibraryTabs(type, addons);
         var contribution = (type is null ? null : dispatch.Views.LibraryView(type, addons)) ?? Default;
+        var browseLists = type?.AddonId is null
+            ? []
+            : await discover.ForLibraryAsync(library, types.ContentKindOf(library.Type), cancellationToken).ConfigureAwait(false);
+        var browse = type?.AddonId is not null && sub == DiscoverRows.BrowseTab;
         string? selected = null;
-        if (contribution.AddonId is not null || tabs.Count > 0)
+        if (!browse && (contribution.AddonId is not null || tabs.Count > 0))
         {
             if (sub is not null)
             {
@@ -144,7 +173,8 @@ public abstract class LibraryViewRouteBase(LibraryService libraries, ILibraryTyp
         }
         var json = contribution.AddonId is not null || tabs.Count > 0 ? dispatch.Json(library) : null;
         var host = new LibraryViewRequest(request, library, sub);
-        return new Call(contribution, dispatch.Request(request, host, library: json), library, json, tabs, selected, type?.AddonId is not null || type is null);
+        return new Call(contribution, dispatch.Request(request, host, library: json), library, json, tabs, selected, type?.AddonId is not null || type is null,
+            browseLists, browse);
     }
 
     private static (string Key, ViewContribution Contribution)? TabOf(string sub, IReadOnlyList<(string Key, ViewContribution Contribution)> tabs)
@@ -157,7 +187,10 @@ public abstract class LibraryViewRouteBase(LibraryService libraries, ILibraryTyp
         return null;
     }
 
-    /// <summary>The <c>tabs</c> section: Start (the library view) first, then every addon tab that answers a document, labelled with its title.</summary>
+    /// <summary>
+    /// The <c>tabs</c> section: Start (the library view) first, Stoebern when the library has catalogue lists, then every
+    /// addon tab that answers a document, labelled with its title.
+    /// </summary>
     private async Task<ViewSection> SwitcherAsync(ViewRequest request, Call call, string? currentTitle, CancellationToken cancellationToken)
     {
         var library = call.Library;
@@ -165,6 +198,15 @@ public abstract class LibraryViewRouteBase(LibraryService libraries, ILibraryTyp
         {
             new JsonObject { ["key"] = StartTabKey, ["label"] = texts.Format(request.Language, TextKeys.BrowseTabStart), ["route"] = $"library/{library.Id}" },
         };
+        if (call.BrowseLists.Count > 0)
+        {
+            entries.Add(new JsonObject
+            {
+                ["key"] = DiscoverRows.BrowseTab,
+                ["label"] = texts.Format(request.Language, TextKeys.BrowseTabBrowse),
+                ["route"] = $"library/{library.Id}/{DiscoverRows.BrowseTab}",
+            });
+        }
         foreach (var (key, contribution) in call.Tabs)
         {
             var addonId = contribution.AddonId!;
@@ -195,19 +237,20 @@ public abstract class LibraryViewRouteBase(LibraryService libraries, ILibraryTyp
                 });
             }
         }
-        var selected = call.SelectedTab is { } tab ? AddonContributionValidator.ViewKey(call.Contribution.AddonId!, tab) : StartTabKey;
+        var selected = call.Browse ? DiscoverRows.BrowseTab
+            : call.SelectedTab is { } tab ? AddonContributionValidator.ViewKey(call.Contribution.AddonId!, tab) : StartTabKey;
         return ViewBlocks.Section(TabsSection, new Block { Type = "tabs", V = 1, Props = ValueMap.Of(("selected", selected), ("tabs", entries)) });
     }
 }
 
-public sealed class LibraryViewRoute(LibraryService libraries, ILibraryTypeRegistry types, ViewDispatch dispatch, IServerTexts texts)
-    : LibraryViewRouteBase(libraries, types, dispatch, texts)
+public sealed class LibraryViewRoute(LibraryService libraries, ILibraryTypeRegistry types, ViewDispatch dispatch, IServerTexts texts, DiscoverRows discover)
+    : LibraryViewRouteBase(libraries, types, dispatch, texts, discover)
 {
     public override string Pattern => "library/{id:guid}";
 }
 
-public sealed class LibrarySubViewRoute(LibraryService libraries, ILibraryTypeRegistry types, ViewDispatch dispatch, IServerTexts texts)
-    : LibraryViewRouteBase(libraries, types, dispatch, texts)
+public sealed class LibrarySubViewRoute(LibraryService libraries, ILibraryTypeRegistry types, ViewDispatch dispatch, IServerTexts texts, DiscoverRows discover)
+    : LibraryViewRouteBase(libraries, types, dispatch, texts, discover)
 {
     public override string Pattern => "library/{id:guid}/{*sub}";
 }

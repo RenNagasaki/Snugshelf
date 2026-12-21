@@ -2,8 +2,11 @@ using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
 using Snugshelf.Core.Entities;
+using Snugshelf.Metadata.Providers;
 
-namespace Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Providers.Tmdb;
+
+namespace Snugshelf.Metadata.Providers.Nfo;
 
 /// <summary>
 /// Liest Kodi-NFO-Dateien (<c>movie</c>, <c>tvshow</c>, <c>season</c>, <c>episodedetails</c>), wie Sonarr, Radarr,
@@ -88,7 +91,8 @@ public static class NfoReader
         if (root.Element("set") is { } set)
         {
             record.CollectionName = Clean(set.Element("name")?.Value ?? (set.HasElements ? null : set.Value));
-            record.CollectionTmdbId = Clean(set.Attribute("tmdbcolid")?.Value);
+            record.CollectionKey = Clean(set.Attribute("tmdbcolid")?.Value);
+            record.CollectionProvider = record.CollectionKey is null ? null : TmdbIds.ProviderId;
         }
 
         var order = 0;
@@ -97,7 +101,9 @@ public static class NfoReader
             if (Clean(actor.Element("name")?.Value) is not { } name)
                 continue;
             var position = int.TryParse(actor.Element("order")?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var o) ? o : order;
-            record.Credits.Add(new CreditRecord(name, CreditKind.Actor, Clean(actor.Element("role")?.Value), position, Clean(actor.Element("tmdbid")?.Value)));
+            var personKey = Clean(actor.Element("tmdbid")?.Value);
+            record.Credits.Add(new CreditRecord(name, CreditKind.Actor, Clean(actor.Element("role")?.Value), position, personKey,
+                Provider: personKey is null ? null : TmdbIds.ProviderId));
             order++;
         }
         foreach (var director in Distinct(root.Elements("director").Select(e => Clean(e.Value))))

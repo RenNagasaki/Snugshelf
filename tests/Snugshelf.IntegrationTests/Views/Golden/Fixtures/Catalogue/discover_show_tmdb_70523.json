@@ -1,0 +1,1844 @@
+{
+  "route": "discover/show/tmdb:70523",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "discover/show/tmdb:70523",
+      "title": "Dark",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "image",
+                "v": 1,
+                "props": {
+                  "url": {
+                    "$bind": "view.poster"
+                  },
+                  "aspect": "2:3"
+                },
+                "a11y": {
+                  "decorative": true
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "title"
+                  },
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "labels.availability"
+                  },
+                  "style": "headline"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "labels.meta"
+                  },
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "overview"
+                  },
+                  "style": "body"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "DiscoverDetailsView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:70523",
+              "title": "Dark",
+              "originalTitle": "Dark",
+              "year": 2017,
+              "tagline": null,
+              "overview": "A missing child.",
+              "genres": [
+                "Drama",
+                "Mystery"
+              ],
+              "runtimeMinutes": 60,
+              "contentRating": null,
+              "ageRating": null,
+              "rating": 84,
+              "voteCount": 7000,
+              "posterUrl": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+              "backdropUrl": "api/v1/images/tmdb/dark-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280",
+              "gallery": [],
+              "trailers": [],
+              "cast": [
+                {
+                  "personId": "{id-1}",
+                  "name": "Louis Hofmann",
+                  "kind": "actor",
+                  "role": "Jonas Kahnwald",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-1}"
+                  }
+                }
+              ],
+              "crew": [
+                {
+                  "personId": "{id-2}",
+                  "name": "Baran bo Odar",
+                  "kind": "writer",
+                  "role": "Creator",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-2}"
+                  }
+                }
+              ],
+              "itemId": "{dark}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "available",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "labels": {
+                "subtitle": "2017",
+                "meta": "2017 · 1 Std.",
+                "runtime": "1 Std.",
+                "availability": "Steht in deinem Regal"
+              },
+              "view": {
+                "route": "discover/show/tmdb:70523",
+                "poster": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                "backdrop": "api/v1/images/tmdb/dark-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280"
+              }
+            },
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:70523/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "addWish",
+                    "method": "PUT",
+                    "url": "/api/v1/discover/watchlist",
+                    "body": {
+                      "kind": "show",
+                      "catalogueId": "tmdb:70523"
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "removeWish",
+                    "method": "DELETE",
+                    "url": "/api/v1/discover/watchlist/show/tmdb:70523"
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "DiscoverTitleView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:70523",
+              "title": "Dark",
+              "year": 2017,
+              "overview": "A missing child.",
+              "posterUrl": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+              "itemId": "{dark}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "partial",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "seasons": [
+                {
+                  "number": 0,
+                  "name": "Specials",
+                  "episodeCount": 1,
+                  "airDate": "2017-11-20",
+                  "standard": "available",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "1 Folge",
+                    "airDate": "20. November 2017",
+                    "availability": "Steht in deinem Regal"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 1,
+                  "name": "Staffel 1",
+                  "episodeCount": 2,
+                  "airDate": "2017-12-01",
+                  "standard": "available",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "1. Dezember 2017",
+                    "availability": "Steht in deinem Regal"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 2,
+                  "name": "Staffel 2",
+                  "episodeCount": 2,
+                  "airDate": "2019-06-21",
+                  "standard": "partial",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "21. Juni 2019",
+                    "availability": "Teilweise im Regal"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 3,
+                  "name": "Staffel 3",
+                  "episodeCount": 2,
+                  "airDate": "2020-06-27",
+                  "standard": "none",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "27. Juni 2020"
+                  },
+                  "view": {}
+                }
+              ],
+              "rights": {
+                "canRequest": false,
+                "canRequest4K": false,
+                "canRequestAdvanced": false,
+                "autoApprove": false,
+                "autoApprove4K": false,
+                "movieQuotaRemaining": null,
+                "showQuotaRemaining": null,
+                "hasDefaultTarget": false,
+                "hasDefault4KTarget": false
+              },
+              "requestable": true,
+              "labels": {
+                "subtitle": "2017",
+                "meta": "2017 · 4 Staffeln",
+                "availability": "Teilweise im Regal"
+              },
+              "view": {
+                "route": "discover/show/tmdb:70523",
+                "poster": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+              }
+            },
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:70523",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "item-state",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "seasons",
+          "title": "Staffeln",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "body"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    },
+                    "style": "secondary"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "caption"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "DiscoverSeasonView",
+            "items": [
+              {
+                "number": 0,
+                "name": "Specials",
+                "episodeCount": 1,
+                "airDate": "2017-11-20",
+                "standard": "available",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "1 Folge",
+                  "airDate": "20. November 2017",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {}
+              },
+              {
+                "number": 1,
+                "name": "Staffel 1",
+                "episodeCount": 2,
+                "airDate": "2017-12-01",
+                "standard": "available",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "1. Dezember 2017",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {}
+              },
+              {
+                "number": 2,
+                "name": "Staffel 2",
+                "episodeCount": 2,
+                "airDate": "2019-06-21",
+                "standard": "partial",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "21. Juni 2019",
+                  "availability": "Teilweise im Regal"
+                },
+                "view": {}
+              },
+              {
+                "number": 3,
+                "name": "Staffel 3",
+                "episodeCount": 2,
+                "airDate": "2020-06-27",
+                "standard": "none",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "27. Juni 2020"
+                },
+                "view": {}
+              }
+            ],
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:70523",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "name"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "role"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverCreditView",
+            "items": [
+              {
+                "personId": "{id-1}",
+                "name": "Louis Hofmann",
+                "kind": "actor",
+                "role": "Jonas Kahnwald",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{id-1}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:70523/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "discover/show/tmdb:70523",
+      "title": "Dark",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "subtitle": {
+                "$bind": "labels.availability"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "overview"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              },
+              "backdrop": {
+                "$bind": "view.backdrop"
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverDetailsView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:70523",
+              "title": "Dark",
+              "originalTitle": "Dark",
+              "year": 2017,
+              "tagline": null,
+              "overview": "A missing child.",
+              "genres": [
+                "Drama",
+                "Mystery"
+              ],
+              "runtimeMinutes": 60,
+              "contentRating": null,
+              "ageRating": null,
+              "rating": 84,
+              "voteCount": 7000,
+              "posterUrl": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+              "backdropUrl": "api/v1/images/tmdb/dark-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280",
+              "gallery": [],
+              "trailers": [],
+              "cast": [
+                {
+                  "personId": "{id-1}",
+                  "name": "Louis Hofmann",
+                  "kind": "actor",
+                  "role": "Jonas Kahnwald",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-1}"
+                  }
+                }
+              ],
+              "crew": [
+                {
+                  "personId": "{id-2}",
+                  "name": "Baran bo Odar",
+                  "kind": "writer",
+                  "role": "Creator",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-2}"
+                  }
+                }
+              ],
+              "itemId": "{dark}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "available",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "labels": {
+                "subtitle": "2017",
+                "meta": "2017 · 1 Std.",
+                "runtime": "1 Std.",
+                "availability": "Steht in deinem Regal"
+              },
+              "view": {
+                "route": "discover/show/tmdb:70523",
+                "poster": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                "backdrop": "api/v1/images/tmdb/dark-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280"
+              }
+            },
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:70523/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "addWish",
+                    "method": "PUT",
+                    "url": "/api/v1/discover/watchlist",
+                    "body": {
+                      "kind": "show",
+                      "catalogueId": "tmdb:70523"
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "removeWish",
+                    "method": "DELETE",
+                    "url": "/api/v1/discover/watchlist/show/tmdb:70523"
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "DiscoverTitleView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:70523",
+              "title": "Dark",
+              "year": 2017,
+              "overview": "A missing child.",
+              "posterUrl": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+              "itemId": "{dark}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "partial",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "seasons": [
+                {
+                  "number": 0,
+                  "name": "Specials",
+                  "episodeCount": 1,
+                  "airDate": "2017-11-20",
+                  "standard": "available",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "1 Folge",
+                    "airDate": "20. November 2017",
+                    "availability": "Steht in deinem Regal"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 1,
+                  "name": "Staffel 1",
+                  "episodeCount": 2,
+                  "airDate": "2017-12-01",
+                  "standard": "available",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "1. Dezember 2017",
+                    "availability": "Steht in deinem Regal"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 2,
+                  "name": "Staffel 2",
+                  "episodeCount": 2,
+                  "airDate": "2019-06-21",
+                  "standard": "partial",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "21. Juni 2019",
+                    "availability": "Teilweise im Regal"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 3,
+                  "name": "Staffel 3",
+                  "episodeCount": 2,
+                  "airDate": "2020-06-27",
+                  "standard": "none",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "27. Juni 2020"
+                  },
+                  "view": {}
+                }
+              ],
+              "rights": {
+                "canRequest": false,
+                "canRequest4K": false,
+                "canRequestAdvanced": false,
+                "autoApprove": false,
+                "autoApprove4K": false,
+                "movieQuotaRemaining": null,
+                "showQuotaRemaining": null,
+                "hasDefaultTarget": false,
+                "hasDefault4KTarget": false
+              },
+              "requestable": true,
+              "labels": {
+                "subtitle": "2017",
+                "meta": "2017 · 4 Staffeln",
+                "availability": "Teilweise im Regal"
+              },
+              "view": {
+                "route": "discover/show/tmdb:70523",
+                "poster": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+              }
+            },
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:70523",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "item-state",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "seasons",
+          "title": "Staffeln",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "body"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    },
+                    "style": "secondary"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "caption"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "DiscoverSeasonView",
+            "items": [
+              {
+                "number": 0,
+                "name": "Specials",
+                "episodeCount": 1,
+                "airDate": "2017-11-20",
+                "standard": "available",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "1 Folge",
+                  "airDate": "20. November 2017",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {}
+              },
+              {
+                "number": 1,
+                "name": "Staffel 1",
+                "episodeCount": 2,
+                "airDate": "2017-12-01",
+                "standard": "available",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "1. Dezember 2017",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {}
+              },
+              {
+                "number": 2,
+                "name": "Staffel 2",
+                "episodeCount": 2,
+                "airDate": "2019-06-21",
+                "standard": "partial",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "21. Juni 2019",
+                  "availability": "Teilweise im Regal"
+                },
+                "view": {}
+              },
+              {
+                "number": 3,
+                "name": "Staffel 3",
+                "episodeCount": 2,
+                "airDate": "2020-06-27",
+                "standard": "none",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "27. Juni 2020"
+                },
+                "view": {}
+              }
+            ],
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:70523",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "castRow",
+            "v": 1
+          },
+          "data": {
+            "model": "DiscoverCreditView",
+            "items": [
+              {
+                "personId": "{id-1}",
+                "name": "Louis Hofmann",
+                "kind": "actor",
+                "role": "Jonas Kahnwald",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{id-1}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:70523/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "discover/show/tmdb:70523",
+      "title": "Dark",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "subtitle": {
+                "$bind": "labels.availability"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "overview"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              },
+              "backdrop": {
+                "$bind": "view.backdrop"
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverDetailsView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:70523",
+              "title": "Dark",
+              "originalTitle": "Dark",
+              "year": 2017,
+              "tagline": null,
+              "overview": "A missing child.",
+              "genres": [
+                "Drama",
+                "Mystery"
+              ],
+              "runtimeMinutes": 60,
+              "contentRating": null,
+              "ageRating": null,
+              "rating": 84,
+              "voteCount": 7000,
+              "posterUrl": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+              "backdropUrl": "api/v1/images/tmdb/dark-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280",
+              "gallery": [],
+              "trailers": [],
+              "cast": [
+                {
+                  "personId": "{id-1}",
+                  "name": "Louis Hofmann",
+                  "kind": "actor",
+                  "role": "Jonas Kahnwald",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-1}"
+                  }
+                }
+              ],
+              "crew": [
+                {
+                  "personId": "{id-2}",
+                  "name": "Baran bo Odar",
+                  "kind": "writer",
+                  "role": "Creator",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-2}"
+                  }
+                }
+              ],
+              "itemId": "{dark}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "available",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "labels": {
+                "subtitle": "2017",
+                "meta": "2017 · 1 Std.",
+                "runtime": "1 Std.",
+                "availability": "Steht in deinem Regal"
+              },
+              "view": {
+                "route": "discover/show/tmdb:70523",
+                "poster": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                "backdrop": "api/v1/images/tmdb/dark-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280"
+              }
+            },
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:70523/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "addWish",
+                    "method": "PUT",
+                    "url": "/api/v1/discover/watchlist",
+                    "body": {
+                      "kind": "show",
+                      "catalogueId": "tmdb:70523"
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "removeWish",
+                    "method": "DELETE",
+                    "url": "/api/v1/discover/watchlist/show/tmdb:70523"
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "DiscoverTitleView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:70523",
+              "title": "Dark",
+              "year": 2017,
+              "overview": "A missing child.",
+              "posterUrl": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+              "itemId": "{dark}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "available",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "seasons": [
+                {
+                  "number": 0,
+                  "name": "Specials",
+                  "episodeCount": 1,
+                  "airDate": "2017-11-20",
+                  "standard": "available",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "1 Folge",
+                    "airDate": "20. November 2017",
+                    "availability": "Steht in deinem Regal"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 1,
+                  "name": "Staffel 1",
+                  "episodeCount": 2,
+                  "airDate": "2017-12-01",
+                  "standard": "available",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "1. Dezember 2017",
+                    "availability": "Steht in deinem Regal"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 2,
+                  "name": "Staffel 2",
+                  "episodeCount": 2,
+                  "airDate": "2019-06-21",
+                  "standard": "available",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "21. Juni 2019",
+                    "availability": "Steht in deinem Regal"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 3,
+                  "name": "Staffel 3",
+                  "episodeCount": 2,
+                  "airDate": "2020-06-27",
+                  "standard": "none",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "27. Juni 2020"
+                  },
+                  "view": {}
+                }
+              ],
+              "rights": {
+                "canRequest": false,
+                "canRequest4K": false,
+                "canRequestAdvanced": false,
+                "autoApprove": false,
+                "autoApprove4K": false,
+                "movieQuotaRemaining": null,
+                "showQuotaRemaining": null,
+                "hasDefaultTarget": false,
+                "hasDefault4KTarget": false
+              },
+              "requestable": true,
+              "labels": {
+                "subtitle": "2017",
+                "meta": "2017 · 4 Staffeln",
+                "availability": "Steht in deinem Regal"
+              },
+              "view": {
+                "route": "discover/show/tmdb:70523",
+                "poster": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+              }
+            },
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:70523",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "item-state",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "seasons",
+          "title": "Staffeln",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "body"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    },
+                    "style": "secondary"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "caption"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "DiscoverSeasonView",
+            "items": [
+              {
+                "number": 0,
+                "name": "Specials",
+                "episodeCount": 1,
+                "airDate": "2017-11-20",
+                "standard": "available",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "1 Folge",
+                  "airDate": "20. November 2017",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {}
+              },
+              {
+                "number": 1,
+                "name": "Staffel 1",
+                "episodeCount": 2,
+                "airDate": "2017-12-01",
+                "standard": "available",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "1. Dezember 2017",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {}
+              },
+              {
+                "number": 2,
+                "name": "Staffel 2",
+                "episodeCount": 2,
+                "airDate": "2019-06-21",
+                "standard": "available",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "21. Juni 2019",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {}
+              },
+              {
+                "number": 3,
+                "name": "Staffel 3",
+                "episodeCount": 2,
+                "airDate": "2020-06-27",
+                "standard": "none",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "27. Juni 2020"
+                },
+                "view": {}
+              }
+            ],
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:70523",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "castRow",
+            "v": 1
+          },
+          "data": {
+            "model": "DiscoverCreditView",
+            "items": [
+              {
+                "personId": "{id-1}",
+                "name": "Louis Hofmann",
+                "kind": "actor",
+                "role": "Jonas Kahnwald",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{id-1}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:70523/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "discover/show/tmdb:70523",
+      "title": "Dark",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "subtitle": {
+                "$bind": "labels.availability"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "overview"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              },
+              "backdrop": {
+                "$bind": "view.backdrop"
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverDetailsView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:70523",
+              "title": "Dark",
+              "originalTitle": "Dark",
+              "year": 2017,
+              "tagline": null,
+              "overview": "A missing child.",
+              "genres": [
+                "Drama",
+                "Mystery"
+              ],
+              "runtimeMinutes": 60,
+              "contentRating": null,
+              "ageRating": null,
+              "rating": 84,
+              "voteCount": 7000,
+              "posterUrl": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+              "backdropUrl": "api/v1/images/tmdb/dark-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280",
+              "gallery": [],
+              "trailers": [],
+              "cast": [
+                {
+                  "personId": "{id-1}",
+                  "name": "Louis Hofmann",
+                  "kind": "actor",
+                  "role": "Jonas Kahnwald",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-1}"
+                  }
+                }
+              ],
+              "crew": [
+                {
+                  "personId": "{id-2}",
+                  "name": "Baran bo Odar",
+                  "kind": "writer",
+                  "role": "Creator",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-2}"
+                  }
+                }
+              ],
+              "itemId": "{dark}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "available",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "labels": {
+                "subtitle": "2017",
+                "meta": "2017 · 1 Std.",
+                "runtime": "1 Std.",
+                "availability": "Steht in deinem Regal"
+              },
+              "view": {
+                "route": "discover/show/tmdb:70523",
+                "poster": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                "backdrop": "api/v1/images/tmdb/dark-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280"
+              }
+            },
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:70523/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "addWish",
+                    "method": "PUT",
+                    "url": "/api/v1/discover/watchlist",
+                    "body": {
+                      "kind": "show",
+                      "catalogueId": "tmdb:70523"
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "removeWish",
+                    "method": "DELETE",
+                    "url": "/api/v1/discover/watchlist/show/tmdb:70523"
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "DiscoverTitleView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:70523",
+              "title": "Dark",
+              "year": 2017,
+              "overview": "A missing child.",
+              "posterUrl": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+              "itemId": "{dark}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "available",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "seasons": [
+                {
+                  "number": 0,
+                  "name": "Specials",
+                  "episodeCount": 1,
+                  "airDate": "2017-11-20",
+                  "standard": "available",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "1 Folge",
+                    "airDate": "20. November 2017",
+                    "availability": "Steht in deinem Regal"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 1,
+                  "name": "Staffel 1",
+                  "episodeCount": 2,
+                  "airDate": "2017-12-01",
+                  "standard": "available",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "1. Dezember 2017",
+                    "availability": "Steht in deinem Regal"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 2,
+                  "name": "Staffel 2",
+                  "episodeCount": 2,
+                  "airDate": "2019-06-21",
+                  "standard": "available",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "21. Juni 2019",
+                    "availability": "Steht in deinem Regal"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 3,
+                  "name": "Staffel 3",
+                  "episodeCount": 2,
+                  "airDate": "2020-06-27",
+                  "standard": "none",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "27. Juni 2020"
+                  },
+                  "view": {}
+                }
+              ],
+              "rights": {
+                "canRequest": false,
+                "canRequest4K": false,
+                "canRequestAdvanced": false,
+                "autoApprove": false,
+                "autoApprove4K": false,
+                "movieQuotaRemaining": null,
+                "showQuotaRemaining": null,
+                "hasDefaultTarget": false,
+                "hasDefault4KTarget": false
+              },
+              "requestable": true,
+              "labels": {
+                "subtitle": "2017",
+                "meta": "2017 · 4 Staffeln",
+                "availability": "Steht in deinem Regal"
+              },
+              "view": {
+                "route": "discover/show/tmdb:70523",
+                "poster": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+              }
+            },
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:70523",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "item-state",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "seasons",
+          "title": "Staffeln",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "body"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    },
+                    "style": "secondary"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "caption"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "DiscoverSeasonView",
+            "items": [
+              {
+                "number": 0,
+                "name": "Specials",
+                "episodeCount": 1,
+                "airDate": "2017-11-20",
+                "standard": "available",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "1 Folge",
+                  "airDate": "20. November 2017",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {}
+              },
+              {
+                "number": 1,
+                "name": "Staffel 1",
+                "episodeCount": 2,
+                "airDate": "2017-12-01",
+                "standard": "available",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "1. Dezember 2017",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {}
+              },
+              {
+                "number": 2,
+                "name": "Staffel 2",
+                "episodeCount": 2,
+                "airDate": "2019-06-21",
+                "standard": "available",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "21. Juni 2019",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {}
+              },
+              {
+                "number": 3,
+                "name": "Staffel 3",
+                "episodeCount": 2,
+                "airDate": "2020-06-27",
+                "standard": "none",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "27. Juni 2020"
+                },
+                "view": {}
+              }
+            ],
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:70523",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "castRow",
+            "v": 1
+          },
+          "data": {
+            "model": "DiscoverCreditView",
+            "items": [
+              {
+                "personId": "{id-1}",
+                "name": "Louis Hofmann",
+                "kind": "actor",
+                "role": "Jonas Kahnwald",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{id-1}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:70523/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

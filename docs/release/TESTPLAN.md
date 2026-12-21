@@ -800,3 +800,57 @@ Items per acceptance criterion of the work package:
 - [ ] The whole chain (`check:migrations`, `test:server:pg18`, `test:web`, `e2e`, `openapi:breaking`) green in the origin/main pipeline after the push
 - [ ] By hand on the first `:edge` with this migration: the start backs up and applies `WiderAddonKeys`; `/admin/libraries` shows the type select with Movies, Shows, Filler and YouTube in both languages and each existing library row with its type label, no "Addon disabled" marker; existing libraries browse, play and scan as before; the library tabs and the settings tabs are unchanged; the notification bell lists the existing notifications with their lines and `/account` shows the five notification switches with their states kept; Live TV channels keep their fillers and no `livetv.fillers_unavailable` or `cleanup.rule.library_type_unavailable` notice appears
 - [ ] By hand with a test addon (only where an addon package can be placed below `/config/addons` of a test instance, not on the production `:edge`): an addon library type appears in the type select; disabling the addon and restarting marks its library "Addon disabled" for admins and hides it from users; enabling it again brings the library and its notifications back
+
+## 34. M8 wave 2: metadata and catalogue providers on the addon contract (plan `m8-ext-metadata-catalogue`, D169)
+
+Goes live with `:edge`: addon contract 1.4.0 (metadata providers, catalogue providers, provider images); the built-in
+NFO and TMDB providers run through the same adapters as addon providers; the provider registries are frozen with the
+library types after start step 8a; library setting `MetadataProviders` (no migration, absent = the type's default
+`["nfo", "tmdb"]` for movies and shows); new operations `GET /metadata-providers` (`listMetadataProviders`),
+`GET /discover/lists` (`listDiscoverLists`) and `GET /images/provider/{providerId}/{key}` (`getProviderImage`);
+additive `provider` on `listMatchCandidates`, `GET /discover?provider=&list=`, `defaultMetadataProviders` on
+`listLibraryTypes`, `requestable` on Discover titles. **Behaviour change:** without an active catalogue provider (no
+TMDB key and no addon catalogue) the Discover operations, person titles and similar titles answer 409
+`feature.unavailable` instead of 503 `metadata.provider_unavailable`, and fix-match candidates and match without an
+active metadata provider answer 409 `metadata.no_provider` instead of 503. Without a third-party addon and with a TMDB
+key every view document answers as before (golden fixtures), except the deliberate anime rows of `discover.json`
+(the `discover` view shows every Discover list, D169 (6)) and `requestable: true` in the three catalogue title
+fixtures.
+
+Tick state: "plan branch" = the per-class runs of the plan's IntegrationTests on both providers and
+`VERIFY_LEVEL=quick node .claude/verify.js` on the plan tree. Items that need the full `Snugshelf.IntegrationTests`
+run, the origin/main pipeline or `:edge` stay open until then.
+
+Mixed states (image x database): no migration. Stored values keep their form (tmdb person photo paths, wish and request
+posters, `tmdb.aired`), so a library without a stored `MetadataProviders` behaves as before.
+
+| Image | Database | Result | Evidence |
+|---|---|---|---|
+| new | data of the old image | libraries use the type's default list, shows keep `tmdb.aired`, existing tmdb photo files are reused without a download | `Addons/ProviderRegistryTests.The_default_ordering_follows_the_first_registered_provider_with_orderings_even_when_it_is_inactive`, `Metadata/PersonPhotoTests.A_second_title_crediting_a_stored_path_downloads_nothing`, `Metadata.Tests/ProviderImageKeysTests.Cache_sources_keep_tmdb_paths_and_prefix_other_keys_with_the_provider` |
+| old (rollback by pinning the old digest) | data the new image wrote | expected: the old image does not read the stored `MetadataProviders` key and refreshes with NFO and TMDB as before; an ordering of an addon provider is unknown to it | not checked (by hand on a rollback) |
+
+Mixed states (clients x new image):
+
+| Client | Result | Evidence |
+|---|---|---|
+| An open WebUI tab of the old image, or an app generated from the old `openapi.json` | additive answers keep working (`requestable`, `defaultMetadataProviders`, new operations unused); the only change is 503 -> 409 without a catalogue provider (Discover, person titles, similar titles, title details, requests and recommendations of Discover titles) and 503 -> 409 `metadata.no_provider` for fix-match without a provider; clients are expected to treat both as "feature off" | `openapi:breaking` reports no change (`CI_COMMIT_BEFORE_SHA=420009b9 node tools/ci/openapi-breaking.mjs parent`; every changed operation declares its 409), `npm run api:check`; `Catalogue/CatalogueProviderTests.Without_an_active_catalogue_provider_every_discover_operation_answers_409_and_the_views_drop_their_entries`; the old tab itself not checked (by hand) |
+| Old Discover URLs (`/discover?category=&list=&kind=`, bookmarks, the old WebUI) | keep working: the API maps the legacy triple to provider `tmdb`, the new WebUI maps old links through the triple of `listDiscoverLists` | `Metadata/DiscoverTests` (existing, unchanged), `Catalogue/CatalogueProviderTests.Discover_lists_name_every_active_provider_with_labels_places_conditions_and_the_tmdb_legacy_triple`, `web/src/discover/discover.test.tsx` (legacy links) |
+| Server views of a catalogue registered before the rollout | built-in documents unchanged in all four catalogues except `discover.json` (anime rows) and the `requestable` field of the catalogue title fixtures | `Views/Golden/GoldenViewTests` (catalogue fixtures recorded before wave 2, changed only on purpose) |
+
+Items per acceptance criterion of the work package:
+
+- [ ] Contract 1.4.0 and layering: `Addons.Abstractions.Tests/BaselineTests`, `Providers/ProviderContractTests`, `ArchitectureTests/Layering` (`Metadata` -> abstractions), `GuardSelfTests` green on the plan branch
+- [ ] Built-ins on the contract, documents unchanged except the deliberate changes above: `Views/Golden/GoldenViewTests` and every existing suite green on both providers on the plan branch; the changed expectations listed in D169
+- [ ] Loader refusals: `Addons/ProviderLoaderTests` green on both providers on the plan branch
+- [ ] Books fixture (`bookdb`): `Addons/MetadataProviderTests.A_book_series_takes_title_summary_id_poster_writer_photo_collection_and_volume_numbering`, `Fix_match_and_unmatched_use_the_providers_of_the_library`, `Catalogue/CatalogueProviderTests` (lists, titles, details, wish, person titles, Stoebern tab, provider groups) green on both providers on the plan branch
+- [ ] Full fixture (`fullmeta`): `Addons/MetadataProviderTests` (fill order with `nfo`, `tmdb`, `fullmeta` and with `fullmeta` first, throwing, outage, late provider (mode `slow` past the 10 s limit on a fake clock: other fields kept, refresh succeeds, one `addon.handler_failed`), no call inside the transaction) green on both providers on the plan branch
+- [ ] 9.2 rows: `Addons/MetadataProviderTests.Without_an_active_provider_fix_match_answers_409_and_the_refresh_counts_no_provider`, `Addons/MetadataProviderTests.With_the_books_addon_disabled_a_books_refresh_counts_no_provider_and_keeps_the_items`, `Catalogue/CatalogueProviderTests.Without_an_active_catalogue_provider_every_discover_operation_answers_409_and_the_views_drop_their_entries`, `Catalogue/CatalogueProviderTests.With_the_tmdb_key_a_bookdb_title_has_no_request_and_answers_404_once_its_addon_is_disabled`, `Catalogue/CatalogueProviderTests.A_title_of_an_addon_catalogue_has_details_a_wish_person_titles_and_similar_titles_but_no_request`, `Requests/RequestFlowTests.Without_a_catalogue_provider_approve_and_retry_go_on_from_the_stored_request_and_requests_stay_listed`, `Notifications/EpisodeAirCheckTests.Without_a_catalogue_provider_the_check_only_moves_its_date` green on both providers on the plan branch
+- [ ] Library settings: `Libraries/MetadataProviderSettingsTests`, `Core.Tests/Items/Kinds/MetadataProviderRegistryTests`, `Core.Tests/EpisodeOrderingRulesTests` green on the plan branch
+- [ ] Provider image route: `Images/ProviderImageRouteTests`, `Addons/MetadataProviderTests.Two_providers_with_the_same_photo_key_store_two_photo_files`, `Metadata.Tests/ProviderImageKeysTests` green on both providers on the plan branch
+- [ ] Air check: `Notifications/EpisodeAirCheckTests.A_watched_bookdb_wish_notifies_once_with_the_provider_in_the_dedupe_key_and_the_catalogue_id` and the existing tmdb cases green on both providers on the plan branch
+- [ ] OpenAPI: `docs/api/openapi.json` exported, `npm run api:check`, `openapi:breaking` with no change
+- [ ] WebUI: `web/tests/provider-literals.test.ts` (with negative control), `web/src/metadata/providers.test.ts`, `web/src/discover/discover.test.tsx`, E2E `admin.spec.ts`, `discover-detail.spec.ts`, `a11y.spec.ts`, `sidebar.spec.ts`, `social.spec.ts`, `library-tabs.spec.ts`, `browse.spec.ts` green in quick verify and a local E2E run
+- [ ] The whole chain (`test:server:pg18`, `test:web`, `e2e`, `openapi:breaking`) green in the origin/main pipeline after the push
+- [ ] By hand on the first `:edge` with a TMDB key: Discover, the Stoebern tabs of movie, show and anime libraries, title details, person titles and similar titles look as before; the library dialog shows the provider list (NFO, TMDB) with its order and the episode orderings of a shows library; fix-match lists TMDB candidates with posters; a refresh keeps titles, posters and people
+- [ ] By hand on a test instance without a TMDB key: the sidebar has no Discover entry, the Stoebern tab is absent and its URL redirects to Start, an item's similar titles and trailers are absent, the person page shows no titles and no bio, stored wishes and requests are still listed; a shows library keeps `tmdb.aired`
+- [ ] By hand with test addons (only on a test instance where an addon package can be placed below `/config/addons`, not on the production `:edge`): a movies library with the list `nfo`, `tmdb`, `fullmeta` keeps the NFO and TMDB values and takes only fields both left empty from `fullmeta`; reordering the list in the library dialog to put `fullmeta` first refreshes the library and takes its title; fix-match with two searching providers offers the provider choice and the candidates of each; disabling the addon and restarting drops its provider from the dialog list, the stored list keeps the id until the list is changed

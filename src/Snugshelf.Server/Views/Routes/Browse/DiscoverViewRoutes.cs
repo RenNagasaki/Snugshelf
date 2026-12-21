@@ -15,9 +15,9 @@ using Snugshelf.Server.Views.Resolution;
 namespace Snugshelf.Server.Views.Routes.Browse;
 
 /// <summary>
-/// <c>discover</c> (VIEWS.md 8.2): a <c>searchField</c> and one <c>hubRow</c> per Discover list of movies and shows
-/// (<see cref="DiscoverRows.ForDiscover"/>), quality state through the enrichment; the toolbar opens <c>requests</c>.
-/// Only with a catalogue provider (404 otherwise, like the missing root entry).
+/// <c>discover</c> (VIEWS.md 8.2): a <c>searchField</c> and one <c>hubRow</c> per Discover list of the active catalogue
+/// providers (<see cref="DiscoverRows.ForDiscoverAsync"/>), quality state through the enrichment; the toolbar opens
+/// <c>requests</c>. Only with an active catalogue provider (404 otherwise, like the missing root entry).
 /// </summary>
 public sealed class DiscoverViewRoute(DiscoverRows rows, ViewFeatures features, IServerTexts texts) : IViewRoute
 {
@@ -28,11 +28,12 @@ public sealed class DiscoverViewRoute(DiscoverRows rows, ViewFeatures features, 
     public async Task<ViewDocument?> BuildAsync(ViewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!features.CatalogueProvider)
+        if (!await features.CatalogueAsync(cancellationToken).ConfigureAwait(false))
             return null;
         var language = request.Language;
         var sections = new List<ViewSection> { SearchViewRoute.Field(texts, language, null) };
-        var lists = await rows.BuildAsync(request.Viewer, language, DiscoverRows.ForDiscover(), withCategory: true, cancellationToken).ConfigureAwait(false);
+        var groups = await rows.ForDiscoverAsync(cancellationToken).ConfigureAwait(false);
+        var lists = await rows.BuildAsync(request.Viewer, language, groups, withGroup: true, cancellationToken).ConfigureAwait(false);
         sections.AddRange(lists);
         if (lists.Count == 0)
             sections.Add(BrowseBlocks.EmptySection("unavailable", ViewBlocks.EmptyState(texts.Format(language, TextKeys.BrowseDiscoverUnavailable))));
@@ -44,10 +45,10 @@ public sealed class DiscoverViewRoute(DiscoverRows rows, ViewFeatures features, 
 /// <summary>The kind and catalogue id of a Discover route, <c>null</c> when malformed (D166).</summary>
 internal static class DiscoverRouteValues
 {
-    public static (DiscoverKind Kind, CatalogueId CatalogueId)? Parse(ViewRequest request, string idName)
+    public static (DiscoverKind Kind, CatalogueId CatalogueId)? Parse(DiscoverService discover, ViewRequest request, string idName)
     {
         var kind = request.Values["kind"];
-        if (kind is not ("movie" or "show") || !DiscoverService.TryParseTitle(kind, request.Values[idName], out var discoverKind, out var id))
+        if (kind is not ("movie" or "show") || !discover.TryParseTitle(kind, request.Values[idName], out var discoverKind, out var id))
             return null;
         return (discoverKind, id);
     }
@@ -57,7 +58,8 @@ internal static class DiscoverRouteValues
 /// <c>discover/{kind}/{catalogueId}</c> (VIEWS.md 8.2): <c>detailHeader</c> over <c>discoverTitleDetails</c>, an
 /// <c>actionBar</c> over <c>discoverTitle</c> (request sheet, to-watch toggle via <c>addWish</c>/<c>removeWish</c>, the
 /// first trailer as <c>trailer-embed</c> with its YouTube page, withdrawing an own pending or failed request), the seasons
-/// of a show with their availability and the cast. An unknown title or an unknown kind answers 404; TMDB down an empty state.
+/// of a show with their availability and the cast; the request action only for a requestable title (D169 (5)). An unknown
+/// title or an unknown kind answers 404; the catalogue provider down an empty state.
 /// </summary>
 public sealed class DiscoverTitleViewRoute(DiscoverService discover, IRequestService requests, ViewFeatures features, ViewModels models, IServerTexts texts)
     : IViewRoute
@@ -72,7 +74,7 @@ public sealed class DiscoverTitleViewRoute(DiscoverService discover, IRequestSer
     public async Task<ViewDocument?> BuildAsync(ViewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!features.CatalogueProvider || DiscoverRouteValues.Parse(request, "catalogueId") is not { } parsed)
+        if (DiscoverRouteValues.Parse(discover, request, "catalogueId") is not { } parsed || !await features.CatalogueAsync(cancellationToken).ConfigureAwait(false))
             return null;
         var (kind, catalogueId) = parsed;
         var language = request.Language;
@@ -106,7 +108,7 @@ public sealed class DiscoverTitleViewRoute(DiscoverService discover, IRequestSer
         };
 
         var buttons = new List<Block>();
-        if (view.Rights.CanRequest || view.Rights.CanRequest4K)
+        if (RequestableTitles.CanRequest(view.Rights, catalogueId))
             buttons.Add(ViewBlocks.Button(Text(TextKeys.BrowseTitleRequest), new PresentAction { Route = api + "/request" }, style: "primary"));
         var wish = ValueMap.Of(("kind", request.Values["kind"]), ("catalogueId", catalogueId.ToString()));
         buttons.Add(ViewBlocks.Button(Text(TextKeys.BrowseTitleWatchlist), new ToggleAction
@@ -187,7 +189,7 @@ public sealed class RequestSheetViewRoute(DiscoverService discover, IRequestServ
     public async Task<ViewDocument?> BuildAsync(ViewRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!features.CatalogueProvider || DiscoverRouteValues.Parse(request, "catalogueId") is not { } parsed)
+        if (DiscoverRouteValues.Parse(discover, request, "catalogueId") is not { } parsed || !await features.CatalogueAsync(cancellationToken).ConfigureAwait(false))
             return null;
         var (kind, catalogueId) = parsed;
         var language = request.Language;
@@ -199,7 +201,7 @@ public sealed class RequestSheetViewRoute(DiscoverService discover, IRequestServ
             return request.Document(null, ViewKind.Sheet, [BrowseBlocks.EmptySection("unavailable", ViewBlocks.EmptyState(Text(TextKeys.BrowseTitleUnavailable)))]);
         var title = texts.Format(language, TextKeys.BrowseRequestTitle, new Dictionary<string, object?> { ["title"] = view.Title });
         var rights = view.Rights;
-        if (!rights.CanRequest && !rights.CanRequest4K)
+        if (!RequestableTitles.CanRequest(rights, catalogueId))
             return request.Document(title, ViewKind.Sheet, [BrowseBlocks.EmptySection("forbidden", ViewBlocks.EmptyState(Text(TextKeys.BrowseRequestForbidden)))]);
 
         var is4K = !rights.CanRequest;

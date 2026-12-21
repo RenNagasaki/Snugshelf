@@ -5,6 +5,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Metadata.Anime;
 using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.Metadata.Tests.Anime;
 

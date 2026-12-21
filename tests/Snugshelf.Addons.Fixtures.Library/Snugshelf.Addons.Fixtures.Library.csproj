@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Library type fixture (contract 1.3.0): library type books with views, slots, a notification kind and translations;
+  <!-- Library type fixture (contract 1.4.0): library type books with views, slots, a notification kind, translations and
+       the metadata and catalogue provider bookdb;
        the newer conflict library, so it loads next to Fixtures.Old. -->
   <Import Project="../Snugshelf.Addons.Fixtures.Shared/AddonFixture.props" />
 

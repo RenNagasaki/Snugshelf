@@ -27,15 +27,30 @@
       "scanSchedule": "Scan schedule (cron, optional)",
       "scanScheduleHint": "Five fields in the server time zone, empty = no scheduled scan. Changes in the folders are picked up anyway.",
       "episodeOrdering": "Episode ordering",
-      "orderingDefault": "Default (TMDB, aired order)",
+      "orderingDefault": "Default ({{ordering}})",
+      "orderingDefaultPlain": "Default",
+      "orderingInactive": "{{label}} (provider inactive)",
+      "orderingUnavailable": "{{label}} (not available)",
       "orderings": {
-        "tmdb": {
-          "aired": "TMDB, aired order"
-        },
         "file": "As numbered in the files"
       },
       "fileNumbering": "Numbering of the files (optional)",
       "fileNumberingHint": "Provider and order the file names follow, e.g. tvdb.aired (Sonarr default).",
+      "providers": {
+        "legend": "Metadata providers",
+        "hint": "Asked from top to bottom. A provider further down only fills what the ones above left empty. Takes effect with the next metadata refresh, which starts on saving.",
+        "listLabel": "Order of the metadata providers",
+        "inactive": "inactive",
+        "inactiveHint": "This provider is not active right now (for example without its API key or with its addon disabled). It is skipped until it is active again.",
+        "missing": "not installed",
+        "missingHint": "No provider with this ID is installed. It is skipped and leaves the list as soon as you change the list.",
+        "moveUp": "Move {{label}} up",
+        "moveDown": "Move {{label}} down",
+        "position": "{{label}}: position {{position}} of {{count}}",
+        "isDefault": "The default of the library type applies.",
+        "reset": "Reset to default",
+        "resetDone": "The default of the library type applies again."
+      },
       "save": "Save library",
       "notScanned": "not scanned yet",
       "deletingSince": "Being deleted since {{date}}",

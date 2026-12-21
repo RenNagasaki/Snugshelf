@@ -1,11 +1,12 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
-import { addScannedLibrary, admin, apiSignInAdmin, expectNoAxeViolations, openLibrary, removeLibrary, signIn } from './helpers';
+import { addScannedLibrary, admin, apiSignInAdmin, expectNoAxeViolations, openLibrary, removeLibrary, signIn, stubCatalogue, stubTitle } from './helpers';
 
 /**
  * Library tabs (Feedback I, D155): Start, Stoebern, Regal, Kollektionen and Genres of a movie and a show library, each
  * tab reached through the tab bar, its URL and axe. Media from e2e/fixtures/media/browse under E2E_MEDIA_PATH (two
- * movies of 1987 and 2001, one show with two episodes). Without TMDB the Stoebern grid shows the provider error; the
- * lists of the area are what this spec checks there.
+ * movies of 1987 and 2001, one show with two episodes). The E2E server has no TMDB key, so no catalogue provider is
+ * active: the browser context stubs the catalogue lists and list pages (`stubCatalogue`); a second context without the
+ * stubs checks that Stoebern and the Discover entry are absent then (D169 (5)).
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -36,6 +37,7 @@ test.beforeAll(async ({ browser, playwright, baseURL }) => {
   ids[shows] = await addScannedLibrary(api, authorization, shows, 'shows', `${media}/shows`);
   // The sidebar lists the libraries loaded at sign-in, so the browser signs in after they exist.
   context = await browser.newContext({ locale: 'en-US' });
+  await stubCatalogue(context);
   page = await context.newPage();
   await signIn(page, admin.name, admin.password);
 });
@@ -66,6 +68,8 @@ test('Movie library: Start, Browse, Shelf, Collections and Genres', async () => 
 
   await openTab(movies, 'Browse', '/browse');
   await expect(page.getByRole('group', { name: 'List' }).getByRole('button')).toHaveText(['Trending', 'Popular', 'Top rated', 'In cinemas', 'Coming soon']);
+  await expect(page.getByRole('heading', { level: 3, name: stubTitle('movies.trending.movie') })).toBeVisible();
+  await expect(page.getByText('Lists, titles and posters from TMDB.')).toBeVisible();
   await expectNoAxeViolations(page);
 
   await openTab(movies, 'Shelf', '/shelf');
@@ -112,10 +116,33 @@ test('Show library: next up on Start and the show lists on Browse', async () => 
   await expect(page.getByRole('group', { name: 'List' }).getByRole('button')).toHaveText(['Trending', 'Popular', 'Top rated', 'On the air', 'Airing today', 'New soon']);
   await page.getByRole('group', { name: 'List' }).getByRole('button', { name: 'Airing today' }).click();
   await expect(page.getByRole('group', { name: 'List' }).getByRole('button', { name: 'Airing today' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(new RegExp(`/library/${library}/browse\\?provider=tmdb&list=shows\\.airing-today\\.series$`));
+  await expect(page.getByRole('heading', { level: 3, name: stubTitle('shows.airing-today.series') })).toBeVisible();
   await expectNoAxeViolations(page);
 
   await openTab(shows, 'Shelf', '/shelf');
   await expect(page.getByRole('list', { name: `Items in ${shows}` }).getByRole('link', { name: /^Gamma Browse/ })).toBeVisible();
   await openTab(shows, 'Genres', '/genres');
   await expect(page.getByRole('region', { name: 'Decades' }).getByRole('link')).toHaveText(['2010s1 title']);
+});
+
+test('Without an active catalogue provider: no Discover entry, and Browse sends to the Start tab', async ({ browser }) => {
+  const plain = await browser.newContext({ locale: 'en-US' });
+  try {
+    const other = await plain.newPage();
+    const lists = other.waitForResponse((r) => r.url().endsWith('/api/v1/discover/lists'));
+    await signIn(other, admin.name, admin.password);
+    expect(await (await lists).json()).toEqual({ providers: [] });
+    const main = other.getByRole('navigation', { name: 'Main navigation' });
+    await expect(main.getByRole('link', { name: 'For you', exact: true })).toBeVisible();
+    await expect(main.getByRole('link', { name: 'Browse', exact: true })).toHaveCount(0);
+
+    const library = ids[movies] ?? '';
+    await other.goto(`library/${library}/browse`);
+    await expect(other).toHaveURL(new RegExp(`/library/${library}$`));
+    const tabs = other.getByRole('navigation', { name: `Sections of ${movies}` }).getByRole('link');
+    await expect(tabs).toHaveText(['Start', 'Shelf', 'Collections', 'Genres']);
+  } finally {
+    await plain.close();
+  }
 });

@@ -114,7 +114,6 @@
   "view.other.about.source_title": "Quellcode",
   "view.other.about.agpl": "Snugshelf ist freie Software unter der GNU Affero General Public License 3.0. Den Quellcode dieser Version kannst du dir holen, ändern und weitergeben.",
   "view.other.about.source": "Quellcode dieser Version",
-  "view.other.about.tmdb": "Dieses Produkt nutzt die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert.",
   "view.other.about.programs": "Mitgelieferte Programme",
   "view.other.about.program_source": "Quellcode von {name}",
   "view.other.about.notices": "Lizenzen der Drittsoftware",

@@ -9,6 +9,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
 using Snugshelf.Metadata.Anime;
 using Snugshelf.Metadata.Collections;
+using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Libraries;
@@ -23,7 +24,8 @@ namespace Snugshelf.Server.Views.Kinds.Library;
 /// <summary>
 /// The library views of types with a listed top-level kind, today movie and show libraries (VIEWS.md 8.2, D155, D165): a
 /// <c>tabs</c> document whose first section
-/// switches Start, Stoebern (with a catalogue provider only), Regal, Kollektionen and Genres. <c>library/{id}</c> is the
+/// switches Start, Stoebern (only when an active catalogue provider has a library list for the library, D169 (6)), Regal,
+/// Kollektionen and Genres. <c>library/{id}</c> is the
 /// Start tab; <c>library/{id}/browse</c> without the Stoebern tab redirects to Start; an unknown sub-route is 404. Clip
 /// libraries have no views (decision 2026-12-16, <see cref="LibraryPages"/>).
 /// </summary>
@@ -32,14 +34,13 @@ public sealed class ShelfLibraryViewBuilder(
     DiscoverRows discover,
     ItemService items,
     CollectionService collections,
-    ViewFeatures features,
     ViewModels models,
     IServerTexts texts,
     IDbContextFactory<SnugshelfDbContext> contexts,
     IItemKinds kinds) : LibraryViewContributor
 {
     public const string Start = "start";
-    public const string Browse = "browse";
+    public const string Browse = DiscoverRows.BrowseTab;
     public const string Shelf = "shelf";
     public const string Collections = "collections";
     public const string Genres = "genres";
@@ -67,14 +68,15 @@ public sealed class ShelfLibraryViewBuilder(
     {
         ArgumentNullException.ThrowIfNull(request);
         var (view, library) = (request.View, request.Library);
-        var hasBrowse = features.CatalogueProvider;
+        var browse = await discover.ForLibraryAsync(library, TopKind(library.Type)?.ContentKind, cancellationToken).ConfigureAwait(false);
+        var hasBrowse = browse.Count > 0;
         var tab = request.SubRoute ?? Start;
         if (tab == Browse && !hasBrowse)
             return view.Redirect($"library/{library.Id}/{Start}");
         var content = tab switch
         {
             Start => await StartAsync(view, library, cancellationToken).ConfigureAwait(false),
-            Browse => await BrowseAsync(view, library, cancellationToken).ConfigureAwait(false),
+            Browse => await discover.LibraryRowsAsync(view.Viewer, view.Language, browse, cancellationToken).ConfigureAwait(false),
             Shelf => await ShelfAsync(view, library, cancellationToken).ConfigureAwait(false),
             Collections => await CollectionsAsync(view, library, cancellationToken).ConfigureAwait(false),
             Genres => await GenresAsync(view, library, cancellationToken).ConfigureAwait(false),
@@ -84,9 +86,6 @@ public sealed class ShelfLibraryViewBuilder(
             return null;
         return view.Document(library.Name, ViewKind.Tabs, [Tabs(view.Language, library, tab, hasBrowse), .. content], [ViewBlocks.SearchButton(texts, view.Language)]);
     }
-
-    private static bool Anime(LibraryView library) =>
-        library.Settings[AnimeLibrarySetting.Key] is JsonValue value && value.GetValueKind() == JsonValueKind.True;
 
     /// <summary>The type's first top-level kind with <see cref="ItemKindFlags.Listed"/>: the kind of the Regal grid and the Genres rows.</summary>
     private ItemKindDescriptor? TopKind(string libraryType) =>
@@ -113,13 +112,6 @@ public sealed class ShelfLibraryViewBuilder(
     {
         var sections = await home.BuildAsync(view, library.Id, cancellationToken).ConfigureAwait(false);
         return sections.Count > 0 ? sections : [BrowseBlocks.EmptySection("empty", ViewBlocks.EmptyState(texts.Format(view.Language, TextKeys.CommonEmptyShelf)))];
-    }
-
-    private async Task<IReadOnlyList<ViewSection>> BrowseAsync(ViewRequest view, LibraryView library, CancellationToken cancellationToken)
-    {
-        var rows = await discover.BuildAsync(view.Viewer, view.Language, DiscoverRows.ForLibrary(TopKind(library.Type)?.ContentKind, Anime(library)), withCategory: false, cancellationToken)
-            .ConfigureAwait(false);
-        return rows.Count > 0 ? rows : [BrowseBlocks.EmptySection("unavailable", ViewBlocks.EmptyState(texts.Format(view.Language, TextKeys.BrowseDiscoverUnavailable)))];
     }
 
     private async Task<IReadOnlyList<ViewSection>> ShelfAsync(ViewRequest view, LibraryView library, CancellationToken cancellationToken)

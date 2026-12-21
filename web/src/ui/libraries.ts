@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { unwrap, type ApiClient } from '../api/client';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
+import { providersKey, storedProviders } from '../metadata/providers';
 
 export type LibraryView = components['schemas']['LibraryView'];
 export type LibraryInput = components['schemas']['LibraryInput'];
@@ -134,9 +135,14 @@ export function hasPreviewFrames(type: LibraryTypeView | undefined): boolean {
   return type?.kinds.some((k) => k.engine === videoEngine && k.flags.includes('listed')) === true;
 }
 
-/** Episode ordering and file numbering (D48) belong to series of the series content kind. */
+/** File numbering (D48) belongs to series of the series content kind. */
 export function hasEpisodeSettings(type: LibraryTypeView | undefined): boolean {
   return type?.series === true && type.contentKind === 'series';
+}
+
+/** The episode ordering (D48, D169 (8)) belongs to every series type: its providers report the orderings. */
+export function hasEpisodeOrdering(type: LibraryTypeView | undefined): boolean {
+  return type?.series === true;
 }
 
 /** The metadata language (D120) applies to types whose items match a content kind. */
@@ -176,9 +182,6 @@ export const ageStages = ['0', '6', '12', '16', '18'] as const;
 /** Standard von `POST /libraries` ohne `ratingCountry` (LibraryService). */
 export const defaultRatingCountry = 'US';
 
-/** Episodenordnungen ohne TVDB-Provider (D48, `EpisodeOrderings` im Metadaten-Modul). Die API hat keine Liste dazu. */
-export const episodeOrderings = ['tmdb.aired', 'file'] as const;
-
 /** Schlüssel in `Library.Settings` (PascalCase, DATA_MODEL, D48). */
 const orderingKey = 'EpisodeOrdering';
 const numberingKey = 'FileNumbering';
@@ -201,6 +204,8 @@ export interface LibraryDraft {
   readonly language: string;
   /** Clips only: '' = not rated, otherwise one of `ageStages`. */
   readonly defaultAgeRating: string;
+  /** Ordered metadata provider ids; `null` = the type's default (setting absent). */
+  readonly metadataProviders: readonly string[] | null;
 }
 
 function settingText(settings: LibraryView['settings'] | undefined, key: string): string {
@@ -225,6 +230,7 @@ export function draftFrom(library?: LibraryView, type = ''): LibraryDraft {
     fileNumbering: settingText(library?.settings, numberingKey),
     language: settingText(library?.settings, languageKey),
     defaultAgeRating: settingNumber(library?.settings, defaultAgeRatingKey),
+    metadataProviders: storedProviders(library?.settings),
   };
 }
 
@@ -248,13 +254,13 @@ export function toLibraryInput(draft: LibraryDraft, original: LibraryView | unde
   const baseCountry = original?.ratingCountry ?? defaultRatingCountry;
   const country = draft.ratingCountry.trim().toUpperCase();
   const before = { ...((original?.settings ?? {}) as Record<string, unknown>) };
-  const episodes = hasEpisodeSettings(type);
   const filler = isFillerLibraryType(type);
   const folders = hasLibraryFolders(type);
-  const set = (value: string) => (episodes && value.trim() !== '' ? value.trim() : undefined);
-  const changes: Record<string, string | number | undefined> = {
-    [orderingKey]: set(draft.episodeOrdering),
-    [numberingKey]: set(draft.fileNumbering),
+  const set = (allowed: boolean, value: string) => (allowed && value.trim() !== '' ? value.trim() : undefined);
+  const changes: Record<string, string | number | readonly string[] | undefined> = {
+    [orderingKey]: set(hasEpisodeOrdering(type), draft.episodeOrdering),
+    [numberingKey]: set(hasEpisodeSettings(type), draft.fileNumbering),
+    [providersKey]: draft.metadataProviders ?? undefined,
     [languageKey]: !hasMetadataLanguage(type) || !folders || draft.language.trim() === '' ? undefined : draft.language.trim(),
     [defaultAgeRatingKey]: filler && draft.defaultAgeRating !== '' ? Number(draft.defaultAgeRating) : undefined,
   };

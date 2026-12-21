@@ -80,9 +80,9 @@ public sealed class EndpointTests(PostgresFixture postgres)
         string[] expected =
         [
             "DELETE secrets/{name}", "DELETE store/{scope}/{key}", "DELETE switches/{name}", "GET admin/ping", "GET counters", "GET image", "GET items",
-            "GET libraries", "GET locks", "GET problem", "GET secrets/{name}", "GET settings", "GET store/{scope}", "GET store/{scope}/{key}", "GET whoami",
-            "POST audit", "POST events", "POST jobs", "POST locks/{suffix}", "POST notices", "PUT secrets/{name}", "PUT store/{scope}/{key}",
-            "PUT switches/{name}",
+            "GET libraries", "GET locks", "GET meta-calls", "GET problem", "GET secrets/{name}", "GET settings", "GET store/{scope}",
+            "GET store/{scope}/{key}", "GET whoami", "POST audit", "POST events", "POST jobs", "POST locks/{suffix}", "POST meta-mode/{mode}",
+            "POST notices", "PUT secrets/{name}", "PUT store/{scope}/{key}", "PUT switches/{name}",
         ];
         Assert.Equal(expected.Order(StringComparer.Ordinal), operations.Order(StringComparer.Ordinal));
 

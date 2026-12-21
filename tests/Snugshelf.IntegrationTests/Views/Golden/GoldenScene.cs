@@ -15,6 +15,7 @@ using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Social;
 using Snugshelf.IntegrationTests.YouTube;
 using Snugshelf.LibraryTypes.Video;
+using Snugshelf.Metadata.Anime;
 using Snugshelf.Metadata.Playlists;
 using Snugshelf.Metadata.Refresh;
 
@@ -24,7 +25,9 @@ namespace Snugshelf.IntegrationTests.Views.Golden;
 /// The fixed data set of the golden views: a fake clock, the users Jane (the viewer), Bob (reviews and recommends) and
 /// Carl (blocked by Jane) with fixed ids and names, the libraries Filme, Privat (hidden from Jane), Serien (show with
 /// specials, two seasons and episodes), Clips and YouTube (live through <see cref="FakeYouTube"/>, linked for Jane), and
-/// the per-user rows the built-in routes read. <see cref="Names"/> maps every seeded id to a stable token.
+/// the per-user rows the built-in routes read. <see cref="Names"/> maps every seeded id to a stable token. With the
+/// catalogue (<see cref="GoldenCatalogue"/>) also TMDB and AniList answers, the library Anime (Frieren), TMDB ids on
+/// Arrival, Verborgen, Dark, Frieren and Amy Adams, and Jane's wish for Severance; without it no catalogue provider.
 /// </summary>
 internal sealed class GoldenScene : IAsyncDisposable
 {
@@ -40,7 +43,9 @@ internal sealed class GoldenScene : IAsyncDisposable
     private readonly Dictionary<string, Genre> _genres = new(StringComparer.Ordinal);
     private int _fixedCount;
 
-    private GoldenScene(ItemHost host) => Host = host;
+    private readonly bool _catalogue;
+
+    private GoldenScene(ItemHost host, bool catalogue) => (Host, _catalogue) = (host, catalogue);
 
     public ItemHost Host { get; }
 
@@ -90,7 +95,9 @@ internal sealed class GoldenScene : IAsyncDisposable
 
     public Guid Channel { get; private set; }
 
-    public static async Task<GoldenScene> StartAsync(DatabaseKind kind, PostgresFixture postgres)
+    public Guid Anime { get; private set; }
+
+    public static async Task<GoldenScene> StartAsync(DatabaseKind kind, PostgresFixture postgres, bool catalogue = false)
     {
         var time = new FakeTimeProvider(Start);
         var fake = YouTubeFake();
@@ -98,8 +105,10 @@ internal sealed class GoldenScene : IAsyncDisposable
         {
             YouTubeHosts.Configure(s, fake, time);
             s.AddSingleton<IHomeSeedSource>(new FixedSeed());
+            if (catalogue)
+                GoldenCatalogue.Use(s, GoldenCatalogue.Tmdb(), GoldenCatalogue.AniList(), time);
         });
-        var scene = new GoldenScene(host);
+        var scene = new GoldenScene(host, catalogue);
         try
         {
             await scene.SeedAsync();
@@ -246,8 +255,30 @@ internal sealed class GoldenScene : IAsyncDisposable
         }
 
         await YouTubeHosts.SeedLinkAsync(Host, JaneId, Start.AddDays(-1));
+        if (_catalogue)
+            await SeedCatalogueAsync();
         BrowseSeed.InvalidateVisibility(Host);
         Kit = await ViewTestKit.CreateAsync(Host.Host, Host.Client, Jane.Auth);
+    }
+
+    private async Task SeedCatalogueAsync()
+    {
+        Anime = Name((await Host.CreateLibraryAsync("Anime", LibraryTypeNames.Shows, Host.Folder("anime"), new { Anime = true })).Id, "lib-anime");
+        await AccessAsync(JaneId, Movies, Shows, Clips, YouTube, Anime);
+        await using (var db = await Host.ContextAsync())
+        {
+            var frieren = Item(db, Anime, "frieren", new SeedItem("Frieren", VideoKinds.Show, Year: 2023, AddedAt: Start.AddDays(-7), Genres: ["Animation"]));
+            db.ExternalIds.AddRange(
+                new ExternalId { ItemId = HiddenMovie, Provider = "tmdb", Value = GoldenCatalogue.HiddenMovieTmdb },
+                new ExternalId { ItemId = Dark, Provider = "tmdb", Value = GoldenCatalogue.DarkTmdb },
+                new ExternalId { ItemId = frieren, Provider = "tmdb", Value = GoldenCatalogue.FrierenTmdb });
+            await db.SaveChangesAsync(Ct);
+            await db.People.Where(p => p.Id == Person)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.ProviderId, "tmdb").SetProperty(p => p.ProviderKey, GoldenCatalogue.AmyAdamsTmdb), Ct);
+        }
+        await Host.Host.Services.GetRequiredService<AnimeMappingStore>()
+            .ReplaceAsync(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(GoldenCatalogue.Mapping)), Ct);
+        Ok(await Host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "show", catalogueId = "tmdb:" + GoldenCatalogue.SeveranceTmdb }, JaneId));
     }
 
     private async Task<Guid> ChannelAsync(string name) =>

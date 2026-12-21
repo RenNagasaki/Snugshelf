@@ -42,7 +42,7 @@ public sealed class RequestViews(
         var defaults = targets.Where(t => t.IsDefault).GroupBy(t => (t.ContentKind, t.Quality)).ToDictionary(g => g.Key, g => g.First().Name);
         var progress = await ProgressAsync(db, requests, cancellationToken).ConfigureAwait(false);
         var visible = await VisibleAsync(db, actor, requests, cancellationToken).ConfigureAwait(false);
-        var posterUrls = await posters.SignAsync(actor.UserId, requests.Select(r => r.PosterPath), cancellationToken).ConfigureAwait(false);
+        var posterUrls = await posters.SignAsync(actor.UserId, requests.Select(r => r.PosterPath is { } path ? new PosterRef(r.CatalogueProvider, path) : null), cancellationToken).ConfigureAwait(false);
 
         return [.. requests.Select(r =>
         {
@@ -53,7 +53,7 @@ public sealed class RequestViews(
             var overrides = ArrRequestOverrides.Parse(r.TargetSettings);
             return new RequestView(
                 r.Id, r.UserId, names.GetValueOrDefault(r.UserId), r.Kind, RequestTitleIds.Of(r), r.Title, r.Year,
-                r.PosterPath is { } path ? posterUrls.GetValueOrDefault(path) : null, r.Is4K, r.Seasons, r.Status, r.TargetId, targetName, fallback,
+                r.PosterPath is { } path ? posterUrls.GetValueOrDefault(new PosterRef(r.CatalogueProvider, path)) : null, r.Is4K, r.Seasons, r.Status, r.TargetId, targetName, fallback,
                 overrides?.QualityProfileId, overrides?.RootFolderPath, overrides?.Tags is { } tags ? [.. tags] : null, r.FailureCode, r.DecidedByUserId, r.DecidedAt, r.DeclineReason, r.CreatedAt, r.SentAt,
                 r.AvailableAt, progress.TryGetValue(r.Id, out var p) ? p : null, visible.Contains((r.UserId, r.Kind, RequestTitleIds.Of(r))), r.Version);
         })];

@@ -1,0 +1,1629 @@
+{
+  "route": "discover/show/tmdb:95396",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "discover/show/tmdb:95396",
+      "title": "Severance",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "image",
+                "v": 1,
+                "props": {
+                  "url": {
+                    "$bind": "view.poster"
+                  },
+                  "aspect": "2:3"
+                },
+                "a11y": {
+                  "decorative": true
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "title"
+                  },
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "labels.availability"
+                  },
+                  "style": "headline"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "labels.meta"
+                  },
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "overview"
+                  },
+                  "style": "body"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "DiscoverDetailsView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:95396",
+              "title": "Severance",
+              "originalTitle": "Severance",
+              "year": 2022,
+              "tagline": null,
+              "overview": "Work and life, severed.",
+              "genres": [
+                "Drama"
+              ],
+              "runtimeMinutes": 50,
+              "contentRating": null,
+              "ageRating": null,
+              "rating": 84,
+              "voteCount": 3000,
+              "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+              "backdropUrl": null,
+              "gallery": [],
+              "trailers": [
+                {
+                  "key": "xEQP4VVuyrY",
+                  "name": "Teaser",
+                  "type": "Teaser",
+                  "language": "en"
+                }
+              ],
+              "cast": [
+                {
+                  "personId": "{id-1}",
+                  "name": "Adam Scott",
+                  "kind": "actor",
+                  "role": "Mark Scout",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-1}"
+                  }
+                }
+              ],
+              "crew": [],
+              "itemId": null,
+              "watchlist": true,
+              "availability": {
+                "standard": {
+                  "state": "none",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "labels": {
+                "subtitle": "2022",
+                "meta": "2022 · 50 Min.",
+                "runtime": "50 Min."
+              },
+              "view": {
+                "route": "discover/show/tmdb:95396",
+                "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780"
+              }
+            },
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:95396/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "addWish",
+                    "method": "PUT",
+                    "url": "/api/v1/discover/watchlist",
+                    "body": {
+                      "kind": "show",
+                      "catalogueId": "tmdb:95396"
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "removeWish",
+                    "method": "DELETE",
+                    "url": "/api/v1/discover/watchlist/show/tmdb:95396"
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Trailer"
+                },
+                "action": {
+                  "type": "handoff",
+                  "url": "https://www.youtube.com/watch?v=xEQP4VVuyrY",
+                  "label": "Trailer"
+                },
+                "a11y": {
+                  "label": "Trailer"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "DiscoverTitleView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:95396",
+              "title": "Severance",
+              "year": 2022,
+              "overview": "Work and life, severed.",
+              "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+              "itemId": null,
+              "watchlist": true,
+              "availability": {
+                "standard": {
+                  "state": "none",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "seasons": [
+                {
+                  "number": 1,
+                  "name": "Season 1",
+                  "episodeCount": 2,
+                  "airDate": "2022-02-17",
+                  "standard": "none",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "17. Februar 2022"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 2,
+                  "name": "Season 2",
+                  "episodeCount": 2,
+                  "airDate": "2025-01-16",
+                  "standard": "none",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "16. Januar 2025"
+                  },
+                  "view": {}
+                }
+              ],
+              "rights": {
+                "canRequest": false,
+                "canRequest4K": false,
+                "canRequestAdvanced": false,
+                "autoApprove": false,
+                "autoApprove4K": false,
+                "movieQuotaRemaining": null,
+                "showQuotaRemaining": null,
+                "hasDefaultTarget": false,
+                "hasDefault4KTarget": false
+              },
+              "requestable": true,
+              "labels": {
+                "subtitle": "2022",
+                "meta": "2022 · 2 Staffeln"
+              },
+              "view": {
+                "route": "discover/show/tmdb:95396",
+                "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+              }
+            },
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:95396",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "item-state",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "seasons",
+          "title": "Staffeln",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "body"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    },
+                    "style": "secondary"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "caption"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "DiscoverSeasonView",
+            "items": [
+              {
+                "number": 1,
+                "name": "Season 1",
+                "episodeCount": 2,
+                "airDate": "2022-02-17",
+                "standard": "none",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "17. Februar 2022"
+                },
+                "view": {}
+              },
+              {
+                "number": 2,
+                "name": "Season 2",
+                "episodeCount": 2,
+                "airDate": "2025-01-16",
+                "standard": "none",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "16. Januar 2025"
+                },
+                "view": {}
+              }
+            ],
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:95396",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "name"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "role"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverCreditView",
+            "items": [
+              {
+                "personId": "{id-1}",
+                "name": "Adam Scott",
+                "kind": "actor",
+                "role": "Mark Scout",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{id-1}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:95396/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "discover/show/tmdb:95396",
+      "title": "Severance",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "subtitle": {
+                "$bind": "labels.availability"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "overview"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              },
+              "backdrop": {
+                "$bind": "view.backdrop"
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverDetailsView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:95396",
+              "title": "Severance",
+              "originalTitle": "Severance",
+              "year": 2022,
+              "tagline": null,
+              "overview": "Work and life, severed.",
+              "genres": [
+                "Drama"
+              ],
+              "runtimeMinutes": 50,
+              "contentRating": null,
+              "ageRating": null,
+              "rating": 84,
+              "voteCount": 3000,
+              "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+              "backdropUrl": null,
+              "gallery": [],
+              "trailers": [
+                {
+                  "key": "xEQP4VVuyrY",
+                  "name": "Teaser",
+                  "type": "Teaser",
+                  "language": "en"
+                }
+              ],
+              "cast": [
+                {
+                  "personId": "{id-1}",
+                  "name": "Adam Scott",
+                  "kind": "actor",
+                  "role": "Mark Scout",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-1}"
+                  }
+                }
+              ],
+              "crew": [],
+              "itemId": null,
+              "watchlist": true,
+              "availability": {
+                "standard": {
+                  "state": "none",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "labels": {
+                "subtitle": "2022",
+                "meta": "2022 · 50 Min.",
+                "runtime": "50 Min."
+              },
+              "view": {
+                "route": "discover/show/tmdb:95396",
+                "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780"
+              }
+            },
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:95396/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "addWish",
+                    "method": "PUT",
+                    "url": "/api/v1/discover/watchlist",
+                    "body": {
+                      "kind": "show",
+                      "catalogueId": "tmdb:95396"
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "removeWish",
+                    "method": "DELETE",
+                    "url": "/api/v1/discover/watchlist/show/tmdb:95396"
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Trailer",
+                  "icon": "play"
+                },
+                "action": {
+                  "type": "engine",
+                  "engine": "trailer-embed",
+                  "params": {
+                    "videoKey": "xEQP4VVuyrY",
+                    "site": "youtube"
+                  }
+                },
+                "a11y": {
+                  "label": "Trailer"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "DiscoverTitleView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:95396",
+              "title": "Severance",
+              "year": 2022,
+              "overview": "Work and life, severed.",
+              "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+              "itemId": null,
+              "watchlist": true,
+              "availability": {
+                "standard": {
+                  "state": "none",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "seasons": [
+                {
+                  "number": 1,
+                  "name": "Season 1",
+                  "episodeCount": 2,
+                  "airDate": "2022-02-17",
+                  "standard": "none",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "17. Februar 2022"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 2,
+                  "name": "Season 2",
+                  "episodeCount": 2,
+                  "airDate": "2025-01-16",
+                  "standard": "none",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "16. Januar 2025"
+                  },
+                  "view": {}
+                }
+              ],
+              "rights": {
+                "canRequest": false,
+                "canRequest4K": false,
+                "canRequestAdvanced": false,
+                "autoApprove": false,
+                "autoApprove4K": false,
+                "movieQuotaRemaining": null,
+                "showQuotaRemaining": null,
+                "hasDefaultTarget": false,
+                "hasDefault4KTarget": false
+              },
+              "requestable": true,
+              "labels": {
+                "subtitle": "2022",
+                "meta": "2022 · 2 Staffeln"
+              },
+              "view": {
+                "route": "discover/show/tmdb:95396",
+                "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+              }
+            },
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:95396",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "item-state",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "seasons",
+          "title": "Staffeln",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "body"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    },
+                    "style": "secondary"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "caption"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "DiscoverSeasonView",
+            "items": [
+              {
+                "number": 1,
+                "name": "Season 1",
+                "episodeCount": 2,
+                "airDate": "2022-02-17",
+                "standard": "none",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "17. Februar 2022"
+                },
+                "view": {}
+              },
+              {
+                "number": 2,
+                "name": "Season 2",
+                "episodeCount": 2,
+                "airDate": "2025-01-16",
+                "standard": "none",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "16. Januar 2025"
+                },
+                "view": {}
+              }
+            ],
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:95396",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "castRow",
+            "v": 1
+          },
+          "data": {
+            "model": "DiscoverCreditView",
+            "items": [
+              {
+                "personId": "{id-1}",
+                "name": "Adam Scott",
+                "kind": "actor",
+                "role": "Mark Scout",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{id-1}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:95396/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "discover/show/tmdb:95396",
+      "title": "Severance",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "subtitle": {
+                "$bind": "labels.availability"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "overview"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              },
+              "backdrop": {
+                "$bind": "view.backdrop"
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverDetailsView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:95396",
+              "title": "Severance",
+              "originalTitle": "Severance",
+              "year": 2022,
+              "tagline": null,
+              "overview": "Work and life, severed.",
+              "genres": [
+                "Drama"
+              ],
+              "runtimeMinutes": 50,
+              "contentRating": null,
+              "ageRating": null,
+              "rating": 84,
+              "voteCount": 3000,
+              "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+              "backdropUrl": null,
+              "gallery": [],
+              "trailers": [
+                {
+                  "key": "xEQP4VVuyrY",
+                  "name": "Teaser",
+                  "type": "Teaser",
+                  "language": "en"
+                }
+              ],
+              "cast": [
+                {
+                  "personId": "{id-1}",
+                  "name": "Adam Scott",
+                  "kind": "actor",
+                  "role": "Mark Scout",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-1}"
+                  }
+                }
+              ],
+              "crew": [],
+              "itemId": null,
+              "watchlist": true,
+              "availability": {
+                "standard": {
+                  "state": "none",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "labels": {
+                "subtitle": "2022",
+                "meta": "2022 · 50 Min.",
+                "runtime": "50 Min."
+              },
+              "view": {
+                "route": "discover/show/tmdb:95396",
+                "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780"
+              }
+            },
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:95396/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "addWish",
+                    "method": "PUT",
+                    "url": "/api/v1/discover/watchlist",
+                    "body": {
+                      "kind": "show",
+                      "catalogueId": "tmdb:95396"
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "removeWish",
+                    "method": "DELETE",
+                    "url": "/api/v1/discover/watchlist/show/tmdb:95396"
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Trailer",
+                  "icon": "play"
+                },
+                "action": {
+                  "type": "engine",
+                  "engine": "trailer-embed",
+                  "params": {
+                    "videoKey": "xEQP4VVuyrY",
+                    "site": "youtube"
+                  }
+                },
+                "a11y": {
+                  "label": "Trailer"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "DiscoverTitleView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:95396",
+              "title": "Severance",
+              "year": 2022,
+              "overview": "Work and life, severed.",
+              "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+              "itemId": null,
+              "watchlist": true,
+              "availability": {
+                "standard": {
+                  "state": "none",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "seasons": [
+                {
+                  "number": 1,
+                  "name": "Season 1",
+                  "episodeCount": 2,
+                  "airDate": "2022-02-17",
+                  "standard": "none",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "17. Februar 2022"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 2,
+                  "name": "Season 2",
+                  "episodeCount": 2,
+                  "airDate": "2025-01-16",
+                  "standard": "none",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "16. Januar 2025"
+                  },
+                  "view": {}
+                }
+              ],
+              "rights": {
+                "canRequest": false,
+                "canRequest4K": false,
+                "canRequestAdvanced": false,
+                "autoApprove": false,
+                "autoApprove4K": false,
+                "movieQuotaRemaining": null,
+                "showQuotaRemaining": null,
+                "hasDefaultTarget": false,
+                "hasDefault4KTarget": false
+              },
+              "requestable": true,
+              "labels": {
+                "subtitle": "2022",
+                "meta": "2022 · 2 Staffeln"
+              },
+              "view": {
+                "route": "discover/show/tmdb:95396",
+                "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+              }
+            },
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:95396",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "item-state",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "seasons",
+          "title": "Staffeln",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "body"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    },
+                    "style": "secondary"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "caption"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "DiscoverSeasonView",
+            "items": [
+              {
+                "number": 1,
+                "name": "Season 1",
+                "episodeCount": 2,
+                "airDate": "2022-02-17",
+                "standard": "none",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "17. Februar 2022"
+                },
+                "view": {}
+              },
+              {
+                "number": 2,
+                "name": "Season 2",
+                "episodeCount": 2,
+                "airDate": "2025-01-16",
+                "standard": "none",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "16. Januar 2025"
+                },
+                "view": {}
+              }
+            ],
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:95396",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "castRow",
+            "v": 1
+          },
+          "data": {
+            "model": "DiscoverCreditView",
+            "items": [
+              {
+                "personId": "{id-1}",
+                "name": "Adam Scott",
+                "kind": "actor",
+                "role": "Mark Scout",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{id-1}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:95396/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "discover/show/tmdb:95396",
+      "title": "Severance",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "subtitle": {
+                "$bind": "labels.availability"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "overview"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              },
+              "backdrop": {
+                "$bind": "view.backdrop"
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverDetailsView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:95396",
+              "title": "Severance",
+              "originalTitle": "Severance",
+              "year": 2022,
+              "tagline": null,
+              "overview": "Work and life, severed.",
+              "genres": [
+                "Drama"
+              ],
+              "runtimeMinutes": 50,
+              "contentRating": null,
+              "ageRating": null,
+              "rating": 84,
+              "voteCount": 3000,
+              "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+              "backdropUrl": null,
+              "gallery": [],
+              "trailers": [
+                {
+                  "key": "xEQP4VVuyrY",
+                  "name": "Teaser",
+                  "type": "Teaser",
+                  "language": "en"
+                }
+              ],
+              "cast": [
+                {
+                  "personId": "{id-1}",
+                  "name": "Adam Scott",
+                  "kind": "actor",
+                  "role": "Mark Scout",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-1}"
+                  }
+                }
+              ],
+              "crew": [],
+              "itemId": null,
+              "watchlist": true,
+              "availability": {
+                "standard": {
+                  "state": "none",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "labels": {
+                "subtitle": "2022",
+                "meta": "2022 · 50 Min.",
+                "runtime": "50 Min."
+              },
+              "view": {
+                "route": "discover/show/tmdb:95396",
+                "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780"
+              }
+            },
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:95396/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "addWish",
+                    "method": "PUT",
+                    "url": "/api/v1/discover/watchlist",
+                    "body": {
+                      "kind": "show",
+                      "catalogueId": "tmdb:95396"
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "removeWish",
+                    "method": "DELETE",
+                    "url": "/api/v1/discover/watchlist/show/tmdb:95396"
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "DiscoverTitleView",
+            "item": {
+              "kind": "show",
+              "catalogueId": "tmdb:95396",
+              "title": "Severance",
+              "year": 2022,
+              "overview": "Work and life, severed.",
+              "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+              "itemId": null,
+              "watchlist": true,
+              "availability": {
+                "standard": {
+                  "state": "none",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "seasons": [
+                {
+                  "number": 1,
+                  "name": "Season 1",
+                  "episodeCount": 2,
+                  "airDate": "2022-02-17",
+                  "standard": "none",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "17. Februar 2022"
+                  },
+                  "view": {}
+                },
+                {
+                  "number": 2,
+                  "name": "Season 2",
+                  "episodeCount": 2,
+                  "airDate": "2025-01-16",
+                  "standard": "none",
+                  "uhd": "none",
+                  "labels": {
+                    "subtitle": "2 Folgen",
+                    "airDate": "16. Januar 2025"
+                  },
+                  "view": {}
+                }
+              ],
+              "rights": {
+                "canRequest": false,
+                "canRequest4K": false,
+                "canRequestAdvanced": false,
+                "autoApprove": false,
+                "autoApprove4K": false,
+                "movieQuotaRemaining": null,
+                "showQuotaRemaining": null,
+                "hasDefaultTarget": false,
+                "hasDefault4KTarget": false
+              },
+              "requestable": true,
+              "labels": {
+                "subtitle": "2022",
+                "meta": "2022 · 2 Staffeln"
+              },
+              "view": {
+                "route": "discover/show/tmdb:95396",
+                "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+              }
+            },
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:95396",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "item-state",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "seasons",
+          "title": "Staffeln",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "body"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    },
+                    "style": "secondary"
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "caption"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "DiscoverSeasonView",
+            "items": [
+              {
+                "number": 1,
+                "name": "Season 1",
+                "episodeCount": 2,
+                "airDate": "2022-02-17",
+                "standard": "none",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "17. Februar 2022"
+                },
+                "view": {}
+              },
+              {
+                "number": 2,
+                "name": "Season 2",
+                "episodeCount": 2,
+                "airDate": "2025-01-16",
+                "standard": "none",
+                "uhd": "none",
+                "labels": {
+                  "subtitle": "2 Folgen",
+                  "airDate": "16. Januar 2025"
+                },
+                "view": {}
+              }
+            ],
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/show/tmdb:95396",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "castRow",
+            "v": 1
+          },
+          "data": {
+            "model": "DiscoverCreditView",
+            "items": [
+              {
+                "personId": "{id-1}",
+                "name": "Adam Scott",
+                "kind": "actor",
+                "role": "Mark Scout",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{id-1}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/show/tmdb:95396/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

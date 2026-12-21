@@ -1,4 +1,6 @@
 using Snugshelf.Addons.Abstractions.Views;
+using Snugshelf.Core.Catalogue.Providers;
+using Snugshelf.Metadata.Discover;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Appearance;
 using Snugshelf.Server.Localization;
@@ -10,12 +12,15 @@ namespace Snugshelf.Server.Views.Routes.Other;
 
 /// <summary>
 /// <c>about</c> (VIEWS.md 8.2): server name and logo, the version, the source code offer of AGPL-3.0 section 13 (an
-/// <c>openUrl</c> to the source of the running version, a hand-off without a web engine), the TMDB notice and the
-/// bundled programs with their sources. The full third-party license text can be hundreds of KiB, more than a document
+/// <c>openUrl</c> to the source of the running version, a hand-off without a web engine), the attribution notice of every
+/// registered catalogue provider that has one (whether active or not: a notice is about the software, not the
+/// configuration) and the bundled programs with their sources. The full third-party license text can be hundreds of KiB, more than a document
 /// may carry, so it opens on the WebUI about page. Sources: <c>getSystemInfo</c>, <c>getThirdPartyLicenses</c>,
 /// <c>getAppearance</c>.
 /// </summary>
-public sealed class AboutViewRoute(ISystemInfo system, IThirdPartyLicenses licenses, AppearanceService appearance, WebUiPages pages, IServerTexts texts) : IViewRoute
+public sealed class AboutViewRoute(
+    ISystemInfo system, IThirdPartyLicenses licenses, AppearanceService appearance, WebUiPages pages, IServerTexts texts,
+    ICatalogueProviderRegistry catalogue, ICatalogueProviders providers, CatalogueLabels labels) : IViewRoute
 {
     public const string Route = "about";
     public const string ServerSection = "server";
@@ -44,7 +49,11 @@ public sealed class AboutViewRoute(ISystemInfo system, IThirdPartyLicenses licen
         var source = new List<Block> { ViewBlocks.Text(Text(TextKeys.OtherAboutAgpl), "body") };
         if (Uri.TryCreate(info.SourceUrl, UriKind.Absolute, out var sourceUrl) && sourceUrl.Scheme == Uri.UriSchemeHttps)
             source.Add(ViewBlocks.Button(Text(TextKeys.OtherAboutSource), new OpenUrlAction { Url = sourceUrl.AbsoluteUri }, style: "primary"));
-        source.Add(ViewBlocks.Text(Text(TextKeys.OtherAboutTmdb), "caption"));
+        foreach (var provider in catalogue.All)
+        {
+            if (providers.Find(provider.Id)?.AttributionLabelKey is { } key)
+                source.Add(ViewBlocks.Text(labels.Provider(language, provider.Id, provider.AddonId, key), "caption"));
+        }
 
         var sections = new List<ViewSection>
         {

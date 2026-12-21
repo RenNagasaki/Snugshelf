@@ -137,7 +137,7 @@ public sealed class SimilarItemsTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Without_tmdb_or_when_tmdb_fails_the_answer_is_503_and_a_cached_answer_survives_an_outage(DatabaseKind kind)
+    public async Task Without_a_catalogue_provider_the_answer_is_409_when_tmdb_fails_503_and_a_cached_answer_survives_an_outage(DatabaseKind kind)
     {
         var web = new FakeWeb().Json("/3/movie/603/recommendations", MatrixRecommendations);
         await using (var noTmdb = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web, withTmdb: false)))
@@ -146,7 +146,7 @@ public sealed class SimilarItemsTests(PostgresFixture postgres)
             var matrix = (await BrowseSeed.AddAsync(noTmdb, library.Id, new SeedItem("The Matrix")))[0];
             await TmdbAsync(noTmdb, (matrix.Id, "603"));
             var response = await noTmdb.SendAsync(HttpMethod.Get, $"/items/{matrix.Id}/similar");
-            Assert.Equal((HttpStatusCode.ServiceUnavailable, "metadata.provider_unavailable"), (response.StatusCode, await ItemHost.CodeAsync(response)));
+            Assert.Equal((HttpStatusCode.Conflict, "feature.unavailable"), (response.StatusCode, await ItemHost.CodeAsync(response)));
         }
 
         await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));

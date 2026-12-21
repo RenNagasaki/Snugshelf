@@ -134,7 +134,6 @@
       "genres": "Genres"
     },
     "tabsLabel": "Bereiche von {{library}}",
-    "noDiscover": "Diese Bibliothek hat keinen Stöbern-Bereich.",
     "genres": {
       "title": "Genres",
       "none": "Noch keine Genres in dieser Bibliothek.",

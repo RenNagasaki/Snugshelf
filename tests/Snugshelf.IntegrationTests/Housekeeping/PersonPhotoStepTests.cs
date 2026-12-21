@@ -6,6 +6,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Metadata.Housekeeping;
 using Snugshelf.Metadata.Images;
+using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.IntegrationTests.Housekeeping;
 
@@ -21,9 +22,9 @@ public sealed class PersonPhotoStepTests(PostgresFixture postgres)
         await using var h = await HousekeepingHost.StartAsync(kind, postgres);
         var store = h.Host.Services.GetRequiredService<ImageStore>();
         var day = PersonPhotoStep.MinAge;
-        var referenced = ImageStore.PersonPhotoPathFor("/kept.jpg");
-        var orphan = ImageStore.PersonPhotoPathFor("/orphan.jpg");
-        var young = ImageStore.PersonPhotoPathFor("/young.jpg");
+        var referenced = ImageStore.PersonPhotoPathFor(TmdbIds.ProviderId, "/kept.jpg");
+        var orphan = ImageStore.PersonPhotoPathFor(TmdbIds.ProviderId, "/orphan.jpg");
+        var young = ImageStore.PersonPhotoPathFor(TmdbIds.ProviderId, "/young.jpg");
         var files = new Dictionary<string, (string Path, TimeSpan Age)>
         {
             ["referenced"] = (referenced, day * 3),

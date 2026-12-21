@@ -5,12 +5,15 @@ import { useTranslation } from 'react-i18next';
 import { useServices } from '../app/context';
 import { PageHeader } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
-import { discoverLibraryType } from '../discover/discover';
+import { libraryPlaceLists, useDiscoverLists, type DiscoverListsView } from '../discover/catalogueLists';
+import { listedProviderIds, storedProviders, useMetadataProviders, type MetadataProviderView } from '../metadata/providers';
 import { OnlyInApp } from '../ui/OnlyInApp';
 import { isDrawableLibrary, libraryQuery, useLibraryTypes, type LibraryTypeView, type LibraryView } from '../ui/libraries';
 import './library.css';
 
 export type LibraryTab = 'start' | 'browse' | 'shelf' | 'collections' | 'genres';
+
+const emptyLists: DiscoverListsView = { providers: [] };
 
 const tabPaths = {
   start: '/library/$id',
@@ -20,10 +23,23 @@ const tabPaths = {
   genres: '/library/$id/genres',
 } as const;
 
-/** Tabs of a library (D155): Stoebern only where the library type has a Discover area (movies and shows). */
-export function libraryTabs(type: LibraryTypeView | undefined): LibraryTab[] {
-  const discover = discoverLibraryType(type?.contentKind) !== null;
-  return discover ? ['start', 'browse', 'shelf', 'collections', 'genres'] : ['start', 'shelf', 'collections', 'genres'];
+/**
+ * Stoebern exists (D169 (6), amends VIEWS.md 8.2) while `libraryPlaceLists` has a list for the library. While the lists or
+ * the metadata providers load, a library that lists any provider keeps the tab, so the bar does not jump.
+ */
+export function hasLibraryBrowse(
+  lists: DiscoverListsView | undefined,
+  library: Pick<LibraryView, 'type' | 'settings'>,
+  type: LibraryTypeView | undefined,
+  providers: readonly MetadataProviderView[] | undefined,
+): boolean {
+  if (lists === undefined || providers === undefined) return listedProviderIds(storedProviders(library.settings), type).length > 0;
+  return libraryPlaceLists(lists, library, type, providers).length > 0;
+}
+
+/** Tabs of a library (D155): Stoebern only with `hasLibraryBrowse`. */
+export function libraryTabs(browse: boolean): LibraryTab[] {
+  return browse ? ['start', 'browse', 'shelf', 'collections', 'genres'] : ['start', 'shelf', 'collections', 'genres'];
 }
 
 /** Arrow keys, Home and End move the focus between the tab links; Tab leaves the bar as usual. */
@@ -47,13 +63,21 @@ function moveFocus(event: KeyboardEvent<HTMLElement>) {
 }
 
 /** Tab bar of links; the active tab is the URL, the router marks its link with `aria-current="page"`. */
-export function LibraryTabBar({ library }: { readonly library: Pick<LibraryView, 'id' | 'name' | 'type'> }) {
+export function LibraryTabBar({ library }: { readonly library: Pick<LibraryView, 'id' | 'name' | 'type' | 'settings'> }) {
   const { t } = useTranslation();
   const types = useLibraryTypes();
+  const lists = useDiscoverLists();
+  const providers = useMetadataProviders();
+  const browse = hasLibraryBrowse(
+    lists.isError ? emptyLists : lists.data,
+    library,
+    types.data?.get(library.type),
+    providers.isError ? [] : providers.data,
+  );
   return (
     <nav className="library-tabs" aria-label={t('library.tabsLabel', { library: library.name })} onKeyDown={moveFocus}>
       <ul>
-        {libraryTabs(types.data?.get(library.type)).map((tab) => (
+        {libraryTabs(browse).map((tab) => (
           <li key={tab}>
             <Link to={tabPaths[tab]} params={{ id: library.id }} activeOptions={{ exact: true, includeSearch: false }}>
               {t(`library.tabs.${tab}`)}

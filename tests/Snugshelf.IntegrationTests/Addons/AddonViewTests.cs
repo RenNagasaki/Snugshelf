@@ -150,6 +150,7 @@ public sealed class AddonViewTests(PostgresFixture postgres)
         var expectedTabs = new List<(string, string, string)>
         {
             ("library", "Start", $"library/{scene.Library}"),
+            ("browse", "Browse", $"library/{scene.Library}/browse"),
             ($"addon:{Books}:authors", "Authors", tabRoute),
         };
         var listUrl = $"/api/v1/items?libraryId={scene.Library:D}";

@@ -1,0 +1,2270 @@
+{
+  "route": "library/{lib-shows}/browse",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "library/{lib-shows}/browse",
+      "title": "Serien",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Start",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}/start",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Start"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Stöbern",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}/browse",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Stöbern"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Regal",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}/shelf",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Regal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Kollektionen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}/collections",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Kollektionen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Genres",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-shows}/genres",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Genres"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "shows-trending",
+          "title": "Im Trend",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:70523",
+                "title": "Dark",
+                "year": 2017,
+                "overview": "Dark.",
+                "posterUrl": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": "{dark}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "available",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2017",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:70523",
+                  "poster": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:95396",
+                "title": "Severance",
+                "year": 2022,
+                "overview": "Severance.",
+                "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": null,
+                "watchlist": true,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2022"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:95396",
+                  "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=trending&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-popular",
+          "title": "Beliebt",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:1396",
+                "title": "Breaking Bad",
+                "year": 2008,
+                "overview": "Breaking Bad.",
+                "posterUrl": "api/v1/images/tmdb/bb.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 89,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2008"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:1396",
+                  "poster": "api/v1/images/tmdb/bb.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=popular&kind=show&page=1",
+              "next": "/api/v1/discover?category=shows&list=popular&kind=show&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-onTheAir",
+          "title": "Läuft gerade",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:95396",
+                "title": "Severance",
+                "year": 2022,
+                "overview": "Severance.",
+                "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": null,
+                "watchlist": true,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2022"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:95396",
+                  "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=onTheAir&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-airingToday",
+          "title": "Heute neu",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:4614",
+                "title": "NCIS",
+                "year": 2003,
+                "overview": "NCIS.",
+                "posterUrl": null,
+                "rating": 76,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2003"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:4614"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=airingToday&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-upcoming",
+          "title": "Bald neu",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:300002",
+                "title": "Neue Serie",
+                "year": 2027,
+                "overview": "Neue Serie.",
+                "posterUrl": "api/v1/images/tmdb/neu.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2027"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:300002",
+                  "poster": "api/v1/images/tmdb/neu.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=upcoming&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Full": {
+      "format": 1,
+      "route": "library/{lib-shows}/browse",
+      "title": "Serien",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "browse",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-shows}/start"
+                },
+                {
+                  "key": "browse",
+                  "label": "Stöbern",
+                  "route": "library/{lib-shows}/browse"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-shows}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-shows}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-shows}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "shows-trending",
+          "title": "Im Trend",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:70523",
+                "title": "Dark",
+                "year": 2017,
+                "overview": "Dark.",
+                "posterUrl": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": "{dark}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "available",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2017",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:70523",
+                  "poster": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:95396",
+                "title": "Severance",
+                "year": 2022,
+                "overview": "Severance.",
+                "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": null,
+                "watchlist": true,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2022"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:95396",
+                  "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=trending&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-popular",
+          "title": "Beliebt",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:1396",
+                "title": "Breaking Bad",
+                "year": 2008,
+                "overview": "Breaking Bad.",
+                "posterUrl": "api/v1/images/tmdb/bb.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 89,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2008"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:1396",
+                  "poster": "api/v1/images/tmdb/bb.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=popular&kind=show&page=1",
+              "next": "/api/v1/discover?category=shows&list=popular&kind=show&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-onTheAir",
+          "title": "Läuft gerade",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:95396",
+                "title": "Severance",
+                "year": 2022,
+                "overview": "Severance.",
+                "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": null,
+                "watchlist": true,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2022"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:95396",
+                  "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=onTheAir&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-airingToday",
+          "title": "Heute neu",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:4614",
+                "title": "NCIS",
+                "year": 2003,
+                "overview": "NCIS.",
+                "posterUrl": null,
+                "rating": 76,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2003"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:4614"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=airingToday&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-upcoming",
+          "title": "Bald neu",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:300002",
+                "title": "Neue Serie",
+                "year": 2027,
+                "overview": "Neue Serie.",
+                "posterUrl": "api/v1/images/tmdb/neu.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2027"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:300002",
+                  "poster": "api/v1/images/tmdb/neu.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=upcoming&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Apple": {
+      "format": 1,
+      "route": "library/{lib-shows}/browse",
+      "title": "Serien",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "browse",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-shows}/start"
+                },
+                {
+                  "key": "browse",
+                  "label": "Stöbern",
+                  "route": "library/{lib-shows}/browse"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-shows}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-shows}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-shows}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "shows-trending",
+          "title": "Im Trend",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:70523",
+                "title": "Dark",
+                "year": 2017,
+                "overview": "Dark.",
+                "posterUrl": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": "{dark}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "available",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2017",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:70523",
+                  "poster": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:95396",
+                "title": "Severance",
+                "year": 2022,
+                "overview": "Severance.",
+                "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": null,
+                "watchlist": true,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2022"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:95396",
+                  "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=trending&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-popular",
+          "title": "Beliebt",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:1396",
+                "title": "Breaking Bad",
+                "year": 2008,
+                "overview": "Breaking Bad.",
+                "posterUrl": "api/v1/images/tmdb/bb.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 89,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2008"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:1396",
+                  "poster": "api/v1/images/tmdb/bb.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=popular&kind=show&page=1",
+              "next": "/api/v1/discover?category=shows&list=popular&kind=show&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-onTheAir",
+          "title": "Läuft gerade",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:95396",
+                "title": "Severance",
+                "year": 2022,
+                "overview": "Severance.",
+                "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": null,
+                "watchlist": true,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2022"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:95396",
+                  "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=onTheAir&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-airingToday",
+          "title": "Heute neu",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:4614",
+                "title": "NCIS",
+                "year": 2003,
+                "overview": "NCIS.",
+                "posterUrl": null,
+                "rating": 76,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2003"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:4614"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=airingToday&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-upcoming",
+          "title": "Bald neu",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:300002",
+                "title": "Neue Serie",
+                "year": 2027,
+                "overview": "Neue Serie.",
+                "posterUrl": "api/v1/images/tmdb/neu.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2027"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:300002",
+                  "poster": "api/v1/images/tmdb/neu.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=upcoming&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Tv": {
+      "format": 1,
+      "route": "library/{lib-shows}/browse",
+      "title": "Serien",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "browse",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-shows}/start"
+                },
+                {
+                  "key": "browse",
+                  "label": "Stöbern",
+                  "route": "library/{lib-shows}/browse"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-shows}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-shows}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-shows}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "shows-trending",
+          "title": "Im Trend",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:70523",
+                "title": "Dark",
+                "year": 2017,
+                "overview": "Dark.",
+                "posterUrl": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": "{dark}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "available",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2017",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:70523",
+                  "poster": "api/v1/images/tmdb/dark.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:95396",
+                "title": "Severance",
+                "year": 2022,
+                "overview": "Severance.",
+                "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": null,
+                "watchlist": true,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2022"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:95396",
+                  "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=trending&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-popular",
+          "title": "Beliebt",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:1396",
+                "title": "Breaking Bad",
+                "year": 2008,
+                "overview": "Breaking Bad.",
+                "posterUrl": "api/v1/images/tmdb/bb.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 89,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2008"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:1396",
+                  "poster": "api/v1/images/tmdb/bb.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=popular&kind=show&page=1",
+              "next": "/api/v1/discover?category=shows&list=popular&kind=show&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-onTheAir",
+          "title": "Läuft gerade",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:95396",
+                "title": "Severance",
+                "year": 2022,
+                "overview": "Severance.",
+                "posterUrl": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": null,
+                "watchlist": true,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2022"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:95396",
+                  "poster": "api/v1/images/tmdb/severance.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=onTheAir&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-airingToday",
+          "title": "Heute neu",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:4614",
+                "title": "NCIS",
+                "year": 2003,
+                "overview": "NCIS.",
+                "posterUrl": null,
+                "rating": 76,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2003"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:4614"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=airingToday&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "shows-upcoming",
+          "title": "Bald neu",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:300002",
+                "title": "Neue Serie",
+                "year": 2027,
+                "overview": "Neue Serie.",
+                "posterUrl": "api/v1/images/tmdb/neu.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2027"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:300002",
+                  "poster": "api/v1/images/tmdb/neu.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=shows&list=upcoming&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    }
+  }
+}

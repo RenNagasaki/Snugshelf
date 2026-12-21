@@ -1,6 +1,6 @@
 using Snugshelf.Core.Items;
 using Snugshelf.Core.LiveTv;
-using Snugshelf.Metadata.Refresh;
+using Snugshelf.Metadata.Discover;
 
 namespace Snugshelf.Server.Views.Engine;
 
@@ -9,10 +9,11 @@ namespace Snugshelf.Server.Views.Engine;
 /// Live TV only for a user who sees a channel or may create one. Views drop their entries; the operations keep their
 /// own answers.
 /// </summary>
-public sealed class ViewFeatures(ITmdbClientProvider tmdb, ILiveTvChannels channels)
+public sealed class ViewFeatures(CatalogueAccess catalogue, ILiveTvChannels channels)
 {
-    /// <summary>A catalogue provider (TMDB today) is configured.</summary>
-    public bool CatalogueProvider => tmdb.Client is not null;
+    /// <summary>Any registered catalogue provider is active (one snapshot per call).</summary>
+    public async Task<bool> CatalogueAsync(CancellationToken cancellationToken) =>
+        await catalogue.FeatureAsync(cancellationToken).ConfigureAwait(false) is null;
 
     public async Task<bool> LiveTvAsync(ItemViewer viewer, CancellationToken cancellationToken)
     {

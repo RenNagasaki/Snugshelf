@@ -1,0 +1,1449 @@
+{
+  "route": "discover/movie/tmdb:329865",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "discover/movie/tmdb:329865",
+      "title": "Arrival",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "image",
+                "v": 1,
+                "props": {
+                  "url": {
+                    "$bind": "view.poster"
+                  },
+                  "aspect": "2:3"
+                },
+                "a11y": {
+                  "decorative": true
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "title"
+                  },
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "labels.availability"
+                  },
+                  "style": "headline"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "labels.meta"
+                  },
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "overview"
+                  },
+                  "style": "body"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "DiscoverDetailsView",
+            "item": {
+              "kind": "movie",
+              "catalogueId": "tmdb:329865",
+              "title": "Arrival",
+              "originalTitle": "Arrival",
+              "year": 2016,
+              "tagline": "Why are they here?",
+              "overview": "Twelve ships land.",
+              "genres": [
+                "Science Fiction",
+                "Drama"
+              ],
+              "runtimeMinutes": 116,
+              "contentRating": "PG-13",
+              "ageRating": 12,
+              "rating": 76,
+              "voteCount": 18000,
+              "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+              "backdropUrl": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280",
+              "gallery": [
+                {
+                  "kind": "backdrop",
+                  "thumbUrl": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w300",
+                  "url": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280",
+                  "width": 1920,
+                  "height": 1080
+                },
+                {
+                  "kind": "poster",
+                  "thumbUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                  "url": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                  "width": 500,
+                  "height": 750
+                },
+                {
+                  "kind": "poster",
+                  "thumbUrl": "api/v1/images/tmdb/arrival-de.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                  "url": "api/v1/images/tmdb/arrival-de.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                  "width": 500,
+                  "height": 750
+                }
+              ],
+              "trailers": [
+                {
+                  "key": "tFMo3UJ4B4g",
+                  "name": "Official Trailer",
+                  "type": "Trailer",
+                  "language": "en"
+                }
+              ],
+              "cast": [
+                {
+                  "personId": "{amy-adams}",
+                  "name": "Amy Adams",
+                  "kind": "actor",
+                  "role": "Louise Banks",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{amy-adams}"
+                  }
+                },
+                {
+                  "personId": "{id-1}",
+                  "name": "Jeremy Renner",
+                  "kind": "actor",
+                  "role": "Ian Donnelly",
+                  "photoUrl": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-1}",
+                    "poster": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "crew": [
+                {
+                  "personId": "{id-2}",
+                  "name": "Denis Villeneuve",
+                  "kind": "director",
+                  "role": "Director",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-2}"
+                  }
+                },
+                {
+                  "personId": "{id-3}",
+                  "name": "Eric Heisserer",
+                  "kind": "writer",
+                  "role": "Screenplay",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-3}"
+                  }
+                }
+              ],
+              "itemId": "{arrival}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "available",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "labels": {
+                "subtitle": "2016",
+                "meta": "2016 · 1 Std. 56 Min. · PG-13",
+                "runtime": "1 Std. 56 Min.",
+                "ageRating": "PG-13",
+                "availability": "Steht in deinem Regal"
+              },
+              "view": {
+                "route": "discover/movie/tmdb:329865",
+                "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                "backdrop": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280"
+              }
+            },
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/movie/tmdb:329865/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "addWish",
+                    "method": "PUT",
+                    "url": "/api/v1/discover/watchlist",
+                    "body": {
+                      "kind": "movie",
+                      "catalogueId": "tmdb:329865"
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "removeWish",
+                    "method": "DELETE",
+                    "url": "/api/v1/discover/watchlist/movie/tmdb:329865"
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Trailer"
+                },
+                "action": {
+                  "type": "handoff",
+                  "url": "https://www.youtube.com/watch?v=tFMo3UJ4B4g",
+                  "label": "Trailer"
+                },
+                "a11y": {
+                  "label": "Trailer"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "DiscoverTitleView",
+            "item": {
+              "kind": "movie",
+              "catalogueId": "tmdb:329865",
+              "title": "Arrival",
+              "year": 2016,
+              "overview": "Twelve ships land.",
+              "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+              "itemId": "{arrival}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "available",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "seasons": [],
+              "rights": {
+                "canRequest": false,
+                "canRequest4K": false,
+                "canRequestAdvanced": false,
+                "autoApprove": false,
+                "autoApprove4K": false,
+                "movieQuotaRemaining": null,
+                "showQuotaRemaining": null,
+                "hasDefaultTarget": false,
+                "hasDefault4KTarget": false
+              },
+              "requestable": true,
+              "labels": {
+                "subtitle": "2016",
+                "meta": "2016",
+                "availability": "Steht in deinem Regal"
+              },
+              "view": {
+                "route": "discover/movie/tmdb:329865",
+                "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+              }
+            },
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/movie/tmdb:329865",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "item-state",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "name"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "name"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "role"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverCreditView",
+            "items": [
+              {
+                "personId": "{amy-adams}",
+                "name": "Amy Adams",
+                "kind": "actor",
+                "role": "Louise Banks",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{amy-adams}"
+                }
+              },
+              {
+                "personId": "{id-1}",
+                "name": "Jeremy Renner",
+                "kind": "actor",
+                "role": "Ian Donnelly",
+                "photoUrl": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                "labels": {},
+                "view": {
+                  "route": "person/{id-1}",
+                  "poster": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/movie/tmdb:329865/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "discover/movie/tmdb:329865",
+      "title": "Arrival",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "subtitle": {
+                "$bind": "labels.availability"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "overview"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              },
+              "backdrop": {
+                "$bind": "view.backdrop"
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverDetailsView",
+            "item": {
+              "kind": "movie",
+              "catalogueId": "tmdb:329865",
+              "title": "Arrival",
+              "originalTitle": "Arrival",
+              "year": 2016,
+              "tagline": "Why are they here?",
+              "overview": "Twelve ships land.",
+              "genres": [
+                "Science Fiction",
+                "Drama"
+              ],
+              "runtimeMinutes": 116,
+              "contentRating": "PG-13",
+              "ageRating": 12,
+              "rating": 76,
+              "voteCount": 18000,
+              "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+              "backdropUrl": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280",
+              "gallery": [
+                {
+                  "kind": "backdrop",
+                  "thumbUrl": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w300",
+                  "url": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280",
+                  "width": 1920,
+                  "height": 1080
+                },
+                {
+                  "kind": "poster",
+                  "thumbUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                  "url": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                  "width": 500,
+                  "height": 750
+                },
+                {
+                  "kind": "poster",
+                  "thumbUrl": "api/v1/images/tmdb/arrival-de.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                  "url": "api/v1/images/tmdb/arrival-de.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                  "width": 500,
+                  "height": 750
+                }
+              ],
+              "trailers": [
+                {
+                  "key": "tFMo3UJ4B4g",
+                  "name": "Official Trailer",
+                  "type": "Trailer",
+                  "language": "en"
+                }
+              ],
+              "cast": [
+                {
+                  "personId": "{amy-adams}",
+                  "name": "Amy Adams",
+                  "kind": "actor",
+                  "role": "Louise Banks",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{amy-adams}"
+                  }
+                },
+                {
+                  "personId": "{id-1}",
+                  "name": "Jeremy Renner",
+                  "kind": "actor",
+                  "role": "Ian Donnelly",
+                  "photoUrl": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-1}",
+                    "poster": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "crew": [
+                {
+                  "personId": "{id-2}",
+                  "name": "Denis Villeneuve",
+                  "kind": "director",
+                  "role": "Director",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-2}"
+                  }
+                },
+                {
+                  "personId": "{id-3}",
+                  "name": "Eric Heisserer",
+                  "kind": "writer",
+                  "role": "Screenplay",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-3}"
+                  }
+                }
+              ],
+              "itemId": "{arrival}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "available",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "labels": {
+                "subtitle": "2016",
+                "meta": "2016 · 1 Std. 56 Min. · PG-13",
+                "runtime": "1 Std. 56 Min.",
+                "ageRating": "PG-13",
+                "availability": "Steht in deinem Regal"
+              },
+              "view": {
+                "route": "discover/movie/tmdb:329865",
+                "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                "backdrop": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280"
+              }
+            },
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/movie/tmdb:329865/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "addWish",
+                    "method": "PUT",
+                    "url": "/api/v1/discover/watchlist",
+                    "body": {
+                      "kind": "movie",
+                      "catalogueId": "tmdb:329865"
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "removeWish",
+                    "method": "DELETE",
+                    "url": "/api/v1/discover/watchlist/movie/tmdb:329865"
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Trailer",
+                  "icon": "play"
+                },
+                "action": {
+                  "type": "engine",
+                  "engine": "trailer-embed",
+                  "params": {
+                    "videoKey": "tFMo3UJ4B4g",
+                    "site": "youtube"
+                  }
+                },
+                "a11y": {
+                  "label": "Trailer"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "DiscoverTitleView",
+            "item": {
+              "kind": "movie",
+              "catalogueId": "tmdb:329865",
+              "title": "Arrival",
+              "year": 2016,
+              "overview": "Twelve ships land.",
+              "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+              "itemId": "{arrival}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "available",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "seasons": [],
+              "rights": {
+                "canRequest": false,
+                "canRequest4K": false,
+                "canRequestAdvanced": false,
+                "autoApprove": false,
+                "autoApprove4K": false,
+                "movieQuotaRemaining": null,
+                "showQuotaRemaining": null,
+                "hasDefaultTarget": false,
+                "hasDefault4KTarget": false
+              },
+              "requestable": true,
+              "labels": {
+                "subtitle": "2016",
+                "meta": "2016",
+                "availability": "Steht in deinem Regal"
+              },
+              "view": {
+                "route": "discover/movie/tmdb:329865",
+                "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+              }
+            },
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/movie/tmdb:329865",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "item-state",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "castRow",
+            "v": 1
+          },
+          "data": {
+            "model": "DiscoverCreditView",
+            "items": [
+              {
+                "personId": "{amy-adams}",
+                "name": "Amy Adams",
+                "kind": "actor",
+                "role": "Louise Banks",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{amy-adams}"
+                }
+              },
+              {
+                "personId": "{id-1}",
+                "name": "Jeremy Renner",
+                "kind": "actor",
+                "role": "Ian Donnelly",
+                "photoUrl": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                "labels": {},
+                "view": {
+                  "route": "person/{id-1}",
+                  "poster": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/movie/tmdb:329865/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "discover/movie/tmdb:329865",
+      "title": "Arrival",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "subtitle": {
+                "$bind": "labels.availability"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "overview"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              },
+              "backdrop": {
+                "$bind": "view.backdrop"
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverDetailsView",
+            "item": {
+              "kind": "movie",
+              "catalogueId": "tmdb:329865",
+              "title": "Arrival",
+              "originalTitle": "Arrival",
+              "year": 2016,
+              "tagline": "Why are they here?",
+              "overview": "Twelve ships land.",
+              "genres": [
+                "Science Fiction",
+                "Drama"
+              ],
+              "runtimeMinutes": 116,
+              "contentRating": "PG-13",
+              "ageRating": 12,
+              "rating": 76,
+              "voteCount": 18000,
+              "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+              "backdropUrl": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280",
+              "gallery": [
+                {
+                  "kind": "backdrop",
+                  "thumbUrl": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w300",
+                  "url": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280",
+                  "width": 1920,
+                  "height": 1080
+                },
+                {
+                  "kind": "poster",
+                  "thumbUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                  "url": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                  "width": 500,
+                  "height": 750
+                },
+                {
+                  "kind": "poster",
+                  "thumbUrl": "api/v1/images/tmdb/arrival-de.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                  "url": "api/v1/images/tmdb/arrival-de.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                  "width": 500,
+                  "height": 750
+                }
+              ],
+              "trailers": [
+                {
+                  "key": "tFMo3UJ4B4g",
+                  "name": "Official Trailer",
+                  "type": "Trailer",
+                  "language": "en"
+                }
+              ],
+              "cast": [
+                {
+                  "personId": "{amy-adams}",
+                  "name": "Amy Adams",
+                  "kind": "actor",
+                  "role": "Louise Banks",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{amy-adams}"
+                  }
+                },
+                {
+                  "personId": "{id-1}",
+                  "name": "Jeremy Renner",
+                  "kind": "actor",
+                  "role": "Ian Donnelly",
+                  "photoUrl": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-1}",
+                    "poster": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "crew": [
+                {
+                  "personId": "{id-2}",
+                  "name": "Denis Villeneuve",
+                  "kind": "director",
+                  "role": "Director",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-2}"
+                  }
+                },
+                {
+                  "personId": "{id-3}",
+                  "name": "Eric Heisserer",
+                  "kind": "writer",
+                  "role": "Screenplay",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-3}"
+                  }
+                }
+              ],
+              "itemId": "{arrival}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "available",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "labels": {
+                "subtitle": "2016",
+                "meta": "2016 · 1 Std. 56 Min. · PG-13",
+                "runtime": "1 Std. 56 Min.",
+                "ageRating": "PG-13",
+                "availability": "Steht in deinem Regal"
+              },
+              "view": {
+                "route": "discover/movie/tmdb:329865",
+                "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                "backdrop": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280"
+              }
+            },
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/movie/tmdb:329865/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "addWish",
+                    "method": "PUT",
+                    "url": "/api/v1/discover/watchlist",
+                    "body": {
+                      "kind": "movie",
+                      "catalogueId": "tmdb:329865"
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "removeWish",
+                    "method": "DELETE",
+                    "url": "/api/v1/discover/watchlist/movie/tmdb:329865"
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Trailer",
+                  "icon": "play"
+                },
+                "action": {
+                  "type": "engine",
+                  "engine": "trailer-embed",
+                  "params": {
+                    "videoKey": "tFMo3UJ4B4g",
+                    "site": "youtube"
+                  }
+                },
+                "a11y": {
+                  "label": "Trailer"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "DiscoverTitleView",
+            "item": {
+              "kind": "movie",
+              "catalogueId": "tmdb:329865",
+              "title": "Arrival",
+              "year": 2016,
+              "overview": "Twelve ships land.",
+              "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+              "itemId": "{arrival}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "available",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "seasons": [],
+              "rights": {
+                "canRequest": false,
+                "canRequest4K": false,
+                "canRequestAdvanced": false,
+                "autoApprove": false,
+                "autoApprove4K": false,
+                "movieQuotaRemaining": null,
+                "showQuotaRemaining": null,
+                "hasDefaultTarget": false,
+                "hasDefault4KTarget": false
+              },
+              "requestable": true,
+              "labels": {
+                "subtitle": "2016",
+                "meta": "2016",
+                "availability": "Steht in deinem Regal"
+              },
+              "view": {
+                "route": "discover/movie/tmdb:329865",
+                "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+              }
+            },
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/movie/tmdb:329865",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "item-state",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "castRow",
+            "v": 1
+          },
+          "data": {
+            "model": "DiscoverCreditView",
+            "items": [
+              {
+                "personId": "{amy-adams}",
+                "name": "Amy Adams",
+                "kind": "actor",
+                "role": "Louise Banks",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{amy-adams}"
+                }
+              },
+              {
+                "personId": "{id-1}",
+                "name": "Jeremy Renner",
+                "kind": "actor",
+                "role": "Ian Donnelly",
+                "photoUrl": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                "labels": {},
+                "view": {
+                  "route": "person/{id-1}",
+                  "poster": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/movie/tmdb:329865/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "discover/movie/tmdb:329865",
+      "title": "Arrival",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "subtitle": {
+                "$bind": "labels.availability"
+              },
+              "meta": {
+                "$bind": "labels.meta"
+              },
+              "overview": {
+                "$bind": "overview"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              },
+              "backdrop": {
+                "$bind": "view.backdrop"
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverDetailsView",
+            "item": {
+              "kind": "movie",
+              "catalogueId": "tmdb:329865",
+              "title": "Arrival",
+              "originalTitle": "Arrival",
+              "year": 2016,
+              "tagline": "Why are they here?",
+              "overview": "Twelve ships land.",
+              "genres": [
+                "Science Fiction",
+                "Drama"
+              ],
+              "runtimeMinutes": 116,
+              "contentRating": "PG-13",
+              "ageRating": 12,
+              "rating": 76,
+              "voteCount": 18000,
+              "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+              "backdropUrl": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280",
+              "gallery": [
+                {
+                  "kind": "backdrop",
+                  "thumbUrl": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w300",
+                  "url": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280",
+                  "width": 1920,
+                  "height": 1080
+                },
+                {
+                  "kind": "poster",
+                  "thumbUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                  "url": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                  "width": 500,
+                  "height": 750
+                },
+                {
+                  "kind": "poster",
+                  "thumbUrl": "api/v1/images/tmdb/arrival-de.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                  "url": "api/v1/images/tmdb/arrival-de.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                  "width": 500,
+                  "height": 750
+                }
+              ],
+              "trailers": [
+                {
+                  "key": "tFMo3UJ4B4g",
+                  "name": "Official Trailer",
+                  "type": "Trailer",
+                  "language": "en"
+                }
+              ],
+              "cast": [
+                {
+                  "personId": "{amy-adams}",
+                  "name": "Amy Adams",
+                  "kind": "actor",
+                  "role": "Louise Banks",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{amy-adams}"
+                  }
+                },
+                {
+                  "personId": "{id-1}",
+                  "name": "Jeremy Renner",
+                  "kind": "actor",
+                  "role": "Ian Donnelly",
+                  "photoUrl": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-1}",
+                    "poster": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "crew": [
+                {
+                  "personId": "{id-2}",
+                  "name": "Denis Villeneuve",
+                  "kind": "director",
+                  "role": "Director",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-2}"
+                  }
+                },
+                {
+                  "personId": "{id-3}",
+                  "name": "Eric Heisserer",
+                  "kind": "writer",
+                  "role": "Screenplay",
+                  "photoUrl": null,
+                  "labels": {},
+                  "view": {
+                    "route": "person/{id-3}"
+                  }
+                }
+              ],
+              "itemId": "{arrival}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "available",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "labels": {
+                "subtitle": "2016",
+                "meta": "2016 · 1 Std. 56 Min. · PG-13",
+                "runtime": "1 Std. 56 Min.",
+                "ageRating": "PG-13",
+                "availability": "Steht in deinem Regal"
+              },
+              "view": {
+                "route": "discover/movie/tmdb:329865",
+                "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w780",
+                "backdrop": "api/v1/images/tmdb/arrival-back.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w1280"
+              }
+            },
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/movie/tmdb:329865/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Merkregal"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watchlist",
+                  "on": {
+                    "type": "call",
+                    "operation": "addWish",
+                    "method": "PUT",
+                    "url": "/api/v1/discover/watchlist",
+                    "body": {
+                      "kind": "movie",
+                      "catalogueId": "tmdb:329865"
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "removeWish",
+                    "method": "DELETE",
+                    "url": "/api/v1/discover/watchlist/movie/tmdb:329865"
+                  }
+                },
+                "a11y": {
+                  "label": "Merkregal"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "DiscoverTitleView",
+            "item": {
+              "kind": "movie",
+              "catalogueId": "tmdb:329865",
+              "title": "Arrival",
+              "year": 2016,
+              "overview": "Twelve ships land.",
+              "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+              "itemId": "{arrival}",
+              "watchlist": false,
+              "availability": {
+                "standard": {
+                  "state": "available",
+                  "progress": null
+                },
+                "uhd": {
+                  "state": "none",
+                  "progress": null
+                }
+              },
+              "seasons": [],
+              "rights": {
+                "canRequest": false,
+                "canRequest4K": false,
+                "canRequestAdvanced": false,
+                "autoApprove": false,
+                "autoApprove4K": false,
+                "movieQuotaRemaining": null,
+                "showQuotaRemaining": null,
+                "hasDefaultTarget": false,
+                "hasDefault4KTarget": false
+              },
+              "requestable": true,
+              "labels": {
+                "subtitle": "2016",
+                "meta": "2016",
+                "availability": "Steht in deinem Regal"
+              },
+              "view": {
+                "route": "discover/movie/tmdb:329865",
+                "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+              }
+            },
+            "source": {
+              "operation": "discoverTitle",
+              "url": "/api/v1/discover/movie/tmdb:329865",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "item-state",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "cast",
+          "title": "Besetzung",
+          "block": {
+            "type": "castRow",
+            "v": 1
+          },
+          "data": {
+            "model": "DiscoverCreditView",
+            "items": [
+              {
+                "personId": "{amy-adams}",
+                "name": "Amy Adams",
+                "kind": "actor",
+                "role": "Louise Banks",
+                "photoUrl": null,
+                "labels": {},
+                "view": {
+                  "route": "person/{amy-adams}"
+                }
+              },
+              {
+                "personId": "{id-1}",
+                "name": "Jeremy Renner",
+                "kind": "actor",
+                "role": "Ian Donnelly",
+                "photoUrl": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                "labels": {},
+                "view": {
+                  "route": "person/{id-1}",
+                  "poster": "api/v1/images/tmdb/renner.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discoverTitleDetails",
+              "url": "/api/v1/discover/movie/tmdb:329865/details",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

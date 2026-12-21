@@ -1,5 +1,8 @@
+using Snugshelf.Addons.Abstractions.Catalogue;
 using Snugshelf.Core.Entities;
+using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.Metadata.Tests;
 
@@ -106,13 +109,13 @@ public sealed class TmdbTitleDetailsTests
         handler.On("/3/movie/2", $$"""{"id": 2, "title": "Videos", "videos": {"results": [{{string.Join(", ", videos)}}]} }""");
 
         var details = (await client.GetTitleDetailsAsync(DiscoverKind.Movie, "2", "en-US", "US", Ct))!;
-        var ranked = TrailerLanguages.Rank(details, ["en"]);
+        var ranked = TrailerLanguages.Rank(TmdbCatalogueProvider.DetailsOf(details, CatalogueContentKinds.Movie), ["en"]);
 
         Assert.Equal(
             ["new-official", "old-official", .. Enumerable.Range(12, 8).Reverse().Select(i => $"fan_trailer{i}")],
             ranked.Select(v => v.Key));
         Assert.Equal(
-            new TmdbVideo("new-official", "V new-official", "Teaser", "en", true, new DateTimeOffset(2021, 6, 23, 16, 0, 13, TimeSpan.Zero)),
+            new CatalogueVideo("new-official", "V new-official", "Teaser", "en", true, new DateTimeOffset(2021, 6, 23, 16, 0, 13, TimeSpan.Zero)),
             ranked[0]);
     }
 
@@ -139,7 +142,7 @@ public sealed class TmdbTitleDetailsTests
         var details = (await client.GetTitleDetailsAsync(DiscoverKind.Movie, "8", "de-DE", "DE", german, Ct))!;
 
         Assert.Equal(["de", "en"], german);
-        Assert.Equal(["de_official", "de_old_fan", "en_official", "en_newer_fan", "fr_trailer", "none_newest"], TrailerLanguages.Rank(details, german).Select(v => v.Key));
+        Assert.Equal(["de_official", "de_old_fan", "en_official", "en_newer_fan", "fr_trailer", "none_newest"], TrailerLanguages.Rank(TmdbCatalogueProvider.DetailsOf(details, CatalogueContentKinds.Movie), german).Select(v => v.Key));
         var query = Uri.UnescapeDataString(handler.Requests[0].RequestUri!.Query);
         Assert.Contains("&include_video_language=de,en,null", query, StringComparison.Ordinal);
         Assert.Single(handler.Requests);
@@ -148,7 +151,7 @@ public sealed class TmdbTitleDetailsTests
         Assert.Equal(["fr", "en"], TrailerLanguages.Of(null, "fr-FR"));
         Assert.Equal(["en", "de"], TrailerLanguages.Of("eng", "de-DE"));
         Assert.Equal(["en_official", "en_newer_fan", "de_official", "de_old_fan", "fr_trailer", "none_newest"],
-            TrailerLanguages.Rank(details, TrailerLanguages.Of("eng", "de-DE")).Select(v => v.Key));
+            TrailerLanguages.Rank(TmdbCatalogueProvider.DetailsOf(details, CatalogueContentKinds.Movie), TrailerLanguages.Of("eng", "de-DE")).Select(v => v.Key));
         // An audio language without an ISO 639-1 code falls back to the server language.
         Assert.Equal(["de", "en"], TrailerLanguages.Of("xyz", "de-DE"));
     }
@@ -164,7 +167,7 @@ public sealed class TmdbTitleDetailsTests
         var details = (await client.GetTitleDetailsAsync(DiscoverKind.Show, "9", "de-DE", "DE", languages, Ct))!;
 
         Assert.Equal("ja", details.OriginalLanguage);
-        Assert.Equal(["en_trailer", "ja_official", "none_video"], TrailerLanguages.Rank(details, languages).Select(v => v.Key));
+        Assert.Equal(["en_trailer", "ja_official", "none_video"], TrailerLanguages.Rank(TmdbCatalogueProvider.DetailsOf(details, CatalogueContentKinds.Movie), languages).Select(v => v.Key));
         Assert.Equal(2, handler.Requests.Count);
         Assert.Equal("?include_video_language=ja&api_key=v3key", Uri.UnescapeDataString(handler.Requests[1].RequestUri!.Query));
     }

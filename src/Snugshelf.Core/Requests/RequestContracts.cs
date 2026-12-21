@@ -218,11 +218,14 @@ public interface IWatchlistWriter
     Task AddAsync(ItemViewer viewer, DiscoverTitle title, CancellationToken cancellationToken);
 }
 
-/// <summary>Signed URLs of TMDB posters for one viewer, as Discover signs them (Metadata, D127).</summary>
+/// <summary>A stored poster of a catalogue provider: the provider id and its stored value (TMDB: <c>/abc.jpg</c>, else the image key).</summary>
+public sealed record PosterRef(string Provider, string Stored);
+
+/// <summary>Signed URLs of catalogue posters for one viewer, as Discover signs them (Metadata, D127, D169 (9)).</summary>
 public interface IDiscoverPosterUrls
 {
-    /// <summary>Poster path to relative URL; paths that are not TMDB image paths are left out.</summary>
-    Task<IReadOnlyDictionary<string, string>> SignAsync(Guid viewerId, IEnumerable<string?> posterPaths, CancellationToken cancellationToken);
+    /// <summary>Poster to relative URL; posters that are no valid stored image of their provider are left out.</summary>
+    Task<IReadOnlyDictionary<PosterRef, string>> SignAsync(Guid viewerId, IEnumerable<PosterRef?> posters, CancellationToken cancellationToken);
 }
 
 /// <summary>Request rights of the viewer for the dialog.</summary>
@@ -251,7 +254,10 @@ public sealed record DiscoverTitleView(
     bool Watchlist,
     Availability Availability,
     IReadOnlyList<DiscoverSeasonView> Seasons,
-    RequestRightsView Rights);
+    RequestRightsView Rights)
+{
+    public bool Requestable => RequestableTitles.IsRequestable(CatalogueId);
+}
 
 /// <summary>Client event <c>request-changed</c>: to the owner and admins. <c>cancelled</c> only as event, the row is gone.</summary>
 public sealed record RequestChangedClientEvent(Guid UserId, Guid RequestId, string Status) : IClientEvent
@@ -271,4 +277,17 @@ public sealed record RequestChangedClientEvent(Guid UserId, Guid RequestId, stri
         MediaRequestStatus.Declined => "declined",
         _ => "failed",
     };
+}
+
+/// <summary>
+/// Which catalogue titles can be requested (D169 (5)): until request backends (contract 1.5.0) only titles of the TMDB
+/// catalogue, the ids Radarr and Sonarr add by. <c>createRequest</c> refuses any other with 409 <c>media_request.no_target</c>,
+/// and views leave the request action out for them.
+/// </summary>
+public static class RequestableTitles
+{
+    public static bool IsRequestable(CatalogueId id) => TransitionalCatalogue.IsTmdb(id);
+
+    public static bool CanRequest(RequestRightsView rights, CatalogueId id) =>
+        (rights.CanRequest || rights.CanRequest4K) && IsRequestable(id);
 }

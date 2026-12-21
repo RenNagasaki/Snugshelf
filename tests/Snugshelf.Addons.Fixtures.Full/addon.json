@@ -1,7 +1,7 @@
 {
   "id": "org.example.full",
   "version": "1.2.0",
-  "contract": ">=1.1 <2",
+  "contract": ">=1.4 <2",
   "minServerVersion": "0.0.1",
   "entry": { "assembly": "Snugshelf.Addons.Fixtures.Full.dll", "type": "Snugshelf.Addons.Fixtures.Full.FullAddon" },
   "publisher": "Example",
@@ -21,6 +21,7 @@
     "steps": ["trim", "after-restore", "warm-up"],
     "healthChecks": ["status"],
     "themeSources": ["themes"],
+    "metadataProviders": ["fullmeta", "fullfiles"],
     "endpoints": [
       "GET store/{scope}",
       "GET store/{scope}/{key}",
@@ -44,7 +45,9 @@
       "GET whoami",
       "GET admin/ping",
       "GET problem",
-      "GET image"
+      "GET image",
+      "POST meta-mode/{mode}",
+      "GET meta-calls"
     ]
   },
   "storeSchemaVersion": 1

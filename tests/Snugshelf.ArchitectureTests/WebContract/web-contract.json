@@ -69,6 +69,11 @@
       "library.type_unavailable"
     ]
   },
+  "metadata": {
+    "errors": [
+      "metadata.no_provider"
+    ]
+  },
   "liveTv": {
     "errors": [
       "channel.audio_pins_full",

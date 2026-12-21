@@ -56,7 +56,7 @@ public sealed class RootViewRoute(
         string Text(string key) => texts.Format(language, key);
 
         var entries = new List<Entry> { new("home", "home", Text(TextKeys.ViewRootHome)) };
-        if (features.CatalogueProvider)
+        if (await features.CatalogueAsync(cancellationToken).ConfigureAwait(false))
             entries.Add(new("discover", "discover", Text(TextKeys.ViewRootDiscover)));
         if (await features.LiveTvAsync(request.Viewer, cancellationToken).ConfigureAwait(false))
             entries.Add(new("livetv", "livetv", Text(TextKeys.ViewRootLiveTv)));

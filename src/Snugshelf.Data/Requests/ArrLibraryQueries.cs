@@ -18,50 +18,61 @@ public static class ArrLibraryQueries
     /// <summary>Id lists go to the database in blocks of this size (SQLite variable limit).</summary>
     public const int IdChunk = 500;
 
-    /// <summary>Held titles per (kind, TMDB id), with a fixed number of queries per <see cref="IdChunk"/> ids.</summary>
-    public static async Task<Dictionary<(DiscoverKind Kind, string TmdbId), List<HeldTitle>>> HeldAsync(
-        SnugshelfDbContext db, IReadOnlyCollection<(DiscoverKind Kind, string TmdbId)> keys, DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>Held titles per (kind, catalogue id), with a fixed number of queries per <see cref="IdChunk"/> keys of a provider.</summary>
+    public static async Task<Dictionary<(DiscoverKind Kind, CatalogueId CatalogueId), List<HeldTitle>>> HeldAsync(
+        SnugshelfDbContext db, IReadOnlyCollection<(DiscoverKind Kind, CatalogueId CatalogueId)> keys, DateTimeOffset now, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(keys);
         var wanted = keys.ToHashSet();
-        var ids = wanted.Select(k => k.TmdbId).Distinct().ToList();
-        var rows = new List<(ExternalHolding Row, string TmdbId)>();
+        var rows = new List<(ExternalHolding Row, CatalogueId Id)>();
         var cutoff = now - ExternalHolding.MaxAge;
-        foreach (var chunk in ids.Chunk(IdChunk))
+        foreach (var byProvider in wanted.GroupBy(k => k.CatalogueId.Provider, StringComparer.Ordinal))
         {
-            var found = await (
-                    from c in db.ExternalHoldingCatalogueIds.AsNoTracking()
-                    join h in db.ExternalHoldings.AsNoTracking() on c.HoldingId equals h.Id
-                    where c.Provider == TransitionalCatalogue.TmdbProviderId && chunk.Contains(c.Key) && h.SyncedAt >= cutoff
-                    select new { Row = h, c.Key })
-                .ToListAsync(cancellationToken).ConfigureAwait(false);
-            rows.AddRange(found.Select(f => (f.Row, f.Key)));
+            var provider = byProvider.Key;
+            foreach (var chunk in byProvider.Select(k => k.CatalogueId.Key).Distinct().Chunk(IdChunk))
+            {
+                var found = await (
+                        from c in db.ExternalHoldingCatalogueIds.AsNoTracking()
+                        join h in db.ExternalHoldings.AsNoTracking() on c.HoldingId equals h.Id
+                        where c.Provider == provider && chunk.Contains(c.Key) && h.SyncedAt >= cutoff
+                        select new { Row = h, c.Key })
+                    .ToListAsync(cancellationToken).ConfigureAwait(false);
+                rows.AddRange(found.Select(f => (f.Row, CatalogueId.FromStored(provider, f.Key))));
+            }
         }
-        rows.RemoveAll(r => KindOf(r.Row) is not { } kind || !wanted.Contains((kind, r.TmdbId)));
+        rows.RemoveAll(r => KindOf(r.Row) is not { } kind || !wanted.Contains((kind, r.Id)));
         var held = await ToHeldAsync(db, [.. rows.Select(r => r.Row)], cancellationToken).ConfigureAwait(false);
         return rows.Where(r => held.ContainsKey(r.Row.Id))
-            .GroupBy(r => (KindOf(r.Row)!.Value, r.TmdbId))
+            .GroupBy(r => (KindOf(r.Row)!.Value, r.Id))
             .ToDictionary(g => g.Key, g => Ordered(g.Select(r => held[r.Row.Id])));
     }
 
-    /// <summary>Held titles of one title, matched by TMDB id or, when given, by TVDB id.</summary>
+    /// <summary>Held titles of one title, matched by any of its catalogue ids (its own and its alternate ids, such as tvdb).</summary>
     public static async Task<List<HeldTitle>> HeldForTitleAsync(
-        SnugshelfDbContext db, DiscoverKind kind, string tmdbId, string? tvdbId, DateTimeOffset now, CancellationToken cancellationToken)
+        SnugshelfDbContext db, DiscoverKind kind, IReadOnlyCollection<CatalogueId> ids, DateTimeOffset now, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
-        ArgumentException.ThrowIfNullOrEmpty(tmdbId);
+        ArgumentNullException.ThrowIfNull(ids);
+        if (ids.Count == 0)
+            return [];
         var cutoff = now - ExternalHolding.MaxAge;
         var contentKind = ExternalContentKinds.ToKey(kind.ToContentKind());
-        var catalogueRows = db.ExternalHoldingCatalogueIds.AsNoTracking();
-        catalogueRows = string.IsNullOrEmpty(tvdbId)
-            ? catalogueRows.Where(c => c.Provider == TransitionalCatalogue.TmdbProviderId && c.Key == tmdbId)
-            : catalogueRows.Where(c => (c.Provider == TransitionalCatalogue.TmdbProviderId && c.Key == tmdbId)
-                || (c.Provider == TransitionalCatalogue.TvdbProviderId && c.Key == tvdbId));
-        var holdingIds = catalogueRows.Select(c => c.HoldingId);
-        var rows = await db.ExternalHoldings.AsNoTracking()
-            .Where(h => h.ContentKind == contentKind && h.SyncedAt >= cutoff && holdingIds.Contains(h.Id))
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var holdingIds = new HashSet<Guid>();
+        foreach (var byProvider in ids.Distinct().GroupBy(i => i.Provider, StringComparer.Ordinal))
+        {
+            var provider = byProvider.Key;
+            var values = byProvider.Select(i => i.Key).ToList();
+            holdingIds.UnionWith(await db.ExternalHoldingCatalogueIds.AsNoTracking().Where(c => c.Provider == provider && values.Contains(c.Key))
+                .Select(c => c.HoldingId).ToListAsync(cancellationToken).ConfigureAwait(false));
+        }
+        var rows = new List<ExternalHolding>();
+        foreach (var chunk in holdingIds.Chunk(IdChunk))
+        {
+            rows.AddRange(await db.ExternalHoldings.AsNoTracking()
+                .Where(h => h.ContentKind == contentKind && h.SyncedAt >= cutoff && chunk.Contains(h.Id))
+                .ToListAsync(cancellationToken).ConfigureAwait(false));
+        }
         var held = await ToHeldAsync(db, rows, cancellationToken).ConfigureAwait(false);
         return Ordered(held.Values);
     }

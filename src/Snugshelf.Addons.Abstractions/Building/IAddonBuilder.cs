@@ -1,13 +1,16 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Addons.Abstractions.Catalogue;
 using Snugshelf.Addons.Abstractions.Events;
 using Snugshelf.Addons.Abstractions.Health;
 using Snugshelf.Addons.Abstractions.Http;
 using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Addons.Abstractions.Jobs;
-using Snugshelf.Addons.Abstractions.Lifecycle;
 using Snugshelf.Addons.Abstractions.LibraryTypes;
+using Snugshelf.Addons.Abstractions.Lifecycle;
+using Snugshelf.Addons.Abstractions.Metadata;
 using Snugshelf.Addons.Abstractions.Notifications;
+using Snugshelf.Addons.Abstractions.Providers;
 using Snugshelf.Addons.Abstractions.Security;
 using Snugshelf.Addons.Abstractions.Store;
 using Snugshelf.Addons.Abstractions.Texts;
@@ -212,4 +215,23 @@ public interface IAddonBuilder
     /// </summary>
     void AddNotificationKind<T>(string name)
         where T : class, IAddonNotificationDetails;
+
+    /// <summary>
+    /// A metadata provider <paramref name="id"/> (contract 1.4.0, <see cref="ProviderRules.IdPattern"/>, not prefixed),
+    /// listed in <c>contributes.metadataProviders</c>, with the translation <c>metadataProviders.&lt;id&gt;</c> in <c>en</c>.
+    /// Refused: an id a built-in provider or an addon earlier in id order registered, <c>file</c>, an identity key of an
+    /// earlier provider that this provider does not declare as its own, kinds no registered library type provides,
+    /// ordering names outside <see cref="ProviderRules.NamePattern"/>.
+    /// </summary>
+    void AddMetadataProvider<T>(string id)
+        where T : class, IMetadataProvider;
+
+    /// <summary>
+    /// A catalogue provider <paramref name="id"/> (contract 1.4.0), listed in <c>contributes.catalogueProviders</c>, with the
+    /// translations <c>catalogueProviders.&lt;id&gt;</c>, <c>catalogueLists.&lt;id&gt;.&lt;labelKey&gt;</c> of every list and
+    /// <c>catalogueGroups.&lt;id&gt;.&lt;groupKey&gt;</c> of every used group in <c>en</c>. The metadata provider of the same
+    /// addon may use the same id; it then shares the identity (external ids, people, collections).
+    /// </summary>
+    void AddCatalogueProvider<T>(string id)
+        where T : class, ICatalogueProvider;
 }

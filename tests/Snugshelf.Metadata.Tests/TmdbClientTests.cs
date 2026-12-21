@@ -1,6 +1,7 @@
 using System.Net;
 using Snugshelf.Core.Entities;
 using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.Metadata.Tests;
 
@@ -109,10 +110,10 @@ public sealed class TmdbClientTests
         Assert.Equal(TimeSpan.FromMinutes(136), record.Runtime);
         Assert.Equal(["Action"], record.Genres);
         Assert.Equal(["dystopia"], record.Tags);
-        Assert.Equal(("Matrix Collection", "2344"), (record.CollectionName, record.CollectionTmdbId));
+        Assert.Equal(("Matrix Collection", "2344"), (record.CollectionName, record.CollectionKey));
         Assert.Equal(new Dictionary<string, string> { ["tmdb"] = "603", ["imdb"] = "tt0133093" }, record.ExternalIds);
         Assert.Equal([CreditKind.Actor, CreditKind.Director], record.Credits.Select(c => c.Kind));
-        Assert.Equal("6384", record.Credits[0].TmdbId);
+        Assert.Equal(("6384", "tmdb"), (record.Credits[0].PersonKey, record.Credits[0].Provider));
         Assert.Equal(["https://image.tmdb.org/t/p/original/p.jpg", "https://image.tmdb.org/t/p/original/b.jpg"], record.Images.Select(i => i.Url!.AbsoluteUri));
         // v4-Lesetoken als Bearer, nie in der URL.
         Assert.Equal("Bearer", handler.Requests[0].Headers.Authorization!.Scheme);

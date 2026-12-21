@@ -1,5 +1,6 @@
 using Snugshelf.Core.Entities;
 using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.Metadata.Tests;
 

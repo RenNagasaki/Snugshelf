@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Snugshelf.Addons.Abstractions.Catalogue;
+using Snugshelf.Addons.Abstractions.Providers;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
@@ -8,15 +10,14 @@ using Snugshelf.Data.Items;
 using Snugshelf.Data.Social;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Images;
-using Snugshelf.Metadata.Providers;
-using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.Metadata.Items;
 
 /// <summary>
-/// <c>GET /items/{id}/extras</c> (D155 (11)): what the detail page of a library movie or show takes from TMDB through its TMDB
-/// id. <see cref="Trailers"/> ranked like the Discover detail page (viewer's trailer languages, official, newest, at most 10),
-/// <see cref="Gallery"/> signed like Discover, <see cref="Rating"/> 0 to 100 and <see cref="VoteCount"/> from TMDB.
+/// <c>GET /items/{id}/extras</c> (D155 (11)): what the detail page of a library movie or show takes from the catalogue
+/// provider of its catalogue id (D169 (10)). <see cref="Trailers"/> ranked like the Discover detail page (viewer's trailer
+/// languages, official, newest, at most 10), <see cref="Gallery"/> signed like Discover, <see cref="Rating"/> 0 to 100 and
+/// <see cref="VoteCount"/> from the provider.
 /// </summary>
 public sealed record ItemExtrasView(IReadOnlyList<DiscoverVideoView> Trailers, IReadOnlyList<DiscoverImageView> Gallery, int? Rating, int VoteCount)
 {
@@ -24,37 +25,44 @@ public sealed record ItemExtrasView(IReadOnlyList<DiscoverVideoView> Trailers, I
 }
 
 /// <summary>
-/// Extras of library items: empty for seasons and episodes, without a TMDB id, without a TMDB key or when TMDB fails (logged),
-/// never an error; <c>null</c> only for an item the viewer cannot see. TMDB answers come from <see cref="ITitleDetailsCache"/>,
-/// shared with the Discover detail page.
+/// Extras of library items: empty for seasons and episodes, without a catalogue id, when the provider of that id is not
+/// active or when it fails (logged), never an error; <c>null</c> only for an item the viewer cannot see. Provider answers
+/// come from <see cref="ITitleDetailsCache"/>, shared with the Discover detail page.
 /// </summary>
 public sealed partial class ItemExtrasService(
-    IDbContextFactory<SnugshelfDbContext> contexts, ITmdbClientProvider tmdb, ITitleDetailsCache detailsCache, CandidatePosters posters,
+    IDbContextFactory<SnugshelfDbContext> contexts, CatalogueAccess catalogue, ITitleDetailsCache detailsCache, CandidatePosters posters,
     IItemKinds kinds, ILogger<ItemExtrasService> logger)
 {
     public async Task<ItemExtrasView?> GetAsync(ItemViewer viewer, Guid id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(viewer);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var item = await db.VisibleItemsFor(viewer).Where(i => i.Id == id)
-            .Select(i => new { i.Kind, TmdbId = db.ExternalIds.Where(e => e.ItemId == i.Id && e.Provider == "tmdb").Select(e => e.Value).FirstOrDefault() })
-            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var item = await db.VisibleItemsFor(viewer).Where(i => i.Id == id).Select(i => new { i.Kind }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (item is null)
             return null;
-        var kind = kinds.DiscoverKindOf(item.Kind);
-        if (kind is null || !DiscoverService.IsTmdbNumber(item.TmdbId) || tmdb.Client is not { } client)
+        if (kinds.DiscoverKindOf(item.Kind) is not { } kind)
             return ItemExtrasView.Empty;
-        var tmdbId = item.TmdbId!.Trim();
+        var externalIds = await db.ExternalIds.AsNoTracking().Where(e => e.ItemId == id).OrderBy(e => e.Provider).Select(e => new { e.Provider, e.Value })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (catalogue.Registry.CatalogueIdOf(externalIds.Select(e => KeyValuePair.Create(e.Provider, e.Value.Trim()))) is not { } catalogueId)
+            return ItemExtrasView.Empty;
+        var snapshot = await catalogue.SnapshotAsync(cancellationToken).ConfigureAwait(false);
+        if (catalogue.ActiveProvider(snapshot, catalogueId.Provider) is not { } provider)
+            return ItemExtrasView.Empty;
+        var providerId = catalogueId.Provider;
         var (language, trailerLanguages) = await ViewerLanguages.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
-        TmdbTitleDetails? details;
+        CatalogueTitleDetails? details;
         try
         {
-            details = await detailsCache.GetAsync(client, kind.Value, tmdbId, language, DiscoverService.RegionOf(language), trailerLanguages, cancellationToken)
-                .ConfigureAwait(false);
+            details = await detailsCache.GetAsync(providerId, provider, new CatalogueDetailsQuery
+            {
+                Key = catalogueId.Key, ContentKind = CatalogueContent.Of(kind), Language = language,
+                RatingCountry = CatalogueContent.RegionOf(language), VideoLanguages = trailerLanguages,
+            }, cancellationToken).ConfigureAwait(false);
         }
-        catch (TmdbUnavailableException e)
+        catch (ProviderUnavailableException e)
         {
-            LogTmdbFailed(logger, e, id);
+            LogProviderFailed(logger, e, id);
             return ItemExtrasView.Empty;
         }
         if (details is null)
@@ -62,11 +70,12 @@ public sealed partial class ItemExtrasService(
         var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
         return new ItemExtrasView(
             [.. TrailerLanguages.Rank(details, trailerLanguages).Select(DiscoverVideoView.Of)],
-            DiscoverService.GalleryOf(details, (path, imageKind, size) => posters.DiscoverUrlFor(viewer.UserId, generation, path, imageKind, size)),
-            details.Rating,
+            DiscoverService.GalleryOf(details, (key, imageKind, size) =>
+                posters.DiscoverUrlFor(viewer.UserId, generation, providerId, ProviderImageKeys.StoredOf(providerId, key), imageKind, size)),
+            details.Title.Rating,
             details.VoteCount);
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "TMDB extras of item {ItemId} are unavailable, the detail page shows none.")]
-    private static partial void LogTmdbFailed(ILogger logger, Exception exception, Guid itemId);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Catalogue extras of item {ItemId} are unavailable, the detail page shows none.")]
+    private static partial void LogProviderFailed(ILogger logger, Exception exception, Guid itemId);
 }

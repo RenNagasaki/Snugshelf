@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Snugshelf.Addons.Abstractions;
 using Snugshelf.Addons.Abstractions.Building;
+using Snugshelf.Addons.Abstractions.Catalogue;
 using Snugshelf.Addons.Abstractions.Events;
 using Snugshelf.Addons.Abstractions.Health;
 using Snugshelf.Addons.Abstractions.Http;
@@ -9,6 +10,7 @@ using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Addons.Abstractions.Jobs;
 using Snugshelf.Addons.Abstractions.LibraryTypes;
 using Snugshelf.Addons.Abstractions.Lifecycle;
+using Snugshelf.Addons.Abstractions.Metadata;
 using Snugshelf.Addons.Abstractions.Notifications;
 using Snugshelf.Addons.Abstractions.Security;
 using Snugshelf.Addons.Abstractions.Store;
@@ -191,6 +193,18 @@ public sealed class AddonBuilder(AddonContext context) : IAddonBuilder
     {
         Contributions.LibraryTypes.Add(new AddonLibraryTypeRegistration(name, typeof(T)));
         Services.TryAddSingleton<T>();
+    }
+
+    public void AddMetadataProvider<T>(string id) where T : class, IMetadataProvider
+    {
+        Contributions.MetadataProviders.Add(new AddonMetadataProviderRegistration(id, typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    public void AddCatalogueProvider<T>(string id) where T : class, ICatalogueProvider
+    {
+        Contributions.CatalogueProviders.Add(new AddonCatalogueProviderRegistration(id, typeof(T)));
+        Services.TryAddTransient<T>();
     }
 
     public void AddViewRoute<T>(string pattern) where T : class, IViewContributor

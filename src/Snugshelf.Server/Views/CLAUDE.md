@@ -95,13 +95,28 @@ language, `ResolveContext`, format, route values, query, `Addons`: one lazy `IAd
   `.StoreHidden()`, `.WebUrl(url)` (literal, or `PropValue.Bind("view.webUrl")` inside an item template: the hand-off
   carries the binding; outside a template the resolver drops it), `.RequiresBrowser(webUiPath)`
   (`Resolution/ViewAnnotations`); a `with` copy loses them. External pages: `ExternalLinks.YouTubeWatch(key)`.
-- `ViewFeatures`: `CatalogueProvider` (TMDB configured), `LiveTvAsync(viewer)` (a visible channel or may create one).
+- `ViewFeatures`: `CatalogueAsync` (any catalogue provider active, ADDONS.md 9.2, D169 (5)), `LiveTvAsync(viewer)` (a
+  visible channel or may create one).
+- Catalogue lists (D169 (6), `Routes/Browse/DiscoverRows`): `ForDiscoverAsync` (every `discover` list; the library
+  condition applies only to the Stoebern tab), `ForLibraryAsync(library, content kind)` (`library` lists of the catalogue providers in the library's
+  effective metadata provider list whose condition holds, filtered by content kind only when the type has one; none = no Stoebern tab, `library/{id}/browse` redirects to Start), `LibraryRowsAsync` (the tab's rows or
+  the `unavailable` empty state). The tab key and sub-route `browse` (`DiscoverRows.BrowseTab`) is the same for built-in
+  types (`ShelfLibraryViewBuilder`) and addon types (`LibraryViewRouteBase`, T3b: content kind from
+  `ILibraryTypeRegistry.ContentKindOf` (`books` has none, so no *arr mapping), switcher entry after Start, `library/{id}/browse` without lists redirects to
+  `library/{id}`, stale on `addons-changed`; the `books` fixture library lists `new-books`), `BuildAsync` groups per provider and
+  adds a `provider-<id>` headline section per group only with more than one group; TMDB rows keep the section id
+  `<category>-<list>` and the legacy source URL (golden fixtures), other rows `<provider>-<key with - for .>` over
+  `discover?provider=&list=`; with an addon list every section is also stale on `addons-changed`. Labels through
+  `Localization/CatalogueLabels` (server texts for built-ins, the addon's translations otherwise). The title view leaves
+  the request action out (and the request sheet shows the forbidden state) for titles `RequestableTitles` refuses.
+  About: the attribution of every registered catalogue provider with an `AttributionLabelKey` (active or not, so the
+  golden `about.json` without a TMDB key keeps it). Person page: the `other` section is left out on 409.
 - Texts: keys in `Localization/TextKeys.<Area>.cs` + `Texts/{de,en}/<area>.json` (wording `docs/sprache.md`);
   `IServerTexts.Format(language, key, args)`.
 
 ### Root (`Root/RootViewRoute`, VIEWS.md 8.1)
 
-Sections `navigation` (keys `home`, `discover` (only with a catalogue provider), `livetv` (only with Live TV),
+Sections `navigation` (keys `home`, `discover` (only with an active catalogue provider), `livetv` (only with Live TV),
 `library:<id>` per visible library with views (`LibraryPages`, no clip libraries), `watchlist`, `favorites`, `playlists`, `search`, `notifications` with `badge` =
 unread count and a11y "Notifications, n unread"; ordered by `User.SidebarOrder` (`SidebarOrderRules.Read`), stored
 keys first, unknown ones ignored, the rest in this default order; staleOn `sidebar-order`, `notification`,

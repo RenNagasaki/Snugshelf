@@ -8,7 +8,7 @@ using Snugshelf.Addons.Abstractions.Store;
 namespace Snugshelf.Addons.Fixtures.Full;
 
 /// <summary>
-/// One contribution of every registry (ADDONS.md 3). Handlers count their runs in the global store under
+/// One contribution of every registry (ADDONS.md 3), with the metadata providers <c>fullmeta</c> and <c>fullfiles</c> of contract 1.4.0. Handlers count their runs in the global store under
 /// <see cref="FixtureState.CounterPrefix"/> and change behaviour on switches under <see cref="FixtureState.SwitchPrefix"/>;
 /// both are read and written through the endpoints of <see cref="FullEndpoints"/>.
 /// </summary>
@@ -71,6 +71,8 @@ public sealed class FullAddon : IAddon
         builder.AddHealthCheck<StatusHealthCheck>(HealthCheck);
         builder.Services.AddSingleton(new FullMetrics(builder.AddMeter(Meter)));
         builder.AddThemeSource<FullThemeSource>(ThemeSource);
+        FullMetadataProvider.Register(builder);
+        FullFilesProvider.Register(builder);
 
         FullEndpoints.Map(builder);
     }

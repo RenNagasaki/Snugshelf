@@ -8,7 +8,10 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession, AuthState } from '../auth/session';
 import { parseGridSearch } from '../browse/gridState';
 import { setHomeSeedSource } from '../browse/homeSeed';
-import { libraryDiscoverArea, parseLibraryBrowseSearch } from '../discover/discover';
+import { libraryPlaceLists, type CatalogueList, type CatalogueProvider, type DiscoverListsView } from '../discover/catalogueLists';
+import type { MetadataProviderView } from '../metadata/providers';
+import { parseLibraryBrowseSearch } from '../discover/discover';
+import { bookProvider, noLists, tmdbLists, tmdbProvider } from '../discover/testCatalogueLists';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
 import { LibraryPage } from '../pages/browse';
@@ -20,8 +23,8 @@ import { LibraryBrowseTab } from './LibraryBrowseTab';
 import { LibraryShelfTab } from './LibraryShelfTab';
 import { LibraryGenresTab } from './LibraryGenresTab';
 import { libraryRows } from './libraryHome';
-import { libraryTabs, tabKeyTarget } from './LibraryTabs';
-import { libraryTypesByName, withLibraryTypes } from '../ui/testLibraryTypes';
+import { hasLibraryBrowse, libraryTabs, tabKeyTarget } from './LibraryTabs';
+import { allMetadataProviders, bookdbMetadataProvider, libraryTypesByName, withLibraryTypes } from '../ui/testLibraryTypes';
 
 const types = libraryTypesByName();
 
@@ -40,13 +43,18 @@ const library = (over: Partial<LibraryView> = {}): LibraryView => ({
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
 const notFound = () => json({ code: 'not_found', message: 'none' }, 404);
 
-function services(fetch: (request: Request) => Promise<Response>): AppServices {
+function services(fetch: (request: Request) => Promise<Response>, providers: readonly MetadataProviderView[] = allMetadataProviders): AppServices {
   const state: AuthState = { status: 'signedIn', userId: 'u1', role: 'user', deviceId: 'd1' };
   const session = { subscribe: () => () => undefined, getState: () => state } as unknown as AuthSession;
-  return { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events: { subscribe: () => () => undefined } as unknown as EventHub };
+  return { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch, undefined, providers) }), events: { subscribe: () => () => undefined } as unknown as EventHub };
 }
 
-async function renderAt(fetch: (request: Request) => Promise<Response>, url: string, routes: Record<string, () => ReactNode>) {
+async function renderAt(
+  fetch: (request: Request) => Promise<Response>,
+  url: string,
+  routes: Record<string, () => ReactNode>,
+  providers: readonly MetadataProviderView[] = allMetadataProviders,
+) {
   const root = createRootRoute({ component: () => <Outlet /> });
   const children = Object.entries(routes).map(([path, component]) =>
     createRoute({
@@ -59,7 +67,7 @@ async function renderAt(fetch: (request: Request) => Promise<Response>, url: str
   );
   const router = createRouter({ routeTree: root.addChildren(children), history: createMemoryHistory({ initialEntries: [url] }) });
   render(
-    <ServicesProvider services={services(fetch)}>
+    <ServicesProvider services={services(fetch, providers)}>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <RouterProvider router={router} />
       </QueryClientProvider>
@@ -88,38 +96,55 @@ afterEach(() => {
   cleanup();
 });
 
-describe('libraryDiscoverArea', () => {
-  it('gives movies the movie lists and shows on-the-air and airing-today instead of now playing', () => {
-    expect(libraryDiscoverArea('movies', false)).toEqual({ category: 'movies', kind: 'movie', lists: ['trending', 'popular', 'topRated', 'nowPlaying', 'upcoming'] });
-    expect(libraryDiscoverArea('shows', false)).toEqual({
-      category: 'shows', kind: 'show', lists: ['trending', 'popular', 'topRated', 'onTheAir', 'airingToday', 'upcoming'],
-    });
+describe('libraryPlaceLists', () => {
+  const labels = (providers: ReturnType<typeof libraryPlaceLists>) => providers.map((p) => [p.id, p.lists.map((l) => l.label)]);
+  const anime = { Anime: true };
+  const both = { providers: [tmdbProvider, bookProvider] };
+  const of = (type: string, settings: Record<string, unknown> = {}, view: DiscoverListsView = tmdbLists, providers: readonly MetadataProviderView[] | undefined = allMetadataProviders) =>
+    labels(libraryPlaceLists(view, { type, settings: settings as LibraryView['settings'] }, types.get(type), providers));
+
+  it('gives a movie library the movie lists and a show library on-the-air and airing-today instead of now playing', () => {
+    expect(of('movies')).toEqual([['tmdb', ['Trending', 'Popular', 'Top rated', 'In cinemas', 'Coming soon']]]);
+    expect(of('shows')).toEqual([['tmdb', ['Trending', 'Popular', 'Top rated', 'On the air', 'Airing today', 'New soon']]]);
+    expect(libraryPlaceLists(tmdbLists, library(), types.get('shows'), allMetadataProviders).flatMap((p) => p.lists.map((l) => l.group))).toEqual(Array<string>(6).fill('shows'));
   });
 
-  it('gives an anime show library the anime show lists with on-the-air, airing-today and the current season', () => {
-    expect(libraryDiscoverArea('shows', true)).toEqual({
-      category: 'anime', kind: 'show', lists: ['trending', 'popular', 'topRated', 'onTheAir', 'airingToday', 'upcoming', 'currentSeason'],
-    });
+  it('gives an anime library the anime lists of its kind with the current season (library condition Anime = true)', () => {
+    expect(of('shows', anime)).toEqual([['tmdb', ['Trending', 'Popular', 'Top rated', 'On the air', 'Airing today', 'New soon', 'Current season']]]);
+    expect(of('movies', anime)).toEqual([['tmdb', ['Trending', 'Popular', 'Top rated', 'In cinemas', 'Coming soon', 'Current season']]]);
+    expect(of('movies', { Anime: 'true' })[0]?.[1]).toHaveLength(5);
   });
 
-  it('gives an anime movie library the anime movie lists with the current season, never on-the-air or airing-today', () => {
-    expect(libraryDiscoverArea('movies', true)).toEqual({
-      category: 'anime', kind: 'movie', lists: ['trending', 'popular', 'topRated', 'nowPlaying', 'upcoming', 'currentSeason'],
-    });
+  it('takes only catalogue providers of the library\'s effective metadata provider list (developer decision 2026-12-21)', () => {
+    expect(of('shows', {}, both)).toEqual([['tmdb', ['Trending', 'Popular', 'Top rated', 'On the air', 'Airing today', 'New soon']]]);
+    expect(of('shows', { MetadataProviders: ['nfo'] })).toEqual([]);
+    expect(of('shows', { MetadataProviders: ['nfo', 'bookdb'] }, both)).toEqual([]);
+    expect(of('clips')).toEqual([]);
+    expect(of('books', {}, both)).toEqual([['bookdb', ['New books']]]);
+    expect(of('books', { MetadataProviders: [] }, both)).toEqual([]);
+    expect(libraryPlaceLists(tmdbLists, library(), types.get('shows'), undefined)).toEqual([]);
+    expect(of('shows', {}, noLists)).toEqual([]);
+  });
+
+  it('filters by content kind only when the library type has one', () => {
+    const movieBooks = { providers: [{ ...bookProvider, lists: [{ ...bookProvider.lists[0], contentKind: 'movie' } as CatalogueList] }] };
+    expect(of('books', {}, movieBooks)).toEqual([['bookdb', ['New books']]]);
+    const showdb: MetadataProviderView = { ...bookdbMetadataProvider, id: 'showdb', label: 'ShowDB', kinds: ['show'] };
+    const showLists = { providers: [{ ...movieBooks.providers[0], id: 'showdb' } as CatalogueProvider] };
+    expect(of('shows', { MetadataProviders: ['showdb'] }, showLists, [...allMetadataProviders, showdb])).toEqual([]);
   });
 });
 
 describe('parseLibraryBrowseSearch', () => {
-  it('keeps a known list, drops trends, unknown values and other keys', () => {
-    expect(parseLibraryBrowseSearch({ list: 'airingToday' })).toEqual({ list: 'airingToday' });
-    expect(parseLibraryBrowseSearch({ list: 'currentSeason' })).toEqual({ list: 'currentSeason' });
+  it('keeps a provider id and a list key of the right form, drops other values and keys', () => {
+    expect(parseLibraryBrowseSearch({ provider: 'tmdb', list: 'shows.airing-today.series' })).toEqual({ provider: 'tmdb', list: 'shows.airing-today.series' });
     expect(parseLibraryBrowseSearch({ list: 'nowPlaying', genre: 'Drama' })).toEqual({ list: 'nowPlaying' });
-    expect(parseLibraryBrowseSearch({ list: 'trending' })).toEqual({});
-    expect(parseLibraryBrowseSearch({ list: 'onTheAir ' })).toEqual({});
+    expect(parseLibraryBrowseSearch({ provider: 'Tmdb', list: 'onTheAir ' })).toEqual({});
     expect(parseLibraryBrowseSearch({ list: 3 })).toEqual({});
     expect(parseLibraryBrowseSearch({})).toEqual({});
   });
 });
+
 
 describe('libraryRows', () => {
   const hubs = [hub('watchlist', ['w']), hub('unwatched', ['u']), hub('next-up', ['n']), hub('soon-deleted', ['s']), hub('recently-added', ['r']), hub('soon-deleted', [])];
@@ -172,12 +197,23 @@ describe('withAnime', () => {
 });
 
 describe('tab bar', () => {
-  it('has Stoebern only for types with a content kind (movies and shows)', () => {
-    expect(libraryTabs(types.get('shows'))).toEqual(['start', 'browse', 'shelf', 'collections', 'genres']);
-    expect(libraryTabs(types.get('movies'))).toEqual(['start', 'browse', 'shelf', 'collections', 'genres']);
-    expect(libraryTabs(types.get('youtube'))).toEqual(['start', 'shelf', 'collections', 'genres']);
-    expect(libraryTabs(types.get('books'))).toEqual(['start', 'shelf', 'collections', 'genres']);
-    expect(libraryTabs(undefined)).toEqual(['start', 'shelf', 'collections', 'genres']);
+  it('has Stoebern while libraryPlaceLists has a list; while loading when the library lists a provider', () => {
+    expect(libraryTabs(true)).toEqual(['start', 'browse', 'shelf', 'collections', 'genres']);
+    expect(libraryTabs(false)).toEqual(['start', 'shelf', 'collections', 'genres']);
+    const has = (view: DiscoverListsView | undefined, type: string, settings: Record<string, unknown> = {}, providers: readonly MetadataProviderView[] | undefined = allMetadataProviders) =>
+      hasLibraryBrowse(view, { type, settings: settings as LibraryView['settings'] }, types.get(type), providers);
+    expect(has(tmdbLists, 'shows')).toBe(true);
+    expect(has(tmdbLists, 'movies', { Anime: true })).toBe(true);
+    expect(has(tmdbLists, 'youtube')).toBe(false);
+    expect(has(noLists, 'shows')).toBe(false);
+    expect(has({ providers: [bookProvider] }, 'movies')).toBe(false);
+    expect(has({ providers: [bookProvider] }, 'books')).toBe(true);
+    expect(has(tmdbLists, 'shows', { MetadataProviders: ['nfo'] })).toBe(false);
+    expect(has(undefined, 'shows')).toBe(true);
+    expect(hasLibraryBrowse(tmdbLists, { type: 'books', settings: {} }, types.get('books'), undefined)).toBe(true);
+    expect(has(undefined, 'clips')).toBe(false);
+    expect(has(undefined, 'shows', { MetadataProviders: [] })).toBe(false);
+    expect(hasLibraryBrowse(undefined, { type: 'shows', settings: {} }, undefined, undefined)).toBe(false);
   });
 
   it('moves with arrows around, Home and End, other keys do nothing', () => {
@@ -192,10 +228,11 @@ describe('tab bar', () => {
 
 describe('library tabs', () => {
   const requests: URL[] = [];
-  const fetchWith = (lib: LibraryView, extra: (url: URL) => Promise<Response> | null = () => null) => (request: Request) => {
+  const fetchWith = (lib: LibraryView, extra: (url: URL) => Promise<Response> | null = () => null, lists: DiscoverListsView = tmdbLists) => (request: Request) => {
     const url = new URL(request.url);
     requests.push(url);
     if (url.pathname === `/api/v1/libraries/${lib.id}`) return json(lib);
+    if (url.pathname === '/api/v1/discover/lists') return json(lists);
     return extra(url) ?? notFound();
   };
 
@@ -227,22 +264,23 @@ describe('library tabs', () => {
     expect(document.activeElement).toBe(links[4]);
   });
 
-  it('Stoebern of a show library asks airing today of the shows area', async () => {
-    const lib = library();
-    const fetch = fetchWith(lib, (url) =>
-      url.pathname === '/api/v1/discover' ? json({ page: 1, totalPages: 1, items: [{ kind: 'show', catalogueId: 'tmdb:7', title: `Hit ${url.searchParams.get('list') ?? ''}`, year: 2026, overview: null, posterUrl: null, rating: null, itemId: null, watchlist: false }] }) : null,
-    );
-    const router = await renderAt(fetch, '/library/lib/browse', { '/library/$id/browse': BrowseTab });
+  const hit = (url: URL) =>
+    url.pathname === '/api/v1/discover' ? json({ page: 1, totalPages: 1, items: [{ kind: 'show', catalogueId: 'tmdb:7', title: `Hit ${url.searchParams.get('list') ?? ''}`, year: 2026, overview: null, posterUrl: null, rating: null, itemId: null, watchlist: false }] }) : null;
+  const asked = () => requests.filter((u) => u.pathname === '/api/v1/discover').map((u) => [u.searchParams.get('provider'), u.searchParams.get('list')]);
+
+  it('Stoebern of a show library asks the library lists of the shows group', async () => {
+    const router = await renderAt(fetchWith(library(), hit), '/library/lib/browse', { '/library/$id/browse': BrowseTab });
 
     const group = await screen.findByRole('group', { name: 'List' });
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Trending', 'Popular', 'Top rated', 'On the air', 'Airing today', 'New soon']);
-    await screen.findAllByText('Hit trending');
+    expect(screen.queryByRole('group', { name: 'Source' })).toBeNull();
+    await screen.findAllByText('Hit shows.trending.series');
     fireEvent.click(within(group).getByRole('button', { name: 'Airing today' }));
-    await screen.findAllByText('Hit airingToday');
-    expect(router.state.location.href).toBe('/library/lib/browse?list=airingToday');
+    await screen.findAllByText('Hit shows.airing-today.series');
+    expect(router.state.location.href).toBe('/library/lib/browse?provider=tmdb&list=shows.airing-today.series');
     expect(within(group).getByRole('button', { name: 'Airing today' }).getAttribute('aria-pressed')).toBe('true');
-    const asked = requests.filter((u) => u.pathname === '/api/v1/discover').map((u) => [u.searchParams.get('category'), u.searchParams.get('list'), u.searchParams.get('kind')]);
-    expect(asked).toEqual([['shows', 'trending', 'show'], ['shows', 'airingToday', 'show']]);
+    expect(asked()).toEqual([['tmdb', 'shows.trending.series'], ['tmdb', 'shows.airing-today.series']]);
+    expect(requests.some((u) => u.searchParams.has('category'))).toBe(false);
 
     fireEvent.click(within(group).getByRole('button', { name: 'Trending' }));
     await waitFor(() => {
@@ -250,31 +288,87 @@ describe('library tabs', () => {
     });
   });
 
-  it('Stoebern opens the list named in the URL, and a list the library lacks falls back to trending', async () => {
-    const fetch = fetchWith(library(), (url) =>
-      url.pathname === '/api/v1/discover' ? json({ page: 1, totalPages: 1, items: [{ kind: 'show', catalogueId: 'tmdb:7', title: `Hit ${url.searchParams.get('list') ?? ''}`, year: 2026, overview: null, posterUrl: null, rating: null, itemId: null, watchlist: false }] }) : null,
-    );
-    await renderAt(fetch, '/library/lib/browse?list=onTheAir', { '/library/$id/browse': BrowseTab });
-    await screen.findAllByText('Hit onTheAir');
+  it('Stoebern opens the list named in the URL, maps an old ?list= link and falls back from a list the library lacks', async () => {
+    await renderAt(fetchWith(library(), hit), '/library/lib/browse?provider=tmdb&list=shows.on-the-air.series', { '/library/$id/browse': BrowseTab });
+    await screen.findAllByText('Hit shows.on-the-air.series');
     expect(within(screen.getByRole('group', { name: 'List' })).getByRole('button', { name: 'On the air' }).getAttribute('aria-pressed')).toBe('true');
     cleanup();
 
-    await renderAt(fetch, '/library/lib/browse?list=currentSeason', { '/library/$id/browse': BrowseTab });
-    await screen.findAllByText('Hit trending');
-    expect(requests.some((u) => u.searchParams.get('list') === 'currentSeason')).toBe(false);
+    const old = await renderAt(fetchWith(library(), hit), '/library/lib/browse?list=onTheAir', { '/library/$id/browse': BrowseTab });
+    await waitFor(() => {
+      expect(old.state.location.href).toBe('/library/lib/browse?provider=tmdb&list=shows.on-the-air.series');
+    });
+    cleanup();
+    requests.length = 0;
+
+    const lacking = await renderAt(fetchWith(library(), hit), '/library/lib/browse?list=currentSeason', { '/library/$id/browse': BrowseTab });
+    await screen.findAllByText('Hit shows.trending.series');
+    await waitFor(() => {
+      expect(lacking.state.location.href).toBe('/library/lib/browse');
+    });
+    expect(asked()).toEqual([['tmdb', 'shows.trending.series']]);
   });
 
-  it('Stoebern of an anime movie library offers the current season of the anime area', async () => {
+  it('Stoebern of an anime movie library offers the current season of the anime group', async () => {
     const lib = library({ type: 'movies', settings: { Anime: true } as unknown as LibraryView['settings'] });
     const fetch = fetchWith(lib, (url) => (url.pathname === '/api/v1/discover' ? json({ page: 1, totalPages: 1, items: [] }) : null));
     await renderAt(fetch, '/library/lib/browse', { '/library/$id/browse': BrowseTab });
 
     const group = await screen.findByRole('group', { name: 'List' });
+    expect(await screen.findByText('Lists, titles and posters from TMDB.')).toBeTruthy();
     fireEvent.click(within(group).getByRole('button', { name: 'Current season' }));
     expect(await screen.findByText('Current season from AniList, titles and posters from TMDB.')).toBeTruthy();
     await waitFor(() => {
-      expect(requests.some((u) => u.searchParams.get('list') === 'currentSeason' && u.searchParams.get('category') === 'anime' && u.searchParams.get('kind') === 'movie')).toBe(true);
+      expect(asked().at(-1)).toEqual(['tmdb', 'anime.current-season.movie']);
     });
+  });
+
+  it('Stoebern with two providers of the library list offers the provider choice; a provider\'s lists of several groups carry the group', async () => {
+    const showdb: MetadataProviderView = { ...bookdbMetadataProvider, id: 'showdb', label: 'ShowDB', kinds: ['show'] };
+    const mixed = {
+      ...bookProvider,
+      id: 'showdb',
+      label: 'ShowDB',
+      lists: [...bookProvider.lists, { ...bookProvider.lists[0], key: 'top-comics', label: 'Top', group: 'comics', groupLabel: 'Comics' } as CatalogueList],
+    };
+    const lib = library({ settings: { MetadataProviders: ['nfo', 'tmdb', 'showdb'] } as unknown as LibraryView['settings'] });
+    const fetch = fetchWith(lib, hit, { providers: [tmdbProvider, mixed, bookProvider] });
+    const router = await renderAt(fetch, '/library/lib/browse', { '/library/$id/browse': BrowseTab }, [...allMetadataProviders, showdb]);
+
+    const source = await screen.findByRole('group', { name: 'Source' });
+    expect(within(source).getAllByRole('button').map((b) => b.textContent)).toEqual(['TMDB', 'ShowDB']);
+    fireEvent.click(within(source).getByRole('button', { name: 'ShowDB' }));
+    await screen.findAllByText('Hit new-books');
+    expect(router.state.location.href).toBe('/library/lib/browse?provider=showdb&list=new-books');
+    expect(within(screen.getByRole('group', { name: 'List' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['New books', 'Comics: Top']);
+  });
+
+  it('Stoebern of a library whose provider list has no catalogue provider sends to Start', async () => {
+    const lib = library({ settings: { MetadataProviders: ['nfo'] } as unknown as LibraryView['settings'] });
+    const router = await renderAt(fetchWith(lib, hit), '/library/lib/browse', {
+      '/library/$id/browse': BrowseTab,
+      '/library/$id': placeholder('Start tab'),
+    });
+    expect(await screen.findByText('Start tab')).toBeDefined();
+    expect(router.state.location.href).toBe('/library/lib');
+    expect(asked()).toEqual([]);
+  });
+
+  it('Stoebern without an active catalogue provider sends to Start, and the tab bar has no Stoebern', async () => {
+    const router = await renderAt(fetchWith(library(), hit, noLists), '/library/lib/browse', {
+      '/library/$id/browse': BrowseTab,
+      '/library/$id': function Start() {
+        return <LibraryGenresTab id="lib" />;
+      },
+    });
+    await waitFor(() => {
+      expect(router.state.location.href).toBe('/library/lib');
+    });
+    const nav = await screen.findByRole('navigation', { name: 'Sections of Cartoons' });
+    await waitFor(() => {
+      expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Start', 'Shelf', 'Collections', 'Genres']);
+    });
+    expect(asked()).toEqual([]);
   });
 
   it('Regal names the library once and labels its grid as the shelf', async () => {

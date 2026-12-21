@@ -5,7 +5,8 @@ import { useRequestEvents } from '../requests/api';
 import { ErrorText } from '../ui/forms';
 import { IconButton } from '../ui/IconButton';
 import { PosterGridBones, Skeleton } from '../ui/Skeleton';
-import { discoverListQuery, type DiscoverCategory, type DiscoverEntry, type DiscoverKind, type DiscoverList } from './discover';
+import { isFeatureUnavailable, type ListRef } from './catalogueLists';
+import { discoverListQuery, type DiscoverEntry } from './discover';
 import { DiscoverCard } from './DiscoverCard';
 import './discover.css';
 
@@ -20,20 +21,16 @@ export function uniqueEntries(entries: readonly DiscoverEntry[]): DiscoverEntry[
   });
 }
 
-/** One Discover list as a grid of cards with "more" (D127), shared by `/discover` and the library Stoebern tab (D155). */
-export function DiscoverResults({
-  category,
-  list,
-  kind,
-}: {
-  readonly category: DiscoverCategory;
-  readonly list: DiscoverList;
-  readonly kind: DiscoverKind;
-}) {
+/**
+ * One catalogue list as a grid of cards with "more" (D127, D169 (6)), shared by `/discover` and the library Stoebern tab
+ * (D155). 409 `feature.unavailable` is the absent feature (ADDONS.md 9.2), not an error.
+ */
+export function DiscoverResults({ source }: { readonly source: ListRef }) {
   const { t } = useTranslation();
   const { api } = useServices();
-  const pages = useInfiniteQuery(discoverListQuery(api, category, list, kind));
+  const pages = useInfiniteQuery(discoverListQuery(api, source.provider.id, source.list.key));
   useRequestEvents();
+  if (isFeatureUnavailable(pages.error)) return <p>{t('discover.unavailable')}</p>;
   const unique = uniqueEntries(pages.data?.pages.flatMap((p) => p.items) ?? []);
   return (
     <>
@@ -65,7 +62,9 @@ export function DiscoverResults({
           }}
         />
       )}
-      <p className="discover-source">{list === 'currentSeason' ? t('discover.sourceAnime') : t('discover.source')}</p>
+      <p className="discover-source">
+        {source.list.legacy?.list === 'currentSeason' ? t('discover.sourceAnime') : t('discover.source', { provider: source.provider.label })}
+      </p>
     </>
   );
 }

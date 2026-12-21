@@ -1,4 +1,6 @@
+using Snugshelf.Addons.Abstractions.Providers;
 using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.Metadata.Refresh;
 
@@ -35,12 +37,29 @@ public sealed class RemoteCalls
             {
                 stored = e;
             }
+            catch (ProviderUnavailableException e)
+            {
+                stored = e;
+            }
             _results[key] = stored;
         }
         if (stored is TmdbUnavailableException failed)
             throw new TmdbUnavailableException(failed.Message, failed);
+        if (stored is ProviderUnavailableException unavailable)
+            throw new ProviderUnavailableException(unavailable.Message, unavailable);
         var value = (T)stored!;
         return copy is null || value is null ? value : copy(value);
+    }
+
+    /// <summary>
+    /// A provider call (D169 (14)): like <see cref="GetAsync{T}"/>, but the live fallback never calls the provider; a
+    /// result missing then is that provider's failure for the item.
+    /// </summary>
+    internal Task<T> GetProviderAsync<T>(string key, bool live, Func<Task<T>> fetch)
+    {
+        if (!live && AllowLive && !_results.ContainsKey(key))
+            throw new ProviderUnavailableException("The provider call was not prefetched.");
+        return GetAsync(key, live, fetch);
     }
 
     internal static string CacheKey(params object?[] parts) => string.Join('\u001f', parts);

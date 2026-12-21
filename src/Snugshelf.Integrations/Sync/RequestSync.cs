@@ -224,7 +224,10 @@ public sealed partial class RequestSync(
         events.Publish(new RequestBecameAvailable(request.Id, request.UserId, request.Kind, RequestTitleIds.Of(request), request.Is4K));
     }
 
-    /// <summary>New aired episodes from TMDB for a season without any, at most daily; TMDB down keeps the old data.</summary>
+    /// <summary>
+    /// New aired episodes from the catalogue for a season without any, at most daily; a catalogue outage keeps the old data,
+    /// and without an active catalogue provider no provider is asked (D169 (5)).
+    /// </summary>
     private async Task<MediaRequest> RefreshAiredAsync(MediaRequest request, CancellationToken cancellationToken)
     {
         var now = Now();

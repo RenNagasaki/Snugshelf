@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Metadata;
+using Snugshelf.IntegrationTests.Addons;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
@@ -152,6 +153,23 @@ public sealed class AdminContentTests(PostgresFixture postgres)
         Assert.Equal(["B", "D", "A", "C"], await TitlesAsync("addedAt", false));
         Assert.Equal(["C", "A", "D", "B"], await TitlesAsync("addedAt", true));
         Assert.Equal(["D", "C", "B", "A"], await TitlesAsync("title", true));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task The_catalogue_id_sort_follows_the_registry_order_of_the_shown_catalogue_id(DatabaseKind kind)
+    {
+        await using var host = await AddonFixtures.StartWithAsync(kind, postgres, AddonFixture.Library);
+        var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var seeded = await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Both"), new SeedItem("Tmdb only"));
+        await IdsAsync(host, seeded[0].Id, ("tmdb", "5"), ("bookdb", "zzz"));
+        await IdsAsync(host, seeded[1].Id, ("tmdb", "7"));
+
+        using var page = System.Text.Json.JsonDocument.Parse(
+            await (await host.SendAsync(HttpMethod.Get, $"/admin/content?libraryId={movies.Id}&sort=catalogueId")).Content.ReadAsStringAsync(Ct));
+
+        Assert.Equal([("Both", "tmdb:5"), ("Tmdb only", "tmdb:7")],
+            page.RootElement.GetProperty("items").EnumerateArray().Select(r => (r.GetProperty("title").GetString(), r.GetProperty("catalogueId").GetString())));
     }
 
     [Theory]

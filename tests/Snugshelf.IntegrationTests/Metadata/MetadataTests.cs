@@ -225,7 +225,8 @@ public sealed class MetadataTests(PostgresFixture postgres)
         var shows = await noKey.CreateLibraryAsync("Shows", ItemHost.Shows, noKey.Folder("shows"));
         var show = await noKey.AddItemAsync(shows.Id, VideoKinds.Show, "Show");
         var season = await noKey.AddItemAsync(shows.Id, VideoKinds.Season, "Season 1", parentId: show.Id, index: 1);
-        Assert.Equal("metadata.provider_unavailable", await ItemHost.CodeAsync(await noKey.SendAsync(HttpMethod.Get, $"/items/{show.Id}/match/candidates")));
+        var noProvider = await noKey.SendAsync(HttpMethod.Get, $"/items/{show.Id}/match/candidates");
+        Assert.Equal((HttpStatusCode.Conflict, ItemErrors.NoProvider), (noProvider.StatusCode, await ItemHost.CodeAsync(noProvider)));
         Assert.Equal(ItemErrors.MatchInvalid, await ItemHost.CodeAsync(await noKey.SendAsync(HttpMethod.Get, $"/items/{season.Id}/match/candidates")));
     }
 
@@ -481,7 +482,8 @@ public sealed class MetadataTests(PostgresFixture postgres)
 
     /// <summary>
     /// Ändert sich das Item zwischen Vorlauf und Transaktion (hier die TMDB-ID während des Abrufs), fehlt der Abruf im
-    /// Zwischenspeicher: einmal nachholen, beim zweiten Mal in der Transaktion abrufen. Es gilt immer der Stand beim Commit.
+    /// Zwischenspeicher: einmal nachholen. Fehlt er beim zweiten Mal wieder, ruft die Transaktion keinen Provider (D169 (14)):
+    /// the missing result counts as a TMDB failure for this item, its stored data and the id at commit stay.
     /// </summary>
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
@@ -518,9 +520,9 @@ public sealed class MetadataTests(PostgresFixture postgres)
 
         await host.RefreshItemAsync(movie.Id);
 
-        Assert.Equal(["/3/movie/603", "/3/movie/604", "/3/movie/605"], requested);
+        Assert.Equal(["/3/movie/603", "/3/movie/604"], requested);
         var view = await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{movie.Id}"));
-        Assert.Equal("Title 605", view.Title);
+        Assert.Equal("Unknown", view.Title);
         Assert.Equal("605", view.ExternalIds["tmdb"]);
     }
 

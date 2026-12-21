@@ -133,9 +133,9 @@ public sealed class BrowseTests(PostgresFixture postgres)
             await MetadataLinks.SetTagsAsync(db, items[0].Id, ["Archiv", "Kult"], TestContext.Current.CancellationToken);
             await MetadataLinks.SetTagsAsync(db, items[1].Id, ["Kult"], TestContext.Current.CancellationToken);
             await MetadataLinks.SetTagsAsync(db, items[3].Id, ["Archiv"], TestContext.Current.CancellationToken);
-            await MetadataLinks.SetCollectionAsync(db, items[0].Id, "Action Saga", null, TestContext.Current.CancellationToken);
+            await MetadataLinks.SetCollectionAsync(db, items[0].Id, "Action Saga", null, null, TestContext.Current.CancellationToken);
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-            await MetadataLinks.SetCollectionAsync(db, items[1].Id, "Action Saga", null, TestContext.Current.CancellationToken);
+            await MetadataLinks.SetCollectionAsync(db, items[1].Id, "Action Saga", null, null, TestContext.Current.CancellationToken);
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
         var a = await BrowseSeed.UserAsync(host, library.Id);

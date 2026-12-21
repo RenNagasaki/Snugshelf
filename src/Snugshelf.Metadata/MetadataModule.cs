@@ -10,17 +10,19 @@ using Snugshelf.Data.Home;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.Metadata.AgeRatings;
+using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Home;
 using Snugshelf.Metadata.Housekeeping;
 using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
+using Snugshelf.Metadata.Providers;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.Metadata;
 
 /// <summary>
-/// DI des Moduls <c>Metadata</c> (M1 Welle 1, Plan <c>m1-metadata</c>): Provider (NFO, TMDB), Bilder-Cache mit SSRF-Schutz,
+/// DI des Moduls <c>Metadata</c> (M1 Welle 1, Plan <c>m1-metadata</c>): built-in metadata providers (NFO, TMDB, D169), Bilder-Cache mit SSRF-Schutz,
 /// Job <c>metadata-refresh</c> samt Wiederaufnahme, Abonnent von <c>ItemsScanned</c>, Items-API. Dazu die harte Löschung
 /// (<see cref="ItemPurgeServices"/> aus <c>Data/Items</c>), weil der Host nur die Modul-Methoden aufruft. Der Host ruft das schon auf.
 /// </summary>
@@ -37,19 +39,25 @@ public static class MetadataModule
         services.AddSingleton<ImageStore>();
         services.AddSingleton<IImageFiles>(sp => sp.GetRequiredService<ImageStore>());
         services.AddSingleton<ImageService>();
+        services.AddSingleton<ProviderImageSources>();
+        services.AddSingleton<IProviderImageUrls, ProviderImageUrls>();
         services.AddSingleton<CandidatePosters>();
+        services.AddSingleton<ProviderImageService>();
         services.AddSingleton<PersonPhotoFiles>();
         services.AddSingleton<People.PersonPhotoService>();
         services.AddSingleton<IHousekeepingStep, OrphanMetadataStep>();
         services.AddSingleton<IHousekeepingStep, ThemeCacheStep>();
         services.AddSingleton<IHousekeepingStep, PersonPhotoStep>();
         services.AddSingleton<SafeDownloader>();
-        services.AddSingleton<ITmdbClientProvider, TmdbClientProvider>();
+        services.AddMetadataProviderServices();
+        services.AddCatalogueProviderServices();
         services.AddSingleton<MetadataRefresher>();
         services.AddSingleton<IJobHandler, MetadataRefreshJobHandler>();
         services.AddSingleton<IModuleJobRecovery, MetadataRefreshRecovery>();
         services.AddHostedService<ItemsScannedSubscriber>();
-        services.AddSingleton<ISettingsValidator, MetadataSettingsValidator>();
+        services.AddSingleton<MetadataSettingsValidator>();
+        services.AddSingleton<ISettingsValidator>(sp => sp.GetRequiredService<MetadataSettingsValidator>());
+        services.AddSingleton<Core.Metadata.Providers.ICoreSettingsImpact, CoreSettingsImpactRules>();
         services.AddSingleton<ItemService>();
         services.AddSingleton<Playlists.PlaylistService>();
         services.AddSingleton<People.PersonService>();

@@ -3,6 +3,7 @@ using SkiaSharp;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Metadata.Images;
+using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.Metadata.Tests;
 
@@ -75,12 +76,12 @@ public sealed class ImageStoreTests : IDisposable
     [Fact]
     public async Task Person_photos_are_addressed_by_profile_path_and_their_blurhash_is_readable_again()
     {
-        var stored = await _store.StorePersonPhotoAsync("/abc.jpg", TestImages.Png(200, 300), Ct);
+        var stored = await _store.StorePersonPhotoAsync(TmdbIds.ProviderId, "/abc.jpg", TestImages.Png(200, 300), Ct);
 
         Assert.NotNull(stored);
-        Assert.Equal(ImageStore.PersonPhotoPathFor("/abc.jpg"), stored.Path);
+        Assert.Equal(ImageStore.PersonPhotoPathFor(TmdbIds.ProviderId, "/abc.jpg"), stored.Path);
         Assert.Matches("^people/[0-9a-f]{16}$", stored.Path);
-        Assert.NotEqual(stored.Path, ImageStore.PersonPhotoPathFor("/abd.jpg"));
+        Assert.NotEqual(stored.Path, ImageStore.PersonPhotoPathFor(TmdbIds.ProviderId, "/abd.jpg"));
         Assert.Equal(stored.BlurHash, await _store.BlurHashOfAsync(stored.Path, Ct));
         var sized = await _store.GetSizedAsync(stored.Path, 150, ImageOutputFormat.Webp, Ct);
         using (var decoded = SKBitmap.Decode(sized))
@@ -91,9 +92,9 @@ public sealed class ImageStoreTests : IDisposable
     [Fact]
     public async Task A_person_photo_that_is_no_image_is_not_stored_and_a_missing_one_has_no_blurhash()
     {
-        Assert.Null(await _store.StorePersonPhotoAsync("/abc.jpg", "<html>nope</html>"u8.ToArray(), Ct));
+        Assert.Null(await _store.StorePersonPhotoAsync(TmdbIds.ProviderId, "/abc.jpg", "<html>nope</html>"u8.ToArray(), Ct));
         Assert.Empty(Directory.EnumerateFiles(_cache.FullName, "*", SearchOption.AllDirectories));
-        Assert.Null(await _store.BlurHashOfAsync(ImageStore.PersonPhotoPathFor("/abc.jpg"), Ct));
+        Assert.Null(await _store.BlurHashOfAsync(ImageStore.PersonPhotoPathFor(TmdbIds.ProviderId, "/abc.jpg"), Ct));
     }
 
     [Fact]

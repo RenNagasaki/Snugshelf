@@ -6,8 +6,9 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Metadata.Providers;
 
-namespace Snugshelf.Metadata.Providers;
+namespace Snugshelf.Metadata.Providers.Tmdb;
 
 /// <summary>TMDB ist nicht erreichbar (nach den Wiederholungen). Der Refresh behält dann die lokalen Daten.</summary>
 public sealed class TmdbUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
@@ -211,7 +212,8 @@ public sealed partial class TmdbClient
         if (json["belongs_to_collection"] is JsonObject collection)
         {
             record.CollectionName = Str(collection, "name");
-            record.CollectionTmdbId = collection["id"]?.ToString();
+            record.CollectionKey = collection["id"]?.ToString();
+            record.CollectionProvider = record.CollectionKey is null ? null : TmdbIds.ProviderId;
         }
         // Mit Länderpräfix (D66 Punkt 11): Nach einem Wechsel von RatingCountry ohne Freigabe des neuen Landes bleibt der
         // alte Rohwert stehen und wird weiter über die Tabelle seines Landes bewertet.
@@ -417,7 +419,7 @@ public sealed partial class TmdbClient
         foreach (var actor in cast)
         {
             if (Str(actor, "name") is { } name)
-                record.Credits.Add(new CreditRecord(name, CreditKind.Actor, Str(actor, "character"), order++, actor["id"]?.ToString(), ProfileOf(actor)));
+                record.Credits.Add(new CreditRecord(name, CreditKind.Actor, Str(actor, "character"), order++, actor["id"]?.ToString(), ProfileOf(actor), TmdbIds.ProviderId));
         }
         foreach (var crew in (crewList ?? []).OfType<JsonObject>())
         {
@@ -429,7 +431,7 @@ public sealed partial class TmdbClient
                 _ => null,
             };
             if (kind is { } k && Str(crew, "name") is { } name)
-                record.Credits.Add(new CreditRecord(name, k, Str(crew, "job"), order++, crew["id"]?.ToString(), ProfileOf(crew)));
+                record.Credits.Add(new CreditRecord(name, k, Str(crew, "job"), order++, crew["id"]?.ToString(), ProfileOf(crew), TmdbIds.ProviderId));
         }
     }
 

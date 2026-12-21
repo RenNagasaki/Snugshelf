@@ -1,6 +1,7 @@
 using System.Text;
 using Snugshelf.Core.Entities;
 using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Providers.Nfo;
 
 namespace Snugshelf.Metadata.Tests;
 

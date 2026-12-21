@@ -62,7 +62,7 @@ public sealed partial class CatalogueLiterals
         && !relative.Contains("/bin/", StringComparison.Ordinal)
         && !relative.Contains("/obj/", StringComparison.Ordinal);
 
-    private static List<int> Scan(string text)
+    internal static List<int> Scan(string text)
     {
         var lines = text.Split('\n');
         return [.. Enumerable.Range(0, lines.Length).Where(i => ProviderLiteral().IsMatch(lines[i])).Select(i => i + 1)];

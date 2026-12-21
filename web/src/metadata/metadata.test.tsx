@@ -12,6 +12,8 @@ import type { ItemDetail } from '../ui/items';
 import { AdminContentPage } from './AdminContentPage';
 import { FixMatchButton } from './FixMatchButton';
 import { json, problem, renderMetadata, type Call, type Handler } from './testHarness';
+import type { MetadataProviderView } from './providers';
+import { allMetadataProviders } from '../ui/testLibraryTypes';
 
 type Row = components['schemas']['AdminContentRow'];
 
@@ -47,6 +49,100 @@ beforeAll(async () => {
 
 afterEach(() => {
   cleanup();
+});
+
+const moviedb: MetadataProviderView = {
+  id: 'org.example.moviedb',
+  addonId: 'org.example.moviedb',
+  label: 'MovieDB',
+  kinds: ['movie'],
+  identityKeys: ['moviedb'],
+  search: true,
+  orderings: [],
+  imageSizes: [],
+  active: true,
+};
+
+const candidateCalls = (calls: readonly Call[]) => calls.filter((c) => c.path === '/api/v1/items/i1/match/candidates').map((c) => c.query);
+
+describe('fix match per provider (decision 7)', () => {
+  const withList = (list: string[]): Handler => (call) =>
+    call.path === '/api/v1/libraries'
+      ? json(libraries.map((l) => (l.id === 'lib-m' ? { ...l, settings: { MetadataProviders: list } } : l)))
+      : undefined;
+
+  it('offers the searching providers of the library, searches with the chosen one and names it on the results', async () => {
+    const list = withList(['tmdb', 'nfo', 'org.example.moviedb']);
+    const harness = renderPage({
+      providers: [...allMetadataProviders, moviedb],
+      handler: contentApi([row()], 1, (call) => {
+        if (call.path === '/api/v1/items/i1/match/candidates') {
+          return call.query.provider === 'org.example.moviedb'
+            ? json([{ provider: 'org.example.moviedb', id: '42', title: 'Alpha', originalTitle: null, year: 1999, overview: null, posterUrl: 'api/v1/images/provider/org.example.moviedb/p42?st=s' }])
+            : json([]);
+        }
+        if (call.path === '/api/v1/items/i1/match' && call.method === 'POST') return json({ jobId: 'job-2', deduplicated: false }, 202);
+        return list(call);
+      }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Fix match for Alpha (1999)' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Fix match: Alpha (1999)' });
+    const choice = await within(dialog).findByLabelText<HTMLSelectElement>('Search with');
+    expect([within(choice).getAllByRole('option').map((o) => o.textContent), choice.value]).toEqual([['TMDB', 'MovieDB'], 'tmdb']);
+    expect(within(dialog).getByRole('button', { name: 'Search TMDB' })).toBeDefined();
+    await within(dialog).findByText('No results.');
+
+    fireEvent.change(choice, { target: { value: 'org.example.moviedb' } });
+    const results = await within(dialog).findByRole('list', { name: 'Search results' });
+    expect(within(results).getByText('· MovieDB 42')).toBeDefined();
+    expect(within(results).getByRole('img').getAttribute('src')).toBe('/base/api/v1/images/provider/org.example.moviedb/p42?st=s');
+    expect(within(dialog).getByRole('button', { name: 'Search MovieDB' })).toBeDefined();
+    expect(candidateCalls(harness.calls)).toEqual([{}, { provider: 'org.example.moviedb' }]);
+
+    fireEvent.click(within(results).getByRole('button', { name: 'Choose Alpha (1999)' }));
+    expect(await screen.findByText('Alpha (1999) matched, the metadata is being refreshed.')).toBeDefined();
+    expect(harness.calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([{ provider: 'org.example.moviedb', value: '42' }]);
+  });
+
+  it('without an active searching provider shows the reason and the ID entry with the identity keys of the list', async () => {
+    const harness = renderPage({
+      providers: [...allMetadataProviders, moviedb],
+      handler: contentApi([row()], 1, (call) => {
+        if (call.path === '/api/v1/items/i1/match/candidates') return problem(409, 'metadata.no_provider');
+        if (call.path === '/api/v1/items/i1/match' && call.method === 'POST') return json({ jobId: 'job-3', deduplicated: false }, 202);
+        return withList(['org.example.moviedb', 'tmdb'])(call);
+      }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Fix match for Alpha (1999)' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Fix match: Alpha (1999)' });
+    expect(
+      await within(dialog).findByText('No metadata provider of this library is active. Check the library\u2019s provider list and the provider\u2019s settings (TMDB needs an API key).'),
+    ).toBeDefined();
+    expect(within(dialog).getByText('The search is not available right now. Enter an ID instead.')).toBeDefined();
+    const form = within(dialog).getByRole('form', { name: 'Match by ID' });
+    const provider = within(form).getByLabelText<HTMLSelectElement>('Provider');
+    await waitFor(() => {
+      expect(within(provider).getAllByRole<HTMLOptionElement>('option').map((o) => [o.value, o.textContent])).toEqual([
+        ['moviedb', 'moviedb'],
+        ['tmdb', 'TMDB'],
+        ['imdb', 'IMDb'],
+        ['tvdb', 'TheTVDB'],
+      ]);
+    });
+    fireEvent.change(provider, { target: { value: 'imdb' } });
+    fireEvent.change(within(form).getByLabelText('ID', { exact: true }), { target: { value: 'tt0133093' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Apply ID' }));
+    expect(await screen.findByText('Alpha (1999) matched, the metadata is being refreshed.')).toBeDefined();
+    expect(harness.calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([{ provider: 'imdb', value: 'tt0133093' }]);
+  });
+
+  it('one searching provider: no choice, the button names it', async () => {
+    renderPage({ handler: contentApi([row()], 1, (call) => (call.path === '/api/v1/items/i1/match/candidates' ? json([]) : undefined)) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Fix match for Alpha (1999)' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Fix match: Alpha (1999)' });
+    expect(await within(dialog).findByRole('button', { name: 'Search TMDB' })).toBeDefined();
+    expect(within(dialog).queryByLabelText('Search with')).toBeNull();
+  });
 });
 
 describe('admin content overview', () => {

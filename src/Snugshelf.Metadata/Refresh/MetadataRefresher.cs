@@ -2,7 +2,8 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Snugshelf.Core.Catalogue;
+using Snugshelf.Addons.Abstractions.Metadata;
+using Snugshelf.Addons.Abstractions.Providers;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
@@ -10,6 +11,7 @@ using Snugshelf.Core.Events;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.LiveTv;
@@ -19,6 +21,7 @@ using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Providers.Nfo;
 using Snugshelf.Metadata.Themes;
 
 namespace Snugshelf.Metadata.Refresh;
@@ -58,26 +61,30 @@ public sealed record RefreshOutcome(
 
     /// <summary>Zähler <c>versions-ambiguous</c> (mehrere aktive Kandidaten, andere ID, Ablehnung eines Teilnehmers).</summary>
     public int VersionsAmbiguousCount { get; init; }
-}
 
-/// <summary>Liefert den TMDB-Client, wenn ein Schlüssel konfiguriert ist (<c>Metadata:TmdbApiKey</c>), sonst <c>null</c>.</summary>
-public interface ITmdbClientProvider
-{
-    TmdbClient? Client { get; }
+    /// <summary>The providers that failed for this item (D169 (2)); <see cref="RefreshOutcome.ProviderFailed"/> is any of them.</summary>
+    public IReadOnlyList<string> FailedProviders { get; init; } = [];
+
+    /// <summary>No registered provider of the library's list serves the item's kind and is active: the item stays unchanged (counter <c>noProvider</c>).</summary>
+    public bool NoProvider { get; init; }
 }
 
 /// <summary>
-/// Match und Metadaten für ein Item der obersten Ebene samt Staffeln und Episoden (ARCHITECTURE §5 Schritt 4, 5).
-/// Kette: lokale Dateien (NFO, Bilder) → TMDB → NFO-URLs. Was eine frühere Quelle hat, gewinnt. Feste Felder
-/// (<see cref="LockedFields"/>) bleiben, bei festen externen IDs (Fix-Match) sucht der Refresh nicht neu. Schreibt nur in
-/// den Kontext des Aufrufers, gespeichert wird dort. Ist TMDB nicht erreichbar, bleiben die lokalen Daten
-/// (<see cref="RefreshOutcome.ProviderFailed"/>). Altersfreigabe: <c>AgeRating</c> aus <c>ContentRating</c> über
-/// <see cref="AgeRatingTables"/> (auch bei festem <c>ContentRating</c> neu bewertet), <c>EffectiveAgeRating</c> samt
-/// Staffeln und Episoden einer Serie. Zusammenführen beim Match (D67) im partial <c>MetadataRefresher.Reactivation.cs</c>,
-/// Versionen zusammenführen (D75) in <c>MetadataRefresher.Versions.cs</c>, beide über denselben Kern <c>MergeAsync</c>.
+/// Match and metadata of a top-level item with its seasons and episodes (ARCHITECTURE 5 steps 4, 5; D169 (4)). The
+/// library's effective provider list runs in order: each registered provider that is active and serves the item's kind
+/// adds what is still empty (<see cref="MetadataRecord.FillFrom"/>), external ids only for new keys; locked fields stay,
+/// with locked external ids (fix-match) nothing is matched again. Providers that read files (NFO) are read first, their
+/// ids and the path tags are safe ids (D67). Network provider calls run only in the prefetch through
+/// <see cref="RemoteCalls"/> (D169 (14)); a failed provider keeps the stored values (<see cref="RefreshOutcome.ProviderFailed"/>).
+/// Seasons and episodes come from the provider of the effective episode ordering and from the file providers. Age rating:
+/// <c>AgeRating</c> from <c>ContentRating</c> through <see cref="AgeRatingTables"/>, <c>EffectiveAgeRating</c> down the series.
+/// Merging on match (D67) in <c>MetadataRefresher.Reactivation.cs</c>, versions (D75) in <c>MetadataRefresher.Versions.cs</c>.
 /// </summary>
 public sealed partial class MetadataRefresher(
-    ITmdbClientProvider tmdb,
+    IMetadataProviderRegistry registry,
+    IMetadataProviders providers,
+    IProviderSnapshots snapshots,
+    ProviderImageSources imageSources,
     SafeDownloader downloader,
     ImageStore images,
     PersonPhotoFiles personPhotos,
@@ -91,8 +98,6 @@ public sealed partial class MetadataRefresher(
     TimeProvider time,
     ILogger<MetadataRefresher> logger)
 {
-    private static readonly string[] IdentityProviders = ["tmdb", "imdb", "tvdb"];
-
     // The registry is frozen after this singleton is built, so it is read on use.
     private IReadOnlyList<ILibraryTypeHandler> handlers => libraryTypes.All;
 
@@ -113,14 +118,26 @@ public sealed partial class MetadataRefresher(
             return RefreshOutcome.Empty;
         request ??= new RefreshRequest(Explicit: false, new HashSet<string>(StringComparer.Ordinal) { JobLockKeys.Scan(library.Id) });
         var run = await NewRunAsync(db, library, request, remote ?? new RemoteCalls { AllowLive = true }, prefetch: false, cancellationToken).ConfigureAwait(false);
-        if (kinds.WithoutCatalogue(item.Kind))
-            RefreshClip(run, item);
-        else if (kinds.Is(item.Kind, ItemKindRole.Series))
-            await RefreshShowAsync(run, item, cancellationToken).ConfigureAwait(false);
-        else
-            await RefreshMovieAsync(run, item, cancellationToken).ConfigureAwait(false);
+        var noProvider = false;
+        switch (run.RouteOf(item.Kind))
+        {
+            case Route.Clip:
+                RefreshClip(run, item);
+                break;
+            case Route.NoProvider:
+                noProvider = true;
+                break;
+            default:
+                if (kinds.Is(item.Kind, ItemKindRole.Series))
+                    await RefreshShowAsync(run, item, cancellationToken).ConfigureAwait(false);
+                else
+                    await RefreshMovieAsync(run, item, cancellationToken).ConfigureAwait(false);
+                break;
+        }
         return new RefreshOutcome(run.Changed, run.ProviderFailed, run.Obsolete, run.VisibilityChanged, run.UnmappedRatings)
         {
+            FailedProviders = [.. run.Failed],
+            NoProvider = noProvider,
             Merged = run.Merged,
             MergedPairs = run.MergedPairs,
             Reactivated = run.Reactivated,
@@ -145,9 +162,11 @@ public sealed partial class MetadataRefresher(
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(remote);
-        if (kinds.Describe(item.Kind) is null || kinds.WithoutCatalogue(item.Kind))
+        if (kinds.Describe(item.Kind) is null)
             return;
         var run = await NewRunAsync(db, library, request, remote, prefetch: true, cancellationToken).ConfigureAwait(false);
+        if (run.RouteOf(item.Kind) != Route.Providers)
+            return;
         if (kinds.Is(item.Kind, ItemKindRole.Series))
             await RefreshShowAsync(run, item, cancellationToken).ConfigureAwait(false);
         else
@@ -165,11 +184,36 @@ public sealed partial class MetadataRefresher(
         var sources = themeDownload
             ? await remote.GetAsync(RemoteCalls.CacheKey("theme-sources"), prefetch, () => themeSources.SourcesAsync(cancellationToken)).ConfigureAwait(false)
             : [];
+        var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
+        var registered = registry.EffectiveList(library);
+        var entries = registered.Where(i => snapshot.IsMetadataActive(i.Id))
+            .Select(i => providers.Find(i.Id) is { } provider ? new ProviderEntry(i, provider, provider.ReadsFiles, provider.KeyOwner ?? i.Id) : null).OfType<ProviderEntry>().ToList();
         return new Run(db, library, settings, LibrarySettingKeys.LanguageOf(settings, server), time.GetUtcNow(), request, remote, prefetch)
         {
             ThemeDownload = themeDownload,
             ThemeSources = sources,
+            Registered = registered,
+            Entries = entries,
+            IdentityKeys = [.. registered.SelectMany(i => i.IdentityKeys).Distinct(StringComparer.Ordinal)],
+            DefaultOrdering = registry.DefaultOrdering(library),
+            Clip = kinds.WithoutCatalogue,
         };
+    }
+
+    /// <summary>
+    /// A registered, active provider of the library's effective list with its contract instance and its static file
+    /// members (<see cref="IMetadataProvider.ReadsFiles"/>, the effective <see cref="IMetadataProvider.KeyOwner"/>).
+    /// </summary>
+    private sealed record ProviderEntry(MetadataProviderInfo Info, IMetadataProvider Provider, bool ReadsFiles, string KeyOwner)
+    {
+        public string Id => Info.Id;
+    }
+
+    private enum Route
+    {
+        Providers,
+        Clip,
+        NoProvider,
     }
 
     private sealed class Run(
@@ -215,7 +259,46 @@ public sealed partial class MetadataRefresher(
 
         public DateTimeOffset Now => now;
 
-        public bool ProviderFailed { get; set; }
+        public bool ProviderFailed => Failed.Count > 0;
+
+        /// <summary>Providers that failed for the item in this run, in failure order.</summary>
+        public List<string> Failed { get; } = [];
+
+        /// <summary>The library's effective provider list (registered providers, D169 (4)), active or not.</summary>
+        public IReadOnlyList<MetadataProviderInfo> Registered { get; init; } = [];
+
+        /// <summary>The registered and active providers of <see cref="Registered"/>, in list order.</summary>
+        public IReadOnlyList<ProviderEntry> Entries { get; init; } = [];
+
+        /// <summary>Identity keys of the providers in <see cref="Registered"/> (merge, path tags, safe ids).</summary>
+        public IReadOnlyList<string> IdentityKeys { get; init; } = [];
+
+        /// <summary>The library's ordering without a stored value (D169 (8)).</summary>
+        public string DefaultOrdering { get; init; } = EpisodeOrderingRules.File;
+
+        public Func<ItemKind, bool> Clip { get; init; } = _ => false;
+
+        /// <summary>Settings as providers get them: a deep clone per query (D169 (14)).</summary>
+        public JsonObject ProviderSettings() => settings?.DeepClone() as JsonObject ?? [];
+
+        public void Fail(string providerId)
+        {
+            if (!Failed.Contains(providerId))
+                Failed.Add(providerId);
+        }
+
+        /// <summary>
+        /// Providers refresh a kind some registered provider of the list serves; with none of them active the item stays
+        /// unchanged. A clip-like kind no provider of the list serves keeps its own refresh.
+        /// </summary>
+        public Route RouteOf(ItemKind kind)
+        {
+            if (Entries.Any(e => e.Info.Serves(kind.Value)))
+                return Route.Providers;
+            if (Registered.Any(i => i.Serves(kind.Value)))
+                return Route.NoProvider;
+            return Clip(kind) ? Route.Clip : Route.NoProvider;
+        }
 
         public List<Guid> Changed { get; } = [];
 
@@ -241,19 +324,12 @@ public sealed partial class MetadataRefresher(
     {
         run.Remote.Top = item.Id;
         var file = (await FirstFilesAsync(run.Db, [item.Id], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(item.Id);
-        var record = file is null ? new MetadataRecord() : await LocalFiles.MovieAsync(file, cancellationToken).ConfigureAwait(false);
-        var locked = LockedFields.Read(item.LockedFields);
-        var ids = await IdsAsync(run.Db, item.Id, cancellationToken).ConfigureAwait(false);
-        var (safe, parsed) = await SafeIdsAsync(run, item, record, cancellationToken).ConfigureAwait(false);
-        var wanted = MergeIds(ids, record, locked);
-        var remote = await RemoteAsync(run, isShow: false, item, record, parsed, wanted, locked, safe, cancellationToken).ConfigureAwait(false);
-        if (await TryMergeAsync(run, item, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false)
-            || await TryMergeVersionsAsync(run, item, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false))
+        var top = await ResolveAsync(run, item, file is null ? [] : [file], [], cancellationToken).ConfigureAwait(false);
+        if (await TryMergeAsync(run, item, top.Ids, top.Wanted, top.Safe, top.Locked, cancellationToken).ConfigureAwait(false)
+            || await TryMergeVersionsAsync(run, item, top.Ids, top.Wanted, top.Safe, top.Locked, cancellationToken).ConfigureAwait(false))
             return;
-        if (remote is not null)
-            record.FillFrom(remote);
-        var themeQuery = ThemeQueryOf(item, record, locked, wanted);
-        await ApplyAsync(run, item, record, ids, wanted, locked, parentEffective: null, cancellationToken).ConfigureAwait(false);
+        var themeQuery = ThemeQueryOf(item, top.Record, top.Locked, top.Wanted);
+        await ApplyAsync(run, item, top.Record, top.Ids, top.Wanted, top.Locked, parentEffective: null, cancellationToken).ConfigureAwait(false);
         await ApplyThemeAsync(run, item, await MovieThemeFoldersAsync(run, file, cancellationToken).ConfigureAwait(false),
             themeQuery, cancellationToken).ConfigureAwait(false);
     }
@@ -287,18 +363,8 @@ public sealed partial class MetadataRefresher(
         return changed;
     }
 
-    private static async Task<IReadOnlyList<string>> MovieThemeFoldersAsync(Run run, string? firstFile, CancellationToken cancellationToken)
-    {
-        if (firstFile is null)
-            return [];
-        if (run.LibraryFolders is null)
-        {
-            var libraryId = run.Library.Id;
-            run.LibraryFolders = await run.Db.LibraryFolders.AsNoTracking().Where(f => f.LibraryId == libraryId).Select(f => f.Path)
-                .ToListAsync(cancellationToken).ConfigureAwait(false);
-        }
-        return ThemeFiles.MovieFolders(firstFile, run.LibraryFolders);
-    }
+    private static async Task<IReadOnlyList<string>> MovieThemeFoldersAsync(Run run, string? firstFile, CancellationToken cancellationToken) =>
+        firstFile is null ? [] : ThemeFiles.MovieFolders(firstFile, await LibraryFoldersAsync(run, cancellationToken).ConfigureAwait(false));
 
     /// <summary>
     /// A clip has no metadata source: only its age rating is re-evaluated against the library default. It never adds to
@@ -316,52 +382,33 @@ public sealed partial class MetadataRefresher(
         var episodeFiles = await FirstFilesAsync(db, [.. episodes.Select(e => e.Id)], cancellationToken).ConfigureAwait(false);
         var showFolder = LocalFiles.ShowFolder(episodeFiles.Values);
 
-        var record = showFolder is null ? new MetadataRecord() : await LocalFiles.ShowAsync(showFolder, cancellationToken).ConfigureAwait(false);
-        var locked = LockedFields.Read(show.LockedFields);
-        var ids = await IdsAsync(db, show.Id, cancellationToken).ConfigureAwait(false);
-        var (safe, parsed) = await SafeIdsAsync(run, show, record, cancellationToken).ConfigureAwait(false);
-        var wanted = MergeIds(ids, record, locked);
-        var remote = await RemoteAsync(run, isShow: true, show, record, parsed, wanted, locked, safe, cancellationToken).ConfigureAwait(false);
+        var top = await ResolveAsync(run, show, [], showFolder is null ? [] : [showFolder], cancellationToken).ConfigureAwait(false);
         // Nach dem Zusammenführen refresht der Lauf das Ziel neu, die oben geladenen Kinder sind dann veraltet (D67 Punkt 4).
-        if (await TryMergeAsync(run, show, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false)
-            || await TryMergeVersionsAsync(run, show, ids, wanted, safe, locked, cancellationToken).ConfigureAwait(false))
+        if (await TryMergeAsync(run, show, top.Ids, top.Wanted, top.Safe, top.Locked, cancellationToken).ConfigureAwait(false)
+            || await TryMergeVersionsAsync(run, show, top.Ids, top.Wanted, top.Safe, top.Locked, cancellationToken).ConfigureAwait(false))
             return;
-        if (remote is not null)
-            record.FillFrom(remote);
-        var themeQuery = ThemeQueryOf(show, record, locked, wanted);
-        await ApplyAsync(run, show, record, ids, wanted, locked, parentEffective: null, cancellationToken).ConfigureAwait(false);
+        var themeQuery = ThemeQueryOf(show, top.Record, top.Locked, top.Wanted);
+        await ApplyAsync(run, show, top.Record, top.Ids, top.Wanted, top.Locked, parentEffective: null, cancellationToken).ConfigureAwait(false);
         await ApplyThemeAsync(run, show, showFolder is null ? [] : [showFolder], themeQuery, cancellationToken).ConfigureAwait(false);
 
-        var ordering = EpisodeOrderings.Effective(run.Settings, LibrarySettingKeys.Parse(show.ExtraJson));
-        var showTmdb = wanted.GetValueOrDefault("tmdb");
+        var ordering = new Ordering(run, EpisodeOrderingRules.Effective(run.Settings, LibrarySettingKeys.Parse(show.ExtraJson), run.DefaultOrdering), top.Wanted);
         foreach (var season in seasons.Where(s => kinds.Is(s.Kind, ItemKindRole.SeriesGroup)))
         {
             var number = season.IndexNumber ?? 0;
             var children = episodes.Where(e => e.ParentId == season.Id).ToList();
             var seasonFolder = children.Select(e => episodeFiles.GetValueOrDefault(e.Id)).OfType<string>()
                 .Select(Path.GetDirectoryName).OfType<string>().FirstOrDefault();
-            var seasonRecord = showFolder is null ? new MetadataRecord()
-                : await LocalFiles.SeasonAsync(showFolder, seasonFolder, number, cancellationToken).ConfigureAwait(false);
-
-            IReadOnlyList<TmdbEpisode> remoteEpisodes = [];
-            if (ordering == EpisodeOrderings.TmdbAired && showTmdb is not null && tmdb.Client is { } client && !run.ProviderFailed)
+            var remoteSeason = await SeasonAsync(run, show, ordering, number, cancellationToken).ConfigureAwait(false);
+            var seasonRecord = new MetadataRecord();
+            foreach (var entry in run.Entries)
             {
-                try
-                {
-                    var language = run.Language;
-                    if (await CallAsync(run, RemoteCalls.CacheKey("season", showTmdb, number, language),
-                            () => client.GetSeasonAsync(showTmdb, number, language, cancellationToken), CopySeason).ConfigureAwait(false) is { } remoteSeason)
-                    {
-                        seasonRecord.FillFrom(remoteSeason.Season);
-                        remoteEpisodes = remoteSeason.Episodes;
-                    }
-                }
-                catch (TmdbUnavailableException e)
-                {
-                    run.ProviderFailed = true;
-                    LogProviderFailed(logger, e, show.Id);
-                }
+                if (entry.ReadsFiles && entry.Info.Serves(season.Kind.Value) && showFolder is not null
+                    && await FileSeasonAsync(run, entry, season, showFolder, seasonFolder, number, cancellationToken).ConfigureAwait(false) is { } local)
+                    seasonRecord.FillFrom(local);
+                if (entry == ordering.Entry && remoteSeason?.Season is { } seasonData)
+                    seasonRecord.FillFrom(MetadataResults.ToRecord(seasonData, entry.KeyOwner));
             }
+            seasonRecord.ExternalIds.Clear();
             seasonRecord.Title ??= season.Title;
             var seasonLocked = LockedFields.Read(season.LockedFields);
             var seasonIdsBefore = await IdsAsync(db, season.Id, cancellationToken).ConfigureAwait(false);
@@ -369,137 +416,344 @@ public sealed partial class MetadataRefresher(
 
             foreach (var episode in children)
             {
-                var episodeRecord = episodeFiles.TryGetValue(episode.Id, out var path)
-                    ? await LocalFiles.EpisodeAsync(path, cancellationToken).ConfigureAwait(false)
-                    : new MetadataRecord();
-                var episodeLocked = LockedFields.Read(episode.LockedFields);
-                var before = await IdsAsync(db, episode.Id, cancellationToken).ConfigureAwait(false);
-                var episodeWanted = MergeIds(before, episodeRecord, episodeLocked);
-                if (!episodeLocked.Contains(LockedFields.ExternalIds))
+                var path = episodeFiles.GetValueOrDefault(episode.Id);
+                var remoteEpisode = (remoteSeason?.Episodes ?? []).FirstOrDefault(r => r is not null && r.SeasonNumber == number && r.EpisodeNumber == episode.IndexNumber);
+                var episodeRecord = new MetadataRecord();
+                var fileIds = new Dictionary<string, string>(StringComparer.Ordinal);
+                var remoteIds = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var entry in run.Entries)
                 {
-                    // Die Ordnung bestimmt die TMDB-Folge (D48): bei „file“ gibt es keine, bei „tmdb.aired“ die mit gleicher Nummer.
-                    episodeWanted.Remove("tmdb");
-                    var match = remoteEpisodes.FirstOrDefault(r => r.Season == number && r.Episode == episode.IndexNumber);
-                    if (match is not null)
+                    if (entry.ReadsFiles && entry.Info.Serves(episode.Kind.Value) && path is not null
+                        && await FileItemAsync(run, entry, episode, [path], [], cancellationToken).ConfigureAwait(false) is { } local)
                     {
-                        episodeRecord.FillFrom(match.Record);
-                        episodeWanted["tmdb"] = match.Id;
+                        foreach (var (provider, value) in local.ExternalIds)
+                            fileIds.TryAdd(provider, value);
+                        local.ExternalIds.Clear();
+                        episodeRecord.FillFrom(local);
                     }
-                    else if (ordering == EpisodeOrderings.TmdbAired && run.ProviderFailed && before.TryGetValue("tmdb", out var kept))
+                    if (entry == ordering.Entry && remoteEpisode?.Data is { } episodeData)
                     {
-                        episodeWanted["tmdb"] = kept;
+                        var data = MetadataResults.ToRecord(episodeData, entry.KeyOwner);
+                        foreach (var (provider, value) in data.ExternalIds)
+                            remoteIds.TryAdd(provider, value);
+                        data.ExternalIds.Clear();
+                        episodeRecord.FillFrom(data);
                     }
                 }
+                var episodeLocked = LockedFields.Read(episode.LockedFields);
+                var before = await IdsAsync(db, episode.Id, cancellationToken).ConfigureAwait(false);
+                var episodeWanted = MergeIds(before, fileIds, episodeLocked);
+                if (!episodeLocked.Contains(LockedFields.ExternalIds))
+                    ordering.Apply(episodeWanted, before, remoteIds);
                 await ApplyAsync(run, episode, episodeRecord, before, episodeWanted, episodeLocked, season.EffectiveAgeRating, cancellationToken).ConfigureAwait(false);
             }
         }
     }
 
-    /// <summary>NFO-IDs ergänzen bzw. ersetzen die vorhandenen, außer nach einem Fix-Match.</summary>
-    private static Dictionary<string, string> MergeIds(IReadOnlyDictionary<string, string> current, MetadataRecord local, IReadOnlySet<string> locked)
+    /// <summary>
+    /// The effective episode ordering of a series (D169 (8)): <see cref="Entry"/> is its provider when it is registered,
+    /// active and in the list. The episode ids of every provider of the list with orderings follow the ordering (D48):
+    /// none under <c>file</c>, else the ordering provider's id of the entry with the same numbers; when that provider is
+    /// not active or failed, its stored episode ids stay (like a provider failure).
+    /// </summary>
+    private sealed class Ordering
+    {
+        private readonly HashSet<string> _governed;
+        private string? _kept;
+
+        public Ordering(Run run, string value, IReadOnlyDictionary<string, string> showIds)
+        {
+            _governed = [.. run.Registered.Where(i => i.Orderings.Count > 0).Select(i => i.Id)];
+            ShowIds = showIds.ToDictionary(StringComparer.Ordinal);
+            if (EpisodeOrderingRules.ProviderOf(value) is not { } providerId || EpisodeOrderingRules.NameOf(value) is not { } name)
+                return;
+            Name = name;
+            _governed.Add(providerId);
+            var entry = run.Entries.FirstOrDefault(e => e.Id == providerId && e.Info.Orderings.Contains(name, StringComparer.Ordinal));
+            if (entry is null || run.Failed.Contains(providerId))
+            {
+                _kept = providerId;
+                return;
+            }
+            Entry = entry;
+            SeriesKey = showIds.GetValueOrDefault(providerId);
+        }
+
+        public string? Name { get; }
+
+        public ProviderEntry? Entry { get; private set; }
+
+        public string? SeriesKey { get; }
+
+        public Dictionary<string, string> ShowIds { get; }
+
+        public void Failed()
+        {
+            _kept = Entry?.Id;
+            Entry = null;
+        }
+
+        public void Apply(Dictionary<string, string> wanted, IReadOnlyDictionary<string, string> before, IReadOnlyDictionary<string, string> remoteIds)
+        {
+            foreach (var provider in _governed)
+                wanted.Remove(provider);
+            if (Entry is { } entry && remoteIds.TryGetValue(entry.Id, out var own))
+                wanted[entry.Id] = own;
+            else if (_kept is { } kept && before.TryGetValue(kept, out var stored))
+                wanted[kept] = stored;
+            foreach (var (provider, value) in remoteIds.Where(r => !_governed.Contains(r.Key)))
+                wanted.TryAdd(provider, value);
+        }
+    }
+
+    /// <summary>The season of the ordering provider, memoized; a failure keeps the stored episode ids of the whole series.</summary>
+    private async Task<MetadataSeason?> SeasonAsync(Run run, Item show, Ordering ordering, int number, CancellationToken cancellationToken)
+    {
+        if (ordering.Entry is not { } entry || ordering.SeriesKey is not { } seriesKey || ordering.Name is not { } name)
+            return null;
+        var language = run.Language;
+        var country = run.Library.RatingCountry;
+        var known = ordering.ShowIds;
+        try
+        {
+            return await ProviderCallAsync(run, ProviderKey(entry.Id, "season", show.Kind.Value, seriesKey, known, null, null, language, name, number),
+                () => entry.Provider.GetSeasonAsync(new MetadataSeasonQuery
+                {
+                    SeriesKey = seriesKey,
+                    SeasonNumber = number,
+                    Ordering = name,
+                    Language = language,
+                    RatingCountry = country,
+                    KnownIds = known,
+                    LibrarySettings = run.ProviderSettings(),
+                }, cancellationToken)).ConfigureAwait(false);
+        }
+        catch (ProviderUnavailableException e)
+        {
+            run.Fail(entry.Id);
+            ordering.Failed();
+            LogProviderFailed(logger, e, entry.Id, show.Id);
+            return null;
+        }
+    }
+
+    /// <summary>File ids replace the stored ones, except after a fix-match.</summary>
+    private static Dictionary<string, string> MergeIds(IReadOnlyDictionary<string, string> current, IReadOnlyDictionary<string, string> fileIds, IReadOnlySet<string> locked)
     {
         var wanted = new Dictionary<string, string>(current, StringComparer.Ordinal);
         if (locked.Contains(LockedFields.ExternalIds))
             return wanted;
-        foreach (var (provider, value) in local.ExternalIds)
+        foreach (var (provider, value) in fileIds)
             wanted[provider] = value;
         return wanted;
     }
 
+    /// <summary>The merged data and ids of a top-level item before writing (<see cref="ResolveAsync"/>).</summary>
+    private sealed record Resolved(
+        MetadataRecord Record, Dictionary<string, string> Ids, Dictionary<string, string> Wanted, Dictionary<string, string> Safe, IReadOnlySet<string> Locked);
+
     /// <summary>
-    /// TMDB-Details, vorher die ID über IMDb/TVDB oder eine sichere Suche. Ohne Schlüssel <c>null</c>. Findet
-    /// <c>FindAsync</c> die TMDB-ID über eine sichere ID, ist sie ebenfalls sicher (D67 Punkt 2), ein Suchtreffer nie.
-    /// Gesucht wird mit Titel und Jahr aus NFO, sonst aus dem Pfad (<paramref name="parsed"/>), sonst vom Item.
+    /// The provider chain of a top-level item (D169 (4)): file providers first for their ids (safe ids with the path tags,
+    /// they replace stored ids), then every active provider serving the kind in list order. A provider without its own key
+    /// is asked to match with the ids known so far; a non-search match through safe ids of its identity keys is safe too
+    /// (D67 point 2), a search hit never. The first searching provider owns <c>Item.MatchKey</c> and the re-match (D119).
     /// </summary>
-    private async Task<MetadataRecord?> RemoteAsync(
-        Run run, bool isShow, Item item, MetadataRecord local, ParsedItem? parsed, Dictionary<string, string> wanted,
-        IReadOnlySet<string> locked, Dictionary<string, string> safe, CancellationToken cancellationToken)
+    private async Task<Resolved> ResolveAsync(Run run, Item item, IReadOnlyList<string> files, IReadOnlyList<string> folders, CancellationToken cancellationToken)
     {
-        if (tmdb.Client is not { } client)
+        var kind = item.Kind.Value;
+        var serving = run.Entries.Where(e => e.Info.Serves(kind)).ToList();
+        var locked = LockedFields.Read(item.LockedFields);
+        var ids = await IdsAsync(run.Db, item.Id, cancellationToken).ConfigureAwait(false);
+        var fileRecords = new Dictionary<string, MetadataRecord>(StringComparer.Ordinal);
+        var fileIds = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var entry in serving.Where(e => e.ReadsFiles))
+        {
+            if (await FileItemAsync(run, entry, item, files, folders, cancellationToken).ConfigureAwait(false) is not { } local)
+                continue;
+            foreach (var (provider, value) in local.ExternalIds)
+                fileIds.TryAdd(provider, value);
+            local.ExternalIds.Clear();
+            fileRecords[entry.Id] = local;
+        }
+        var (safe, parsed) = await SafeIdsAsync(run, item, fileIds, cancellationToken).ConfigureAwait(false);
+        var wanted = MergeIds(ids, fileIds, locked);
+        var record = new MetadataRecord();
+        var match = serving.FirstOrDefault(e => e.Info.SupportsSearch);
+        var fileTitle = fileRecords.Values.Select(r => r.Title).FirstOrDefault(t => t is not null);
+        var fileYear = fileRecords.Values.Select(r => r.Year).FirstOrDefault(y => y is not null);
+        foreach (var entry in serving)
+        {
+            if (entry.ReadsFiles)
+            {
+                if (fileRecords.TryGetValue(entry.Id, out var local))
+                    record.FillFrom(local);
+                continue;
+            }
+            var title = record.Title ?? fileTitle ?? parsed?.Title ?? item.Title;
+            var year = record.Year ?? fileYear ?? (parsed is null ? item.Year : parsed.Year);
+            try
+            {
+                if (await ProviderDataAsync(run, item, entry, entry == match, title, year, wanted, fileIds, locked, safe, cancellationToken).ConfigureAwait(false) is { } data)
+                    record.FillFrom(data);
+            }
+            catch (ProviderUnavailableException e)
+            {
+                run.Fail(entry.Id);
+                LogProviderFailed(logger, e, entry.Id, item.Id);
+            }
+        }
+        return new Resolved(record, ids, wanted, safe, locked);
+    }
+
+    private async Task<MetadataRecord?> ProviderDataAsync(
+        Run run, Item item, ProviderEntry entry, bool matchProvider, string title, int? year, Dictionary<string, string> wanted,
+        IReadOnlyDictionary<string, string> fileIds, IReadOnlySet<string> locked, Dictionary<string, string> safe, CancellationToken cancellationToken)
+    {
+        var id = entry.Id;
+        var term = MatchKeyOf(title, year);
+        if (matchProvider && Rematch(run, item, id, wanted, locked, safe, term))
+        {
+            // Without a hit the old match stays, else the new one replaces every id that does not come from the files.
+            if (await MatchAsync(run, item, entry, title, year, new Dictionary<string, string>(), cancellationToken).ConfigureAwait(false) is { } again
+                && again.Key != wanted[id])
+            {
+                wanted.Clear();
+                foreach (var (provider, value) in fileIds)
+                    wanted[provider] = value;
+                wanted[id] = again.Key;
+            }
+            SetMatchKey(run, item, term);
+        }
+        if (!wanted.ContainsKey(id) && !locked.Contains(LockedFields.ExternalIds))
+        {
+            var known = wanted.ToDictionary(StringComparer.Ordinal);
+            if (await MatchAsync(run, item, entry, title, year, known, cancellationToken).ConfigureAwait(false) is { } found)
+            {
+                wanted[id] = found.Key;
+                if (found.BySearch)
+                {
+                    if (matchProvider)
+                        SetMatchKey(run, item, term);
+                }
+                else if (entry.Info.IdentityKeys.Contains(id, StringComparer.Ordinal))
+                {
+                    var through = known.Where(k => k.Key != id && entry.Info.IdentityKeys.Contains(k.Key, StringComparer.Ordinal)).ToList();
+                    if (through.Count > 0 && through.All(k => safe.GetValueOrDefault(k.Key) == k.Value))
+                        safe.TryAdd(id, found.Key);
+                }
+            }
+        }
+        var own = wanted.GetValueOrDefault(id);
+        var knownIds = wanted.ToDictionary(StringComparer.Ordinal);
+        var (language, country) = (run.Language, run.Library.RatingCountry);
+        var result = await ProviderCallAsync(run, ProviderKey(id, "get", item.Kind.Value, own, knownIds, title, year, language, null, null),
+            () => entry.Provider.GetAsync(new MetadataQuery
+            {
+                Kind = item.Kind.Value,
+                Title = title,
+                Year = year,
+                Language = language,
+                RatingCountry = country,
+                KnownIds = knownIds,
+                OwnKey = own,
+                LibrarySettings = run.ProviderSettings(),
+            }, cancellationToken)).ConfigureAwait(false);
+        if (result is null)
             return null;
-        var title = local.Title ?? parsed?.Title ?? item.Title;
-        var year = local.Year ?? (parsed is null ? item.Year : parsed.Year);
-        var language = run.Language;
-        var query = MatchKeyOf(title, year);
-        Task<string?> SearchAsync() => CallAsync(run, RemoteCalls.CacheKey("search", isShow, title, year, language),
-            () => client.SearchAsync(isShow, title, year, language, cancellationToken));
+        var data = MetadataResults.ToRecord(result, entry.KeyOwner);
+        foreach (var (provider, value) in data.ExternalIds)
+            wanted.TryAdd(provider, value);
+        data.ExternalIds.Clear();
+        return data;
+    }
+
+    private async Task<MetadataMatch?> MatchAsync(
+        Run run, Item item, ProviderEntry entry, string title, int? year, Dictionary<string, string> known, CancellationToken cancellationToken)
+    {
+        var (language, country) = (run.Language, run.Library.RatingCountry);
+        var match = await ProviderCallAsync(run, ProviderKey(entry.Id, "match", item.Kind.Value, null, known, title, year, language, null, null),
+            () => entry.Provider.MatchAsync(new MetadataQuery
+            {
+                Kind = item.Kind.Value,
+                Title = title,
+                Year = year,
+                Language = language,
+                RatingCountry = country,
+                KnownIds = known,
+                LibrarySettings = run.ProviderSettings(),
+            }, cancellationToken)).ConfigureAwait(false);
+        return match is not null && ProviderRules.IsValidExternalId(match.Key) && match.Key.Length <= ExternalId.MaxValueLength ? match : null;
+    }
+
+    /// <summary>
+    /// A file provider's data of an item; local reads run in both passes, outside the network memo. A failure is that
+    /// provider's failure for the item (<c>null</c>, stored values stay).
+    /// </summary>
+    private Task<MetadataRecord?> FileItemAsync(
+        Run run, ProviderEntry entry, Item item, IReadOnlyList<string> files, IReadOnlyList<string> folders, CancellationToken cancellationToken) =>
+        FileCallAsync(run, entry, item.Id, () => entry.Provider.GetAsync(new MetadataQuery
+        {
+            Kind = item.Kind.Value,
+            Title = item.Title,
+            Year = item.Year,
+            Language = run.Language,
+            RatingCountry = run.Library.RatingCountry,
+            Files = files,
+            Folders = folders,
+            LibrarySettings = run.ProviderSettings(),
+        }, cancellationToken));
+
+    private Task<MetadataRecord?> FileSeasonAsync(
+        Run run, ProviderEntry entry, Item season, string showFolder, string? seasonFolder, int number, CancellationToken cancellationToken) =>
+        FileCallAsync(run, entry, season.Id, () => entry.Provider.GetSeasonFromFilesAsync(new MetadataQuery
+        {
+            Kind = season.Kind.Value,
+            Title = season.Title,
+            Language = run.Language,
+            RatingCountry = run.Library.RatingCountry,
+            Folders = seasonFolder is null ? [showFolder] : [showFolder, seasonFolder],
+            LibrarySettings = run.ProviderSettings(),
+        }, number, cancellationToken));
+
+    private async Task<MetadataRecord?> FileCallAsync(Run run, ProviderEntry entry, Guid itemId, Func<Task<MetadataResult?>> call)
+    {
         try
         {
-            if (Rematch(item, wanted, locked, safe, query))
-            {
-                var again = await SearchAsync().ConfigureAwait(false);
-                // Ohne Treffer bleibt der alte Match, sonst ersetzt der neue alle IDs, die nicht aus NFO oder Pfad stammen.
-                if (again is not null && again != wanted["tmdb"])
-                {
-                    wanted.Clear();
-                    foreach (var (provider, value) in local.ExternalIds)
-                        wanted[provider] = value;
-                    wanted["tmdb"] = again;
-                }
-                SetMatchKey(run, item, query);
-            }
-            if (!wanted.ContainsKey("tmdb") && !locked.Contains(LockedFields.ExternalIds))
-            {
-                string? found = null;
-                foreach (var provider in new[] { "imdb", "tvdb" })
-                {
-                    if (found is null && wanted.TryGetValue(provider, out var value))
-                    {
-                        found = await CallAsync(run, RemoteCalls.CacheKey("find", isShow, provider, value),
-                            () => client.FindAsync(isShow, provider, value, cancellationToken)).ConfigureAwait(false);
-                        if (found is not null && safe.GetValueOrDefault(provider) == value)
-                            safe.TryAdd("tmdb", found);
-                    }
-                }
-                if (found is null)
-                {
-                    found = await SearchAsync().ConfigureAwait(false);
-                    if (found is not null)
-                        SetMatchKey(run, item, query);
-                }
-                if (found is not null)
-                    wanted["tmdb"] = found;
-            }
-            if (!wanted.TryGetValue("tmdb", out var tmdbId))
-                return null;
-            var (detailsLanguage, country) = (run.Language, run.Library.RatingCountry);
-            var remote = await CallAsync(run, RemoteCalls.CacheKey("get", isShow, tmdbId, detailsLanguage, country),
-                () => client.GetAsync(isShow, tmdbId, detailsLanguage, country, cancellationToken), r => r?.Clone()).ConfigureAwait(false);
-            if (remote is not null && locked.Contains(LockedFields.ExternalIds))
-            {
-                // Nach einem Fix-Match ergänzt TMDB nur fehlende IDs, ersetzt aber keine.
-                foreach (var (provider, value) in remote.ExternalIds)
-                    wanted.TryAdd(provider, value);
-                remote.ExternalIds.Clear();
-            }
-            else if (remote is not null)
-            {
-                foreach (var (provider, value) in remote.ExternalIds)
-                    wanted.TryAdd(provider, value);
-            }
-            return remote;
+            var result = await call().ConfigureAwait(false);
+            return result is null ? null : MetadataResults.ToRecord(result, entry.KeyOwner);
         }
-        catch (TmdbUnavailableException e)
+        catch (ProviderUnavailableException e)
         {
-            run.ProviderFailed = true;
-            LogProviderFailed(logger, e, item.Id);
+            run.Fail(entry.Id);
+            LogProviderFailed(logger, e, entry.Id, itemId);
             return null;
         }
     }
 
     /// <summary>
-    /// Neu suchen (D119): Die TMDB-ID stammt aus einer Suche (keine sichere ID, kein Fix-Match) mit einem anderen Suchbegriff
-    /// als heute, oder der Suchbegriff ist unbekannt (Match vor D119, einmalig).
+    /// Re-match (D119): the match provider's id comes from a search (no safe identity id, no fix-match) with another term
+    /// than today, or the term is unknown (a match before D119, once).
     /// </summary>
-    private static bool Rematch(Item item, Dictionary<string, string> wanted, IReadOnlySet<string> locked, Dictionary<string, string> safe, string query) =>
-        wanted.ContainsKey("tmdb") && !locked.Contains(LockedFields.ExternalIds) && !IdentityProviders.Any(safe.ContainsKey)
-        && item.MatchKey != query;
+    private static bool Rematch(Run run, Item item, string providerId, Dictionary<string, string> wanted, IReadOnlySet<string> locked,
+        Dictionary<string, string> safe, string term) =>
+        wanted.ContainsKey(providerId) && !locked.Contains(LockedFields.ExternalIds) && !run.IdentityKeys.Any(safe.ContainsKey)
+        && item.MatchKey != term;
 
     private static string MatchKeyOf(string title, int? year)
     {
         var query = title + "|" + year?.ToString(CultureInfo.InvariantCulture);
         return query.Length > Item.MaxMatchKeyLength ? query[..Item.MaxMatchKeyLength] : query;
     }
+
+    /// <summary>The memo key of a provider call (D169 (14)).</summary>
+    private static string ProviderKey(
+        string providerId, string operation, string kind, string? ownKey, IReadOnlyDictionary<string, string> known, string? title, int? year,
+        string language, string? ordering, int? season) =>
+        RemoteCalls.CacheKey("provider", providerId, operation, kind, ownKey,
+            string.Join('\u001e', known.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => k.Key + "=" + k.Value)),
+            title, year, language, ordering, season);
+
+    private static Task<T> ProviderCallAsync<T>(Run run, string key, Func<Task<T>> fetch) => run.Remote.GetProviderAsync(key, run.Prefetch, fetch);
 
     /// <summary>Nur in der Transaktion, der Vorlauf schreibt nichts.</summary>
     private static void SetMatchKey(Run run, Item item, string query)
@@ -563,7 +817,7 @@ public sealed partial class MetadataRefresher(
             await MetadataLinks.SetCreditsAsync(db, item.Id, record.Credits, run.People, photos, cancellationToken).ConfigureAwait(false);
         }
         if (record.CollectionName is { } collection)
-            await MetadataLinks.SetCollectionAsync(db, item.Id, collection, record.CollectionTmdbId, cancellationToken).ConfigureAwait(false);
+            await MetadataLinks.SetCollectionAsync(db, item.Id, collection, record.CollectionProvider, record.CollectionKey, cancellationToken).ConfigureAwait(false);
 
         if (await MetadataLinks.SetExternalIdsAsync(db, item.Id, before, wanted, cancellationToken).ConfigureAwait(false))
             run.Changed.Add(item.Id);
@@ -588,24 +842,42 @@ public sealed partial class MetadataRefresher(
         }
     }
 
-    /// <summary>Je Art der erste Kandidat, der sich laden lässt. Dieselbe Quelle wird nicht neu geladen.</summary>
+    /// <summary>
+    /// Per kind the first candidate that loads; the same source is not loaded again. Local paths must lie below the
+    /// library's folders after resolving links, provider keys load through the provider's images in its first size and
+    /// remote URLs through <see cref="SafeDownloader"/> (D169 (9)).
+    /// </summary>
     private async Task ApplyImagesAsync(Run run, Item item, IReadOnlyList<ImageCandidate> candidates, CancellationToken cancellationToken)
     {
+        if (candidates.Count == 0)
+            return;
         var existing = await run.Db.ItemImages.Where(i => i.ItemId == item.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var folders = await LibraryFoldersAsync(run, cancellationToken).ConfigureAwait(false);
         foreach (var group in candidates.GroupBy(c => c.Kind))
         {
             var current = existing.FirstOrDefault(i => i.Kind == group.Key);
             foreach (var candidate in group)
             {
-                var source = SourceKey(candidate);
-                if (source is null)
+                if (Source(candidate, folders) is not { } source)
                     continue;
-                var path = ImageStore.RelativePathFor(item.Id, group.Key, source);
+                var path = ImageStore.RelativePathFor(item.Id, group.Key, source.Key);
                 if (current is not null && current.Path == path && images.Exists(path))
                     break;
                 var (itemId, kind) = (item.Id, group.Key);
-                if (await CallAsync(run, RemoteCalls.CacheKey("image", itemId, kind, source),
-                        () => LoadAndStoreAsync(itemId, kind, source, candidate, cancellationToken)).ConfigureAwait(false) is not { } stored)
+                var cacheKey = RemoteCalls.CacheKey("image", itemId, kind, source.Key);
+                StoredImage? stored;
+                try
+                {
+                    stored = source.Provider is null
+                        ? await CallAsync(run, cacheKey, () => LoadAndStoreAsync(itemId, kind, source, cancellationToken)).ConfigureAwait(false)
+                        : await ProviderCallAsync(run, cacheKey, () => LoadAndStoreAsync(itemId, kind, source, cancellationToken)).ConfigureAwait(false);
+                }
+                catch (ProviderUnavailableException e)
+                {
+                    LogImageSkipped(logger, source.Key, e.Message);
+                    continue;
+                }
+                if (stored is null)
                     continue;
                 if (run.Prefetch)
                     break;
@@ -625,105 +897,170 @@ public sealed partial class MetadataRefresher(
         }
     }
 
+    /// <summary>Where an image candidate loads from and its source key (the cache file name follows it).</summary>
+    private sealed record ImageSource(string Key, string? LocalPath, Uri? Url, string? Provider, string? ProviderKey, string? Size);
+
+    private ImageSource? Source(ImageCandidate candidate, IReadOnlyList<string> folders)
+    {
+        if (candidate.Url is { } url)
+            return new ImageSource(url.AbsoluteUri, null, url, null, null, null);
+        if (candidate.LocalPath is { } path)
+        {
+            if (InsideFolders(path, folders) is not { } resolved)
+            {
+                LogImageSkipped(logger, path, "outside the library folders");
+                return null;
+            }
+            var info = new FileInfo(resolved);
+            return info.Exists ? new ImageSource($"file:{path}|{info.Length}|{info.LastWriteTimeUtc.Ticks}", resolved, null, null, null, null) : null;
+        }
+        if (candidate.Provider is { } provider && ProviderRules.IsValidImageKey(candidate.Key)
+            && imageSources.Find(provider) is { Sizes: { Count: > 0 } sizes })
+            return new ImageSource($"provider:{provider}:{sizes[0]}:{candidate.Key}", null, null, provider, candidate.Key, sizes[0]);
+        return null;
+    }
+
+    /// <summary>The resolved path when <paramref name="path"/> (after following a link) lies below one of the folders, else <c>null</c>.</summary>
+    internal static string? InsideFolders(string path, IReadOnlyList<string> folders)
+    {
+        string resolved;
+        try
+        {
+            var full = Path.GetFullPath(path);
+            resolved = new FileInfo(full).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? full;
+            resolved = Path.GetFullPath(resolved);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+        foreach (var folder in folders)
+        {
+            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+            if (resolved.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                return resolved;
+        }
+        return null;
+    }
+
+    private static async Task<IReadOnlyList<string>> LibraryFoldersAsync(Run run, CancellationToken cancellationToken)
+    {
+        if (run.LibraryFolders is null)
+        {
+            var libraryId = run.Library.Id;
+            run.LibraryFolders = await run.Db.LibraryFolders.AsNoTracking().Where(f => f.LibraryId == libraryId).Select(f => f.Path)
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+        }
+        return run.LibraryFolders;
+    }
+
     /// <summary>
-    /// Photos of the stored credits of a movie or show (D162), by profile path: a file already in the cache costs no network
-    /// call, a missing one is downloaded (TMDB <see cref="PersonPhotoFiles.TmdbSize"/>). Episode guest stars and crew get
-    /// none here, the photo route fetches them lazily. Through <see cref="RemoteCalls"/>, so the transaction only reads.
+    /// Photos of the stored credits of a top-level item (D162, D169 (13)), per provider and stored photo: a file already in
+    /// the cache costs no call, a missing one is fetched (TMDB <see cref="PersonPhotoFiles.TmdbSize"/>, other providers
+    /// through their images). Seasons and episodes get none here, the photo route fetches them lazily. Through
+    /// <see cref="RemoteCalls"/> as provider calls, so the transaction only reads.
     /// </summary>
     private async Task<IReadOnlyDictionary<string, StoredImage>?> PersonPhotosAsync(
         Run run, Item item, IReadOnlyList<CreditRecord> credits, CancellationToken cancellationToken)
     {
-        if (kinds.DiscoverKindOf(item.Kind) is null)
+        if (kinds.RoleOf(item.Kind) is not { } role || !role.IsTopLevel())
             return null;
-        var paths = MetadataLinks.Stored(credits).Select(c => c.ProfilePath).Where(PersonPhotoFiles.IsProfilePath).OfType<string>()
-            .Distinct(StringComparer.Ordinal).ToList();
+        var photosOf = MetadataLinks.Stored(credits)
+            .Where(c => c.Provider is not null && PersonPhotoFiles.IsProfilePath(c.Provider, c.Photo))
+            .Select(c => (Provider: c.Provider!, Photo: c.Photo!)).Distinct().ToList();
         var photos = new Dictionary<string, StoredImage>(StringComparer.Ordinal);
         Dictionary<string, string>? known = null;
-        foreach (var path in paths)
+        foreach (var (provider, photo) in photosOf)
         {
-            var stored = await CallAsync(run, RemoteCalls.CacheKey("person-photo", path), async () =>
+            StoredImage? stored;
+            try
             {
-                known ??= await KnownPhotosAsync(run.Db, credits, cancellationToken).ConfigureAwait(false);
-                return await StorePersonPhotoAsync(path, known.GetValueOrDefault(path), cancellationToken).ConfigureAwait(false);
-            }).ConfigureAwait(false);
+                stored = await ProviderCallAsync(run, RemoteCalls.CacheKey("person-photo", provider, photo), async () =>
+                {
+                    known ??= await KnownPhotosAsync(run.Db, credits, cancellationToken).ConfigureAwait(false);
+                    return await StorePersonPhotoAsync(provider, photo, known.GetValueOrDefault(MetadataLinks.PhotoKey(provider, photo)), cancellationToken)
+                        .ConfigureAwait(false);
+                }).ConfigureAwait(false);
+            }
+            catch (ProviderUnavailableException e)
+            {
+                LogImageSkipped(logger, photo, e.Message);
+                continue;
+            }
             if (stored is not null)
-                photos[path] = stored;
+                photos[MetadataLinks.PhotoKey(provider, photo)] = stored;
         }
         return photos;
     }
 
-    /// <summary>BlurHash per profile path of the credited people whose photo is already stored, so a present file is not decoded again.</summary>
+    /// <summary>BlurHash per photo of the credited people whose photo is already stored, so a present file is not decoded again.</summary>
     private static async Task<Dictionary<string, string>> KnownPhotosAsync(
         SnugshelfDbContext db, IReadOnlyList<CreditRecord> credits, CancellationToken cancellationToken)
     {
-        var tmdbIds = MetadataLinks.Stored(credits).Select(c => c.TmdbId).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
         var known = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var chunk in tmdbIds.Chunk(MetadataRefreshJobHandler.IdChunk))
+        foreach (var group in MetadataLinks.Stored(credits).Where(c => c.Provider is not null && c.PersonKey is not null).GroupBy(c => c.Provider!))
         {
-            var rows = await db.People.AsNoTracking()
-                .Where(p => p.ProviderId == TransitionalCatalogue.TmdbProviderId && p.ProviderKey != null && chunk.Contains(p.ProviderKey)
-                    && p.ProfilePath != null && p.PhotoPath != null && p.PhotoBlurHash != null)
-                .Select(p => new { p.ProfilePath, p.PhotoPath, p.PhotoBlurHash }).ToListAsync(cancellationToken).ConfigureAwait(false);
-            foreach (var row in rows.Where(r => r.PhotoPath == ImageStore.PersonPhotoPathFor(r.ProfilePath!)))
-                known.TryAdd(row.ProfilePath!, row.PhotoBlurHash!);
+            var provider = group.Key;
+            var keys = group.Select(c => c.PersonKey!).Distinct(StringComparer.Ordinal).ToList();
+            foreach (var chunk in keys.Chunk(MetadataRefreshJobHandler.IdChunk))
+            {
+                var rows = await db.People.AsNoTracking()
+                    .Where(p => p.ProviderId == provider && p.ProviderKey != null && chunk.Contains(p.ProviderKey)
+                        && p.ProfilePath != null && p.PhotoPath != null && p.PhotoBlurHash != null)
+                    .Select(p => new { p.ProfilePath, p.PhotoPath, p.PhotoBlurHash }).ToListAsync(cancellationToken).ConfigureAwait(false);
+                foreach (var row in rows.Where(r => r.PhotoPath == ImageStore.PersonPhotoPathFor(provider, r.ProfilePath!)))
+                    known.TryAdd(MetadataLinks.PhotoKey(provider, row.ProfilePath!), row.PhotoBlurHash!);
+            }
         }
         return known;
     }
 
-    private async Task<StoredImage?> StorePersonPhotoAsync(string profilePath, string? knownBlurHash, CancellationToken cancellationToken)
+    private async Task<StoredImage?> StorePersonPhotoAsync(string provider, string photo, string? knownBlurHash, CancellationToken cancellationToken)
     {
-        if (await personPhotos.CachedAsync(profilePath, knownBlurHash, cancellationToken).ConfigureAwait(false) is { } cached)
+        if (await personPhotos.CachedAsync(provider, photo, knownBlurHash, cancellationToken).ConfigureAwait(false) is { } cached)
             return cached;
         try
         {
-            return await personPhotos.DownloadAsync(profilePath, cancellationToken).ConfigureAwait(false);
+            return await personPhotos.DownloadAsync(provider, photo, cancellationToken).ConfigureAwait(false);
         }
         catch (DownloadRejectedException e)
         {
-            LogImageSkipped(logger, profilePath, e.Message);
+            LogImageSkipped(logger, photo, e.Message);
             return null;
         }
-    }
-
-    private static string? SourceKey(ImageCandidate candidate)
-    {
-        if (candidate.Url is { } url)
-            return url.AbsoluteUri;
-        if (candidate.LocalPath is { } path)
-        {
-            var info = new FileInfo(path);
-            return info.Exists ? $"file:{path}|{info.Length}|{info.LastWriteTimeUtc.Ticks}" : null;
-        }
-        return null;
     }
 
     /// <summary>Ein Netzabruf über den Zwischenspeicher: im Vorlauf ausgeführt und abgelegt, in der Transaktion nur gelesen.</summary>
     private static Task<T> CallAsync<T>(Run run, string key, Func<Task<T>> fetch, Func<T, T>? copy = null) =>
         run.Remote.GetAsync(key, run.Prefetch, fetch, copy);
 
-    private static (MetadataRecord Season, IReadOnlyList<TmdbEpisode> Episodes)? CopySeason((MetadataRecord Season, IReadOnlyList<TmdbEpisode> Episodes)? season) =>
-        season is { } s ? (s.Season.Clone(), s.Episodes.Select(e => e with { Record = e.Record.Clone() }).ToList()) : null;
-
-    private async Task<StoredImage?> LoadAndStoreAsync(Guid itemId, ImageKind kind, string source, ImageCandidate candidate, CancellationToken cancellationToken)
+    private async Task<StoredImage?> LoadAndStoreAsync(Guid itemId, ImageKind kind, ImageSource source, CancellationToken cancellationToken)
     {
-        var data = await LoadAsync(candidate, cancellationToken).ConfigureAwait(false);
-        return data is null ? null : await images.StoreAsync(itemId, kind, source, data, cancellationToken).ConfigureAwait(false);
+        var data = await LoadAsync(source, cancellationToken).ConfigureAwait(false);
+        return data is null ? null : await images.StoreAsync(itemId, kind, source.Key, data, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<byte[]?> LoadAsync(ImageCandidate candidate, CancellationToken cancellationToken)
+    private async Task<byte[]?> LoadAsync(ImageSource source, CancellationToken cancellationToken)
     {
         try
         {
-            if (candidate.LocalPath is { } path)
+            if (source.LocalPath is { } path)
             {
                 var info = new FileInfo(path);
                 return info.Length <= DownloadLimits.Default.MaxBytes ? await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false) : null;
             }
-            return candidate.Url is { } url ? await downloader.DownloadAsync(url, cancellationToken).ConfigureAwait(false) : null;
+            if (source.Url is { } url)
+                return await downloader.DownloadAsync(url, cancellationToken).ConfigureAwait(false);
+            if (source.Provider is { } provider && imageSources.Find(provider) is { } providerImages)
+            {
+                var data = await providerImages.GetAsync(source.ProviderKey!, source.Size!, cancellationToken).ConfigureAwait(false);
+                return data is null || data.LongLength > DownloadLimits.Default.MaxBytes ? null : data;
+            }
+            return null;
         }
         catch (Exception e) when (e is DownloadRejectedException or IOException or UnauthorizedAccessException)
         {
-            LogImageSkipped(logger, candidate.Url?.AbsoluteUri ?? candidate.LocalPath ?? "?", e.Message);
+            LogImageSkipped(logger, source.Key, e.Message);
             return null;
         }
     }
@@ -762,11 +1099,8 @@ public sealed partial class MetadataRefresher(
     private static string? Clip(string? value, int max) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Length > max ? value[..max] : value;
 
-    /// <summary>Anbieter, die eine Identität tragen (für die Liste „Ungematcht“).</summary>
-    public static IReadOnlyList<string> IdentityProviderNames => IdentityProviders;
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Metadata provider not reachable while refreshing item {ItemId}, local data kept")]
-    private static partial void LogProviderFailed(ILogger logger, Exception exception, Guid itemId);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Metadata provider {ProviderId} not reachable while refreshing item {ItemId}, stored data kept")]
+    private static partial void LogProviderFailed(ILogger logger, Exception exception, string providerId, Guid itemId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Image {Source} skipped: {Reason}")]
     private static partial void LogImageSkipped(ILogger logger, string source, string reason);

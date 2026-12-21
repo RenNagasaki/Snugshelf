@@ -7,6 +7,7 @@ using SkiaSharp;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Providers.Tmdb;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.IntegrationTests.Benchmarks;

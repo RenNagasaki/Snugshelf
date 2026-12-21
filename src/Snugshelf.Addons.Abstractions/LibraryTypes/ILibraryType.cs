@@ -43,6 +43,12 @@ public interface ILibraryType
 
     /// <summary>The first problem of the settings of an item of <paramref name="kind"/>, <c>null</c> when they are valid.</summary>
     SettingsProblem? ValidateItemSettings(string kind, JsonObject settings);
+
+    /// <summary>
+    /// The metadata provider ids a library of this type uses while its setting <c>MetadataProviders</c> is absent, in order
+    /// (contract 1.4.0); ids that are not registered at the start or serve no kind of the type are dropped.
+    /// </summary>
+    IReadOnlyList<string> DefaultMetadataProviders => [];
 }
 
 /// <summary>The consequence of a changed setting for the identity of the items (D48).</summary>

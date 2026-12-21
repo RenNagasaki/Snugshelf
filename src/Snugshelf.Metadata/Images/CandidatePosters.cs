@@ -5,6 +5,7 @@ using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.Metadata.Images;
 
@@ -51,9 +52,11 @@ public static class TmdbImageSizes
 /// bekommt nur, wer ein Item mit dieser Person sieht oder die Person auf einer Discover-Detailseite (D149).
 /// Discover images (D127, D149) come in sizes per kind (<see cref="TmdbImageSizes"/>): the size is part of the signed
 /// reference <c>tmdb-discover:{size}:{path}</c>, of the URL (<c>size=</c>) and of the cache key; <c>tmdb-discover:{path}</c> is w185.
+/// Contract 1.4.0 (D169 (9), (13)): the URL methods take the provider id and the stored value; an image of another
+/// provider gets its URL from <see cref="IProviderImageUrls"/> in the provider's default size.
 /// </summary>
 public sealed class CandidatePosters(
-    IDbContextFactory<SnugshelfDbContext> contexts, IMediaUrlSigner signer, SafeDownloader downloader, TimeProvider time)
+    IDbContextFactory<SnugshelfDbContext> contexts, IMediaUrlSigner signer, SafeDownloader downloader, IProviderImageUrls providerUrls, TimeProvider time)
 {
     public const string PathInvalidCode = "image.path_invalid";
 
@@ -65,26 +68,53 @@ public sealed class CandidatePosters(
 
     internal TmdbImageCache Cache => _cache;
 
-    /// <summary>Relative URL (zu <c>Http:BaseUrl</c>) für <paramref name="posterPath"/> (<c>/abc.jpg</c>), sonst <c>null</c>.</summary>
-    public string? UrlFor(Guid userId, long tokenGeneration, string? posterPath) =>
-        TmdbClient.IsImagePath(posterPath) ? Url(posterPath!, signer.SignProviderImage(userId, tokenGeneration, Reference(posterPath!)), null) : null;
+    /// <summary>Relative URL (zu <c>Http:BaseUrl</c>) für das gespeicherte Poster <paramref name="stored"/> (TMDB: <c>/abc.jpg</c>), sonst <c>null</c>.</summary>
+    public string? UrlFor(Guid userId, long tokenGeneration, string providerId, string? stored)
+    {
+        ArgumentNullException.ThrowIfNull(providerId);
+        if (providerId != TmdbIds.ProviderId)
+            return OtherUrl(userId, tokenGeneration, providerId, stored);
+        return TmdbClient.IsImagePath(stored) ? Url(stored!, signer.SignProviderImage(userId, tokenGeneration, Reference(stored!)), null) : null;
+    }
 
     /// <summary>Relative URL für das Foto einer Person (<c>Person.ProfilePath</c>), sonst <c>null</c>.</summary>
-    public string? ProfileUrlFor(Guid userId, long tokenGeneration, string? profilePath) =>
-        TmdbClient.IsImagePath(profilePath) ? Url(profilePath!, signer.SignProviderImage(userId, tokenGeneration, ProfileReference(profilePath!)), null) : null;
+    public string? ProfileUrlFor(Guid userId, long tokenGeneration, string providerId, string? stored)
+    {
+        ArgumentNullException.ThrowIfNull(providerId);
+        if (providerId != TmdbIds.ProviderId)
+            return OtherUrl(userId, tokenGeneration, providerId, stored);
+        return TmdbClient.IsImagePath(stored) ? Url(stored!, signer.SignProviderImage(userId, tokenGeneration, ProfileReference(stored!)), null) : null;
+    }
 
     /// <summary>Relative URL für ein Poster aus Discover (D127) in <c>w185</c>, für jeden aktiven User wie <see cref="ProfileUrlFor"/>.</summary>
-    public string? DiscoverUrlFor(Guid userId, long tokenGeneration, string? posterPath) =>
-        DiscoverUrlFor(userId, tokenGeneration, posterPath, TmdbImageKind.Poster, TmdbImageSizes.W185);
+    public string? DiscoverUrlFor(Guid userId, long tokenGeneration, string providerId, string? stored) =>
+        DiscoverUrlFor(userId, tokenGeneration, providerId, stored, TmdbImageKind.Poster, TmdbImageSizes.W185);
 
-    /// <summary>Relative URL for a Discover image of <paramref name="kind"/> in <paramref name="size"/>, which must fit the kind.</summary>
-    public string? DiscoverUrlFor(Guid userId, long tokenGeneration, string? path, TmdbImageKind kind, string size)
+    /// <summary>
+    /// Relative URL for a Discover image of <paramref name="kind"/> in <paramref name="size"/>, which must fit the kind; another
+    /// provider's image comes in its default size.
+    /// </summary>
+    public string? DiscoverUrlFor(Guid userId, long tokenGeneration, string providerId, string? stored, TmdbImageKind kind, string size)
     {
+        ArgumentNullException.ThrowIfNull(providerId);
         ArgumentNullException.ThrowIfNull(size);
         if (!TmdbImageSizes.Fits(kind, size))
             throw new ArgumentOutOfRangeException(nameof(size), size, $"{size} is no size for a {kind} image.");
-        return TmdbClient.IsImagePath(path) ? Url(path!, signer.SignProviderImage(userId, tokenGeneration, DiscoverReference(size, path!)), size) : null;
+        if (providerId != TmdbIds.ProviderId)
+            return OtherUrl(userId, tokenGeneration, providerId, stored);
+        return TmdbClient.IsImagePath(stored) ? TmdbUrl(signer, userId, tokenGeneration, stored!, size) : null;
     }
+
+    /// <summary>The signed pass-through URL of the TMDB image <paramref name="path"/> in <paramref name="size"/> (any known size).</summary>
+    internal static string TmdbUrl(IMediaUrlSigner signer, Guid userId, long tokenGeneration, string path, string size) =>
+        Url(path, signer.SignProviderImage(userId, tokenGeneration, DiscoverReference(size, path)), size);
+
+    /// <summary>The cache key of an image of <paramref name="providerId"/> in <paramref name="size"/>.</summary>
+    public static string CacheKey(string providerId, string size, string stored) =>
+        providerId == TmdbIds.ProviderId ? size + stored : $"{providerId}:{size}:{stored}";
+
+    private string? OtherUrl(Guid userId, long tokenGeneration, string providerId, string? stored) =>
+        ProviderImageKeys.KeyOf(providerId, stored) is { } key ? providerUrls.UrlFor(userId, tokenGeneration, providerId, key) : null;
 
     private static string Url(string path, string token, string? size) =>
         $"api/v1/images/tmdb{path}?st={Uri.EscapeDataString(token)}" + (size is null ? "" : $"&size={size}");
@@ -128,7 +158,7 @@ public sealed class CandidatePosters(
         }
 
         var now = time.GetUtcNow();
-        var key = size + path;
+        var key = CacheKey(TmdbIds.ProviderId, size, path);
         if (_cache.Get(key, now) is { } cached)
             return new CandidatePosterResult(cached, StatusCodes.Status200OK);
         byte[] bytes;

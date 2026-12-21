@@ -14,6 +14,7 @@ import { IconButton, IconLink } from '../ui/IconButton';
 import { PosterFallback } from '../ui/Image';
 import { imageUrl } from '../ui/items';
 import { DetailBones, Skeleton, TitleBones } from '../ui/Skeleton';
+import { catalogueProviderLabel, useDiscoverLists } from './catalogueLists';
 import { discoverDetailsQuery, entryOfDetails, isDiscoverKind, useToggleWatchlist, type DiscoverDetails, type DiscoverKind } from './discover';
 import { DiscoverSeasons } from './DiscoverSeasons';
 import '../item/detail/detail.css';
@@ -30,7 +31,7 @@ export function DiscoverDetailSkeleton() {
 }
 
 /**
- * `/discover/$kind/$catalogueId` (D149, D155 (11)): a TMDB title on the shared detail layout, with request status, watchlist
+ * `/discover/$kind/$catalogueId` (D149, D155 (11)): a catalogue title on the shared detail layout, with request status, watchlist
  * toggle, the item slots (request button), trailers, gallery, cast and crew and, for shows, the seasons. An unknown kind
  * is the 404 state, without a call.
  */
@@ -41,10 +42,11 @@ export function DiscoverDetailPage({ kind, catalogueId }: { readonly kind: strin
 function LoadedDetail({ kind, catalogueId }: { readonly kind: DiscoverKind; readonly catalogueId: string }) {
   const { api } = useServices();
   const details = useQuery(discoverDetailsQuery(api, kind, catalogueId));
+  const lists = useDiscoverLists();
   useRequestEvents();
   if (details.isPending) return <DiscoverDetailSkeleton />;
   if (details.isError) return <DetailError notFound={details.error instanceof ApiError && details.error.problem.status === 404} error={details.error} />;
-  return <DetailView details={details.data} />;
+  return <DetailView details={details.data} provider={catalogueProviderLabel(lists.data, details.data.catalogueId)} />;
 }
 
 /** Error states keep a page heading (404: the title, otherwise "cannot be loaded") and lead back. */
@@ -59,7 +61,7 @@ function DetailError({ notFound, error }: { readonly notFound: boolean; readonly
   );
 }
 
-function DetailView({ details }: { readonly details: DiscoverDetails }) {
+function DetailView({ details, provider }: { readonly details: DiscoverDetails; readonly provider: string | undefined }) {
   const { t, i18n } = useTranslation();
   const { baseUrl } = useServices();
   const toggle = useToggleWatchlist();
@@ -128,7 +130,13 @@ function DetailView({ details }: { readonly details: DiscoverDetails }) {
       cast={details.cast}
       crew={details.crew}
       seasons={details.kind === 'show' ? <DiscoverSeasons catalogueId={details.catalogueId} /> : null}
-      footer={<p className="discover-source">{t('discover.detail.source')}</p>}
+      footer={
+        provider !== undefined && (
+          <p className="discover-source">
+            {t(details.trailers.length > 0 ? 'discover.detail.sourceOfWithTrailers' : 'discover.detail.sourceOf', { provider })}
+          </p>
+        )
+      }
     />
   );
 }

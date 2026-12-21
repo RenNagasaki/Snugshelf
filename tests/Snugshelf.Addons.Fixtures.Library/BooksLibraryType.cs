@@ -8,7 +8,9 @@ namespace Snugshelf.Addons.Fixtures.Library;
 /// <summary>
 /// The library type <c>books</c>: <c>&lt;Series&gt;/Volume NN/NN Title.pdf</c> is a book of a volume of a series,
 /// <c>Title.pdf</c> at the top a booklet. <c>&lt;Series&gt;/NN Title.pdf</c> (no volume) gives series &gt; book, a chain
-/// the host must refuse as a scan error of that file. The library setting <c>shelfColor</c> is a text of at most 20.
+/// the host must refuse as a scan error of that file. The library setting <c>shelfColor</c> is a text of at most 20. Its
+/// libraries use <c>bookdb</c> unless they list their own metadata providers; no content kind, so no *arr mapping, and the
+/// Stoebern tab shows the <c>library</c> lists of <c>bookdb</c> (<c>new-books</c>) through the provider list.
 /// </summary>
 public sealed partial class BooksLibraryType : ILibraryType
 {
@@ -29,6 +31,8 @@ public sealed partial class BooksLibraryType : ILibraryType
     public bool HasFolders => true;
 
     public bool HasItems => true;
+
+    public IReadOnlyList<string> DefaultMetadataProviders { get; } = [BookDb.ProviderId];
 
     [GeneratedRegex("^Volume (?<n>[0-9]{1,3})$", RegexOptions.CultureInvariant)]
     private static partial Regex VolumeFolder();

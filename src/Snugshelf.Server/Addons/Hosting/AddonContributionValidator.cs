@@ -16,14 +16,17 @@ namespace Snugshelf.Server.Addons.Hosting;
 
 /// <summary>
 /// Step and export part names, read from instances because the contract declares them as properties, and the library
-/// types with the kinds they returned at load (fixed for the start).
+/// types with the kinds they returned at load, the metadata and catalogue providers with their static members (fixed
+/// for the start).
 /// </summary>
 public sealed record AddonNamedTypes(
     IReadOnlyList<(string Name, Type Type)> HousekeepingSteps,
     IReadOnlyList<(string Name, Type Type)> RestoreFollowUpSteps,
     IReadOnlyList<(string Name, Type Type)> StartupSteps,
     IReadOnlyList<(string Name, Type Type)> ExportParts,
-    IReadOnlyList<AddonLibraryType> LibraryTypes);
+    IReadOnlyList<AddonLibraryType> LibraryTypes,
+    IReadOnlyList<AddonMetadataProvider> MetadataProviders,
+    IReadOnlyList<AddonCatalogueProvider> CatalogueProviders);
 
 /// <summary>A library type of an addon as read at load: the singleton instance and its kinds.</summary>
 public sealed record AddonLibraryType(string Name, ILibraryType Type, IReadOnlyList<KindDescriptor> Kinds);
@@ -31,7 +34,7 @@ public sealed record AddonLibraryType(string Name, ILibraryType Type, IReadOnlyL
 /// <summary>What an addon's contributions may not take: the built-in names and the addons committed before it (id order).</summary>
 public sealed record AddonTakenNames(BuiltInContributionNames BuiltIns, IReadOnlyList<LoadedAddon> Earlier)
 {
-    public static AddonTakenNames None { get; } = new(new BuiltInContributionNames([], []), []);
+    public static AddonTakenNames None { get; } = new(new BuiltInContributionNames([], [], []), []);
 }
 
 /// <summary>
@@ -41,7 +44,8 @@ public sealed record AddonTakenNames(BuiltInContributionNames BuiltIns, IReadOnl
 /// visibility self-check, reserved endpoint segments, and every contribution listed in <c>contributes</c>. Contract
 /// 1.3.0 adds (plan m8-ext-library-types scope 2): library type and kind names against the built-in types and earlier
 /// addons, valid role chains, engines, the English label, views only for own kinds and types, slots, route shapes,
-/// navigation and settings tab keys, notification kinds and endpoint names.
+/// navigation and settings tab keys, notification kinds and endpoint names. Contract 1.4.0 adds the metadata and
+/// catalogue providers (D169, partial <c>AddonContributionValidator.Providers.cs</c>).
 /// </summary>
 public static partial class AddonContributionValidator
 {
@@ -139,13 +143,16 @@ public static partial class AddonContributionValidator
         CheckEndpoints(contributions.Endpoints);
         var libraryTypes = CheckLibraryTypes(contributions.LibraryTypes, services, texts, taken);
         CheckViews(manifest.Id, contributions, libraryTypes, taken.BuiltIns);
+        var (metadataProviders, catalogueProviders) = CheckProviders(contributions, services, texts, taken, libraryTypes);
 
         var named = new AddonNamedTypes(
             Instances<IAddonHousekeepingStep>(services, contributions.HousekeepingSteps, s => s.Name),
             Instances<IAddonRestoreFollowUpStep>(services, contributions.RestoreFollowUpSteps, s => s.Name),
             Instances<IAddonStartupStep>(services, contributions.StartupSteps, s => s.Name),
             Instances<IAddonExportPart>(services, contributions.ExportParts, p => p.Name),
-            libraryTypes);
+            libraryTypes,
+            metadataProviders,
+            catalogueProviders);
         Names("step", [.. named.HousekeepingSteps.Select(s => s.Name), .. named.RestoreFollowUpSteps.Select(s => s.Name), .. named.StartupSteps.Select(s => s.Name)]);
         Names("export part", named.ExportParts.Select(p => p.Name));
         if (named.ExportParts.FirstOrDefault(p => p.Name is "user" or "userItem") is { Name: { } reserved })
@@ -171,6 +178,8 @@ public static partial class AddonContributionValidator
         Listed(manifest, AddonContributes.Navigation, contributions.NavigationEntries.Select(n => n.Key));
         Listed(manifest, AddonContributes.SettingsTabs, contributions.SettingsTabs.Select(t => t.Key));
         Listed(manifest, AddonContributes.NotificationKinds, contributions.NotificationKinds.Select(k => k.Name));
+        Listed(manifest, AddonContributes.MetadataProviders, metadataProviders.Select(p => p.Id));
+        Listed(manifest, AddonContributes.CatalogueProviders, catalogueProviders.Select(p => p.Id));
         return named;
     }
 

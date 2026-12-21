@@ -14,7 +14,7 @@ public static class EpisodeOrderingRules
     public const string EpisodeOrderingKey = "EpisodeOrdering";
     public const string FileNumberingKey = "FileNumbering";
 
-    /// <summary>Standard der Episodenordnung (Bibliothek ohne Einstellung).</summary>
+    /// <summary>The TMDB aired order; the Plex import maps <c>tmdbAiring</c> to it.</summary>
     public const string TmdbAired = "tmdb.aired";
 
     /// <summary>
@@ -27,9 +27,15 @@ public static class EpisodeOrderingRules
     /// <summary>Standard von <see cref="FileNumberingKey"/>: Sonarr benennt nach seiner TVDB-Episodenliste.</summary>
     public const string DefaultFileNumbering = "tvdb.aired";
 
-    /// <summary>Wirksame Ordnung einer Serie: eigene in <c>Item.ExtraJson</c>, sonst die der Bibliothek, sonst <see cref="TmdbAired"/>.</summary>
-    public static string Effective(JsonObject? librarySettings, JsonObject? showExtra) =>
-        ReadString(showExtra, EpisodeOrderingKey) ?? ReadString(librarySettings, EpisodeOrderingKey) ?? TmdbAired;
+    /// <summary>
+    /// Wirksame Ordnung einer Serie: eigene in <c>Item.ExtraJson</c>, sonst die der Bibliothek, sonst
+    /// <paramref name="defaultOrdering"/> (<c>IMetadataProviderRegistry.DefaultOrdering</c>, D169 (8)).
+    /// </summary>
+    public static string Effective(JsonObject? librarySettings, JsonObject? showExtra, string defaultOrdering)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(defaultOrdering);
+        return ReadString(showExtra, EpisodeOrderingKey) ?? ReadString(librarySettings, EpisodeOrderingKey) ?? defaultOrdering;
+    }
 
     /// <summary>Paar, dem die Dateinummern der Bibliothek folgen (<c>Library.Settings.FileNumbering</c>, Standard <see cref="DefaultFileNumbering"/>).</summary>
     public static string FileNumberingOf(JsonObject? librarySettings) =>
@@ -58,15 +64,26 @@ public static class EpisodeOrderingRules
     }
 
     /// <summary>
-    /// Anbieter eines Paars (<c>tmdb</c> bei <c>tmdb.aired</c>), <c>null</c> bei <see cref="File"/> oder ohne Punkt. Beim
+    /// Anbieter eines Paars (<c>tmdb</c> bei <c>tmdb.aired</c>, <c>my.prov</c> bei <c>my.prov.aired</c>: Provider-IDs dürfen
+    /// Punkte haben, Ordnungsnamen nicht), <c>null</c> bei <see cref="File"/> oder ohne Punkt. Beim
     /// Matching zählt von den eigenen Episoden-IDs nur dieser Anbieter (D93, Re-Review R-M3): IDs anderer Anbieter am selben
     /// Item können einer anderen Ordnung folgen (TMDB-IDs nach TMDB, TVDB-ID aus der Sonarr-NFO nach den Dateien).
     /// </summary>
     public static string? ProviderOf(string pair)
     {
         ArgumentNullException.ThrowIfNull(pair);
-        var dot = pair.IndexOf('.', StringComparison.Ordinal);
+        var dot = pair.LastIndexOf('.');
         return pair == File || dot <= 0 ? null : pair[..dot];
+    }
+
+    /// <summary>
+    /// Der lokale Name eines Paars (<c>aired</c> bei <c>my.prov.aired</c>), <c>null</c> bei <see cref="File"/> oder ohne Punkt.
+    /// </summary>
+    public static string? NameOf(string pair)
+    {
+        ArgumentNullException.ThrowIfNull(pair);
+        var dot = pair.LastIndexOf('.');
+        return pair == File || dot <= 0 || dot == pair.Length - 1 ? null : pair[(dot + 1)..];
     }
 
     /// <summary>Textwert eines Schlüssels, sonst <c>null</c> (auch bei anderem JSON-Typ).</summary>

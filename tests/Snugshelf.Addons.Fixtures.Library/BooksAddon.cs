@@ -9,7 +9,8 @@ using Snugshelf.Addons.Abstractions.ViewContributions;
 namespace Snugshelf.Addons.Fixtures.Library;
 
 /// <summary>
-/// One contribution of every registration of contract 1.3.0: the library type <c>books</c>, item views of
+/// One contribution of every registration of contract 1.3.0 and the providers of 1.4.0 (<c>bookdb</c> as metadata and
+/// catalogue provider, the default provider of <c>books</c>): the library type <c>books</c>, item views of
 /// <c>book</c> and <c>booklet</c>, the library view with the tab <c>authors</c>, the routes <c>stats</c> and <c>fail</c>,
 /// a section in every slot (plus an admin-only one), the navigation entry <c>stats</c>, the settings tab <c>books</c>,
 /// the notification kind <c>new-book</c>, translations de/en and named endpoints.
@@ -41,6 +42,8 @@ public sealed class BooksAddon : IAddon
         builder.AddNavigationEntry<StatsRoute>(Navigation);
         builder.AddSettingsTab<BooksSettingsTab>(SettingsTab);
         builder.AddNotificationKind<NewBookDetails>(NewBook);
+        builder.AddMetadataProvider<BookDbMetadataProvider>(BookDb.ProviderId);
+        builder.AddCatalogueProvider<BookDbCatalogueProvider>(BookDb.ProviderId);
 
         BooksEndpoints.Map(builder);
     }

@@ -18,88 +18,20 @@ export function isDiscoverKind(value: string): value is DiscoverKind {
   return discoverKinds.some((k) => k === value);
 }
 
-/** Werte von `GET /discover` (D127, `DiscoverCategory`/`DiscoverList` im Server). Die API hat keine Liste dazu. */
-export const discoverCategories = ['movies', 'shows', 'anime'] as const;
-export const discoverLists = ['trending', 'popular', 'nowPlaying', 'upcoming', 'topRated'] as const;
-export const animeKinds = ['show', 'movie'] as const;
-
-/** Lists only a library's Stoebern tab offers (D155): shows add on-the-air and airing-today, anime the current season. */
-export const libraryOnlyLists = ['onTheAir', 'airingToday', 'currentSeason'] as const;
-
-export type DiscoverCategory = (typeof discoverCategories)[number];
-export type DiscoverList = (typeof discoverLists)[number] | (typeof libraryOnlyLists)[number];
-
-/** Library types with a Stoebern tab; the other types have no Discover area. */
-export type DiscoverLibraryType = 'movies' | 'shows';
-
-/** The Discover area of a library type by its content kind (`LibraryTypeView.contentKind`); `null` has none. */
-export function discoverLibraryType(contentKind: components['schemas']['ContentKind'] | undefined): DiscoverLibraryType | null {
-  if (contentKind === 'movie') return 'movies';
-  if (contentKind === 'series') return 'shows';
-  return null;
-}
-
-/** Discover area of a library (D155): its kind, the anime switch picks the anime category. */
-export function libraryDiscoverArea(type: DiscoverLibraryType, anime: boolean) {
-  const kind: DiscoverKind = type === 'movies' ? 'movie' : 'show';
-  const category: DiscoverCategory = anime ? 'anime' : type;
-  const base: readonly DiscoverList[] =
-    type === 'shows' ? ['trending', 'popular', 'topRated', 'onTheAir', 'airingToday', 'upcoming'] : ['trending', 'popular', 'topRated', 'nowPlaying', 'upcoming'];
-  const lists: readonly DiscoverList[] = anime ? [...base, 'currentSeason'] : base;
-  return { category, kind, lists };
-}
-
-export type DiscoverSearch = { category?: DiscoverCategory; list?: DiscoverList; kind?: DiscoverKind };
-
-function pick<T extends string>(values: readonly T[], value: unknown): T | undefined {
-  return values.find((v) => v === value);
-}
-
-/** `validateSearch` von `/discover`: nur bekannte Werte, Standards (Filme, Trends, Serien) fallen weg. */
-export function parseDiscoverSearch(search: Record<string, unknown>): DiscoverSearch {
-  const category = pick(discoverCategories, search.category);
-  const list = pick<DiscoverList>(discoverLists, search.list);
-  const kind = pick(animeKinds, search.kind);
-  return {
-    ...(category === undefined || category === 'movies' ? {} : { category }),
-    ...(list === undefined || list === 'trending' ? {} : { list }),
-    ...(kind === undefined || kind === 'show' || category !== 'anime' ? {} : { kind }),
-  };
-}
-
-export type LibraryBrowseSearch = { list?: DiscoverList };
-
-/**
- * `validateSearch` of `/library/$id/browse` (D155): only known lists, the default (trends) drops out. Whether the
- * library offers the list is decided by the tab, which falls back to trends.
- */
-export function parseLibraryBrowseSearch(search: Record<string, unknown>): LibraryBrowseSearch {
-  const list = pick<DiscoverList>([...discoverLists, ...libraryOnlyLists], search.list);
-  return list === undefined || list === 'trending' ? {} : { list };
-}
-
 export const discoverKeys = {
   all: ['discover'] as const,
-  list: (category: DiscoverCategory, list: DiscoverList, kind: DiscoverKind) => ['discover', 'list', category, list, kind] as const,
+  list: (provider: string, list: string) => ['discover', 'list', provider, list] as const,
   wishes: () => ['discover', 'wishes'] as const,
   details: (kind: DiscoverKind, catalogueId: string) => ['discover', 'details', kind, catalogueId] as const,
 };
 
-/** Werte einer Discover-Ansicht aus den Suchparametern (Standard: Filme, Trends). */
-export function discoverSelection(search: DiscoverSearch) {
-  const category = search.category ?? 'movies';
-  const list = search.list ?? 'trending';
-  const kind: DiscoverKind = category === 'movies' ? 'movie' : category === 'shows' ? 'show' : (search.kind ?? 'show');
-  return { category, list, kind };
-}
-
-/** `GET /discover` seitenweise, für Seite und Loader (D128). */
-export function discoverListQuery(api: ApiClient, category: DiscoverCategory, list: DiscoverList, kind: DiscoverKind) {
+/** `GET /discover?provider=&list=` page by page (D169 (6)), for the pages and their loaders (D128). */
+export function discoverListQuery(api: ApiClient, provider: string, list: string) {
   return infiniteQueryOptions({
-    queryKey: discoverKeys.list(category, list, kind),
+    queryKey: discoverKeys.list(provider, list),
     initialPageParam: 1,
     queryFn: async ({ pageParam }) =>
-      unwrap(await api.GET('/api/v1/discover', { params: { query: { category, list, kind, page: pageParam } } })),
+      unwrap(await api.GET('/api/v1/discover', { params: { query: { provider, list, page: pageParam } } })),
     getNextPageParam: (last) => (Number(last.page) < Number(last.totalPages) ? Number(last.page) + 1 : undefined),
     retry: false,
   });
@@ -182,3 +114,5 @@ export function useToggleWatchlist() {
     },
   });
 }
+
+export { parseListSearch as parseLibraryBrowseSearch } from './catalogueLists';

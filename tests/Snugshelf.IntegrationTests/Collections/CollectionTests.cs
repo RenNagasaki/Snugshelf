@@ -178,8 +178,8 @@ public sealed class CollectionTests(PostgresFixture postgres)
         var films = await BrowseSeed.AddAsync(host, library.Id, new SeedItem("Alien"), new SeedItem("Brazil"), new SeedItem("Cube"));
         await using (var db = await host.ContextAsync())
         {
-            await MetadataLinks.SetCollectionAsync(db, films[0].Id, "Alien Collection", "8091", Ct);
-            await MetadataLinks.SetCollectionAsync(db, films[1].Id, "Brazil Set", null, Ct);
+            await MetadataLinks.SetCollectionAsync(db, films[0].Id, "Alien Collection", "tmdb", "8091", Ct);
+            await MetadataLinks.SetCollectionAsync(db, films[1].Id, "Brazil Set", null, null, Ct);
             await db.SaveChangesAsync(Ct);
         }
         var manual = await CreateAsync(host, host.AdminId, new { libraryId = library.Id, name = "Cube Night", kind = "manual", shared = true, itemIds = new[] { films[2].Id } });
@@ -219,7 +219,7 @@ public sealed class CollectionTests(PostgresFixture postgres)
 
         await using (var db = await host.ContextAsync())
         {
-            await MetadataLinks.SetCollectionAsync(db, films[0].Id, "Alien Collection", null, Ct);
+            await MetadataLinks.SetCollectionAsync(db, films[0].Id, "Alien Collection", null, null, Ct);
             await db.SaveChangesAsync(Ct);
         }
         await using (var db = await host.ContextAsync())
@@ -228,7 +228,7 @@ public sealed class CollectionTests(PostgresFixture postgres)
             Assert.Equal("Alien Collection", tmdb.Name);
             Assert.NotEqual(manual.Id, tmdb.Id);
             Assert.True(await db.ItemCollections.AnyAsync(l => l.CollectionId == manual.Id && l.ItemId == films[0].Id, Ct));
-            await MetadataLinks.SetCollectionAsync(db, films[0].Id, "Other Saga", "99", Ct);
+            await MetadataLinks.SetCollectionAsync(db, films[0].Id, "Other Saga", "tmdb", "99", Ct);
             await db.SaveChangesAsync(Ct);
         }
 

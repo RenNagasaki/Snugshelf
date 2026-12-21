@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Snugshelf.Addons.Abstractions.Catalogue;
+using Snugshelf.Addons.Abstractions.Providers;
 using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
@@ -15,24 +17,26 @@ using Snugshelf.Core.Scheduling;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Notifications;
-using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Discover;
+using Snugshelf.Metadata.Providers.Tmdb;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.Metadata.Notifications;
 
 /// <summary>
-/// Job <c>episode-air-check</c> (D155 (e)): every episode of a show on any watchlist (local show with a TMDB id, or a
-/// <c>WatchlistWish</c> show) whose TMDB air date lies in <c>(ServerSettings.EpisodeAirCheckedThrough, today]</c> in
-/// <c>Server:TimeZone</c> notifies each watcher once (dedupe <c>aired:&lt;tmdbId&gt;:&lt;s&gt;x&lt;e&gt;</c>) when the air
-/// date is not before the watcher's watchlist date. The first run only records today. TMDB titles come through the
-/// cached <see cref="IDiscoverTitles"/>, seasons once per run; TMDB down fails the job without moving the date, so the
-/// next run checks the same window (the dedupe keys absorb the repeat). Without a TMDB key nothing can be checked and
-/// the date moves on.
+/// Job <c>episode-air-check</c> (D155 (e), D169 (11)): every episode of a show on any watchlist (local show with a catalogue id,
+/// or a <c>WatchlistWish</c> show) that its catalogue provider reports as aired in
+/// <c>(ServerSettings.EpisodeAirCheckedThrough, today]</c> in <c>Server:TimeZone</c> notifies each watcher once when the air
+/// date is not before the watcher's watchlist date. Dedupe key and payload: <c>aired:&lt;key&gt;:&lt;s&gt;x&lt;e&gt;</c> with
+/// <c>tmdbId</c> for TMDB titles (as before), <c>aired:&lt;provider&gt;:&lt;key&gt;:&lt;s&gt;x&lt;e&gt;</c> with
+/// <c>catalogueId</c> for every other provider. Specials (season 0) never notify. The first run only records today. A provider
+/// outage fails the job without moving the date, so the next run checks the same window (the dedupe keys absorb the
+/// repeat). Without any active catalogue provider nothing can be checked and the date moves on; shows of an inactive
+/// provider are skipped.
 /// </summary>
 public sealed partial class EpisodeAirCheckJob(
     IDbContextFactory<SnugshelfDbContext> contexts,
-    IDiscoverTitles titles,
-    ITmdbClientProvider tmdb,
+    CatalogueAccess catalogue,
     IItemVisibilityCache visibility,
     INotificationPublisher publisher,
     SnugshelfSettings settings,
@@ -40,6 +44,12 @@ public sealed partial class EpisodeAirCheckJob(
     ILogger<EpisodeAirCheckJob> logger,
     IItemKinds kinds) : IJobHandler
 {
+    /// <summary>Payload key of the catalogue id of an aired episode of a provider other than TMDB.</summary>
+    public const string CatalogueIdPayloadKey = "catalogueId";
+
+    // The dedupe key and payload of TMDB titles predate catalogue providers; existing notifications keep deduplicating.
+    private const string LegacyProviderId = TmdbCatalogueProvider.ProviderId;
+
     public string Kind => JobKinds.EpisodeAirCheck;
 
     private sealed record Watcher(Guid UserId, DateTimeOffset Since, Guid? ShowId, Guid? LibraryId, int? AgeRating);
@@ -65,50 +75,42 @@ public sealed partial class EpisodeAirCheckJob(
         }
         if (checkedThrough is { } done && done >= today)
             return counters;
-        if (EpisodeAirRules.Window(checkedThrough, today) is not { } window || tmdb.Client is not { } client)
+        var snapshot = await catalogue.SnapshotAsync(cancellationToken).ConfigureAwait(false);
+        var anyActive = catalogue.Registry.AnyActive(snapshot);
+        if (EpisodeAirRules.Window(checkedThrough, today) is not { } window || !anyActive)
         {
-            if (tmdb.Client is null)
-                counters["tmdb-missing"] = 1;
+            if (!anyActive)
+                counters["catalogue-missing"] = 1;
             await MarkCheckedAsync(today, cancellationToken).ConfigureAwait(false);
             return counters;
         }
 
         var watchers = await WatchersAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var (tmdbId, showWatchers) in watchers)
+        foreach (var (catalogueId, showWatchers) in watchers)
         {
+            if (catalogue.ActiveProvider(snapshot, catalogueId.Provider) is not { } provider)
+                continue;
             counters["shows"]++;
-            var title = CatalogueId.TryCreate(TransitionalCatalogue.TmdbProviderId, tmdbId, out var catalogueId)
-                ? await titles.GetTitleAsync(DiscoverKind.Show, catalogueId, includeAiredEpisodes: false, cancellationToken).ConfigureAwait(false)
-                : RequestResult<DiscoverTitle>.Fail(400, CatalogueErrors.IdInvalid, "Not a TMDB id.");
-            if (title.Value is not { } show)
+            IReadOnlyList<CatalogueAiredEpisode>? aired;
+            try
             {
-                if (title.Status == 404 || title.Status == 400)
-                    continue;
-                throw new JobFailedException(MetadataRefreshJobHandler.ProviderUnavailableNotice, $"TMDB did not answer for show {tmdbId}.");
+                aired = await provider.GetAiredEpisodesAsync(
+                    new CatalogueAiredQuery { Key = catalogueId.Key, From = window.Start.AddDays(1), To = window.End }, cancellationToken).ConfigureAwait(false);
             }
-            foreach (var seasonNumber in EpisodeAirRules.CandidateSeasons(show.Seasons, window))
+            catch (ProviderUnavailableException e)
             {
-                (MetadataRecord Season, IReadOnlyList<TmdbEpisode> Episodes)? season;
-                try
+                throw new JobFailedException(MetadataRefreshJobHandler.ProviderUnavailableNotice, $"{catalogueId.Provider} did not answer for show {catalogueId}: {e.Message}");
+            }
+            foreach (var episode in (aired ?? []).Where(e => e.SeasonNumber > 0 && window.Contains(e.AirDate))
+                         .DistinctBy(e => (e.SeasonNumber, e.EpisodeNumber)).OrderBy(e => e.SeasonNumber).ThenBy(e => e.EpisodeNumber))
+            {
+                counters["episodes"]++;
+                foreach (var watcher in showWatchers)
                 {
-                    season = await client.GetSeasonAsync(tmdbId, seasonNumber, MetadataLanguages.Default, cancellationToken).ConfigureAwait(false);
-                }
-                catch (TmdbUnavailableException e)
-                {
-                    throw new JobFailedException(MetadataRefreshJobHandler.ProviderUnavailableNotice, e.Message);
-                }
-                foreach (var episode in season?.Episodes ?? [])
-                {
-                    if (episode.Record.ReleaseDate is not { } aired || !window.Contains(aired))
+                    if (!EpisodeAirRules.Notifies(episode.AirDate, watcher.Since, zone))
                         continue;
-                    counters["episodes"]++;
-                    foreach (var watcher in showWatchers)
-                    {
-                        if (!EpisodeAirRules.Notifies(aired, watcher.Since, zone))
-                            continue;
-                        if (await publisher.PublishAsync(Draft(watcher, tmdbId, episode.Season, episode.Episode, aired), cancellationToken).ConfigureAwait(false))
-                            counters["notifications"]++;
-                    }
+                    if (await publisher.PublishAsync(Draft(watcher, catalogueId, episode), cancellationToken).ConfigureAwait(false))
+                        counters["notifications"]++;
                 }
             }
         }
@@ -117,60 +119,82 @@ public sealed partial class EpisodeAirCheckJob(
         return counters;
     }
 
-    private static NotificationDraft Draft(Watcher watcher, string tmdbId, int season, int episode, DateOnly aired) => new(
-        watcher.UserId,
-        NotificationKinds.EpisodeAired,
-        string.Create(CultureInfo.InvariantCulture, $"aired:{tmdbId}:{season}x{episode}"),
-        new JsonObject
+    private static NotificationDraft Draft(Watcher watcher, CatalogueId catalogueId, CatalogueAiredEpisode episode)
+    {
+        var legacy = catalogueId.Provider == LegacyProviderId;
+        var payload = new JsonObject
         {
-            [NotificationPayloadKeys.TmdbId] = tmdbId,
-            [NotificationPayloadKeys.Season] = season,
-            [NotificationPayloadKeys.Episode] = episode,
-            [NotificationPayloadKeys.AirDate] = aired.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        },
-        TargetItemId: watcher.ShowId,
-        TargetLibraryId: watcher.LibraryId,
-        TargetKind: DiscoverKind.Show,
-        TargetCatalogueId: TransitionalCatalogue.Tmdb(tmdbId));
+            [NotificationPayloadKeys.Season] = episode.SeasonNumber,
+            [NotificationPayloadKeys.Episode] = episode.EpisodeNumber,
+            [NotificationPayloadKeys.AirDate] = episode.AirDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        };
+        if (legacy)
+            payload[NotificationPayloadKeys.TmdbId] = catalogueId.Key;
+        else
+            payload[CatalogueIdPayloadKey] = catalogueId.ToString();
+        var title = legacy ? catalogueId.Key : catalogueId.Provider + ":" + catalogueId.Key;
+        return new NotificationDraft(
+            watcher.UserId,
+            NotificationKinds.EpisodeAired,
+            string.Create(CultureInfo.InvariantCulture, $"aired:{title}:{episode.SeasonNumber}x{episode.EpisodeNumber}"),
+            payload,
+            TargetItemId: watcher.ShowId,
+            TargetLibraryId: watcher.LibraryId,
+            TargetKind: DiscoverKind.Show,
+            TargetCatalogueId: catalogueId);
+    }
 
-    /// <summary>Watchers per TMDB id: local shows the watcher can see, and wishes; one entry per user and show.</summary>
-    private async Task<Dictionary<string, List<Watcher>>> WatchersAsync(CancellationToken cancellationToken)
+    /// <summary>Watchers per catalogue id: local shows the watcher can see, and wishes; one entry per user and show.</summary>
+    private async Task<Dictionary<CatalogueId, List<Watcher>>> WatchersAsync(CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         // System view: each watcher's own view is checked below.
         var items = db.VisibleItemsFor(ItemViewer.Admin(Guid.Empty));
         var series = kinds.WithRole(ItemKindRole.Series);
+        var providers = catalogue.Registry.All.Select(p => p.Id).ToList();
         var local = await (from s in db.UserItemStates.AsNoTracking()
                            where s.WatchlistAddedAt != null
                            join i in items on s.ItemId equals i.Id
                            where series.Contains(i.Kind)
-                           join e in db.ExternalIds.AsNoTracking() on i.Id equals e.ItemId
-                           where e.Provider == TransitionalCatalogue.TmdbProviderId
-                           select new { s.UserId, Since = s.WatchlistAddedAt!.Value, ShowId = i.Id, i.LibraryId, i.EffectiveAgeRating, TmdbId = e.Value })
+                           select new { s.UserId, Since = s.WatchlistAddedAt!.Value, ShowId = i.Id, i.LibraryId, i.EffectiveAgeRating })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var wishes = await db.WatchlistWishes.AsNoTracking().Where(w => w.Kind == DiscoverKind.Show && w.CatalogueProvider == TransitionalCatalogue.TmdbProviderId)
-            .Select(w => new { w.UserId, TmdbId = w.CatalogueKey, w.AddedAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var showIds = local.Select(l => l.ShowId).Distinct().ToList();
+        var externalIds = new List<(Guid ItemId, string Provider, string Value)>();
+        foreach (var chunk in showIds.Chunk(500))
+        {
+            externalIds.AddRange((await db.ExternalIds.AsNoTracking().Where(e => chunk.Contains(e.ItemId) && providers.Contains(e.Provider))
+                .Select(e => new { e.ItemId, e.Provider, e.Value }).ToListAsync(cancellationToken).ConfigureAwait(false))
+                .Select(e => (e.ItemId, e.Provider, e.Value)));
+        }
+        var catalogueIds = externalIds.GroupBy(e => e.ItemId)
+            .Select(g => (g.Key, Id: catalogue.Registry.CatalogueIdOf(g.Select(e => KeyValuePair.Create(e.Provider, e.Value.Trim())))))
+            .Where(g => g.Id is not null)
+            .ToDictionary(g => g.Key, g => g.Id!.Value);
+        var wishes = await db.WatchlistWishes.AsNoTracking().Where(w => w.Kind == DiscoverKind.Show)
+            .Select(w => new { w.UserId, w.CatalogueProvider, w.CatalogueKey, w.AddedAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        var result = new Dictionary<string, List<Watcher>>(StringComparer.Ordinal);
-        var seen = new HashSet<(string, Guid)>();
+        var result = new Dictionary<CatalogueId, List<Watcher>>();
+        var seen = new HashSet<(CatalogueId, Guid)>();
         foreach (var row in local.OrderBy(r => r.Since))
         {
-            if (await visibility.GetViewerAsync(row.UserId, cancellationToken).ConfigureAwait(false) is not { } viewer
-                || !viewer.CanSee(row.LibraryId, row.EffectiveAgeRating) || !seen.Add((row.TmdbId, row.UserId)))
+            if (!catalogueIds.TryGetValue(row.ShowId, out var id)
+                || await visibility.GetViewerAsync(row.UserId, cancellationToken).ConfigureAwait(false) is not { } viewer
+                || !viewer.CanSee(row.LibraryId, row.EffectiveAgeRating) || !seen.Add((id, row.UserId)))
                 continue;
-            Add(row.TmdbId, new Watcher(row.UserId, row.Since, row.ShowId, row.LibraryId, row.EffectiveAgeRating));
+            Add(id, new Watcher(row.UserId, row.Since, row.ShowId, row.LibraryId, row.EffectiveAgeRating));
         }
         foreach (var wish in wishes.OrderBy(w => w.AddedAt))
         {
-            if (seen.Add((wish.TmdbId, wish.UserId)))
-                Add(wish.TmdbId, new Watcher(wish.UserId, wish.AddedAt, null, null, null));
+            var id = CatalogueId.FromStored(wish.CatalogueProvider, wish.CatalogueKey);
+            if (seen.Add((id, wish.UserId)))
+                Add(id, new Watcher(wish.UserId, wish.AddedAt, null, null, null));
         }
         return result;
 
-        void Add(string tmdbId, Watcher watcher)
+        void Add(CatalogueId id, Watcher watcher)
         {
-            if (!result.TryGetValue(tmdbId, out var list))
-                result[tmdbId] = list = [];
+            if (!result.TryGetValue(id, out var list))
+                result[id] = list = [];
             list.Add(watcher);
         }
     }

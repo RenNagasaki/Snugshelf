@@ -227,6 +227,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metadata-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The metadata providers registered at this start, built-in and of addons, with localized label, item kinds, identity keys, search, episode orderings, image sizes and whether each is active.
+         * @description Built-in providers first (nfo, tmdb), then addon providers by addon id. A library lists its providers in the setting MetadataProviders (absent: the type's defaultMetadataProviders from GET /library-types); EpisodeOrdering takes file or the value of an ordering of an active provider in that list. Image URLs are never listed here.
+         */
+        get: operations["listMetadataProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/libraries/rating-countries": {
         parameters: {
             query?: never;
@@ -311,7 +331,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Top-level items of the library without tmdb, imdb or tvdb ID, for fix-match. */
+        /** Top-level items of the library without an external id of an identity key of its metadata providers (built-in tmdb: tmdb, imdb, tvdb), for fix-match. */
         get: operations["listUnmatchedItems"];
         put?: never;
         post?: never;
@@ -429,8 +449,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The person's TMDB movies and shows (cast plus crew in Directing or Writing) as Discover entries with itemId, watchlist and availability: without adult titles and talk or news shows, one entry per kind and TMDB id, newest year first (no year last), then title, at most 200. Empty for a person without a TMDB id. ETag over the content.
-         * @description 404 person.not_found by the rule of getPerson. 503 metadata.provider_unavailable: TMDB not configured or not reachable.
+         * The person's movies and shows from the catalogue provider of the person (Person.ProviderId; TMDB: cast plus crew in Directing or Writing, without adult titles and talk or news shows) as Discover entries with itemId, watchlist and availability: one entry per kind and catalogue id, newest year first (no year last), then title, at most 200. Empty for a person without a catalogue key or whose provider is not active. ETag over the content.
+         * @description 404 person.not_found by the rule of getPerson. 409 feature.unavailable: no catalogue provider is active (ADDONS.md 9.2; an unconfigured TMDB answered 503 before D169). 503 metadata.provider_unavailable: the person's provider did not answer.
          */
         get: operations["getPersonTitles"];
         put?: never;
@@ -469,8 +489,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Library titles similar to a movie or show: the TMDB recommendations of the item's TMDB id (first page) that the user sees on a shelf as item cards of the same kind, without the item itself, one card per TMDB id, in TMDB order, at most 20. ETag over the content.
-         * @description Empty (200) for seasons, episodes, clips and items without a TMDB id. TMDB answers are cached for 30 minutes per title and server language. 404 item.not_found (unknown or not visible). 503 metadata.provider_unavailable: TMDB not configured or not reachable.
+         * Library titles similar to a movie or show: the similar titles the catalogue provider of the item's catalogue id names (TMDB: its recommendations, first page) that the user sees on a shelf as item cards of the same kind, without the item itself, one card per catalogue id, in provider order, at most 20. ETag over the content.
+         * @description Empty (200) for seasons, episodes, clips, items without a catalogue id and items whose catalogue provider is not active. Provider answers are cached for 30 minutes per title and server language. 404 item.not_found (unknown or not visible). 409 feature.unavailable: no catalogue provider is active (ADDONS.md 9.2; an unconfigured TMDB answered 503 before D169). 503 metadata.provider_unavailable: the provider did not answer.
          */
         get: operations["getSimilarItems"];
         put?: never;
@@ -993,8 +1013,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Admin content overview (D155): movies and shows that are not removed, of one library (libraryId) or of all, with poster, title, year, match state, catalogue id (catalogueId, tmdb:603) and added date. Fix a row with POST /items/{id}/match.
-         * @description matchState: unmatched (no tmdb, imdb or tvdb id), matched (id from the scan or the refresh), manual (fix-match, external ids locked). query searches the folded titles (title, original and sort title). unmatched=true keeps only unmatched rows. sort = title|year|matchState|catalogueId|addedAt (default title), desc; rows without a value come last in both directions. page from 1, pageSize 1 to 200 (default 50); total counts every matching row. 400 item.field_invalid. 404 library.not_found.
+         * Admin content overview (D155): movies and shows that are not removed, of one library (libraryId) or of all, with poster, title, year, match state, catalogue id (catalogueId, tmdb:603: the external id of the first registered catalogue provider with a valid key) and added date. Fix a row with POST /items/{id}/match.
+         * @description matchState: unmatched (no external id of an identity key of a provider in the library's effective metadata provider list, the rule of listUnmatchedItems), matched (id from the scan or the refresh), manual (fix-match, external ids locked). query searches the folded titles (title, original and sort title). unmatched=true keeps only unmatched rows. sort = title|year|matchState|catalogueId|addedAt (default title), desc; rows without a value come last in both directions. page from 1, pageSize 1 to 200 (default 50); total counts every matching row. 400 item.field_invalid. 404 library.not_found.
          */
         get: operations["listAdminContent"];
         put?: never;
@@ -2070,8 +2090,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * TMDB extras of a movie or show for its detail page (D155): trailers, gallery and the TMDB rating through the item's TMDB id.
-         * @description trailers: YouTube trailers and teasers ranked by the viewer's trailer languages (audio language of the playback settings, server language, English, the original language; no language last), then official, then newest, at most 10; key is the YouTube video id. gallery: up to 20 backdrops (thumbUrl w300, url w1280) and 10 posters (w185, w780) as signed Snugshelf URLs. rating 0 to 100 and voteCount from TMDB. Empty (200) for seasons and episodes, without a TMDB id, without a TMDB key or when TMDB fails. TMDB data is cached for 30 minutes, shared with the Discover detail page. 404 item.not_found (unknown or not visible).
+         * Catalogue extras of a movie or show for its detail page (D155): trailers, gallery and the rating.
+         * @description trailers: YouTube trailers and teasers ranked by the viewer's trailer languages (audio language of the playback settings, server language, English, the original language; no language last), then official, then newest, at most 10; key is the YouTube video id. gallery: up to 20 backdrops (thumbUrl w300, url w1280) and 10 posters (w185, w780) as signed Snugshelf URLs. rating 0 to 100 and voteCount from the provider. From the catalogue provider of the item's catalogue id (D169 (10)). Empty (200) for seasons, episodes, items without a catalogue id, when that provider is not active or fails (logged). Data is cached for 30 minutes, shared with the Discover detail page. 404 item.not_found (unknown or not visible).
          */
         get: operations["getItemExtras"];
         put?: never;
@@ -2109,8 +2129,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Fix-match: replace the external IDs by the given one (tmdb, imdb, tvdb) and lock them, then refresh. 202 { jobId }.
-         * @description 400 item.match_invalid. 409 library.deleting.
+         * Fix-match: replace the external IDs by the given one and lock them, then refresh. 202 { jobId }.
+         * @description provider is a metadata provider of the library's effective list (GET /metadata-providers) or one of its identity keys (built-in tmdb: tmdb, imdb, tvdb); the provider validates the value. 400 item.match_invalid (unknown provider, invalid value, season or episode). 409 library.deleting, metadata.no_provider (no metadata provider of the library is active).
          */
         post: operations["matchItem"];
         delete?: never;
@@ -2127,8 +2147,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Fix-match candidates from a TMDB search (movies and shows), up to 20 in TMDB order, in the metadata language (English without a translation), with a signed posterUrl served by Snugshelf. Without query the item's title and year are used. Pick one with POST /items/{id}/match (provider, id).
-         * @description 400 item.match_invalid (season or episode), item.field_invalid. 503 metadata.provider_unavailable (no TMDB key or TMDB not reachable).
+         * Fix-match candidates from the search of a metadata provider of the library (top-level items), up to 20 in the provider's order, in the metadata language, with a signed posterUrl served by Snugshelf. Without query the item's title and year are used. Pick one with POST /items/{id}/match (provider, id).
+         * @description provider: a searching provider of the library's effective list (GET /metadata-providers), default the first active one. 400 item.match_invalid (season or episode, provider not in the list or without search), item.field_invalid. 409 metadata.no_provider (no active searching provider, also TMDB without a key). 503 metadata.provider_unavailable (the provider is not reachable).
          */
         get: operations["listMatchCandidates"];
         put?: never;
@@ -2171,6 +2191,26 @@ export interface paths {
          * @description size = w185 (default), w300, w780 or w1280; the size is part of the signed URL, so a URL serves only the size it was signed for (Discover backdrops w300/w780/w1280, posters w185/w780, everything else w185). 400 image.path_invalid (file name or size). 401 media.token_invalid (also a token signed for another size), media.token_expired. 502 metadata.provider_unavailable.
          */
         get: operations["getCandidatePoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/images/provider/{providerId}/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Image of a metadata or catalogue provider by its image key (D169): posters of fix-match candidates, person photos and Discover images of addon providers. Use the URLs as given, needs st, no header.
+         * @description key: 1 to 200 characters of A-Z, a-z, 0-9, '.', '_', '~', '-'. size: one of the provider's sizes, default its first; the size is part of the signed URL. Answers JPEG, PNG or WebP with ETag (304 on If-None-Match) and Cache-Control private, max-age=600. 400 image.path_invalid (key or size). 401 media.token_invalid, media.token_expired. 404 image.not_found (unknown provider or image). 502 metadata.provider_unavailable (provider failed or answered no image).
+         */
+        get: operations["getProviderImage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2353,10 +2393,30 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A page of current titles from TMDB: category = movies|shows|anime, list = trending|popular|nowPlaying|upcoming|topRated|onTheAir|airingToday|currentSeason, kind = show|movie (anime only, default show), page 1 to 500.
-         * @description Titles and posters in the server language. itemId = a visible movie or show with this TMDB id, watchlist = on the own watchlist (at the item or as a wish). availability = state per quality (standard, uhd): available or partial from local versions in visible libraries (a show by its local episodes), requested from open requests of any user and from titles a Sonarr/Radarr instance with a request target already holds (monitored or complete, matched by TMDB id), downloading with progress from the *arr queue of a request or a held title. Lists are cached for 30 minutes. onTheAir (TMDB tv/on_the_air, also what nowPlaying means for shows) and airingToday (tv/airing_today in Server:TimeZone) exist for shows and for anime with kind show (TMDB discover/tv with the anime filter: an episode within the next 7 days, or an episode on today's date in Server:TimeZone), otherwise the page is empty. currentSeason exists only for anime: the AniList current season (December counts as WINTER of the next year) by popularity, matched to TMDB through the Fribb/anime-lists mapping, else by a TMDB search for the English or romaji title with the exact start year; unmatched titles are left out, duplicates merged; one page, cached for 6 hours; AniList refusing (429) or unreachable gives 503 metadata.provider_unavailable. 400 request.invalid (unknown category, list or kind), 503 metadata.provider_unavailable (no TMDB key or TMDB down).
+         * A page of a catalogue list: provider + list = a list key of listDiscoverLists (category and kind are ignored then), or the legacy category = movies|shows|anime, list = trending|popular|nowPlaying|upcoming|topRated|onTheAir|airingToday|currentSeason, kind = show|movie (anime only, default show) of the TMDB catalogue; page 1 to 500.
+         * @description Titles and posters in the server language. itemId = a visible movie or show with this catalogue id, watchlist = on the own watchlist (at the item or as a wish). availability = state per quality (standard, uhd): available or partial from local versions in visible libraries (a show by its local episodes), requested from open requests of any user and from titles a Sonarr/Radarr instance with a request target already holds (monitored or complete, matched by the catalogue id or an alternate id such as tvdb), downloading with progress from the *arr queue of a request or a held title. Lists are cached for 30 minutes per server day. TMDB lists: onTheAir (TMDB tv/on_the_air, also what nowPlaying means for shows) and airingToday (tv/airing_today in Server:TimeZone) exist for shows and for anime with kind show (TMDB discover/tv with the anime filter: an episode within the next 7 days, or an episode on today's date in Server:TimeZone), a legacy triple without a TMDB list answers an empty page. currentSeason exists only for anime: the AniList current season (December counts as WINTER of the next year) by popularity, matched to TMDB through the Fribb/anime-lists mapping, else by a TMDB search for the English or romaji title with the exact start year; unmatched titles are left out, duplicates merged; one page, cached for 6 hours; AniList refusing (429) or unreachable gives 503 metadata.provider_unavailable. 400 request.invalid (unknown category, list or kind), 404 discover.not_found (provider not active or a list key it does not have; also a legacy triple while TMDB is not active), 409 feature.unavailable (no active catalogue provider, ADDONS.md 9.2; an unconfigured TMDB answered 503 before D169), 503 metadata.provider_unavailable (the provider is down).
          */
         get: operations["discover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The lists of every active catalogue provider (D169 (6)), built-in providers first, then addon providers by id: per provider its id and label, per list its key, label, group key and label, content kind (movie|series), places (discover|library), library condition and, for TMDB lists, the legacy triple of GET /discover?category=&list=&kind=.
+         * @description Labels in the request language. libraryCondition: the list belongs to a library only when the library setting settingKey has the boolean value (an absent setting counts as false); null = every library of the content kind. A list with place discover belongs to the Discover page when its condition holds without any setting. No active provider answers an empty providers list.
+         */
+        get: operations["listDiscoverLists"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2374,7 +2434,7 @@ export interface paths {
         };
         /**
          * One catalogue title for the request dialog (D146): title data, seasons with their state per quality, availability per quality, the viewer's request rights, remaining quota and whether a default request target exists per quality.
-         * @description kind = movie|show, catalogueId = <provider>:<key> (tmdb:603). Seasons and their state follow the exact rule: a season is available in a quality when every aired episode (TMDB air date up to today) has a local version of it; season 0 is listed but never counts for the title. Requested and downloading come from open requests of any user, from titles a Sonarr/Radarr instance with a request target already holds (matched by TMDB or TVDB id; a season only when it is held) and the *arr queue, on an instance shared by both qualities only for the requested or held one. Movie and show quota remaining are null when unlimited. 400 discover.id_invalid (malformed catalogueId or a tmdb key that is no positive number), 404 discover.not_found (also a provider no catalogue serves), 503 metadata.provider_unavailable.
+         * @description kind = movie|show, catalogueId = <provider>:<key> (tmdb:603). Seasons and their state follow the exact rule: a season is available in a quality when every aired episode (TMDB air date up to today) has a local version of it; season 0 is listed but never counts for the title. Requested and downloading come from open requests of any user, from titles a Sonarr/Radarr instance with a request target already holds (matched by TMDB or TVDB id; a season only when it is held) and the *arr queue, on an instance shared by both qualities only for the requested or held one. Movie and show quota remaining are null when unlimited. 400 discover.id_invalid (malformed catalogueId or a key its provider refuses, such as a tmdb key that is no positive number), 404 discover.not_found (also a provider no catalogue serves or that is not active), 409 feature.unavailable (no active catalogue provider), 503 metadata.provider_unavailable.
          */
         get: operations["discoverTitle"];
         put?: never;
@@ -2394,7 +2454,7 @@ export interface paths {
         };
         /**
          * The Discover detail page of a catalogue title (D149): texts in the server language (English fallback), facts, gallery, trailers, cast and crew with local person ids, and itemId, watchlist and availability as in the Discover lists.
-         * @description kind = movie|show, catalogueId = <provider>:<key> (tmdb:603). contentRating is the raw certification of the Discover region (from the server language xx-YY the country YY, otherwise US), ageRating its age level (null when the country has no table or the value is unknown). rating 0 to 100 and voteCount from TMDB, runtimeMinutes from the movie runtime or the first episode run time of a show. posterUrl (w780), backdropUrl (w1280) and gallery (up to 20 backdrops with thumbUrl w300 and url w1280, then up to 10 posters with thumbUrl w185 and url w780) are signed Snugshelf URLs. trailers: YouTube trailers and teasers ranked by the viewer's trailer languages (audio language of the playback settings when set, server language, English, the original language; no language last), then official, then newest, at most 10; key is the YouTube video id. A client that embeds a trailer must send a Referer (YouTube refuses embeds without one; the WebUI uses referrerpolicy strict-origin-when-cross-origin on the youtube-nocookie.com frame). cast: up to 20 by TMDB order; crew: up to 10, movies directors then writers, shows the creators (kind writer, role Creator) first, then directors and writers by episode count, one entry per person with the jobs joined in role. Every listed person exists locally (personId for GET /people/{id}). TMDB data is cached for 30 minutes per set of trailer languages. 400 discover.id_invalid, 404 discover.not_found (also for a title TMDB marks adult and a provider no catalogue serves), 503 metadata.provider_unavailable.
+         * @description kind = movie|show, catalogueId = <provider>:<key> (tmdb:603). contentRating is the raw certification of the Discover region (from the server language xx-YY the country YY, otherwise US), ageRating its age level (null when the country has no table or the value is unknown). rating 0 to 100 and voteCount from TMDB, runtimeMinutes from the movie runtime or the first episode run time of a show. posterUrl (w780), backdropUrl (w1280) and gallery (up to 20 backdrops with thumbUrl w300 and url w1280, then up to 10 posters with thumbUrl w185 and url w780) are signed Snugshelf URLs. trailers: YouTube trailers and teasers ranked by the viewer's trailer languages (audio language of the playback settings when set, server language, English, the original language; no language last), then official, then newest, at most 10; key is the YouTube video id. A client that embeds a trailer must send a Referer (YouTube refuses embeds without one; the WebUI uses referrerpolicy strict-origin-when-cross-origin on the youtube-nocookie.com frame). cast: up to 20 by TMDB order; crew: up to 10, movies directors then writers, shows the creators (kind writer, role Creator) first, then directors and writers by episode count, one entry per person with the jobs joined in role. Every listed person exists locally (personId for GET /people/{id}). TMDB data is cached for 30 minutes per set of trailer languages. 400 discover.id_invalid, 404 discover.not_found (also for a title the catalogue marks adult and a provider no catalogue serves or that is not active), 409 feature.unavailable (no active catalogue provider), 503 metadata.provider_unavailable.
          */
         get: operations["discoverTitleDetails"];
         put?: never;
@@ -2416,7 +2476,7 @@ export interface paths {
         get: operations["listWishes"];
         /**
          * Put a catalogue title (kind, catalogueId tmdb:603) on the own watchlist. If it is in a visible library the item is marked (like PUT /items/{id}/state), otherwise a wish with title, year and poster from the catalogue is stored. Again keeps the time.
-         * @description 400 discover.id_invalid (malformed catalogueId or a tmdb key that is no positive number), 404 discover.not_found (the catalogue does not know it, or no catalogue serves its provider), 503 metadata.provider_unavailable.
+         * @description 400 discover.id_invalid (malformed catalogueId or a key its provider refuses, such as a tmdb key that is no positive number), 404 discover.not_found (the catalogue does not know it, or no active catalogue serves its provider), 409 feature.unavailable (no active catalogue provider), 503 metadata.provider_unavailable.
          */
         put: operations["addWish"];
         post?: never;
@@ -2457,8 +2517,8 @@ export interface paths {
         get: operations["listRequests"];
         put?: never;
         /**
-         * Request a TMDB title in standard or 4K. Shows list the seasons (season 0 only when listed). With the auto-approve right of the quality it is sent at once, otherwise it waits for approval.
-         * @description Request target, profile, root folder and tags need the advanced right; otherwise the default request target of kind and quality decides. Seasons present, already requested or already held by Sonarr in the quality are dropped, the answer lists the requested ones. Presence counts every library, also those the requester cannot see; a movie present in the quality is already available, otherwise a movie Radarr already holds in the quality (monitored or with a file) is a duplicate. A standard request for a title with a sent or available 4K request on the same instance, or that the instance holds in 4K, is already available. The title goes on the requester's watchlist. Quotas count movie requests and show seasons of the last days in pending, approved, sent and available; the problem names the remaining count. A failed send answers 200 with status failed and failureCode. 400 request.invalid, media_request.season_invalid; 403 media_request.forbidden, media_request.advanced_forbidden; 404 discover.not_found; 409 media_request.quota_exceeded, media_request.duplicate, media_request.already_available, media_request.no_tvdb, media_request.no_target, media_request.target_invalid; 503 metadata.provider_unavailable.
+         * Request a catalogue title in standard or 4K (today only TMDB titles can be requested). Shows list the seasons (season 0 only when listed). With the auto-approve right of the quality it is sent at once, otherwise it waits for approval.
+         * @description Request target, profile, root folder and tags need the advanced right; otherwise the default request target of kind and quality decides. Seasons present, already requested or already held by Sonarr in the quality are dropped, the answer lists the requested ones. Presence counts every library, also those the requester cannot see; a movie present in the quality is already available, otherwise a movie Radarr already holds in the quality (monitored or with a file) is a duplicate. A standard request for a title with a sent or available 4K request on the same instance, or that the instance holds in 4K, is already available. The title goes on the requester's watchlist. Quotas count movie requests and show seasons of the last days in pending, approved, sent and available; the problem names the remaining count. A failed send answers 200 with status failed and failureCode. 400 request.invalid, media_request.season_invalid; 403 media_request.forbidden, media_request.advanced_forbidden; 404 discover.not_found (also a provider that is not active); 409 feature.unavailable (no catalogue provider is active, ADDONS.md 9.2; an unconfigured TMDB answered 503 before D169), media_request.quota_exceeded, media_request.duplicate, media_request.already_available, media_request.no_tvdb, media_request.no_target (also a title of a catalogue no request target serves, D169 (5)), media_request.target_invalid; 503 metadata.provider_unavailable.
          */
         post: operations["createRequest"];
         delete?: never;
@@ -2522,7 +2582,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a pending or failed request, optionally with another request target, profile, root folder, tags or seasons, and send it. version is required.
-         * @description A deleted request target falls back to the default of the quality without the overrides (targetFallback). Changed seasons must not overlap another open request of the quality. 400 request.invalid, media_request.season_invalid; 404 media_request.not_found, discover.not_found; 409 item.conflict (stale version or a parallel decision), media_request.invalid_state, media_request.no_target, media_request.target_invalid, media_request.duplicate, media_request.already_available; 503 metadata.provider_unavailable (shows need the TMDB title). A failed send answers 200 with status failed and failureCode and raises the admin notice media_request.send_failed.
+         * @description A deleted request target falls back to the default of the quality without the overrides (targetFallback). Changed seasons must not overlap another open request of the quality. 400 request.invalid, media_request.season_invalid; 404 media_request.not_found, discover.not_found; 409 item.conflict (stale version or a parallel decision), feature.unavailable (changed seasons of a show while no catalogue provider is active; without a season change the stored request data is used, D169 (5)), media_request.invalid_state, media_request.no_target, media_request.target_invalid, media_request.duplicate, media_request.already_available; 503 metadata.provider_unavailable (shows need the TMDB title). A failed send answers 200 with status failed and failureCode and raises the admin notice media_request.send_failed.
          */
         post: operations["approveRequest"];
         delete?: never;
@@ -2562,7 +2622,7 @@ export interface paths {
         put?: never;
         /**
          * Send a failed request again.
-         * @description Sends exactly once more; the lookup finds an entry a timed-out send created. 404 media_request.not_found, discover.not_found; 409 item.conflict, media_request.invalid_state, media_request.no_target, media_request.already_available; 503 metadata.provider_unavailable. A failed send answers 200 with status failed.
+         * @description Sends exactly once more; the lookup finds an entry a timed-out send created. Without an active catalogue provider the stored request is sent (the anime rule of a show unknown, D169 (5)). 404 media_request.not_found, discover.not_found; 409 item.conflict, media_request.invalid_state, media_request.no_target, media_request.already_available; 503 metadata.provider_unavailable. A failed send answers 200 with status failed.
          */
         post: operations["retryRequest"];
         delete?: never;
@@ -3914,7 +3974,7 @@ export interface paths {
         };
         /**
          * Users the caller can recommend a title to, by name: active users except the caller who can see it. For a library item (itemId) they must see a library item of that title, for a Discover title (kind, catalogueId) its age rating must fit them. alreadyRecommended = the caller's earlier recommendation to that user is still open.
-         * @description 400 request.invalid: neither itemId nor kind and catalogueId. 400 discover.id_invalid: bad kind or catalogueId. 400 recommendation.no_tmdb_id: the item has no TMDB id. 400 recommendation.kind_unsupported: not a movie or show. 404 item.not_found, 404 discover.not_found: unknown, not visible or a provider no catalogue serves. 503 metadata.provider_unavailable: TMDB cannot be reached.
+         * @description 400 request.invalid: neither itemId nor kind and catalogueId. 400 discover.id_invalid: bad kind or catalogueId. 400 recommendation.no_tmdb_id: the item has no catalogue id. 400 recommendation.kind_unsupported: not a movie or show. 404 item.not_found, 404 discover.not_found: unknown, not visible or a provider no active catalogue serves. 409 feature.unavailable: a Discover title while no catalogue provider is active (a library item needs none). 503 metadata.provider_unavailable: the catalogue provider cannot be reached.
          */
         get: operations["listRecommendationRecipients"];
         put?: never;
@@ -3937,7 +3997,7 @@ export interface paths {
         put?: never;
         /**
          * Recommend a library item or a Discover title to 1 to 50 users with an optional note (trimmed, at most 500 characters). One result per distinct user: code null = sent (recommendationId), recommendation.recipient_invalid = unknown, the caller or cannot see the title, recommendation.duplicate = the caller's earlier recommendation of this title to that user is still open. Each recipient gets a notification of kind recommendation.
-         * @description 400 request.invalid: neither itemId nor kind and catalogueId. 400 recommendation.targets_invalid: no users or too many. 400 recommendation.note_invalid: note too long. 400 discover.id_invalid, 400 recommendation.no_tmdb_id, 400 recommendation.kind_unsupported, 404 item.not_found, 404 discover.not_found, 503 metadata.provider_unavailable as for the recipients.
+         * @description 400 request.invalid: neither itemId nor kind and catalogueId. 400 recommendation.targets_invalid: no users or too many. 400 recommendation.note_invalid: note too long. 400 discover.id_invalid, 400 recommendation.no_tmdb_id, 400 recommendation.kind_unsupported, 404 item.not_found, 404 discover.not_found, 409 feature.unavailable, 503 metadata.provider_unavailable as for the recipients.
          */
         post: operations["sendRecommendation"];
         delete?: never;
@@ -5756,6 +5816,8 @@ export interface components {
             };
             view?: components["schemas"]["ModelView"];
         };
+        /** @enum {unknown} */
+        DiscoverCategory: "movies" | "shows" | "anime";
         DiscoverCreditView: {
             /** Format: uuid */
             personId: string;
@@ -5837,6 +5899,30 @@ export interface components {
         };
         /** @enum {unknown} */
         DiscoverKind: "movie" | "show";
+        DiscoverLibraryCondition: {
+            settingKey: string;
+            value: boolean;
+        };
+        /** @enum {unknown} */
+        DiscoverList: "trending" | "popular" | "nowPlaying" | "upcoming" | "topRated" | "onTheAir" | "airingToday" | "currentSeason";
+        DiscoverListInfo: {
+            key: string;
+            label: string;
+            group: null | string;
+            groupLabel: null | string;
+            contentKind: string;
+            places: string[];
+            libraryCondition: null | components["schemas"]["DiscoverLibraryCondition"];
+            legacy: null | components["schemas"]["LegacyDiscoverList"];
+        };
+        DiscoverListsView: {
+            providers: components["schemas"]["DiscoverProviderView"][];
+        };
+        DiscoverProviderView: {
+            id: string;
+            label: string;
+            lists: components["schemas"]["DiscoverListInfo"][];
+        };
         DiscoverSeasonView: {
             /** Format: int32 */
             number: number | string;
@@ -5867,6 +5953,7 @@ export interface components {
             availability: components["schemas"]["Availability"];
             seasons: components["schemas"]["DiscoverSeasonView"][];
             rights: components["schemas"]["RequestRightsView"];
+            requestable?: boolean;
             /** @description Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header. */
             labels?: {
                 [key: string]: string;
@@ -6583,6 +6670,11 @@ export interface components {
             accessTokenKid: string;
             mediaUrlKid: string;
         };
+        LegacyDiscoverList: {
+            category: components["schemas"]["DiscoverCategory"];
+            list: components["schemas"]["DiscoverList"];
+            kind: components["schemas"]["DiscoverKind"];
+        };
         LibraryAccessRequest: {
             libraryIds: null | string[];
         };
@@ -6625,6 +6717,7 @@ export interface components {
             series: boolean;
             contentKind: null | components["schemas"]["ContentKind"];
             kinds: components["schemas"]["LibraryTypeKindView"][];
+            defaultMetadataProviders: string[];
         };
         LibraryView: {
             /** Format: uuid */
@@ -6740,6 +6833,24 @@ export interface components {
             /** Format: int32 */
             height: null | number | string;
             videoRange: null | string;
+        };
+        MetadataOrderingView: {
+            value: string;
+            label: string;
+        };
+        MetadataProviderList: {
+            providers: components["schemas"]["MetadataProviderView"][];
+        };
+        MetadataProviderView: {
+            id: string;
+            addonId: null | string;
+            label: string;
+            kinds: string[];
+            identityKeys: string[];
+            search: boolean;
+            orderings: components["schemas"]["MetadataOrderingView"][];
+            imageSizes: string[];
+            active: boolean;
         };
         /** @enum {unknown} */
         MidRollMode: "chapters" | "interval" | null;
@@ -8438,6 +8549,35 @@ export interface operations {
             };
         };
     };
+    listMetadataProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataProviderList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     listRatingCountries: {
         parameters: {
             query?: never;
@@ -9064,7 +9204,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once. */
+            /** @description Conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9192,7 +9332,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once. */
+            /** @description Conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14401,6 +14541,7 @@ export interface operations {
             query?: {
                 query?: string;
                 year?: number | string;
+                provider?: string;
             };
             header?: never;
             path: {
@@ -14455,6 +14596,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14556,6 +14706,73 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getProviderImage: {
+        parameters: {
+            query?: {
+                st?: string;
+                size?: string;
+            };
+            header?: never;
+            path: {
+                providerId: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15231,6 +15448,7 @@ export interface operations {
                 list?: string;
                 kind?: string;
                 page?: number | string;
+                provider?: string;
             };
             header?: {
                 /** @description Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged. */
@@ -15275,7 +15493,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once. */
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15286,6 +15513,35 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listDiscoverLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverListsView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15353,7 +15609,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once. */
+            /** @description Conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15431,7 +15687,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once. */
+            /** @description Conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15551,7 +15807,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once. */
+            /** @description Conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -21167,6 +21423,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Service Unavailable */
             503: {
                 headers: {
@@ -21270,6 +21535,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

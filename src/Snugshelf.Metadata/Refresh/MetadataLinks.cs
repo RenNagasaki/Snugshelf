@@ -9,7 +9,7 @@ namespace Snugshelf.Metadata.Refresh;
 
 /// <summary>
 /// Schreibt externe IDs und die n:m-Zuordnungen eines Items (Genre, Tag, Credit, Sammlung) in den Kontext des Aufrufers.
-/// Stammzeilen werden über <c>NameKey</c> bzw. TMDB-ID wiederverwendet. Auch der Metadaten-Editor (<c>PATCH /items</c>) nutzt das.
+/// Stammzeilen werden über <c>NameKey</c> bzw. Anbieter und Schlüssel wiederverwendet. Auch der Metadaten-Editor (<c>PATCH /items</c>) nutzt das.
 /// </summary>
 public static class MetadataLinks
 {
@@ -91,9 +91,13 @@ public static class MetadataLinks
     /// <summary>The credits <see cref="SetCreditsAsync"/> stores, in its order.</summary>
     public static IEnumerable<CreditRecord> Stored(IEnumerable<CreditRecord> credits) => credits.OrderBy(c => c.Order).Take(MaxCredits);
 
+    /// <summary>The key of a stored person photo in the photo maps: its provider and stored form (D169 (13)).</summary>
+    public static string PhotoKey(string providerId, string photo) => ProviderImageKeys.CacheSource(providerId, photo);
+
     /// <summary>
-    /// Ersetzt alle Credits des Items. <paramref name="people"/> merkt sich neue Personen über Items eines Laufs hinweg.
-    /// <paramref name="photos"/>: stored photos by profile path (D162); a person whose photo file belongs to another path loses it.
+    /// Replaces all credits of the item. <paramref name="people"/> remembers new people across the items of a run; a credit
+    /// with a person key finds its person by (provider, key), one without by name. <paramref name="photos"/>: stored photos by
+    /// <see cref="PhotoKey"/> (D162); a person whose photo file belongs to another photo loses it.
     /// </summary>
     public static async Task SetCreditsAsync(
         SnugshelfDbContext db, Guid itemId, IReadOnlyList<CreditRecord> credits, Dictionary<string, Person> people,
@@ -107,25 +111,26 @@ public static class MetadataLinks
         foreach (var credit in Stored(credits))
         {
             var name = credit.Name.Length > Person.MaxNameLength ? credit.Name[..Person.MaxNameLength] : credit.Name;
-            var tmdbId = credit.TmdbId is { Length: > 0 and <= ExternalId.MaxValueLength } id ? id : null;
-            var cacheKey = tmdbId is not null ? "t:" + tmdbId : "n:" + Key(name);
+            var provider = credit.Provider is { Length: > 0 and <= CatalogueId.MaxProviderLength } p ? p : null;
+            var personKey = provider is not null && credit.PersonKey is { Length: > 0 and <= ExternalId.MaxValueLength } id ? id : null;
+            var cacheKey = personKey is not null ? $"p:{provider}:{personKey}" : "n:" + Key(name);
             if (!people.TryGetValue(cacheKey, out var person))
             {
                 var nameKey = Key(name);
-                person = tmdbId is not null
-                    ? await db.People.FirstOrDefaultAsync(p => p.ProviderId == TransitionalCatalogue.TmdbProviderId && p.ProviderKey == tmdbId, cancellationToken).ConfigureAwait(false)
-                    : await db.People.Where(p => p.NameKey == nameKey).OrderBy(p => p.ProviderKey != null).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+                person = personKey is not null
+                    ? await db.People.FirstOrDefaultAsync(x => x.ProviderId == provider && x.ProviderKey == personKey, cancellationToken).ConfigureAwait(false)
+                    : await db.People.Where(x => x.NameKey == nameKey).OrderBy(x => x.ProviderKey != null).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
                 if (person is null)
                 {
                     person = new Person
                     {
-                        Name = name, NameKey = nameKey, ProviderId = tmdbId is null ? null : TransitionalCatalogue.TmdbProviderId, ProviderKey = tmdbId,
+                        Name = name, NameKey = nameKey, ProviderId = personKey is null ? null : provider, ProviderKey = personKey,
                     };
                     db.People.Add(person);
                 }
                 people[cacheKey] = person;
             }
-            if (credit.ProfilePath is { Length: > 0 and <= Person.MaxProfilePathLength } photo && person.ProfilePath != photo)
+            if (personKey is not null && credit.Photo is { Length: > 0 and <= Person.MaxProfilePathLength } photo && person.ProfilePath != photo)
                 person.ProfilePath = photo;
             SetPhoto(person, photos);
             var role = credit.Role is { Length: > Credit.MaxRoleLength } r ? r[..Credit.MaxRoleLength] : credit.Role;
@@ -135,43 +140,49 @@ public static class MetadataLinks
 
     private static void SetPhoto(Person person, IReadOnlyDictionary<string, StoredImage>? photos)
     {
-        if (person.ProfilePath is not { } path)
+        if (person.ProfilePath is not { } path || person.ProviderId is not { } provider)
             return;
-        if (photos is not null && photos.TryGetValue(path, out var stored))
+        if (photos is not null && photos.TryGetValue(PhotoKey(provider, path), out var stored))
         {
             person.PhotoPath = stored.Path;
             person.PhotoBlurHash = stored.BlurHash;
         }
-        else if (person.PhotoPath is not null && person.PhotoPath != ImageStore.PersonPhotoPathFor(path))
+        else if (person.PhotoPath is not null && person.PhotoPath != ImageStore.PersonPhotoPathFor(provider, path))
         {
             person.PhotoPath = null;
             person.PhotoBlurHash = null;
         }
     }
 
-    public static async Task SetCollectionAsync(SnugshelfDbContext db, Guid itemId, string name, string? tmdbId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Links the item to its provider collection (D169 (15)): found by (<paramref name="providerId"/>, <paramref name="key"/>)
+    /// when the provider names a key, else by name; other provider collections of the item are unlinked.
+    /// </summary>
+    public static async Task SetCollectionAsync(
+        SnugshelfDbContext db, Guid itemId, string name, string? providerId, string? key, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(name);
         name = name.Trim();
         if (name.Length > Collection.MaxNameLength)
             name = name[..Collection.MaxNameLength];
-        var key = Key(name);
-        // Manual and smart collections (D155 (k)) share names freely; only TMDB/NFO rows are found and replaced here.
-        var tmdbCollections = db.Collections.Where(c => c.Kind == CollectionKind.Provider);
-        var providerId = tmdbId is null ? null : TransitionalCatalogue.TmdbProviderId;
-        var collection = (tmdbId is not null
-                ? await tmdbCollections.FirstOrDefaultAsync(c => c.ProviderId == providerId && c.ProviderKey == tmdbId, cancellationToken).ConfigureAwait(false)
-                : await tmdbCollections.FirstOrDefaultAsync(c => c.NameKey == key, cancellationToken).ConfigureAwait(false))
+        var nameKey = Key(name);
+        if (providerId is null || key is null)
+            (providerId, key) = (null, null);
+        // Manual and smart collections (D155 (k)) share names freely; only provider rows are found and replaced here.
+        var providerCollections = db.Collections.Where(c => c.Kind == CollectionKind.Provider);
+        var collection = (key is not null
+                ? await providerCollections.FirstOrDefaultAsync(c => c.ProviderId == providerId && c.ProviderKey == key, cancellationToken).ConfigureAwait(false)
+                : await providerCollections.FirstOrDefaultAsync(c => c.NameKey == nameKey, cancellationToken).ConfigureAwait(false))
             ?? db.Collections.Local.FirstOrDefault(c => c.Kind == CollectionKind.Provider
-                && ((tmdbId != null && c.ProviderId == providerId && c.ProviderKey == tmdbId) || c.NameKey == key));
+                && ((key != null && c.ProviderId == providerId && c.ProviderKey == key) || c.NameKey == nameKey));
         if (collection is null)
         {
-            collection = new Collection { Name = name, NameKey = key, ProviderId = providerId, ProviderKey = tmdbId, Kind = CollectionKind.Provider };
+            collection = new Collection { Name = name, NameKey = nameKey, ProviderId = providerId, ProviderKey = key, Kind = CollectionKind.Provider };
             db.Collections.Add(collection);
         }
         var links = await (from l in db.ItemCollections
-                           join c in tmdbCollections on l.CollectionId equals c.Id
+                           join c in providerCollections on l.CollectionId equals c.Id
                            where l.ItemId == itemId
                            select l).ToListAsync(cancellationToken).ConfigureAwait(false);
         db.ItemCollections.RemoveRange(links.Where(l => l.CollectionId != collection.Id));

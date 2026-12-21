@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
+import { hasDiscover, useDiscoverLists } from '../discover/catalogueLists';
 import { Card, PageHeader } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
 import { itemKeys, useDrawableItems, type ItemCard } from '../ui/items';
@@ -43,6 +44,7 @@ export function StateListPage({ list, children }: { readonly list: StateList; re
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  const discover = hasDiscover(useDiscoverLists().data);
   const pages = useDrawableItems(items.data)?.pages;
   const cards = (pages?.flatMap((p) => p.items) ?? []).filter((card) => stillListed(list, card));
   return (
@@ -58,9 +60,11 @@ export function StateListPage({ list, children }: { readonly list: StateList; re
         <Card className="state-empty">
           <p className="state-empty-title">{t('itemState.lists.empty')}</p>
           <p className="hint">{t(`itemState.lists.${list}.empty`)}</p>
-          <Link to="/discover" className="button primary">
-            {t('itemState.lists.discover')}
-          </Link>
+          {discover && (
+            <Link to="/discover" className="button primary">
+              {t('itemState.lists.discover')}
+            </Link>
+          )}
         </Card>
       )}
       {cards.length > 0 && (

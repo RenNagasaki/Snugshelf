@@ -21,7 +21,7 @@ public sealed record RecommendationInput(Guid? ItemId, string? Kind, string? Cat
 
 /// <summary>
 /// An open recommendation to the caller: <see cref="Item"/> when the caller sees a library item of the title, else
-/// <see cref="Title"/> as Discover shows it (<c>null</c> while TMDB cannot be reached).
+/// <see cref="Title"/> as Discover shows it (<c>null</c> while its catalogue provider cannot be reached or is not active).
 /// </summary>
 public sealed record RecommendationView(Guid Id, UserBrief From, string? Note, DateTimeOffset CreatedAt, DiscoverKind Kind, CatalogueId CatalogueId, ItemCard? Item,
     DiscoverEntry? Title);
@@ -44,10 +44,13 @@ public static class RecommendationEndpoints
                 + "they must see a library item of that title, for a Discover title (kind, catalogueId) its age rating must fit them. "
                 + "alreadyRecommended = the caller's earlier recommendation to that user is still open.")
             .WithDescription("400 request.invalid: neither itemId nor kind and catalogueId. 400 discover.id_invalid: bad kind or catalogueId. "
-                + "400 recommendation.no_tmdb_id: the item has no TMDB id. 400 recommendation.kind_unsupported: not a movie or show. "
-                + "404 item.not_found, 404 discover.not_found: unknown, not visible or a provider no catalogue serves. 503 metadata.provider_unavailable: TMDB cannot be reached.")
+                + "400 recommendation.no_tmdb_id: the item has no catalogue id. 400 recommendation.kind_unsupported: not a movie or show. "
+                + "404 item.not_found, 404 discover.not_found: unknown, not visible or a provider no active catalogue serves. "
+                + "409 feature.unavailable: a Discover title while no catalogue provider is active (a library item needs none). "
+                + "503 metadata.provider_unavailable: the catalogue provider cannot be reached.")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         group.MapPost("/", SendAsync)
             .WithName("sendRecommendation")
@@ -57,9 +60,10 @@ public static class RecommendationEndpoints
                 + "recommendation of this title to that user is still open. Each recipient gets a notification of kind recommendation.")
             .WithDescription("400 request.invalid: neither itemId nor kind and catalogueId. 400 recommendation.targets_invalid: no users or too many. "
                 + "400 recommendation.note_invalid: note too long. 400 discover.id_invalid, 400 recommendation.no_tmdb_id, 400 recommendation.kind_unsupported, "
-                + "404 item.not_found, 404 discover.not_found, 503 metadata.provider_unavailable as for the recipients.")
+                + "404 item.not_found, 404 discover.not_found, 409 feature.unavailable, 503 metadata.provider_unavailable as for the recipients.")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         group.MapGet("/", ListAsync)
             .WithName("listRecommendations")
@@ -139,7 +143,7 @@ public static class RecommendationEndpoints
             : ApiProblem.Create(StatusCodes.Status404NotFound, SocialErrors.RecommendationNotFound, "Recommendation not found.");
     }
 
-    /// <summary>The library item when <paramref name="itemId"/> is given, else the Discover title with its age rating from the TMDB details.</summary>
+    /// <summary>The library item when <paramref name="itemId"/> is given, else the Discover title with its age rating from the catalogue details.</summary>
     private static async Task<SocialResult<RecommendationTarget>> TargetAsync(ItemViewer viewer, Guid? itemId, string? kind, string? catalogueId,
         DiscoverService discover, RecommendationService recommendations, CancellationToken cancellationToken)
     {
@@ -147,7 +151,7 @@ public static class RecommendationEndpoints
             return await recommendations.ItemTargetAsync(viewer, id, cancellationToken);
         if (kind is null && catalogueId is null)
             return SocialResult<RecommendationTarget>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Give itemId, or kind and catalogueId.");
-        if (!DiscoverService.TryParseTitle(kind, catalogueId?.Trim(), out var k, out var title))
+        if (!discover.TryParseTitle(kind, catalogueId?.Trim(), out var k, out var title))
             return SocialResult<RecommendationTarget>.Fail(StatusCodes.Status400BadRequest, DiscoverService.IdInvalidCode, "kind is movie or show, catalogueId <provider>:<key>.");
         var details = await discover.DetailsAsync(viewer, k, title, cancellationToken);
         if (details.Value is not { } found)

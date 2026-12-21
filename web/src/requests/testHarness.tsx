@@ -52,7 +52,7 @@ export function rights(over: Partial<RequestRightsView> = {}): RequestRightsView
 export function titleView(over: Partial<DiscoverTitleView> = {}): DiscoverTitleView {
   return {
     kind: 'movie', catalogueId: 'tmdb:603', title: 'The Matrix', year: 1999, overview: null, posterUrl: null, itemId: null, watchlist: false,
-    availability: { standard: { state: 'none' }, uhd: { state: 'none' } }, seasons: [], rights: rights(), ...over,
+    availability: { standard: { state: 'none' }, uhd: { state: 'none' } }, seasons: [], rights: rights(), requestable: true, ...over,
   };
 }
 

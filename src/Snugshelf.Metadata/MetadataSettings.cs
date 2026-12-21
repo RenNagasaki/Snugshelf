@@ -5,6 +5,8 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Metadata.Providers;
+using Snugshelf.Metadata.Providers;
 using Snugshelf.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -59,34 +61,29 @@ public static partial class LibrarySettingKeys
 }
 
 /// <summary>
-/// Episodenordnungen, die Snugshelf ohne TVDB-Provider anbietet (D48): <c>tmdb.aired</c> (Standard) und <c>file</c>
-/// (die Nummerierung der Dateien, ohne Zuordnung zu TMDB-Folgen). Ein späterer Provider meldet weitere. Regeln in
-/// <see cref="EpisodeOrderingRules"/> (Core, auch für den Import, D93).
+/// Checks the settings the metadata module reads (D48, D169 (4), (8)): <c>Language</c> as a language tag;
+/// <c>MetadataProviders</c> as a list of provider ids registered at this start, without duplicates, each serving a kind
+/// of the library type (400 <c>library.settings_invalid</c>); <c>EpisodeOrdering</c> (shows only) as <c>file</c> or an
+/// ordering of an active provider in the effective list (400 <c>item.ordering_unavailable</c>), on the library and per
+/// series; <c>FileNumbering</c> as a pair. Only new or changed values are refused: an unchanged stored list or ordering
+/// passes even when its provider is missing or inactive. Activity is the provider's own <c>IsActive</c> here (the write
+/// check is synchronous); an addon that is disabled right now is refused by the refresh, not by the write.
 /// </summary>
-public static class EpisodeOrderings
+public sealed class MetadataSettingsValidator(IItemKinds kinds, IMetadataProviderRegistry registry, IMetadataProviders providers) : ISettingsValidator
 {
-    public const string TmdbAired = EpisodeOrderingRules.TmdbAired;
-    public const string File = EpisodeOrderingRules.File;
-
-    public static IReadOnlyList<string> All { get; } = [TmdbAired, File];
-
-    /// <inheritdoc cref="EpisodeOrderingRules.Effective"/>
-    public static string Effective(JsonObject? librarySettings, JsonObject? showExtra) => EpisodeOrderingRules.Effective(librarySettings, showExtra);
-}
-
-/// <summary>Prüft die Einstellungen aus <see cref="LibrarySettingKeys"/> (400 <c>item.ordering_unavailable</c> bzw. <c>item.setting_invalid</c>).</summary>
-public sealed class MetadataSettingsValidator(IItemKinds kinds) : ISettingsValidator
-{
-    private readonly IItemKinds _kinds = kinds ?? throw new ArgumentNullException(nameof(kinds));
-
-    public SettingsError? ValidateLibrarySettings(string libraryType, JsonObject settings)
+    public SettingsError? ValidateLibrarySettings(Library library, JsonObject settings)
     {
+        ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(settings);
+        var libraryType = library.Type;
+        var stored = LibrarySettingKeys.Parse(library.Settings);
         if (settings[LibrarySettingKeys.Language] is { } language
             && (LibrarySettingKeys.ReadString(settings, LibrarySettingKeys.Language) is not { } text || !MetadataLanguages.IsValid(text)))
             return new SettingsError(ItemErrors.SettingInvalid, $"Language '{language}' is not a language tag like de-DE.");
-        var isShows = _kinds.ForLibraryType(libraryType).Any(d => d.Role == ItemKindRole.Series);
-        if (Ordering(settings, isShows) is { } error)
+        if (Providers(libraryType, settings, stored) is { } providersError)
+            return providersError;
+        var isShows = kinds.ForLibraryType(libraryType).Any(d => d.Role == ItemKindRole.Series);
+        if (Ordering(libraryType, settings, settings, stored, isShows) is { } error)
             return error;
         if (settings[LibrarySettingKeys.FileNumbering] is { } numbering)
         {
@@ -98,20 +95,69 @@ public sealed class MetadataSettingsValidator(IItemKinds kinds) : ISettingsValid
         return null;
     }
 
-    public SettingsError? ValidateItemSettings(ItemKind kind, JsonObject extra)
+    public SettingsError? ValidateItemSettings(Library library, ItemKind kind, JsonObject extra, JsonObject? storedExtra)
     {
+        ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(extra);
-        return Ordering(extra, _kinds.RoleOf(kind) == ItemKindRole.Series);
+        return Ordering(library.Type, extra, LibrarySettingKeys.Parse(library.Settings), storedExtra, kinds.RoleOf(kind) == ItemKindRole.Series);
     }
 
-    private static SettingsError? Ordering(JsonObject settings, bool allowed)
+    private SettingsError? Providers(string libraryType, JsonObject settings, JsonObject? stored)
+    {
+        if (settings[CoreLibrarySettings.MetadataProviders] is not { } node)
+            return null;
+        if (CoreLibrarySettings.ReadProviders(settings) is not { } ids)
+            return new SettingsError(LibrarySettingsErrors.SettingsInvalid, $"MetadataProviders '{node.ToJsonString()}' is not a list of provider ids.");
+        if (!CoreLibrarySettings.ProvidersChanged(stored, settings))
+            return null;
+        var typeKinds = kinds.ForLibraryType(libraryType).Select(d => d.Kind.Value).ToHashSet(StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var id in ids)
+        {
+            if (!seen.Add(id))
+                return new SettingsError(LibrarySettingsErrors.SettingsInvalid, $"MetadataProviders names '{id}' twice.");
+            if (registry.Find(id) is not { } provider)
+                return new SettingsError(LibrarySettingsErrors.SettingsInvalid, $"MetadataProviders names '{id}', which is no metadata provider of this server.");
+            if (!provider.Kinds.Any(typeKinds.Contains))
+                return new SettingsError(LibrarySettingsErrors.SettingsInvalid, $"Metadata provider '{id}' serves no kind of library type {libraryType}.");
+        }
+        return null;
+    }
+
+    /// <summary><paramref name="librarySettings"/>: the settings that decide the effective provider list (the new ones on a library write).</summary>
+    private SettingsError? Ordering(string libraryType, JsonObject settings, JsonObject? librarySettings, JsonObject? stored, bool allowed)
     {
         if (settings[LibrarySettingKeys.EpisodeOrdering] is not { } node)
             return null;
         if (!allowed)
             return new SettingsError(ItemErrors.SettingInvalid, "EpisodeOrdering is a setting of shows.");
-        return LibrarySettingKeys.ReadString(settings, LibrarySettingKeys.EpisodeOrdering) is { } value && EpisodeOrderings.All.Contains(value)
+        var value = LibrarySettingKeys.ReadString(settings, LibrarySettingKeys.EpisodeOrdering);
+        if (value is not null && value == LibrarySettingKeys.ReadString(stored, LibrarySettingKeys.EpisodeOrdering))
+            return null;
+        var available = Available(libraryType, librarySettings);
+        return value is not null && available.Contains(value, StringComparer.Ordinal)
             ? null
-            : new SettingsError(ItemErrors.OrderingUnavailable, $"Episode ordering '{node}' is not available, use one of: {string.Join(", ", EpisodeOrderings.All)}.");
+            : new SettingsError(ItemErrors.OrderingUnavailable, $"Episode ordering '{node.ToJsonString()}' is not available, use one of: {string.Join(", ", available)}.");
     }
+
+    /// <summary><c>file</c> and the orderings of the active providers in the effective list, in list order.</summary>
+    public IReadOnlyList<string> Available(string libraryType, JsonObject? librarySettings) =>
+    [
+        EpisodeOrderingRules.File,
+        .. registry.EffectiveList(libraryType, librarySettings).Where(p => providers.Find(p.Id)?.IsActive == true)
+            .SelectMany(p => p.Orderings.Select(p.OrderingValue)),
+    ];
+}
+
+/// <summary>
+/// The core impact of changed library settings (D169 (4)): a changed <c>MetadataProviders</c> list refreshes the library, a
+/// changed <c>EpisodeOrdering</c> refreshes then rematches, for every library type (also per series through the item settings).
+/// </summary>
+public sealed class CoreSettingsImpactRules : ICoreSettingsImpact
+{
+    public CoreSettingsImpact Of(string libraryType, JsonObject? oldSettings, JsonObject? newSettings) => new(
+        LibrarySettingKeys.ReadString(oldSettings, LibrarySettingKeys.EpisodeOrdering) != LibrarySettingKeys.ReadString(newSettings, LibrarySettingKeys.EpisodeOrdering)
+            ? IdentityImpact.RefreshThenRematch
+            : IdentityImpact.None,
+        CoreLibrarySettings.ProvidersChanged(oldSettings, newSettings));
 }

@@ -70,6 +70,7 @@ describe('Discover detail route /discover/$kind/$catalogueId (D166)', () => {
 
     expect(await screen.findByRole('heading', { level: 2, name: 'The Matrix' })).toBeDefined();
     expect(paths.filter((p) => p.startsWith('/api/v1/discover/'))).toContain('/api/v1/discover/movie/tmdb%3A603/details');
-    expect(paths.filter((p) => p.startsWith('/api/v1/discover/') && !p.startsWith('/api/v1/discover/movie/tmdb%3A603'))).toEqual([]);
+    const titlePaths = paths.filter((p) => p.startsWith('/api/v1/discover/') && p !== '/api/v1/discover/lists');
+    expect(titlePaths.filter((p) => !p.startsWith('/api/v1/discover/movie/tmdb%3A603'))).toEqual([]);
   });
 });

@@ -47,6 +47,9 @@
         "resolved": "4.157.0",
         "contentHash": "tP54cTnPqGrzf2pBcyupMZWdIUjV34ELdKuh3/c329kRQF4UCVLZvilQZrDMqPJ9P/+AUJC8kDRMBgT/jBvYug=="
       },
+      "snugshelf.addons.abstractions": {
+        "type": "Project"
+      },
       "snugshelf.core": {
         "type": "Project",
         "dependencies": {

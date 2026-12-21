@@ -19,11 +19,12 @@
   cached), one page. Each entry through the mapping first, else a TMDB search (`TmdbClient.SearchExactAsync`) for the
   English, then the romaji title with the exact start year (`MOVIE` a movie; `TV`, `TV_SHORT`, `ONA` a show; other
   formats only through the mapping). Unmatched entries are dropped, duplicates merged by (kind, TMDB id) in AniList
-  order. AniList or TMDB failing gives 503 `metadata.provider_unavailable` (`DiscoverService.ListAsync`).
+  order. Served as the TMDB catalogue lists `anime.current-season.series|movie` (`TmdbCatalogueProvider.ListAsync`, D169
+  (6)); AniList or TMDB failing gives 503 `metadata.provider_unavailable` through `ProviderUnavailableException`.
 - **Anime on the air and airing today** (`Providers/TmdbClient.Discover.cs` `DiscoverPath`, kind show only; movies get an
   empty page): TMDB has no anime filter on `tv/on_the_air`/`tv/airing_today`, so they are rebuilt on `discover/tv` with
   the anime filter (genre 16, original language `ja`): `onTheAir` = `air_date` today to today + 7, `airingToday` =
   `air_date` today to today with `timezone=<Server:TimeZone>`, today being that zone's day (`TmdbClient.TodayIn`). The
-  Discover cache key of `airingToday` holds the zone and its day.
+  Discover cache key of every list holds the server zone and its day (`DiscoverService.CacheKey`).
 - **Tests:** `Metadata.Tests/Anime` (recorded AniList answers incl. 429 with `Retry-After`, mapping fixtures),
   `Metadata.Tests/DiscoverPathTests` (exact paths, zone day), `IntegrationTests/Home/LibraryBrowseTests` (both providers).

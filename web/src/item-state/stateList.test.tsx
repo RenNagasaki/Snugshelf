@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createApiClient } from '../api/client';
 import { ServicesProvider, type AppServices } from '../app/context';
@@ -13,6 +13,8 @@ import { nav as itemStateNav, slots as itemStateSlots } from '../routes/item-sta
 import { slots as searchSlots } from '../routes/search';
 import { StateListPage } from './StateList';
 import { withLibraryApi } from '../ui/testLibraryTypes';
+import type { DiscoverListsView } from '../discover/catalogueLists';
+import { noLists, tmdbLists } from '../discover/testCatalogueLists';
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
@@ -22,7 +24,13 @@ function card(id: string, title: string, over: Partial<typeof userState>) {
   return { id, libraryId: 'lib', kind: 'movie', title, year: null, indexNumber: null, parentIndexNumber: null, showId: null, showTitle: null, poster: null, userState: { ...userState, ...over } };
 }
 
-function renderAt(path: string, role: 'admin' | 'user', requests: string[] = [], items: unknown[] = [card('a', 'Arrival', { watchlist: true }), card('b', 'Brazil', { favorite: true })]) {
+function renderAt(
+  path: string,
+  role: 'admin' | 'user',
+  requests: string[] = [],
+  items: unknown[] = [card('a', 'Arrival', { watchlist: true }), card('b', 'Brazil', { favorite: true })],
+  lists: DiscoverListsView = tmdbLists,
+) {
   const state: AuthState = { status: 'signedIn', userId: 'u1', role, deviceId: 'd1' };
   const session = { subscribe: () => () => undefined, getState: () => state } as unknown as AuthSession;
   const fetch = (request: Request) => {
@@ -32,6 +40,7 @@ function renderAt(path: string, role: 'admin' | 'user', requests: string[] = [],
       // Eine Karte, die der Server noch liefert, deren Merker der User gerade entfernt hat: bleibt unsichtbar.
       return Promise.resolve(json({ items, nextCursor: null }));
     }
+    if (url.pathname === '/api/v1/discover/lists') return Promise.resolve(json(lists));
     return Promise.resolve(json(url.pathname === '/api/v1/users/me' ? { name: 'Ada' } : {}));
   };
   const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryApi(fetch) }), events: { subscribe: () => () => undefined } as unknown as EventHub };
@@ -51,6 +60,7 @@ function renderAt(path: string, role: 'admin' | 'user', requests: string[] = [],
       </QueryClientProvider>
     </ServicesProvider>,
   );
+  return queryClient;
 }
 
 beforeAll(async () => {
@@ -83,8 +93,17 @@ describe('Merkliste und Favoriten (D127)', () => {
     renderAt('/favorites', 'user', [], []);
     expect(await screen.findByText('This shelf is empty.')).toBeDefined();
     expect(screen.getByText('Put a title on the top shelf from its page.')).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Go browsing' }).getAttribute('href')).toBe('/discover');
+    expect((await screen.findByRole('link', { name: 'Go browsing' })).getAttribute('href')).toBe('/discover');
     expect(screen.queryByRole('list', { name: 'Top shelf' })).toBeNull();
+  });
+
+  it('empty list without Discover (no catalogue list) leaves the browsing link out', async () => {
+    const client = renderAt('/watchlist', 'user', [], [], noLists);
+    expect(await screen.findByText('This shelf is empty.')).toBeDefined();
+    await waitFor(() => {
+      expect(client.getQueryState(['catalogue-lists'])?.status).toBe('success');
+    });
+    expect(screen.queryByRole('link', { name: 'Go browsing' })).toBeNull();
   });
 
   it('favorites page asks for favorites only', async () => {

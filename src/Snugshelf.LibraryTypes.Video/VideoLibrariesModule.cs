@@ -23,12 +23,20 @@ public static class VideoLibrariesModule
     }
 }
 
+/// <summary>The default metadata provider list of movies and shows (D169 (4)): local NFO files first, then TMDB.</summary>
+public static class VideoMetadataProviders
+{
+    public static IReadOnlyList<string> Default { get; } = ["nfo", "tmdb"];
+}
+
 /// <summary>Filme: keine Einstellung betrifft die Identität.</summary>
 public sealed class MoviesType : ILibraryType
 {
     public string Name => LibraryTypeNames.Movies;
 
     public IReadOnlyList<KindDescriptor> Kinds { get; } = [VideoKindDescriptors.Movie];
+
+    public IReadOnlyList<string> DefaultMetadataProviders => VideoMetadataProviders.Default;
 
     public bool HasFolders => true;
 
@@ -57,6 +65,8 @@ public sealed class ShowsType : ILibraryType
     public string Name => LibraryTypeNames.Shows;
 
     public IReadOnlyList<KindDescriptor> Kinds { get; } = [VideoKindDescriptors.Show, VideoKindDescriptors.Season, VideoKindDescriptors.Episode];
+
+    public IReadOnlyList<string> DefaultMetadataProviders => VideoMetadataProviders.Default;
 
     public bool HasFolders => true;
 

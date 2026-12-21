@@ -51,6 +51,7 @@ public sealed partial class AddonLoader(
     TimeProvider time,
     IEnumerable<IBuiltInLibraryTypes> builtInLibraryTypes,
     IEnumerable<IBuiltInViewKeys> builtInViewKeys,
+    IEnumerable<IBuiltInProviderIds> builtInProviderIds,
     ILogger<AddonLoader> logger) : IAddonLoader
 {
     public const string FolderName = "addons";
@@ -76,7 +77,7 @@ public sealed partial class AddonLoader(
         await ReportFoldersWithoutStateAsync(root, rows, cancellationToken).ConfigureAwait(false);
 
         var resolved = FileSecretResolver.Resolve(configuration, new List<string>());
-        var builtIns = new BuiltInContributionNames(builtInLibraryTypes, builtInViewKeys);
+        var builtIns = new BuiltInContributionNames(builtInLibraryTypes, builtInViewKeys, builtInProviderIds);
         foreach (var row in rows)
         {
             if (!row.Enabled)
@@ -105,6 +106,7 @@ public sealed partial class AddonLoader(
             LogLoaded(logger, row.AddonId, row.InstalledVersion);
             await StoreAsync(row.AddonId, AddonStatus.Loaded, null, loaded.Manifest, cancellationToken).ConfigureAwait(false);
         }
+        await RefuseUnknownKeyOwnersAsync(builtIns, cancellationToken).ConfigureAwait(false);
         events.Start();
     }
 
@@ -345,6 +347,27 @@ public sealed partial class AddonLoader(
         loadContext.Unload();
     }
 
+    /// <summary>
+    /// A key owner may name a provider of a later addon, so it is checked once every addon is committed: the refused
+    /// providers stay out of the registry at the freeze, the rest of the addon stays loaded.
+    /// </summary>
+    private async Task RefuseUnknownKeyOwnersAsync(BuiltInContributionNames builtIns, CancellationToken cancellationToken)
+    {
+        var builtInIds = builtIns.MetadataProviderIds.Concat(builtIns.CatalogueProviderIds).ToHashSet(StringComparer.Ordinal);
+        var refusals = AddonContributionValidator.KeyOwnerRefusals(builtInIds, registry.Addons);
+        if (refusals.Count == 0)
+            return;
+        registry.RefuseMetadataProviders(refusals);
+        foreach (var refusal in refusals)
+            LogProviderRefused(logger, refusal.AddonId, refusal.Reason);
+        // One notice per addon: a notice is keyed by code and scope, a second one would replace the first message.
+        foreach (var addon in refusals.GroupBy(r => r.AddonId, StringComparer.Ordinal))
+        {
+            await notices.RaiseAsync(AdminNoticeSeverity.Error, AddonErrors.LoadFailed, addon.Key,
+                AddonNoticeText.Truncate($"Addon {addon.Key}: {string.Join(" ", addon.Select(r => r.Reason))}"), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     private async Task FailAsync(string addonId, AddonLoadException failure, CancellationToken cancellationToken)
     {
         var reason = failure.Message.Length <= AddonState.MaxReasonLength ? failure.Message : failure.Message[..AddonState.MaxReasonLength];
@@ -377,6 +400,9 @@ public sealed partial class AddonLoader(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Addon {AddonId} was not loaded: {Reason}")]
     private static partial void LogFailed(ILogger logger, Exception? exception, string addonId, string reason);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Addon {AddonId}: {Reason}")]
+    private static partial void LogProviderRefused(ILogger logger, string addonId, string reason);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Addons folder {Name} has no state row and is ignored")]
     private static partial void LogFolderWithoutState(ILogger logger, string name);

@@ -2,9 +2,12 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.Data.Addons;
 using Snugshelf.Data.Home;
 using Snugshelf.Data.Lifecycle;
+using Snugshelf.Metadata.Discover;
+using Snugshelf.Metadata.Providers;
 using Snugshelf.Server.Addons.Http;
 using Snugshelf.Server.Addons.Loading;
 using Snugshelf.Server.Addons.Registries;
@@ -32,6 +35,13 @@ public static class AddonHostRegistration
         services.AddSingleton<IBuiltInLibraryTypes, ServiceLibraryTypes>();
         services.AddSingleton<ContractLibraryTypes>();
         services.AddSingleton<ContractViews>();
+        services.AddSingleton<AddonProviderCalls>();
+        services.AddSingleton<IBuiltInProviderIds, MetadataBuiltInProviderIds>();
+        services.AddSingleton<ContractMetadataProviders>();
+        services.AddSingleton<IMetadataProviders>(sp => sp.GetRequiredService<ContractMetadataProviders>());
+        services.AddSingleton<ContractCatalogueProviders>();
+        services.AddSingleton<ICatalogueProviders>(sp => sp.GetRequiredService<ContractCatalogueProviders>());
+        services.AddSingleton<IProviderSnapshots, ContractProviderSnapshots>();
 
         services.AddSingleton<IJobKindCatalog, AddonJobKindCatalog>();
         services.AddSingleton<IAddonLockCatalog, AddonLockCatalog>();

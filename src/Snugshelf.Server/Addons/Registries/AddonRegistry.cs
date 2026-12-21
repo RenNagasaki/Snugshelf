@@ -14,6 +14,7 @@ public sealed class AddonRegistry : IAsyncDisposable
     private readonly Lock _gate = new();
     private readonly CancellationTokenSource _sealed = new();
     private ImmutableArray<LoadedAddon> _addons = [];
+    private ImmutableArray<AddonKeyOwnerRefusal> _refused = [];
     private ImmutableDictionary<string, bool> _enabledAtStart = ImmutableDictionary<string, bool>.Empty;
     private int _disposed;
 
@@ -33,6 +34,20 @@ public sealed class AddonRegistry : IAsyncDisposable
     /// <summary>The library types of the loaded addons with their owner, by addon id and registration order.</summary>
     public IReadOnlyList<(LoadedAddon Addon, AddonLibraryType Type)> LibraryTypes =>
         [.. _addons.SelectMany(a => a.Named.LibraryTypes.Select(t => (a, t)))];
+
+    /// <summary>
+    /// The metadata providers of the loaded addons with their owner, by addon id and registration order, without the
+    /// providers <see cref="RefuseMetadataProviders"/> left out.
+    /// </summary>
+    public IReadOnlyList<(LoadedAddon Addon, AddonMetadataProvider Provider)> MetadataProviders =>
+        [.. _addons.SelectMany(a => a.Named.MetadataProviders.Where(p => !_refused.Any(r => r.AddonId == a.Id && r.ProviderId == p.Id)).Select(p => (a, p)))];
+
+    /// <summary>The addon metadata providers left out because their key owner names no registered provider.</summary>
+    public IReadOnlyList<AddonKeyOwnerRefusal> RefusedMetadataProviders => _refused;
+
+    /// <summary>The catalogue providers of the loaded addons with their owner, by addon id and registration order.</summary>
+    public IReadOnlyList<(LoadedAddon Addon, AddonCatalogueProvider Provider)> CatalogueProviders =>
+        [.. _addons.SelectMany(a => a.Named.CatalogueProviders.Select(p => (a, p)))];
 
     /// <summary>The loaded addon whose named endpoint has the operation id <c>&lt;addonId&gt;:&lt;name&gt;</c>, with the endpoint.</summary>
     public (LoadedAddon Addon, AddonEndpointDescriptor Endpoint)? FindOperation(string operationId)
@@ -66,6 +81,17 @@ public sealed class AddonRegistry : IAsyncDisposable
             if (Find(addon.Id) is not null)
                 throw new InvalidOperationException($"Addon {addon.Id} is already loaded.");
             _addons = [.. _addons.Add(addon).OrderBy(a => a.Id, StringComparer.Ordinal)];
+        }
+    }
+
+    /// <summary>Leaves the named providers out of <see cref="MetadataProviders"/>; only before <see cref="Seal"/>.</summary>
+    public void RefuseMetadataProviders(IReadOnlyList<AddonKeyOwnerRefusal> refusals)
+    {
+        ArgumentNullException.ThrowIfNull(refusals);
+        lock (_gate)
+        {
+            ThrowIfSealed();
+            _refused = _refused.AddRange(refusals);
         }
     }
 

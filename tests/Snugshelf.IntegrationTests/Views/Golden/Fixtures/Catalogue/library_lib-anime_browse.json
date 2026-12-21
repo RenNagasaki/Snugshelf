@@ -1,0 +1,2990 @@
+{
+  "route": "library/{lib-anime}/browse",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "library/{lib-anime}/browse",
+      "title": "Anime",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Start",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-anime}/start",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Start"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Stöbern",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-anime}/browse",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Stöbern"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Regal",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-anime}/shelf",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Regal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Kollektionen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-anime}/collections",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Kollektionen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Genres",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-anime}/genres",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Genres"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "anime-trending",
+          "title": "Im Trend",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=trending&kind=show&page=1",
+              "next": "/api/v1/discover?category=anime&list=trending&kind=show&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-popular",
+          "title": "Beliebt",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=popular&kind=show&page=1",
+              "next": "/api/v1/discover?category=anime&list=popular&kind=show&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-topRated",
+          "title": "Bestbewertet",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:31910",
+                "title": "Naruto Shippuden",
+                "year": 2007,
+                "overview": "Naruto Shippuden.",
+                "posterUrl": "api/v1/images/tmdb/naruto.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 85,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2007"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:31910",
+                  "poster": "api/v1/images/tmdb/naruto.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=topRated&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-onTheAir",
+          "title": "Läuft gerade",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=onTheAir&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-airingToday",
+          "title": "Heute neu",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:240411",
+                "title": "Dan Da Dan",
+                "year": 2024,
+                "overview": "Dan Da Dan.",
+                "posterUrl": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 86,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2024"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:240411",
+                  "poster": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=airingToday&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-upcoming",
+          "title": "Bald neu",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:300001",
+                "title": "Neuer Anime",
+                "year": 2027,
+                "overview": "Neuer Anime.",
+                "posterUrl": null,
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2027"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:300001"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=upcoming&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-currentSeason",
+          "title": "Aktuelle Season",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:240411",
+                "title": "Dan Da Dan",
+                "year": 2024,
+                "overview": "Dan Da Dan.",
+                "posterUrl": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 86,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2024"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:240411",
+                  "poster": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=currentSeason&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Full": {
+      "format": 1,
+      "route": "library/{lib-anime}/browse",
+      "title": "Anime",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "browse",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-anime}/start"
+                },
+                {
+                  "key": "browse",
+                  "label": "Stöbern",
+                  "route": "library/{lib-anime}/browse"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-anime}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-anime}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-anime}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "anime-trending",
+          "title": "Im Trend",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=trending&kind=show&page=1",
+              "next": "/api/v1/discover?category=anime&list=trending&kind=show&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-popular",
+          "title": "Beliebt",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=popular&kind=show&page=1",
+              "next": "/api/v1/discover?category=anime&list=popular&kind=show&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-topRated",
+          "title": "Bestbewertet",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:31910",
+                "title": "Naruto Shippuden",
+                "year": 2007,
+                "overview": "Naruto Shippuden.",
+                "posterUrl": "api/v1/images/tmdb/naruto.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 85,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2007"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:31910",
+                  "poster": "api/v1/images/tmdb/naruto.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=topRated&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-onTheAir",
+          "title": "Läuft gerade",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=onTheAir&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-airingToday",
+          "title": "Heute neu",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:240411",
+                "title": "Dan Da Dan",
+                "year": 2024,
+                "overview": "Dan Da Dan.",
+                "posterUrl": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 86,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2024"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:240411",
+                  "poster": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=airingToday&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-upcoming",
+          "title": "Bald neu",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:300001",
+                "title": "Neuer Anime",
+                "year": 2027,
+                "overview": "Neuer Anime.",
+                "posterUrl": null,
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2027"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:300001"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=upcoming&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-currentSeason",
+          "title": "Aktuelle Season",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:240411",
+                "title": "Dan Da Dan",
+                "year": 2024,
+                "overview": "Dan Da Dan.",
+                "posterUrl": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 86,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2024"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:240411",
+                  "poster": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=currentSeason&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Apple": {
+      "format": 1,
+      "route": "library/{lib-anime}/browse",
+      "title": "Anime",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "browse",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-anime}/start"
+                },
+                {
+                  "key": "browse",
+                  "label": "Stöbern",
+                  "route": "library/{lib-anime}/browse"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-anime}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-anime}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-anime}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "anime-trending",
+          "title": "Im Trend",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=trending&kind=show&page=1",
+              "next": "/api/v1/discover?category=anime&list=trending&kind=show&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-popular",
+          "title": "Beliebt",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=popular&kind=show&page=1",
+              "next": "/api/v1/discover?category=anime&list=popular&kind=show&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-topRated",
+          "title": "Bestbewertet",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:31910",
+                "title": "Naruto Shippuden",
+                "year": 2007,
+                "overview": "Naruto Shippuden.",
+                "posterUrl": "api/v1/images/tmdb/naruto.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 85,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2007"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:31910",
+                  "poster": "api/v1/images/tmdb/naruto.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=topRated&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-onTheAir",
+          "title": "Läuft gerade",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=onTheAir&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-airingToday",
+          "title": "Heute neu",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:240411",
+                "title": "Dan Da Dan",
+                "year": 2024,
+                "overview": "Dan Da Dan.",
+                "posterUrl": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 86,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2024"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:240411",
+                  "poster": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=airingToday&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-upcoming",
+          "title": "Bald neu",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:300001",
+                "title": "Neuer Anime",
+                "year": 2027,
+                "overview": "Neuer Anime.",
+                "posterUrl": null,
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2027"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:300001"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=upcoming&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-currentSeason",
+          "title": "Aktuelle Season",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:240411",
+                "title": "Dan Da Dan",
+                "year": 2024,
+                "overview": "Dan Da Dan.",
+                "posterUrl": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 86,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2024"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:240411",
+                  "poster": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=currentSeason&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Tv": {
+      "format": 1,
+      "route": "library/{lib-anime}/browse",
+      "title": "Anime",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "browse",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-anime}/start"
+                },
+                {
+                  "key": "browse",
+                  "label": "Stöbern",
+                  "route": "library/{lib-anime}/browse"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-anime}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-anime}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-anime}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "anime-trending",
+          "title": "Im Trend",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=trending&kind=show&page=1",
+              "next": "/api/v1/discover?category=anime&list=trending&kind=show&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-popular",
+          "title": "Beliebt",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=popular&kind=show&page=1",
+              "next": "/api/v1/discover?category=anime&list=popular&kind=show&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-topRated",
+          "title": "Bestbewertet",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:31910",
+                "title": "Naruto Shippuden",
+                "year": 2007,
+                "overview": "Naruto Shippuden.",
+                "posterUrl": "api/v1/images/tmdb/naruto.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 85,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2007"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:31910",
+                  "poster": "api/v1/images/tmdb/naruto.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=topRated&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-onTheAir",
+          "title": "Läuft gerade",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=onTheAir&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-airingToday",
+          "title": "Heute neu",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:240411",
+                "title": "Dan Da Dan",
+                "year": 2024,
+                "overview": "Dan Da Dan.",
+                "posterUrl": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 86,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2024"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:240411",
+                  "poster": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=airingToday&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-upcoming",
+          "title": "Bald neu",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:300001",
+                "title": "Neuer Anime",
+                "year": 2027,
+                "overview": "Neuer Anime.",
+                "posterUrl": null,
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2027"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:300001"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=upcoming&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "anime-currentSeason",
+          "title": "Aktuelle Season",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:240411",
+                "title": "Dan Da Dan",
+                "year": 2024,
+                "overview": "Dan Da Dan.",
+                "posterUrl": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 86,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2024"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:240411",
+                  "poster": "api/v1/images/tmdb/dandadan.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:209867",
+                "title": "Frieren",
+                "year": 2023,
+                "overview": "Frieren.",
+                "posterUrl": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 88,
+                "itemId": "{frieren}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2023"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:209867",
+                  "poster": "api/v1/images/tmdb/frieren.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=anime&list=currentSeason&kind=show&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    }
+  }
+}

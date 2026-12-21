@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data.Cleanup;
@@ -56,6 +57,8 @@ public sealed class WebContractTests
             MetadataErrors = Sorted([CleanupDataErrors.ItemProtected]),
             LibrariesErrors = Sorted([ArrErrors.UnmonitorPending, ArrErrors.EntryNotFound, "library.busy", LibraryService.TypeUnavailableCode, .. ArrTargetErrors]),
         },
+        // metadata.json owns the item.* and metadata.* texts of the fix-match dialog (D169 (5)).
+        Metadata = new { Errors = Sorted([ItemErrors.NoProvider]) },
         LiveTv = new { Errors = Sorted(LiveTvErrors.All), Notices = Sorted(LiveTvNotices.All) },
         Playback = new
         {

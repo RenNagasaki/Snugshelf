@@ -13,7 +13,9 @@ namespace Snugshelf.IntegrationTests.Views.Golden;
 /// Golden views (plan 2026-12-20-m8-ext-library-types T0): every built-in route the view tests cover, built over the
 /// fixed <see cref="GoldenScene"/> through <see cref="ViewTestKit.AssertRouteAsync"/> for all four catalogues, compared
 /// with the committed fixtures in <c>Fixtures/</c> (one file per route). Seeded ids are written as <c>{name}</c> tokens.
-/// <c>SNUGSHELF_UPDATE_FIXTURES=1</c> rewrites the fixtures. Both providers, the same fixtures.
+/// <c>SNUGSHELF_UPDATE_FIXTURES=1</c> rewrites the fixtures. Both providers, the same fixtures. The catalogue routes
+/// (plan 2026-12-20-m8-ext-metadata-catalogue T0) run on the scene with <see cref="GoldenCatalogue"/>, fixtures in
+/// <c>Fixtures/Catalogue/</c>.
 /// </summary>
 public sealed partial class GoldenViewTests(PostgresFixture postgres)
 {
@@ -82,20 +84,49 @@ public sealed partial class GoldenViewTests(PostgresFixture postgres)
         ("livetv/channels/{channel}/schedule", true),
     ];
 
+    /// <summary>The Discover and Stoebern documents and the person titles, over the scene with TMDB and AniList answers.</summary>
+    public static IReadOnlyList<(string Route, bool Admin)> CatalogueRoutes { get; } =
+    [
+        ("root", false),
+        ("discover", false),
+        ("discover/movie/tmdb:" + GoldenCatalogue.ArrivalTmdb, false),
+        ("discover/show/tmdb:" + GoldenCatalogue.DarkTmdb, false),
+        ("discover/show/tmdb:" + GoldenCatalogue.SeveranceTmdb, false),
+        ("library/{lib-movies}/browse", false),
+        ("library/{lib-shows}/browse", false),
+        ("library/{lib-anime}/browse", false),
+        ("person/{amy-adams}", false),
+    ];
+
     private static string FixtureDirectory =>
         Path.Combine(RepoRoot(), "tests", "Snugshelf.IntegrationTests", "Views", "Golden", "Fixtures");
+
+    private static string CatalogueFixtureDirectory => Path.Combine(FixtureDirectory, "Catalogue");
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Every_built_in_route_resolves_to_its_committed_fixture_in_every_catalogue(DatabaseKind kind)
     {
         await using var scene = await GoldenScene.StartAsync(kind, postgres);
+        await CompareAsync(scene, Routes, FixtureDirectory, kind);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Every_catalogue_route_resolves_to_its_committed_fixture_in_every_catalogue(DatabaseKind kind)
+    {
+        await using var scene = await GoldenScene.StartAsync(kind, postgres, catalogue: true);
+        await CompareAsync(scene, CatalogueRoutes, CatalogueFixtureDirectory, kind);
+    }
+
+    private static async Task CompareAsync(GoldenScene scene, IReadOnlyList<(string Route, bool Admin)> routes, string directory, DatabaseKind kind)
+    {
         var tokens = scene.Names.ToDictionary(p => p.Value, p => p.Key.ToString(), StringComparer.Ordinal);
         var update = Environment.GetEnvironmentVariable(UpdateVariable) == "1";
         var failures = new List<string>();
         var expectedFiles = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var (template, admin) in Routes)
+        foreach (var (template, admin) in routes)
         {
             var route = TokenPattern().Replace(template, m => tokens[m.Groups[1].Value]);
             var user = admin ? scene.Admin : scene.Jane;
@@ -108,11 +139,11 @@ public sealed partial class GoldenViewTests(PostgresFixture postgres)
             };
             NormalizePrograms(fixture);
             var actual = Normalize(fixture.ToJsonString(FixtureJson), scene.Names) + "\n";
-            var file = Path.Combine(FixtureDirectory, FileName(template, admin));
+            var file = Path.Combine(directory, FileName(template, admin));
             expectedFiles.Add(Path.GetFileName(file));
             if (update)
             {
-                Directory.CreateDirectory(FixtureDirectory);
+                Directory.CreateDirectory(directory);
                 await File.WriteAllTextAsync(file, actual, TestContext.Current.CancellationToken);
                 continue;
             }
@@ -126,13 +157,13 @@ public sealed partial class GoldenViewTests(PostgresFixture postgres)
                 failures.Add($"{template} ({(admin ? "admin" : "jane")}): {FirstDifference(expected, actual)}");
         }
 
-        var stale = Directory.Exists(FixtureDirectory)
-            ? Directory.GetFiles(FixtureDirectory, "*.json").Select(Path.GetFileName).Where(f => !expectedFiles.Contains(f!)).ToList()
+        var stale = Directory.Exists(directory)
+            ? Directory.GetFiles(directory, "*.json").Select(Path.GetFileName).Where(f => !expectedFiles.Contains(f!)).ToList()
             : [];
         if (update)
         {
             foreach (var file in stale)
-                File.Delete(Path.Combine(FixtureDirectory, file!));
+                File.Delete(Path.Combine(directory, file!));
             stale.Clear();
         }
         failures.AddRange(stale.Select(f => $"{f} belongs to no route"));

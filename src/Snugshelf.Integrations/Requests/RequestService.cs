@@ -76,6 +76,8 @@ internal sealed partial class RequestService(
         var found = await titles.GetTitleAsync(input.Kind, catalogueId, input.Kind == DiscoverKind.Show, cancellationToken).ConfigureAwait(false);
         if (found.Value is not { } title)
             return Fail<RequestView>(found.Status, found.Code ?? RequestErrors.NotFound, found.Message ?? "The title cannot be read.");
+        if (!RequestableTitles.IsRequestable(title.CatalogueId))
+            return Fail<RequestView>(StatusCodes.Status409Conflict, RequestErrors.NoTarget, "No request target serves titles of this catalogue provider.");
         IReadOnlyList<int>? asked = null;
         if (title.Kind == DiscoverKind.Show)
         {
@@ -225,9 +227,10 @@ internal sealed partial class RequestService(
         if (current.Kind == DiscoverKind.Show)
         {
             var found = await titles.GetTitleAsync(DiscoverKind.Show, RequestTitleIds.Of(current), input.Seasons is not null, cancellationToken).ConfigureAwait(false);
-            if (found.Value is not { } show)
+            // Without a catalogue provider an approval without a season change goes on from the stored request (D169 (5)).
+            if (found.Value is null && !(found.Code == CatalogueErrors.FeatureUnavailable && input.Seasons is null))
                 return Fail<RequestView>(found.Status, found.Code ?? RequestErrors.NotFound, found.Message ?? "The title cannot be read.");
-            title = show;
+            title = found.Value;
         }
         IReadOnlyList<int>? seasons = null;
         if (input.Seasons is not null)
@@ -349,9 +352,10 @@ internal sealed partial class RequestService(
         if (current.Kind == DiscoverKind.Show)
         {
             var found = await titles.GetTitleAsync(DiscoverKind.Show, RequestTitleIds.Of(current), false, cancellationToken).ConfigureAwait(false);
-            if (found.Value is not { } show)
+            // Without a catalogue provider the retry goes on from the stored request, the anime rule unknown (D169 (5)).
+            if (found.Value is null && found.Code != CatalogueErrors.FeatureUnavailable)
                 return Fail<RequestView>(found.Status, found.Code ?? RequestErrors.NotFound, found.Message ?? "The title cannot be read.");
-            anime = show.IsAnime;
+            anime = found.Value?.IsAnime ?? false;
         }
 
         var catalogueId = RequestTitleIds.Of(current);
@@ -415,11 +419,12 @@ internal sealed partial class RequestService(
         var anime = false;
         if (current.Kind == DiscoverKind.Show)
         {
-            // Without TMDB the anime rule is unknown: the request stays Approved for the next run.
+            // A catalogue outage keeps the request Approved for the next run; without any catalogue provider it is sent like
+            // an approval, from the stored request with the anime rule unknown (D169 (5)).
             var found = await titles.GetTitleAsync(DiscoverKind.Show, RequestTitleIds.Of(current), false, cancellationToken).ConfigureAwait(false);
-            if (found.Value is not { } show)
+            if (found.Value is null && found.Code != CatalogueErrors.FeatureUnavailable)
                 return MediaRequestStatus.Approved;
-            anime = show.IsAnime;
+            anime = found.Value?.IsAnime ?? false;
         }
         return (await SendWithLockAsync(requestId, current.Kind, RequestTitleIds.Of(current), current.Version, anime, null, cancellationToken).ConfigureAwait(false)).Status;
     }
@@ -778,12 +783,10 @@ internal sealed partial class RequestService(
         return await HeldIn4KAsync(db, request.Kind, catalogueId, instanceId, held, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The held titles (D148) of one title, by TMDB key or TVDB id; none for a title outside the TMDB catalogue.</summary>
+    /// <summary>The held titles (D148) of one title, by its catalogue id or one of its alternate ids (tvdb).</summary>
     private async Task<List<HeldTitle>> HeldAsync(
         SnugshelfDbContext db, DiscoverKind kind, CatalogueId catalogueId, IReadOnlyDictionary<string, string>? alternateIds, CancellationToken cancellationToken) =>
-        RequestTitleIds.TmdbKey(catalogueId) is { } tmdbKey
-            ? await ArrLibraryQueries.HeldForTitleAsync(db, kind, tmdbKey, RequestTitleIds.TvdbOf(alternateIds), time.GetUtcNow(), cancellationToken).ConfigureAwait(false)
-            : [];
+        await ArrLibraryQueries.HeldForTitleAsync(db, kind, RequestTitleIds.HoldingIdsOf(catalogueId, alternateIds), time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
 
     private static Dictionary<int, List<int>> AiredOf(DiscoverTitle title, IEnumerable<int> seasons) =>
         seasons.ToDictionary(s => s, s => title.Seasons.FirstOrDefault(t => t.Number == s)?.AiredEpisodes?.Distinct().Order().ToList() ?? []);

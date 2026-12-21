@@ -7,10 +7,12 @@ using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Snugshelf.Cleanup;
 using Snugshelf.Core.Catalogue;
+using Snugshelf.Core.Catalogue.Providers;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data.Items;
@@ -33,7 +35,6 @@ using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Http;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Appearance;
-using Snugshelf.Server.Settings;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Avatars;
 using Snugshelf.Server.Backup;
@@ -52,6 +53,7 @@ using Snugshelf.Server.Logging;
 using Snugshelf.Server.Monitoring;
 using Snugshelf.Server.Playback;
 using Snugshelf.Server.Restart;
+using Snugshelf.Server.Settings;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Timers;
 using Snugshelf.Server.Views.Catalogue;
@@ -117,9 +119,14 @@ public static class SnugshelfHost
         services.AddSingleton<IRatingCountryCatalog>(NoRatingCountries.Instance);
         // Fachmodule (M1): jedes trägt seine Dienste in seiner eigenen Methode ein, nicht hier.
         services.AddSnugshelfVideoLibraries();
-        // Library types and item kinds (D165, D168): frozen right after start step 8a, read on use only.
+        // Library types and item kinds (D165, D168), metadata and catalogue providers (D169): frozen right after start
+        // step 8a, read on use only.
         services.AddSingleton<LibraryTypeRegistry>();
         services.AddSingleton<ILibraryTypeRegistry>(sp => sp.GetRequiredService<LibraryTypeRegistry>());
+        services.AddSingleton<MetadataProviderRegistry>();
+        services.AddSingleton<IMetadataProviderRegistry>(sp => sp.GetRequiredService<MetadataProviderRegistry>());
+        services.AddSingleton<CatalogueProviderRegistry>();
+        services.AddSingleton<ICatalogueProviderRegistry>(sp => sp.GetRequiredService<CatalogueProviderRegistry>());
         services.AddSingleton<IItemKinds, RegisteredItemKinds>();
         services.AddSnugshelfScanning();
         services.AddSnugshelfMetadata();

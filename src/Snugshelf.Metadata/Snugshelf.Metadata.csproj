@@ -7,6 +7,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../Snugshelf.Data/Snugshelf.Data.csproj" />
+    <!-- The built-in NFO and TMDB providers implement the addon contract's providers (D169). -->
+    <ProjectReference Include="../Snugshelf.Addons.Abstractions/Snugshelf.Addons.Abstractions.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -2,7 +2,9 @@ using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Snugshelf.Core.Catalogue;
+using Snugshelf.Addons.Abstractions.Catalogue;
+using Snugshelf.Addons.Abstractions.Providers;
+using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
@@ -22,8 +24,8 @@ namespace Snugshelf.Metadata.People;
 public sealed record PersonHit(Guid Id, string Name, string? PhotoUrl, int ItemCount);
 
 /// <summary>
-/// Seite einer Person (D124, D149): sichtbare Filme und Serien mit einem Credit als Darsteller, Regie oder Buch, neueste zuerst. Biografie und Lebensdaten von TMDB
-/// (D127), leer ohne TMDB-ID oder ohne Angaben dort. <see cref="KnownFor"/> roh von TMDB (<c>Acting</c>, <c>Directing</c>, …).
+/// Seite einer Person (D124, D149): sichtbare Filme und Serien mit einem Credit als Darsteller, Regie oder Buch, neueste zuerst. Biografie und Lebensdaten vom
+/// Katalog-Anbieter der Person (D127), leer ohne aktiven Anbieter oder ohne Angaben dort. <see cref="KnownFor"/> roh vom Anbieter (<c>Acting</c>, <c>Directing</c>, …).
 /// </summary>
 public sealed record PersonView(
     Guid Id, string Name, string? PhotoUrl, IReadOnlyList<ItemCard> Items,
@@ -36,7 +38,7 @@ public sealed record PersonView(
 /// Namen passen, wenn jedes Suchwort (<see cref="SearchTerms.Split"/>) ein Wort des Namens beginnt (<c>Person.SearchKey</c>).
 /// </summary>
 public sealed partial class PersonService(
-    IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, CandidatePosters posters, PersonPhotoService photos, ITmdbClientProvider tmdb,
+    IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, CandidatePosters posters, PersonPhotoService photos, CatalogueAccess catalogue,
     DiscoverService discover, IItemKinds itemKinds,
     TimeProvider time, ILogger<PersonService> logger)
 {
@@ -48,7 +50,7 @@ public sealed partial class PersonService(
 
     public const string NotFoundCode = "person.not_found";
 
-    /// <summary>TMDB titles of a person stay this long in memory, for at most <see cref="MaxTitlesCached"/> people.</summary>
+    /// <summary>Catalogue titles of a person stay this long in memory, for at most <see cref="MaxTitlesCached"/> people.</summary>
     public static readonly TimeSpan TitlesFor = TimeSpan.FromMinutes(30);
 
     private const int MaxTitlesCached = 300;
@@ -59,7 +61,7 @@ public sealed partial class PersonService(
 
     private static readonly CreditKind[] PageKinds = [CreditKind.Actor, CreditKind.Director, CreditKind.Writer];
 
-    private readonly ConcurrentDictionary<(string TmdbId, string Language), (IReadOnlyList<TmdbDiscoverItem> Titles, DateTimeOffset ExpiresAt)> _titles = new();
+    private readonly ConcurrentDictionary<(string Provider, string Key, string Language), (IReadOnlyList<DiscoverFound> Titles, DateTimeOffset ExpiresAt)> _titles = new();
 
     public async Task<IReadOnlyList<PersonHit>> SearchAsync(ItemViewer viewer, string query, int limit, CancellationToken cancellationToken)
     {
@@ -84,7 +86,7 @@ public sealed partial class PersonService(
             found.AddRange(await db.People.AsNoTracking().Where(p => chunk.Contains(p.Id)).ToListAsync(cancellationToken).ConfigureAwait(false));
         var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
         return [.. found.OrderByDescending(p => counts[p.Id]).ThenBy(p => p.SearchKey, StringComparer.Ordinal).ThenBy(p => p.Id).Take(limit)
-            .Select(p => new PersonHit(p.Id, p.Name, photos.UrlFor(viewer.UserId, generation, p.Id, p.ProfilePath, p.PhotoPath), counts[p.Id]))];
+            .Select(p => new PersonHit(p.Id, p.Name, photos.UrlFor(viewer.UserId, generation, p.Id, p.ProviderId, p.ProfilePath, p.PhotoPath), counts[p.Id]))];
     }
 
     public async Task<ItemResult<PersonView>> GetAsync(ItemViewer viewer, Guid personId, CancellationToken cancellationToken)
@@ -98,15 +100,17 @@ public sealed partial class PersonService(
         if (cards.Count == 0 && !IsDiscoverPerson(person))
             return NotFound<PersonView>();
         var generation = await TokenGenerations.OfAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false);
-        person = await WithDetailsAsync(db, person, cancellationToken).ConfigureAwait(false);
+        person = await WithDetailsAsync(db, person, await catalogue.SnapshotAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
         return new ItemResult<PersonView>(
             new PersonView(person.Id, person.Name, PhotoUrl(viewer, generation, person, cards.Count > 0), cards,
                 person.Biography, person.BirthDate, person.DeathDate, person.BirthPlace, person.KnownFor), StatusCodes.Status200OK);
     }
 
     /// <summary>
-    /// <c>GET /people/{id}/titles</c> (D149): the TMDB titles of the person as Discover entries, cached for <see cref="TitlesFor"/>
-    /// per TMDB id and language. Empty without a TMDB id, not found by the rule of <see cref="GetAsync"/>.
+    /// <c>GET /people/{id}/titles</c> (D149): the catalogue titles of the person from the provider of
+    /// <see cref="Person.ProviderId"/> as Discover entries, cached for <see cref="TitlesFor"/> per provider, key and language.
+    /// Not found by the rule of <see cref="GetAsync"/>; 409 <c>feature.unavailable</c> without any active catalogue provider;
+    /// empty without a person key or when the person's provider is not active.
     /// </summary>
     public async Task<ItemResult<IReadOnlyList<DiscoverEntry>>> TitlesAsync(ItemViewer viewer, Guid personId, CancellationToken cancellationToken)
     {
@@ -120,13 +124,15 @@ public sealed partial class PersonService(
             person = found.Person;
             language = MetadataLanguages.Resolve(null, await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false));
         }
-        if (TmdbKeyOf(person) is not { } tmdbId)
+        var snapshot = await catalogue.SnapshotAsync(cancellationToken).ConfigureAwait(false);
+        if (!catalogue.Registry.AnyActive(snapshot))
+            return Fail(CatalogueAccess.FeatureOff);
+        if (person.ProviderId is not { } providerId || person.ProviderKey is not { } personKey
+            || catalogue.ActiveProvider(snapshot, providerId) is not { } provider)
             return new ItemResult<IReadOnlyList<DiscoverEntry>>([], StatusCodes.Status200OK);
-        if (tmdb.Client is not { } client)
-            return Unavailable();
-        var key = (tmdbId, language);
+        var key = (providerId, personKey, language);
         var now = time.GetUtcNow();
-        IReadOnlyList<TmdbDiscoverItem> titles;
+        IReadOnlyList<DiscoverFound> titles;
         if (_titles.TryGetValue(key, out var cached) && cached.ExpiresAt > now)
         {
             titles = cached.Titles;
@@ -135,11 +141,12 @@ public sealed partial class PersonService(
         {
             try
             {
-                titles = await client.GetPersonTitlesAsync(tmdbId, language, cancellationToken).ConfigureAwait(false) ?? [];
+                titles = [.. (await provider.GetPersonTitlesAsync(personKey, language, cancellationToken).ConfigureAwait(false) ?? [])
+                    .Select(t => DiscoverFound.Of(providerId, t)).OfType<DiscoverFound>()];
             }
-            catch (TmdbUnavailableException)
+            catch (ProviderUnavailableException)
             {
-                return Unavailable();
+                return Fail(CatalogueAccess.Unavailable);
             }
             if (_titles.Count >= MaxTitlesCached)
                 _titles.Clear();
@@ -148,13 +155,13 @@ public sealed partial class PersonService(
         var entries = await discover.AnnotateAsync(viewer, titles, cancellationToken).ConfigureAwait(false);
         return new ItemResult<IReadOnlyList<DiscoverEntry>>(entries, StatusCodes.Status200OK);
 
-        static ItemResult<IReadOnlyList<DiscoverEntry>> Unavailable() => ItemResult<IReadOnlyList<DiscoverEntry>>.Fail(
-            StatusCodes.Status503ServiceUnavailable, MetadataRefreshJobHandler.ProviderUnavailableNotice, "TMDB is not configured or not reachable.");
+        static ItemResult<IReadOnlyList<DiscoverEntry>> Fail(CatalogueRefusal refusal) =>
+            ItemResult<IReadOnlyList<DiscoverEntry>>.Fail(refusal.Status, refusal.Code, refusal.Message);
     }
 
     /// <summary>
     /// The person with the visible movies and shows of their acting, directing and writing credits, newest year first (no year
-    /// last), then sort title; <c>null</c> when unknown or without such an item, unless Discover has seen the TMDB person (D149).
+    /// last), then sort title; <c>null</c> when unknown or without such an item, unless Discover has seen the catalogue person (D149).
     /// </summary>
     private async Task<(Person Person, List<Guid> ItemIds)?> FindAsync(
         SnugshelfDbContext db, ItemViewer viewer, Guid personId, CancellationToken cancellationToken)
@@ -177,16 +184,13 @@ public sealed partial class PersonService(
             .Select(i => i.Id).ToList());
     }
 
-    /// <summary>The library photo with a visible credit (D162), else the TMDB pass-through of a Discover-only person (D149).</summary>
+    /// <summary>The library photo with a visible credit (D162), else the provider pass-through of a Discover-only person (D149).</summary>
     private string? PhotoUrl(ItemViewer viewer, long generation, Person person, bool credited) =>
         credited
-            ? photos.UrlFor(viewer.UserId, generation, person.Id, person.ProfilePath, person.PhotoPath)
-            : posters.ProfileUrlFor(viewer.UserId, generation, person.ProfilePath);
+            ? photos.UrlFor(viewer.UserId, generation, person.Id, person.ProviderId, person.ProfilePath, person.PhotoPath)
+            : person.ProviderId is { } providerId ? posters.ProfileUrlFor(viewer.UserId, generation, providerId, person.ProfilePath) : null;
 
     private static bool IsDiscoverPerson(Person person) => person.ProviderKey is not null && person.CatalogueSeenAt is not null;
-
-    /// <summary>The TMDB key of a person of the TMDB catalogue, else <c>null</c>.</summary>
-    private static string? TmdbKeyOf(Person person) => person.ProviderId == TransitionalCatalogue.TmdbProviderId ? person.ProviderKey : null;
 
     private static ItemResult<T> NotFound<T>() => ItemResult<T>.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Person not found.");
 
@@ -235,27 +239,36 @@ public sealed partial class PersonService(
     }
 
     /// <summary>
-    /// Biografie und Lebensdaten frisch halten (D127): nur mit TMDB-ID und Key, wenn nie geholt, älter als <see cref="DetailsFor"/>
-    /// oder in einer anderen Sprache. Ohne Antwort (Ausfall, Zeitlimit) bleibt der gespeicherte Stand und der nächste Aufruf
-    /// versucht es erneut. Kein Lock: zwei gleichzeitige Aufrufe schreiben dieselben Werte.
+    /// Biografie und Lebensdaten frisch halten (D127): vom aktiven Katalog-Anbieter der Person (<see cref="Person.ProviderId"/>),
+    /// wenn nie geholt, älter als <see cref="DetailsFor"/> oder in einer anderen Sprache. Ist der Anbieter nicht aktiv, antwortet
+    /// die Seite ohne diese Angaben und ohne Abruf (D169 (5)). Ohne Antwort (Ausfall, Zeitlimit) bleibt der gespeicherte Stand
+    /// und der nächste Aufruf versucht es erneut. Kein Lock: zwei gleichzeitige Aufrufe schreiben dieselben Werte.
     /// </summary>
-    private async Task<Person> WithDetailsAsync(SnugshelfDbContext db, Person person, CancellationToken cancellationToken)
+    private async Task<Person> WithDetailsAsync(SnugshelfDbContext db, Person person, ProviderSnapshot snapshot, CancellationToken cancellationToken)
     {
-        if (TmdbKeyOf(person) is not { } tmdbId || tmdb.Client is not { } client)
+        if (person.ProviderId is not { } providerId || person.ProviderKey is not { } personKey
+            || catalogue.ActiveProvider(snapshot, providerId) is not { } provider)
+        {
+            person.Biography = null;
+            person.BirthDate = null;
+            person.DeathDate = null;
+            person.BirthPlace = null;
+            person.KnownFor = null;
             return person;
+        }
         var language = MetadataLanguages.Resolve(null, await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false));
         var now = time.GetUtcNow();
         if (person.DetailsFetchedAt is { } fetched && now - fetched < DetailsFor && person.DetailsLanguage == language)
             return person;
-        TmdbPerson? details;
+        CataloguePerson? details;
         using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
         {
             timeout.CancelAfter(DetailsTimeout);
             try
             {
-                details = await client.GetPersonAsync(tmdbId, language, timeout.Token).ConfigureAwait(false);
+                details = await provider.GetPersonAsync(personKey, language, timeout.Token).ConfigureAwait(false);
             }
-            catch (Exception e) when (e is TmdbUnavailableException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            catch (Exception e) when (e is ProviderUnavailableException || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
             {
                 LogDetailsFailed(logger, person.Id, e.Message);
                 return person;
@@ -282,7 +295,7 @@ public sealed partial class PersonService(
         static string? Clip(string? text, int max) => text is null ? null : text.Length <= max ? text : text[..max];
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Person details for {PersonId} not fetched from TMDB: {Reason}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Person details for {PersonId} not fetched from the catalogue: {Reason}")]
     private static partial void LogDetailsFailed(ILogger logger, Guid personId, string reason);
 
 }

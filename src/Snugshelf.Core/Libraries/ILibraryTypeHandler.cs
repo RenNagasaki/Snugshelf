@@ -57,6 +57,12 @@ public interface ILibraryTypeHandler
     /// features decide by these, never by kind or type name. Empty for a type without items.
     /// </summary>
     IReadOnlyList<ItemKindDescriptor> Kinds => [];
+
+    /// <summary>
+    /// The metadata provider ids of a library of this type without the setting <c>MetadataProviders</c>, in order (D169 (4));
+    /// the host drops ids at freeze that are not registered or serve no kind of the type.
+    /// </summary>
+    IReadOnlyList<string> DefaultMetadataProviders => [];
 }
 
 /// <summary>

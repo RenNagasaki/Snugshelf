@@ -18,6 +18,7 @@ using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
+using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.IntegrationTests.Metadata;
 
@@ -254,11 +255,11 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Without_a_tmdb_key_the_details_are_unavailable(DatabaseKind kind)
+    public async Task Without_a_tmdb_key_the_details_are_an_absent_feature(DatabaseKind kind)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, Web(), withTmdb: false));
         var response = await DetailsAsync(host, "movie/tmdb:603", await host.AddUserAsync());
-        Assert.Equal((HttpStatusCode.ServiceUnavailable, "metadata.provider_unavailable"), (response.StatusCode, await ItemHost.CodeAsync(response)));
+        Assert.Equal((HttpStatusCode.Conflict, "feature.unavailable"), (response.StatusCode, await ItemHost.CodeAsync(response)));
     }
 
     /// <summary>Counts writes to the table <c>Person</c> and can run a hook once before the first matching write.</summary>
@@ -459,7 +460,7 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
         {
             (TmdbImageKind.Backdrop, "w300"), (TmdbImageKind.Backdrop, "w780"), (TmdbImageKind.Backdrop, "w1280"),
             (TmdbImageKind.Poster, "w185"), (TmdbImageKind.Poster, "w780"), (TmdbImageKind.Profile, "w185"),
-        }.Select(u => (u.Size, Url: posters.DiscoverUrlFor(user, 0, "/img.jpg", u.Kind, u.Size)!)).ToList();
+        }.Select(u => (u.Size, Url: posters.DiscoverUrlFor(user, 0, TmdbIds.ProviderId, "/img.jpg", u.Kind, u.Size)!)).ToList();
         foreach (var (size, url) in urls)
         {
             var (status, body, _) = await GetAsync(url);
@@ -484,11 +485,11 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
         Assert.Equal((HttpStatusCode.Unauthorized, "media.token_invalid"), (otherSize.Status, otherSize.Code));
         var unknownSize = await GetAsync(w780.Replace("size=w780", "size=w500", StringComparison.Ordinal));
         Assert.Equal((HttpStatusCode.BadRequest, "image.path_invalid"), (unknownSize.Status, unknownSize.Code));
-        Assert.Throws<ArgumentOutOfRangeException>(() => posters.DiscoverUrlFor(user, 0, "/img.jpg", TmdbImageKind.Profile, "w780"));
-        Assert.Throws<ArgumentOutOfRangeException>(() => posters.DiscoverUrlFor(user, 0, "/img.jpg", TmdbImageKind.Backdrop, "w185"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => posters.DiscoverUrlFor(user, 0, TmdbIds.ProviderId, "/img.jpg", TmdbImageKind.Profile, "w780"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => posters.DiscoverUrlFor(user, 0, TmdbIds.ProviderId, "/img.jpg", TmdbImageKind.Backdrop, "w185"));
 
         // An image above the entry limit is served but not kept, the cache stays within its bound.
-        var bigUrl = posters.DiscoverUrlFor(user, 0, "/big.jpg", TmdbImageKind.Backdrop, "w1280")!;
+        var bigUrl = posters.DiscoverUrlFor(user, 0, TmdbIds.ProviderId, "/big.jpg", TmdbImageKind.Backdrop, "w1280")!;
         calls = web.Calls;
         Assert.Equal(big.Length, (await GetAsync(bigUrl)).Body!.Length);
         Assert.Equal(big.Length, (await GetAsync(bigUrl)).Body!.Length);

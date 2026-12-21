@@ -1,8 +1,9 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Snugshelf.Core.Entities;
+using Snugshelf.Metadata.Providers;
 
-namespace Snugshelf.Metadata.Providers;
+namespace Snugshelf.Metadata.Providers.Nfo;
 
 /// <summary>
 /// Lokale Metadaten neben den Mediendateien (Konvention von Kodi, Jellyfin, Sonarr, Radarr): NFO und Bilder wie

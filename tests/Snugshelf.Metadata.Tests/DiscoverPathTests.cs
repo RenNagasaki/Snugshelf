@@ -1,6 +1,7 @@
 using Snugshelf.Core.Entities;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.Metadata.Tests;
 
@@ -55,17 +56,19 @@ public sealed class DiscoverPathTests
     [InlineData("de", "US")]
     [InlineData("en-US", "US")]
     public void Region_comes_from_the_language(string language, string region) =>
-        Assert.Equal(region, DiscoverService.RegionOf(language));
+        Assert.Equal(region, CatalogueContent.RegionOf(language));
 
     [Theory]
     [InlineData("550", true)]
-    [InlineData(" 550 ", true)]
+    [InlineData("123456789012", true)]
     [InlineData("0", false)]
     [InlineData("055", false)]
+    [InlineData("0603", false)]
+    [InlineData("abc", false)]
     [InlineData("../1", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
     [InlineData("1234567890123", false)]
     public void Tmdb_ids_are_plain_positive_numbers(string? value, bool valid) =>
-        Assert.Equal(valid, DiscoverService.IsTmdbNumber(value));
+        Assert.Equal(valid, TmdbCatalogueProvider.IsTmdbKey(value));
 }

@@ -7,8 +7,9 @@
 > (4.1, 4.2), enable and disable (4.3), the addon store (6.2) and the endpoints with the admin API and the restart
 > (10); sections marked "as built" describe the code. **Built (M8 wave 2, D168, contract 1.3.0):** library types,
 > view contributions, notification kinds, translations, named endpoints, the library type rows of 9.2 and the
-> built-in video types on the contract (2.1, 3, 4.1, 5, 9.2, 10). Installation (7), the other extension points of 1.1
-> and 9.2 and settings forms (5.4) follow in the later plans.
+> built-in video types on the contract (2.1, 3, 4.1, 5, 9.2, 10). **Built (M8 wave 2, D169, contract 1.4.0):** metadata
+> and catalogue providers, the built-in NFO and TMDB providers on the contract, their 9.2 rows (2.1, 3, 4.1, 9.2, 11).
+> Installation (7), the other extension points of 1.1 and 9.2 and settings forms (5.4) follow in the later plans.
 
 An **addon** is a .NET package that the server loads in-process and that contributes functions through one public
 contract. First-party addons ship in the image and use only that contract; third-party addons are installed by the
@@ -40,7 +41,7 @@ timers, home hubs, notification kinds, D63 steps, purge, merge, user deletion an
 event types, security audit kinds, CSP sources, endpoints, health and metrics (section 3).
 
 **Order (D168 (1)):** four serial plans, one contract minor each: library types and views 1.3.0 (built), metadata and
-catalogue providers 1.4.0, request backends and media managers 1.5.0, import and feed sources with user-scoped secrets
+catalogue providers 1.4.0 (built, D169), request backends and media managers 1.5.0, import and feed sources with user-scoped secrets
 1.6.0.
 
 ### 1.2 Later extension points
@@ -82,7 +83,8 @@ of their own, Live TV sources, metadata export.
   audit kind, setting, hub, health check, meter, client name, notice code) match `^[a-z0-9][a-z0-9-]{0,63}$`; the host
   prefixes them with the addon id. One namespace per folder: `Building`, `Jobs`, `Events`, `Store`, `Settings`,
   `Security`, `Http`, `Items`, `Lifecycle`, `Health`, `Themes` (1.1.0), plus `Views` (1.2.0) of the server views plan
-  and `LibraryTypes`, `ViewContributions`, `Notifications`, `Texts` (1.3.0).
+  and `LibraryTypes`, `ViewContributions`, `Notifications`, `Texts` (1.3.0), `Providers`, `Metadata`, `Catalogue`
+  (1.4.0).
 - **As built (contract 1.1.0, D162, minor = additive):** namespace `Themes` with `IThemeSource.FindAsync(ThemeQuery,
   CancellationToken)`, `ThemeQuery(ContentKind, Title, Year, ExternalIds, OriginalLanguage)` (`ThemeContentKind.Movie`
   `movie` or `Series` `series`; external ids such as `tmdb`, `tvdb`, `imdb`; original language ISO 639-1 or `null`),
@@ -126,6 +128,47 @@ of their own, Live TV sources, metadata export.
     key)`, `AddViewRoute<T>(pattern)`, `AddSlotSection<T>(slot, name)`, `AddNavigationEntry<T>(key)`,
     `AddSettingsTab<T>(key)`, `AddNotificationKind<T>(name)`; named endpoints are extra `Map*` overloads with a
     trailing `name` (overloads, not an optional parameter, so 1.2 binaries keep binding).
+- **As built (contract 1.4.0, D169, minor = additive):** `ContractInfo.Version` and the assembly version are 1.4.0;
+  the fixtures `Snugshelf.Addons.Fixtures.Library` and `Snugshelf.Addons.Fixtures.Full` require `>=1.4 <2`.
+  - `Providers`: `ProviderRules` (provider id `^[a-z0-9][a-z0-9.-]{0,31}$`, `file` reserved; list and label key
+    `^[a-z0-9][a-z0-9.-]{0,63}$`; ordering and image size name `^[a-z0-9][a-z0-9-]{0,31}$`, no dot, so a stored ordering
+    `<providerId>.<name>` splits at the last dot; image key `^[A-Za-z0-9._~-]{1,200}$`, one path segment; external id
+    and catalogue key `^[A-Za-z0-9._~:-]{1,200}$`), `IProviderImages` (`Sizes`, the first is the default;
+    `GetAsync(key, size)`), `ProviderUnavailableException` (a temporary outage: stored values kept, 503 on request
+    paths, 502 on image routes, never reported as an addon failure).
+  - `Metadata`: `IMetadataProvider` (required `Kinds`, `MatchAsync`, `GetAsync`; defaults `IsActive` true,
+    `IdentityKeys` empty, `IsValidId` by the external id rule, `Orderings` empty, `SupportsSearch` false, `Images`
+    null, `GetSeasonAsync` null, `SearchAsync` empty; file-reading members, decision 17 of the plan: `ReadsFiles` false,
+    `KeyOwner` null = the provider's own id, `GetSeasonFromFilesAsync(query, seasonNumber)` null) with `MetadataQuery`,
+    `MetadataMatch(Key, BySearch)`, `MetadataResult` (fields, images, credits, collections, raw age rating, external ids, series status, original
+    language), `MetadataImage` (exactly one of an absolute local path, a provider image key or an http(s) URL),
+    `MetadataCredit` (person key and photo key), `MetadataCollection`, `MetadataOrdering(Name, LabelKey)`,
+    `MetadataSeasonQuery`, `MetadataSeason`, `MetadataEpisode`, `MetadataSearch`, `MetadataCandidate` and the value sets
+    `MetadataImageKinds`, `MetadataCreditKinds`, `MetadataSeriesStatuses`. A provider with `ReadsFiles` reads the
+    library's own files: it is asked for shows, seasons (`GetSeasonFromFilesAsync`, folders = show folder and season
+    folder) and episodes, runs in both refresh passes outside the network memo, and its external ids are safe ids that
+    replace stored ones (D67). `KeyOwner` names the provider whose person, collection, photo and image keys the results
+    carry (the built-in `nfo` names `tmdb`). The built-in `nfo` uses only contract members; `IBuiltInMetadataProvider`
+    adds only `Id`.
+  - `Catalogue`: `ICatalogueProvider` (required `Lists`, `ListAsync`, `GetTitleAsync`, `GetTitleDetailsAsync`,
+    `GetPersonAsync`, `GetPersonTitlesAsync`, `GetSimilarAsync`, `GetAiredEpisodesAsync`, `SearchExactAsync`;
+    defaults `IsActive` true, `AttributionLabelKey` null, `Images` null, `IsValidKey` by the external id rule) with
+    `CatalogueList(Key, LabelKey, ContentKind, Places, GroupKey?, LibraryFilter?)` (content kind `movie`/`series`,
+    places `discover`/`library`, `CatalogueLibraryFilter(SettingKey, Value)`), list page, title, title info with
+    alternate ids and seasons, details with trailers (`CatalogueVideo`) and gallery, person, aired episode and exact
+    search records.
+  - `LibraryTypes`: `ILibraryType.DefaultMetadataProviders` (default member, empty), so a 1.3 type binds unchanged.
+  - Builder: `AddMetadataProvider<T>(id)`, `AddCatalogueProvider<T>(id)`; one addon may use one id for both points.
+  - Translations an addon ships in `en`: `metadataProviders.<id>`, `metadataProviders.<id>.<orderingLabelKey>`,
+    `catalogueProviders.<id>` (and `.<attributionKey>`), `catalogueLists.<id>.<labelKey>`,
+    `catalogueGroups.<id>.<groupKey>`. Built-in labels are server texts (`metadata-providers.json`,
+    `catalogue-lists.json`).
+  - Built-ins: `Snugshelf.Metadata` references the abstractions (layering rule); the built-in metadata providers `nfo`
+    (`Providers/Nfo/NfoMetadataProvider`: NFO files and local artwork, no search, ordering or identity key) and `tmdb`
+    (`Providers/Tmdb/TmdbMetadataProvider`: identity keys `tmdb`, `imdb`, `tvdb`, ordering `aired`, search, sizes
+    `w185`, `w300`, `w780`, `w1280`) and the built-in catalogue provider `tmdb` (`Providers/Tmdb/TmdbCatalogueProvider`,
+    lists, AniList current season, details, people, similar, aired episodes, `AttributionLabelKey`) implement the
+    contract; the TMDB providers are inactive without a TMDB key.
 - Layout (D160): the namespace `Snugshelf.Addons.Abstractions.Views` holds the document model of VIEWS.md and is owned
   by the server views code (contract 1.2.0, D163); the rest of the assembly is the addon contract. The assembly carries its own version
   (1.0.0 at the start) and requests Microsoft.Extensions at the baseline 10.0.0 (section 4.2), checked by
@@ -147,6 +190,8 @@ adapter each, so the first-party addon plans only move code into packages:
 | view routes (`IViewRoute`) for `item/{id}`, `library/{id}`, `addon/{addonId}/{*path}`; built-in `ItemViewContributor`, `LibraryViewContributor`, `RouteViewContributor` | `IViewContributor`, `AddonViewRequest` | `Server/Addons/Registries/ContractViews` and `Server/Views/Engine/ViewDispatch` |
 | `INotificationKinds`, `INotificationPublisher`, `INotificationKindDetails` | `IAddonNotifications`, `IAddonNotificationDetails` | `Server/Addons/Registries/AddonNotificationKinds`, `Server/Addons/Hosting/AddonNotifications` |
 | server texts (`IServerTexts`), localized problem details | `IAddonTexts` | `Server/Addons/Hosting/AddonTexts`, `Server/Addons/Http/AddonProblemTexts` |
+| `IMetadataProviderRegistry` (Core: `EffectiveList`, `IdentityKeys`, `DefaultOrdering`, `Active(snapshot)`), `IProviderSnapshots`; Metadata reaches the provider through `MetadataProviderAccess` (1.4.0, D169) | `IMetadataProvider` (built-in `nfo`, `tmdb` through `IBuiltInMetadataProvider`, and addon providers) | `Server/Addons/Registries/ContractMetadataProviders` (built-ins first, then addons by id; frozen with the library types after start step 8a; addon calls through `AddonProviderCalls`), `ContractProviderSnapshots` |
+| `ICatalogueProviderRegistry` (Core: `CheckTitle`, `ServesTitle`, `CatalogueIdOf`, `AnyActive`); Metadata reaches the provider through `CatalogueProviderAccess` (1.4.0, D169) | `ICatalogueProvider` (built-in `tmdb` through `IBuiltInCatalogueProvider`, and addon providers) | `Server/Addons/Registries/ContractCatalogueProviders` (same order and freeze) |
 
 ### 2.2 Neutral terms in core contracts
 
@@ -230,6 +275,8 @@ contract 1.3.0 (rows below, D168 (4)).
 | View contributions (1.3.0, D168) | `AddItemView<T>(kinds)` (own kinds only), `AddLibraryView<T>(type)` and `AddLibraryTab<T>(type, key)` (own types only; tab at `library/{id}/addon/<addonId>/<key>`), `AddViewRoute<T>(pattern)` (`addon/<addonId>/<pattern>`, listed in `contributes.routes`), `AddSlotSection<T>(slot, name)` (`contributes.slots` as `<slot>:<name>`, section id `<addonId>:<name>`), `AddNavigationEntry<T>(key)` (`contributes.navigation`, key `addon:<addonId>:<key>`), `AddSettingsTab<T>(key)` (`contributes.settingsTabs`, key `addon:<addonId>:<key>`, route `addon/<addonId>/settings/<key>`). Refused: an unknown slot, a key a built-in uses, two routes of the same shape (also against built-in routes). Served per section 5.1 |
 | Notification kinds (1.3.0, D168) | `AddNotificationKind<T>(name)` (`contributes.notificationKinds`), kind `<addonId>:<name>` (`UserNotification.Kind` up to 200 characters); published through `IAddonNotifications` (the host prefixes the kind, the publisher refuses a kind outside the registry), displayed through `T` (`IAddonNotificationDetails`, inside `AddonFailureGuard`; a failure lists the rows without details). The kind registry `INotificationKinds` lists the core kinds, then the kinds of addons `IAddonAvailability` counts for `notificationKinds`, by addon id and registration order, asked per call |
 | Translations (1.3.0, D168) | `translations/<lang>.json` loaded before `Configure` (section 4.2) and exposed as `IAddonTexts` (5.5) |
+| Metadata providers (1.4.0, D169) | `AddMetadataProvider<T>(id)`, listed in `contributes.metadataProviders`; read once from a scope at load (a throwing read refuses the addon). Refused: an id outside `^[a-z0-9][a-z0-9.-]{0,31}$`, `file`, an id a built-in or an earlier addon registered in either point (the same addon may use one id for both points), an id equal to an earlier provider's identity key the addon does not declare as its own, no kind, a kind that no built-in type, earlier addon type or own type provides, an invalid identity key, ordering name (dot) or label key, an invalid image size, a missing `en` label (`metadataProviders.<id>`, each ordering label). The registry `IMetadataProviderRegistry` lists `nfo`, `tmdb`, then addon providers by addon id and registration order, frozen with the library types after start step 8a; a type's default list naming a missing provider or one serving none of its kinds is logged and dropped. A provider counts while `IAddonAvailability` lists `metadataProviders` for its addon and `IsActive` is true (one snapshot per request or refresh item). `ReadsFiles` and the effective `KeyOwner` are read once at load; once every addon of the start is loaded (end of step 8a, before the freeze) an addon provider whose `KeyOwner` names no provider id registered at this start (built-in in either point, a metadata or catalogue provider of this or another addon; a refused provider's id no longer counts) is left out of the registry, the rest of the addon stays loaded, logged and raised as one `addon.load_failed` notice per addon naming id and owner; a built-in with such an owner stops the start like the other built-in conflicts. Addon calls run in a fresh scope through `AddonFailureGuard`: 10 s for match, data, season and season from files, 5 s for search and images; a failing file read is that provider's failure for the item (`addon.handler_failed`, stored values kept, the refresh continues); built-ins run unwrapped. Exposed through `GET /metadata-providers` (`listMetadataProviders`) and `defaultMetadataProviders` on `listLibraryTypes` |
+| Catalogue providers (1.4.0, D169) | `AddCatalogueProvider<T>(id)`, listed in `contributes.catalogueProviders`. Refused like metadata providers (id rules and owners, an identity key id only through the addon's metadata provider of the same id) plus an invalid list key, label, content kind, place, group key or library condition key and a missing `en` label (`catalogueProviders.<id>`, the attribution, `catalogueLists.<id>.<labelKey>`, `catalogueGroups.<id>.<groupKey>`). The registry `ICatalogueProviderRegistry` lists `tmdb`, then addon providers by addon id; same freeze, availability and failure rules; limits 15 s per list page, 10 s for aired episodes, 5 s otherwise. Exposed through `GET /discover/lists` (`listDiscoverLists`) and `GET /discover?provider=&list=`; images of both kinds of providers through `GET /images/provider/{providerId}/{key}` (`getProviderImage`) |
 | Theme sources | `AddThemeSource<T>(name)` (contract 1.1.0, D162), stored source name `<addonId>:<name>` (`ItemTheme.SourceName`, at most 200 characters); the host adapter `AddonThemeSources` implements the core `IThemeSourceProvider`: built-in `snugshelf:tvthemes` first, then addon sources by addon id and registration order. A metadata refresh run (only with `ThemeDownload` on) asks each source once per movie or show outside core transactions, inside `AddonFailureGuard` with a 10 s limit; an exception or the limit keeps the source's rows, an empty answer removes them. The host keeps per language at most one candidate whose language is `null`, the original language or a UI language and for which no local file of that language exists, downloads it (10 MiB, media type checked) to `{Paths:Cache}/themes/<sha256(source+url)[..16]>.<ext>` and selects the variant per user (D162) |
 
 Failures of addon code outside core transactions (event handlers, rules, timers, steps) are caught, logged with the
@@ -280,7 +327,8 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
   (`"<directive> <host>"`, for example `"img-src images.example.org"`); since contract 1.3.0 (D168) also
   `libraryTypes` (type names), `engines` (every engine of the addon's playable kinds), `routes` (route patterns relative
   to `addon/<addonId>/`), `slots` (`"<slot>:<name>"`, for example `"item.end:notes"`), `navigation`, `settingsTabs`
-  (local keys) and `notificationKinds` (local names). Every registration under a checked key must be listed; the
+  (local keys) and `notificationKinds` (local names); since contract 1.4.0 (D169) also `metadataProviders` and
+  `catalogueProviders` (provider ids). Every registration under a checked key must be listed; the
   manifest may list more. Item and library views and library tabs need no entry (they follow the library type). Meters, merge policies, the store upgrade, export parts, domain event subscriptions and
   store callbacks need no entry.
 
@@ -654,7 +702,7 @@ list of `https` URLs; there is no built-in repository and no repository URL in t
 |---|---|---|
 | `snugshelf.video` | library types movies, shows, clips; kinds `movie`, `show`, `season`, `episode`, `clip`; their views; anime setting | `Snugshelf.LibraryTypes.Video` |
 | `snugshelf.youtube` | library type `youtube`, the per-user account link (D164), `youtube-embed` engine use, notification kind, job `youtube-feeds` | `YouTubeType`, `Snugshelf.Integrations/YouTube` |
-| `snugshelf.tmdb` | metadata provider and catalogue provider (Discover lists, title details, trailers, person titles, TMDB collections, the AniList current season list with its mapping job) | `Snugshelf.Metadata` (TMDB, Discover, anime) |
+| `snugshelf.tmdb` | metadata provider (with TMDB collections, D169 (15)) and catalogue provider (Discover lists, title details, trailers, person titles, the AniList current season list with its mapping job) | `Snugshelf.Metadata` (TMDB, Discover, anime) |
 | `snugshelf.nfo` | metadata provider from NFO files | `Snugshelf.Metadata` (NFO) |
 | `snugshelf.arr` | request backend and media manager for Sonarr and Radarr (ownership, unmonitor, deletion, `inArrMonitored`, webhook, path mappings, library sync) | `Snugshelf.Integrations` (*arr), *arr parts of `Snugshelf.Cleanup` |
 | `snugshelf.plex` | import source and self-import | `Snugshelf.Import/Plex` |
@@ -674,8 +722,8 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
 | Deletion rules on such libraries | armed rules go to DryRun with an admin notice (pattern of D145 (4)). **As built (D168):** start step `cleanup-library-type` (slot 12, every start) puts every armed rule with a library whose type is not registered at this start into DryRun with reason and notice `cleanup.rule.library_type_unavailable`; the rule stays in DryRun after the addon is back (D145 (4)) |
 | Deletion through a media manager (`DeleteViaArr`) | armed rules that need the manager go to DryRun with notice `cleanup.rule.manager_unavailable`; never a fallback to direct deletion (D12); the rule condition "monitored" counts as unknown, so rules with it do not match |
 | Requests without a request backend | creating is refused with 409 `feature.unavailable`; open requests stay and show their last state |
-| Discover, requests, recommendations of Discover titles, person titles, TMDB collections without a catalogue provider | off: their views and navigation entries are absent, their operations answer 409 `feature.unavailable`; stored wishes, requests and recommendations stay |
-| Metadata without any provider | items keep their metadata; refresh and match report "no provider" |
+| Discover, requests, recommendations of Discover titles, person titles without a catalogue provider | off: their views and navigation entries are absent, their operations answer 409 `feature.unavailable`; stored wishes, requests and recommendations stay. Collections are metadata (D169 (15)): provider collections stay as stored rows when their provider is gone. **As built (D169 (5)), also without a TMDB key and without addon catalogue providers:** a provider counts only while its addon is available and it reports itself active; without any active catalogue provider the root view has no `discover` entry, the Stoebern tab is absent (`library/{id}/browse` redirects), `discover`, `discoverTitle`, `discoverTitleDetails`, `addWish`, `getPersonTitles`, `getSimilarItems`, `createRequest` and `sendRecommendation` of a Discover title answer 409 `feature.unavailable` (an unconfigured TMDB answered 503 before), `listDiscoverLists` answers an empty list, `getItemExtras` answers empty trailers and gallery, `getPerson` answers without bio and without a provider call; approve and retry continue from the stored request data, the request sync skips its title lookups, the air check only moves its date; a library item can still be recommended (its catalogue id comes from the registry, independent of activity). A catalogue id of a provider that is not active answers 404 `discover.not_found` (409 is checked first); a failing active provider answers 503 `metadata.provider_unavailable`. Titles of a provider no request backend serves (until 1.5.0 every provider but `tmdb`) answer 409 `media_request.no_target` on `createRequest` and carry `requestable: false` |
+| Metadata without any provider | items keep their metadata; refresh and match report "no provider". **As built (D169 (5)):** providers of a disabled addon or that report themselves inactive drop out of the library's effective list; with no active provider serving a kind the refresh succeeds with the result counter `noProvider` and leaves the items unchanged, `listMatchCandidates` and `matchItem` answer 409 `metadata.no_provider` (for video libraries `nfo` is always active, so this needs an emptied list or an addon type); a stored list or ordering naming a missing provider stays and is skipped; an ordering of an inactive provider keeps the stored numbering |
 | Live TV fillers | Live TV asks the capability "filler-capable kinds"; without the video addon no kind is filler-capable: channels run without fillers and an admin notice names them. **As built (D168):** the clip filter takes only filler-capable kinds of registered types, so fillers of an unregistered type drop out by themselves; start step `livetv-fillers` (slot 12, every start) raises `livetv.fillers_unavailable` (scope = channel id) for each channel whose every filler preset draws from a library of a type not registered at this start |
 | Notifications of an addon kind (D168 (9), as built) | rows of a kind outside the registry (addon disabled or missing) stay stored, are not listed and do not count as unread; stored prefs keep the kind; both are back when the addon is available again, without a restart |
 | Import without its source | archived sources stay archived; runs are refused; matched events stay (D44) |
@@ -762,3 +810,27 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
   `Database/WiderAddonKeysTests`; golden views of every built-in route in all four catalogues
   (`Views/Golden/GoldenViewTests`); `ArchitectureTests/RegistrySourceScans` (no `IEnumerable<ILibraryTypeHandler>`,
   no `NotificationKinds.Core` outside the registries, each with a negative control).
+- Metadata and catalogue providers (D169, as built): `ArchitectureTests/ProviderLiterals` (D169 (12): the literal
+  `"tmdb"` and `TransitionalCatalogue` in `Snugshelf.Metadata` and `Snugshelf.Server` only in `Providers/Tmdb`, `Providers/Nfo`
+  and `Anime`, `ITmdbClientProvider` only in `Providers/Tmdb` and `Anime`; negative control `ProviderLiterals.fixture.txt`);
+  `Addons.Abstractions.Tests/Providers/ProviderContractTests` (id,
+  key, name and image key rules, exactly one image source, documented defaults, a 1.3 type without default providers)
+  and `BaselineTests` 1.4.0; `Core.Tests/Items/Kinds/MetadataProviderRegistryTests` and
+  `Core.Tests/Catalogue/CatalogueProviderRegistryTests` (access before the freeze throws, effective list, identity
+  keys, default ordering, core key canonicalization, item catalogue id); `IntegrationTests/Addons/ProviderLoaderTests`
+  (each refusal names id and owner, one id for both points loads, an unknown key owner refuses the provider and one
+  naming it at the freeze while the addon stays loaded, a key owner may name a built-in, a later addon or a catalogue
+  provider), `ProviderRegistryTests` (order, inactive and
+  disabled providers absent, dropped defaults, default ordering independent of activity), `MetadataProviderTests` (the
+  `bookdb` refresh, list order and fill rule with `fullmeta`, locked fields, throwing, outage and late providers, the
+  file-reading `fullfiles` filling show, season and episode from sidecars with ids replacing stored ones and failing
+  alone, no
+  call inside the refresh transaction, `noProvider` and 409 `metadata.no_provider`, local paths outside the library
+  refused, photo cache per provider, every built-in label in de and en), `Libraries/MetadataProviderSettingsTests`
+  (`listMetadataProviders`, `defaultMetadataProviders`, settings checks, refresh and rematch impact, stored values of a
+  missing provider kept), `Images/ProviderImageRouteTests` (ETag, 304, headers, 401, 404, 502 for a failure and an SVG),
+  `Catalogue/CatalogueProviderTests` (`listDiscoverLists` with labels and the legacy triple, `bookdb` lists, titles,
+  details, wishes, person titles and similar, provider groups, the Stoebern tab, the 9.2 row with 409),
+  `Notifications/EpisodeAirCheckTests` (`bookdb` dedupe key and payload), `Server.Tests/Addons/CatalogueErrorCodeTests`;
+  golden catalogue views (`Views/Golden/Fixtures/Catalogue`); WebUI `web/tests/provider-literals.test.ts` (no
+  hard-coded provider, list or ordering, with a negative control).

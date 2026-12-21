@@ -16,12 +16,13 @@ public static class SimilarEndpoints
         api.MapGet("/items/{id:guid}/similar", SimilarAsync)
             .WithTags("Items")
             .WithName("getSimilarItems")
-            .WithSummary("Library titles similar to a movie or show: the TMDB recommendations of the item's TMDB id (first page) that the user sees on a shelf as item cards of the same kind, without the item itself, one card per TMDB id, in TMDB order, at most 20. ETag over the content.")
-            .WithDescription("Empty (200) for seasons, episodes, clips and items without a TMDB id. TMDB answers are cached for 30 minutes per title and server language. 404 item.not_found (unknown or not visible). 503 metadata.provider_unavailable: TMDB not configured or not reachable.")
+            .WithSummary("Library titles similar to a movie or show: the similar titles the catalogue provider of the item's catalogue id names (TMDB: its recommendations, first page) that the user sees on a shelf as item cards of the same kind, without the item itself, one card per catalogue id, in provider order, at most 20. ETag over the content.")
+            .WithDescription("Empty (200) for seasons, episodes, clips, items without a catalogue id and items whose catalogue provider is not active. Provider answers are cached for 30 minutes per title and server language. 404 item.not_found (unknown or not visible). 409 feature.unavailable: no catalogue provider is active (ADDONS.md 9.2; an unconfigured TMDB answered 503 before D169). 503 metadata.provider_unavailable: the provider did not answer.")
             .RequireAuthorization()
             .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         return api;
     }

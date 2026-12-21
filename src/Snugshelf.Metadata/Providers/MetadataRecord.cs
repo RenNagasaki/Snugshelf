@@ -2,11 +2,17 @@ using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Metadata.Providers;
 
-/// <summary>Eine Bildquelle: lokale Datei (<see cref="LocalPath"/>) oder URL aus fremden Daten (<see cref="Url"/>).</summary>
-public sealed record ImageCandidate(ImageKind Kind, Uri? Url = null, string? LocalPath = null);
+/// <summary>
+/// One image source: a local file (<see cref="LocalPath"/>), a URL from foreign data (<see cref="Url"/>) or an image key of
+/// the metadata provider <see cref="Provider"/> (<see cref="Key"/>, fetched through its <c>IProviderImages</c>, D169 (9)).
+/// </summary>
+public sealed record ImageCandidate(ImageKind Kind, Uri? Url = null, string? LocalPath = null, string? Provider = null, string? Key = null);
 
-/// <summary>Eine Mitwirkung. <see cref="ProfilePath"/>: TMDB-Pfad des Fotos (<c>/abc.jpg</c>, D124), sonst leer.</summary>
-public sealed record CreditRecord(string Name, CreditKind Kind, string? Role, int Order, string? TmdbId = null, string? ProfilePath = null);
+/// <summary>
+/// One credit. <see cref="PersonKey"/> is the person's key at <see cref="Provider"/> (<c>Person.ProviderId</c>);
+/// <see cref="Photo"/> the photo in the stored form of that provider (tmdb <c>/abc.jpg</c>, others the image key, D169 (13)).
+/// </summary>
+public sealed record CreditRecord(string Name, CreditKind Kind, string? Role, int Order, string? PersonKey = null, string? Photo = null, string? Provider = null);
 
 /// <summary>
 /// Metadaten aus einer Quelle (NFO, TMDB, lokale Dateien), neutral. Die Kette legt sie übereinander: was die erste
@@ -39,7 +45,10 @@ public sealed class MetadataRecord
 
     public string? CollectionName { get; set; }
 
-    public string? CollectionTmdbId { get; set; }
+    /// <summary>The collection's key at <see cref="CollectionProvider"/>, <c>null</c> for a collection known only by name.</summary>
+    public string? CollectionKey { get; set; }
+
+    public string? CollectionProvider { get; set; }
 
     public List<CreditRecord> Credits { get; } = [];
 
@@ -89,7 +98,8 @@ public sealed class MetadataRecord
         if (CollectionName is null)
         {
             CollectionName = other.CollectionName;
-            CollectionTmdbId = other.CollectionTmdbId;
+            CollectionKey = other.CollectionKey;
+            CollectionProvider = other.CollectionProvider;
         }
         if (Credits.Count == 0)
             Credits.AddRange(other.Credits);

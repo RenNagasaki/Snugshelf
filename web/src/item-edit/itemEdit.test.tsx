@@ -11,6 +11,7 @@ import { iconPaths } from '../ui/icons';
 import { itemKeys, type ItemDetail } from '../ui/items';
 import { addTerm, draftFromItem, isEmptyPatch, patchFromDraft, rebaseDraft } from './form';
 import { ItemEditAction } from './ItemEditor';
+import { withLibraryApi } from '../ui/testLibraryTypes';
 
 const movie = {
   id: 'item-1',
@@ -76,14 +77,14 @@ describe('form', () => {
 const admin: AuthState = { status: 'signedIn', userId: 'u1', role: 'admin', deviceId: 'd1' };
 const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
 
-function renderAction(fetch: (request: Request) => Promise<Response>, auth: AuthState = admin) {
+function renderAction(fetch: (request: Request) => Promise<Response>, auth: AuthState = admin, item: ItemDetail = movie) {
   const session = { subscribe: () => () => undefined, getState: () => auth } as unknown as AuthSession;
   const services: AppServices = { baseUrl: '/base', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events: {} as unknown as EventHub };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <ServicesProvider services={services}>
       <QueryClientProvider client={client}>
-        <ItemEditAction {...itemSlotProps(movie)} />
+        <ItemEditAction {...itemSlotProps(item)} />
       </QueryClientProvider>
     </ServicesProvider>,
   );
@@ -186,5 +187,38 @@ describe('ItemEditAction', () => {
       expect(bodies).toHaveLength(1);
     });
     expect(bodies[0]?.unlock).toEqual(['title']);
+  });
+
+  describe('per-series ordering (decision 8)', () => {
+    const show = { ...movie, id: 'show-1', kind: 'show', title: 'Cosmos', libraryId: 'lib-shows' };
+    const library = (settings: Record<string, unknown>) => ({
+      id: 'lib-shows', name: 'Shows', type: 'shows', ratingCountry: 'DE', scanSchedule: null, historyBaselineAt: null, folders: [], deletingAt: null,
+      deleteJobId: null, settings, arrKind: null, typeAvailable: true,
+    });
+    const openOrdering = async (settings: Record<string, unknown>, episodeOrdering: string | null = null) => {
+      renderAction(withLibraryApi(() => json({}), [library(settings)]), admin, { ...show, episodeOrdering });
+      fireEvent.click(screen.getByRole('button', { name: 'Edit metadata' }));
+      const select = within(screen.getByRole('dialog')).getByLabelText('Episode ordering');
+      await waitFor(() => {
+        expect(select.querySelectorAll('option').length).toBeGreaterThan(2);
+      });
+      return [...select.querySelectorAll('option')].map((o) => [o.value, o.textContent]);
+    };
+
+    it('offers file and the orderings of the providers in the library list, labelled by the provider', async () => {
+      expect(await openOrdering({})).toEqual([
+        ['', 'As set for the library'],
+        ['file', 'As numbered in the files'],
+        ['tmdb.aired', 'TMDB, aired order'],
+      ]);
+    });
+
+    it('keeps a stored ordering of a provider the library no longer lists, marked as not available', async () => {
+      expect(await openOrdering({ MetadataProviders: ['nfo'] }, 'tmdb.aired')).toEqual([
+        ['', 'As set for the library'],
+        ['file', 'As numbered in the files'],
+        ['tmdb.aired', 'tmdb.aired (not available)'],
+      ]);
+    });
   });
 });

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Avatars;
 using Snugshelf.Core.Catalogue;
+using Snugshelf.Core.Catalogue.Providers;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
@@ -53,6 +54,7 @@ public sealed class RecommendationService(
     IUserAvatarUrls avatars,
     IAdminNotices notices,
     IItemKinds kinds,
+    ICatalogueProviderRegistry catalogue,
     TimeProvider time)
 {
     public const int MaxRecipients = 50;
@@ -67,25 +69,24 @@ public sealed class RecommendationService(
     /// <summary>Dedupe key of the <c>recommendation</c> notification of a row.</summary>
     public static string DedupeKey(Guid recommendationId) => $"rec:{recommendationId:D}";
 
-    /// <summary>The title of a library item the sender sees: a movie or show with an external id of the catalogue provider.</summary>
+    /// <summary>
+    /// The title of a library item the sender sees: a movie or show with a catalogue id (D169 (10): the external id of the
+    /// first registered catalogue provider with a valid key). Needs no active provider.
+    /// </summary>
     public async Task<SocialResult<RecommendationTarget>> ItemTargetAsync(ItemViewer sender, Guid itemId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(sender);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var item = await db.VisibleItemsFor(sender).Where(i => i.Id == itemId)
-            .Select(i => new
-            {
-                i.Kind,
-                i.Title,
-                i.EffectiveAgeRating,
-                CatalogueKey = db.ExternalIds.Where(e => e.ItemId == i.Id && e.Provider == TransitionalCatalogue.TmdbProviderId).Select(e => e.Value).FirstOrDefault(),
-            })
+            .Select(i => new { i.Kind, i.Title, i.EffectiveAgeRating })
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (item is null)
             return SocialResult<RecommendationTarget>.Fail(404, SocialErrors.ItemNotFound, "Item not found.");
         if (kinds.DiscoverKindOf(item.Kind) is not { } kind)
             return SocialResult<RecommendationTarget>.Fail(400, SocialErrors.RecommendationKindUnsupported, "Only movies and shows can be recommended.");
-        if (!CatalogueId.TryCreate(TransitionalCatalogue.TmdbProviderId, item.CatalogueKey?.Trim(), out var catalogueId))
+        var externalIds = await db.ExternalIds.AsNoTracking().Where(e => e.ItemId == itemId).OrderBy(e => e.Provider).Select(e => new { e.Provider, e.Value })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (catalogue.CatalogueIdOf(externalIds.Select(e => KeyValuePair.Create(e.Provider, e.Value.Trim()))) is not { } catalogueId)
             return SocialResult<RecommendationTarget>.Fail(400, SocialErrors.RecommendationNoTmdbId, "The item has no catalogue id.");
         return SocialResult<RecommendationTarget>.Ok(new RecommendationTarget(kind, catalogueId, item.Title, item.EffectiveAgeRating, true));
     }

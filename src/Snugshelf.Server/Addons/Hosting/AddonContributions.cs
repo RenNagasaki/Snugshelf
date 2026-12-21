@@ -47,6 +47,12 @@ public sealed record AddonThemeSourceRegistration(string Name, Type SourceType);
 /// <summary>A library type (contract 1.3.0): <see cref="TypeType"/> implements <c>ILibraryType</c>, a singleton of the addon.</summary>
 public sealed record AddonLibraryTypeRegistration(string Name, Type TypeType);
 
+/// <summary>A metadata provider (contract 1.4.0): <see cref="ProviderType"/> implements <c>IMetadataProvider</c>, transient in the addon.</summary>
+public sealed record AddonMetadataProviderRegistration(string Id, Type ProviderType);
+
+/// <summary>A catalogue provider (contract 1.4.0): <see cref="ProviderType"/> implements <c>ICatalogueProvider</c>, transient in the addon.</summary>
+public sealed record AddonCatalogueProviderRegistration(string Id, Type ProviderType);
+
 /// <summary>A view route <c>addon/&lt;addonId&gt;/&lt;pattern&gt;</c>; <see cref="ContributorType"/> implements <c>IViewContributor</c>.</summary>
 public sealed record AddonViewRouteRegistration(string Pattern, Type ContributorType);
 
@@ -176,6 +182,12 @@ public sealed class AddonContributions
     public List<AddonThemeSourceRegistration> ThemeSources { get; } = [];
 
     public List<AddonLibraryTypeRegistration> LibraryTypes { get; } = [];
+
+    /// <summary>Metadata providers in registration order (the registry order inside the addon).</summary>
+    public List<AddonMetadataProviderRegistration> MetadataProviders { get; } = [];
+
+    /// <summary>Catalogue providers in registration order (the registry order inside the addon).</summary>
+    public List<AddonCatalogueProviderRegistration> CatalogueProviders { get; } = [];
 
     public List<AddonViewRouteRegistration> ViewRoutes { get; } = [];
 

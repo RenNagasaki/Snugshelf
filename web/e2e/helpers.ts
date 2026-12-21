@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import type { components } from '../src/api/schema.gen';
+import { tmdbProvider } from '../src/discover/testCatalogueLists';
 import { iconButtonProblems, type IconButtonRecord } from '../src/ui/iconButtonProblems';
 
 /** Gemeinsam für onboarding.spec.ts und admin.spec.ts (ein frischer Server je Lauf, Admin aus der Ersteinrichtung). */
@@ -246,4 +248,35 @@ export async function expectStable(page: Page) {
   const { sum, shifts } = await layoutShift(page);
   if (process.env.E2E_LOG_SHIFTS) console.log(`CLS ${sum.toFixed(3)} ${page.url()}\n  ${shifts.join('\n  ')}`);
   expect(sum, shifts.join('\n')).toBeLessThan(0.1);
+}
+
+/** Title of the one entry a stubbed list page holds: named after the list key, so a spec sees which list was asked. */
+export const stubTitle = (list: string) => `Stub ${list}`;
+
+/**
+ * Discover for specs that need it (D169 (5)): the E2E server has no TMDB key, so no catalogue provider is active and
+ * `GET /discover/lists` is empty. Stubs the lists (default: the built-in TMDB lists of the unit tests), every list page
+ * (one title per list) and the title GET `GET /discover/{kind}/{catalogueId}`. A spec's own `page.route` wins.
+ */
+export async function stubCatalogue(target: Page | BrowserContext, lists: components['schemas']['DiscoverListsView'] = { providers: [tmdbProvider] }) {
+  await target.route('**/api/v1/discover/lists', (route) => route.fulfill({ json: lists }));
+  await target.route(/\/api\/v1\/discover\?/, (route) => {
+    const list = new URL(route.request().url()).searchParams.get('list') ?? '';
+    const kind = list.endsWith('.movie') ? 'movie' : 'show';
+    const entry = { kind, catalogueId: 'tmdb:603', title: stubTitle(list), year: 1999, overview: null, posterUrl: null, rating: null, itemId: null, watchlist: false };
+    return route.fulfill({ json: { page: 1, totalPages: 1, items: [entry] } });
+  });
+  await target.route(/\/api\/v1\/discover\/(movie|show)\/[^/?]+(\?.*)?$/, (route) => {
+    const [, kind = 'movie', id = ''] = /\/discover\/(movie|show)\/([^/?]+)/.exec(new URL(route.request().url()).pathname) ?? [];
+    const rights = {
+      canRequest: false, canRequest4K: false, canRequestAdvanced: false, autoApprove: false, autoApprove4K: false, movieQuotaRemaining: null,
+      showQuotaRemaining: null, hasDefaultTarget: false, hasDefault4KTarget: false,
+    };
+    return route.fulfill({
+      json: {
+        kind, catalogueId: decodeURIComponent(id), title: 'Stub title', year: 1999, overview: null, posterUrl: null, itemId: null, watchlist: false,
+        availability: { standard: { state: 'none' }, uhd: { state: 'none' } }, seasons: [], rights, requestable: true,
+      },
+    });
+  });
 }

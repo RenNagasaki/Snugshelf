@@ -1,10 +1,11 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { admin, expectNoAxeViolations, signIn } from './helpers';
+import { admin, expectNoAxeViolations, signIn, stubCatalogue, stubTitle } from './helpers';
 
 /**
  * Discover detail page, trailer carousel (feedback H): one large trailer at a time. The details answer is mocked (two
  * trailers, no images, so no TMDB is needed) and embedding is switched off only in the mocked presentation answer, so
- * nothing loads from YouTube and the shared server setting stays untouched. Needs the admin of the initial setup,
+ * nothing loads from YouTube and the shared server setting stays untouched. The E2E server has no TMDB key, so the
+ * catalogue lists and Discover pages are stubbed too (`stubCatalogue`, D169 (5)). Needs the admin of the initial setup,
  * so it runs in `<run>-items`.
  */
 test.describe.configure({ mode: 'serial' });
@@ -49,6 +50,7 @@ test.beforeEach(() => {
 test.beforeAll(async ({ browser }) => {
   if (!inItemsProject()) return;
   context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 900 } });
+  await stubCatalogue(context);
   page = await context.newPage();
   await page.route('**/api/v1/discover/movie/*/details', async (route) => {
     await route.fulfill({ json: details });
@@ -86,6 +88,8 @@ test('shows one large trailer at a time and pages to the second', async () => {
   await expect(page.getByRole('button', { name: 'Previous trailer' })).toBeDisabled();
   await expect(page.getByRole('link', { name: 'Watch Official Trailer (Trailer) on YouTube' })).toBeVisible();
   expect(await page.locator('iframe').count()).toBe(0);
+  // The source line names the provider of the catalogue id from GET /discover/lists (D169 (6)).
+  await expect(page.getByText('Titles, images and cast from TMDB, trailers from YouTube.')).toBeVisible();
 
   const wide = await measure();
   test.info().annotations.push({ type: 'slide width 1440', description: `${String(wide.slide)} px of ${String(wide.content)} px content` });
@@ -141,4 +145,5 @@ test('opened directly, back goes to the library of the item and to Discover for 
   await expect(page.getByRole('heading', { level: 2, name: 'Trailer Probe' })).toBeVisible();
   await page.getByRole('link', { name: 'Back' }).click();
   await expect(page).toHaveURL(/\/discover$/);
+  await expect(page.getByRole('heading', { level: 3, name: stubTitle('movies.trending.movie') })).toBeVisible();
 });

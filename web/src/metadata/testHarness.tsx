@@ -8,7 +8,8 @@ import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import type { ServerEvent } from '../events/sse';
 import { parseAdminContentSearch } from './adminContentSearch';
-import { withLibraryTypes } from '../ui/testLibraryTypes';
+import { allLibraryTypes, allMetadataProviders, withLibraryTypes } from '../ui/testLibraryTypes';
+import type { MetadataProviderView } from './providers';
 
 export interface Call {
   readonly method: string;
@@ -38,11 +39,12 @@ function ItemStub() {
 
 /**
  * Renders `page` (given the parsed search) at `/admin/content` under a memory router with an item stub at `/item/$id`;
- * the fake API answers through `handler`, else 404. Every call is recorded, `emit` delivers a server event.
+ * the fake API answers through `handler`, else 404; library types and metadata providers (`providers`) come from the
+ * test fixtures. Every call is recorded, `emit` delivers a server event.
  */
 export function renderMetadata(
   page: (search: ReturnType<typeof parseAdminContentSearch>) => ReactNode,
-  options: { readonly path?: string; readonly handler?: Handler; readonly role?: 'user' | 'admin' },
+  options: { readonly path?: string; readonly handler?: Handler; readonly role?: 'user' | 'admin'; readonly providers?: readonly MetadataProviderView[] },
 ): Harness {
   const calls: Call[] = [];
   const listeners = new Set<(event: ServerEvent) => void>();
@@ -61,7 +63,7 @@ export function renderMetadata(
       return () => listeners.delete(listener);
     },
   } as unknown as EventHub;
-  const services: AppServices = { baseUrl: '/base', session, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events };
+  const services: AppServices = { baseUrl: '/base', session, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch, allLibraryTypes, options.providers ?? allMetadataProviders) }), events };
   const root = createRootRoute({ component: Outlet });
   const content = createRoute({
     getParentRoute: () => root,

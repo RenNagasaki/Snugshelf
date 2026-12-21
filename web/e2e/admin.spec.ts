@@ -1,10 +1,10 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { admin, expectNoAxeViolations, openAdmin, openUser, saved, signInForToken, submitPastRateLimit } from './helpers';
 
 /**
  * M1 Welle 2.1 (Plan `m1-web-admin`): Bibliothek anlegen, Scan starten (Fortschritt erscheint auf der Aufgaben-Seite
  * ohne Neuladen, SSE `job`), Einladung mit Bibliotheksauswahl, Zugriff pro User, Fix-Match per ID-Eingabe (ohne
- * TMDB-Key). Läuft je Lauf nach onboarding.spec.ts (Projekte `<lauf>-admin`). Medien: leere .mkv aus
+ * TMDB-Key), Liste der Metadaten-Anbieter der Bibliothek (D169 (4)). Läuft je Lauf nach onboarding.spec.ts (Projekte `<lauf>-admin`). Medien: leere .mkv aus
  * e2e/fixtures/media/movies unter E2E_MEDIA_PATH (D66 Punkt 9, lokal von playwright.config.ts angelegt, in der CI /media).
  * Daneben liegt `browse/` für browse.spec.ts, deshalb zeigt die Bibliothek nur auf `movies`.
  */
@@ -58,6 +58,13 @@ test('Bibliothek anlegen und scannen, Fortschritt live auf der Aufgaben-Seite', 
   await type.selectOption({ label: 'Movies' });
   await form.getByLabel('Name').fill(library);
   await form.getByLabel('Folders').fill(`${mediaPath}/movies`);
+  // D169 (4): the type's default provider list from GET /metadata-providers; TMDB is inactive without an API key.
+  const providers = form.getByRole('group', { name: 'Metadata providers' });
+  await expect(providerRows(providers)).toHaveText([/^NFO files$/, /^TMDBinactive$/]);
+  await expect(providers.getByRole('checkbox', { name: 'NFO files' })).toBeChecked();
+  await expect(providers.getByRole('checkbox', { name: 'TMDB' })).toBeChecked();
+  await expect(providers.getByText('The default of the library type applies.')).toBeVisible();
+  await expect(providers.getByRole('button', { name: 'Move NFO files up' })).toBeDisabled();
   // Seit m1-age liefert rating-countries Tabellen: Auswahl mit dem Standard US (D66 Punkt 10).
   const country = form.getByLabel('Age rating country');
   await expect(country).toHaveValue('US');
@@ -138,14 +145,24 @@ test('Users list and detail page: no horizontal scroll at 390 px', async () => {
   await expect(page.getByRole('heading', { level: 2, name: 'Users' })).toBeVisible();
 });
 
-/** Fix match in the open dialog: without a TMDB key (CI) 503 metadata.provider_unavailable leaves the ID entry. */
-async function fixMatchById(name: string, id: string) {
+/** Rows of the provider list of the library dialog: label, then the inactive tag. */
+const providerRows = (providers: Locator) => providers.getByRole('list', { name: 'Order of the metadata providers' }).getByRole('listitem');
+
+/**
+ * Fix match: `open` opens the dialog. Without a TMDB key no searching provider is active, so the candidate search answers
+ * 409 metadata.no_provider (D169 (5)) and the dialog offers the ID entry with the identity keys of TMDB.
+ */
+async function fixMatchById(name: string, id: string, open: () => Promise<void>) {
+  const candidates = page.waitForResponse((r) => r.url().includes('/match/candidates'));
+  await open();
+  const answer = await candidates;
+  expect(answer.status()).toBe(409);
+  expect(((await answer.json()) as { code?: string }).code).toBe('metadata.no_provider');
   const dialog = page.getByRole('dialog', { name: `Fix match: ${name}` });
-  await expect(
-    dialog.getByText('A metadata provider cannot be reached.').or(dialog.getByRole('list', { name: 'Search results' })).or(dialog.getByText('No results.')),
-  ).toBeVisible();
+  await expect(dialog.getByText(/^No metadata provider of this library is active\. Check the library.s provider list/)).toBeVisible();
+  await expect(dialog.getByText('The search is not available right now. Enter an ID instead.')).toBeVisible();
   const byId = dialog.getByRole('form', { name: 'Match by ID' });
-  if (!(await byId.isVisible())) await dialog.getByRole('button', { name: 'Enter an ID instead' }).click();
+  await expect(byId.getByLabel('Provider').getByRole('option')).toHaveText(['TMDB', 'IMDb', 'TheTVDB']);
   await expectNoAxeViolations(page);
   await byId.getByLabel('Provider').selectOption('tmdb');
   await byId.getByLabel('ID', { exact: true }).fill(id);
@@ -168,8 +185,7 @@ test('Content overview: unmatched filter, fix match per row, search, sort, row c
   await expect(contentRow('Big Buck Bunny')).toHaveCount(0);
   await expectNoAxeViolations(page);
 
-  await unknown.getByRole('button', { name: `Fix match for ${unknownFilm}` }).click();
-  await fixMatchById(unknownFilm, '603');
+  await fixMatchById(unknownFilm, '603', () => unknown.getByRole('button', { name: `Fix match for ${unknownFilm}` }).click());
   await expect(unknown).toHaveCount(0);
   await expect(page.getByText('All titles of this library are matched.')).toBeVisible();
 
@@ -197,10 +213,44 @@ test('Content overview: unmatched filter, fix match per row, search, sort, row c
 
 test('Fix match from the detail page (D155)', async () => {
   // The previous test left the detail page of Big Buck Bunny open; its id comes from the path tag {tmdb-10378}.
-  await page.getByRole('button', { name: 'Fix match for Big Buck Bunny (2008)' }).click();
-  await fixMatchById('Big Buck Bunny (2008)', '10378');
+  await fixMatchById('Big Buck Bunny (2008)', '10378', () => page.getByRole('button', { name: 'Fix match for Big Buck Bunny (2008)' }).click());
   await openAdmin(page, 'Content');
   await expect(contentRow('Big Buck Bunny')).toContainText('Fixed by hand');
+});
+
+test('Provider list of a library: reorder, store, reset to the default (D169 (4))', async () => {
+  const editForm = async () => {
+    await page.getByRole('button', { name: `Edit ${library}` }).click();
+    const form = page.getByRole('form', { name: `Edit ${library}` });
+    return { form, providers: form.getByRole('group', { name: 'Metadata providers' }) };
+  };
+  const storedProviders = async () => {
+    const response = await page.request.get('api/v1/libraries', { headers: { authorization } });
+    const found = ((await response.json()) as { name: string; settings: Record<string, unknown> | null }[]).find((l) => l.name === library);
+    return found?.settings?.MetadataProviders ?? null;
+  };
+
+  await openAdmin(page, 'Libraries');
+  let { form, providers } = await editForm();
+  await expect(providerRows(providers)).toHaveText([/^NFO files$/, /^TMDBinactive$/]);
+  await providers.getByRole('button', { name: 'Move TMDB up' }).click();
+  await expect(providers.getByRole('status')).toHaveText('TMDB: position 1 of 2');
+  await expect(providerRows(providers)).toHaveText([/^TMDBinactive$/, /^NFO files$/]);
+  await expect(providers.getByRole('button', { name: 'Move TMDB up' })).toBeDisabled();
+  await expect(providers.getByRole('button', { name: 'Move TMDB down' })).toBeFocused();
+  await expectNoAxeViolations(page);
+  await saved(page, () => form.getByRole('button', { name: 'Save library' }).click());
+  expect(await storedProviders()).toEqual(['tmdb', 'nfo']);
+
+  await page.reload();
+  ({ form, providers } = await editForm());
+  await expect(providerRows(providers)).toHaveText([/^TMDBinactive$/, /^NFO files$/]);
+  await providers.getByRole('button', { name: 'Reset to default' }).click();
+  await expect(providers.getByRole('status')).toHaveText('The default of the library type applies again.');
+  await expect(providers.getByText('The default of the library type applies.')).toBeVisible();
+  await expect(providerRows(providers)).toHaveText([/^NFO files$/, /^TMDBinactive$/]);
+  await saved(page, () => form.getByRole('button', { name: 'Save library' }).click());
+  expect(await storedProviders()).toBeNull();
 });
 
 test('Sprache der Metadaten für den Server und je Bibliothek (D120)', async () => {

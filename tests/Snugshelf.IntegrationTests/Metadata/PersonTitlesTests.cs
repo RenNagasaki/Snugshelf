@@ -166,9 +166,13 @@ public sealed class PersonTitlesTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Titles_answer_503_while_tmdb_is_down_or_not_configured(DatabaseKind kind)
+    public async Task Titles_answer_503_while_tmdb_is_down_and_409_while_no_catalogue_provider_is_active(DatabaseKind kind)
     {
-        foreach (var configured in new[] { true, false })
+        foreach (var (configured, status, code) in new[]
+                 {
+                     (true, HttpStatusCode.ServiceUnavailable, MetadataRefreshJobHandler.ProviderUnavailableNotice),
+                     (false, HttpStatusCode.Conflict, "feature.unavailable"),
+                 })
         {
             var web = new FakeWeb { Down = true };
             await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web, withTmdb: configured));
@@ -181,8 +185,7 @@ public sealed class PersonTitlesTests(PostgresFixture postgres)
 
             var response = await host.SendAsync(HttpMethod.Get, $"/people/{person.Id}/titles");
 
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-            Assert.Equal(MetadataRefreshJobHandler.ProviderUnavailableNotice, await ItemHost.CodeAsync(response));
+            Assert.Equal((status, code), (response.StatusCode, await ItemHost.CodeAsync(response)));
         }
     }
 }

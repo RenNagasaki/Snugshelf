@@ -9,7 +9,8 @@ import { initI18n } from '../i18n';
 import { iconPaths } from '../ui/icons';
 import type { LibraryView } from '../ui/libraries';
 import { AdminLibrariesPage } from './libraries';
-import { withLibraryTypes } from '../ui/testLibraryTypes';
+import { allMetadataProviders, allLibraryTypes, withLibraryTypes } from '../ui/testLibraryTypes';
+import type { MetadataProviderView } from '../metadata/providers';
 
 /** Visible text and drawn path of an icon button (D153): no text, the listed symbol. */
 const look = (button: HTMLElement) => [button.textContent, button.querySelector('path')?.getAttribute('d')];
@@ -45,7 +46,7 @@ const libraries = [
   }),
 ];
 
-function renderPage(list: readonly LibraryView[] = libraries, posts: unknown[] = []) {
+function renderPage(list: readonly LibraryView[] = libraries, posts: unknown[] = [], providers: readonly MetadataProviderView[] = allMetadataProviders) {
   const fetch = async (request: Request) => {
     const path = new URL(request.url).pathname;
     if (path === '/api/v1/libraries' && request.method === 'POST') {
@@ -53,13 +54,18 @@ function renderPage(list: readonly LibraryView[] = libraries, posts: unknown[] =
       posts.push(body);
       return json(library({ id: 'new', name: String(body.name), type: String(body.type) }));
     }
+    if (path.startsWith('/api/v1/libraries/lib-') && request.method === 'PUT') {
+      const body = JSON.parse(await request.text()) as Record<string, unknown>;
+      posts.push(body);
+      return json(library({ id: path.slice('/api/v1/libraries/'.length), name: String(body.name), type: String(body.type) }));
+    }
     if (path === '/api/v1/libraries') return Promise.resolve(json(list));
     if (path === '/api/v1/libraries/rating-countries') return Promise.resolve(json({ countries: [{ code: 'US' }, { code: 'DE' }] }));
     if (path === '/api/v1/users') return Promise.resolve(json([]));
     return Promise.resolve(json({}, 501));
   };
   const events = { subscribe: () => () => undefined } as unknown as EventHub;
-  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events };
+  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch, allLibraryTypes, providers) }), events };
   render(
     <ServicesProvider services={services}>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -150,8 +156,11 @@ describe('library types of addons in the admin libraries page (m8-ext)', () => {
     await openNewLibrary();
     const form = screen.getByRole('form', { name: 'New library' });
     fireEvent.change(within(form).getByLabelText('Type'), { target: { value: 'books' } });
-    const asked = ['Folders', 'Scan schedule (cron, optional)', 'Metadata language', 'Episode ordering', 'Default age rating', 'Anime library'];
-    expect(asked.filter((label) => within(form).queryByLabelText(label) !== null)).toEqual(['Folders', 'Scan schedule (cron, optional)']);
+    const asked = ['Folders', 'Scan schedule (cron, optional)', 'Metadata language', 'Episode ordering', 'Numbering of the files (optional)', 'Default age rating', 'Anime library'];
+    expect(asked.filter((label) => within(form).queryByLabelText(label) !== null)).toEqual(['Folders', 'Scan schedule (cron, optional)', 'Episode ordering']);
+    const providers = within(form).getByRole('group', { name: 'Metadata providers' });
+    expect(within(providers).getAllByRole('checkbox').map((c) => [c.parentElement?.textContent, (c as HTMLInputElement).checked])).toEqual([['BookDB', true]]);
+    expect(optionTexts(within(form).getByLabelText('Episode ordering'))).toEqual(['Default (BookDB, by volume)', 'As numbered in the files', 'BookDB, by volume']);
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Comics' } });
     fireEvent.change(within(form).getByLabelText('Folders'), { target: { value: '/media/comics' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Save library' }));
@@ -173,5 +182,132 @@ describe('library types of addons in the admin libraries page (m8-ext)', () => {
     const movies = screen.getByRole('row', { name: /^Movies/ });
     expect(within(movies).queryByText('Addon disabled')).toBeNull();
     expect(within(movies).getByRole<HTMLButtonElement>('button', { name: 'Scan Movies' }).disabled).toBe(false);
+  });
+});
+
+const shows = library({
+  id: 'lib-s',
+  name: 'Shows',
+  type: 'shows',
+  folders: [{ id: 'f4', path: '/media/shows', initialScanCompletedAt: '2026-12-01T00:00:00Z' }],
+});
+
+const tvdb: MetadataProviderView = {
+  id: 'org.example.tvdb',
+  addonId: 'org.example.tvdb',
+  label: 'TheTVDB',
+  kinds: ['show', 'season', 'episode'],
+  identityKeys: ['tvdb'],
+  search: true,
+  orderings: [{ value: 'org.example.tvdb.dvd', label: 'TheTVDB, DVD order' }],
+  imageSizes: [],
+  active: false,
+};
+
+/** Provider rows of the open form: label (with its marker) and tick, in the shown order. */
+const providerRows = (form: HTMLElement) =>
+  within(within(form).getByRole('list', { name: 'Order of the metadata providers' }))
+    .getAllByRole('listitem')
+    .map((li) => [within(li).getByRole<HTMLInputElement>('checkbox').parentElement?.textContent, li.querySelector('.tag')?.textContent ?? null, within(li).getByRole<HTMLInputElement>('checkbox').checked]);
+
+async function editShows(list: readonly LibraryView[], providers: readonly MetadataProviderView[] = [...allMetadataProviders, tvdb]) {
+  const posts: unknown[] = [];
+  renderPage(list, posts, providers);
+  fireEvent.click(await screen.findByRole('button', { name: `Edit ${list[0]?.name ?? ''}` }));
+  const form = screen.getByRole('form', { name: `Edit ${list[0]?.name ?? ''}` });
+  await within(form).findByRole('group', { name: 'Metadata providers' });
+  return { form, posts };
+}
+
+const save = async (form: HTMLElement, posts: unknown[]) => {
+  fireEvent.click(within(form).getByRole('button', { name: 'Save library' }));
+  await waitFor(() => {
+    expect(posts).toHaveLength(1);
+  });
+  return (posts[0] as { settings: unknown }).settings;
+};
+
+describe('metadata providers of a library (decision 4, 8)', () => {
+  it('shows the type default ticked in order, other serving providers unticked and inactive ones marked', async () => {
+    const { form } = await editShows([shows]);
+    expect(providerRows(form)).toEqual([
+      ['NFO files', null, true],
+      ['TMDB', null, true],
+      ['TheTVDB', 'inactive', false],
+    ]);
+    expect(within(form).getByText('The default of the library type applies.')).toBeDefined();
+    const marker = within(form).getByText('inactive');
+    expect(marker.getAttribute('title')).toBe('This provider is not active right now (for example without its API key or with its addon disabled). It is skipped until it is active again.');
+  });
+
+  it('moving a provider stores the list in the new order and moves the focus with it', async () => {
+    const { form, posts } = await editShows([shows]);
+    const up = within(form).getByRole<HTMLButtonElement>('button', { name: 'Move TMDB up' });
+    expect([look(up), within(form).getByRole<HTMLButtonElement>('button', { name: 'Move NFO files up' }).disabled]).toEqual([['', iconPaths.up], true]);
+    fireEvent.click(up);
+    expect(providerRows(form).map(([label]) => label)).toEqual(['TMDB', 'NFO files', 'TheTVDB']);
+    expect(screen.getByRole('status').textContent).toBe('TMDB: position 1 of 2');
+    expect(document.activeElement).toBe(within(form).getByRole('button', { name: 'Move TMDB down' }));
+    expect(await save(form, posts)).toEqual({ MetadataProviders: ['tmdb', 'nfo'] });
+  });
+
+  it('ticking adds at the end, unticking removes; the orderings follow the edited list', async () => {
+    const { form, posts } = await editShows([shows]);
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'TheTVDB' }));
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'TMDB' }));
+    expect(providerRows(form)).toEqual([
+      ['NFO files', null, true],
+      ['TheTVDB', 'inactive', true],
+      ['TMDB', null, false],
+    ]);
+    const ordering = within(form).getByLabelText<HTMLSelectElement>('Episode ordering');
+    expect(optionTexts(ordering)).toEqual(['Default (TheTVDB, DVD order)', 'As numbered in the files', 'TheTVDB, DVD order (provider inactive)']);
+    expect(within(ordering).getAllByRole<HTMLOptionElement>('option').map((o) => o.disabled)).toEqual([false, false, true]);
+    expect(await save(form, posts)).toEqual({ MetadataProviders: ['nfo', 'org.example.tvdb'] });
+  });
+
+  it('reset to default removes the stored list', async () => {
+    const stored = library({ ...shows, settings: { MetadataProviders: ['tmdb'], EpisodeOrdering: 'tmdb.aired' } as unknown as LibraryView['settings'] });
+    const { form, posts } = await editShows([stored]);
+    expect(providerRows(form)).toEqual([
+      ['TMDB', null, true],
+      ['NFO files', null, false],
+      ['TheTVDB', 'inactive', false],
+    ]);
+    expect(within(form).getByLabelText<HTMLSelectElement>('Episode ordering').value).toBe('tmdb.aired');
+    fireEvent.click(within(form).getByRole('button', { name: 'Reset to default' }));
+    expect(providerRows(form).map(([, , ticked]) => ticked)).toEqual([true, true, false]);
+    expect(screen.getByRole('status').textContent).toBe('The default of the library type applies again.');
+    expect(await save(form, posts)).toEqual({ EpisodeOrdering: 'tmdb.aired' });
+  });
+
+  it('a stored id without a provider stays marked until the list changes, then drops out', async () => {
+    const stored = library({ ...shows, settings: { MetadataProviders: ['gone.provider', 'tmdb'] } as unknown as LibraryView['settings'] });
+    const { form, posts } = await editShows([stored]);
+    expect(providerRows(form)).toEqual([
+      ['gone.provider', 'not installed', true],
+      ['TMDB', null, true],
+      ['NFO files', null, false],
+      ['TheTVDB', 'inactive', false],
+    ]);
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'NFO files' }));
+    expect(providerRows(form).map(([label]) => label)).toEqual(['TMDB', 'NFO files', 'TheTVDB']);
+    expect(await save(form, posts)).toEqual({ MetadataProviders: ['tmdb', 'nfo'] });
+  });
+
+  it('a stored ordering no provider of the list reports stays selectable, marked', async () => {
+    const stored = library({ ...shows, settings: { EpisodeOrdering: 'org.example.gone.aired' } as unknown as LibraryView['settings'] });
+    const { form } = await editShows([stored], allMetadataProviders);
+    const ordering = within(form).getByLabelText<HTMLSelectElement>('Episode ordering');
+    expect(optionTexts(ordering)).toEqual(['Default (TMDB, aired order)', 'As numbered in the files', 'TMDB, aired order', 'org.example.gone.aired (not available)']);
+    expect(ordering.value).toBe('org.example.gone.aired');
+  });
+
+  it('without a provider serving the type there is no provider list', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Ads' }));
+    const form = screen.getByRole('form', { name: 'Edit Ads' });
+    await within(form).findByLabelText('Age rating country');
+    expect(within(form).queryByRole('group', { name: 'Metadata providers' })).toBeNull();
   });
 });

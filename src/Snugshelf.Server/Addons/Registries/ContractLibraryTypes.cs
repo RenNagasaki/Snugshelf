@@ -85,6 +85,8 @@ internal sealed class ContractLibraryTypeHandler : ILibraryTypeHandler
         Kinds = [.. kinds.Select(ContractLibraryTypes.Describe)];
         _byName = Kinds.ToDictionary(k => k.Kind.Value, StringComparer.Ordinal);
         (HasFolders, HasItems) = Guarded("capabilities", () => (type.HasFolders, type.HasItems), _ => (true, true));
+        DefaultMetadataProviders = Guarded("default metadata providers",
+            () => (IReadOnlyList<string>)[.. (type.DefaultMetadataProviders ?? []).OfType<string>()], _ => []);
     }
 
     public string LibraryType { get; }
@@ -96,6 +98,8 @@ internal sealed class ContractLibraryTypeHandler : ILibraryTypeHandler
     public bool HasItems { get; }
 
     public IReadOnlyList<ItemKindDescriptor> Kinds { get; }
+
+    public IReadOnlyList<string> DefaultMetadataProviders { get; }
 
     public IdentityImpact SettingsAffectIdentity(JsonObject? oldSettings, JsonObject? newSettings) =>
         Impact(Guarded("library settings impact", () => _type.LibrarySettingsImpact(oldSettings, newSettings), _ => SettingsImpact.None));

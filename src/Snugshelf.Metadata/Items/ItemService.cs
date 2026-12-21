@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Addons.Abstractions.Metadata;
+using Snugshelf.Addons.Abstractions.Providers;
 using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Entities;
@@ -11,6 +13,8 @@ using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Metadata.Providers;
+using Snugshelf.Core.Catalogue.Providers;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
@@ -237,7 +241,11 @@ public sealed partial class ItemService(
     ILibraryTypeRegistry libraryTypes,
     IItemKinds kinds,
     IEnumerable<ISettingsValidator> validators,
-    ITmdbClientProvider tmdb,
+    IMetadataProviderRegistry providerRegistry,
+    IMetadataProviders providers,
+    IProviderSnapshots snapshots,
+    ICatalogueProviderRegistry catalogues,
+    IEnumerable<ICoreSettingsImpact> coreImpacts,
     AgeRatingTables ageRatings,
     IItemVisibilityCache visibility,
     IItemCleanupInfo cleanup,
@@ -283,7 +291,7 @@ public sealed partial class ItemService(
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         if (await ResetRequiredAsync(db, viewer, query.UpdatedSince, cancellationToken).ConfigureAwait(false))
             return ItemResult<ItemCardPage>.Fail(StatusCodes.Status410Gone, SyncResetRequiredCode, SyncResetRequiredMessage);
-        var found = await PageAsync(db, viewer, query, unmatchedOnly: false, cancellationToken).ConfigureAwait(false);
+        var found = await PageAsync(db, viewer, query, null, cancellationToken).ConfigureAwait(false);
         if (found.Page is not { } page)
             return ItemResult<ItemCardPage>.Fail(StatusCodes.Status400BadRequest, CursorInvalidCode, "The cursor is not valid.");
         var cards = await CardsAsync(db, viewer, page, cancellationToken).ConfigureAwait(false);
@@ -303,17 +311,18 @@ public sealed partial class ItemService(
         return new ItemResult<ItemFacets>(await ItemQueries.FacetsAsync(db, kinds, viewer, filtered, query, cancellationToken).ConfigureAwait(false), StatusCodes.Status200OK);
     }
 
-    private async Task<(List<Item>? Page, string? Next)> PageAsync(SnugshelfDbContext db, ItemViewer viewer, ItemQuery query, bool unmatchedOnly, CancellationToken cancellationToken)
+    private async Task<(List<Item>? Page, string? Next)> PageAsync(
+        SnugshelfDbContext db, ItemViewer viewer, ItemQuery query, IReadOnlyList<string>? unmatchedOnly, CancellationToken cancellationToken)
     {
         var limit = Math.Clamp(query.Limit ?? DefaultLimit, 1, MaxLimit);
         var items = await ItemQueries.FilterAsync(db, kinds, viewer, Readable(db, viewer, viewer.IsAdmin && query.IncludeRemoved), query, cancellationToken)
             .ConfigureAwait(false);
         if (query.UpdatedSince is { } since)
             items = ItemQueries.ChangedSince(db, kinds, viewer, items, db.Items.AsNoTracking(), since);
-        if (unmatchedOnly)
+        if (unmatchedOnly is not null)
         {
-            var providers = MetadataRefresher.IdentityProviderNames.ToList();
-            items = items.Where(i => i.ParentId == null && !db.ExternalIds.Any(e => e.ItemId == i.Id && providers.Contains(e.Provider)));
+            var identity = unmatchedOnly.ToList();
+            items = items.Where(i => i.ParentId == null && !db.ExternalIds.Any(e => e.ItemId == i.Id && identity.Contains(e.Provider)));
         }
         return await ItemQueries.PageAsync(db, viewer, items, query, limit, cancellationToken).ConfigureAwait(false);
     }
@@ -321,10 +330,14 @@ public sealed partial class ItemService(
     public async Task<ItemResult<ItemPage>> UnmatchedAsync(Guid userId, Guid libraryId, string? cursor, int? limit, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        if (!await db.Libraries.AnyAsync(l => l.Id == libraryId, cancellationToken).ConfigureAwait(false))
+        var library = await db.Libraries.AsNoTracking().Where(l => l.Id == libraryId).Select(l => new { l.Type, l.Settings })
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (library is null)
             return ItemResult<ItemPage>.Fail(StatusCodes.Status404NotFound, LibraryNotFoundCode, "Library not found.");
         var viewer = ItemViewer.Admin(userId);
-        var found = await PageAsync(db, viewer, new ItemQuery(libraryId, null, null, null, null, false, cursor, limit), unmatchedOnly: true, cancellationToken)
+        // Unmatched (D169 (4)): no external id of an identity key of a registered provider in the library's effective list.
+        var identity = providerRegistry.IdentityKeys(library.Type, Parse(library.Settings));
+        var found = await PageAsync(db, viewer, new ItemQuery(libraryId, null, null, null, null, false, cursor, limit), identity, cancellationToken)
             .ConfigureAwait(false);
         if (found.Page is not { } page)
             return ItemResult<ItemPage>.Fail(StatusCodes.Status400BadRequest, CursorInvalidCode, "The cursor is not valid.");
@@ -434,7 +447,7 @@ public sealed partial class ItemService(
                 return ItemResult<ItemView>.Fail(StatusCodes.Status400BadRequest, refused.Code, refused.Message);
             foreach (var validator in validators)
             {
-                if (validator.ValidateItemSettings(item.Kind, newExtra) is { } error)
+                if (validator.ValidateItemSettings(library, item.Kind, newExtra, oldExtra) is { } error)
                     return ItemResult<ItemView>.Fail(StatusCodes.Status400BadRequest, error.Code, error.Message);
             }
             item.ExtraJson = newExtra.ToJsonString();
@@ -514,8 +527,10 @@ public sealed partial class ItemService(
         events.Publish(new ItemsChanged(item.LibraryId, [item.Id, .. visibilityChanged.Where(changed => changed != item.Id)]));
 
         // D48: Die Ordnung je Serie betrifft die Identität, erst der Refresh ordnet die Episoden neu zu, dann das Event.
-        if (newExtra is not null && libraryTypes.Find(library.Type) is { } handler
-            && handler.ItemSettingsAffectIdentity(oldExtra, newExtra) == IdentityImpact.RefreshThenRematch)
+        // D169 (4): the core ordering key counts for every type, next to the type's own impact.
+        if (newExtra is not null
+            && (libraryTypes.Find(library.Type)?.ItemSettingsAffectIdentity(oldExtra, newExtra) == IdentityImpact.RefreshThenRematch
+                || coreImpacts.Any(c => c.Of(library.Type, oldExtra, newExtra).Identity == IdentityImpact.RefreshThenRematch)))
         {
             await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.MetadataRefresh, JobTargetTypes.Item, item.Id,
                 new MetadataRefreshJobParameters(OrderingChanged: true)), cancellationToken).ConfigureAwait(false);
@@ -534,20 +549,29 @@ public sealed partial class ItemService(
     }
 
     /// <summary>
-    /// Fix-Match: ersetzt die externen IDs durch die genannte, macht sie fest und meldet <c>ItemIdentityChanged</c> nach dem
-    /// Commit. Danach holt ein Refresh die Metadaten zur neuen ID (ergänzt fehlende IDs, ersetzt keine) und führt bei
-    /// passender ID mit einem entfernten oder fehlenden Item zusammen (D67). Ist das Item weggeführt, 404 <c>item.not_found</c>.
+    /// Fix-match (D169 (7)): replaces the external ids by the given one, locks them and reports <c>ItemIdentityChanged</c>
+    /// after the commit. <paramref name="input"/> names a registered provider of the library's effective list or one of its
+    /// identity keys, its value must pass the provider's <c>IsValidId</c> (400 <c>item.match_invalid</c>); without an active
+    /// provider for the item 409 <c>metadata.no_provider</c>. A refresh then fetches the data for the new id (adds missing ids,
+    /// replaces none) and merges with a removed or missing item of the same id (D67). A merged-away item answers 404.
     /// </summary>
     public async Task<ItemResult<JobEnqueueResult>> MatchAsync(Guid id, ItemMatchInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
         var provider = input.Provider?.Trim().ToLowerInvariant();
         var value = input.Value?.Trim();
-        if (provider is null || value is null || !IsValidId(provider, value))
-            return ItemResult<JobEnqueueResult>.Fail(StatusCodes.Status400BadRequest, ItemErrors.MatchInvalid,
-                "Provider must be tmdb, imdb or tvdb with a valid id (tmdb/tvdb digits, imdb tt…).");
+        if (string.IsNullOrEmpty(provider) || string.IsNullOrEmpty(value))
+            return MatchInvalid<JobEnqueueResult>("Name a provider and a value.");
         if (await WritableAsync(id, cancellationToken).ConfigureAwait(false) is { } error)
             return ItemResult<JobEnqueueResult>.Fail(error.Status, error.Code!, error.Message!);
+        if (await MatchTargetAsync(id, cancellationToken).ConfigureAwait(false) is not { } target)
+            return ItemResult<JobEnqueueResult>.Fail(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
+        if (target.Refusal is { } refusal)
+            return ItemResult<JobEnqueueResult>.Fail(refusal.Status, refusal.Code!, refusal.Message!);
+        var owner = target.Serving.FirstOrDefault(p => p.Id == provider || p.IdentityKeys.Contains(provider, StringComparer.Ordinal));
+        if (owner is null || providers.Find(owner.Id) is not { } contract || !ValidId(contract, provider, value))
+            return MatchInvalid<JobEnqueueResult>(
+                $"Provider must be one of {string.Join(", ", target.Serving.SelectMany(p => p.IdentityKeys.Prepend(p.Id)).Distinct(StringComparer.Ordinal))} with a valid id.");
 
         Guid libraryId;
         bool changed;
@@ -559,8 +583,6 @@ public sealed partial class ItemService(
             var item = await db.Items.SingleOrDefaultAsync(i => i.Id == id, cancellationToken).ConfigureAwait(false);
             if (item is null)
                 return ItemResult<JobEnqueueResult>.Fail(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
-            if (kinds.WithoutCatalogue(item.Kind))
-                return ItemResult<JobEnqueueResult>.Fail(StatusCodes.Status400BadRequest, ItemErrors.MatchInvalid, "Clips have no metadata match.");
             libraryId = item.LibraryId;
             var before = await db.ExternalIds.AsNoTracking().Where(e => e.ItemId == id)
                 .ToDictionaryAsync(e => e.Provider, e => e.Value, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
@@ -589,45 +611,104 @@ public sealed partial class ItemService(
     }
 
     /// <summary>
-    /// <c>GET /items/{id}/match/candidates</c> (D64): TMDB-Suche für Filme und Serien, ohne Suchtext mit Titel und Jahr des
-    /// Items, in der Sprache der Bibliothek. Ohne TMDB-Key oder bei Ausfall 503 <c>metadata.provider_unavailable</c>.
+    /// <c>GET /items/{id}/match/candidates</c> (D64, D169 (7)): the search of <paramref name="provider"/>, default the first
+    /// searching active provider of the library's effective list; without a search text by title and year of the item, in
+    /// the library's language. 400 <c>item.match_invalid</c> for a provider outside the list or without search, 409
+    /// <c>metadata.no_provider</c> without an active searching provider, 503 <c>metadata.provider_unavailable</c> on an outage.
     /// </summary>
-    public async Task<ItemResult<IReadOnlyList<MatchCandidate>>> MatchCandidatesAsync(Guid id, Guid userId, string? query, int? year, CancellationToken cancellationToken)
+    public async Task<ItemResult<IReadOnlyList<MatchCandidate>>> MatchCandidatesAsync(
+        Guid id, Guid userId, string? query, int? year, string? provider, CancellationToken cancellationToken)
     {
         if (query is { Length: > MaxCandidateQueryLength } || year is < 1800 or > 2200)
             return ItemResult<IReadOnlyList<MatchCandidate>>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid,
                 $"query has at most {MaxCandidateQueryLength} characters, year is 1800 to 2200.");
-        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var item = await db.Items.AsNoTracking().Where(i => i.Id == id)
-            .Select(i => new { i.Kind, i.Title, i.Year, Settings = db.Libraries.Where(l => l.Id == i.LibraryId).Select(l => l.Settings).Single() })
-            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        if (item is null)
+        if (await MatchTargetAsync(id, cancellationToken).ConfigureAwait(false) is not { } target)
             return ItemResult<IReadOnlyList<MatchCandidate>>.Fail(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
-        if (kinds.DiscoverKindOf(item.Kind) is not { } candidateKind)
-            return ItemResult<IReadOnlyList<MatchCandidate>>.Fail(StatusCodes.Status400BadRequest, ItemErrors.MatchInvalid,
-                "Candidates exist for movies and shows only.");
-        if (tmdb.Client is not { } client)
-            return ProviderUnavailable("No TMDB key is configured (Metadata:TmdbApiKey).");
+        if (target.Refusal is { } refusal)
+            return ItemResult<IReadOnlyList<MatchCandidate>>.Fail(refusal.Status, refusal.Code!, refusal.Message!);
+        MetadataProviderInfo? chosen;
+        if (string.IsNullOrWhiteSpace(provider))
+        {
+            chosen = target.Serving.FirstOrDefault(p => p.SupportsSearch && target.Snapshot.IsMetadataActive(p.Id));
+            if (chosen is null)
+                return NoProvider<IReadOnlyList<MatchCandidate>>();
+        }
+        else
+        {
+            chosen = target.Serving.FirstOrDefault(p => p.Id == provider.Trim() && p.SupportsSearch);
+            if (chosen is null)
+                return MatchInvalid<IReadOnlyList<MatchCandidate>>($"Provider '{provider.Trim()}' is no searching provider of the library.");
+            if (!target.Snapshot.IsMetadataActive(chosen.Id))
+                return NoProvider<IReadOnlyList<MatchCandidate>>();
+        }
+        if (providers.Find(chosen.Id) is not { } contract)
+            return NoProvider<IReadOnlyList<MatchCandidate>>();
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var serverLanguage = await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false);
         var generation = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.TokenGeneration).SingleAsync(cancellationToken).ConfigureAwait(false);
-        var text = string.IsNullOrWhiteSpace(query) ? item.Title : query.Trim();
-        var wantedYear = string.IsNullOrWhiteSpace(query) ? year ?? item.Year : year;
+        var text = string.IsNullOrWhiteSpace(query) ? target.Title : query.Trim();
+        var wantedYear = string.IsNullOrWhiteSpace(query) ? year ?? target.Year : year;
         try
         {
-            var found = await client.SearchCandidatesAsync(candidateKind == DiscoverKind.Show, text, wantedYear,
-                LibrarySettingKeys.LanguageOf(LibrarySettingKeys.Parse(item.Settings), serverLanguage), MaxCandidates, cancellationToken).ConfigureAwait(false);
+            var found = await contract.SearchAsync(new MetadataSearch
+            {
+                Kind = target.Kind.Value,
+                Text = text,
+                Year = wantedYear,
+                Language = LibrarySettingKeys.LanguageOf(target.Settings, serverLanguage),
+                Limit = MaxCandidates,
+            }, cancellationToken).ConfigureAwait(false);
             return new ItemResult<IReadOnlyList<MatchCandidate>>(
-                [.. found.Select(c => new MatchCandidate("tmdb", c.Id, c.Title, c.OriginalTitle, c.Year, c.Overview, posters.UrlFor(userId, generation, c.PosterPath)))],
+                [.. found.OfType<MetadataCandidate>().Where(c => !string.IsNullOrEmpty(c.Key) && !string.IsNullOrEmpty(c.Title)).Take(MaxCandidates)
+                    .Select(c => new MatchCandidate(chosen.Id, c.Key, c.Title, c.OriginalTitle, c.Year, c.Summary,
+                        posters.UrlFor(userId, generation, chosen.Id, ProviderImageKeys.StoredOf(chosen.Id, c.PosterKey))))],
                 StatusCodes.Status200OK);
         }
-        catch (TmdbUnavailableException)
+        catch (ProviderUnavailableException)
         {
-            return ProviderUnavailable("TMDB is not reachable.");
+            return ItemResult<IReadOnlyList<MatchCandidate>>.Fail(StatusCodes.Status503ServiceUnavailable, MetadataRefreshJobHandler.ProviderUnavailableNotice,
+                $"Metadata provider {chosen.Id} is not reachable.");
         }
-
-        static ItemResult<IReadOnlyList<MatchCandidate>> ProviderUnavailable(string message) =>
-            ItemResult<IReadOnlyList<MatchCandidate>>.Fail(StatusCodes.Status503ServiceUnavailable, MetadataRefreshJobHandler.ProviderUnavailableNotice, message);
     }
+
+    /// <summary>What a fix-match needs of an item: kind, title, library settings, the providers serving it and the activity snapshot.</summary>
+    private sealed record MatchTarget(
+        ItemKind Kind, string Title, int? Year, JsonObject? Settings, IReadOnlyList<MetadataProviderInfo> Serving, ProviderSnapshot Snapshot,
+        ItemResult<object>? Refusal);
+
+    /// <summary>
+    /// The item's match target: <c>null</c> when it does not exist. Refused with 400 for seasons, episodes and kinds no
+    /// provider of the list serves, with 409 <c>metadata.no_provider</c> when none of them is active (D169 (5)).
+    /// </summary>
+    private async Task<MatchTarget?> MatchTargetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var row = await db.Items.AsNoTracking().Where(i => i.Id == id)
+            .Select(i => new { i.Kind, i.Title, i.Year, Library = db.Libraries.Where(l => l.Id == i.LibraryId).Select(l => new { l.Type, l.Settings }).Single() })
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (row is null)
+            return null;
+        var settings = Parse(row.Library.Settings);
+        var serving = providerRegistry.EffectiveList(row.Library.Type, settings).Where(p => p.Serves(row.Kind.Value)).ToList();
+        var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
+        ItemResult<object>? refusal = null;
+        if (kinds.RoleOf(row.Kind) is not { } role || !role.IsTopLevel() || serving.Count == 0)
+            refusal = ItemResult<object>.Fail(StatusCodes.Status400BadRequest, ItemErrors.MatchInvalid, "No metadata provider of the library matches this item.");
+        else if (!serving.Any(p => snapshot.IsMetadataActive(p.Id)))
+            refusal = ItemResult<object>.Fail(StatusCodes.Status409Conflict, ItemErrors.NoProvider, "No metadata provider of the library is active.");
+        return new MatchTarget(row.Kind, row.Title, row.Year, settings, serving, snapshot, refusal);
+    }
+
+    private static bool ValidId(IMetadataProvider provider, string key, string value) =>
+        value.Length <= ExternalId.MaxValueLength && (provider.IdentityKeys.Contains(key, StringComparer.Ordinal)
+            ? provider.IsValidId(key, value)
+            : ProviderRules.IsValidExternalId(value));
+
+    private static ItemResult<T> MatchInvalid<T>(string message) =>
+        ItemResult<T>.Fail(StatusCodes.Status400BadRequest, ItemErrors.MatchInvalid, message);
+
+    private static ItemResult<T> NoProvider<T>() =>
+        ItemResult<T>.Fail(StatusCodes.Status409Conflict, ItemErrors.NoProvider, "No searching metadata provider of the library is active.");
 
     /// <summary><c>DELETE /items/{id}?purge=true</c> (D53): synchron prüfen, dann Job <c>item-purge</c>.</summary>
     public async Task<ItemResult<JobEnqueueResult>> PurgeAsync(Guid id, bool purge, Guid actorId, CancellationToken cancellationToken)
@@ -676,13 +757,6 @@ public sealed partial class ItemService(
             return new SettingsError(ItemErrors.FieldInvalid, $"Unknown field '{unknown}', use one of: {string.Join(", ", LockedFields.All)}.");
         return null;
     }
-
-    private static bool IsValidId(string provider, string value) => provider switch
-    {
-        "tmdb" or "tvdb" => Digits().IsMatch(value),
-        "imdb" => Imdb().IsMatch(value),
-        _ => false,
-    };
 
     private sealed record ParentRow(Guid Id, ItemKind Kind, string Title, Guid? ParentId);
 
@@ -746,12 +820,13 @@ public sealed partial class ItemService(
         return parent.ParentId is { } showId && rows.TryGetValue(showId, out var show) && kinds.Is(show.Kind, ItemKindRole.Series) ? show : null;
     }
 
-    /// <summary>The catalogue title of a movie or show: its external id of the catalogue provider (D166), <c>null</c> for other kinds.</summary>
+    /// <summary>
+    /// The catalogue title of a top-level item (D166, D169 (10)): its external id of the first registered catalogue
+    /// provider it has a valid id of, <c>null</c> for seasons, episodes and items without one.
+    /// </summary>
     private CatalogueId? CatalogueIdOf(ItemKind kind, IEnumerable<ExternalId> externalIds) =>
-        kinds.DiscoverKindOf(kind) is not null
-        && externalIds.FirstOrDefault(e => e.Provider == TransitionalCatalogue.TmdbProviderId) is { } external
-        && CatalogueId.TryCreate(external.Provider, external.Value, out var id)
-            ? id
+        kinds.RoleOf(kind) is { } role && role.IsTopLevel()
+            ? catalogues.CatalogueIdOf(externalIds.Select(e => new KeyValuePair<string, string>(e.Provider, e.Value)))
             : null;
 
     /// <summary>A group or an entry: an item whose card and guide entry name the series above it.</summary>
@@ -823,9 +898,9 @@ public sealed partial class ItemService(
                           join p in db.People on c.PersonId equals p.Id
                           where ids.Contains(c.ItemId)
                           orderby c.Order
-                          select new { c.ItemId, c.PersonId, p.Name, p.ProfilePath, p.PhotoPath, c.Kind, c.Role })
+                          select new { c.ItemId, c.PersonId, p.Name, p.ProviderId, p.ProfilePath, p.PhotoPath, c.Kind, c.Role })
             .AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
-        var byItem = rows.ToLookup(r => r.ItemId, r => new ItemCreditView(r.Name, r.Kind, r.Role, r.PersonId, photos.UrlFor(viewer.UserId, generation, r.PersonId, r.ProfilePath, r.PhotoPath)));
+        var byItem = rows.ToLookup(r => r.ItemId, r => new ItemCreditView(r.Name, r.Kind, r.Role, r.PersonId, photos.UrlFor(viewer.UserId, generation, r.PersonId, r.ProviderId, r.ProfilePath, r.PhotoPath)));
         var result = new Dictionary<Guid, List<ItemCreditView>>();
         foreach (var item in items)
         {

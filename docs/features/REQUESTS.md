@@ -34,14 +34,23 @@ approval queue when the user lacks the auto-approve right. Every title shows its
 `POST /requests` `{ kind, catalogueId, is4K, seasons?, targetId?, qualityProfileId?, rootFolderPath?, tags? }` (catalogue id `tmdb:603`, D166; a malformed id answers 400 `discover.id_invalid`, a provider no catalogue serves 404 `discover.not_found`):
 
 1. Rights.
-2. The TMDB title (title, year, poster, tvdb id, seasons with aired episodes, anime flag). TMDB down: 503
+2. The title through the catalogue registry (D169 (5)): the catalogue provider of the id answers title, year, poster,
+   alternate ids (tvdb), seasons with aired episodes and the anime flag. Without any active catalogue provider (ADDONS.md
+   9.2, for example no TMDB key and no addon catalogue) 409 `feature.unavailable` (an unconfigured TMDB answered 503
+   before D169); a provider of this id that is not active 404 `discover.not_found`; the provider down: 503
    `metadata.provider_unavailable`.
-3. Shows: `seasons` lists season numbers TMDB knows (400 `media_request.season_invalid`). Season 0 counts only when
+3. Requestable (D169 (5)): until request backends (contract 1.5.0) only titles of the `tmdb` catalogue can be
+   requested (the ids Radarr and Sonarr add by, `RequestableTitles`); a title of another catalogue provider answers 409
+   `media_request.no_target`. This is not the 9.2 row "requests without a request backend" (`feature.unavailable`):
+   that row is about a missing backend addon, this code about titles no request target serves. Discover titles carry
+   the additive `requestable` (`discoverTitle`, computed by the same helper), so views and the WebUI leave the request
+   action out for them (the request sheet shows the forbidden state).
+4. Shows: `seasons` lists season numbers TMDB knows (400 `media_request.season_invalid`). Season 0 counts only when
    listed; "all" in the dialog and the quick request mean every TMDB season above 0 at request time, future seasons need a new request. A
    show without tvdb id: 409 `media_request.no_tvdb`.
-4. Request target: the chosen one (advanced right) or the default of kind and quality. None: 409
+5. Request target: the chosen one (advanced right) or the default of kind and quality. None: 409
    `media_request.no_target`, a chosen one of another kind or quality: 409 `media_request.target_invalid`.
-5. Duplicates and presence per quality, over every library (a title in a library the requester cannot see is not
+6. Duplicates and presence per quality, over every library (a title in a library the requester cannot see is not
    downloaded again):
    - movies: an open request (`Pending`, `Approved`, `Sent`) of the same quality: 409 `media_request.duplicate`; a
      local version in that quality: 409 `media_request.already_available`; held in Sonarr/Radarr in that quality
@@ -51,10 +60,10 @@ approval queue when the user lacks the auto-approve right. Every title shows its
      `already_available`. The answer lists the seasons actually requested;
    - a season is present in a quality when every aired episode (TMDB air date up to today) has a local version in
      that quality. A season without aired episodes is never present.
-6. Quota, on the seasons actually requested.
-7. With the auto-approve right of the quality the request is stored as `Approved` and sent at once, otherwise it
+7. Quota, on the seasons actually requested.
+8. With the auto-approve right of the quality the request is stored as `Approved` and sent at once, otherwise it
    is `Pending`.
-8. The title goes onto the requester's watchlist (the item when one is visible, otherwise a Discover watchlist
+9. The title goes onto the requester's watchlist (the item when one is visible, otherwise a Discover watchlist
    entry); an existing entry stays.
 
 Two users never hold two open requests for the same title, quality and season, also across services: the create
@@ -230,7 +239,10 @@ an operator added them directly in *arr.
 
 `media_request.*`: `not_found`, `forbidden`, `advanced_forbidden`, `quota_exceeded`, `season_invalid`, `no_tvdb`,
 `no_target`, `target_invalid`, `duplicate`, `already_available`, `invalid_state`, `arr_unreachable`, `arr_refused`,
-`season_unknown`, `arr_entry_gone`, `arr_instance_gone`, notice `send_failed`. Users API: `user.quota_invalid`,
+`season_unknown`, `arr_entry_gone`, `arr_instance_gone`, notice `send_failed`. `no_target` also answers a title of a catalogue
+provider no request target serves (D169 (5)). Without any active catalogue provider `createRequest` of a Discover title
+answers 409 `feature.unavailable` (ADDONS.md 9.2); approve, retry and resend of stored requests continue from the stored
+request data, and the request sync skips its title lookups. Users API: `user.quota_invalid`,
 `user.guest_no_requests`. `request.*` stays the generic HTTP layer.
 
 ## Data, export and deletion

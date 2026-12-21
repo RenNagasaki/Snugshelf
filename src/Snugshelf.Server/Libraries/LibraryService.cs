@@ -11,6 +11,7 @@ using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.Core.Scheduling;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
@@ -78,6 +79,7 @@ public sealed partial class LibraryService(
     ILibraryTypeRegistry libraryTypes,
     IEnumerable<IItemPurgeParticipant> purgeParticipants,
     IEnumerable<ISettingsValidator> settingsValidators,
+    IEnumerable<ICoreSettingsImpact> coreImpacts,
     IItemPurger purger,
     IJobScheduler scheduler,
     IJobLock locks,
@@ -101,7 +103,7 @@ public sealed partial class LibraryService(
     public const string ScanScheduleInvalidCode = "library.scan_schedule_invalid";
     public const string BusyCode = "library.busy";
     public const string NotDeletingCode = "library.not_deleting";
-    public const string SettingsInvalidCode = "library.settings_invalid";
+    public const string SettingsInvalidCode = LibrarySettingsErrors.SettingsInvalid;
     public const string NoItemsCode = "library.no_items";
     public const string FoldersNotAllowedCode = "library.folders_not_allowed";
 
@@ -212,19 +214,31 @@ public sealed partial class LibraryService(
         // Zuordnung per metadata-refresh, danach das Event. Rematch (FileNumbering) stellt direkt einen import-rematch der Bibliothek ein.
         // D66 Punkt 4: Ein neues RatingCountry holt per metadata-refresh die Freigaben des neuen Landes und bewertet neu
         // (keine lokale Neuberechnung). Beides in einem Auftrag, der Scheduler führt wartende zusammen.
+        // D169 (4): the core keys add their own impact for every type (the stronger identity impact wins).
+        var settingsAfter = ParseSettings(library.Settings);
         var impact = input.Settings is not null && libraryTypes.Find(library.Type) is { } handler
-            ? handler.SettingsAffectIdentity(settingsBefore, ParseSettings(library.Settings))
+            ? handler.SettingsAffectIdentity(settingsBefore, settingsAfter)
             : IdentityImpact.None;
+        var coreRefresh = false;
+        if (input.Settings is not null)
+        {
+            foreach (var core in coreImpacts)
+            {
+                var coreImpact = core.Of(library.Type, settingsBefore, settingsAfter);
+                impact = CoreSettingsImpact.Stronger(impact, coreImpact.Identity);
+                coreRefresh |= coreImpact.Refresh;
+            }
+        }
         var orderingChanged = impact == IdentityImpact.RefreshThenRematch;
         var defaultChanged = kinds.ForLibraryType(library.Type).Any(d => d.Flags.HasFlag(ItemKindFlags.FillerCapable) && d.ContentKind is null)
-            && ClipRules.DefaultAgeRating(settingsBefore) != ClipRules.DefaultAgeRating(ParseSettings(library.Settings));
+            && ClipRules.DefaultAgeRating(settingsBefore) != ClipRules.DefaultAgeRating(settingsAfter);
         if (impact == IdentityImpact.Rematch)
         {
             // FileNumbering (D48): kein Refresh, direkt ein gebündelter Neuabgleich der Bibliothek.
             await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.ImportRematch, null, null,
                 new Snugshelf.Core.Import.ImportRematchJobParameters(LibraryIds: [library.Id])), cancellationToken).ConfigureAwait(false);
         }
-        if (orderingChanged || defaultChanged || library.RatingCountry != countryBefore)
+        if (orderingChanged || coreRefresh || defaultChanged || library.RatingCountry != countryBefore)
         {
             await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.MetadataRefresh, JobTargetTypes.Library, library.Id,
                 new MetadataRefreshJobParameters(OrderingChanged: orderingChanged)), cancellationToken).ConfigureAwait(false);
@@ -319,19 +333,11 @@ public sealed partial class LibraryService(
     /// <summary>
     /// Schlüssel in <c>Library.Settings</c> stehen bei den eingebauten Typen in PascalCase (DATA_MODEL, z. B. <c>EpisodeOrdering</c>),
     /// die Handler lesen sie so. Clients mit camelCase-Serialisierung schicken <c>episodeOrdering</c>: Der erste Buchstabe wird groß.
-    /// An addon type (or a type no handler serves at this start, which only an addon can be) gets its keys exactly as sent.
+    /// An addon type (or a type no handler serves at this start, which only an addon can be) gets its keys exactly as sent,
+    /// except the core keys of <see cref="CoreLibrarySettings.Keys"/>, which every type stores in PascalCase (D169 (4)).
     /// </summary>
-    private static JsonObject CanonicalSettings(ILibraryTypeHandler? handler, JsonObject settings)
-    {
-        var builtIn = handler is { AddonId: null };
-        var result = new JsonObject();
-        foreach (var (key, value) in settings)
-        {
-            var canonical = !builtIn || key.Length == 0 ? key : char.ToUpperInvariant(key[0]) + key[1..];
-            result[canonical] = value?.DeepClone();
-        }
-        return result;
-    }
+    private static JsonObject CanonicalSettings(ILibraryTypeHandler? handler, JsonObject settings) =>
+        CoreLibrarySettings.Canonicalize(settings, allKeys: handler is { AddonId: null });
 
     private static JsonObject? ParseSettings(string? json)
     {
@@ -399,7 +405,7 @@ public sealed partial class LibraryService(
                 return LibraryResult.Fail(StatusCodes.Status400BadRequest, refused.Code, refused.Message);
             foreach (var validator in settingsValidators)
             {
-                if (validator.ValidateLibrarySettings(library.Type, typeSettings) is { } invalid)
+                if (validator.ValidateLibrarySettings(library, typeSettings) is { } invalid)
                     return LibraryResult.Fail(StatusCodes.Status400BadRequest, invalid.Code, invalid.Message);
             }
             var json = typeSettings.ToJsonString();

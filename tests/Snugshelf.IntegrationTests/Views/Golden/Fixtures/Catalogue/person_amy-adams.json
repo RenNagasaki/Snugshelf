@@ -1,0 +1,1493 @@
+{
+  "route": "person/{amy-adams}",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "person/{amy-adams}",
+      "title": "Amy Adams",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "image",
+                "v": 1,
+                "props": {
+                  "url": {
+                    "$bind": "view.poster"
+                  },
+                  "aspect": "2:3"
+                },
+                "a11y": {
+                  "decorative": true
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "name"
+                  },
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "knownFor"
+                  },
+                  "style": "secondary"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "biography"
+                  },
+                  "style": "body"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "PersonView",
+            "item": {
+              "id": "{amy-adams}",
+              "name": "Amy Adams",
+              "photoUrl": null,
+              "items": [
+                {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "biography": "Amy Lou Adams is an American actress.",
+              "birthDate": "1974-08-20",
+              "deathDate": null,
+              "birthPlace": "Vicenza, Italy",
+              "knownFor": "Acting",
+              "labels": {},
+              "view": {
+                "route": "person/{amy-adams}"
+              }
+            },
+            "source": {
+              "operation": "getPerson",
+              "url": "/api/v1/people/{amy-adams}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "titles",
+          "title": "Im Regal",
+          "block": {
+            "type": "grid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?personId={amy-adams}&sort=title&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "other",
+          "title": "Weitere Titel",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:72413",
+                "title": "Sharp Objects",
+                "year": 2018,
+                "overview": null,
+                "posterUrl": "api/v1/images/tmdb/sharp.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 79,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2018"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:72413",
+                  "poster": "api/v1/images/tmdb/sharp.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:329865",
+                "title": "Arrival",
+                "year": 2016,
+                "overview": null,
+                "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 76,
+                "itemId": "{arrival}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "available",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2016",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:329865",
+                  "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:4523",
+                "title": "Enchanted",
+                "year": 2007,
+                "overview": null,
+                "posterUrl": "api/v1/images/tmdb/enchanted.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 68,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2007"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:4523",
+                  "poster": "api/v1/images/tmdb/enchanted.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:9999",
+                "title": "Untitled Project",
+                "year": null,
+                "overview": null,
+                "posterUrl": null,
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {},
+                "view": {
+                  "route": "discover/movie/tmdb:9999"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getPersonTitles",
+              "url": "/api/v1/people/{amy-adams}/titles",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "person/{amy-adams}",
+      "title": "Amy Adams",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "personHeader",
+            "v": 1,
+            "props": {
+              "name": {
+                "$bind": "name"
+              },
+              "photo": {
+                "$bind": "view.poster"
+              },
+              "knownFor": {
+                "$bind": "knownFor"
+              },
+              "biography": {
+                "$bind": "biography"
+              }
+            }
+          },
+          "data": {
+            "model": "PersonView",
+            "item": {
+              "id": "{amy-adams}",
+              "name": "Amy Adams",
+              "photoUrl": null,
+              "items": [
+                {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "biography": "Amy Lou Adams is an American actress.",
+              "birthDate": "1974-08-20",
+              "deathDate": null,
+              "birthPlace": "Vicenza, Italy",
+              "knownFor": "Acting",
+              "labels": {},
+              "view": {
+                "route": "person/{amy-adams}"
+              }
+            },
+            "source": {
+              "operation": "getPerson",
+              "url": "/api/v1/people/{amy-adams}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "titles",
+          "title": "Im Regal",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "watched": {
+                  "$bind": "userState.watched"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?personId={amy-adams}&sort=title&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "other",
+          "title": "Weitere Titel",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:72413",
+                "title": "Sharp Objects",
+                "year": 2018,
+                "overview": null,
+                "posterUrl": "api/v1/images/tmdb/sharp.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 79,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2018"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:72413",
+                  "poster": "api/v1/images/tmdb/sharp.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:329865",
+                "title": "Arrival",
+                "year": 2016,
+                "overview": null,
+                "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 76,
+                "itemId": "{arrival}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "available",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2016",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:329865",
+                  "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:4523",
+                "title": "Enchanted",
+                "year": 2007,
+                "overview": null,
+                "posterUrl": "api/v1/images/tmdb/enchanted.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 68,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2007"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:4523",
+                  "poster": "api/v1/images/tmdb/enchanted.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:9999",
+                "title": "Untitled Project",
+                "year": null,
+                "overview": null,
+                "posterUrl": null,
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {},
+                "view": {
+                  "route": "discover/movie/tmdb:9999"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getPersonTitles",
+              "url": "/api/v1/people/{amy-adams}/titles",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "person/{amy-adams}",
+      "title": "Amy Adams",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "personHeader",
+            "v": 1,
+            "props": {
+              "name": {
+                "$bind": "name"
+              },
+              "photo": {
+                "$bind": "view.poster"
+              },
+              "knownFor": {
+                "$bind": "knownFor"
+              },
+              "biography": {
+                "$bind": "biography"
+              }
+            }
+          },
+          "data": {
+            "model": "PersonView",
+            "item": {
+              "id": "{amy-adams}",
+              "name": "Amy Adams",
+              "photoUrl": null,
+              "items": [
+                {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "biography": "Amy Lou Adams is an American actress.",
+              "birthDate": "1974-08-20",
+              "deathDate": null,
+              "birthPlace": "Vicenza, Italy",
+              "knownFor": "Acting",
+              "labels": {},
+              "view": {
+                "route": "person/{amy-adams}"
+              }
+            },
+            "source": {
+              "operation": "getPerson",
+              "url": "/api/v1/people/{amy-adams}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "titles",
+          "title": "Im Regal",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "watched": {
+                  "$bind": "userState.watched"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?personId={amy-adams}&sort=title&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "other",
+          "title": "Weitere Titel",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:72413",
+                "title": "Sharp Objects",
+                "year": 2018,
+                "overview": null,
+                "posterUrl": "api/v1/images/tmdb/sharp.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 79,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2018"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:72413",
+                  "poster": "api/v1/images/tmdb/sharp.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:329865",
+                "title": "Arrival",
+                "year": 2016,
+                "overview": null,
+                "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 76,
+                "itemId": "{arrival}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "available",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2016",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:329865",
+                  "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:4523",
+                "title": "Enchanted",
+                "year": 2007,
+                "overview": null,
+                "posterUrl": "api/v1/images/tmdb/enchanted.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 68,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2007"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:4523",
+                  "poster": "api/v1/images/tmdb/enchanted.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:9999",
+                "title": "Untitled Project",
+                "year": null,
+                "overview": null,
+                "posterUrl": null,
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {},
+                "view": {
+                  "route": "discover/movie/tmdb:9999"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getPersonTitles",
+              "url": "/api/v1/people/{amy-adams}/titles",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "person/{amy-adams}",
+      "title": "Amy Adams",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "personHeader",
+            "v": 1,
+            "props": {
+              "name": {
+                "$bind": "name"
+              },
+              "photo": {
+                "$bind": "view.poster"
+              },
+              "knownFor": {
+                "$bind": "knownFor"
+              },
+              "biography": {
+                "$bind": "biography"
+              }
+            }
+          },
+          "data": {
+            "model": "PersonView",
+            "item": {
+              "id": "{amy-adams}",
+              "name": "Amy Adams",
+              "photoUrl": null,
+              "items": [
+                {
+                  "id": "{arrival}",
+                  "libraryId": "{lib-movies}",
+                  "kind": "movie",
+                  "title": "Arrival",
+                  "year": 2016,
+                  "indexNumber": null,
+                  "parentIndexNumber": null,
+                  "showId": null,
+                  "showTitle": null,
+                  "poster": {
+                    "id": "{image-arrival-poster}",
+                    "kind": "poster",
+                    "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                    "blurHash": null
+                  },
+                  "userState": {
+                    "watched": false,
+                    "playCount": 0,
+                    "favorite": true,
+                    "rating": null,
+                    "lastPlayedAt": null,
+                    "positionTicks": 0,
+                    "unwatchedCount": null,
+                    "watchlist": false
+                  },
+                  "runtimeSeconds": null,
+                  "deleteAt": null,
+                  "labels": {
+                    "subtitle": "2016"
+                  },
+                  "view": {
+                    "route": "item/{arrival}",
+                    "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                  }
+                }
+              ],
+              "biography": "Amy Lou Adams is an American actress.",
+              "birthDate": "1974-08-20",
+              "deathDate": null,
+              "birthPlace": "Vicenza, Italy",
+              "knownFor": "Acting",
+              "labels": {},
+              "view": {
+                "route": "person/{amy-adams}"
+              }
+            },
+            "source": {
+              "operation": "getPerson",
+              "url": "/api/v1/people/{amy-adams}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "titles",
+          "title": "Im Regal",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "watched": {
+                  "$bind": "userState.watched"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "ItemCard",
+            "items": [
+              {
+                "id": "{arrival}",
+                "libraryId": "{lib-movies}",
+                "kind": "movie",
+                "title": "Arrival",
+                "year": 2016,
+                "indexNumber": null,
+                "parentIndexNumber": null,
+                "showId": null,
+                "showTitle": null,
+                "poster": {
+                  "id": "{image-arrival-poster}",
+                  "kind": "poster",
+                  "url": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}",
+                  "blurHash": null
+                },
+                "userState": {
+                  "watched": false,
+                  "playCount": 0,
+                  "favorite": true,
+                  "rating": null,
+                  "lastPlayedAt": null,
+                  "positionTicks": 0,
+                  "unwatchedCount": null,
+                  "watchlist": false
+                },
+                "runtimeSeconds": null,
+                "deleteAt": null,
+                "labels": {
+                  "subtitle": "2016"
+                },
+                "view": {
+                  "route": "item/{arrival}",
+                  "poster": "api/v1/images/{image-arrival-poster}?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listItems",
+              "url": "/api/v1/items?personId={amy-adams}&sort=title&limit=60",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "item-state",
+            "library-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "other",
+          "title": "Weitere Titel",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "show",
+                "catalogueId": "tmdb:72413",
+                "title": "Sharp Objects",
+                "year": 2018,
+                "overview": null,
+                "posterUrl": "api/v1/images/tmdb/sharp.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 79,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2018"
+                },
+                "view": {
+                  "route": "discover/show/tmdb:72413",
+                  "poster": "api/v1/images/tmdb/sharp.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:329865",
+                "title": "Arrival",
+                "year": 2016,
+                "overview": null,
+                "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 76,
+                "itemId": "{arrival}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "available",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2016",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:329865",
+                  "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:4523",
+                "title": "Enchanted",
+                "year": 2007,
+                "overview": null,
+                "posterUrl": "api/v1/images/tmdb/enchanted.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 68,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2007"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:4523",
+                  "poster": "api/v1/images/tmdb/enchanted.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:9999",
+                "title": "Untitled Project",
+                "year": null,
+                "overview": null,
+                "posterUrl": null,
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {},
+                "view": {
+                  "route": "discover/movie/tmdb:9999"
+                }
+              }
+            ],
+            "source": {
+              "operation": "getPersonTitles",
+              "url": "/api/v1/people/{amy-adams}/titles",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

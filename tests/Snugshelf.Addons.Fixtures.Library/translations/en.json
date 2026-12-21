@@ -19,5 +19,9 @@
   "notificationKinds.new-book": "New book",
   "notifications.new-book": "New book on your shelf: {title}",
   "problems.shelf_full": "The shelf is full.",
-  "problems.shelf_color_invalid": "A shelf colour has at most 20 characters."
+  "problems.shelf_color_invalid": "A shelf colour has at most 20 characters.",
+  "metadataProviders.bookdb": "BookDB",
+  "metadataProviders.bookdb.volume": "By volume",
+  "catalogueProviders.bookdb": "BookDB",
+  "catalogueLists.bookdb.new-books": "New books"
 }

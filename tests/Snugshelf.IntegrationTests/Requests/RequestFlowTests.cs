@@ -7,6 +7,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.IntegrationTests.Database;
+using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.IntegrationTests.Arr;
@@ -249,6 +250,42 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         await rig.Sync.RunAsync(Ct);
         var gone = await rig.RowAsync(failed.Id);
         Assert.Equal((MediaRequestStatus.Failed, RequestErrors.ArrInstanceGone, (Guid?)null), (gone.Status, gone.FailureCode, gone.ServiceId));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Without_a_catalogue_provider_approve_and_retry_go_on_from_the_stored_request_and_requests_stay_listed(DatabaseKind kind)
+    {
+        await using var rig = await RequestRig.StartAsync(kind, postgres, s => FakeProviders.Use(s, new FakeWeb(), withTmdb: false));
+        await rig.SonarrAsync();
+        rig.Scenario("sonarr.test").Lookups.Add(RequestRig.SeriesLookup(0, 1, 2, 3));
+        var user = await rig.UserAsync("ann");
+        void Show(MediaRequest r, int season, MediaRequestStatus status) =>
+            (r.Kind, r.CatalogueKey, r.Title, r.AlternateIds, r.Seasons, r.Status) =
+            (DiscoverKind.Show, "1399", "Game of Thrones", new() { [TransitionalCatalogue.TvdbProviderId] = "121361" }, [season], status);
+        var pending = await rig.AddRowAsync(user, r => Show(r, 1, MediaRequestStatus.Pending));
+        var failed = await rig.AddRowAsync(user, r =>
+        {
+            Show(r, 2, MediaRequestStatus.Failed);
+            r.FailureCode = RequestErrors.ArrUnreachable;
+        });
+        rig.Arr.Log.Clear();
+
+        var approved = await RequestRig.ReadAsync<RequestView>(await rig.AsAdminAsync(HttpMethod.Post, $"/requests/{pending.Id}/approve", new { version = pending.Version }));
+
+        Assert.Equal((MediaRequestStatus.Sent, "1"), (approved.Status, string.Join(",", approved.Seasons!)));
+        Assert.Equal(["POST sonarr.test/api/v3/series"], rig.Writes());
+        Assert.Equal("""[{"seasonNumber":0,"monitored":false},{"seasonNumber":1,"monitored":true},{"seasonNumber":2,"monitored":false},{"seasonNumber":3,"monitored":false}]""",
+            rig.Body(HttpMethod.Post, "sonarr.test", "/api/v3/series")["seasons"]!.ToJsonString());
+
+        rig.Arr.Log.Clear();
+        var retried = await RequestRig.ReadAsync<RequestView>(await rig.AsAdminAsync(HttpMethod.Post, $"/requests/{failed.Id}/retry"));
+
+        Assert.Equal((MediaRequestStatus.Sent, (string?)null, "2"), (retried.Status, retried.FailureCode, string.Join(",", retried.Seasons!)));
+        Assert.Equal(["POST sonarr.test/api/v3/seasonpass", "POST sonarr.test/api/v3/command"], rig.Writes());
+        var listed = await RequestRig.ReadAsync<RequestPage>(await rig.AsAdminAsync(HttpMethod.Get, "/requests?scope=all"));
+        Assert.Equal(new[] { pending.Id, failed.Id }.Order(), listed.Items.Select(i => i.Id).Order());
+        Assert.All(listed.Items, i => Assert.Equal(MediaRequestStatus.Sent, i.Status));
     }
 
     [Theory]

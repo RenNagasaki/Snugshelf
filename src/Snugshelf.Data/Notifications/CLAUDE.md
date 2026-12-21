@@ -35,8 +35,11 @@ events `notification` and `notification-prefs` in `src/Snugshelf.Core/Events/Not
   `RequestRights.MayRequest`; 4K requests dedupe with `:4k`), `EpisodeOnShelfNotifier` (watchers who see the episode
   and had the show on the watchlist before it arrived), job `episode-air-check` (`EpisodeAirCheckJob`, rules in
   `EpisodeAirRules`: window from `ServerSettings.EpisodeAirCheckedThrough` to today in the server time zone, first run
-  only records the date, specials skipped, TMDB down fails the job with `metadata.provider_unavailable` and keeps the
-  window, without a TMDB key only the date moves) and `EpisodeAirCheckScheduler` (hourly `Task.Delay`, enqueues when the
+  only records the date, specials skipped; D169 (11): watchers per catalogue id of every registered catalogue provider,
+  aired entries from `ICatalogueProvider.GetAiredEpisodesAsync`, dedupe `aired:<key>:<s>x<e>` with payload `tmdbId` for
+  TMDB titles and `aired:<provider>:<key>:<s>x<e>` with `catalogueId` for others; a provider outage fails the job with
+  `metadata.provider_unavailable` and keeps the window, without any active catalogue provider only the date moves,
+  counter `catalogue-missing`) and `EpisodeAirCheckScheduler` (hourly `Task.Delay`, enqueues when the
   date is behind and no job is queued or running). `RequestSync` publishes `RequestBecameAvailable` on `Sent -> Available`
   after its commit.
 - **Texts:** `Server/Localization/NotificationTexts` (`INotificationTexts`: `Label` for the switches, `Line` for `text`;
@@ -45,3 +48,9 @@ events `notification` and `notification-prefs` in `src/Snugshelf.Core/Events/Not
   `Server.Tests/Localization/NotificationTextsTests`, `IntegrationTests/Notifications/` (`NotificationTests`,
   `EpisodeOnShelfTests`, `RequestAvailableTests`, `EpisodeAirCheckTests`), `IntegrationTests/Addons/AddonNotificationTests`,
   `IntegrationTests/Database/WiderAddonKeysTests`, E2E `web/e2e/notifications.spec.ts`.
+
+## Notification kind registry (Core)
+
+Moved verbatim from `src/Snugshelf.Core/CLAUDE.md` (2026-12-21, size budget).
+
+- **Notification kind registry (D168 (9)):** `Notifications/NotificationContracts.cs` `INotificationKinds` is the list of valid kinds: `NotificationKinds.Core` first, then `<addonId>:<name>` of available addons (host `AddonNotificationKinds`, asked per call). `NotificationKinds.Core` is read only by the registries (`ArchitectureTests/RegistrySourceScans`); a kind outside the registry is refused by the publisher, hidden from list and unread count, kept in stored prefs (`NotificationPrefsJson.Stored`). Client event `addons-changed` (`Events/IClientEvent.cs`, every signed-in user) after `setAddonEnabled`.

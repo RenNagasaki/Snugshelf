@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.OpenApi;
 using Snugshelf.Server.Addons.Registries;
+using Snugshelf.Server.Localization;
 using Snugshelf.Server.Views.Engine.Blocks;
 using Snugshelf.Server.Views.Root;
 using Snugshelf.Server.Views.Routes.Other;
@@ -20,6 +21,7 @@ public static class ViewEngineServices
         services.AddSingleton<ApiOperationIndex>();
         services.AddSingleton<ViewModels>();
         services.AddSingleton<ViewFeatures>();
+        services.AddSingleton<CatalogueLabels>();
         services.AddSingleton<ViewDispatch>();
         services.AddSingleton<DefaultItemViewBuilder>();
         services.AddSingleton<DefaultLibraryViewBuilder>();

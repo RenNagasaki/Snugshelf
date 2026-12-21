@@ -8,7 +8,8 @@ import type { ItemSlotProps } from '../item/slots';
 import { ErrorText } from '../ui/forms';
 import { IconButton } from '../ui/IconButton';
 import { itemKeys, type ItemDetail } from '../ui/items';
-import { episodeOrderings } from '../ui/libraries';
+import { fileOrdering, libraryProviders, orderingOptions, useMetadataProviders } from '../metadata/providers';
+import { useLibraries, useLibraryTypes } from '../ui/libraries';
 import {
   addTerm,
   draftFromItem,
@@ -186,7 +187,7 @@ export function ItemEditor({ item, onClose: closed }: { readonly item: ItemDetai
           {field('contentRating', t('itemEdit.fields.contentRating'), (id, d) => (
             <input id={id} aria-describedby={d} value={draft.contentRating} onChange={(e) => { set('contentRating', e.target.value); }} />
           ))}
-          {base.kind === 'show' && <OrderingField value={draft.episodeOrdering} onChange={(v) => { set('episodeOrdering', v); }} />}
+          {base.kind === 'show' && <OrderingField libraryId={base.libraryId} value={draft.episodeOrdering} onChange={(v) => { set('episodeOrdering', v); }} />}
         </div>
         {field('summary', t('itemEdit.fields.summary'), (id, d) => (
           <textarea id={id} aria-describedby={d} rows={5} value={draft.summary} onChange={(e) => { set('summary', e.target.value); }} />
@@ -263,10 +264,28 @@ function EditorField({
   );
 }
 
-function OrderingField({ value, onChange }: { readonly value: string; readonly onChange: (value: string) => void }) {
+/** Per-series ordering (D48, decision 8): `file` and the orderings of the providers in the library's effective list. */
+function OrderingField({
+  libraryId,
+  value,
+  onChange,
+}: {
+  readonly libraryId: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+}) {
   const { t } = useTranslation();
   const id = useId();
-  const options = [...new Set<string>(['', ...episodeOrderings, value])];
+  const libraries = useLibraries();
+  const types = useLibraryTypes();
+  const providers = useMetadataProviders();
+  const library = libraries.data?.find((l) => l.id === libraryId);
+  const options = orderingOptions(libraryProviders(library, types.data?.get(library?.type ?? ''), providers.data), value);
+  const labelOf = (o: (typeof options)[number]) => {
+    const label = o.value === fileOrdering ? t('admin.libraries.orderings.file') : (o.label ?? o.value);
+    if (o.unavailable) return t('admin.libraries.orderingUnavailable', { label });
+    return o.inactive ? t('admin.libraries.orderingInactive', { label }) : label;
+  };
   return (
     <div className="field">
       <label htmlFor={id}>{t('itemEdit.fields.episodeOrdering')}</label>
@@ -277,9 +296,10 @@ function OrderingField({ value, onChange }: { readonly value: string; readonly o
           onChange(e.target.value);
         }}
       >
+        <option value="">{t('itemEdit.orderingLibrary')}</option>
         {options.map((o) => (
-          <option key={o} value={o}>
-            {o === '' ? t('itemEdit.orderingLibrary') : t(`admin.libraries.orderings.${o}`, { defaultValue: o })}
+          <option key={o.value} value={o.value} disabled={o.inactive && o.value !== value}>
+            {labelOf(o)}
           </option>
         ))}
       </select>

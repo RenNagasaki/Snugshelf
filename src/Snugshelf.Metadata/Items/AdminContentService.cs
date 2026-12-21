@@ -2,6 +2,8 @@ using System.Linq.Expressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Catalogue;
+using Snugshelf.Core.Catalogue.Providers;
+using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
@@ -9,13 +11,13 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Metadata.Images;
-using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.Metadata.Items;
 
 /// <summary>
 /// Match state of a movie or show in the admin content overview (D155 (8)), derived from the item: <see cref="Unmatched"/>
-/// without a tmdb, imdb or tvdb id (the rule of <c>GET /libraries/{id}/unmatched</c>), <see cref="Manual"/> with an id and
+/// without an external id of an identity key of its library's effective provider list (the rule of
+/// <c>GET /libraries/{id}/unmatched</c>, D169 (4)), <see cref="Manual"/> with an id and
 /// locked external ids (a fix-match), <see cref="Matched"/> with an id found by the scan or the refresh.
 /// </summary>
 public enum AdminMatchState
@@ -37,7 +39,8 @@ public enum AdminContentSort
 
 /// <summary>
 /// One row of the admin content overview. <see cref="Poster"/> is signed like item images (relative to <c>Http:BaseUrl</c>),
-/// <c>null</c> without a poster; <see cref="CatalogueId"/> (D166) is <c>null</c> without an external id of the catalogue provider.
+/// <c>null</c> without a poster; <see cref="CatalogueId"/> (D166, D169 (10)) is the item's catalogue id from the external ids of
+/// the first registered catalogue provider with a valid key, <c>null</c> without one.
 /// </summary>
 public sealed record AdminContentRow(
     Guid Id, Guid LibraryId, ItemKind Kind, string Title, int? Year, ItemImageView? Poster, AdminMatchState MatchState, CatalogueId? CatalogueId,
@@ -54,7 +57,8 @@ public sealed record AdminContentQuery(
 /// Admin content overview (D155 (8)): the movies and shows of <c>VisibleItemsFor(ItemViewer.Admin)</c> (not removed, library
 /// not being deleted, no clips) with search over the folded titles, the unmatched filter, sort and page-number paging.
 /// </summary>
-public sealed class AdminContentService(IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, IItemKinds kinds)
+public sealed class AdminContentService(
+    IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, IItemKinds kinds, IMetadataProviderRegistry metadata, ICatalogueProviderRegistry catalogue)
 {
     public const int DefaultPageSize = 50;
     public const int MaxPageSize = 200;
@@ -85,16 +89,18 @@ public sealed class AdminContentService(IDbContextFactory<SnugshelfDbContext> co
         if (!string.IsNullOrEmpty(text) && TextKeys.Fold(text) is { Length: > 0 } folded)
             filtered = filtered.Where(i => i.SearchText.Contains(folded));
 
-        var identity = MetadataRefresher.IdentityProviderNames.ToList();
+        var identity = await IdentityAsync(db, cancellationToken).ConfigureAwait(false);
         var marker = LockedExternalIds;
-        var provider = TransitionalCatalogue.TmdbProviderId;
-        var rows = filtered.Select(i => new Row
+        var providers = catalogue.All.Select(p => p.Id).ToList();
+        var position = RegistryPosition(providers);
+        Expression<Func<Item, bool, Row>> template = (i, hasIdentity) => new Row
         {
             Item = i,
-            HasIdentity = db.ExternalIds.Any(e => e.ItemId == i.Id && identity.Contains(e.Provider)),
+            HasIdentity = hasIdentity,
             Locked = i.LockedFields.Contains(marker),
-            CatalogueKey = db.ExternalIds.Where(e => e.ItemId == i.Id && e.Provider == provider).Select(e => e.Value).FirstOrDefault(),
-        });
+            CatalogueKey = db.ExternalIds.Where(e => e.ItemId == i.Id && providers.Contains(e.Provider)).OrderBy(position).Select(e => e.Value).FirstOrDefault(),
+        };
+        var rows = filtered.Select(Project(db, template, identity));
         if (query.Unmatched)
             rows = rows.Where(r => !r.HasIdentity);
 
@@ -106,6 +112,9 @@ public sealed class AdminContentService(IDbContextFactory<SnugshelfDbContext> co
         var ids = page.Select(r => r.Item.Id).ToList();
         var posters = (await db.ItemImages.AsNoTracking().Where(i => ids.Contains(i.ItemId) && i.Kind == ImageKind.Poster)
             .ToListAsync(cancellationToken).ConfigureAwait(false)).ToLookup(i => i.ItemId);
+        var externalIds = (await db.ExternalIds.AsNoTracking().Where(e => ids.Contains(e.ItemId) && providers.Contains(e.Provider))
+            .Select(e => new { e.ItemId, e.Provider, e.Value }).ToListAsync(cancellationToken).ConfigureAwait(false))
+            .ToLookup(e => e.ItemId, e => KeyValuePair.Create(e.Provider, e.Value.Trim()));
         var generation = await TokenGenerations.OfAsync(db, adminId, cancellationToken).ConfigureAwait(false);
         var result = page.Select(r =>
         {
@@ -113,13 +122,50 @@ public sealed class AdminContentService(IDbContextFactory<SnugshelfDbContext> co
             return new AdminContentRow(
                 r.Item.Id, r.Item.LibraryId, r.Item.Kind, r.Item.Title, r.Item.Year,
                 poster is null ? null : new ItemImageView(poster.Id, poster.Kind, items.ImageUrl(adminId, generation, poster.Id), poster.BlurHash),
-                StateOf(r.HasIdentity, r.Locked), CatalogueIdOf(provider, r.CatalogueKey), r.Item.AddedAt);
+                StateOf(r.HasIdentity, r.Locked), catalogue.CatalogueIdOf(externalIds[r.Item.Id]), r.Item.AddedAt);
         }).ToList();
         return new ItemResult<AdminContentPage>(new AdminContentPage(result, total, query.Page, query.PageSize), StatusCodes.Status200OK);
     }
 
-    private static CatalogueId? CatalogueIdOf(string provider, string? key) =>
-        key is not null && CatalogueId.TryCreate(provider, key, out var id) ? id : null;
+    /// <summary>The libraries grouped by their identity keys (D169 (4)), so the filter needs one condition per distinct key set.</summary>
+    private async Task<List<(List<Guid> Libraries, List<string> Keys)>> IdentityAsync(SnugshelfDbContext db, CancellationToken cancellationToken)
+    {
+        var libraries = await db.Libraries.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. libraries.Select(l => (l.Id, Keys: metadata.IdentityKeys(l).Order(StringComparer.Ordinal).ToList()))
+            .GroupBy(l => string.Join('\n', l.Keys), StringComparer.Ordinal)
+            .Where(g => g.First().Keys.Count > 0)
+            .Select(g => (g.Select(l => l.Id).ToList(), g.First().Keys))];
+    }
+
+    /// <summary>The position of an external id's provider in <paramref name="providers"/> (registry order), as one SQL <c>CASE</c>.</summary>
+    private static Expression<Func<ExternalId, int>> RegistryPosition(IReadOnlyList<string> providers)
+    {
+        var id = Expression.Parameter(typeof(ExternalId), "e");
+        var provider = Expression.Property(id, nameof(ExternalId.Provider));
+        Expression position = Expression.Constant(providers.Count);
+        for (var i = providers.Count - 1; i >= 0; i--)
+            position = Expression.Condition(Expression.Equal(provider, Expression.Constant(providers[i])), Expression.Constant(i), position);
+        return Expression.Lambda<Func<ExternalId, int>>(position, id);
+    }
+
+    /// <summary><paramref name="template"/> with its flag replaced by "has an external id of an identity key of its library".</summary>
+    private static Expression<Func<Item, Row>> Project(
+        SnugshelfDbContext db, Expression<Func<Item, bool, Row>> template, List<(List<Guid> Libraries, List<string> Keys)> identity)
+    {
+        var item = template.Parameters[0];
+        Expression has = Expression.Constant(false);
+        foreach (var (libraries, keys) in identity)
+        {
+            Expression<Func<Item, bool>> part = i => libraries.Contains(i.LibraryId) && db.ExternalIds.Any(e => e.ItemId == i.Id && keys.Contains(e.Provider));
+            has = Expression.OrElse(has, new Replace(part.Parameters[0], item).Visit(part.Body));
+        }
+        return Expression.Lambda<Func<Item, Row>>(new Replace(template.Parameters[1], has).Visit(template.Body), item);
+    }
+
+    private sealed class Replace(ParameterExpression from, Expression to) : ExpressionVisitor
+    {
+        protected override Expression VisitParameter(ParameterExpression node) => node == from ? to : base.VisitParameter(node);
+    }
 
     private static AdminMatchState StateOf(bool hasIdentity, bool locked) =>
         !hasIdentity ? AdminMatchState.Unmatched : locked ? AdminMatchState.Manual : AdminMatchState.Matched;
@@ -128,7 +174,8 @@ public sealed class AdminContentService(IDbContextFactory<SnugshelfDbContext> co
     {
         AdminContentSort.Year => Then(rows.OrderBy(r => r.Item.Year == null), r => r.Item.Year, desc).ThenBy(r => r.Item.SortKey).ThenBy(r => r.Item.Id),
         AdminContentSort.MatchState => First(rows, r => r.HasIdentity ? (r.Locked ? 2 : 1) : 0, desc).ThenBy(r => r.Item.SortKey).ThenBy(r => r.Item.Id),
-        // One catalogue provider for now; numeric keys sort by number when shorter ones come first, without parsing in SQL.
+        // By the key of the first catalogue provider in registry order with an id, like the shown catalogue id (a key the provider
+        // refuses still sorts); numeric keys sort by number when shorter ones come first, without parsing in SQL.
         AdminContentSort.CatalogueId => Then(Then(rows.OrderBy(r => r.CatalogueKey == null), r => r.CatalogueKey!.Length, desc), r => r.CatalogueKey, desc).ThenBy(r => r.Item.SortKey).ThenBy(r => r.Item.Id),
         AdminContentSort.AddedAt => First(rows, r => r.Item.AddedAt, desc).ThenBy(r => r.Item.SortKey).ThenBy(r => r.Item.Id),
         _ => First(rows, r => r.Item.SortKey, desc).ThenBy(r => r.Item.Id),

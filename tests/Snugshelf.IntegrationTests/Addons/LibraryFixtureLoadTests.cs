@@ -13,7 +13,7 @@ using Snugshelf.Server.Addons.Registries;
 namespace Snugshelf.IntegrationTests.Addons;
 
 /// <summary>
-/// The Library fixture (<c>org.example.books</c>, contract 1.3.0) loads next to the Old conflict fixture: each runs its
+/// The Library fixture (<c>org.example.books</c>, contract 1.4.0) loads next to the Old conflict fixture: each runs its
 /// own Humanizer, its library type and kinds are registered, its translations answer per language with fallback. Both
 /// providers.
 /// </summary>

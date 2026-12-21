@@ -31,12 +31,12 @@ public sealed partial class MetadataRefresher
         if (run.Prefetch || run.Merging || item.ParentId is not null || kinds.DiscoverKindOf(item.Kind) is null || item.RemovedAt is not null)
             return false;
         var db = run.Db;
-        AddLockedIds(safe, wanted, locked);
+        AddLockedIds(run.IdentityKeys, safe, wanted, locked);
         if (!(await TreeFilesAsync(db, item.Id, cancellationToken).ConfigureAwait(false)).AnyPresent)
             return false;
-        var own = Overlay(stored, safe);
+        var own = Overlay(run.IdentityKeys, stored, safe);
 
-        foreach (var provider in IdentityProviders)
+        foreach (var provider in run.IdentityKeys)
         {
             if (!wanted.TryGetValue(provider, out var value))
                 continue;
@@ -65,7 +65,7 @@ public sealed partial class MetadataRefresher
                 // D79: Mehrere Kandidaten gehen nur zusammen, wenn alle gleich sicher sind (jede Seite teilt eine sichere ID
                 // mit diesem Item) und sich keine zwei IDs widersprechen. Dann ein Ziel über alle nach V-2, je Refresh ein
                 // Paar: Der Lauf über die Bibliothek erreicht die übrigen danach mit genau einem Kandidaten.
-                if (!AllEquallySafe(own, safe, active))
+                if (!AllEquallySafe(run.IdentityKeys, own, safe, active))
                 {
                     VersionsAmbiguous(run, item.Id, string.Create(CultureInfo.InvariantCulture,
                         $"'{item.Title}' ({item.Id}) shares {provider} {value} with {active.Count} other items, no versions were merged: {string.Join(", ", active.Select(m => m.Item.Id))}."));
@@ -76,13 +76,13 @@ public sealed partial class MetadataRefresher
             }
 
             var (target, source) = VersionTarget(item, match.Item);
-            if (Contradiction(own, Overlay(match.Ids, match.Safe)) is { } different)
+            if (Contradiction(own, Overlay(run.IdentityKeys, match.Ids, match.Safe)) is { } different)
             {
                 VersionsAmbiguous(run, source.Id, string.Create(CultureInfo.InvariantCulture,
                     $"'{source.Title}' ({source.Id}) and '{target.Title}' ({target.Id}) share {provider} {value} but differ in {different}, no versions were merged."));
                 return false;
             }
-            if (SharedSafe(safe, match.Safe) is null)
+            if (SharedSafe(run.IdentityKeys, safe, match.Safe) is null)
             {
                 // V-1: Es gibt kein Trennen, ein Fehlmatch verschmölze zwei Filme dauerhaft. Auflösen per Fix-Match einer Seite.
                 run.Notices.Add(new RefreshNotice(AdminNoticeSeverity.Info, VersionsUnconfirmedNotice, ItemScope(source.Id), string.Create(CultureInfo.InvariantCulture,
@@ -111,12 +111,13 @@ public sealed partial class MetadataRefresher
     /// D79: Jeder Kandidat teilt eine sichere ID mit dem Item und widerspricht ihm nicht, und keine zwei Kandidaten
     /// widersprechen sich (sonst bekäme das Ziel nach dem ersten Paar eine ID, an der das nächste scheitert).
     /// </summary>
-    private static bool AllEquallySafe(Dictionary<string, string> own, Dictionary<string, string> safe, List<Candidate> candidates)
+    private static bool AllEquallySafe(
+        IReadOnlyList<string> identity, Dictionary<string, string> own, Dictionary<string, string> safe, List<Candidate> candidates)
     {
-        var overlays = candidates.Select(c => Overlay(c.Ids, c.Safe)).ToList();
+        var overlays = candidates.Select(c => Overlay(identity, c.Ids, c.Safe)).ToList();
         for (var i = 0; i < candidates.Count; i++)
         {
-            if (SharedSafe(safe, candidates[i].Safe) is null || Contradiction(own, overlays[i]) is not null)
+            if (SharedSafe(identity, safe, candidates[i].Safe) is null || Contradiction(own, overlays[i]) is not null)
                 return false;
             for (var j = i + 1; j < candidates.Count; j++)
             {
@@ -128,8 +129,8 @@ public sealed partial class MetadataRefresher
     }
 
     /// <summary>Ein Anbieter, für den beide Seiten dieselbe sichere ID haben.</summary>
-    private static string? SharedSafe(Dictionary<string, string> a, Dictionary<string, string> b) =>
-        IdentityProviders.FirstOrDefault(p => a.TryGetValue(p, out var x) && b.TryGetValue(p, out var y) && x == y);
+    private static string? SharedSafe(IReadOnlyList<string> identity, Dictionary<string, string> a, Dictionary<string, string> b) =>
+        identity.FirstOrDefault(p => a.TryGetValue(p, out var x) && b.TryGetValue(p, out var y) && x == y);
 
     private static void VersionsAmbiguous(Run run, Guid scopeItemId, string message)
     {

@@ -2,8 +2,9 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Metadata.Providers;
 
-namespace Snugshelf.Metadata.Providers;
+namespace Snugshelf.Metadata.Providers.Tmdb;
 
 /// <summary>Angaben einer Person von TMDB (D127). <see cref="Biography"/> in der Zielsprache, sonst Englisch.</summary>
 public sealed record TmdbPerson(string? Biography, DateOnly? BirthDate, DateOnly? DeathDate, string? BirthPlace, string? KnownFor);
@@ -161,16 +162,24 @@ public sealed partial class TmdbClient
     /// </summary>
     public async Task<IReadOnlyList<int>?> GetAiredEpisodesAsync(string tmdbId, int season, DateOnly today, CancellationToken cancellationToken)
     {
+        var episodes = await GetEpisodeAirDatesAsync(tmdbId, season, cancellationToken).ConfigureAwait(false);
+        return episodes is null ? null : [.. episodes.Where(e => e.AirDate <= today).Select(e => e.Episode).Distinct().Order()];
+    }
+
+    /// <summary>The episodes of a season that have an air date, with it; <c>null</c> on 404.</summary>
+    public async Task<IReadOnlyList<(int Episode, DateOnly AirDate)>?> GetEpisodeAirDatesAsync(string tmdbId, int season, CancellationToken cancellationToken)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(tmdbId);
         var json = await GetAsync($"tv/{Uri.EscapeDataString(tmdbId)}/season/{season.ToString(CultureInfo.InvariantCulture)}", cancellationToken).ConfigureAwait(false);
         if (json is null)
             return null;
-        return [.. (json["episodes"] as JsonArray ?? []).OfType<JsonObject>()
-            .Where(e => DateOf(Str(e, "air_date")) is { } aired && aired <= today)
-            .Select(e => IntOf(e["episode_number"]))
-            .OfType<int>()
-            .Distinct()
-            .Order()];
+        var episodes = new List<(int, DateOnly)>();
+        foreach (var e in (json["episodes"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            if (DateOf(Str(e, "air_date")) is { } aired && IntOf(e["episode_number"]) is { } number)
+                episodes.Add((number, aired));
+        }
+        return episodes;
     }
 
     /// <summary>

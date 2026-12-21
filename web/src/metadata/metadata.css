@@ -83,3 +83,29 @@
     display: none;
   }
 }
+
+/* Metadata provider list of the library dialog (decision 4). */
+.provider-list ol {
+  margin: 0.25rem 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.provider-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border);
+}
+
+.provider-list li:last-child {
+  border-bottom: none;
+}
+
+.provider-list .provider-move {
+  display: flex;
+  gap: 0.25rem;
+  margin-left: auto;
+}

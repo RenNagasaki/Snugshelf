@@ -78,7 +78,7 @@ public sealed class LibraryPeopleService(IDbContextFactory<SnugshelfDbContext> c
         var take = Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit);
         return new ItemResult<IReadOnlyList<PersonHit>>(
             [.. found.OrderByDescending(p => counts.GetValueOrDefault(p.Id)).ThenBy(p => p.SearchKey, StringComparer.Ordinal).ThenBy(p => p.Id).Take(take)
-                .Select(p => new PersonHit(p.Id, p.Name, photos.UrlFor(viewer.UserId, generation, p.Id, p.ProfilePath, p.PhotoPath), counts.GetValueOrDefault(p.Id)))],
+                .Select(p => new PersonHit(p.Id, p.Name, photos.UrlFor(viewer.UserId, generation, p.Id, p.ProviderId, p.ProfilePath, p.PhotoPath), counts.GetValueOrDefault(p.Id)))],
             StatusCodes.Status200OK);
     }
 

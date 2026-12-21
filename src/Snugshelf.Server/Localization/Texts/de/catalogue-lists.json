@@ -1,0 +1,17 @@
+{
+  "catalogue_providers.tmdb": "TMDB",
+  "catalogue_providers.tmdb.attribution": "Dieses Produkt nutzt die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert.",
+  "catalogue_groups.tmdb.movies": "Filme",
+  "catalogue_groups.tmdb.shows": "Serien",
+  "catalogue_groups.tmdb.anime": "Anime",
+  "catalogue_lists.tmdb.trending": "Im Trend",
+  "catalogue_lists.tmdb.popular": "Beliebt",
+  "catalogue_lists.tmdb.now-playing.movie": "Im Kino",
+  "catalogue_lists.tmdb.now-playing.series": "Läuft gerade",
+  "catalogue_lists.tmdb.upcoming.movie": "Demnächst",
+  "catalogue_lists.tmdb.upcoming.series": "Bald neu",
+  "catalogue_lists.tmdb.top-rated": "Bestbewertet",
+  "catalogue_lists.tmdb.on-the-air": "Läuft gerade",
+  "catalogue_lists.tmdb.airing-today": "Heute neu",
+  "catalogue_lists.tmdb.current-season": "Aktuelle Season"
+}

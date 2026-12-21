@@ -1,10 +1,11 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { admin, createUser, expectNoAxeViolations, signInForToken } from './helpers';
+import { admin, createUser, expectNoAxeViolations, signInForToken, stubCatalogue } from './helpers';
 
 /**
  * Navigation D (D150): the sidebar order is set in the reorder mode, stored on the server per user and reaches a second
  * open tab without a reload; the list sits under the heading "Shelves" with the pencil at its end, About is the last
- * entry of the sidebar (Feedback I). Needs the admin of onboarding.spec.ts, so it runs in `<run>-items`; resets the order at the end.
+ * entry of the sidebar (Feedback I). The Discover entry "Browse" exists only with a catalogue list: the E2E server has no
+ * TMDB key, so the context stubs the lists (`stubCatalogue`, D169 (5)). Needs the admin of onboarding.spec.ts, so it runs in `<run>-items`; resets the order at the end.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -22,6 +23,7 @@ test.beforeAll(async ({ browser }) => {
   if (!inItemsProject()) return;
   test.setTimeout(150_000);
   context = await browser.newContext({ locale: 'en-US' });
+  await stubCatalogue(context);
   page = await context.newPage();
   authorization = await signInForToken(page, admin.name, admin.password);
 });

@@ -11,6 +11,7 @@ using Snugshelf.Data.Items;
 using Snugshelf.Data.Social;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Providers.Nfo;
 
 namespace Snugshelf.Metadata.Refresh;
 
@@ -49,15 +50,16 @@ public sealed partial class MetadataRefresher
     /// obersten Ebene vorhandener Dateien. Pfad-Tags ergänzen zugleich <paramref name="local"/> (NFO gewinnt), damit der
     /// Match sie wie NFO-IDs nutzt.
     /// </summary>
-    private async Task<(Dictionary<string, string> Safe, ParsedItem? Parsed)> SafeIdsAsync(Run run, Item item, MetadataRecord local, CancellationToken cancellationToken)
+    private async Task<(Dictionary<string, string> Safe, ParsedItem? Parsed)> SafeIdsAsync(
+        Run run, Item item, Dictionary<string, string> fileIds, CancellationToken cancellationToken)
     {
         var safe = new Dictionary<string, string>(StringComparer.Ordinal);
-        AddIdentityIds(safe, local.ExternalIds);
+        AddIdentityIds(run.IdentityKeys, safe, fileIds);
         var path = await PathTagsAsync(run, item.Id, cancellationToken).ConfigureAwait(false);
         foreach (var (provider, value) in path.Tags)
         {
             safe.TryAdd(provider, value);
-            local.ExternalIds.TryAdd(provider, value);
+            fileIds.TryAdd(provider, value);
         }
         return (safe, path.Parsed);
     }
@@ -91,7 +93,7 @@ public sealed partial class MetadataRefresher
                 continue;
             foreach (var (provider, value) in ids)
             {
-                if (IdentityProviders.Contains(provider))
+                if (run.IdentityKeys.Contains(provider, StringComparer.Ordinal))
                     tags.TryAdd(provider, value);
             }
         }
@@ -109,15 +111,15 @@ public sealed partial class MetadataRefresher
         if (run.Prefetch || run.Merging || item.ParentId is not null || kinds.DiscoverKindOf(item.Kind) is null)
             return false;
         var db = run.Db;
-        AddLockedIds(safe, wanted, locked);
+        AddLockedIds(run.IdentityKeys, safe, wanted, locked);
         var files = await TreeFilesAsync(db, item.Id, cancellationToken).ConfigureAwait(false);
         var isSource = item.RemovedAt is null && files.AnyPresent;
         var isTarget = IsTarget(item, files);
         if (!isSource && !isTarget)
             return false;
-        var own = Overlay(stored, safe);
+        var own = Overlay(run.IdentityKeys, stored, safe);
 
-        foreach (var provider in IdentityProviders)
+        foreach (var provider in run.IdentityKeys)
         {
             if (!wanted.TryGetValue(provider, out var value))
                 continue;
@@ -152,7 +154,7 @@ public sealed partial class MetadataRefresher
 
             var match = matching[0];
             var (source, target, targetFiles) = isSource ? (item, match.Item, match.Files) : (match.Item, item, files);
-            if (Contradiction(own, Overlay(match.Ids, match.Safe)) is { } different)
+            if (Contradiction(own, Overlay(run.IdentityKeys, match.Ids, match.Safe)) is { } different)
             {
                 Ambiguous(run, source.Id, notify: true, string.Create(CultureInfo.InvariantCulture,
                     $"'{source.Title}' ({source.Id}) and '{target.Title}' ({target.Id}) share {provider} {value} but differ in {different}, nothing was merged."));
@@ -174,10 +176,11 @@ public sealed partial class MetadataRefresher
     }
 
     /// <summary>Fix-Match: alle gespeicherten IDs zählen als sicher, auch die TMDB-Querverweise, die der Refresh dazu ergänzt hat.</summary>
-    private static void AddLockedIds(Dictionary<string, string> safe, IReadOnlyDictionary<string, string> wanted, IReadOnlySet<string> locked)
+    private static void AddLockedIds(
+        IReadOnlyList<string> identity, Dictionary<string, string> safe, IReadOnlyDictionary<string, string> wanted, IReadOnlySet<string> locked)
     {
         if (locked.Contains(LockedFields.ExternalIds))
-            AddIdentityIds(safe, wanted);
+            AddIdentityIds(identity, safe, wanted);
     }
 
     private static bool IsTarget(Item item, TreeFiles files) => item.RemovedAt is not null || (files.HasFiles && !files.AnyPresent);
@@ -192,21 +195,22 @@ public sealed partial class MetadataRefresher
     private static string ItemScope(Guid itemId) => "item:" + itemId.ToString("D");
 
     /// <summary>Übernimmt aus <paramref name="ids"/> nur die Identitäts-Anbieter nach <paramref name="safe"/> (überschreibt).</summary>
-    private static void AddIdentityIds(Dictionary<string, string> safe, IEnumerable<KeyValuePair<string, string>> ids)
+    private static void AddIdentityIds(IReadOnlyList<string> identity, Dictionary<string, string> safe, IEnumerable<KeyValuePair<string, string>> ids)
     {
         foreach (var (provider, value) in ids)
         {
-            if (IdentityProviders.Contains(provider))
+            if (identity.Contains(provider, StringComparer.Ordinal))
                 safe[provider] = value;
         }
     }
 
-    private static Dictionary<string, string> Overlay(IReadOnlyDictionary<string, string> ids, IReadOnlyDictionary<string, string> safe)
+    private static Dictionary<string, string> Overlay(
+        IReadOnlyList<string> identity, IReadOnlyDictionary<string, string> ids, IReadOnlyDictionary<string, string> safe)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (provider, value) in ids)
         {
-            if (IdentityProviders.Contains(provider))
+            if (identity.Contains(provider, StringComparer.Ordinal))
                 result[provider] = value;
         }
         foreach (var (provider, value) in safe)
@@ -232,15 +236,20 @@ public sealed partial class MetadataRefresher
             .OrderBy(f => f.Path).Select(f => f.Path).ToListAsync(cancellationToken).ConfigureAwait(false);
         if (present.Count > 0)
         {
-            var record = kinds.Is(other.Kind, ItemKindRole.Series)
-                ? LocalFiles.ShowFolder(present) is { } folder ? await LocalFiles.ShowAsync(folder, cancellationToken).ConfigureAwait(false) : new MetadataRecord()
-                : await LocalFiles.MovieAsync(present[0], cancellationToken).ConfigureAwait(false);
-            AddIdentityIds(safe, record.ExternalIds);
+            var isSeries = kinds.Is(other.Kind, ItemKindRole.Series);
+            var folder = isSeries ? LocalFiles.ShowFolder(present) : null;
+            foreach (var entry in run.Entries.Where(e => e.ReadsFiles && e.Info.Serves(other.Kind.Value)))
+            {
+                if (isSeries && folder is null)
+                    break;
+                if (await FileItemAsync(run, entry, other, isSeries ? [] : [present[0]], folder is null ? [] : [folder], cancellationToken).ConfigureAwait(false) is { } record)
+                    AddIdentityIds(run.IdentityKeys, safe, record.ExternalIds.Where(i => !safe.ContainsKey(i.Key)));
+            }
             foreach (var (provider, value) in (await PathTagsAsync(run, other.Id, cancellationToken).ConfigureAwait(false)).Tags)
                 safe.TryAdd(provider, value);
         }
         if (LockedFields.Read(other.LockedFields).Contains(LockedFields.ExternalIds))
-            AddIdentityIds(safe, ids);
+            AddIdentityIds(run.IdentityKeys, safe, ids);
         return safe;
     }
 

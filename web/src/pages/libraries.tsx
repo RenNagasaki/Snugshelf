@@ -17,7 +17,7 @@ import {
   countryName,
   countryOptions,
   draftFrom,
-  episodeOrderings,
+  hasEpisodeOrdering,
   hasEpisodeSettings,
   hasLibraryFolders,
   hasMetadataLanguage,
@@ -33,6 +33,8 @@ import {
   useLibraryTypes,
 } from '../ui/libraries';
 import { hasAnimeSwitch, isAnimeLibrary, withAnime } from '../library/anime';
+import { EpisodeOrderingField, ProviderListField } from '../metadata/LibraryProviderFields';
+import { useMetadataProviders, type MetadataProviderView } from '../metadata/providers';
 
 /** Land der Altersfreigabe (D66 Punkt 10): Auswahl aus `rating-countries`, bei leerer Liste nur der aktuelle Wert. */
 function RatingCountryField({ value, onChange }: { readonly value: string; readonly onChange: (code: string) => void }) {
@@ -76,10 +78,12 @@ function RatingCountryField({ value, onChange }: { readonly value: string; reado
 function LibraryForm({
   library,
   types,
+  providers,
   onDone,
 }: {
   readonly library: LibraryView | undefined;
   readonly types: LibraryTypes;
+  readonly providers: readonly MetadataProviderView[] | undefined;
   readonly onDone: (saved: LibraryView | null) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -87,7 +91,7 @@ function LibraryForm({
   const queries = useQueryClient();
   const [draft, setDraft] = useState<LibraryDraft>(() => draftFrom(library, types.keys().next().value ?? ''));
   const [anime, setAnime] = useState(() => library !== undefined && isAnimeLibrary(library));
-  const ids = { type: useId(), folders: useId(), ordering: useId(), language: useId(), age: useId(), ageHint: useId(), animeHint: useId() };
+  const ids = { type: useId(), folders: useId(), language: useId(), age: useId(), ageHint: useId(), animeHint: useId() };
   const type = types.get(draft.type);
   const filler = isFillerLibraryType(type);
   const folders = hasLibraryFolders(type);
@@ -118,7 +122,7 @@ function LibraryForm({
       <Field label={t('admin.libraries.name')} value={draft.name} required onChange={(e) => { set({ name: e.target.value }); }} />
       <div className="field">
         <label htmlFor={ids.type}>{t('admin.libraries.type')}</label>
-        <select id={ids.type} value={draft.type} disabled={library !== undefined} onChange={(e) => { set({ type: e.target.value }); }}>
+        <select id={ids.type} value={draft.type} disabled={library !== undefined} onChange={(e) => { set({ type: e.target.value, metadataProviders: null }); }}>
           {[...types.values()].map((option) => (
             <option key={option.name} value={option.name}>
               {option.label}
@@ -179,19 +183,20 @@ function LibraryForm({
           <p className="hint">{t('admin.libraries.scanScheduleHint')}</p>
         </>
       )}
+      {providers !== undefined && (
+        <ProviderListField value={draft.metadataProviders} type={type} providers={providers} onChange={(next) => { set({ metadataProviders: next }); }} />
+      )}
+      {hasEpisodeOrdering(type) && (
+        <EpisodeOrderingField
+          value={draft.episodeOrdering}
+          providerIds={draft.metadataProviders}
+          type={type}
+          providers={providers}
+          onChange={(next) => { set({ episodeOrdering: next }); }}
+        />
+      )}
       {hasEpisodeSettings(type) && (
         <>
-          <div className="field">
-            <label htmlFor={ids.ordering}>{t('admin.libraries.episodeOrdering')}</label>
-            <select id={ids.ordering} value={draft.episodeOrdering} onChange={(e) => { set({ episodeOrdering: e.target.value }); }}>
-              <option value="">{t('admin.libraries.orderingDefault')}</option>
-              {[...new Set<string>([...episodeOrderings, ...(draft.episodeOrdering === '' ? [] : [draft.episodeOrdering])])].map((o) => (
-                <option key={o} value={o}>
-                  {t(`admin.libraries.orderings.${o}`, { defaultValue: o })}
-                </option>
-              ))}
-            </select>
-          </div>
           <Field
             label={t('admin.libraries.fileNumbering')}
             value={draft.fileNumbering}
@@ -422,6 +427,7 @@ export function AdminLibrariesPage() {
   const queries = useQueryClient();
   const libraries = useLibraries();
   const types = useLibraryTypes();
+  const providers = useMetadataProviders();
   const [editing, setEditing] = useState<LibraryView | 'new' | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   // Scan (erster Scan je Ordner) und library-delete ändern die Liste: nach dem Ende neu laden.
@@ -443,10 +449,10 @@ export function AdminLibrariesPage() {
       {editing === null || types.data === undefined ? (
         <IconButton icon="plus" label={t('admin.libraries.add')} disabled={types.data === undefined} onClick={() => { setSaved(null); setEditing('new'); }} />
       ) : (
-        <LibraryForm key={editing === 'new' ? 'new' : editing.id} library={editing === 'new' ? undefined : editing} types={types.data} onDone={done} />
+        <LibraryForm key={editing === 'new' ? 'new' : editing.id} library={editing === 'new' ? undefined : editing} types={types.data} providers={providers.data} onDone={done} />
       )}
       {saved !== null && <Notice>{t('admin.libraries.saved', { name: saved })}</Notice>}
-      <ErrorText error={libraries.error ?? types.error} />
+      <ErrorText error={libraries.error ?? types.error ?? providers.error} />
       {libraries.data?.length === 0 && <p>{t('admin.libraries.none')}</p>}
       {libraries.data !== undefined && libraries.data.length > 0 && (
         <table>

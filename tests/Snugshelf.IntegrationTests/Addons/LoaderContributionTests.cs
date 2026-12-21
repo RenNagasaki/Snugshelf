@@ -24,7 +24,7 @@ namespace Snugshelf.IntegrationTests.Addons;
 /// </summary>
 public sealed class LoaderContributionTests(PostgresFixture postgres)
 {
-    private const string AddonId = "org.example.contrib";
+    internal const string AddonId = "org.example.contrib";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -186,8 +186,13 @@ public sealed class LoaderContributionTests(PostgresFixture postgres)
         services.AddSingleton<IBuiltInViewKeys>(new TestBuiltIns());
     }
 
-    private async Task<(TestDatabase Db, AddonFixture Addon)> InstallCaseAsync(DatabaseKind kind, Type entry, JsonObject contributes,
-        IReadOnlyDictionary<string, string> translations)
+    private Task<(TestDatabase Db, AddonFixture Addon)> InstallCaseAsync(DatabaseKind kind, Type entry, JsonObject contributes,
+        IReadOnlyDictionary<string, string> translations) =>
+        InstallCaseAsync(postgres, kind, entry, contributes, translations, ">=1.3 <2");
+
+    /// <summary>The Library fixture plus <paramref name="entry"/> of this assembly as addon <c>org.example.contrib</c>.</summary>
+    internal static async Task<(TestDatabase Db, AddonFixture Addon)> InstallCaseAsync(PostgresFixture postgres, DatabaseKind kind, Type entry,
+        JsonObject contributes, IReadOnlyDictionary<string, string> translations, string contract)
     {
         var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
         await AddonFixtures.InstallAsync(db, AddonFixture.Library);
@@ -201,7 +206,7 @@ public sealed class LoaderContributionTests(PostgresFixture postgres)
         {
             ["id"] = AddonId,
             ["version"] = "1.0.0",
-            ["contract"] = ">=1.3 <2",
+            ["contract"] = contract,
             ["entry"] = new JsonObject { ["assembly"] = "Snugshelf.IntegrationTests.dll", ["type"] = entry.FullName },
             ["license"] = "MIT",
             ["names"] = new JsonObject { ["en"] = "Contribution check" },

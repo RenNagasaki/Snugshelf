@@ -10,6 +10,7 @@ import {
   parseFolders,
   toggleAccess,
   toLibraryInput,
+  hasEpisodeOrdering,
   hasEpisodeSettings,
   hasLibraryFolders,
   hasMetadataLanguage,
@@ -234,20 +235,21 @@ describe('library types from GET /library-types (m8-ext decision 7)', () => {
   it('form fields follow the capabilities of the type', () => {
     const row = (name: string) => {
       const type = types.get(name);
-      return [hasLibraryFolders(type), hasMetadataLanguage(type), hasEpisodeSettings(type), isFillerLibraryType(type), hasPreviewFrames(type)];
+      return [hasLibraryFolders(type), hasMetadataLanguage(type), hasEpisodeSettings(type), hasEpisodeOrdering(type), isFillerLibraryType(type), hasPreviewFrames(type)];
     };
-    expect(row('movies')).toEqual([true, true, false, false, true]);
-    expect(row('shows')).toEqual([true, true, true, false, true]);
-    expect(row('clips')).toEqual([true, false, false, true, false]);
-    expect(row('youtube')).toEqual([false, false, false, false, false]);
-    expect(row('books')).toEqual([true, false, false, false, false]);
-    expect(row('gone')).toEqual([false, false, false, false, false]);
+    expect(row('movies')).toEqual([true, true, false, false, false, true]);
+    expect(row('shows')).toEqual([true, true, true, true, false, true]);
+    expect(row('clips')).toEqual([true, false, false, false, true, false]);
+    expect(row('youtube')).toEqual([false, false, false, false, false, false]);
+    expect(row('books')).toEqual([true, false, false, true, false, false]);
+    expect(row('gone')).toEqual([false, false, false, false, false, false]);
   });
 
-  it('an addon series type sends no video settings and keeps its own keys', () => {
+  it('an addon series type sends its episode ordering but no video settings and keeps its own keys', () => {
     const original = library({ type: 'books', settings: { shelfColor: 'oak' } as unknown as LibraryView['settings'] });
-    const draft = { ...draftFrom(original), episodeOrdering: 'file', fileNumbering: 'tvdb.aired', language: 'de-DE', defaultAgeRating: '12' };
+    const draft = { ...draftFrom(original), fileNumbering: 'tvdb.aired', language: 'de-DE', defaultAgeRating: '12' };
     expect(toLibraryInput(draft, original, booksLibraryType).settings).toBeNull();
+    expect(toLibraryInput({ ...draft, episodeOrdering: 'bookdb.volume' }, original, booksLibraryType).settings).toEqual({ shelfColor: 'oak', EpisodeOrdering: 'bookdb.volume' });
     expect(toInput(draft, original).folders).toEqual(['/media/serien']);
   });
 
@@ -262,5 +264,30 @@ describe('library types from GET /library-types (m8-ext decision 7)', () => {
       false,
       false,
     ]);
+  });
+});
+
+describe('metadata provider list of a library (decision 4)', () => {
+  it('reads the stored list, absent is the type default (null)', () => {
+    expect(draftFrom(library({ settings: { MetadataProviders: ['tmdb'] } as unknown as LibraryView['settings'] })).metadataProviders).toEqual(['tmdb']);
+    expect(draftFrom(library()).metadataProviders).toBeNull();
+    expect(draftFrom(undefined, 'movies').metadataProviders).toBeNull();
+  });
+
+  it('sends a changed list in its order next to the other keys', () => {
+    const original = library();
+    expect(toInput({ ...draftFrom(original), metadataProviders: ['tmdb', 'nfo'] }, original).settings).toEqual({
+      Language: 'de-DE',
+      EpisodeOrdering: 'file',
+      MetadataProviders: ['tmdb', 'nfo'],
+    });
+    expect(toInput({ ...draftFrom(original), metadataProviders: [] }, original).settings).toEqual({ Language: 'de-DE', EpisodeOrdering: 'file', MetadataProviders: [] });
+  });
+
+  it('reset to default removes the key; an unchanged list sends no settings', () => {
+    const original = library({ settings: { MetadataProviders: ['tmdb', 'nfo'], Language: 'de-DE' } as unknown as LibraryView['settings'] });
+    expect(toInput({ ...draftFrom(original), metadataProviders: null }, original).settings).toEqual({ Language: 'de-DE' });
+    expect(toInput(draftFrom(original), original).settings).toBeNull();
+    expect(toInput({ ...draftFrom(original), metadataProviders: ['nfo', 'tmdb'] }, original).settings).toEqual({ MetadataProviders: ['nfo', 'tmdb'], Language: 'de-DE' });
   });
 });

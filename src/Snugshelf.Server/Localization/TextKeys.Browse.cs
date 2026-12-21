@@ -50,17 +50,6 @@ public static partial class TextKeys
     public const string BrowseCollectionRemove = "view.browse.collection.remove";
     public const string BrowseDiscoverTitle = "view.browse.discover.title";
     public const string BrowseDiscoverRow = "view.browse.discover.row";
-    public const string BrowseDiscoverMovies = "view.browse.discover.movies";
-    public const string BrowseDiscoverShows = "view.browse.discover.shows";
-    public const string BrowseDiscoverTrending = "view.browse.discover.list.trending";
-    public const string BrowseDiscoverPopular = "view.browse.discover.list.popular";
-    public const string BrowseDiscoverTopRated = "view.browse.discover.list.top_rated";
-    public const string BrowseDiscoverNowPlayingMovie = "view.browse.discover.list.now_playing_movie";
-    public const string BrowseDiscoverUpcomingMovie = "view.browse.discover.list.upcoming_movie";
-    public const string BrowseDiscoverUpcomingShow = "view.browse.discover.list.upcoming_show";
-    public const string BrowseDiscoverOnTheAir = "view.browse.discover.list.on_the_air";
-    public const string BrowseDiscoverAiringToday = "view.browse.discover.list.airing_today";
-    public const string BrowseDiscoverCurrentSeason = "view.browse.discover.list.current_season";
     public const string BrowseDiscoverUnavailable = "view.browse.discover.unavailable";
     public const string BrowseDiscoverSearch = "view.browse.discover.search";
     public const string BrowseRequestsTitle = "view.browse.requests.title";

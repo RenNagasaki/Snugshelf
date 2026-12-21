@@ -9,6 +9,7 @@ using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Images;
+using Snugshelf.Metadata.Providers.Tmdb;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.Metadata.People;
@@ -16,9 +17,10 @@ namespace Snugshelf.Metadata.People;
 /// <summary>
 /// <c>GET /people/{id}/photo</c> (D162): the person's photo from the image cache, signed over <c>person-photo:{id}</c> in the
 /// image window. Visible with a credit of any kind on an item the token's user sees (admins: every person). A photo whose
-/// file is missing (never prefetched, guest star, restore with an empty cache) is downloaded once: one download per
-/// profile path at a time, at most <see cref="MaxLazyDownloads"/> at once, a failure answers 502 for
-/// <see cref="FailureFor"/> without asking TMDB again. The row is updated only while its <c>ProfilePath</c> is unchanged.
+/// file is missing (never prefetched, guest star, restore with an empty cache) is downloaded once from the provider in
+/// <c>Person.ProviderId</c> (D169 (13); a row without one holds a TMDB path): one download per photo at a time, at most
+/// <see cref="MaxLazyDownloads"/> at once, a failure answers 502 for <see cref="FailureFor"/> without asking the provider
+/// again. The row is updated only while its <c>ProfilePath</c> is unchanged.
 /// </summary>
 public sealed partial class PersonPhotoService(
     IDbContextFactory<SnugshelfDbContext> contexts, IMediaUrlSigner signer, ImageStore store, PersonPhotoFiles files,
@@ -37,8 +39,8 @@ public sealed partial class PersonPhotoService(
     public static string Reference(Guid personId) => "person-photo:" + personId.ToString("D");
 
     /// <summary>Relative URL (to <c>Http:BaseUrl</c>) of the photo, <c>null</c> when the person has none.</summary>
-    public string? UrlFor(Guid userId, long tokenGeneration, Guid personId, string? profilePath, string? photoPath) =>
-        PersonPhotoFiles.IsProfilePath(profilePath) || photoPath is not null
+    public string? UrlFor(Guid userId, long tokenGeneration, Guid personId, string? providerId, string? profilePath, string? photoPath) =>
+        PersonPhotoFiles.IsProfilePath(PhotoProvider(providerId), profilePath) || photoPath is not null
             ? $"api/v1/people/{personId}/photo?st={Uri.EscapeDataString(signer.SignProviderImage(userId, tokenGeneration, Reference(personId)))}"
             : null;
 
@@ -54,20 +56,21 @@ public sealed partial class PersonPhotoService(
         var viewer = user.Role == UserRole.Admin ? ItemViewer.Admin(user.UserId) : await visibility.GetViewerAsync(user.UserId, cancellationToken).ConfigureAwait(false);
         if (viewer is null)
             return ImageRequests.Invalid();
-        var person = await db.People.AsNoTracking().Where(p => p.Id == personId).Select(p => new { p.ProfilePath, p.PhotoPath, p.PhotoBlurHash })
+        var person = await db.People.AsNoTracking().Where(p => p.Id == personId).Select(p => new { p.ProviderId, p.ProfilePath, p.PhotoPath, p.PhotoBlurHash })
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (person is null || !await VisibleAsync(db, viewer, personId, cancellationToken).ConfigureAwait(false))
             return ImageResult.Fail(StatusCodes.Status404NotFound, PersonService.NotFoundCode, "Person not found.");
 
         string relative;
-        if (PersonPhotoFiles.IsProfilePath(person.ProfilePath))
+        var providerId = PhotoProvider(person.ProviderId);
+        if (PersonPhotoFiles.IsProfilePath(providerId, person.ProfilePath))
         {
             var profilePath = person.ProfilePath!;
-            var known = person.PhotoPath == ImageStore.PersonPhotoPathFor(profilePath) ? person.PhotoBlurHash : null;
-            var stored = await files.CachedAsync(profilePath, known, cancellationToken).ConfigureAwait(false)
-                ?? (FailedRecently(profilePath) ? null : await DownloadOnceAsync(profilePath).ConfigureAwait(false));
+            var known = person.PhotoPath == ImageStore.PersonPhotoPathFor(providerId, profilePath) ? person.PhotoBlurHash : null;
+            var stored = await files.CachedAsync(providerId, profilePath, known, cancellationToken).ConfigureAwait(false)
+                ?? (FailedRecently(providerId, profilePath) ? null : await DownloadOnceAsync(providerId, profilePath).ConfigureAwait(false));
             if (stored is null)
-                return ImageResult.Fail(StatusCodes.Status502BadGateway, MetadataRefreshJobHandler.ProviderUnavailableNotice, "TMDB did not deliver the photo.");
+                return ImageResult.Fail(StatusCodes.Status502BadGateway, MetadataRefreshJobHandler.ProviderUnavailableNotice, $"{providerId} did not deliver the photo.");
             if (stored.Path != person.PhotoPath || stored.BlurHash != person.PhotoBlurHash)
             {
                 await db.People.Where(p => p.Id == personId && p.ProfilePath == profilePath).ExecuteUpdateAsync(u => u
@@ -95,6 +98,10 @@ public sealed partial class PersonPhotoService(
 
     public void Dispose() => _downloads.Dispose();
 
+    private static string PhotoProvider(string? providerId) => providerId ?? TmdbIds.ProviderId;
+
+    private static string FlightKey(string providerId, string profilePath) => ImageStore.PersonPhotoPathFor(providerId, profilePath);
+
     /// <summary>A credit of any kind on an item the viewer sees; admins see every person.</summary>
     private static async Task<bool> VisibleAsync(SnugshelfDbContext db, ItemViewer viewer, Guid personId, CancellationToken cancellationToken) =>
         viewer.IsAdmin
@@ -102,42 +109,43 @@ public sealed partial class PersonPhotoService(
             .Join(db.VisibleItemsFor(viewer), c => c.ItemId, i => i.Id, (c, _) => c.Id)
             .AnyAsync(cancellationToken).ConfigureAwait(false);
 
-    /// <summary>Requests for the same path share one download; it is not bound to a single request's cancellation.</summary>
-    private async Task<StoredImage?> DownloadOnceAsync(string profilePath)
+    /// <summary>Requests for the same photo share one download; it is not bound to a single request's cancellation.</summary>
+    private async Task<StoredImage?> DownloadOnceAsync(string providerId, string profilePath)
     {
-        var flight = _inFlight.GetOrAdd(profilePath, path => new Lazy<Task<StoredImage?>>(() => DownloadAsync(path)));
+        var key = FlightKey(providerId, profilePath);
+        var flight = _inFlight.GetOrAdd(key, _ => new Lazy<Task<StoredImage?>>(() => DownloadAsync(providerId, profilePath)));
         try
         {
             return await flight.Value.ConfigureAwait(false);
         }
         finally
         {
-            _inFlight.TryRemove(new KeyValuePair<string, Lazy<Task<StoredImage?>>>(profilePath, flight));
+            _inFlight.TryRemove(new KeyValuePair<string, Lazy<Task<StoredImage?>>>(key, flight));
         }
     }
 
-    private async Task<StoredImage?> DownloadAsync(string profilePath)
+    private async Task<StoredImage?> DownloadAsync(string providerId, string profilePath)
     {
         await _downloads.WaitAsync().ConfigureAwait(false);
         try
         {
             // A flight that started after another one finished finds its file or its failure.
-            if (await files.CachedAsync(profilePath, null, CancellationToken.None).ConfigureAwait(false) is { } cached)
+            if (await files.CachedAsync(providerId, profilePath, null, CancellationToken.None).ConfigureAwait(false) is { } cached)
                 return cached;
-            if (FailedRecently(profilePath))
+            if (FailedRecently(providerId, profilePath))
                 return null;
             StoredImage? stored;
             try
             {
-                stored = await files.DownloadAsync(profilePath, CancellationToken.None).ConfigureAwait(false);
+                stored = await files.DownloadAsync(providerId, profilePath, CancellationToken.None).ConfigureAwait(false);
             }
             catch (DownloadRejectedException e)
             {
-                LogDownloadFailed(logger, profilePath, e.Reason);
+                LogDownloadFailed(logger, profilePath, providerId, e.Reason);
                 stored = null;
             }
             if (stored is null)
-                RememberFailure(profilePath);
+                RememberFailure(providerId, profilePath);
             return stored;
         }
         finally
@@ -146,10 +154,10 @@ public sealed partial class PersonPhotoService(
         }
     }
 
-    private bool FailedRecently(string profilePath) =>
-        _failedUntil.TryGetValue(profilePath, out var until) && until > time.GetUtcNow();
+    private bool FailedRecently(string providerId, string profilePath) =>
+        _failedUntil.TryGetValue(FlightKey(providerId, profilePath), out var until) && until > time.GetUtcNow();
 
-    private void RememberFailure(string profilePath)
+    private void RememberFailure(string providerId, string profilePath)
     {
         var now = time.GetUtcNow();
         if (_failedUntil.Count >= MaxFailuresKept)
@@ -162,9 +170,9 @@ public sealed partial class PersonPhotoService(
             if (_failedUntil.Count >= MaxFailuresKept)
                 _failedUntil.Clear();
         }
-        _failedUntil[profilePath] = now + FailureFor;
+        _failedUntil[FlightKey(providerId, profilePath)] = now + FailureFor;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Photo {ProfilePath} not downloaded from TMDB: {Reason}")]
-    private static partial void LogDownloadFailed(ILogger logger, string profilePath, string reason);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Photo {ProfilePath} not downloaded from {ProviderId}: {Reason}")]
+    private static partial void LogDownloadFailed(ILogger logger, string profilePath, string providerId, string reason);
 }

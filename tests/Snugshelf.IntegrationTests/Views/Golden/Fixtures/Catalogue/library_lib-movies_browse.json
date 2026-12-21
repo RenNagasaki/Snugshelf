@@ -1,0 +1,2270 @@
+{
+  "route": "library/{lib-movies}/browse",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "library/{lib-movies}/browse",
+      "title": "Filme",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Start",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}/start",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Start"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Stöbern",
+                  "style": "primary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}/browse",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Stöbern"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Regal",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}/shelf",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Regal"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Kollektionen",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}/collections",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Kollektionen"
+                }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Genres",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "library/{lib-movies}/genres",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "Genres"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "movies-trending",
+          "title": "Im Trend",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:329865",
+                "title": "Arrival",
+                "year": 2016,
+                "overview": "Arrival.",
+                "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 76,
+                "itemId": "{arrival}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "available",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2016",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:329865",
+                  "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:335984",
+                "title": "Verborgen",
+                "year": 2020,
+                "overview": "Verborgen.",
+                "posterUrl": "api/v1/images/tmdb/hidden.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 61,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2020"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:335984",
+                  "poster": "api/v1/images/tmdb/hidden.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=trending&kind=movie&page=1",
+              "next": "/api/v1/discover?category=movies&list=trending&kind=movie&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-popular",
+          "title": "Beliebt",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:27205",
+                "title": "Inception",
+                "year": 2010,
+                "overview": "Inception.",
+                "posterUrl": "api/v1/images/tmdb/inception.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2010"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:27205",
+                  "poster": "api/v1/images/tmdb/inception.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=popular&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-topRated",
+          "title": "Bestbewertet",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:238",
+                "title": "The Godfather",
+                "year": 1972,
+                "overview": "The Godfather.",
+                "posterUrl": "api/v1/images/tmdb/godfather.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 87,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "1972"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:238",
+                  "poster": "api/v1/images/tmdb/godfather.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=topRated&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-nowPlaying",
+          "title": "Im Kino",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:1184918",
+                "title": "Kinostart",
+                "year": 2026,
+                "overview": "Kinostart.",
+                "posterUrl": "api/v1/images/tmdb/kino.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 70,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2026"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:1184918",
+                  "poster": "api/v1/images/tmdb/kino.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=nowPlaying&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-upcoming",
+          "title": "Demnächst",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                },
+                {
+                  "type": "badge",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.availability"
+                    }
+                  }
+                }
+              ],
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:1300001",
+                "title": "Demnächst",
+                "year": 2027,
+                "overview": "Demnächst.",
+                "posterUrl": null,
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2027"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:1300001"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=upcoming&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Full": {
+      "format": 1,
+      "route": "library/{lib-movies}/browse",
+      "title": "Filme",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "browse",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-movies}/start"
+                },
+                {
+                  "key": "browse",
+                  "label": "Stöbern",
+                  "route": "library/{lib-movies}/browse"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-movies}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-movies}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-movies}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "movies-trending",
+          "title": "Im Trend",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:329865",
+                "title": "Arrival",
+                "year": 2016,
+                "overview": "Arrival.",
+                "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 76,
+                "itemId": "{arrival}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "available",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2016",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:329865",
+                  "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:335984",
+                "title": "Verborgen",
+                "year": 2020,
+                "overview": "Verborgen.",
+                "posterUrl": "api/v1/images/tmdb/hidden.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 61,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2020"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:335984",
+                  "poster": "api/v1/images/tmdb/hidden.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=trending&kind=movie&page=1",
+              "next": "/api/v1/discover?category=movies&list=trending&kind=movie&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-popular",
+          "title": "Beliebt",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:27205",
+                "title": "Inception",
+                "year": 2010,
+                "overview": "Inception.",
+                "posterUrl": "api/v1/images/tmdb/inception.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2010"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:27205",
+                  "poster": "api/v1/images/tmdb/inception.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=popular&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-topRated",
+          "title": "Bestbewertet",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:238",
+                "title": "The Godfather",
+                "year": 1972,
+                "overview": "The Godfather.",
+                "posterUrl": "api/v1/images/tmdb/godfather.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 87,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "1972"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:238",
+                  "poster": "api/v1/images/tmdb/godfather.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=topRated&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-nowPlaying",
+          "title": "Im Kino",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:1184918",
+                "title": "Kinostart",
+                "year": 2026,
+                "overview": "Kinostart.",
+                "posterUrl": "api/v1/images/tmdb/kino.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 70,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2026"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:1184918",
+                  "poster": "api/v1/images/tmdb/kino.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=nowPlaying&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-upcoming",
+          "title": "Demnächst",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:1300001",
+                "title": "Demnächst",
+                "year": 2027,
+                "overview": "Demnächst.",
+                "posterUrl": null,
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2027"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:1300001"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=upcoming&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Apple": {
+      "format": 1,
+      "route": "library/{lib-movies}/browse",
+      "title": "Filme",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "browse",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-movies}/start"
+                },
+                {
+                  "key": "browse",
+                  "label": "Stöbern",
+                  "route": "library/{lib-movies}/browse"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-movies}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-movies}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-movies}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "movies-trending",
+          "title": "Im Trend",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:329865",
+                "title": "Arrival",
+                "year": 2016,
+                "overview": "Arrival.",
+                "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 76,
+                "itemId": "{arrival}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "available",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2016",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:329865",
+                  "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:335984",
+                "title": "Verborgen",
+                "year": 2020,
+                "overview": "Verborgen.",
+                "posterUrl": "api/v1/images/tmdb/hidden.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 61,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2020"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:335984",
+                  "poster": "api/v1/images/tmdb/hidden.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=trending&kind=movie&page=1",
+              "next": "/api/v1/discover?category=movies&list=trending&kind=movie&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-popular",
+          "title": "Beliebt",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:27205",
+                "title": "Inception",
+                "year": 2010,
+                "overview": "Inception.",
+                "posterUrl": "api/v1/images/tmdb/inception.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2010"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:27205",
+                  "poster": "api/v1/images/tmdb/inception.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=popular&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-topRated",
+          "title": "Bestbewertet",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:238",
+                "title": "The Godfather",
+                "year": 1972,
+                "overview": "The Godfather.",
+                "posterUrl": "api/v1/images/tmdb/godfather.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 87,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "1972"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:238",
+                  "poster": "api/v1/images/tmdb/godfather.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=topRated&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-nowPlaying",
+          "title": "Im Kino",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:1184918",
+                "title": "Kinostart",
+                "year": 2026,
+                "overview": "Kinostart.",
+                "posterUrl": "api/v1/images/tmdb/kino.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 70,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2026"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:1184918",
+                  "poster": "api/v1/images/tmdb/kino.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=nowPlaying&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-upcoming",
+          "title": "Demnächst",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:1300001",
+                "title": "Demnächst",
+                "year": 2027,
+                "overview": "Demnächst.",
+                "posterUrl": null,
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2027"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:1300001"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=upcoming&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    },
+    "Tv": {
+      "format": 1,
+      "route": "library/{lib-movies}/browse",
+      "title": "Filme",
+      "lang": "de",
+      "kind": "tabs",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "tabs",
+          "block": {
+            "type": "tabs",
+            "v": 1,
+            "props": {
+              "selected": "browse",
+              "tabs": [
+                {
+                  "key": "start",
+                  "label": "Start",
+                  "route": "library/{lib-movies}/start"
+                },
+                {
+                  "key": "browse",
+                  "label": "Stöbern",
+                  "route": "library/{lib-movies}/browse"
+                },
+                {
+                  "key": "shelf",
+                  "label": "Regal",
+                  "route": "library/{lib-movies}/shelf"
+                },
+                {
+                  "key": "collections",
+                  "label": "Kollektionen",
+                  "route": "library/{lib-movies}/collections"
+                },
+                {
+                  "key": "genres",
+                  "label": "Genres",
+                  "route": "library/{lib-movies}/genres"
+                }
+              ]
+            }
+          },
+          "staleOn": [
+            "user-language"
+          ]
+        },
+        {
+          "id": "movies-trending",
+          "title": "Im Trend",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:329865",
+                "title": "Arrival",
+                "year": 2016,
+                "overview": "Arrival.",
+                "posterUrl": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 76,
+                "itemId": "{arrival}",
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "available",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2016",
+                  "availability": "Steht in deinem Regal"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:329865",
+                  "poster": "api/v1/images/tmdb/arrival.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              },
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:335984",
+                "title": "Verborgen",
+                "year": 2020,
+                "overview": "Verborgen.",
+                "posterUrl": "api/v1/images/tmdb/hidden.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 61,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2020"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:335984",
+                  "poster": "api/v1/images/tmdb/hidden.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=trending&kind=movie&page=1",
+              "next": "/api/v1/discover?category=movies&list=trending&kind=movie&page=2",
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-popular",
+          "title": "Beliebt",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:27205",
+                "title": "Inception",
+                "year": 2010,
+                "overview": "Inception.",
+                "posterUrl": "api/v1/images/tmdb/inception.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 84,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2010"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:27205",
+                  "poster": "api/v1/images/tmdb/inception.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=popular&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-topRated",
+          "title": "Bestbewertet",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:238",
+                "title": "The Godfather",
+                "year": 1972,
+                "overview": "The Godfather.",
+                "posterUrl": "api/v1/images/tmdb/godfather.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 87,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "1972"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:238",
+                  "poster": "api/v1/images/tmdb/godfather.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=topRated&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-nowPlaying",
+          "title": "Im Kino",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:1184918",
+                "title": "Kinostart",
+                "year": 2026,
+                "overview": "Kinostart.",
+                "posterUrl": "api/v1/images/tmdb/kino.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185",
+                "rating": 70,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2026"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:1184918",
+                  "poster": "api/v1/images/tmdb/kino.jpg?st=i1.0000000000000000000000000000a001.20800.{kid}.{mac}&size=w185"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=nowPlaying&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "movies-upcoming",
+          "title": "Demnächst",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "subtitle": {
+                  "$bind": "labels.subtitle"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "badge": {
+                  "$bind": "labels.availability"
+                }
+              },
+              "action": {
+                "type": "navigate",
+                "route": {
+                  "$bind": "view.route"
+                }
+              }
+            }
+          },
+          "data": {
+            "model": "DiscoverEntry",
+            "items": [
+              {
+                "kind": "movie",
+                "catalogueId": "tmdb:1300001",
+                "title": "Demnächst",
+                "year": 2027,
+                "overview": "Demnächst.",
+                "posterUrl": null,
+                "rating": null,
+                "itemId": null,
+                "watchlist": false,
+                "addedAt": null,
+                "availability": {
+                  "standard": {
+                    "state": "none",
+                    "progress": null
+                  },
+                  "uhd": {
+                    "state": "none",
+                    "progress": null
+                  }
+                },
+                "labels": {
+                  "subtitle": "2027"
+                },
+                "view": {
+                  "route": "discover/movie/tmdb:1300001"
+                }
+              }
+            ],
+            "source": {
+              "operation": "discover",
+              "url": "/api/v1/discover?category=movies&list=upcoming&kind=movie&page=1",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "request-changed",
+            "library-changed",
+            "item-state",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": [
+        {
+          "type": "button",
+          "v": 1,
+          "props": {
+            "label": "Suche",
+            "icon": "search"
+          },
+          "action": {
+            "type": "navigate",
+            "route": "search"
+          },
+          "a11y": {
+            "label": "Suche"
+          }
+        }
+      ]
+    }
+  }
+}

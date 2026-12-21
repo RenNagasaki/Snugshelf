@@ -10,6 +10,7 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
@@ -43,6 +44,7 @@ public sealed partial class MetadataRefreshJobHandler(
     IItemVisibilityCache visibility,
     ISessionRegistry sessions,
     ILibraryTypeRegistry libraryTypes,
+    IMetadataProviderRegistry providerRegistry,
     ILogger<MetadataRefreshJobHandler> logger) : IJobHandler
 {
     public const string LibraryNotFoundCode = "library.not_found";
@@ -55,6 +57,9 @@ public sealed partial class MetadataRefreshJobHandler(
     public const string AmbiguousResult = "reactivate-ambiguous";
     public const string VersionsMergedResult = "versions-merged";
     public const string VersionsAmbiguousResult = "versions-ambiguous";
+
+    /// <summary>Counter of top-level items no active provider of the library's list serves (D169 (5)); they stay unchanged.</summary>
+    public const string NoProviderResult = "noProvider";
 
     public string Kind => JobKinds.MetadataRefresh;
 
@@ -104,7 +109,8 @@ public sealed partial class MetadataRefreshJobHandler(
         var changed = new List<Guid>();
         var refreshed = new List<Guid>();
         var merged = new List<MergedItem>();
-        var providerFailed = false;
+        var failedProviders = new List<string>();
+        var noProvider = 0;
         var failures = 0;
         var unmapped = 0;
         var reactivated = 0;
@@ -126,7 +132,9 @@ public sealed partial class MetadataRefreshJobHandler(
                     merged.AddRange(outcome.MergedPairs);
                     if (!outcome.Merged.Contains(tops[index]))
                         refreshed.Add(tops[index]);
-                    providerFailed |= outcome.ProviderFailed;
+                    failedProviders.AddRange(outcome.FailedProviders.Where(p => !failedProviders.Contains(p)));
+                    if (outcome.NoProvider)
+                        noProvider++;
                     unmapped += outcome.UnmappedRatings;
                     reactivated += outcome.ReactivatedCount;
                     ambiguous += outcome.AmbiguousCount;
@@ -151,6 +159,7 @@ public sealed partial class MetadataRefreshJobHandler(
                 [AmbiguousResult] = ambiguous,
                 [VersionsMergedResult] = versionsMerged,
                 [VersionsAmbiguousResult] = versionsAmbiguous,
+                [NoProviderResult] = noProvider,
             });
             // Also when cancelled or failed: every item in the lists is already committed.
             if (changed.Count > 0)
@@ -162,12 +171,15 @@ public sealed partial class MetadataRefreshJobHandler(
                 events.Publish(new ItemsMerged(libraryId, merged));
         }
 
-        if (providerFailed)
+        // Addon providers report their failures through addon.handler_failed; an addon outage is silent like an inactive provider.
+        var builtInFailed = failedProviders.Where(p => providerRegistry.Find(p) is { AddonId: null }).ToList();
+        if (builtInFailed.Count > 0)
         {
+            var names = string.Join(", ", builtInFailed);
             await notices.RaiseAsync(AdminNoticeSeverity.Warning, parameters.OrderingChanged ? OrderingFailedNotice : ProviderUnavailableNotice,
                 libraryId.ToString(), parameters.OrderingChanged
-                    ? $"The new episode ordering of library {library.Name} could not be applied, TMDB was not reachable. Refresh the library again."
-                    : $"TMDB was not reachable while refreshing library {library.Name}, local metadata was kept.",
+                    ? $"The new episode ordering of library {library.Name} could not be applied, metadata provider {names} was not reachable. Refresh the library again."
+                    : $"Metadata provider {names} was not reachable while refreshing library {library.Name}, stored metadata was kept.",
                 CancellationToken.None).ConfigureAwait(false);
         }
         if (unmapped > 0 && requested is null)
@@ -392,26 +404,5 @@ public sealed class MetadataRefreshRecovery(IDbContextFactory<SnugshelfDbContext
         }
         foreach (var job in resume)
             await scheduler.EnqueueAsync(new JobRequest(job.Kind, job.TargetType, job.TargetId, job.Parameters), cancellationToken).ConfigureAwait(false);
-    }
-}
-
-/// <summary>TMDB nur mit Schlüssel (<c>Metadata:TmdbApiKey</c> bzw. <c>_FILE</c>, ARCHITECTURE §9).</summary>
-public sealed class TmdbClientProvider(SnugshelfSettings settings, TimeProvider time) : ITmdbClientProvider, IDisposable
-{
-    private readonly Lazy<(HttpClient? Http, TmdbClient? Client)> _client = new(() =>
-    {
-        if (string.IsNullOrWhiteSpace(settings.Metadata.TmdbApiKey))
-            return (null, null);
-        var http = new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(15) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Snugshelf");
-        return (http, new TmdbClient(http, settings.Metadata.TmdbApiKey, time));
-    });
-
-    public TmdbClient? Client => _client.Value.Client;
-
-    public void Dispose()
-    {
-        if (_client.IsValueCreated)
-            _client.Value.Http?.Dispose();
     }
 }

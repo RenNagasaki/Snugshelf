@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Libraries;
@@ -22,6 +23,14 @@ public static class LibraryEndpoints
             .WithName("listLibraryTypes")
             .WithSummary("The library types registered at this start, built-in and of addons, with localized label, capabilities and item kinds.")
             .WithDescription("Built-in types first, then addon types by addon id. A library whose type is missing here is unavailable (its addon is disabled or missing): only admins see it, with typeAvailable false.")
+            .RequireAuthorization()
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+        api.MapGet("/metadata-providers", ListMetadataProvidersAsync).WithTags("Libraries")
+            .WithName("listMetadataProviders")
+            .WithSummary("The metadata providers registered at this start, built-in and of addons, with localized label, item kinds, identity keys, search, episode orderings, image sizes and whether each is active.")
+            .WithDescription("Built-in providers first (nfo, tmdb), then addon providers by addon id. A library lists its providers in the setting "
+                + "MetadataProviders (absent: the type's defaultMetadataProviders from GET /library-types); EpisodeOrdering takes file or the value of "
+                + "an ordering of an active provider in that list. Image URLs are never listed here.")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         libraries.MapGet("/", ListAsync)
@@ -55,6 +64,10 @@ public static class LibraryEndpoints
     private static async Task<Ok<LibraryTypeList>> ListTypesAsync(
         LibraryTypeListing listing, IRequestLanguage language, CancellationToken cancellationToken) =>
         TypedResults.Ok(listing.List(await language.GetAsync(cancellationToken)));
+
+    private static async Task<Ok<MetadataProviderList>> ListMetadataProvidersAsync(
+        LibraryTypeListing listing, IProviderSnapshots snapshots, IRequestLanguage language, CancellationToken cancellationToken) =>
+        TypedResults.Ok(listing.MetadataProviderList(await language.GetAsync(cancellationToken), await snapshots.TakeAsync(cancellationToken)));
 
     private static async Task<Results<Ok<IReadOnlyList<LibraryView>>, ProblemHttpResult>> ListAsync(
         ClaimsPrincipal user, LibraryService libraries, CancellationToken cancellationToken)

@@ -1,8 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Snugshelf.Core.Entities;
+using Snugshelf.Metadata.Providers;
 
-namespace Snugshelf.Metadata.Providers;
+namespace Snugshelf.Metadata.Providers.Tmdb;
 
 public sealed partial class TmdbClient
 {

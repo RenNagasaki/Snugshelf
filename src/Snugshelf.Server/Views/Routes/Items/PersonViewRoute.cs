@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Events;
 using Snugshelf.Metadata.Items;
@@ -10,8 +11,9 @@ namespace Snugshelf.Server.Views.Routes.Items;
 
 /// <summary>
 /// <c>person/{id}</c> (VIEWS.md 8.2): <c>personHeader</c> over <c>getPerson</c>, the person's titles in the viewer's
-/// libraries as a <c>posterGrid</c> (<c>listItems?personId=</c>) and their TMDB titles as a <c>hubRow</c>
-/// (<c>getPersonTitles</c>, empty without TMDB). 404 by the rule of <c>getPerson</c>.
+/// libraries as a <c>posterGrid</c> (<c>listItems?personId=</c>) and their catalogue titles as a <c>hubRow</c>
+/// (<c>getPersonTitles</c>, empty while the provider is down, left out with 409 without an active catalogue provider). 404 by the
+/// rule of <c>getPerson</c>.
 /// </summary>
 public sealed class PersonViewRoute(PersonService people, ItemGridSections grids, ViewModels models, IServerTexts texts) : IViewRoute
 {
@@ -49,7 +51,10 @@ public sealed class PersonViewRoute(PersonService people, ItemGridSections grids
             sections.Add(grid with { Title = texts.Format(language, TextKeys.ViewItemsPersonTitles), A11y = new SectionA11y { Heading = 2 } });
         }
 
-        var titles = (await people.TitlesAsync(request.Viewer, id, cancellationToken).ConfigureAwait(false)).Value ?? [];
+        var found = await people.TitlesAsync(request.Viewer, id, cancellationToken).ConfigureAwait(false);
+        if (found.Status == StatusCodes.Status409Conflict)
+            return request.Document(person.Name, ViewKind.Page, sections);
+        var titles = found.Value ?? [];
         sections.Add(ViewBlocks.Section(
             OtherSection,
             ViewBlocks.ListOf("hubRow", ViewBlocks.ItemCard()),

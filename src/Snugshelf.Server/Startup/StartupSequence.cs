@@ -54,7 +54,8 @@ public static partial class StartupSequence
 
         // 8a) Load addons (ADDONS.md 4.2): after the keys (secrets), before step 9, which runs the loaded addons'
         // restore follow-up steps. A failing addon is marked failed and never stops the start. Then the library types
-        // and item kinds are frozen (D168); a crashing loader still freezes the built-in types.
+        // and item kinds are frozen (D168), then the metadata and catalogue providers (D169); a crashing loader still
+        // freezes the built-ins.
         var libraryTypesValid = false;
         try
         {
@@ -107,6 +108,8 @@ public static partial class StartupSequence
         try
         {
             services.GetRequiredService<Addons.Registries.ContractLibraryTypes>().Freeze();
+            services.GetRequiredService<Addons.Registries.ContractMetadataProviders>().Freeze();
+            services.GetRequiredService<Addons.Registries.ContractCatalogueProviders>().Freeze();
             return true;
         }
         catch (InvalidOperationException e)

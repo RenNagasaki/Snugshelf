@@ -4,6 +4,7 @@ import {
   expectNoAxeViolations,
   removeLibrary,
   signInForToken,
+  stubCatalogue,
 } from "./helpers";
 
 /**
@@ -42,6 +43,8 @@ test("Seiten ohne Anmeldung", async ({ browser }) => {
 test("Seiten des Admins", async ({ browser }) => {
   test.setTimeout(150_000);
   const context = await browser.newContext({ locale: "en-US" });
+  // No TMDB key on the E2E server: the Discover lists and pages come from stubs (D169 (5)).
+  await stubCatalogue(context);
   try {
     const page = await context.newPage();
     const authorization = await signInForToken(
@@ -54,7 +57,8 @@ test("Seiten des Admins", async ({ browser }) => {
     ).json()) as { id: string; name: string }[];
     const own = users.find((u) => u.name === admin.name);
     if (own === undefined) throw new Error("admin missing from GET /users");
-    // discover/movie/tmdb:603: the E2E server reaches no TMDB, so this checks the error state with its page heading.
+    // discover/movie/tmdb:603: the details are not stubbed and no catalogue provider is active, so this checks the
+    // error state with its page heading.
     // The person id exists nowhere: the 404 state of the person page with its heading.
     for (const path of [
       "",
@@ -161,6 +165,8 @@ test("Feedback I pages", async ({ browser }) => {
   test.setTimeout(150_000);
   const project = test.info().project.name;
   const context = await browser.newContext({ locale: "en-US" });
+  // Stubbed catalogue lists, so the library's Browse tab exists (D169 (6)).
+  await stubCatalogue(context);
   try {
     const page = await context.newPage();
     const authorization = await signInForToken(
@@ -192,6 +198,10 @@ test("Feedback I pages", async ({ browser }) => {
     ]) {
       await expectPage(page, path);
     }
+    await page.goto(`library/${movie.libraryId}/browse`);
+    await expect(
+      page.getByRole("group", { name: "List" }).getByRole("button").first(),
+    ).toHaveText("Trending");
 
     await page.goto(`item/${movie.id}`);
     await expect(page.getByRole("region", { name: "Reviews" })).toBeVisible();

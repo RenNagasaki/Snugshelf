@@ -1,3 +1,4 @@
+import { librarySettingOn } from '../discover/catalogueLists';
 import type { LibraryInput, LibraryTypeView, LibraryView } from '../ui/libraries';
 
 const animeKey = 'Anime';
@@ -9,7 +10,7 @@ export function hasAnimeSwitch(type: LibraryTypeView | undefined): boolean {
 
 /** Library setting "Anime": only JSON `true` switches it on. */
 export function isAnimeLibrary(library: Pick<LibraryView, 'settings'>): boolean {
-  return (library.settings as Record<string, unknown> | undefined)?.[animeKey] === true;
+  return librarySettingOn(library.settings, animeKey);
 }
 
 /**
