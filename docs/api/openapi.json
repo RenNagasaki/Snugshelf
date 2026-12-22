@@ -2229,6 +2229,50 @@
         }
       }
     },
+    "/api/v1/import/source-types": {
+      "get": {
+        "tags": [
+          "Import"
+        ],
+        "summary": "The import source types available now, built-ins first, then addon types (<addonId>:<name>) by addon id, with the addon id, the WebUI label key (types.<type> for a built-in, the addon's importSources.<name>) and the capabilities (watchlists, accountProfiles, selfImport).",
+        "operationId": "listImportSourceTypes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportSourceTypeView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/me/export": {
       "get": {
         "tags": [
@@ -12218,7 +12262,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Import sources, archived ones included (archivedAt). Tokens never leave the server.",
+        "summary": "Import sources, archived ones included (archivedAt). Tokens never leave the server. typeAvailable false: the source's type is not available now (its addon is disabled or missing).",
         "operationId": "listImportSources",
         "responses": {
           "401": {
@@ -12260,7 +12304,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Add a source after a successful test. Libraries can follow with PUT after a test. 400 import.source_unreachable, import.source_bad_response, 400 import.source_unauthorized, 400 import.source_type_unknown, 400 import.schedule_invalid, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped.",
+        "summary": "Add a source after a successful test. Libraries can follow with PUT after a test. 400 import.source_unreachable, import.source_bad_response, 400 import.source_unauthorized, 400 import.source_type_unknown, 409 import.source_type_unavailable, 400 import.schedule_invalid, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped.",
         "operationId": "createImportSource",
         "requestBody": {
           "content": {
@@ -12390,7 +12434,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Change a source. Archived sources only take pathMappings and libraries (400 import.source_archived_readonly). A new URL or token tests the source and checks the instance key: 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists.",
+        "summary": "Change a source. Archived sources only take pathMappings and libraries (400 import.source_archived_readonly). A new URL or token tests the source and checks the instance key: 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists. 409 import.source_type_unavailable (its addon is disabled or missing).",
         "operationId": "updateImportSource",
         "parameters": [
           {
@@ -12480,7 +12524,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Archive the source (connection and schedule removed, history stays, D44). With purge=true remove source items, records, parked events and offsets as job import-purge, 202 { jobId }.",
+        "summary": "Archive the source (connection and schedule removed, history stays, D44). With purge=true remove source items, records, parked events and offsets as job import-purge, 202 { jobId }. Also allowed while the source's type is not available.",
         "operationId": "deleteImportSource",
         "parameters": [
           {
@@ -12552,7 +12596,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Reactivate an archived source with a new connection, same id (D46). 400 import.token_required, 409 import.source_not_archived, 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists.",
+        "summary": "Reactivate an archived source with a new connection, same id (D46). 400 import.token_required, 409 import.source_not_archived, 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists, 409 import.source_type_unavailable (its addon is disabled or missing).",
         "operationId": "reactivateImportSource",
         "parameters": [
           {
@@ -12644,7 +12688,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, import.source_bad_response, 400 import.source_unauthorized, 409 import.source_archived.",
+        "summary": "Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, import.source_bad_response, 400 import.source_unauthorized, 409 import.source_archived, 409 import.source_type_unavailable (its addon is disabled or missing).",
         "operationId": "testImportSource",
         "parameters": [
           {
@@ -12726,7 +12770,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Accounts of the source with the stored mapping and a suggestion (same name or mail). 409 import.source_archived.",
+        "summary": "Accounts of the source with the stored mapping and a suggestion (same name or mail). 409 import.source_archived, 409 import.source_type_unavailable (its addon is disabled or missing).",
         "operationId": "listImportAccounts",
         "parameters": [
           {
@@ -12809,7 +12853,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Store the account mapping (userId null = skip). Every run reads it. 409 import.source_archived.",
+        "summary": "Store the account mapping (userId null = skip). Every run reads it. 409 import.source_archived. While the source's type is not available there is no source call: only accounts with a stored mapping, answered with the key as name and access unavailable.",
         "operationId": "updateImportAccounts",
         "parameters": [
           {
@@ -12904,7 +12948,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Invite a new user for an unmapped account (D155 (o)): an invitation with role user, the account's name and picture as preset and the account, which the redemption maps to the new user. The import never creates users itself. 404 import.account_not_found, 409 import.account_mapped, 409 import.source_archived.",
+        "summary": "Invite a new user for an unmapped account (D155 (o)): an invitation with role user, the account's name and picture as preset and the account, which the redemption maps to the new user. The import never creates users itself. 404 import.account_not_found, 409 import.account_mapped, 409 import.source_archived, 409 import.source_type_unavailable (its addon is disabled or missing).",
         "operationId": "inviteImportAccount",
         "parameters": [
           {
@@ -12994,8 +13038,8 @@
         "tags": [
           "Import"
         ],
-        "summary": "Start a run (dry run by default) as job import-run, 202 { jobId }. Waits for a finished scan of every mapped library (Import:ScanWaitHours). 404 import.source_not_found, 409 import.source_archived, 409 import.run_active.",
-        "description": "Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_bad_response, import.source_unauthorized, import.source_type_unknown, import.source_archived. Progress via the event import-progress.",
+        "summary": "Start a run (dry run by default) as job import-run, 202 { jobId }. Waits for a finished scan of every mapped library (Import:ScanWaitHours). 404 import.source_not_found, 409 import.source_archived, 409 import.source_type_unavailable (its addon is disabled or missing), 409 import.run_active.",
+        "description": "Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_bad_response, import.source_unauthorized, import.source_failed, import.source_type_unavailable (the type became unavailable while the run was queued), import.source_archived. Progress via the event import-progress.",
         "operationId": "startImportRun",
         "requestBody": {
           "content": {
@@ -18132,7 +18176,7 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "The own notifications, newest first, with the unread count. before = nextBefore of the previous page, limit 1 to 100 (default 30). An entry whose target item, library or Discover title the caller cannot see is neither listed nor counted; details per kind: request-available quality (4k, standard); episode-on-shelf showId, season, episode, episodeTitle; episode-aired showId (local show only), season, episode, airDate. text is the line of the entry in the request language (addon kinds write it themselves). Entries of a kind not registered now (its addon disabled or missing) are neither listed nor counted.",
+        "summary": "The own notifications, newest first, with the unread count. before = nextBefore of the previous page, limit 1 to 100 (default 30). An entry whose target item, library or Discover title the caller cannot see is neither listed nor counted; details per kind: request-available quality (4k, standard); episode-on-shelf showId, season, episode, episodeTitle; episode-aired showId (local show only), season, episode, airDate; feed-entry entryId, sourceTitle, thumbUrl (when set). text is the line of the entry in the request language (addon kinds write it themselves). Entries of a kind not registered now (its addon disabled or missing) are neither listed nor counted.",
         "description": "400 request.invalid: before is not a cursor of this list, limit outside 1 to 100.",
         "operationId": "listNotifications",
         "parameters": [
@@ -20510,6 +20554,497 @@
         }
       }
     },
+    "/api/v1/libraries/{id}/feeds": {
+      "get": {
+        "tags": [
+          "Feeds"
+        ],
+        "summary": "The caller's follows of this library by source title, with the source's title, thumbnail URL (as the source returned it), addon id and available (the addon serves its feed source now).",
+        "description": "The library must be visible to the caller (admins: every library), never one being deleted: 404 library.not_found.",
+        "operationId": "listFeedFollows",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedFollowList"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Feeds"
+        ],
+        "summary": "Follow a feed by what the user typed (input: a URL, handle or id). source = an addon id asks only that source; without it the available sources serving the library's type are asked in registry order and the first that finds a feed wins. 201 with the new follow (a new feed is fetched right away by the job feed-fetch), 200 when the caller already follows it here.",
+        "description": "400 feed.input_invalid: input missing, longer than 2048 characters or with control characters, or a source refused it (detail = <addonId>.<code>). 404 feed.not_found: no source found a feed. 409 feature.unavailable: no available feed source serves the library's type (or not the given source). 429 request.rate_limited (policy search). 502 feed.source_failed: a source call failed and no other source found the feed. The library must be visible to the caller (admins: every library), never one being deleted: 404 library.not_found.",
+        "operationId": "followFeed",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FeedFollowInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedFollowView"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedFollowView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/libraries/{id}/feeds/{followId}": {
+      "delete": {
+        "tags": [
+          "Feeds"
+        ],
+        "summary": "Stop following: removes the caller's follow; entries and the caller's states stay.",
+        "description": "404 feed.not_found: not a follow of the caller in this library. The library must be visible to the caller (admins: every library), never one being deleted: 404 library.not_found.",
+        "operationId": "unfollowFeed",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "followId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/libraries/{id}/feeds/entries": {
+      "get": {
+        "tags": [
+          "Feeds"
+        ],
+        "summary": "Entries of the sources the caller follows in this library, newest first, 50 per page, entries the source no longer lists left out, with the caller's watched flag and position. cursor = nextCursor of the previous page.",
+        "description": "400 request.invalid: cursor is not a cursor of this list. The library must be visible to the caller (admins: every library), never one being deleted: 404 library.not_found.",
+        "operationId": "listFeedEntries",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Snugshelf-Catalogue",
+            "in": "header",
+            "description": "Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedEntryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feeds/entries/{entryId}/state": {
+      "put": {
+        "tags": [
+          "Feeds"
+        ],
+        "summary": "Set watched (true = watched now, false = not watched) and/or the position in seconds (0 to 604800); missing fields stay. Also for an entry the source no longer lists or whose addon is not available.",
+        "description": "400 request.invalid: neither field or the position out of range. 404 feed.not_found: unknown entry, or its source is not followed by the caller in a library the caller sees.",
+        "operationId": "setFeedEntryState",
+        "parameters": [
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FeedEntryStateInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedEntryStateView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feeds/entries/{entryId}/play": {
+      "get": {
+        "tags": [
+          "Feeds"
+        ],
+        "summary": "How the entry plays: engine (one of the addon's engines) and the parameters object the engine reads, asked from the entry's source.",
+        "description": "404 feed.not_found: also an entry the source no longer lists or that its source no longer plays. 409 feature.unavailable: the entry's addon is not available. 502 feed.source_failed: the source call failed. 404 feed.not_found: unknown entry, or its source is not followed by the caller in a library the caller sees.",
+        "operationId": "getFeedEntryPlayTarget",
+        "parameters": [
+          {
+            "name": "entryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedPlayTargetView"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/self-import/{type}/pins": {
       "post": {
         "tags": [
@@ -20799,7 +21334,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Import into the signed-in user as a job, 202 { jobId }. Without a server only the watchlist; playlists, watched and ratings need a configured server (400 plex.server_not_configured). The session is used up. 400 plex.token_expired, 400 request.invalid (no part).",
+        "summary": "Import into the signed-in user as a job, 202 { jobId }. Without a server only the watchlist; playlists, watched and ratings need a configured server (400 plex.server_not_configured). The session is used up. 400 plex.token_expired, 400 request.invalid (no part), 409 import.source_type_unavailable (the type's addon is not available now).",
         "operationId": "startSelfImport",
         "parameters": [
           {
@@ -20854,6 +21389,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -26664,6 +27209,249 @@
           }
         }
       },
+      "FeedEntryPage": {
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedEntryView"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FeedEntryStateInput": {
+        "type": "object",
+        "properties": {
+          "watched": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "positionSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "FeedEntryStateView": {
+        "required": [
+          "entryId",
+          "watched",
+          "positionSeconds"
+        ],
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "watched": {
+            "type": "boolean"
+          },
+          "positionSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "FeedEntryView": {
+        "required": [
+          "id",
+          "feedSourceId",
+          "addonId",
+          "sourceTitle",
+          "title",
+          "publishedAt",
+          "thumbnailUrl",
+          "available",
+          "watched",
+          "positionSeconds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "feedSourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "addonId": {
+            "type": "string"
+          },
+          "sourceTitle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "thumbnailUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "watched": {
+            "type": "boolean"
+          },
+          "positionSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
+          }
+        }
+      },
+      "FeedFollowInput": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FeedFollowList": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedFollowView"
+            }
+          }
+        }
+      },
+      "FeedFollowView": {
+        "required": [
+          "id",
+          "libraryId",
+          "feedSourceId",
+          "addonId",
+          "title",
+          "thumbnailUrl",
+          "available",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "libraryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "feedSourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "addonId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "thumbnailUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Ready texts for the typed values in the request language (VIEWS.md 9.2). Only with a known Snugshelf-Catalogue header."
+          },
+          "view": {
+            "$ref": "#/components/schemas/ModelView"
+          }
+        }
+      },
+      "FeedPlayTargetView": {
+        "required": [
+          "entryId",
+          "engine",
+          "parameters"
+        ],
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
       "FillerCondition": {
         "enum": [
           "always",
@@ -28093,6 +28881,32 @@
           }
         }
       },
+      "ImportSourceTypeView": {
+        "required": [
+          "type",
+          "addonId",
+          "labelKey",
+          "capabilities"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "addonId": {
+            "type": "string"
+          },
+          "labelKey": {
+            "type": "string"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ImportSourceUpdate": {
         "type": "object",
         "properties": {
@@ -28180,7 +28994,8 @@
           "lastRunAt",
           "lastSuccessAt",
           "archivedAt",
-          "createdAt"
+          "createdAt",
+          "typeAvailable"
         ],
         "type": "object",
         "properties": {
@@ -28262,6 +29077,9 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "typeAvailable": {
+            "type": "boolean"
           }
         }
       },
@@ -35788,6 +36606,9 @@
       "name": "Users"
     },
     {
+      "name": "Import"
+    },
+    {
       "name": "Cleanup"
     },
     {
@@ -35824,9 +36645,6 @@
       "name": "Playlists"
     },
     {
-      "name": "Import"
-    },
-    {
       "name": "iptv"
     },
     {
@@ -35837,6 +36655,9 @@
     },
     {
       "name": "YouTube"
+    },
+    {
+      "name": "Feeds"
     }
   ]
 }

@@ -290,6 +290,10 @@
                       "label": "Neu erschienene Folgen"
                     },
                     {
+                      "value": "feed-entry",
+                      "label": "Neue Feed-Einträge"
+                    },
+                    {
                       "value": "youtube-video",
                       "label": "Neue YouTube-Videos"
                     }
@@ -451,6 +455,10 @@
                     {
                       "value": "episode-aired",
                       "label": "Neu erschienene Folgen"
+                    },
+                    {
+                      "value": "feed-entry",
+                      "label": "Neue Feed-Einträge"
                     },
                     {
                       "value": "youtube-video",
@@ -616,6 +624,10 @@
                       "label": "Neu erschienene Folgen"
                     },
                     {
+                      "value": "feed-entry",
+                      "label": "Neue Feed-Einträge"
+                    },
+                    {
                       "value": "youtube-video",
                       "label": "Neue YouTube-Videos"
                     }
@@ -777,6 +789,10 @@
                     {
                       "value": "episode-aired",
                       "label": "Neu erschienene Folgen"
+                    },
+                    {
+                      "value": "feed-entry",
+                      "label": "Neue Feed-Einträge"
                     },
                     {
                       "value": "youtube-video",

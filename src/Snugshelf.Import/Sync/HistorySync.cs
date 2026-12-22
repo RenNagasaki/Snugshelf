@@ -4,7 +4,9 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Import;
+using Snugshelf.Core.Import.Registry;
 using Snugshelf.Data;
+using Snugshelf.Import.Registries;
 using Snugshelf.Import.Runs;
 using Snugshelf.Import.Sources;
 
@@ -12,7 +14,8 @@ namespace Snugshelf.Import.Sync;
 
 /// <summary>
 /// Inkrementeller Abgleich vor dem Löschen (<see cref="IHistorySync"/>, D21, DELETION_RULES „Parallelbetrieb“): je Quelle mit
-/// <c>ParallelMode</c>, die auf eine Bibliothek der Items abgebildet ist. Jünger als <c>MaxImportAgeHours</c> → <c>Current</c>
+/// <c>ParallelMode</c>, die auf eine Bibliothek der Items abgebildet ist. A source whose type is not available now (ADDONS.md
+/// 9.2) is <c>Unreachable</c> at once, without a lock and without an <c>ImportRun</c>. Jünger als <c>MaxImportAgeHours</c> → <c>Current</c>
 /// ohne Abfrage. Sonst unter dem Lock der Quelle (bis <see cref="ImportRunOptions.SyncLockWait"/>, sonst <c>Busy</c>):
 /// Accounts lesen (R-H1), ein zugeordneter Account <c>Unavailable</c> oder fehlend → <c>Unreachable</c>, dann Zustände nur
 /// der Quell-Items dieser Items (samt Episoden einer Serie oder Staffel) mit derselben Logik wie der Lauf
@@ -22,7 +25,8 @@ namespace Snugshelf.Import.Sync;
 public sealed partial class HistorySync(
     IDbContextFactory<SnugshelfDbContext> contexts,
     IJobLock locks,
-    WatchHistorySources sources,
+    IImportSources sources,
+    IImportSourceSnapshots snapshots,
     ImportSourceConnections connections,
     ImportRecordUpdater updater,
     IEventBus bus,
@@ -64,17 +68,26 @@ public sealed partial class HistorySync(
                                where s.ParallelMode && s.ArchivedAt == null && libraries.Contains(l.LibraryId)
                                select s.Id).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false);
         var results = new List<HistorySyncResult>();
+        if (sourceIds.Count == 0)
+            return results;
+        var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
         foreach (var sourceId in sourceIds.Order())
-            results.Add(await SyncSourceAsync(sourceId, all, cancellationToken).ConfigureAwait(false));
+            results.Add(await SyncSourceAsync(sourceId, all, snapshot, cancellationToken).ConfigureAwait(false));
         return results;
     }
 
-    private async Task<HistorySyncResult> SyncSourceAsync(Guid sourceId, HashSet<Guid> itemIds, CancellationToken cancellationToken)
+    private async Task<HistorySyncResult> SyncSourceAsync(Guid sourceId, HashSet<Guid> itemIds, ImportSourceSnapshot snapshot, CancellationToken cancellationToken)
     {
+        ImportSourceHandle? handle;
         await using (var check = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
             var state = await check.ImportSources.AsNoTracking().Where(s => s.Id == sourceId)
-                .Select(s => new { s.LastSuccessAt, s.MaxImportAgeHours }).SingleAsync(cancellationToken).ConfigureAwait(false);
+                .Select(s => new { s.Type, s.LastSuccessAt, s.MaxImportAgeHours }).SingleAsync(cancellationToken).ConfigureAwait(false);
+            if (!sources.TryGet(state.Type, snapshot, out handle))
+            {
+                LogTypeUnavailable(logger, sourceId, state.Type);
+                return new HistorySyncResult(sourceId, HistorySyncOutcome.Unreachable, []);
+            }
             if (state.LastSuccessAt is { } last && last >= time.GetUtcNow() - TimeSpan.FromHours(state.MaxImportAgeHours))
                 return new HistorySyncResult(sourceId, HistorySyncOutcome.Current, []);
         }
@@ -108,7 +121,7 @@ public sealed partial class HistorySync(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var result = await ReadAndMergeAsync(db, source, run, itemIds, cancellationToken).ConfigureAwait(false);
+            var result = await ReadAndMergeAsync(db, source, run, itemIds, handle, cancellationToken).ConfigureAwait(false);
             if (result.Outcome != HistorySyncOutcome.Current)
                 await FailAsync(db, run).ConfigureAwait(false);
             return result;
@@ -126,14 +139,15 @@ public sealed partial class HistorySync(
         }
     }
 
-    private async Task<HistorySyncResult> ReadAndMergeAsync(SnugshelfDbContext db, ImportSource source, ImportRun run, HashSet<Guid> itemIds, CancellationToken cancellationToken)
+    private async Task<HistorySyncResult> ReadAndMergeAsync(
+        SnugshelfDbContext db, ImportSource source, ImportRun run, HashSet<Guid> itemIds, ImportSourceHandle handle, CancellationToken cancellationToken)
     {
         var sourceId = source.Id;
         var unreachable = new HistorySyncResult(sourceId, HistorySyncOutcome.Unreachable, []);
-        if (!sources.TryGet(source.Type, out var handler)
-            || await connections.ResolveAsync(db, source, cancellationToken).ConfigureAwait(false) is not { } connection)
+        if (await connections.ResolveAsync(db, source, cancellationToken).ConfigureAwait(false) is not { } connection)
             return unreachable;
 
+        var handler = handle.Source;
         // Accounts zuerst (R-H1), ein zugeordneter Account nicht lesbar → Unreachable (D21).
         var accounts = new List<SourceAccount>();
         await foreach (var account in handler.GetAccountsAsync(connection, cancellationToken).ConfigureAwait(false))
@@ -248,4 +262,7 @@ public sealed partial class HistorySync(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "History sync: import source {SourceId} is not reachable")]
     private static partial void LogUnreachable(ILogger logger, Exception exception, Guid sourceId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "History sync: the type {Type} of import source {SourceId} is not available, the source counts as unreachable")]
+    private static partial void LogTypeUnavailable(ILogger logger, Guid sourceId, string type);
 }

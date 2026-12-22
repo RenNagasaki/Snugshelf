@@ -18,6 +18,7 @@ export const source: ImportSourceView = {
   lastSuccessAt: null,
   archivedAt: null,
   createdAt: '2026-11-24T10:00:00Z',
+  typeAvailable: true,
 };
 
 export const report: ImportRunReport = {

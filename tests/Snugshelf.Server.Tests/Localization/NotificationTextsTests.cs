@@ -23,6 +23,8 @@ public sealed class NotificationTextsTests : IAsyncDisposable
         Assert.Equal("Erfüllte Anfragen", _texts.Label(NotificationKinds.RequestAvailable, "de"));
         Assert.Equal("Fulfilled requests", _texts.Label(NotificationKinds.RequestAvailable, "en"));
         Assert.Equal("New YouTube videos", _texts.Label(NotificationKinds.YouTubeVideo, "en"));
+        Assert.Equal("Neue Feed-Einträge", _texts.Label(NotificationKinds.FeedEntry, "de"));
+        Assert.Equal("New feed entries", _texts.Label(NotificationKinds.FeedEntry, "en"));
     }
 
     [Fact]
@@ -35,6 +37,14 @@ public sealed class NotificationTextsTests : IAsyncDisposable
         Assert.Equal("Heat steht jetzt im Regal.", _texts.Line(NotificationKinds.RequestAvailable, "Heat", Details(("quality", "standard")), null, "de"));
         Assert.Equal("Heat is on the shelf in 4K now.", _texts.Line(NotificationKinds.RequestAvailable, "Heat", Details(("quality", "4k")), null, "en"));
         Assert.Equal("A title is on the shelf now.", _texts.Line(NotificationKinds.RequestAvailable, null, Details(), null, "en"));
+    }
+
+    [Fact]
+    public void A_feed_entry_line_names_its_source_and_falls_back_to_the_title_without_one()
+    {
+        Assert.Equal("Neu in Morgenpodcast: Folge 12", _texts.Line(NotificationKinds.FeedEntry, "Folge 12", Details(("sourceTitle", "Morgenpodcast")), null, "de"));
+        Assert.Equal("New in Morning cast: Episode 12", _texts.Line(NotificationKinds.FeedEntry, "Episode 12", Details(("sourceTitle", "Morning cast")), null, "en"));
+        Assert.Equal("Episode 12", _texts.Line(NotificationKinds.FeedEntry, "Episode 12", Details(), null, "en"));
     }
 
     [Fact]

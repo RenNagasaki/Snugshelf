@@ -1,10 +1,12 @@
-using Snugshelf.Core.Catalogue;
+using Snugshelf.Core.Catalogue.Providers;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
+using Snugshelf.Core.Import.Registry;
+using Snugshelf.Import.Registries;
 
 namespace Snugshelf.Import.Watchlists;
 
-/// <summary>An external id (<c>tmdb</c>, <c>tvdb</c>, <c>imdb</c>); one title may carry several of a provider.</summary>
+/// <summary>An external id (provider and value, such as <c>tmdb</c> <c>603</c>); one title may carry several of a provider.</summary>
 public sealed record WatchlistExternalId(string Provider, string Value);
 
 /// <summary>
@@ -13,11 +15,15 @@ public sealed record WatchlistExternalId(string Provider, string Value);
 /// </summary>
 public sealed record WatchlistEntry(DiscoverKind Kind, string Title, int? Year, IReadOnlyList<WatchlistExternalId> ExternalIds, DateTimeOffset? AddedAt)
 {
-    /// <summary>The title in the catalogue: the first well-formed external id of the catalogue provider, else <c>null</c>.</summary>
-    public CatalogueId? CatalogueId =>
-        ExternalIds.Where(i => i.Provider == TransitionalCatalogue.TmdbProviderId)
-            .Select(i => Core.Catalogue.CatalogueId.TryCreate(i.Provider, i.Value, out var id) ? id : (CatalogueId?)null)
-            .FirstOrDefault(id => id is not null);
+    /// <summary>
+    /// The title in the catalogue (decision 18 of plan <c>m8-ext-import-feeds</c>): the first external id whose provider is
+    /// a registered catalogue provider with a valid key, in registry order; <c>null</c> without one.
+    /// </summary>
+    public Core.Catalogue.CatalogueId? CatalogueId(ICatalogueProviderRegistry catalogue)
+    {
+        ArgumentNullException.ThrowIfNull(catalogue);
+        return catalogue.CatalogueIdOf(ExternalIds.Select(i => KeyValuePair.Create(i.Provider, i.Value)));
+    }
 }
 
 /// <summary>A read watchlist; <see cref="Private"/> = the source refused it (privacy setting of the account).</summary>
@@ -50,26 +56,4 @@ public interface ISourceAccountProfiles
 
     /// <summary>The picture bytes (at most <paramref name="maxBytes"/>), <c>null</c> on any failure.</summary>
     Task<byte[]?> DownloadPictureAsync(Uri picture, int maxBytes, CancellationToken cancellationToken);
-}
-
-/// <summary>Resolves the optional capabilities of a source type (the last registration of a type wins).</summary>
-public sealed class SourceCapabilities(IEnumerable<IWatchlistSource> watchlists, IEnumerable<ISourceAccountProfiles> profiles, IEnumerable<SelfImport.ISelfImportSource> selfImports)
-{
-    private readonly Dictionary<string, IWatchlistSource> _watchlists = Index(watchlists, w => w.SourceType);
-    private readonly Dictionary<string, ISourceAccountProfiles> _profiles = Index(profiles, p => p.SourceType);
-    private readonly Dictionary<string, SelfImport.ISelfImportSource> _selfImports = Index(selfImports, s => s.SourceType);
-
-    public IWatchlistSource? Watchlist(string type) => _watchlists.GetValueOrDefault(type);
-
-    public ISourceAccountProfiles? Profiles(string type) => _profiles.GetValueOrDefault(type);
-
-    public SelfImport.ISelfImportSource? SelfImport(string type) => _selfImports.GetValueOrDefault(type);
-
-    private static Dictionary<string, T> Index<T>(IEnumerable<T> all, Func<T, string> key)
-    {
-        var result = new Dictionary<string, T>(StringComparer.Ordinal);
-        foreach (var item in all)
-            result[key(item)] = item;
-        return result;
-    }
 }

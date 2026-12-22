@@ -9,6 +9,8 @@ using Snugshelf.Cleanup;
 using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Catalogue.Providers;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Feeds;
+using Snugshelf.Core.Import.Registry;
 using Snugshelf.Core.Integrations.Registries;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
@@ -122,7 +124,7 @@ public static class SnugshelfHost
         // Fachmodule (M1): jedes trägt seine Dienste in seiner eigenen Methode ein, nicht hier.
         services.AddSnugshelfVideoLibraries();
         // Library types and item kinds (D165, D168), metadata and catalogue providers (D169), request backends and media
-        // managers (contract 1.5.0): frozen right after start step 8a, read on use only.
+        // managers (contract 1.5.0), import and feed sources (contract 1.6.0): frozen right after start step 8a, read on use only.
         services.AddSingleton<LibraryTypeRegistry>();
         services.AddSingleton<ILibraryTypeRegistry>(sp => sp.GetRequiredService<LibraryTypeRegistry>());
         services.AddSingleton<MetadataProviderRegistry>();
@@ -133,6 +135,10 @@ public static class SnugshelfHost
         services.AddSingleton<IRequestBackendRegistry>(sp => sp.GetRequiredService<RequestBackendRegistry>());
         services.AddSingleton<MediaManagerRegistry>();
         services.AddSingleton<IMediaManagerRegistry>(sp => sp.GetRequiredService<MediaManagerRegistry>());
+        services.AddSingleton<ImportSourceRegistry>();
+        services.AddSingleton<IImportSourceRegistry>(sp => sp.GetRequiredService<ImportSourceRegistry>());
+        services.AddSingleton<FeedSourceRegistry>();
+        services.AddSingleton<IFeedSourceRegistry>(sp => sp.GetRequiredService<FeedSourceRegistry>());
         services.AddSingleton<IItemKinds, RegisteredItemKinds>();
         services.AddSnugshelfScanning();
         services.AddSnugshelfMetadata();
@@ -297,6 +303,7 @@ public static class SnugshelfHost
         api.MapAvatarEndpoints();
         api.MapCollectionEndpoints();
         api.MapYouTubeEndpoints();
+        api.MapFeedEndpoints();
         api.MapSurpriseEndpoints();
         api.MapAdminContentEndpoints();
         api.MapSelfImportEndpoints();

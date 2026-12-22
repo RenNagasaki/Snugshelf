@@ -80,7 +80,7 @@ public sealed class MetadataProviderSettingsTests(PostgresFixture postgres)
         var types = await host.ReadAsync<LibraryTypeList>(await host.SendAsync(HttpMethod.Get, "/library-types"));
 
         Assert.Equal(
-            [("movies", (IReadOnlyList<string>)["nfo", "tmdb"]), ("shows", ["nfo", "tmdb"]), ("clips", []), ("youtube", []), ("books", ["bookdb"])],
+            [("movies", (IReadOnlyList<string>)["nfo", "tmdb"]), ("shows", ["nfo", "tmdb"]), ("clips", []), ("youtube", []), ("books", ["bookdb"]), ("casts", [])],
             types.Types.Select(t => (t.Name, t.DefaultMetadataProviders)));
     }
 

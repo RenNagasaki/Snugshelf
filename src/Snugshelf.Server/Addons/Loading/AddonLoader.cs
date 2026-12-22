@@ -52,6 +52,7 @@ public sealed partial class AddonLoader(
     IEnumerable<IBuiltInLibraryTypes> builtInLibraryTypes,
     IEnumerable<IBuiltInViewKeys> builtInViewKeys,
     IEnumerable<IBuiltInProviderIds> builtInProviderIds,
+    IEnumerable<BuiltInLibraryView> builtInLibraryViews,
     ILogger<AddonLoader> logger) : IAddonLoader
 {
     public const string FolderName = "addons";
@@ -77,7 +78,7 @@ public sealed partial class AddonLoader(
         await ReportFoldersWithoutStateAsync(root, rows, cancellationToken).ConfigureAwait(false);
 
         var resolved = FileSecretResolver.Resolve(configuration, new List<string>());
-        var builtIns = new BuiltInContributionNames(builtInLibraryTypes, builtInViewKeys, builtInProviderIds);
+        var builtIns = new BuiltInContributionNames(builtInLibraryTypes, builtInViewKeys, builtInProviderIds, builtInLibraryViews);
         foreach (var row in rows)
         {
             if (!row.Enabled)

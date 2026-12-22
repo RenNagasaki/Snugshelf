@@ -15,7 +15,7 @@ beforeAll(async () => {
 
 afterEach(cleanup);
 
-const kinds = ['recommendation', 'request-available', 'episode-on-shelf', 'episode-aired', 'youtube-video'];
+const kinds = ['recommendation', 'request-available', 'episode-on-shelf', 'episode-aired', 'feed-entry', 'youtube-video'];
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 function renderSection(off: string[], put: (off: string[]) => Response = (o) => json({ off: o, kinds }), extra: Record<string, unknown> = {}) {
@@ -57,6 +57,7 @@ describe('NotificationPrefsSection (D155)', () => {
       ['Fulfilled requests', true],
       ['New episodes on the shelf', true],
       ['Newly aired episodes', false],
+      ['New feed entries', true],
       ['New YouTube videos', true],
     ]);
   });
@@ -112,6 +113,7 @@ describe('NotificationPrefsSection (D155)', () => {
       ['Fulfilled requests', true],
       ['New episodes on the shelf', true],
       ['Newly aired episodes', true],
+      ['New feed entries', true],
       ['New YouTube videos', true],
       ['New books on the shelf', false],
       ['org.example.books:due', true],

@@ -1,0 +1,11 @@
+Negative control of ImportLiterals: lines 2-10 use the plex literal, the Plex namespace or a Plex identifier.
+if (source.Type == "plex") return;
+var filter = "\"Type\" = 'plex'";
+using Snugshelf.Import.Plex;
+var source = new Snugshelf.Import.Plex.Source(clients, cache, logger);
+public sealed class Handler(PlexImportSource source) { }
+var guids = services.GetRequiredService<IPlexGuidCache>();
+public const int MaxPlexClientIdentifierLength = 100;
+var link = WebUiPages.PlexSelfImport;
+private static readonly PlexImportSettings Defaults = new();
+Not a hit: "Plex", "plexx", "plex.rate_limited", plex.tv, the Plex import, Plex-Quelle, Plex/Jellyfin, ComplexType, Snugshelf.Import.Plexus, settings.Import.Plex.Token, Plexus, IPlex.

@@ -12,6 +12,8 @@ namespace Snugshelf.Core.Entities;
 /// </summary>
 public sealed class ImportSource : Entity, IVersioned
 {
+    public const int MaxTypeLength = 200;
+
     /// <summary><c>IWatchHistorySource.SourceType</c>, z. B. <c>plex</c>.</summary>
     public required string Type { get; set; }
 

@@ -51,6 +51,8 @@ public static class AddonContributes
     public const string CatalogueProviders = "catalogueProviders";
     public const string RequestBackends = "requestBackends";
     public const string MediaManagers = "mediaManagers";
+    public const string ImportSources = "importSources";
+    public const string FeedSources = "feedSources";
 
     /// <summary>
     /// Keys whose registrations the loader checks against the manifest; <see cref="Engines"/> lists the engines of the
@@ -60,7 +62,7 @@ public static class AddonContributes
     [
         Jobs, Timers, Locks, ClientEvents, AuditKinds, Settings, Csp, Hubs, Endpoints, Steps, HealthChecks, ThemeSources,
         LibraryTypes, Engines, Routes, Slots, Navigation, SettingsTabs, NotificationKinds, MetadataProviders, CatalogueProviders,
-        RequestBackends, MediaManagers,
+        RequestBackends, MediaManagers, ImportSources, FeedSources,
     ];
 
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(Checked, StringComparer.Ordinal);

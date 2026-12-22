@@ -3,12 +3,12 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
+using Snugshelf.Core.Import.Registry;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data;
-using Snugshelf.Import.Plex;
 using Snugshelf.Import.Runs;
 using Snugshelf.Import.Sources;
-using Snugshelf.Import.Watchlists;
+using Snugshelf.Import.Registries;
 
 namespace Snugshelf.Import.SelfImport;
 
@@ -54,16 +54,20 @@ public sealed record SelfImportResult<T>(T? Value, int Status = StatusCodes.Stat
 /// Self-import of the signed-in user (D155 (h), (p)): PIN sign-in, the user's servers, starting the job, its state. The
 /// token stays in <see cref="SelfImportSessions"/>; the job carries only a one-time id. Only servers that are a configured
 /// import source take playlists, watched state and ratings (records hang on that source); the watchlist works always.
+/// <c>{type}</c> is any available type with the self-import capability, built-in or <c>&lt;addonId&gt;:&lt;name&gt;</c>
+/// (decision 5 of plan <c>m8-ext-import-feeds</c>).
 /// </summary>
 public sealed class SelfImportService(
     IDbContextFactory<SnugshelfDbContext> contexts,
-    SourceCapabilities capabilities,
+    IImportSources sources,
+    IImportSourceSnapshots snapshots,
+    IImportSourceRegistry registry,
     SelfImportSessions sessions,
     IJobScheduler scheduler)
 {
     public async Task<SelfImportResult<SelfImportPinView>> CreatePinAsync(Guid userId, string type, CancellationToken cancellationToken)
     {
-        if (capabilities.SelfImport(type) is not { } source)
+        if (await SourceAsync(type, cancellationToken).ConfigureAwait(false) is not { } source)
             return UnknownType<SelfImportPinView>(type);
         try
         {
@@ -80,10 +84,10 @@ public sealed class SelfImportService(
     /// <summary>Pending, signed in (token kept, one-time session id returned) or expired; a foreign PIN is 404.</summary>
     public async Task<SelfImportResult<SelfImportPinStatus>> CheckPinAsync(Guid userId, string type, string pinId, CancellationToken cancellationToken)
     {
-        if (capabilities.SelfImport(type) is not { } source)
+        if (await SourceAsync(type, cancellationToken).ConfigureAwait(false) is not { } source)
             return UnknownType<SelfImportPinStatus>(type);
         if (!sessions.OwnsPin(userId, type, pinId))
-            return SelfImportResult<SelfImportPinStatus>.Fail(StatusCodes.Status404NotFound, PlexErrors.SessionNotFound, "Unknown or expired sign-in.");
+            return SelfImportResult<SelfImportPinStatus>.Fail(StatusCodes.Status404NotFound, SelfImportErrors.SessionNotFound, "Unknown or expired sign-in.");
         try
         {
             var check = await source.CheckPinAsync(pinId, cancellationToken).ConfigureAwait(false);
@@ -108,7 +112,7 @@ public sealed class SelfImportService(
 
     public async Task<SelfImportResult<IReadOnlyList<SelfImportServerView>>> ServersAsync(Guid userId, string type, string session, CancellationToken cancellationToken)
     {
-        if (capabilities.SelfImport(type) is not { } source)
+        if (await SourceAsync(type, cancellationToken).ConfigureAwait(false) is not { } source)
             return UnknownType<IReadOnlyList<SelfImportServerView>>(type);
         if (sessions.Peek(userId, type, session) is not { } token)
             return TokenExpired<IReadOnlyList<SelfImportServerView>>();
@@ -131,13 +135,20 @@ public sealed class SelfImportService(
 
     /// <summary>
     /// Starts the job: parts required; anything but the watchlist needs a configured server (400
-    /// <see cref="PlexErrors.ServerNotConfigured"/>). The token moves to a new one-time id, so a session starts one job.
+    /// <see cref="SelfImportErrors.ServerNotConfigured"/>). A registered self-import type that is not available now is 409
+    /// <see cref="ImportErrors.SourceTypeUnavailable"/> (ADDONS.md 9.2). The token moves to a new one-time id, so a session
+    /// starts one job.
     /// </summary>
     public async Task<SelfImportResult<SelfImportStarted>> StartAsync(Guid userId, string type, SelfImportStart request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (capabilities.SelfImport(type) is null)
-            return UnknownType<SelfImportStarted>(type);
+        if (await SourceAsync(type, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return registry.Find(type) is { } info && info.Has(ImportSourceCapabilities.SelfImport)
+                ? SelfImportResult<SelfImportStarted>.Fail(StatusCodes.Status409Conflict, ImportErrors.SourceTypeUnavailable,
+                    $"The self-import type '{type}' is not available now.")
+                : UnknownType<SelfImportStarted>(type);
+        }
         var parts = (request.Parts ?? []).Distinct().ToList();
         if (parts.Count == 0 || parts.Any(p => !Enum.IsDefined(p)))
             return SelfImportResult<SelfImportStarted>.Fail(StatusCodes.Status400BadRequest, ImportSourceService.BadRequestCode, "Choose at least one part.");
@@ -148,7 +159,7 @@ public sealed class SelfImportService(
         {
             var configured = await ConfiguredAsync(type, cancellationToken).ConfigureAwait(false);
             if (request.MachineIdentifier is not { } machine || !configured.TryGetValue(machine, out var id))
-                return SelfImportResult<SelfImportStarted>.Fail(StatusCodes.Status400BadRequest, PlexErrors.ServerNotConfigured,
+                return SelfImportResult<SelfImportStarted>.Fail(StatusCodes.Status400BadRequest, SelfImportErrors.ServerNotConfigured,
                     "Playlists, watched state and ratings need a server that is configured as an import source.");
             sourceId = id;
         }
@@ -181,6 +192,13 @@ public sealed class SelfImportService(
 
     /// <summary>Code of an unknown job (like <c>jobs.not_found</c> of the job API).</summary>
     public const string ProblemJobNotFound = "jobs.not_found";
+
+    /// <summary>The self-import capability of <paramref name="type"/> when the type is available now, else <c>null</c>.</summary>
+    private async Task<ISelfImportSource?> SourceAsync(string type, CancellationToken cancellationToken)
+    {
+        var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
+        return sources.TryGet(type, snapshot, out var handle) ? handle.SelfImport : null;
+    }
 
     private async Task<Dictionary<string, Guid>> ConfiguredAsync(string type, CancellationToken cancellationToken)
     {
@@ -223,8 +241,8 @@ public sealed class SelfImportService(
         where T : class => SelfImportResult<T>.Fail(StatusCodes.Status404NotFound, ImportErrors.SourceTypeUnknown, $"No self-import for type '{type}'.");
 
     private static SelfImportResult<T> TokenExpired<T>()
-        where T : class => SelfImportResult<T>.Fail(StatusCodes.Status400BadRequest, PlexErrors.TokenExpired, "The sign-in expired; sign in again.");
+        where T : class => SelfImportResult<T>.Fail(StatusCodes.Status400BadRequest, SelfImportErrors.TokenExpired, "The sign-in expired; sign in again.");
 
     private static SelfImportResult<T> Unavailable<T>(SourceUnavailableException e)
-        where T : class => SelfImportResult<T>.Fail(e.Code == PlexErrors.RateLimited ? StatusCodes.Status429TooManyRequests : StatusCodes.Status502BadGateway, e.Code, e.Message);
+        where T : class => SelfImportResult<T>.Fail(e.Code == SelfImportErrors.RateLimited ? StatusCodes.Status429TooManyRequests : StatusCodes.Status502BadGateway, e.Code, e.Message);
 }

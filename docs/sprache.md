@@ -197,6 +197,7 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | Integrationen | admin page `/admin/integrations` for Sonarr/Radarr instances | Anbindungen |
 | API-Key (Sonarr/Radarr) | the key of an *arr instance, entered on the integrations page, named as Sonarr/Radarr name it | API-Schlüssel (that is Snugshelf's own key) |
 | Medien-Manager | a service that owns library files and deletes them for a deletion rule, such as Sonarr/Radarr (ADDONS.md 1.1) | Verwalter, Manager (alone), Downloader |
+| Feed / Eintrag / folgen | an external channel a user follows in a feed library, delivered by an addon feed source (podcast, channel; D171); its items are `Einträge` (`Neue Einträge`, `Neue Feed-Einträge`), a user `folgt` a feed (`Deine Feeds`) | Kanal (that is Live TV), Abo, Abonnement, Episode (for an entry), abonnieren |
 | Pfadzuordnung | *arr path -> Snugshelf path of the same folder | Pfad-Mapping |
 | Webhook-Secret | password of the *arr webhook connection, shown once after creating or renewing | Webhook-Passwort, Token |
 | Anfrageziel | what a request sends to an *arr instance: quality profile, root folder, tags, standard or 4K (D145) | Ziel (alone), Profil, Zielordner |
@@ -285,6 +286,7 @@ for new names (`Edit Movies`, `Take Big Buck Bunny out`); existing names stay, s
 | Integrationen | Integrations | Connections |
 | API-Key (Sonarr/Radarr) | API key (on the integrations page) | token |
 | Medien-Manager | media manager | manager (alone), downloader |
+| Feed / Eintrag / folgen | feed / entry / follow (`Your feeds`, `New entries`, `New feed entries`) | channel, subscription, episode (for an entry), subscribe |
 | Pfadzuordnung | path mapping | path map |
 | Webhook-Secret | webhook secret | webhook password |
 | Anfrageziel | request target | target (alone), profile |

@@ -88,6 +88,9 @@ public static class ModelRoutes
     public static string? YouTubePlaylist(Guid? libraryId, string? playlistId) =>
         libraryId is null || playlistId is null ? null : $"library/{libraryId}/playlist/{playlistId}";
 
+    /// <summary><c>feed-entry/{id}</c>, the page of a feed entry with its play action.</summary>
+    public static string? FeedEntry(string? id) => id is null ? null : "feed-entry/" + id;
+
     /// <summary><c>discover/{kind}/{catalogueId}</c>.</summary>
     public static string? Discover(string? kind, string? catalogueId) =>
         kind is null || catalogueId is null ? null : $"discover/{kind}/{catalogueId}";

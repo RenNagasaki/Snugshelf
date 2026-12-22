@@ -8,8 +8,9 @@ namespace Snugshelf.Server.Api;
 /// <summary>
 /// Self-import of the signed-in user under <c>/self-import/{type}</c> (D155 (h), (p)): sign in once to the source (PIN),
 /// list the own servers, start a job for watchlist, playlists, watched state and ratings, read its state. Source-neutral:
-/// <c>{type}</c> resolves the <see cref="ISelfImportSource"/> capability (today <c>plex</c>). The token never leaves the
-/// server and never reaches the database, a job parameter or a log.
+/// <c>{type}</c> resolves the <see cref="ISelfImportSource"/> capability of an available type through the import source
+/// registry, built-in (<c>plex</c>) or an addon's <c>&lt;addonId&gt;:&lt;name&gt;</c> with a URL-encoded colon. The token
+/// never leaves the server and never reaches the database, a job parameter or a log.
 /// </summary>
 public static class SelfImportEndpoints
 {
@@ -47,10 +48,11 @@ public static class SelfImportEndpoints
             .Produces(StatusCodes.Status204NoContent);
         group.MapPost("/{type}/jobs", StartAsync)
             .WithName("startSelfImport")
-            .WithSummary("Import into the signed-in user as a job, 202 { jobId }. Without a server only the watchlist; playlists, watched and ratings need a configured server (400 plex.server_not_configured). The session is used up. 400 plex.token_expired, 400 request.invalid (no part).")
+            .WithSummary("Import into the signed-in user as a job, 202 { jobId }. Without a server only the watchlist; playlists, watched and ratings need a configured server (400 plex.server_not_configured). The session is used up. 400 plex.token_expired, 400 request.invalid (no part), 409 import.source_type_unavailable (the type's addon is not available now).")
             .Produces<JobAccepted>(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
         group.MapGet("/jobs/{jobId:guid}", GetJobAsync)
             .WithName("getSelfImportJob")
             .WithSummary("State of an own self-import job with its counters (self.*); the job fails with plex.token_expired after a restart, plex.rate_limited, plex.server_not_configured, plex.account_mapped_elsewhere, plex.account_skipped or plex.account_not_on_server. 404 jobs.not_found for any other job.")

@@ -48,6 +48,7 @@ public static class ModelActions
             [EnrichedModels.ApiKeyView] = Map((Delete, "deleteApiKey", "DELETE")),
             [EnrichedModels.BlockedUserView] = Map((Unblock, "unblockUser", "DELETE")),
             [EnrichedModels.ChannelSummary] = Map((Delete, "deleteChannel", "DELETE")),
+            [EnrichedModels.FeedEntryView] = Map((Watched, "setFeedEntryState", "PUT"), (Unwatched, "setFeedEntryState", "PUT")),
         };
 
     private static IReadOnlyDictionary<string, (string, string)> Map(params (string Name, string Operation, string Method)[] actions) =>

@@ -1,31 +1,34 @@
+using Snugshelf.Import.SelfImport;
+
 namespace Snugshelf.Import.Plex;
 
 /// <summary>
 /// Error codes of the Plex self-import and the plex.tv calls (D155 (h), (p)), texts under <c>errors.plex.*</c> in
-/// <c>web/src/i18n/locales/&lt;lang&gt;/import.json</c>.
+/// <c>web/src/i18n/locales/&lt;lang&gt;/import.json</c>. The values live in <see cref="SelfImportErrors"/> (decision 18),
+/// which generic code uses.
 /// </summary>
 public static class PlexErrors
 {
-    /// <summary>plex.tv or a Plex service kept answering 429 after the backoff.</summary>
-    public const string RateLimited = "plex.rate_limited";
+    /// <inheritdoc cref="SelfImportErrors.RateLimited"/>
+    public const string RateLimited = SelfImportErrors.RateLimited;
 
-    /// <summary>The self-import job found no Plex token (restart, expired after 15 minutes, or already used).</summary>
-    public const string TokenExpired = "plex.token_expired";
+    /// <inheritdoc cref="SelfImportErrors.TokenExpired"/>
+    public const string TokenExpired = SelfImportErrors.TokenExpired;
 
-    /// <summary>Playlists, watched state or ratings asked for a server that is no configured import source.</summary>
-    public const string ServerNotConfigured = "plex.server_not_configured";
+    /// <inheritdoc cref="SelfImportErrors.ServerNotConfigured"/>
+    public const string ServerNotConfigured = SelfImportErrors.ServerNotConfigured;
 
-    /// <summary>The signed-in Plex account is mapped to another Snugshelf user on that source.</summary>
-    public const string AccountMappedElsewhere = "plex.account_mapped_elsewhere";
+    /// <inheritdoc cref="SelfImportErrors.AccountMappedElsewhere"/>
+    public const string AccountMappedElsewhere = SelfImportErrors.AccountMappedElsewhere;
 
-    /// <summary>An admin mapped the signed-in Plex account to skip on that source (D155 (h)).</summary>
-    public const string AccountSkipped = "plex.account_skipped";
+    /// <inheritdoc cref="SelfImportErrors.AccountSkipped"/>
+    public const string AccountSkipped = SelfImportErrors.AccountSkipped;
 
-    /// <summary>The configured server does not list the signed-in Plex account.</summary>
-    public const string AccountNotOnServer = "plex.account_not_on_server";
+    /// <inheritdoc cref="SelfImportErrors.AccountNotOnServer"/>
+    public const string AccountNotOnServer = SelfImportErrors.AccountNotOnServer;
 
-    /// <summary>Unknown or foreign PIN or sign-in session.</summary>
-    public const string SessionNotFound = "plex.session_not_found";
+    /// <inheritdoc cref="SelfImportErrors.SessionNotFound"/>
+    public const string SessionNotFound = SelfImportErrors.SessionNotFound;
 
     public static IReadOnlyList<string> All { get; } =
         [RateLimited, TokenExpired, ServerNotConfigured, AccountMappedElsewhere, AccountSkipped, AccountNotOnServer, SessionNotFound];

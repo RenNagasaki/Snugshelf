@@ -98,7 +98,7 @@ public sealed partial class GoldenViewTests(PostgresFixture postgres)
         ("person/{amy-adams}", false),
     ];
 
-    private static string FixtureDirectory =>
+    internal static string FixtureDirectory =>
         Path.Combine(RepoRoot(), "tests", "Snugshelf.IntegrationTests", "Views", "Golden", "Fixtures");
 
     private static string CatalogueFixtureDirectory => Path.Combine(FixtureDirectory, "Catalogue");
@@ -108,7 +108,7 @@ public sealed partial class GoldenViewTests(PostgresFixture postgres)
     public async Task Every_built_in_route_resolves_to_its_committed_fixture_in_every_catalogue(DatabaseKind kind)
     {
         await using var scene = await GoldenScene.StartAsync(kind, postgres);
-        await CompareAsync(scene, Routes, FixtureDirectory, kind);
+        await CompareAsync(scene.Kit, scene.Names, scene.Jane, scene.Admin, Routes, FixtureDirectory, kind);
     }
 
     [Theory]
@@ -116,30 +116,34 @@ public sealed partial class GoldenViewTests(PostgresFixture postgres)
     public async Task Every_catalogue_route_resolves_to_its_committed_fixture_in_every_catalogue(DatabaseKind kind)
     {
         await using var scene = await GoldenScene.StartAsync(kind, postgres, catalogue: true);
-        await CompareAsync(scene, CatalogueRoutes, CatalogueFixtureDirectory, kind);
+        await CompareAsync(scene.Kit, scene.Names, scene.Jane, scene.Admin, CatalogueRoutes, CatalogueFixtureDirectory, kind);
     }
 
-    private static async Task CompareAsync(GoldenScene scene, IReadOnlyList<(string Route, bool Admin)> routes, string directory, DatabaseKind kind)
+    /// <summary>
+    /// Builds every route of <paramref name="routes"/> as <paramref name="jane"/> (or <paramref name="admin"/>) through the
+    /// kit and compares it with its fixture in <paramref name="directory"/>; <paramref name="names"/> tokenizes seeded ids.
+    /// </summary>
+    internal static async Task CompareAsync(ViewTestKit kit, IReadOnlyDictionary<Guid, string> names, KitUser jane, KitUser admin,
+        IReadOnlyList<(string Route, bool Admin)> routes, string directory, DatabaseKind kind)
     {
-        var tokens = scene.Names.ToDictionary(p => p.Value, p => p.Key.ToString(), StringComparer.Ordinal);
+        var tokens = names.ToDictionary(p => p.Value, p => p.Key.ToString(), StringComparer.Ordinal);
         var update = Environment.GetEnvironmentVariable(UpdateVariable) == "1";
         var failures = new List<string>();
         var expectedFiles = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var (template, admin) in routes)
+        foreach (var (template, isAdmin) in routes)
         {
             var route = TokenPattern().Replace(template, m => tokens[m.Groups[1].Value]);
-            var user = admin ? scene.Admin : scene.Jane;
-            var documents = await scene.Kit.AssertRouteAsync(route, user);
+            var documents = await kit.AssertRouteAsync(route, isAdmin ? admin : jane);
             var fixture = new JsonObject
             {
                 ["route"] = template,
-                ["user"] = admin ? "admin" : "jane",
+                ["user"] = isAdmin ? "admin" : "jane",
                 ["documents"] = new JsonObject(documents.OrderBy(d => d.Key).Select(d => KeyValuePair.Create(d.Key.ToString(), (JsonNode?)d.Value.DeepClone()))),
             };
             NormalizePrograms(fixture);
-            var actual = Normalize(fixture.ToJsonString(FixtureJson), scene.Names) + "\n";
-            var file = Path.Combine(directory, FileName(template, admin));
+            var actual = Normalize(fixture.ToJsonString(FixtureJson), names) + "\n";
+            var file = Path.Combine(directory, FileName(template, isAdmin));
             expectedFiles.Add(Path.GetFileName(file));
             if (update)
             {
@@ -149,12 +153,12 @@ public sealed partial class GoldenViewTests(PostgresFixture postgres)
             }
             if (!File.Exists(file))
             {
-                failures.Add($"{template} ({(admin ? "admin" : "jane")}): {Path.GetFileName(file)} is missing");
+                failures.Add($"{template} ({(isAdmin ? "admin" : "jane")}): {Path.GetFileName(file)} is missing");
                 continue;
             }
             var expected = (await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken)).ReplaceLineEndings("\n");
             if (!string.Equals(expected, actual, StringComparison.Ordinal))
-                failures.Add($"{template} ({(admin ? "admin" : "jane")}): {FirstDifference(expected, actual)}");
+                failures.Add($"{template} ({(isAdmin ? "admin" : "jane")}): {FirstDifference(expected, actual)}");
         }
 
         var stale = Directory.Exists(directory)

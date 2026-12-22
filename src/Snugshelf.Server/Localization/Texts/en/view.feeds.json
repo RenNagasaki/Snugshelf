@@ -1,0 +1,11 @@
+{
+  "view.feeds.follows": "Your feeds",
+  "view.feeds.entries": "New entries",
+  "view.feeds.entries_none": "No entries yet.",
+  "view.feeds.empty_title": "No feeds yet",
+  "view.feeds.empty_text": "Follow a feed and its new entries show up here.",
+  "view.feeds.unplayable": "Cannot play right now",
+  "view.feeds.play_gone": "This entry can no longer be played.",
+  "view.feeds.play_unavailable": "The source of this feed is not available right now.",
+  "view.feeds.play_failed": "The source of this feed did not answer. Try again later."
+}

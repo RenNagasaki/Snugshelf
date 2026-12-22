@@ -6,5 +6,5 @@ public static class ContractInfo
     public const string Name = "Snugshelf.Addons.Abstractions";
 
     /// <summary>The contract version this assembly provides; minor versions only add, a major version is a break.</summary>
-    public const string Version = "1.5.0";
+    public const string Version = "1.6.0";
 }

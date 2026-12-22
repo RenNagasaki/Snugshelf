@@ -1,0 +1,1249 @@
+{
+  "route": "library/{lib-casts}",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "library/{lib-casts}",
+      "title": "Casts",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "follows",
+          "title": "Deine Feeds",
+          "block": {
+            "type": "list",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "v": 1,
+                  "props": {
+                    "url": {
+                      "$bind": "view.poster"
+                    },
+                    "aspect": "2:3",
+                    "placeholder": {
+                      "$bind": "title"
+                    }
+                  },
+                  "a11y": {
+                    "decorative": true
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "title"
+                    },
+                    "style": "body",
+                    "maxLines": 2
+                  }
+                },
+                {
+                  "type": "text",
+                  "v": 1,
+                  "props": {
+                    "text": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "style": "secondary",
+                    "maxLines": 1
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "FeedFollowView",
+            "items": [
+              {
+                "id": "{id-1}",
+                "libraryId": "{lib-casts}",
+                "feedSourceId": "{source-morning}",
+                "addonId": "org.example.full",
+                "title": "Morning cast",
+                "thumbnailUrl": "https://images.example.org/feeds/1.png",
+                "available": true,
+                "createdAt": "2026-12-03T20:00:00+00:00",
+                "labels": {},
+                "view": {
+                  "poster": "https://images.example.org/feeds/1.png"
+                }
+              },
+              {
+                "id": "{id-2}",
+                "libraryId": "{lib-casts}",
+                "feedSourceId": "{source-night}",
+                "addonId": "org.example.full",
+                "title": "Night cast",
+                "thumbnailUrl": "https://images.example.org/feeds/2.png",
+                "available": true,
+                "createdAt": "2026-12-03T20:00:00+00:00",
+                "labels": {},
+                "view": {
+                  "poster": "https://images.example.org/feeds/2.png"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listFeedFollows",
+              "url": "/api/v1/libraries/{lib-casts}/feeds",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "entries",
+          "title": "Neue Einträge",
+          "block": {
+            "type": "grid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "stack",
+                  "v": 1,
+                  "props": {
+                    "axis": "vertical"
+                  },
+                  "children": [
+                    {
+                      "type": "image",
+                      "v": 1,
+                      "props": {
+                        "url": {
+                          "$bind": "view.poster"
+                        },
+                        "aspect": "16:9",
+                        "placeholder": {
+                          "$bind": "title"
+                        }
+                      },
+                      "a11y": {
+                        "decorative": true
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "v": 1,
+                      "props": {
+                        "text": {
+                          "$bind": "title"
+                        },
+                        "style": "body",
+                        "maxLines": 2
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "v": 1,
+                      "props": {
+                        "text": {
+                          "$bind": "labels.subtitle"
+                        },
+                        "style": "secondary",
+                        "maxLines": 1
+                      }
+                    }
+                  ],
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Gesehen",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "toggle",
+                    "bind": "watched",
+                    "on": {
+                      "type": "call",
+                      "operation": "setFeedEntryState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.watched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.watched.body.watched"
+                        }
+                      }
+                    },
+                    "off": {
+                      "type": "call",
+                      "operation": "setFeedEntryState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.unwatched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.unwatched.body.watched"
+                        }
+                      }
+                    }
+                  },
+                  "a11y": {
+                    "label": "Gesehen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "FeedEntryView",
+            "items": [
+              {
+                "id": "{entry-two}",
+                "feedSourceId": "{source-morning}",
+                "addonId": "org.example.full",
+                "sourceTitle": "Morning cast",
+                "title": "Episode 2",
+                "publishedAt": "2026-12-13T18:00:00+00:00",
+                "thumbnailUrl": "https://images.example.org/entries/feed-1.e2.png",
+                "available": true,
+                "watched": true,
+                "positionSeconds": 120,
+                "labels": {
+                  "subtitle": "Morning cast · vor 2 Stunden",
+                  "relative": "vor 2 Stunden"
+                },
+                "view": {
+                  "route": "feed-entry/{entry-two}",
+                  "poster": "https://images.example.org/entries/feed-1.e2.png",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/feeds/entries/{entry-two}/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/feeds/entries/{entry-two}/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{entry-one}",
+                "feedSourceId": "{source-morning}",
+                "addonId": "org.example.full",
+                "sourceTitle": "Morning cast",
+                "title": "Episode 1",
+                "publishedAt": "2026-12-12T20:00:00+00:00",
+                "thumbnailUrl": "https://images.example.org/entries/feed-1.e1.png",
+                "available": true,
+                "watched": false,
+                "positionSeconds": null,
+                "labels": {
+                  "subtitle": "Morning cast · vor 1 Tag",
+                  "relative": "vor 1 Tag"
+                },
+                "view": {
+                  "route": "feed-entry/{entry-one}",
+                  "poster": "https://images.example.org/entries/feed-1.e1.png",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/feeds/entries/{entry-one}/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/feeds/entries/{entry-one}/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{entry-night}",
+                "feedSourceId": "{source-night}",
+                "addonId": "org.example.full",
+                "sourceTitle": "Night cast",
+                "title": "Night 1",
+                "publishedAt": "2026-12-10T20:00:00+00:00",
+                "thumbnailUrl": "https://images.example.org/entries/feed-2.n1.png",
+                "available": true,
+                "watched": false,
+                "positionSeconds": null,
+                "labels": {
+                  "subtitle": "Night cast · vor 3 Tagen",
+                  "relative": "vor 3 Tagen"
+                },
+                "view": {
+                  "route": "feed-entry/{entry-night}",
+                  "poster": "https://images.example.org/entries/feed-2.n1.png",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/feeds/entries/{entry-night}/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/feeds/entries/{entry-night}/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listFeedEntries",
+              "url": "/api/v1/libraries/{lib-casts}/feeds/entries",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ],
+          "empty": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Noch keine Einträge.",
+                  "style": "headline"
+                }
+              }
+            ]
+          },
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "library/{lib-casts}",
+      "title": "Casts",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "follows",
+          "title": "Deine Feeds",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "style": "square"
+              }
+            }
+          },
+          "data": {
+            "model": "FeedFollowView",
+            "items": [
+              {
+                "id": "{id-1}",
+                "libraryId": "{lib-casts}",
+                "feedSourceId": "{source-morning}",
+                "addonId": "org.example.full",
+                "title": "Morning cast",
+                "thumbnailUrl": "https://images.example.org/feeds/1.png",
+                "available": true,
+                "createdAt": "2026-12-03T20:00:00+00:00",
+                "labels": {},
+                "view": {
+                  "poster": "https://images.example.org/feeds/1.png"
+                }
+              },
+              {
+                "id": "{id-2}",
+                "libraryId": "{lib-casts}",
+                "feedSourceId": "{source-night}",
+                "addonId": "org.example.full",
+                "title": "Night cast",
+                "thumbnailUrl": "https://images.example.org/feeds/2.png",
+                "available": true,
+                "createdAt": "2026-12-03T20:00:00+00:00",
+                "labels": {},
+                "view": {
+                  "poster": "https://images.example.org/feeds/2.png"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listFeedFollows",
+              "url": "/api/v1/libraries/{lib-casts}/feeds",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "entries",
+          "title": "Neue Einträge",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "itemCard",
+                  "v": 1,
+                  "props": {
+                    "title": {
+                      "$bind": "title"
+                    },
+                    "subtitle": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "image": {
+                      "$bind": "view.poster"
+                    },
+                    "watched": {
+                      "$bind": "watched"
+                    },
+                    "style": "landscape"
+                  },
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Gesehen",
+                    "icon": "check",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "toggle",
+                    "bind": "watched",
+                    "on": {
+                      "type": "call",
+                      "operation": "setFeedEntryState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.watched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.watched.body.watched"
+                        }
+                      }
+                    },
+                    "off": {
+                      "type": "call",
+                      "operation": "setFeedEntryState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.unwatched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.unwatched.body.watched"
+                        }
+                      }
+                    }
+                  },
+                  "a11y": {
+                    "label": "Gesehen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "FeedEntryView",
+            "items": [
+              {
+                "id": "{entry-two}",
+                "feedSourceId": "{source-morning}",
+                "addonId": "org.example.full",
+                "sourceTitle": "Morning cast",
+                "title": "Episode 2",
+                "publishedAt": "2026-12-13T18:00:00+00:00",
+                "thumbnailUrl": "https://images.example.org/entries/feed-1.e2.png",
+                "available": true,
+                "watched": true,
+                "positionSeconds": 120,
+                "labels": {
+                  "subtitle": "Morning cast · vor 2 Stunden",
+                  "relative": "vor 2 Stunden"
+                },
+                "view": {
+                  "route": "feed-entry/{entry-two}",
+                  "poster": "https://images.example.org/entries/feed-1.e2.png",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/feeds/entries/{entry-two}/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/feeds/entries/{entry-two}/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{entry-one}",
+                "feedSourceId": "{source-morning}",
+                "addonId": "org.example.full",
+                "sourceTitle": "Morning cast",
+                "title": "Episode 1",
+                "publishedAt": "2026-12-12T20:00:00+00:00",
+                "thumbnailUrl": "https://images.example.org/entries/feed-1.e1.png",
+                "available": true,
+                "watched": false,
+                "positionSeconds": null,
+                "labels": {
+                  "subtitle": "Morning cast · vor 1 Tag",
+                  "relative": "vor 1 Tag"
+                },
+                "view": {
+                  "route": "feed-entry/{entry-one}",
+                  "poster": "https://images.example.org/entries/feed-1.e1.png",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/feeds/entries/{entry-one}/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/feeds/entries/{entry-one}/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{entry-night}",
+                "feedSourceId": "{source-night}",
+                "addonId": "org.example.full",
+                "sourceTitle": "Night cast",
+                "title": "Night 1",
+                "publishedAt": "2026-12-10T20:00:00+00:00",
+                "thumbnailUrl": "https://images.example.org/entries/feed-2.n1.png",
+                "available": true,
+                "watched": false,
+                "positionSeconds": null,
+                "labels": {
+                  "subtitle": "Night cast · vor 3 Tagen",
+                  "relative": "vor 3 Tagen"
+                },
+                "view": {
+                  "route": "feed-entry/{entry-night}",
+                  "poster": "https://images.example.org/entries/feed-2.n1.png",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/feeds/entries/{entry-night}/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/feeds/entries/{entry-night}/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listFeedEntries",
+              "url": "/api/v1/libraries/{lib-casts}/feeds/entries",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Noch keine Einträge."
+            }
+          },
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "library/{lib-casts}",
+      "title": "Casts",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "follows",
+          "title": "Deine Feeds",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "style": "square"
+              }
+            }
+          },
+          "data": {
+            "model": "FeedFollowView",
+            "items": [
+              {
+                "id": "{id-1}",
+                "libraryId": "{lib-casts}",
+                "feedSourceId": "{source-morning}",
+                "addonId": "org.example.full",
+                "title": "Morning cast",
+                "thumbnailUrl": "https://images.example.org/feeds/1.png",
+                "available": true,
+                "createdAt": "2026-12-03T20:00:00+00:00",
+                "labels": {},
+                "view": {
+                  "poster": "https://images.example.org/feeds/1.png"
+                }
+              },
+              {
+                "id": "{id-2}",
+                "libraryId": "{lib-casts}",
+                "feedSourceId": "{source-night}",
+                "addonId": "org.example.full",
+                "title": "Night cast",
+                "thumbnailUrl": "https://images.example.org/feeds/2.png",
+                "available": true,
+                "createdAt": "2026-12-03T20:00:00+00:00",
+                "labels": {},
+                "view": {
+                  "poster": "https://images.example.org/feeds/2.png"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listFeedFollows",
+              "url": "/api/v1/libraries/{lib-casts}/feeds",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "entries",
+          "title": "Neue Einträge",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "itemCard",
+                  "v": 1,
+                  "props": {
+                    "title": {
+                      "$bind": "title"
+                    },
+                    "subtitle": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "image": {
+                      "$bind": "view.poster"
+                    },
+                    "watched": {
+                      "$bind": "watched"
+                    },
+                    "style": "landscape"
+                  },
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Gesehen",
+                    "icon": "check",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "toggle",
+                    "bind": "watched",
+                    "on": {
+                      "type": "call",
+                      "operation": "setFeedEntryState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.watched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.watched.body.watched"
+                        }
+                      }
+                    },
+                    "off": {
+                      "type": "call",
+                      "operation": "setFeedEntryState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.unwatched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.unwatched.body.watched"
+                        }
+                      }
+                    }
+                  },
+                  "a11y": {
+                    "label": "Gesehen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "FeedEntryView",
+            "items": [
+              {
+                "id": "{entry-two}",
+                "feedSourceId": "{source-morning}",
+                "addonId": "org.example.full",
+                "sourceTitle": "Morning cast",
+                "title": "Episode 2",
+                "publishedAt": "2026-12-13T18:00:00+00:00",
+                "thumbnailUrl": "https://images.example.org/entries/feed-1.e2.png",
+                "available": true,
+                "watched": true,
+                "positionSeconds": 120,
+                "labels": {
+                  "subtitle": "Morning cast · vor 2 Stunden",
+                  "relative": "vor 2 Stunden"
+                },
+                "view": {
+                  "route": "feed-entry/{entry-two}",
+                  "poster": "https://images.example.org/entries/feed-1.e2.png",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/feeds/entries/{entry-two}/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/feeds/entries/{entry-two}/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{entry-one}",
+                "feedSourceId": "{source-morning}",
+                "addonId": "org.example.full",
+                "sourceTitle": "Morning cast",
+                "title": "Episode 1",
+                "publishedAt": "2026-12-12T20:00:00+00:00",
+                "thumbnailUrl": "https://images.example.org/entries/feed-1.e1.png",
+                "available": true,
+                "watched": false,
+                "positionSeconds": null,
+                "labels": {
+                  "subtitle": "Morning cast · vor 1 Tag",
+                  "relative": "vor 1 Tag"
+                },
+                "view": {
+                  "route": "feed-entry/{entry-one}",
+                  "poster": "https://images.example.org/entries/feed-1.e1.png",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/feeds/entries/{entry-one}/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/feeds/entries/{entry-one}/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{entry-night}",
+                "feedSourceId": "{source-night}",
+                "addonId": "org.example.full",
+                "sourceTitle": "Night cast",
+                "title": "Night 1",
+                "publishedAt": "2026-12-10T20:00:00+00:00",
+                "thumbnailUrl": "https://images.example.org/entries/feed-2.n1.png",
+                "available": true,
+                "watched": false,
+                "positionSeconds": null,
+                "labels": {
+                  "subtitle": "Night cast · vor 3 Tagen",
+                  "relative": "vor 3 Tagen"
+                },
+                "view": {
+                  "route": "feed-entry/{entry-night}",
+                  "poster": "https://images.example.org/entries/feed-2.n1.png",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/feeds/entries/{entry-night}/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/feeds/entries/{entry-night}/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listFeedEntries",
+              "url": "/api/v1/libraries/{lib-casts}/feeds/entries",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Noch keine Einträge."
+            }
+          },
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "library/{lib-casts}",
+      "title": "Casts",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "follows",
+          "title": "Deine Feeds",
+          "block": {
+            "type": "hubRow",
+            "v": 1,
+            "item": {
+              "type": "itemCard",
+              "v": 1,
+              "props": {
+                "title": {
+                  "$bind": "title"
+                },
+                "image": {
+                  "$bind": "view.poster"
+                },
+                "style": "square"
+              }
+            }
+          },
+          "data": {
+            "model": "FeedFollowView",
+            "items": [
+              {
+                "id": "{id-1}",
+                "libraryId": "{lib-casts}",
+                "feedSourceId": "{source-morning}",
+                "addonId": "org.example.full",
+                "title": "Morning cast",
+                "thumbnailUrl": "https://images.example.org/feeds/1.png",
+                "available": true,
+                "createdAt": "2026-12-03T20:00:00+00:00",
+                "labels": {},
+                "view": {
+                  "poster": "https://images.example.org/feeds/1.png"
+                }
+              },
+              {
+                "id": "{id-2}",
+                "libraryId": "{lib-casts}",
+                "feedSourceId": "{source-night}",
+                "addonId": "org.example.full",
+                "title": "Night cast",
+                "thumbnailUrl": "https://images.example.org/feeds/2.png",
+                "available": true,
+                "createdAt": "2026-12-03T20:00:00+00:00",
+                "labels": {},
+                "view": {
+                  "poster": "https://images.example.org/feeds/2.png"
+                }
+              }
+            ],
+            "source": {
+              "operation": "listFeedFollows",
+              "url": "/api/v1/libraries/{lib-casts}/feeds",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ],
+          "a11y": {
+            "heading": 2
+          }
+        },
+        {
+          "id": "entries",
+          "title": "Neue Einträge",
+          "block": {
+            "type": "posterGrid",
+            "v": 1,
+            "item": {
+              "type": "stack",
+              "v": 1,
+              "props": {
+                "axis": "vertical"
+              },
+              "children": [
+                {
+                  "type": "itemCard",
+                  "v": 1,
+                  "props": {
+                    "title": {
+                      "$bind": "title"
+                    },
+                    "subtitle": {
+                      "$bind": "labels.subtitle"
+                    },
+                    "image": {
+                      "$bind": "view.poster"
+                    },
+                    "watched": {
+                      "$bind": "watched"
+                    },
+                    "style": "landscape"
+                  },
+                  "action": {
+                    "type": "navigate",
+                    "route": {
+                      "$bind": "view.route"
+                    }
+                  }
+                },
+                {
+                  "type": "button",
+                  "v": 1,
+                  "props": {
+                    "label": "Gesehen",
+                    "icon": "check",
+                    "style": "plain"
+                  },
+                  "action": {
+                    "type": "toggle",
+                    "bind": "watched",
+                    "on": {
+                      "type": "call",
+                      "operation": "setFeedEntryState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.watched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.watched.body.watched"
+                        }
+                      }
+                    },
+                    "off": {
+                      "type": "call",
+                      "operation": "setFeedEntryState",
+                      "method": "PUT",
+                      "url": {
+                        "$bind": "view.actions.unwatched.url"
+                      },
+                      "body": {
+                        "watched": {
+                          "$bind": "view.actions.unwatched.body.watched"
+                        }
+                      }
+                    }
+                  },
+                  "a11y": {
+                    "label": "Gesehen"
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "model": "FeedEntryView",
+            "items": [
+              {
+                "id": "{entry-two}",
+                "feedSourceId": "{source-morning}",
+                "addonId": "org.example.full",
+                "sourceTitle": "Morning cast",
+                "title": "Episode 2",
+                "publishedAt": "2026-12-13T18:00:00+00:00",
+                "thumbnailUrl": "https://images.example.org/entries/feed-1.e2.png",
+                "available": true,
+                "watched": true,
+                "positionSeconds": 120,
+                "labels": {
+                  "subtitle": "Morning cast · vor 2 Stunden",
+                  "relative": "vor 2 Stunden"
+                },
+                "view": {
+                  "route": "feed-entry/{entry-two}",
+                  "poster": "https://images.example.org/entries/feed-1.e2.png",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/feeds/entries/{entry-two}/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/feeds/entries/{entry-two}/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{entry-one}",
+                "feedSourceId": "{source-morning}",
+                "addonId": "org.example.full",
+                "sourceTitle": "Morning cast",
+                "title": "Episode 1",
+                "publishedAt": "2026-12-12T20:00:00+00:00",
+                "thumbnailUrl": "https://images.example.org/entries/feed-1.e1.png",
+                "available": true,
+                "watched": false,
+                "positionSeconds": null,
+                "labels": {
+                  "subtitle": "Morning cast · vor 1 Tag",
+                  "relative": "vor 1 Tag"
+                },
+                "view": {
+                  "route": "feed-entry/{entry-one}",
+                  "poster": "https://images.example.org/entries/feed-1.e1.png",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/feeds/entries/{entry-one}/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/feeds/entries/{entry-one}/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "id": "{entry-night}",
+                "feedSourceId": "{source-night}",
+                "addonId": "org.example.full",
+                "sourceTitle": "Night cast",
+                "title": "Night 1",
+                "publishedAt": "2026-12-10T20:00:00+00:00",
+                "thumbnailUrl": "https://images.example.org/entries/feed-2.n1.png",
+                "available": true,
+                "watched": false,
+                "positionSeconds": null,
+                "labels": {
+                  "subtitle": "Night cast · vor 3 Tagen",
+                  "relative": "vor 3 Tagen"
+                },
+                "view": {
+                  "route": "feed-entry/{entry-night}",
+                  "poster": "https://images.example.org/entries/feed-2.n1.png",
+                  "actions": {
+                    "watched": {
+                      "url": "/api/v1/feeds/entries/{entry-night}/state",
+                      "body": {
+                        "watched": true
+                      }
+                    },
+                    "unwatched": {
+                      "url": "/api/v1/feeds/entries/{entry-night}/state",
+                      "body": {
+                        "watched": false
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "source": {
+              "operation": "listFeedEntries",
+              "url": "/api/v1/libraries/{lib-casts}/feeds/entries",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ],
+          "empty": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Noch keine Einträge."
+            }
+          },
+          "a11y": {
+            "heading": 2
+          }
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

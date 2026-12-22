@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Snugshelf.Addons.Abstractions.ViewContributions;
 using Snugshelf.Addons.Abstractions.Views;
+using Snugshelf.Core.Feeds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Items;
@@ -10,6 +11,7 @@ using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Libraries;
 using Snugshelf.Server.Localization;
 using Snugshelf.Server.Views.Engine.Blocks;
+using Snugshelf.Server.Views.Kinds.Feeds;
 using Snugshelf.Server.Views.Routes.Browse;
 
 namespace Snugshelf.Server.Views.Engine;
@@ -71,7 +73,8 @@ public sealed class ItemViewRoute(ItemService items, ILibraryTypeRegistry types,
 /// <summary>
 /// <c>library/{id}</c> and <c>library/{id}/{*sub}</c>: load the library for the user (a hidden or unknown library, or one
 /// without views (<see cref="LibraryPages"/>), answers 404 before any contribution runs) and dispatch by its type
-/// (<see cref="ContractViews.LibraryView"/>; a type not registered at this start or whose addon is not available gets the
+/// (<see cref="ContractViews.LibraryView"/>; else the core feed view for a type a feed source serves,
+/// <see cref="FeedLibraryViewBuilder.For"/>; a type not registered at this start or whose addon is not available gets the
 /// core default). A built-in view answers its own sub-routes; for an addon type the library view answers
 /// <c>library/{id}</c> and its tabs <c>library/{id}/addon/&lt;addonId&gt;/&lt;key&gt;</c>, both starting with a
 /// <c>tabs</c> switcher (Start, then each tab labelled with its document's title) when the type has tabs. An addon type
@@ -80,7 +83,8 @@ public sealed class ItemViewRoute(ItemService items, ILibraryTypeRegistry types,
 /// names it after Start; without such a list the switcher leaves it out and the route redirects to <c>library/{id}</c>.
 /// Views of a type that is not built in are also stale on <c>addons-changed</c>.
 /// </summary>
-public abstract class LibraryViewRouteBase(LibraryService libraries, ILibraryTypeRegistry types, ViewDispatch dispatch, IServerTexts texts, DiscoverRows discover)
+public abstract class LibraryViewRouteBase(LibraryService libraries, ILibraryTypeRegistry types, ViewDispatch dispatch, IServerTexts texts, DiscoverRows discover,
+    IFeedSourceRegistry feedSources)
     : IViewRoute
 {
     public const string TabsSection = "tabs";
@@ -156,7 +160,7 @@ public abstract class LibraryViewRouteBase(LibraryService libraries, ILibraryTyp
         var addons = await request.Addons.GetAsync(cancellationToken).ConfigureAwait(false);
         var type = types.Find(library.Type);
         var tabs = type is null ? [] : dispatch.Views.LibraryTabs(type, addons);
-        var contribution = (type is null ? null : dispatch.Views.LibraryView(type, addons)) ?? Default;
+        var contribution = (type is null ? null : dispatch.Views.LibraryView(type, addons)) ?? FeedLibraryViewBuilder.For(type, addons, feedSources) ?? Default;
         var browseLists = type?.AddonId is null
             ? []
             : await discover.ForLibraryAsync(library, types.ContentKindOf(library.Type), cancellationToken).ConfigureAwait(false);
@@ -243,14 +247,16 @@ public abstract class LibraryViewRouteBase(LibraryService libraries, ILibraryTyp
     }
 }
 
-public sealed class LibraryViewRoute(LibraryService libraries, ILibraryTypeRegistry types, ViewDispatch dispatch, IServerTexts texts, DiscoverRows discover)
-    : LibraryViewRouteBase(libraries, types, dispatch, texts, discover)
+public sealed class LibraryViewRoute(LibraryService libraries, ILibraryTypeRegistry types, ViewDispatch dispatch, IServerTexts texts, DiscoverRows discover,
+    IFeedSourceRegistry feedSources)
+    : LibraryViewRouteBase(libraries, types, dispatch, texts, discover, feedSources)
 {
     public override string Pattern => "library/{id:guid}";
 }
 
-public sealed class LibrarySubViewRoute(LibraryService libraries, ILibraryTypeRegistry types, ViewDispatch dispatch, IServerTexts texts, DiscoverRows discover)
-    : LibraryViewRouteBase(libraries, types, dispatch, texts, discover)
+public sealed class LibrarySubViewRoute(LibraryService libraries, ILibraryTypeRegistry types, ViewDispatch dispatch, IServerTexts texts, DiscoverRows discover,
+    IFeedSourceRegistry feedSources)
+    : LibraryViewRouteBase(libraries, types, dispatch, texts, discover, feedSources)
 {
     public override string Pattern => "library/{id:guid}/{*sub}";
 }

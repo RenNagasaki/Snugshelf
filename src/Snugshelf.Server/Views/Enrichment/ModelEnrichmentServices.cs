@@ -43,6 +43,8 @@ public static class ModelEnrichmentServices
         services.AddSingleton<IModelEnricher, DeviceEnricher>();
         services.AddSingleton<IModelEnricher, ApiKeyEnricher>();
         services.AddSingleton<IModelEnricher, BlockedUserEnricher>();
+        services.AddSingleton<IModelEnricher, FeedFollowEnricher>();
+        services.AddSingleton<IModelEnricher, FeedEntryEnricher>();
         services.AddSingleton<IModelEnrichment, ModelEnrichment>();
         services.AddHttpContextAccessor();
         services.AddSingleton<ICollectionEditCheck, CollectionEditCheck>();

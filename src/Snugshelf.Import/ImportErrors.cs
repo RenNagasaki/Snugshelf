@@ -54,4 +54,16 @@ public static class ImportErrors
 
     /// <summary>"Invite as new user": the account is already mapped to a user (409).</summary>
     public const string AccountMapped = "import.account_mapped";
+
+    /// <summary>
+    /// An addon import source failed: an exception, the time limit or an invalid returned value (decision 13 of plan
+    /// <c>m8-ext-import-feeds</c>). The run fails like an unreachable source.
+    /// </summary>
+    public const string SourceFailed = "import.source_failed";
+
+    /// <summary>
+    /// A stored source whose type has no available handler now (409, ADDONS.md 9.2: its addon is disabled or gone, also
+    /// after a restart); creating a source with a type never registered stays <see cref="SourceTypeUnknown"/> (D171).
+    /// </summary>
+    public const string SourceTypeUnavailable = "import.source_type_unavailable";
 }

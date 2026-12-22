@@ -109,6 +109,21 @@ describe('relativeTime', () => {
   });
 });
 
+describe('feed-entry notifications (m8-ext-import-feeds)', () => {
+  const feed = (id: string, libraryId: string | null) =>
+    view(id, 'feed-entry', '2026-12-12T09:00:00Z', { target: { itemId: null, libraryId, kind: null, catalogueId: null }, details: { entryId: `entry-${id}`, sourceTitle: 'Pod Weekly' } });
+
+  it('lead to their library only when this WebUI draws it and are never grouped', () => {
+    const groups = groupNotifications([feed('a', 'lib-m'), feed('b', 'lib-casts'), feed('c', null)], 'UTC', new Set(['lib-casts']));
+
+    expect(groups.map((g) => [g.newest.id, g.entries.length, g.link])).toEqual([
+      ['a', 1, { to: 'library', id: 'lib-m' }],
+      ['b', 1, null],
+      ['c', 1, null],
+    ]);
+  });
+});
+
 describe('addon notification kinds (m8-ext)', () => {
   const addon = (id: string, target: Partial<NotificationView['target']>) =>
     view(id, 'org.example.books:new-book', '2026-12-12T09:00:00Z', { target: { itemId: null, libraryId: null, kind: null, catalogueId: null, ...target } });

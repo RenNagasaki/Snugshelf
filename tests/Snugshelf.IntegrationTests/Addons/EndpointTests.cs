@@ -79,10 +79,10 @@ public sealed class EndpointTests(PostgresFixture postgres)
         var operations = paths.SelectMany(p => p.Value!.AsObject().Select(o => o.Key.ToUpperInvariant() + " " + p.Key[FullPrefix.Length..])).Order().ToList();
         string[] expected =
         [
-            "DELETE secrets/{name}", "DELETE store/{scope}/{key}", "DELETE switches/{name}", "GET admin/ping", "GET counters", "GET image", "GET items",
+            "DELETE feeds/{feed}/entries/{entryId}", "DELETE secrets/{name}", "DELETE store/{scope}/{key}", "DELETE switches/{name}", "GET admin/ping", "GET counters", "GET image", "GET items",
             "GET libraries", "GET locks", "GET meta-calls", "GET problem", "GET secrets/{name}", "GET settings", "GET store/{scope}",
-            "GET store/{scope}/{key}", "GET whoami", "POST audit", "POST events", "POST jobs", "POST locks/{suffix}", "POST meta-mode/{mode}",
-            "POST notices", "POST services", "POST services/{id}/targets", "POST services/{id}/webhook-secret", "PUT secrets/{name}", "PUT state",
+            "GET store/{scope}/{key}", "GET whoami", "POST audit", "POST events", "POST import/pins/{pinId}/confirm", "POST jobs", "POST locks/{suffix}", "POST meta-mode/{mode}",
+            "POST notices", "POST services", "POST services/{id}/targets", "POST services/{id}/webhook-secret", "PUT feeds/{feed}", "PUT feeds/{feed}/entries/{entryId}", "PUT import/states", "PUT secrets/{name}", "PUT state",
             "PUT store/{scope}/{key}", "PUT switches/{name}",
         ];
         Assert.Equal(expected.Order(StringComparer.Ordinal), operations.Order(StringComparer.Ordinal));

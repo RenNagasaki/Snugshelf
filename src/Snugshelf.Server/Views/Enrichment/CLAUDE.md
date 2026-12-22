@@ -11,7 +11,7 @@ A request with a known `Snugshelf-Catalogue` hash gets two optional properties o
 without the engine), `actions`; null fields left out). Without the header the
 answer is byte for byte the answer of before (no `labels`, no `view`, no `Vary`, the operation's own ETag).
 Label separator `" · "` (same as the WebUI). Routes: `item/{id}`, `person/{id}`, `collection/{id}`,
-`playlist/{id}`, `discover/{movie|show}/{catalogueId}`, `livetv/channels/{id}` (editor, only `canEdit`; `ModelRoutes`).
+`playlist/{id}`, `discover/{movie|show}/{catalogueId}`, `livetv/channels/{id}` (editor, only `canEdit`), `feed-entry/{id}` (`ModelRoutes`).
 
 | Schema | labels | view |
 |---|---|---|
@@ -44,9 +44,12 @@ Label separator `" · "` (same as the WebUI). Routes: `item/{id}`, `person/{id}`
 | `DeviceView` | `subtitle` (platform · this device · last seen or revoked, relative) | `revoke` |
 | `ApiKeyView` | `subtitle` (valid or not · last used, relative) | `delete` |
 | `BlockedUserView` | `relative` (createdAt) | poster = avatar; `unblock` |
+| `FeedFollowView` | none | poster = source thumbnail |
+| `FeedEntryView` | `subtitle` (source title · relative), `relative` (publishedAt) | `route` = `feed-entry/{id}`, poster = thumbnail; `watched`, `unwatched` |
 
 Wrappers are walked, never labelled (`ModelContainers`): `HomeView`, `HomeHubView`, `ItemCardPage`, `SearchResult`,
-`DiscoverView`, `RequestPage`, `NotificationPage`, `ItemReviewList`, `HistoryPage`, `CollectionPage`, `YouTubeFeedPage`.
+`DiscoverView`, `RequestPage`, `NotificationPage`, `ItemReviewList`, `HistoryPage`, `CollectionPage`, `YouTubeFeedPage`,
+`FeedFollowList`, `FeedEntryPage`.
 Adding a schema: constant in `EnrichedModels` (+ `All`), an `IModelEnricher` registered in
 `ModelEnrichmentServices`, the operations in `EnrichedOperations`; the unit test "every enriched model has one
 enricher" and the OpenAPI integration test fail otherwise.
@@ -73,6 +76,7 @@ operation per model: `ModelActions.ByModel` (tests check every URL against the O
 | `DeviceView` | `revoke`: `revokeOwnDevice` | not revoked and `!ApiKeyCaller` (policy `interactive`) |
 | `ApiKeyView` | `delete`: `deleteApiKey` | every listed key and `!ApiKeyCaller` |
 | `BlockedUserView` | `unblock`: `unblockUser` | always (own blocks only) |
+| `FeedEntryView` | `watched`/`unwatched`: `setFeedEntryState` (body `{ "watched": true/false }`) | signed-in caller; both always |
 
 What decides beyond the entry is an `EnrichmentRequest` (caller id, `ApiKeyCaller`, operation, route + query values, parents):
 `IEnrichmentRequests.ForHttpAsync` on the raw path (route values of the request), `ForSource(data.source)` in
@@ -90,10 +94,10 @@ GET: `getHome`, `listItems`, `getItem`, `getItemChildren`, `getSurprise`, `getSi
 `listNotifications`, `listRecommendations`, `listItemReviews`, `listPlaylists`, `getPlaylist`,
 `listLibraryCollections`, `getCollection`, `getMyHistory`, `listMyKeeps`, `listChannels`, `getChannel`,
 `getChannelNow`, `getGuide`, `listYouTubeVideos`, `getYouTubeVideo`, `listYouTubeSubscriptions`, `listYouTubeChannelUploads`, `listYouTubePlaylists`, `getYouTubePlaylist`, `getNextYouTubeVideo`, `listOwnDevices`, `listApiKeys`,
-`listOwnBlocks`. Writes: `updateItem`, `addWish`, `createRequest`, `approveRequest`, `declineRequest`,
+`listOwnBlocks`, `listFeedFollows`, `listFeedEntries`. Writes: `updateItem`, `addWish`, `createRequest`, `approveRequest`, `declineRequest`,
 `retryRequest`, `saveOwnItemReview`, `createPlaylist`, `renamePlaylist`, `addPlaylistItems`, `reorderPlaylist`,
 `createCollection`, `updateCollection`, `changeCollectionItems`, `keepItem`, `createChannel`, `updateChannel`,
-`setYouTubeVideoState`.
+`setYouTubeVideoState`, `followFeed`.
 
 ## Policies (`ModelPolicies`, after the enricher)
 

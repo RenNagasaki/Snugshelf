@@ -64,6 +64,7 @@ public static partial class TextKeys
     public const string LabelsTextRequestAvailableUhd = "labels.text.request_available_uhd";
     public const string LabelsTextEpisodeOnShelf = "labels.text.episode_on_shelf";
     public const string LabelsTextEpisodeAired = "labels.text.episode_aired";
+    public const string LabelsTextFeedEntry = "labels.text.feed_entry";
     public const string LabelsTextYouTubeVideo = "labels.text.youtube_video";
     public const string LabelsTextYouTubeVideoGeneric = "labels.text.youtube_video_generic";
     public const string LabelsTextRecommendation = "labels.text.recommendation";

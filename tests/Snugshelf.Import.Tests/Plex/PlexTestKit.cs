@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Snugshelf.Addons.Abstractions.Imports;
 using Snugshelf.Core.Import;
 using Snugshelf.Import.Plex;
 
@@ -31,16 +32,16 @@ internal static class PlexTestKit
     }
 
     /// <summary>Alle Accounts samt Zuständen der Bibliotheken der Quelle, wie ein Lauf sie liest.</summary>
-    public static async Task<Dictionary<string, (List<ImportedState> States, SourceReadCounters Counters)>> ReadAllAsync(
-        PlexSource source, SourceConnection connection, IReadOnlyCollection<string>? libraries = null)
+    public static async Task<Dictionary<string, (List<ImportState> States, ImportReadCounters Counters)>> ReadAllAsync(
+        PlexSource source, ImportConnection connection, IReadOnlyCollection<string>? libraries = null)
     {
         var info = await source.TestAsync(connection, Ct);
         var keys = libraries ?? [.. info.Libraries.Select(l => l.Key)];
-        var result = new Dictionary<string, (List<ImportedState>, SourceReadCounters)>();
+        var result = new Dictionary<string, (List<ImportState>, ImportReadCounters)>();
         foreach (var account in await source.GetAccountsAsync(connection, Ct).ToListAsync())
         {
-            var counters = new SourceReadCounters();
-            result[account.Key] = (await source.GetStatesAsync(connection, account, new StateQuery(keys, Counters: counters), Ct).ToListAsync(), counters);
+            var counters = new ImportReadCounters();
+            result[account.Key] = (await source.GetStatesAsync(connection, account, new ImportStateQuery(keys, Counters: counters), Ct).ToListAsync(), counters);
         }
         return result;
     }

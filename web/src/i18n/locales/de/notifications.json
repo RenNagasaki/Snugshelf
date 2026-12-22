@@ -24,7 +24,8 @@
       "recommendation": "{{from}} empfiehlt dir {{title}}.",
       "recommendationNote": "{{from}} empfiehlt dir {{title}}: „{{note}}“",
       "youtubeVideo": "Neues Video von {{channel}}: {{title}}",
-      "youtubeVideoGeneric": "Neues Video von einem abonnierten Kanal"
+      "youtubeVideoGeneric": "Neues Video von einem abonnierten Kanal",
+      "feedEntry": "Neu in {{source}}: {{title}}"
     },
     "prefs": {
       "title": "Benachrichtigungen",
@@ -34,7 +35,8 @@
         "request-available": "Erfüllte Anfragen",
         "episode-on-shelf": "Neue Folgen im Regal",
         "episode-aired": "Neu erschienene Folgen",
-        "youtube-video": "Neue YouTube-Videos"
+        "youtube-video": "Neue YouTube-Videos",
+        "feed-entry": "Neue Feed-Einträge"
       }
     },
     "unknownSender": "Jemand"

@@ -39,6 +39,8 @@ function useGroupText() {
         // No title: YouTube could not be asked at read time (quota, relink, network), the entry still counts.
         if (newest.title === null) return t('notifications.text.youtubeVideoGeneric');
         return details.channelTitle ? t('notifications.text.youtubeVideo', { channel: details.channelTitle, title }) : t('notifications.text.other', { title });
+      case 'feed-entry':
+        return details.sourceTitle ? t('notifications.text.feedEntry', { source: details.sourceTitle, title }) : t('notifications.text.other', { title });
       case 'recommendation': {
         const from = details.fromName ?? t('notifications.unknownSender');
         return details.note

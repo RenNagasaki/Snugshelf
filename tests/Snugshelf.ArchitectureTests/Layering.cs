@@ -8,7 +8,8 @@ namespace Snugshelf.ArchitectureTests;
 /// contract's library type, D168 (2)) reference it (D160), and so does <c>Snugshelf.Metadata</c>, whose built-in NFO and
 /// TMDB providers implement the contract's metadata and catalogue providers (D169). <c>Snugshelf.Integrations</c> (the
 /// built-in *arr request backend and media manager) and <c>Snugshelf.Cleanup</c> (deletion through a media manager) use
-/// the request backend and media manager contract (contract 1.5.0).
+/// the request backend and media manager contract (contract 1.5.0). <c>Snugshelf.Import</c> (the built-in Plex import
+/// source and the registry adapters) uses the import source contract (contract 1.6.0).
 /// </summary>
 public static class Layering
 {
@@ -22,6 +23,7 @@ public static class Layering
     public const string Metadata = "Snugshelf.Metadata";
     public const string Cleanup = "Snugshelf.Cleanup";
     public const string Integrations = "Snugshelf.Integrations";
+    public const string Import = "Snugshelf.Import";
 
     public static readonly IReadOnlyList<string> Modules =
     [
@@ -30,7 +32,7 @@ public static class Layering
         "Snugshelf.Streaming",
         Cleanup,
         Integrations,
-        "Snugshelf.Import",
+        Import,
         LibraryTypesVideo,
     ];
 
@@ -57,7 +59,7 @@ public static class Layering
         else if (project is DataPostgres or DataSqlite || Modules.Contains(project))
         {
             allowed.UnionWith([Data, Core]);
-            if (project is LibraryTypesVideo or Metadata or Cleanup or Integrations)
+            if (project is LibraryTypesVideo or Metadata or Cleanup or Integrations or Import)
                 allowed.Add(AddonsAbstractions);
         }
         else if (project == Server)

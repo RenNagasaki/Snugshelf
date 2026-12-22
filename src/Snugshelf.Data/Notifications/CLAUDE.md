@@ -4,7 +4,7 @@ Server side of the notification box. Contracts in `src/Snugshelf.Core/Notificati
 events `notification` and `notification-prefs` in `src/Snugshelf.Core/Events/NotificationEvents.cs`. Web: `web/src/notifications/CLAUDE.md`.
 
 - **Kinds (D168):** `INotificationKinds` (Core) is the registry: `NotificationKinds.Core` (recommendation, request-available,
-  episode-on-shelf, episode-aired, youtube-video) then `<addonId>:<name>` of the addons `IAddonAvailability` counts for
+  episode-on-shelf, episode-aired, feed-entry, youtube-video) then `<addonId>:<name>` of the addons `IAddonAvailability` counts for
   `notificationKinds`, by addon id and registration order (`Server/Addons/Registries/AddonNotificationKinds`, asked per
   call, so a disabled addon's kinds drop out and come back without a restart). `CoreNotificationKinds` is the `TryAdd`
   default; `AddAddonNotificationKinds()` replaces it. `UserNotification.Kind` up to 200 characters (migration `WiderAddonKeys`).
@@ -25,11 +25,12 @@ events `notification` and `notification-prefs` in `src/Snugshelf.Core/Events/Not
   (`VisibleItemsFor`) and Discover targets above the viewer's age rating or hidden by `UnratedPolicy`; hidden rows do not
   count as unread.
 - **Details per kind:** `INotificationDetailSource` (`NotificationDetails.cs`) resolves title, image and link per kind
-  (request-available, episode-on-shelf, episode-aired here; recommendation from T10, youtube-video from T12: resolved live at read time since D164, `YouTubeVideoDetails`; a video YouTube no longer knows is hidden, a transient failure gives title null and the generic text `labels.text.youtube_video_generic`). A kind
+  (request-available, episode-on-shelf, episode-aired here; recommendation from T10, youtube-video from T12: resolved live at read time since D164, `YouTubeVideoDetails`; a video YouTube no longer knows is hidden, a transient failure gives title null and the generic text `labels.text.youtube_video_generic`; feed-entry from `Integrations/Feeds/Fetch/FeedEntryDetails`: title = entry title, details `entryId`, `sourceTitle`, `thumbUrl` when set, a gone or unavailable entry hidden). A kind
   without a source is listed with its payload strings; addon kinds go through `INotificationKindDetails` with the request
   language (the addon's `IAddonNotificationDetails` inside `AddonFailureGuard`; a failure lists the rows without details); a row its source leaves out is hidden but still counted, so the
   owner of a kind deletes the notifications of targets that are gone.
 - **Retention:** `NotificationRetentionStep` (housekeeping, order 66): per user the newest 500, nothing older than 90 days.
+  `feed-retention` (order 63) deletes `feed-entry` rows whose entry is gone (they would count as unread while hidden).
 - **Producers** live in `src/Snugshelf.Metadata/Notifications/`: `NotificationSubscriber` (domain events `ItemsCreated`,
   `RequestBecameAvailable`), `RequestAvailableNotifier` (guests and users without the request right get nothing,
   `RequestRights.MayRequest`; 4K requests dedupe with `:4k`), `EpisodeOnShelfNotifier` (watchers who see the episode
@@ -40,13 +41,16 @@ events `notification` and `notification-prefs` in `src/Snugshelf.Core/Events/Not
   TMDB titles and `aired:<provider>:<key>:<s>x<e>` with `catalogueId` for others; a provider outage fails the job with
   `metadata.provider_unavailable` and keeps the window, without any active catalogue provider only the date moves,
   counter `catalogue-missing`) and `EpisodeAirCheckScheduler` (hourly `Task.Delay`, enqueues when the
-  date is behind and no job is queued or running). `RequestSync` publishes `RequestBecameAvailable` on `Sent -> Available`
+  date is behind and no job is queued or running). Job `feed-fetch` (`Integrations/Feeds/Fetch/FeedFetchJob`, plan
+  `m8-ext-import-feeds` decision 8): one `feed-entry` per (user, new entry), dedupe `feed-entry:<entryId>`, payload
+  `entryId`, target the earliest qualifying follow's library, for enabled followers whose non-admin view
+  (`GetViewerAsync(allowAdmin: false)`) has that library, published after the follow and within 7 days (`FeedFetchRules`). `RequestSync` publishes `RequestBecameAvailable` on `Sent -> Available`
   after its commit.
 - **Texts:** `Server/Localization/NotificationTexts` (`INotificationTexts`: `Label` for the switches, `Line` for `text`;
   core kinds from the server texts, addon kinds from the addon's `notificationKinds.<name>` (else the kind) and its own line).
 - **Tests:** `Data.Tests/Notifications/NotificationRulesTests`, `Metadata.Tests/Notifications/EpisodeAirRulesTests`,
   `Server.Tests/Localization/NotificationTextsTests`, `IntegrationTests/Notifications/` (`NotificationTests`,
-  `EpisodeOnShelfTests`, `RequestAvailableTests`, `EpisodeAirCheckTests`), `IntegrationTests/Addons/AddonNotificationTests`,
+  `EpisodeOnShelfTests`, `RequestAvailableTests`, `EpisodeAirCheckTests`), `IntegrationTests/Feeds/FeedFetchTests`, `IntegrationTests/Addons/AddonNotificationTests`,
   `IntegrationTests/Database/WiderAddonKeysTests`, E2E `web/e2e/notifications.spec.ts`.
 
 ## Notification kind registry (Core)

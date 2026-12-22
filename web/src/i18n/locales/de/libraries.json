@@ -82,6 +82,11 @@
     }
   },
   "errors": {
+    "feed": {
+      "input_invalid": "Diese Eingabe passt zu keinem Feed. Prüfe die Adresse.",
+      "not_found": "Dazu gibt es keinen Feed oder Eintrag. Prüfe die Eingabe oder lade die Liste neu.",
+      "source_failed": "Die Feed-Quelle hat nicht richtig geantwortet. Versuch es später noch einmal."
+    },
     "arr": {
       "not_found": "Diese *arr-Instanz gibt es nicht.",
       "name_invalid": "Der Name ist ungültig.",

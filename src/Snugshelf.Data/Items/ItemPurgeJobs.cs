@@ -7,6 +7,7 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Notices;
 using Snugshelf.Data.Addons;
 using Snugshelf.Data.Cleanup;
+using Snugshelf.Data.Export;
 using Snugshelf.Data.LiveTv;
 using Snugshelf.Data.Playlists;
 
@@ -169,6 +170,7 @@ public static class ItemPurgeServices
         services.AddSingleton<Export.IUserExportPart, Export.CollectionExportPart>();
         services.AddSingleton<Export.IUserExportPart, Export.YouTubeExportPart>();
         services.AddSingleton<Export.IUserExportPart, Export.AvatarExportPart>();
+        services.AddSnugshelfFeedExport();
         services.AddSingleton<IUserItemStateService, UserItemStateService>();
         services.AddSingleton<IJobHandler, ItemPurgeJobHandler>();
         services.AddSingleton<IJobHandler, LibraryDeleteJobHandler>();

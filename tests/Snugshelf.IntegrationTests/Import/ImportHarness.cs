@@ -2,7 +2,9 @@ using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Addons.Abstractions.Imports;
 using Snugshelf.Core.Import;
+using Snugshelf.Import.Registries;
 using Snugshelf.Import.Sources;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
@@ -42,7 +44,7 @@ internal sealed class ImportHarness : IAsyncDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>
-    /// Host mit <see cref="Fake"/> als <c>IWatchHistorySource</c> (zusätzlich zu registrierten Quellen) und
+    /// Host mit <see cref="Fake"/> als eingebauter Quelle (zusätzlich zu registrierten Quellen) und
     /// <paramref name="services"/> der Pläne.
     /// </summary>
     public static async Task<ImportHarness> StartAsync(DatabaseKind kind, PostgresFixture postgres, Action<IServiceCollection>? services = null)
@@ -51,7 +53,7 @@ internal sealed class ImportHarness : IAsyncDisposable
         var host = await ItemHost.StartAsync(kind, postgres, s =>
         {
             s.AddSingleton(fake);
-            s.AddSingleton<IWatchHistorySource>(fake);
+            s.AddSingleton<IBuiltInImportSource>(fake);
             services?.Invoke(s);
         });
         var folder = host.Folder("movies");
@@ -155,14 +157,29 @@ internal sealed class ImportHarness : IAsyncDisposable
 }
 
 /// <summary>
-/// Quelle im Speicher für Lauf- und Quellen-Tests (<c>SourceType</c> <c>fake</c>). Inhalt setzt der Test, <see cref="Reachable"/>
-/// <c>false</c> wirft <see cref="SourceUnavailableException"/>. <see cref="Accounts"/> tragen ihren <c>Access</c> (H-4).
+/// Quelle im Speicher für Lauf- und Quellen-Tests (Typ <c>fake</c>), registriert als eingebaute Quelle über den Vertrag
+/// (<see cref="IBuiltInImportSource"/>). Inhalt setzt der Test in den Core-Formen, die Antworten gehen über
+/// <see cref="ImportSourceMapping"/>. <see cref="Reachable"/> <c>false</c> wirft <see cref="SourceUnavailableException"/>.
+/// <see cref="Accounts"/> tragen ihren <c>Access</c> (H-4).
 /// </summary>
-public sealed class FakeWatchHistorySource : IWatchHistorySource
+public sealed class FakeWatchHistorySource : IBuiltInImportSource, IImportSource
 {
     public const string Type = "fake";
 
-    public string SourceType => Type;
+    /// <summary>The addon id the harness sources are listed under.</summary>
+    public const string TestAddonId = "snugshelf.tests";
+
+    string IBuiltInImportSource.AddonId => TestAddonId;
+
+    string IBuiltInImportSource.Type => Type;
+
+    IImportSource IBuiltInImportSource.Source => this;
+
+    IImportWatchlists? IBuiltInImportSource.Watchlists => null;
+
+    IImportAccountProfiles? IBuiltInImportSource.AccountProfiles => null;
+
+    IImportSelfImport? IBuiltInImportSource.SelfImport => null;
 
     public bool Reachable { get; set; } = true;
 
@@ -183,7 +200,7 @@ public sealed class FakeWatchHistorySource : IWatchHistorySource
     /// <summary>Zustände je Account-Schlüssel.</summary>
     public Dictionary<string, List<ImportedState>> States { get; } = [];
 
-    /// <summary>Was <see cref="GetStatesAsync"/> je Aufruf in <see cref="StateQuery.Counters"/> zählt (H-3).</summary>
+    /// <summary>Was <see cref="GetStatesAsync"/> je Aufruf in <see cref="ImportStateQuery.Counters"/> zählt (H-3).</summary>
     public long PlaysWithoutSourceItem { get; set; }
 
     /// <summary>Verbindungen, mit denen die Quelle gerufen wurde (prüft die Auflösung über <c>ImportSourceConnections</c>).</summary>
@@ -191,42 +208,43 @@ public sealed class FakeWatchHistorySource : IWatchHistorySource
 
     public List<SourceActivity>? Active { get; set; }
 
-    private void Check(SourceConnection connection)
+    private void Check(ImportConnection connection)
     {
         lock (Connections)
-            Connections.Add(connection);
+            Connections.Add(ImportSourceMapping.ToCore(connection));
         if (!Reachable)
             throw new SourceUnavailableException();
     }
 
-    public Task<SourceInfo> TestAsync(SourceConnection connection, CancellationToken cancellationToken)
+    public Task<ImportSourceInfo> TestAsync(ImportConnection connection, CancellationToken cancellationToken)
     {
         Check(connection);
-        return Task.FromResult(new SourceInfo(InstanceKeys.GetValueOrDefault(connection.Url) ?? InstanceKey, "1.0", Platform, [.. Libraries]));
+        return Task.FromResult(ImportSourceMapping.ToContract(
+            new SourceInfo(InstanceKeys.GetValueOrDefault(connection.Url) ?? InstanceKey, "1.0", Platform, [.. Libraries])));
     }
 
-    public async IAsyncEnumerable<SourceAccount> GetAccountsAsync(SourceConnection connection, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<ImportAccount> GetAccountsAsync(ImportConnection connection, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         Check(connection);
         foreach (var account in Accounts)
         {
             await Task.Yield();
-            yield return account;
+            yield return ImportSourceMapping.ToContract(account);
         }
     }
 
-    public async IAsyncEnumerable<SourceItem> GetItemsAsync(SourceConnection connection, SourceLibrary library, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<ImportItem> GetItemsAsync(ImportConnection connection, ImportLibrary library, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         Check(connection);
         foreach (var item in Items.Where(i => i.LibraryKey == library.Key))
         {
             await Task.Yield();
-            yield return item;
+            yield return ImportSourceMapping.ToContract(item);
         }
     }
 
-    public async IAsyncEnumerable<ImportedState> GetStatesAsync(
-        SourceConnection connection, SourceAccount account, StateQuery query, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<ImportState> GetStatesAsync(
+        ImportConnection connection, ImportAccount account, ImportStateQuery query, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         Check(connection);
         query.Counters?.AddPlaysWithoutSourceItem(PlaysWithoutSourceItem);
@@ -235,13 +253,13 @@ public sealed class FakeWatchHistorySource : IWatchHistorySource
             if (query.SourceItemKeys is { } keys && !keys.Contains(state.SourceItemKey))
                 continue;
             await Task.Yield();
-            yield return state;
+            yield return ImportSourceMapping.ToContract(state);
         }
     }
 
-    public Task<IReadOnlyList<SourceActivity>?> GetActiveSessionsAsync(SourceConnection connection, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<ImportActivity>?> GetActiveSessionsAsync(ImportConnection connection, CancellationToken cancellationToken)
     {
         Check(connection);
-        return Task.FromResult<IReadOnlyList<SourceActivity>?>(Active);
+        return Task.FromResult<IReadOnlyList<ImportActivity>?>(Active is null ? null : [.. Active.Select(ImportSourceMapping.ToContract)]);
     }
 }

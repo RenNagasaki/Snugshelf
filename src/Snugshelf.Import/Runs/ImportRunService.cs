@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Import.Registry;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data;
+using Snugshelf.Import.Registries;
 
 namespace Snugshelf.Import.Runs;
 
@@ -24,14 +26,20 @@ public enum LibraryBaselineOutcome
 /// Fachlogik der Endpunkte <c>/import/runs</c> und <c>/libraries/{id}/history-baseline</c> (ARCHITECTURE §7 „Import“, D19,
 /// D94, D95, Re-Review R-M5, R-M7, R-N11). Nur Admins (Policy im Endpunkt).
 /// </summary>
-public sealed class ImportRunService(IDbContextFactory<SnugshelfDbContext> contexts, IJobScheduler scheduler, TimeProvider time)
+public sealed class ImportRunService(
+    IDbContextFactory<SnugshelfDbContext> contexts,
+    IJobScheduler scheduler,
+    IImportSources sources,
+    IImportSourceSnapshots snapshots,
+    TimeProvider time)
 {
     /// <summary>Weg in <c>Detail.via</c> des Audits.</summary>
     public const string BaselineViaConfirm = "confirm";
     public const string BaselineViaLibrary = "library";
 
     /// <summary>
-    /// <c>POST /import/runs</c>: 404 unbekannte Quelle, 409 archiviert, 409 <c>import.run_active</c>, wenn ein <c>import-run</c>
+    /// <c>POST /import/runs</c>: 404 unbekannte Quelle, 409 archiviert, 409 <c>import.source_type_unavailable</c> while the
+    /// source's type is not available (ADDONS.md 9.2), 409 <c>import.run_active</c>, wenn ein <c>import-run</c>
     /// derselben Quelle wartet oder läuft (Prüfung über die Job-Tabelle; ein Restfenster zweier gleichzeitiger Aufrufe
     /// serialisiert der Lock der Quelle).
     /// </summary>
@@ -40,11 +48,14 @@ public sealed class ImportRunService(IDbContextFactory<SnugshelfDbContext> conte
         ArgumentNullException.ThrowIfNull(request);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var source = await db.ImportSources.AsNoTracking().Where(s => s.Id == request.ImportSourceId)
-            .Select(s => new { s.ArchivedAt }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+            .Select(s => new { s.ArchivedAt, s.Type }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (source is null)
             return ImportRunResult<Guid?>.Fail(404, ImportErrors.SourceNotFound, "The import source does not exist.");
         if (source.ArchivedAt is not null)
             return ImportRunResult<Guid?>.Fail(409, ImportErrors.SourceArchived, "The import source is archived.");
+        if (!sources.TryGet(source.Type, await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false), out _))
+            return ImportRunResult<Guid?>.Fail(409, ImportErrors.SourceTypeUnavailable,
+                $"The import source type '{source.Type}' is not available: its addon is disabled or missing.");
         if (await IsRunActiveAsync(db, request.ImportSourceId, cancellationToken).ConfigureAwait(false))
             return ImportRunResult<Guid?>.Fail(409, ImportErrors.RunActive, "A run of this import source is waiting or running.");
         var job = await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.ImportRun, JobTargetTypes.ImportSource, request.ImportSourceId,

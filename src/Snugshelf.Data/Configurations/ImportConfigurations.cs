@@ -12,7 +12,7 @@ internal sealed class ImportSourceConfiguration : IEntityTypeConfiguration<Impor
     public void Configure(EntityTypeBuilder<ImportSource> builder)
     {
         builder.ToTable("ImportSource");
-        builder.Property(s => s.Type).HasMaxLength(32);
+        builder.Property(s => s.Type).HasMaxLength(ImportSource.MaxTypeLength);
         builder.Property(s => s.Name).HasMaxLength(200);
         builder.Property(s => s.SourceInstanceKey).HasMaxLength(256);
         builder.Property(s => s.ConfigEncrypted).HasMaxLength(8000);

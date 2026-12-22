@@ -59,6 +59,18 @@ public sealed record AddonRequestBackendRegistration(string Kind, Type BackendTy
 /// <summary>A media manager (contract 1.5.0) for a service kind: <see cref="ManagerType"/> implements <c>IMediaManager</c>, transient in the addon.</summary>
 public sealed record AddonMediaManagerRegistration(string Kind, Type ManagerType);
 
+/// <summary>An import source (contract 1.6.0), type <c>&lt;addonId&gt;:&lt;name&gt;</c>: <see cref="SourceType"/> implements <c>IImportSource</c>, transient in the addon.</summary>
+public sealed record AddonImportSourceRegistration(string Name, Type SourceType);
+
+/// <summary>
+/// An optional capability of the import source <see cref="Name"/> of the same addon (contract 1.6.0): <see cref="CapabilityType"/>
+/// implements <c>IImportWatchlists</c>, <c>IImportAccountProfiles</c> or <c>IImportSelfImport</c> by the list it is in, transient in the addon.
+/// </summary>
+public sealed record AddonImportCapabilityRegistration(string Name, Type CapabilityType);
+
+/// <summary>The feed source (contract 1.6.0, at most one per addon): <see cref="SourceType"/> implements <c>IFeedSource</c>, transient in the addon.</summary>
+public sealed record AddonFeedSourceRegistration(string Name, Type SourceType);
+
 /// <summary>A view route <c>addon/&lt;addonId&gt;/&lt;pattern&gt;</c>; <see cref="ContributorType"/> implements <c>IViewContributor</c>.</summary>
 public sealed record AddonViewRouteRegistration(string Pattern, Type ContributorType);
 
@@ -200,6 +212,18 @@ public sealed class AddonContributions
 
     /// <summary>Media managers in registration order (the registry order inside the addon).</summary>
     public List<AddonMediaManagerRegistration> MediaManagers { get; } = [];
+
+    /// <summary>Import sources in registration order (the registry order inside the addon).</summary>
+    public List<AddonImportSourceRegistration> ImportSources { get; } = [];
+
+    public List<AddonImportCapabilityRegistration> ImportWatchlists { get; } = [];
+
+    public List<AddonImportCapabilityRegistration> ImportAccountProfiles { get; } = [];
+
+    public List<AddonImportCapabilityRegistration> ImportSelfImports { get; } = [];
+
+    /// <summary>Feed sources in registration order; more than one refuses the addon.</summary>
+    public List<AddonFeedSourceRegistration> FeedSources { get; } = [];
 
     public List<AddonViewRouteRegistration> ViewRoutes { get; } = [];
 

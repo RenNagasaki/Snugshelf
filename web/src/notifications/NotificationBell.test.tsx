@@ -282,6 +282,32 @@ describe('NotificationBell (D155)', () => {
     expect(screen.getByRole('dialog', { name: 'Notifications' })).toBeTruthy();
   });
 
+  it('names the source of a new feed entry and links it only into a library this WebUI draws', async () => {
+    const target = (libraryId: string) => ({ itemId: null, libraryId, kind: null, catalogueId: null });
+    renderBell(
+      {
+        items: [
+          entry('a', 'feed-entry', { title: 'Episode 3', text: 'server line', target: target('lib-m'), details: { entryId: 'e3', sourceTitle: 'Pod Weekly' } }),
+          entry('b', 'feed-entry', { title: 'Episode 4', target: target('lib-b'), details: { entryId: 'e4', sourceTitle: 'Pod Weekly' } }),
+          entry('c', 'feed-entry', { title: 'Episode 5', target: target('lib-m'), details: { entryId: 'e5' } }),
+        ],
+        unread: 3,
+      },
+      [
+        { id: 'lib-m', name: 'Movies', type: 'movies', deletingAt: null },
+        { id: 'lib-b', name: 'Books', type: 'books', deletingAt: null },
+      ],
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 3 unread' }));
+    const panel = await screen.findByRole('dialog', { name: 'Notifications' });
+
+    await waitFor(() => {
+      expect(within(panel).getByText('New in Pod Weekly: Episode 4').tagName).toBe('SPAN');
+    });
+    expect(within(panel).getByRole('link', { name: 'New in Pod Weekly: Episode 3' }).getAttribute('href')).toBe('/library/lib-m');
+    expect(within(panel).getByRole('link', { name: 'Episode 5' }).getAttribute('href')).toBe('/library/lib-m');
+  });
+
   it('renders an addon kind with its server line and links it only into a library this WebUI draws', async () => {
     const book = (id: string, extra: Partial<NotificationView>) => entry(id, 'org.example.books:new-book', { title: 'Dune', ...extra });
     const target = (over: Partial<NotificationView['target']>) => ({ itemId: null, libraryId: null, kind: null, catalogueId: null, ...over });

@@ -1,8 +1,10 @@
 using System.Text.Json.Nodes;
+using Snugshelf.Addons.Abstractions.Imports;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
 using Snugshelf.Import.Plex;
 using static Snugshelf.Import.Tests.Plex.PlexTestKit;
+using ImportItemKinds = Snugshelf.Addons.Abstractions.Imports.ImportItemKinds;
 
 namespace Snugshelf.Import.Tests.Plex;
 
@@ -21,15 +23,15 @@ public class PlexStatesTests
     {
         var scenario = new PlexScenario();
 
-        var accounts = await Source(scenario.Server).GetAccountsAsync(scenario.Connection, Ct).ToListAsync();
+        var accounts = await Source(scenario.Server).GetAccountsAsync(scenario.ContractConnection, Ct).ToListAsync();
 
         Assert.Equal(
             [
-                new SourceAccount("1", "Besitzer", null, SourceAccountAccess.Full),
+                new ImportAccount("1", "Besitzer", null, ImportAccountAccess.Full),
                 // Verwaltete Home-User haben bei plex.tv keine E-Mail (shared_servers: email="").
-                new SourceAccount("1001", "Heim", null, SourceAccountAccess.Full),
-                new SourceAccount("1002", "Freundin", "freundin@example.org", SourceAccountAccess.Full),
-                new SourceAccount("1003", "Ehemalig", null, SourceAccountAccess.HistoryOnly),
+                new ImportAccount("1001", "Heim", null, ImportAccountAccess.Full),
+                new ImportAccount("1002", "Freundin", "freundin@example.org", ImportAccountAccess.Full),
+                new ImportAccount("1003", "Ehemalig", null, ImportAccountAccess.HistoryOnly),
             ],
             accounts);
         var plexTv = Assert.Single(scenario.Server.Requests, r => r.Host == PlexFakeServer.PlexTvHost);
@@ -42,12 +44,12 @@ public class PlexStatesTests
         var scenario = new PlexScenario { Server = { PlexTvDown = true } };
         var source = Source(scenario.Server);
 
-        var accounts = await source.GetAccountsAsync(scenario.Connection, Ct).ToListAsync();
+        var accounts = await source.GetAccountsAsync(scenario.ContractConnection, Ct).ToListAsync();
         var home = accounts.Single(a => a.Key == "1001");
-        var states = await source.GetStatesAsync(scenario.Connection, home, new StateQuery(Libraries), Ct).ToListAsync();
+        var states = await source.GetStatesAsync(scenario.ContractConnection, home, new ImportStateQuery(Libraries), Ct).ToListAsync();
 
         Assert.Equal(
-            [SourceAccountAccess.Full, SourceAccountAccess.Unavailable, SourceAccountAccess.Unavailable, SourceAccountAccess.Unavailable],
+            [ImportAccountAccess.Full, ImportAccountAccess.Unavailable, ImportAccountAccess.Unavailable, ImportAccountAccess.Unavailable],
             accounts.Select(a => a.Access));
         // Nur History über den Owner: PlayCount = Zahl der Plays, keine Position, kein Rating, kein Token eines Home-Users.
         var film = states.Single(s => s.SourceItemKey == Key("1", "304"));
@@ -68,7 +70,7 @@ public class PlexStatesTests
             ["type"] = "movie", ["viewedAt"] = 1_740_000_000, ["accountID"] = 1, ["viewType"] = 1,
         });
 
-        var all = await ReadAllAsync(Source(scenario.Server), scenario.Connection);
+        var all = await ReadAllAsync(Source(scenario.Server), scenario.ContractConnection);
 
         Assert.Equal([12, 12, 12, 0], new[] { "1", "1001", "1002", "1003" }.Select(a => all[a].States.Sum(s => s.Plays.Count)));
         // Zwei Einträge ohne ratingKey (gelöschte Items) zählen beim ehemaligen Freund, sonst nichts übersprungen.
@@ -110,14 +112,14 @@ public class PlexStatesTests
     public async Task States_for_source_item_keys_on_a_fresh_handler_give_the_same_plays_as_a_full_run()
     {
         var scenario = new PlexScenario();
-        var full = await ReadAllAsync(Source(scenario.Server), scenario.Connection);
+        var full = await ReadAllAsync(Source(scenario.Server), scenario.ContractConnection);
         string[] wanted = [Key("1", "76197"), Key("2", "15338"), Key("2", "9509")];
 
         // Frische Instanz mit leerem Cache, ohne GetItemsAsync (R-H1: IHistorySync nach einem Neustart).
         var fresh = Source(scenario.Server);
-        var owner = (await fresh.GetAccountsAsync(scenario.Connection, Ct).ToListAsync()).Single(a => a.Key == "1");
+        var owner = (await fresh.GetAccountsAsync(scenario.ContractConnection, Ct).ToListAsync()).Single(a => a.Key == "1");
         var before = scenario.Server.Requests.Count;
-        var states = await fresh.GetStatesAsync(scenario.Connection, owner, new StateQuery(Libraries, SourceItemKeys: wanted), Ct).ToListAsync();
+        var states = await fresh.GetStatesAsync(scenario.ContractConnection, owner, new ImportStateQuery(Libraries, SourceItemKeys: wanted), Ct).ToListAsync();
 
         Assert.Equal(
             full["1"].States.Where(s => wanted.Contains(s.SourceItemKey)).OrderBy(s => s.SourceItemKey).Select(s => (s.SourceItemKey, s.PlayCount, string.Join(",", s.Plays))),
@@ -132,11 +134,11 @@ public class PlexStatesTests
     {
         var scenario = new PlexScenario();
         var source = Source(scenario.Server);
-        var owner = (await source.GetAccountsAsync(scenario.Connection, Ct).ToListAsync()).Single(a => a.Key == "1");
+        var owner = (await source.GetAccountsAsync(scenario.ContractConnection, Ct).ToListAsync()).Single(a => a.Key == "1");
         scenario.Server.On("library/sections/2/allLeaves", "", System.Net.HttpStatusCode.InternalServerError);
 
         var error = await Assert.ThrowsAsync<SourceUnavailableException>(async () =>
-            await source.GetStatesAsync(scenario.Connection, owner, new StateQuery(Libraries), Ct).ToListAsync());
+            await source.GetStatesAsync(scenario.ContractConnection, owner, new ImportStateQuery(Libraries), Ct).ToListAsync());
 
         Assert.Equal(ImportErrors.SourceBadResponse, error.Code);
     }
@@ -146,10 +148,10 @@ public class PlexStatesTests
     {
         var scenario = new PlexScenario();
         var source = Source(scenario.Server);
-        var owner = (await source.GetAccountsAsync(scenario.Connection, Ct).ToListAsync()).Single(a => a.Key == "1");
+        var owner = (await source.GetAccountsAsync(scenario.ContractConnection, Ct).ToListAsync()).Single(a => a.Key == "1");
         var since = DateTimeOffset.FromUnixTimeSeconds(1_731_830_000);
 
-        var states = await source.GetStatesAsync(scenario.Connection, owner, new StateQuery(Libraries, Since: since), Ct).ToListAsync();
+        var states = await source.GetStatesAsync(scenario.ContractConnection, owner, new ImportStateQuery(Libraries, Since: since), Ct).ToListAsync();
 
         Assert.All(states.SelectMany(s => s.Plays), p => Assert.True(p.PlayedAt > since));
         Assert.Equal(["20485", "20489", "20590", "21905", "22520", "22523"], states.SelectMany(s => s.Plays).Select(p => p.SourceKey.Split(':')[0]).Order());
@@ -168,13 +170,13 @@ public class PlexStatesTests
         var after = PlexFakeServer.Fixture("fresh-servers", "a-history-all-after-db-restore.json");
         var before = JsonNode.Parse(after)!;
         before["MediaContainer"]!["Metadata"]![1]!["viewedAt"] = 1_795_514_700;
-        var connection = new SourceConnection(PlexFakeServer.Url, "fresh-token");
-        var owner = new SourceAccount("1", "Administrator", null, SourceAccountAccess.Full);
+        var connection = new ImportConnection(PlexFakeServer.Url, "fresh-token");
+        var owner = new ImportAccount("1", "Administrator", null, ImportAccountAccess.Full);
 
-        async Task<List<SourcePlay>> PlaysAsync(string history)
+        async Task<List<ImportPlay>> PlaysAsync(string history)
         {
             server.On("status/sessions/history/all", history);
-            var states = await Source(server).GetStatesAsync(connection, owner, new StateQuery(["1"]), Ct).ToListAsync();
+            var states = await Source(server).GetStatesAsync(connection, owner, new ImportStateQuery(["1"]), Ct).ToListAsync();
             return [.. states.SelectMany(s => s.Plays)];
         }
 
@@ -193,13 +195,13 @@ public class PlexStatesTests
         var clock = new ManualClock();
         var cache = new PlexConnectionCache(clock);
         var source = Source(scenario.Server, cache);
-        var home = (await source.GetAccountsAsync(scenario.Connection, Ct).ToListAsync()).Single(a => a.Key == "1001");
+        var home = (await source.GetAccountsAsync(scenario.ContractConnection, Ct).ToListAsync()).Single(a => a.Key == "1001");
         int SharedRequests() => scenario.Server.Requests.Count(r => r.Host == PlexFakeServer.PlexTvHost);
 
-        await source.GetStatesAsync(scenario.Connection, home, new StateQuery(["1"]), Ct).ToListAsync();
+        await source.GetStatesAsync(scenario.ContractConnection, home, new ImportStateQuery(["1"]), Ct).ToListAsync();
         Assert.Equal(1, SharedRequests());
         clock.Now += PlexConnectionCache.Lifetime + TimeSpan.FromMinutes(1);
-        await source.GetStatesAsync(scenario.Connection, home, new StateQuery(["1"]), Ct).ToListAsync();
+        await source.GetStatesAsync(scenario.ContractConnection, home, new ImportStateQuery(["1"]), Ct).ToListAsync();
         Assert.Equal(2, SharedRequests());
 
         // Eine andere Verbindung (anderes Owner-Token) teilt den Eintrag nie.
@@ -213,13 +215,13 @@ public class PlexStatesTests
     {
         var scenario = new PlexScenario();
 
-        var active = await Source(scenario.Server).GetActiveSessionsAsync(scenario.Connection, Ct);
+        var active = await Source(scenario.Server).GetActiveSessionsAsync(scenario.ContractConnection, Ct);
 
         // Der Owner meldet sich mit seiner lokalen accountID "1", andere Accounts mit ihrer plex.tv-ID; ohne User übersprungen.
         Assert.Equal(
             [
-                new SourceActivity("1", Key("2", "15338"), 69_000 * TimeSpan.TicksPerMillisecond),
-                new SourceActivity("1002", Key("3", "80163"), 30_362 * TimeSpan.TicksPerMillisecond),
+                new ImportActivity("1", Key("2", "15338"), 69_000 * TimeSpan.TicksPerMillisecond),
+                new ImportActivity("1002", Key("3", "80163"), 30_362 * TimeSpan.TicksPerMillisecond),
             ],
             active);
     }
@@ -229,12 +231,12 @@ public class PlexStatesTests
     {
         var scenario = new PlexScenario();
         var source = Source(scenario.Server);
-        var movies = (await source.TestAsync(scenario.Connection, Ct)).Libraries.Single(l => l.Kind == ImportItemKind.Movie);
-        Assert.Equal(5, (await source.GetItemsAsync(scenario.Connection, movies, Ct).ToListAsync()).Count);
-        var owner = (await source.GetAccountsAsync(scenario.Connection, Ct).ToListAsync()).Single(a => a.Key == "1");
+        var movies = (await source.TestAsync(scenario.ContractConnection, Ct)).Libraries.Single(l => l.Kind == ImportItemKinds.Movie);
+        Assert.Equal(5, (await source.GetItemsAsync(scenario.ContractConnection, movies, Ct).ToListAsync()).Count);
+        var owner = (await source.GetAccountsAsync(scenario.ContractConnection, Ct).ToListAsync()).Single(a => a.Key == "1");
         var listings = scenario.Server.Requests.Count(r => r.Path == "library/sections/1/all");
 
-        await source.GetStatesAsync(scenario.Connection, owner, new StateQuery(["1"]), Ct).ToListAsync();
+        await source.GetStatesAsync(scenario.ContractConnection, owner, new ImportStateQuery(["1"]), Ct).ToListAsync();
 
         // Eine Liste für den eigenen Zustand, keine zweite für die Abbildung.
         Assert.Equal(listings + 1, scenario.Server.Requests.Count(r => r.Path == "library/sections/1/all"));

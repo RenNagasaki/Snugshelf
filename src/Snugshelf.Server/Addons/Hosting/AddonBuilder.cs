@@ -4,8 +4,10 @@ using Snugshelf.Addons.Abstractions;
 using Snugshelf.Addons.Abstractions.Building;
 using Snugshelf.Addons.Abstractions.Catalogue;
 using Snugshelf.Addons.Abstractions.Events;
+using Snugshelf.Addons.Abstractions.Feeds;
 using Snugshelf.Addons.Abstractions.Health;
 using Snugshelf.Addons.Abstractions.Http;
+using Snugshelf.Addons.Abstractions.Imports;
 using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Addons.Abstractions.Jobs;
 using Snugshelf.Addons.Abstractions.LibraryTypes;
@@ -218,6 +220,36 @@ public sealed class AddonBuilder(AddonContext context) : IAddonBuilder
     public void AddMediaManager<T>(string kind) where T : class, IMediaManager
     {
         Contributions.MediaManagers.Add(new AddonMediaManagerRegistration(kind, typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    public void AddImportSource<T>(string name) where T : class, IImportSource
+    {
+        Contributions.ImportSources.Add(new AddonImportSourceRegistration(name, typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    public void AddImportWatchlists<T>(string name) where T : class, IImportWatchlists
+    {
+        Contributions.ImportWatchlists.Add(new AddonImportCapabilityRegistration(name, typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    public void AddImportAccountProfiles<T>(string name) where T : class, IImportAccountProfiles
+    {
+        Contributions.ImportAccountProfiles.Add(new AddonImportCapabilityRegistration(name, typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    public void AddImportSelfImport<T>(string name) where T : class, IImportSelfImport
+    {
+        Contributions.ImportSelfImports.Add(new AddonImportCapabilityRegistration(name, typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    public void AddFeedSource<T>(string name) where T : class, IFeedSource
+    {
+        Contributions.FeedSources.Add(new AddonFeedSourceRegistration(name, typeof(T)));
         Services.TryAddTransient<T>();
     }
 

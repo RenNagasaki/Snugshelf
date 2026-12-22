@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Snugshelf.Core.Import;
+using Snugshelf.Addons.Abstractions.Imports;
+using Snugshelf.Import.Registries;
 
 namespace Snugshelf.Import.Plex;
 
@@ -16,13 +17,38 @@ public static class PlexServices
         services.AddHttpClient(PlexSource.HttpClientName, c => c.Timeout = RequestTimeout);
         services.AddSingleton<PlexConnectionCache>();
         services.AddSingleton<PlexSource>();
-        services.AddSingleton<IWatchHistorySource>(sp => sp.GetRequiredService<PlexSource>());
         services.AddSingleton(PlexRetryPolicy.Default);
         services.AddSingleton<PlexGuidCache>();
         services.AddSingleton<PlexClientIdentity>();
-        services.AddSingleton<Watchlists.IWatchlistSource, PlexWatchlistSource>();
-        services.AddSingleton<Watchlists.ISourceAccountProfiles, PlexAccountProfiles>();
-        services.AddSingleton<SelfImport.ISelfImportSource, PlexSelfImportSource>();
+        services.AddSingleton<PlexWatchlistSource>();
+        services.AddSingleton<PlexAccountProfiles>();
+        services.AddSingleton<PlexSelfImportSource>();
+        services.AddSingleton<IBuiltInImportSource, PlexImportSource>();
         return services;
     }
+}
+
+/// <summary>
+/// The built-in import source <c>plex</c> of the addon <see cref="AddonId"/> (decision 18 of plan
+/// <c>m8-ext-import-feeds</c>): the history source with watchlists, account profiles and self-import.
+/// </summary>
+public sealed class PlexImportSource(
+    PlexSource source,
+    PlexWatchlistSource watchlists,
+    PlexAccountProfiles accountProfiles,
+    PlexSelfImportSource selfImport) : IBuiltInImportSource
+{
+    public const string AddonId = "snugshelf.plex";
+
+    string IBuiltInImportSource.AddonId => AddonId;
+
+    public string Type => PlexSource.Type;
+
+    public IImportSource Source => source;
+
+    public IImportWatchlists? Watchlists => watchlists;
+
+    public IImportAccountProfiles? AccountProfiles => accountProfiles;
+
+    public IImportSelfImport? SelfImport => selfImport;
 }

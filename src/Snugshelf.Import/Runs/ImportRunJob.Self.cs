@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
+using Snugshelf.Core.Import.Registry;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data;
-using Snugshelf.Import.Plex;
 using Snugshelf.Import.SelfImport;
 using Snugshelf.Import.Watchlists;
 
@@ -83,17 +84,17 @@ public sealed partial class ImportRunJob
             .FirstOrDefaultAsync(m => m.ImportSourceId == sourceId && m.SourceAccountKey == accountKey, cancellationToken);
 
     /// <summary>
-    /// Records of one account belong to one user: a row of another user → <see cref="PlexErrors.AccountMappedElsewhere"/>,
-    /// a skip (D155 (h)) → <see cref="PlexErrors.AccountSkipped"/>. No row or the same user passes.
+    /// Records of one account belong to one user: a row of another user → <see cref="SelfImportErrors.AccountMappedElsewhere"/>,
+    /// a skip (D155 (h)) → <see cref="SelfImportErrors.AccountSkipped"/>. No row or the same user passes.
     /// </summary>
     private static void RefuseStoredMap(ImportAccountMap? stored, Guid userId)
     {
         if (stored is null)
             return;
         if (stored.UserId is null)
-            throw new JobFailedException(PlexErrors.AccountSkipped, "An admin excluded the Plex account from the import of this source.");
+            throw new JobFailedException(SelfImportErrors.AccountSkipped, "An admin excluded the source account from the import of this source.");
         if (stored.UserId != userId)
-            throw new JobFailedException(PlexErrors.AccountMappedElsewhere, "The Plex account is mapped to another user of this source.");
+            throw new JobFailedException(SelfImportErrors.AccountMappedElsewhere, "The source account is mapped to another user of this source.");
     }
 
     /// <summary>
@@ -162,27 +163,26 @@ public sealed partial class ImportRunJob
 
     /// <summary>
     /// Self-import job (D155 (h), (p)): takes the token from <see cref="SelfImportSessions"/> (none →
-    /// <see cref="PlexErrors.TokenExpired"/>), imports the watchlist without a lock, then playlists, watched state and ratings
+    /// <see cref="SelfImportErrors.TokenExpired"/>), imports the watchlist without a lock, then playlists, watched state and ratings
     /// of the chosen configured server under its import lock. The token is dropped at the end or on failure.
     /// </summary>
     private async Task RunSelfAsync(IJobContext context, SelfImportJobParameters self, CancellationToken cancellationToken)
     {
         var token = sessions.Peek(self.UserId, self.SourceType, self.TokenId)
-            ?? throw new JobFailedException(PlexErrors.TokenExpired, "The Plex sign-in of this import is gone; sign in again.");
+            ?? throw new JobFailedException(SelfImportErrors.TokenExpired, "The sign-in of this import is gone; sign in again.");
         try
         {
-            var source = capabilities.SelfImport(self.SourceType)
-                ?? throw new JobFailedException(ImportErrors.SourceTypeUnknown, $"No self-import for type '{self.SourceType}'.");
+            var source = await SelfSourceAsync(self.SourceType, cancellationToken).ConfigureAwait(false);
             var parts = self.Parts.ToHashSet();
             var result = new Dictionary<string, long>();
             SelfTarget? target = null;
             if (parts.Overlaps([SelfImportPart.Playlists, SelfImportPart.Watched, SelfImportPart.Ratings]))
             {
                 if (context.TargetType != JobTargetTypes.ImportSource || context.TargetId is not { } sourceId || self.MachineIdentifier is not { } machine)
-                    throw new JobFailedException(PlexErrors.ServerNotConfigured, "Playlists, watched state and ratings need a configured server.");
+                    throw new JobFailedException(SelfImportErrors.ServerNotConfigured, "Playlists, watched state and ratings need a configured server.");
                 var identity = await source.GetIdentityAsync(token, cancellationToken).ConfigureAwait(false);
                 var server = (await source.GetServersAsync(token, cancellationToken).ConfigureAwait(false)).FirstOrDefault(s => s.MachineIdentifier == machine)
-                    ?? throw new JobFailedException(PlexErrors.ServerNotConfigured, "The signed-in account has no access to the chosen server.");
+                    ?? throw new JobFailedException(SelfImportErrors.ServerNotConfigured, "The signed-in account has no access to the chosen server.");
                 var accountKey = source.AccountKeyOn(identity, server);
                 // Before the watchlist, so a refused account writes nothing; SelfMapAsync checks again under the lock.
                 await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
@@ -244,6 +244,20 @@ public sealed partial class ImportRunJob
         {
             sessions.Remove(self.TokenId);
         }
+    }
+
+    /// <summary>
+    /// The self-import capability of an available type; a registered self-import type that is not available now fails with
+    /// <see cref="ImportErrors.SourceTypeUnavailable"/>, any other type with <see cref="ImportErrors.SourceTypeUnknown"/>.
+    /// </summary>
+    private async Task<ISelfImportSource> SelfSourceAsync(string type, CancellationToken cancellationToken)
+    {
+        var available = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
+        if (sources.TryGet(type, available, out var handle) && handle.SelfImport is { } source)
+            return source;
+        if (registry.Find(type) is { } info && info.Has(ImportSourceCapabilities.SelfImport))
+            throw new JobFailedException(ImportErrors.SourceTypeUnavailable, $"The self-import type '{type}' is not available now.");
+        throw new JobFailedException(ImportErrors.SourceTypeUnknown, $"No self-import for type '{type}'.");
     }
 
     [Microsoft.Extensions.Logging.LoggerMessage(Level = Microsoft.Extensions.Logging.LogLevel.Warning, Message = "Watchlist step stopped at account {AccountKey} ({Code})")]

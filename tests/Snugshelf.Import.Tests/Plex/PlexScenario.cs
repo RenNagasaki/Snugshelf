@@ -25,6 +25,9 @@ public sealed class PlexScenario
 
     public SourceConnection Connection { get; } = new(PlexFakeServer.Url, OwnerToken);
 
+    /// <summary><see cref="Connection"/> as the contract record <c>PlexSource</c> takes.</summary>
+    public Snugshelf.Addons.Abstractions.Imports.ImportConnection ContractConnection { get; } = new(PlexFakeServer.Url, OwnerToken);
+
     private readonly JsonObject _library = (JsonObject)JsonNode.Parse(PlexFakeServer.Fixture("accounts", "library.json"))!;
 
     private static readonly Dictionary<string, string> AccountOfToken = new(StringComparer.Ordinal)

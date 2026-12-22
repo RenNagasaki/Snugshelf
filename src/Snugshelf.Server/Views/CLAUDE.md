@@ -5,7 +5,7 @@ Binding: `docs/features/VIEWS.md` (D159 to D163), `docs/features/REQUESTS.md` D1
 engines, icons, annotations) and its seam (`ResolveContext`, `IDocumentDataTransform`); `Enrichment/` model enrichment
 (T7, T12); `Engine/` view engine, route table, contribution dispatch and helpers (T8, D168); `Root/` the `root` route (T8); `Routes/`
 view routes per area (`Browse`, `Items`, `Other`, `EntryActions`); `Kinds/` built-in item and library contributions
-(`Library`, `Video`, `YouTube`; the first-party addon plans move them). Endpoints: `Api/ViewEndpoints.cs`.
+(`Library`, `Video`, `YouTube`, `Feeds`; the first-party addon plans move the first three). Endpoints: `Api/ViewEndpoints.cs`.
 
 ## Enriched models
 
@@ -72,6 +72,7 @@ language, `ResolveContext`, format, route values, query, `Addons`: one lazy `IAd
   (hand-off to `/account/youtube` or the admin hint), sub-routes `library/{id}/videos`, `channel/{channelId}`,
   `playlist/{playlistId}` (404 for a channel not subscribed or a playlist not owned), the engine carries `from`,
   `settings/youtube` (tab after `self-import`, `SettingsYouTubeViewRoute`); `playlist/{id}` entries carry `moveUp`/`moveDown` (whole order).
+  Feeds (core feed view, `feed-entry/{entryId}`): `contributions.CLAUDE.md`.
   T16: `settings/devices`, `settings/api-keys`, `settings/blocked` (hint in its own section), `livetv/channels` (every
   channel of `listChannels`, edit via `view.route` and delete only where `canEdit`; the schedule is linked from the
   editor) and the YouTube subscriptions (bell `bellOn`/`bellOff`, icon `bell-ring`) bind `view.actions`; per-entry buttons carry generic labels.

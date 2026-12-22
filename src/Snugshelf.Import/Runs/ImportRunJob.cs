@@ -8,6 +8,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Import;
+using Snugshelf.Core.Import.Registry;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
@@ -17,7 +18,7 @@ using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
 using Snugshelf.Import.Matching;
-using Snugshelf.Import.Plex;
+using Snugshelf.Import.Registries;
 using Snugshelf.Import.SelfImport;
 using Snugshelf.Import.Sources;
 using Snugshelf.Import.Watchlists;
@@ -37,7 +38,9 @@ public sealed partial class ImportRunJob(
     IDbContextFactory<SnugshelfDbContext> contexts,
     IServiceProvider services,
     IJobLock locks,
-    WatchHistorySources sources,
+    IImportSources sources,
+    IImportSourceSnapshots snapshots,
+    IImportSourceRegistry registry,
     ImportSourceConnections connections,
     ISourceInstanceGuard instanceGuard,
     ImportRecordUpdater updater,
@@ -45,7 +48,6 @@ public sealed partial class ImportRunJob(
     IEventBus bus,
     TimeProvider time,
     ImportRunOptions options,
-    SourceCapabilities capabilities,
     WatchlistApplier watchlists,
     SelfImportSessions sessions,
     PlaylistImporter playlists,
@@ -111,6 +113,7 @@ public sealed partial class ImportRunJob(
     {
         var settings = services.GetRequiredService<SnugshelfSettings>();
         var dryRun = parameters.DryRun;
+        var handle = await AvailableHandleAsync(sourceId, cancellationToken).ConfigureAwait(false);
 
         // D57: ein laufendes Backup abwarten, den Lock nur zum Warten holen.
         await (await locks.AcquireAsync(JobLockKeys.Backup, cancellationToken).ConfigureAwait(false)).DisposeAsync().ConfigureAwait(false);
@@ -123,8 +126,7 @@ public sealed partial class ImportRunJob(
         var source = await db.ImportSources.SingleAsync(s => s.Id == sourceId, cancellationToken).ConfigureAwait(false);
         if (source.ArchivedAt is not null)
             throw new JobFailedException(ImportErrors.SourceArchived);
-        if (!sources.TryGet(source.Type, out var handler))
-            throw new JobFailedException(ImportErrors.SourceTypeUnknown, $"No import source handler for type '{source.Type}'.");
+        var handler = handle.Source;
         var connection = await connections.ResolveAsync(db, source, cancellationToken).ConfigureAwait(false)
             ?? throw new JobFailedException(ImportErrors.SourceUnreachable, "The connection of the import source cannot be read.");
 
@@ -138,7 +140,7 @@ public sealed partial class ImportRunJob(
             throw new JobFailedException(ImportErrors.SourceInstanceMismatch);
         }
         if (self is not null && info.SourceInstanceKey != self.MachineIdentifier)
-            throw new JobFailedException(PlexErrors.ServerNotConfigured, "The chosen server is no longer this import source.");
+            throw new JobFailedException(SelfImportErrors.ServerNotConfigured, "The chosen server is no longer this import source.");
         var platform = info.Platform;
         if (source.Platform != platform)
         {
@@ -192,7 +194,7 @@ public sealed partial class ImportRunJob(
         {
             var account = accounts.FirstOrDefault(a => a.Key == map.SourceAccountKey);
             if (account is null && self is not null)
-                throw new JobFailedException(PlexErrors.AccountNotOnServer, "The server does not list the signed-in account.");
+                throw new JobFailedException(SelfImportErrors.AccountNotOnServer, "The server does not list the signed-in account.");
             if (self is not null)
                 await StoreSelfMapAsync(db, sourceId, self, cancellationToken).ConfigureAwait(false);
             if (account is null)
@@ -318,7 +320,7 @@ public sealed partial class ImportRunJob(
             return Totals(total);
         }
 
-        var watchlistReport = parameters.Watchlist && capabilities.Watchlist(source.Type) is { } watchlistSource
+        var watchlistReport = parameters.Watchlist && handle.Watchlists is { } watchlistSource
             ? await ImportWatchlistsAsync(watchlistSource, connection, accounts, readAccounts, dryRun, cancellationToken).ConfigureAwait(false)
             : null;
 
@@ -421,6 +423,27 @@ public sealed partial class ImportRunJob(
                 return held;
             await held.DisposeAsync().ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// The handle of the source's type from one snapshot taken when the run starts, before any waiting; a type not
+    /// available now (ADDONS.md 9.2: its addon is disabled or missing) fails the run with <see cref="ImportErrors.SourceTypeUnavailable"/>.
+    /// </summary>
+    private async Task<ImportSourceHandle> AvailableHandleAsync(Guid sourceId, CancellationToken cancellationToken)
+    {
+        string type;
+        await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var source = await db.ImportSources.AsNoTracking().Where(s => s.Id == sourceId).Select(s => new { s.Type, s.ArchivedAt })
+                .SingleAsync(cancellationToken).ConfigureAwait(false);
+            if (source.ArchivedAt is not null)
+                throw new JobFailedException(ImportErrors.SourceArchived);
+            type = source.Type;
+        }
+        var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
+        return sources.TryGet(type, snapshot, out var handle)
+            ? handle
+            : throw new JobFailedException(ImportErrors.SourceTypeUnavailable, $"The import source type '{type}' is not available: its addon is disabled or missing.");
     }
 
     /// <summary>

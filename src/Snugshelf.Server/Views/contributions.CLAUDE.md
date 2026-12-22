@@ -32,3 +32,14 @@ file first; behaviour: `docs/features/ADDONS.md` 5.1 and 5.2 (as built), `docs/f
   may carry it are also stale on `addons-changed` (published by `setAddonEnabled`); while no addon contributes the
   key the documents stay as before (golden fixtures). `BuiltInViewKeys` gives the addon validator every registered
   route pattern, `RootViewRoute.Keys` and the built-in settings tab keys. Tests: `IntegrationTests/Addons/AddonViewTests`.
+- Feeds (plan m8-ext-import-feeds T12, contract 1.6.0): `LibraryViewRouteBase` picks `Kinds/Feeds/FeedLibraryViewBuilder` (`For`) when
+  the type has no library view of its own, is available and a feed source registered at this start serves it (available
+  or not, so entries stay readable while the addon is off): follows `hubRow` over `listFeedFollows`, entries
+  `posterGrid` over `listFeedEntries` (card -> `view.route` `feed-entry/{id}`, watched toggle over `view.actions`), an
+  `emptyState` without follows, no sub-routes. `FeedEntryViewRoute` `feed-entry/{entryId}` (`IFeedFollowService`
+  visibility, 404 otherwise) asks `GetPlayTargetAsync` once per build: Play `engine` action with the source's engine
+  and params (a top-level `$bind` object or a repeated name counts as none), else an `unplayable` `emptyState` by reason
+  (404 gone, 409 addon off, else failed); its two sections carry the `FeedEntryView` with `getViewSection` as source
+  (no public single-entry operation), the header section is built without the addon call. Every feed section is stale
+  on `addons-changed`. Texts `TextKeys.Feeds.cs`/`view.feeds.json`. Tests `IntegrationTests/Views/FeedViewTests`
+  (golden files `Golden/Fixtures/Feeds/` through `GoldenViewTests.CompareAsync`).

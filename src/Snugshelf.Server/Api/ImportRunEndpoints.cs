@@ -27,8 +27,8 @@ public static class ImportRunEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden);
         runs.MapPost("/", StartAsync)
             .WithName("startImportRun")
-            .WithSummary("Start a run (dry run by default) as job import-run, 202 { jobId }. Waits for a finished scan of every mapped library (Import:ScanWaitHours). 404 import.source_not_found, 409 import.source_archived, 409 import.run_active.")
-            .WithDescription("Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_bad_response, import.source_unauthorized, import.source_type_unknown, import.source_archived. Progress via the event import-progress.")
+            .WithSummary("Start a run (dry run by default) as job import-run, 202 { jobId }. Waits for a finished scan of every mapped library (Import:ScanWaitHours). 404 import.source_not_found, 409 import.source_archived, 409 import.source_type_unavailable (its addon is disabled or missing), 409 import.run_active.")
+            .WithDescription("Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_bad_response, import.source_unauthorized, import.source_failed, import.source_type_unavailable (the type became unavailable while the run was queued), import.source_archived. Progress via the event import-progress.")
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         runs.MapGet("/", ListAsync)

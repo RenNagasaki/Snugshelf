@@ -910,3 +910,67 @@ Items per acceptance criterion of the work package:
 - [ ] By hand on `:edge`: a title added in Radarr by another tool shows "requested" on Discover within about a minute (webhook and holdings sync)
 - [ ] By hand on `:edge`: an armed `DeleteViaArr` rule (scope movie, and scope season on a series) deletes the files through Radarr/Sonarr, unmonitors the movie or season and, with "remove entry after delete" on, removes the movie entry with an import exclusion; nothing is deleted directly
 - [ ] By hand on a test instance without any Sonarr/Radarr service: Discover titles offer no request, `createRequest` answers 409 `feature.unavailable`, a `DeleteViaArr` rule cannot be armed (no covering service), scans and playback work as before
+
+## 36. M8 wave 2: import and feed sources on the addon contract (plan `m8-ext-import-feeds`, D171)
+
+Goes live with `:edge`: addon contract 1.6.0 (import sources with watchlists, account profiles and self-import, feed
+sources, user-scoped addon secrets); the built-in Plex source runs as import source `snugshelf.plex` (type `plex`)
+through the same adapter as addon sources, and every import consumer (source service, run, self-import, history sync,
+schedule) reaches it only through the registry; `GET /addons` lists `importSources` and `feedSources`; new operations
+`listImportSourceTypes` (`GET /import/source-types`, admin), `listFeedFollows`, `followFeed`, `unfollowFeed`,
+`listFeedEntries`, `setFeedEntryState`, `getFeedEntryPlayTarget`; response field `ImportSourceView.typeAvailable`; new
+codes `import.source_type_unavailable`, `import.source_failed`, `feed.input_invalid`, `feed.not_found`,
+`feed.source_failed`; core notification kind `feed-entry` (a new switch in the notification settings); job `feed-fetch`
+with the timer `Feeds:FetchInterval` (default 1 h) and the housekeeping step `feed-retention`; export part `feeds`; core
+feed view and route `feed-entry/{entryId}`. Migration `WidenImportSourceType` (both providers): `ImportSource.Type` 32
+-> 200 characters, data unchanged; after going live only reversible by a restore. **Behaviour changes:** the
+watchlist step and the self-import watchlist match local titles only through the identity keys of the registered
+metadata providers, so a library without identity keys (for example nfo-only) matches nothing locally and those
+entries become wishes; the wish's catalogue id is the first external id of a registered catalogue provider; the
+self-import start answers 409 `import.source_type_unavailable` for a registered but unavailable type. Plex codes
+(`plex.*`) and stored values stay.
+
+Tick state: "plan branch" = the per-class runs of the plan's IntegrationTests on both providers and
+`VERIFY_LEVEL=quick node .claude/verify.js` on the plan tree. Items that need the full `Snugshelf.IntegrationTests`
+run, the origin/main pipeline or `:edge` stay open until then.
+
+Mixed states (image x database):
+
+| Image | Database | Result | Evidence |
+|---|---|---|---|
+| new | data of the old image | the start applies `WidenImportSourceType` (column widened, rows unchanged); Plex sources, mappings, records, schedules and self-import keep working with type `plex` | `Migrations/ImportSourceTypeMigrationTests` (both providers), the existing `Import` and `Import/Plex` suites; a real Plex run by hand (below) |
+| new | a source of an addon type while that addon is disabled or removed at this start | listed with `typeAvailable: false`, source calls answer 409 `import.source_type_unavailable`, a queued run fails with that code, the schedule skips it, records and events stay | `Import/SourceTypeUnavailableTests`, `Import/SelfImportAddonTypeTests.With_its_addon_disabled_a_start_answers_409_and_a_queued_job_fails_unavailable`, `Addons/ImportFeedUnavailableTests` |
+| old (rollback by restoring the pre-migration backup) | data the new image wrote | only through the backup: `Down` refuses while a type is longer than 32 characters; feed rows and user secrets of the new image are not read by the old one | `Migrations/ImportSourceTypeMigrationTests` (refusal); the rollback itself not checked (by hand) |
+
+Mixed states (clients x new image):
+
+| Client | Result | Evidence |
+|---|---|---|
+| An open WebUI tab of the old image, or an app generated from the old `openapi.json` | unchanged answers apart from the additions (new operations, the optional `typeAvailable`, a 409 on `startSelfImport`); the old WebUI shows a `feed-entry` notification with its generic line and no switch for it | breaking report against `10f73ae3` with additions only, `npm run api:check`, `web/tests/backend-contract.test.ts` |
+| A native client rendering server views | a feed library answers the core feed view, entries open `feed-entry/{entryId}` with a Play `engine` action; a client without the engine gets the hand-off or no action per VIEWS.md 6.4; following needs the API (no view form in 1.6.0) | `Views/FeedViewTests` |
+
+Items per acceptance criterion of the work package:
+
+- [ ] Contract 1.6.0: `Addons.Abstractions.Tests/BaselineTests`, `Imports/ImportContractTests`, `Feeds/FeedContractTests` green on the plan branch
+- [ ] Loader: `Addons/ImportFeedLoaderTests` green on both providers on the plan branch
+- [ ] Registries and guarded calls: `Addons/ImportRegistryTests`, `Addons/FeedRegistryTests`, `Core.Tests/Import/Registry/ImportSourceRegistryTests`, `Core.Tests/Feeds/FeedSourceRegistryTests`, `Import.Tests/Registries/ImportSourceMappingTests`, `ContractImportSourceAdapterTests` green on the plan branch
+- [ ] Migration: `Migrations/ImportSourceTypeMigrationTests` green on both providers on the plan branch
+- [ ] User secrets: `Addons/UserSecretTests` green on both providers on the plan branch
+- [ ] `fullimport` end to end: `Addons/ImportSourceTests`, `Import/SelfImportAddonTypeTests` green on both providers on the plan branch
+- [ ] Plex unchanged in behaviour: `IntegrationTests` `Import` (with `Import/Plex`), `Import.Tests` green on both providers on the plan branch; the changed expectations listed in D171
+- [ ] Import 9.2 row: `Import/SourceTypeUnavailableTests`, `Addons/ImportFeedUnavailableTests` (import cases) green on both providers on the plan branch
+- [ ] `fullfeed` end to end: `Addons/FeedSourceTests`, `Feeds/FeedFollowTests`, `Feeds/FeedFetchTests` green on both providers on the plan branch
+- [ ] `Feeds:FetchInterval`: `Server.Tests/FeedSettingsValidationTests`, `Feeds/FeedFetchTests.The_timer_enqueues_one_run_a_minute_after_the_start_and_then_one_per_configured_interval`, `The_timer_run_needs_a_follow_and_never_queues_beside_another_timer_run_while_a_targeted_run_does_not_hold_it` green on the plan branch
+- [ ] Feed retention, export, user deletion: `Feeds/FeedFetchTests` retention cases, `Feeds/FeedUserDataTests` green on both providers on the plan branch
+- [ ] Feed 9.2 row: `Addons/ImportFeedUnavailableTests` (feed cases) green on both providers on the plan branch
+- [ ] Core feed view: `Views/FeedViewTests` (golden files in all four catalogues) green on both providers on the plan branch
+- [ ] Literal rules: `ArchitectureTests/ImportLiterals` (with negative control), `ArchitectureTests/ManagerLiterals`, `ArchitectureTests/Layering` green on the plan branch
+- [ ] API and texts: `docs/api/openapi.json` exported, `npm run api:check`, breaking report against `10f73ae3` with additions only, `web/src/i18n/i18n.test.ts`, `NotificationPrefsSection.test.tsx`, `Server.Tests/Localization/NotificationTextsTests` green
+- [ ] The whole chain (`test:server:pg18`, `test:web`, `e2e`, `openapi:breaking`) green in the origin/main pipeline after the push
+- [ ] By hand on the first `:edge` with this migration: the start applies `WidenImportSourceType`; the existing Plex source, its library mappings, account mappings and schedule look as before in the admin import area
+- [ ] By hand on `:edge` against a real Plex server: test, account list, a DryRun and an executed run of the existing Plex source report the same matched, unmatched and imported counts as the last run before the rollout (a second run imports nothing new); the watchlist step reports its counts; an "Invite as new user" from an unmapped account carries name and picture
+- [ ] By hand on `:edge`: the self-import at `/account/plex` (PIN sign-in at plex.tv, server list, import of watchlist, playlists and watched state from the configured server) works as before; a repeat updates the playlists instead of duplicating them
+- [ ] By hand on `:edge`: with Plex reachable, an armed or DryRun deletion rule run triggers the history sync before it (`IHistorySync`), and a play made in Plex shortly before shows up in Snugshelf; with the Plex server stopped the sync reports `Unreachable` and the rule run treats the items as unknown
+- [ ] By hand on `:edge`: a library without identity keys (an nfo-only list) gets watchlist entries as wishes instead of local marks (the behaviour change); a movie library with `tmdb` keeps marking local titles
+- [ ] By hand on a test instance without any addon: the admin import page, its type list (`plex` only) and `GET /import/source-types` (`plex`) work; no feed library exists, `GET /libraries/{id}/feeds` on a movie library answers 409 `feature.unavailable` on `followFeed`; the notification settings show the `feed-entry` switch; the job `feed-fetch` does not run without follows
+- [ ] By hand on a test instance with `Fixtures.Full` and `Fixtures.Library` in `/config/addons`: a source of type `org.example.full:fullimport` can be created, tested and run (the WebUI shows its raw type); a `casts` library follows `feed:<name>` through the API, the `feed-fetch` job fills its entries, the server views of a native client (or `GET /api/v1/views?route=library/<id>` with a registered catalogue) show follows and entries, the entry page plays through `audio-player`, and a `feed-entry` notification arrives; after disabling `Fixtures.Full` and a restart the import source shows `typeAvailable: false`, the play target answers 409 and the entries stay readable

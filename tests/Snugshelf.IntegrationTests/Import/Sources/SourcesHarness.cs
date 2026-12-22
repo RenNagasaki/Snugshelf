@@ -2,7 +2,9 @@ using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Addons.Abstractions.Imports;
 using Snugshelf.Core.Import;
+using Snugshelf.Import.Registries;
 using Snugshelf.IntegrationTests.Postgres;
 
 namespace Snugshelf.IntegrationTests.Import.Sources;
@@ -14,7 +16,7 @@ internal static class SourcesHarness
 
     /// <summary>Host mit <see cref="FakeWatchHistorySource"/> und <see cref="DeniedWatchHistorySource"/> (Typ <c>fake-denied</c>).</summary>
     public static Task<ImportHarness> StartSourcesAsync(DatabaseKind kind, PostgresFixture postgres) =>
-        ImportHarness.StartAsync(kind, postgres, s => s.AddSingleton<IWatchHistorySource, DeniedWatchHistorySource>());
+        ImportHarness.StartAsync(kind, postgres, s => s.AddSingleton<IBuiltInImportSource, DeniedWatchHistorySource>());
 
     /// <summary>Ein User (keine Admin-Rolle) mit Zugriff auf die angegebenen Bibliotheken.</summary>
     public static async Task<Guid> AddUserAsync(this ImportHarness h, string name, params Guid[] libraries)
@@ -53,18 +55,28 @@ internal static class SourcesHarness
     }
 }
 
-/// <summary>Quelle, die jede Verbindung mit <c>import.source_unauthorized</c> ablehnt (abgelehntes Token).</summary>
-public sealed class DeniedWatchHistorySource : IWatchHistorySource
+/// <summary>Quelle, die jede Verbindung mit <c>import.source_unauthorized</c> ablehnt (abgelehntes Token), eingebaut über den Vertrag.</summary>
+public sealed class DeniedWatchHistorySource : IBuiltInImportSource, IImportSource
 {
     public const string Type = "fake-denied";
 
-    public string SourceType => Type;
+    string IBuiltInImportSource.AddonId => FakeWatchHistorySource.TestAddonId;
+
+    string IBuiltInImportSource.Type => Type;
+
+    IImportSource IBuiltInImportSource.Source => this;
+
+    IImportWatchlists? IBuiltInImportSource.Watchlists => null;
+
+    IImportAccountProfiles? IBuiltInImportSource.AccountProfiles => null;
+
+    IImportSelfImport? IBuiltInImportSource.SelfImport => null;
 
     private static SourceUnavailableException Denied() => new("import.source_unauthorized", "The source rejected the token.");
 
-    public Task<SourceInfo> TestAsync(SourceConnection connection, CancellationToken cancellationToken) => throw Denied();
+    public Task<ImportSourceInfo> TestAsync(ImportConnection connection, CancellationToken cancellationToken) => throw Denied();
 
-    public async IAsyncEnumerable<SourceAccount> GetAccountsAsync(SourceConnection connection, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<ImportAccount> GetAccountsAsync(ImportConnection connection, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await Task.Yield();
         throw Denied();
@@ -73,7 +85,7 @@ public sealed class DeniedWatchHistorySource : IWatchHistorySource
 #pragma warning restore CS0162
     }
 
-    public async IAsyncEnumerable<SourceItem> GetItemsAsync(SourceConnection connection, SourceLibrary library, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<ImportItem> GetItemsAsync(ImportConnection connection, ImportLibrary library, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await Task.Yield();
         throw Denied();
@@ -82,7 +94,7 @@ public sealed class DeniedWatchHistorySource : IWatchHistorySource
 #pragma warning restore CS0162
     }
 
-    public async IAsyncEnumerable<ImportedState> GetStatesAsync(SourceConnection connection, SourceAccount account, StateQuery query, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<ImportState> GetStatesAsync(ImportConnection connection, ImportAccount account, ImportStateQuery query, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await Task.Yield();
         throw Denied();
@@ -91,5 +103,5 @@ public sealed class DeniedWatchHistorySource : IWatchHistorySource
 #pragma warning restore CS0162
     }
 
-    public Task<IReadOnlyList<SourceActivity>?> GetActiveSessionsAsync(SourceConnection connection, CancellationToken cancellationToken) => throw Denied();
+    public Task<IReadOnlyList<ImportActivity>?> GetActiveSessionsAsync(ImportConnection connection, CancellationToken cancellationToken) => throw Denied();
 }

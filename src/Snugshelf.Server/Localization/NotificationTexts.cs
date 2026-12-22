@@ -2,6 +2,7 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Notifications;
 using Snugshelf.Data.Notifications;
 using Snugshelf.Data.Social;
+using Snugshelf.Integrations.Feeds.Fetch;
 using Snugshelf.Integrations.YouTube;
 using Snugshelf.Server.Addons.Registries;
 
@@ -28,6 +29,7 @@ public sealed class NotificationTexts(IServerTexts texts, AddonRegistry addons) 
         [NotificationKinds.RequestAvailable] = TextKeys.OtherNotificationsKindRequestAvailable,
         [NotificationKinds.EpisodeOnShelf] = TextKeys.OtherNotificationsKindEpisodeOnShelf,
         [NotificationKinds.EpisodeAired] = TextKeys.OtherNotificationsKindEpisodeAired,
+        [NotificationKinds.FeedEntry] = TextKeys.OtherNotificationsKindFeedEntry,
         [NotificationKinds.YouTubeVideo] = TextKeys.OtherNotificationsKindYouTubeVideo,
     };
 
@@ -65,6 +67,8 @@ public sealed class NotificationTexts(IServerTexts texts, AddonRegistry addons) 
                 new Dictionary<string, object?> { ["title"] = shown }),
             NotificationKinds.EpisodeOnShelf => texts.Format(language, TextKeys.LabelsTextEpisodeOnShelf, Episode()),
             NotificationKinds.EpisodeAired => texts.Format(language, TextKeys.LabelsTextEpisodeAired, Episode()),
+            NotificationKinds.FeedEntry when Detail(FeedEntryDetails.SourceTitle) is { Length: > 0 } source =>
+                texts.Format(language, TextKeys.LabelsTextFeedEntry, new Dictionary<string, object?> { ["source"] = source, ["title"] = shown }),
             NotificationKinds.YouTubeVideo when Detail(YouTubeVideoDetails.ChannelTitle) is { Length: > 0 } channel =>
                 texts.Format(language, TextKeys.LabelsTextYouTubeVideo, new Dictionary<string, object?> { ["channel"] = channel, ["title"] = shown }),
             NotificationKinds.Recommendation => texts.Format(language, TextKeys.LabelsTextRecommendation, new Dictionary<string, object?>

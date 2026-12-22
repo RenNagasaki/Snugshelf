@@ -1,0 +1,811 @@
+{
+  "route": "feed-entry/{entry-night}",
+  "user": "jane",
+  "documents": {
+    "Primitive": {
+      "format": 1,
+      "route": "feed-entry/{entry-night}",
+      "title": "Night 1",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "image",
+                "v": 1,
+                "props": {
+                  "url": {
+                    "$bind": "view.poster"
+                  },
+                  "aspect": "2:3"
+                },
+                "a11y": {
+                  "decorative": true
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "title"
+                  },
+                  "style": "title"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "sourceTitle"
+                  },
+                  "style": "headline"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": {
+                    "$bind": "labels.relative"
+                  },
+                  "style": "secondary"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "FeedEntryView",
+            "item": {
+              "id": "{entry-night}",
+              "feedSourceId": "{source-night}",
+              "addonId": "org.example.full",
+              "sourceTitle": "Night cast",
+              "title": "Night 1",
+              "publishedAt": "2026-12-10T20:00:00+00:00",
+              "thumbnailUrl": "https://images.example.org/entries/feed-2.n1.png",
+              "available": true,
+              "watched": false,
+              "positionSeconds": null,
+              "labels": {
+                "subtitle": "Night cast · vor 3 Tagen",
+                "relative": "vor 3 Tagen"
+              },
+              "view": {
+                "route": "feed-entry/{entry-night}",
+                "poster": "https://images.example.org/entries/feed-2.n1.png",
+                "actions": {
+                  "watched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "unwatched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                }
+              }
+            },
+            "source": {
+              "operation": "getViewSection",
+              "url": "/api/v1/views/sections/header?route=feed-entry%2F{entry-night}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "horizontal"
+            },
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setFeedEntryState",
+                    "method": "PUT",
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setFeedEntryState",
+                    "method": "PUT",
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "FeedEntryView",
+            "item": {
+              "id": "{entry-night}",
+              "feedSourceId": "{source-night}",
+              "addonId": "org.example.full",
+              "sourceTitle": "Night cast",
+              "title": "Night 1",
+              "publishedAt": "2026-12-10T20:00:00+00:00",
+              "thumbnailUrl": "https://images.example.org/entries/feed-2.n1.png",
+              "available": true,
+              "watched": false,
+              "positionSeconds": null,
+              "labels": {
+                "subtitle": "Night cast · vor 3 Tagen",
+                "relative": "vor 3 Tagen"
+              },
+              "view": {
+                "route": "feed-entry/{entry-night}",
+                "poster": "https://images.example.org/entries/feed-2.n1.png",
+                "actions": {
+                  "watched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "unwatched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                }
+              }
+            },
+            "source": {
+              "operation": "getViewSection",
+              "url": "/api/v1/views/sections/actions?route=feed-entry%2F{entry-night}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "unplayable",
+          "block": {
+            "type": "stack",
+            "v": 1,
+            "props": {
+              "axis": "vertical"
+            },
+            "children": [
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Gerade nicht abspielbar",
+                  "style": "headline"
+                }
+              },
+              {
+                "type": "text",
+                "v": 1,
+                "props": {
+                  "text": "Dieser Eintrag lässt sich nicht mehr abspielen.",
+                  "style": "secondary"
+                }
+              }
+            ]
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Full": {
+      "format": 1,
+      "route": "feed-entry/{entry-night}",
+      "title": "Night 1",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "subtitle": {
+                "$bind": "sourceTitle"
+              },
+              "meta": {
+                "$bind": "labels.relative"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "FeedEntryView",
+            "item": {
+              "id": "{entry-night}",
+              "feedSourceId": "{source-night}",
+              "addonId": "org.example.full",
+              "sourceTitle": "Night cast",
+              "title": "Night 1",
+              "publishedAt": "2026-12-10T20:00:00+00:00",
+              "thumbnailUrl": "https://images.example.org/entries/feed-2.n1.png",
+              "available": true,
+              "watched": false,
+              "positionSeconds": null,
+              "labels": {
+                "subtitle": "Night cast · vor 3 Tagen",
+                "relative": "vor 3 Tagen"
+              },
+              "view": {
+                "route": "feed-entry/{entry-night}",
+                "poster": "https://images.example.org/entries/feed-2.n1.png",
+                "actions": {
+                  "watched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "unwatched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                }
+              }
+            },
+            "source": {
+              "operation": "getViewSection",
+              "url": "/api/v1/views/sections/header?route=feed-entry%2F{entry-night}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setFeedEntryState",
+                    "method": "PUT",
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setFeedEntryState",
+                    "method": "PUT",
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "FeedEntryView",
+            "item": {
+              "id": "{entry-night}",
+              "feedSourceId": "{source-night}",
+              "addonId": "org.example.full",
+              "sourceTitle": "Night cast",
+              "title": "Night 1",
+              "publishedAt": "2026-12-10T20:00:00+00:00",
+              "thumbnailUrl": "https://images.example.org/entries/feed-2.n1.png",
+              "available": true,
+              "watched": false,
+              "positionSeconds": null,
+              "labels": {
+                "subtitle": "Night cast · vor 3 Tagen",
+                "relative": "vor 3 Tagen"
+              },
+              "view": {
+                "route": "feed-entry/{entry-night}",
+                "poster": "https://images.example.org/entries/feed-2.n1.png",
+                "actions": {
+                  "watched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "unwatched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                }
+              }
+            },
+            "source": {
+              "operation": "getViewSection",
+              "url": "/api/v1/views/sections/actions?route=feed-entry%2F{entry-night}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "unplayable",
+          "block": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Gerade nicht abspielbar",
+              "text": "Dieser Eintrag lässt sich nicht mehr abspielen."
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Apple": {
+      "format": 1,
+      "route": "feed-entry/{entry-night}",
+      "title": "Night 1",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "subtitle": {
+                "$bind": "sourceTitle"
+              },
+              "meta": {
+                "$bind": "labels.relative"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "FeedEntryView",
+            "item": {
+              "id": "{entry-night}",
+              "feedSourceId": "{source-night}",
+              "addonId": "org.example.full",
+              "sourceTitle": "Night cast",
+              "title": "Night 1",
+              "publishedAt": "2026-12-10T20:00:00+00:00",
+              "thumbnailUrl": "https://images.example.org/entries/feed-2.n1.png",
+              "available": true,
+              "watched": false,
+              "positionSeconds": null,
+              "labels": {
+                "subtitle": "Night cast · vor 3 Tagen",
+                "relative": "vor 3 Tagen"
+              },
+              "view": {
+                "route": "feed-entry/{entry-night}",
+                "poster": "https://images.example.org/entries/feed-2.n1.png",
+                "actions": {
+                  "watched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "unwatched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                }
+              }
+            },
+            "source": {
+              "operation": "getViewSection",
+              "url": "/api/v1/views/sections/header?route=feed-entry%2F{entry-night}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setFeedEntryState",
+                    "method": "PUT",
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setFeedEntryState",
+                    "method": "PUT",
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "FeedEntryView",
+            "item": {
+              "id": "{entry-night}",
+              "feedSourceId": "{source-night}",
+              "addonId": "org.example.full",
+              "sourceTitle": "Night cast",
+              "title": "Night 1",
+              "publishedAt": "2026-12-10T20:00:00+00:00",
+              "thumbnailUrl": "https://images.example.org/entries/feed-2.n1.png",
+              "available": true,
+              "watched": false,
+              "positionSeconds": null,
+              "labels": {
+                "subtitle": "Night cast · vor 3 Tagen",
+                "relative": "vor 3 Tagen"
+              },
+              "view": {
+                "route": "feed-entry/{entry-night}",
+                "poster": "https://images.example.org/entries/feed-2.n1.png",
+                "actions": {
+                  "watched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "unwatched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                }
+              }
+            },
+            "source": {
+              "operation": "getViewSection",
+              "url": "/api/v1/views/sections/actions?route=feed-entry%2F{entry-night}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "unplayable",
+          "block": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Gerade nicht abspielbar",
+              "text": "Dieser Eintrag lässt sich nicht mehr abspielen."
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    },
+    "Tv": {
+      "format": 1,
+      "route": "feed-entry/{entry-night}",
+      "title": "Night 1",
+      "lang": "de",
+      "kind": "page",
+      "redirect": null,
+      "appearance": {
+        "accent": "lilac",
+        "backdrop": null
+      },
+      "sections": [
+        {
+          "id": "header",
+          "block": {
+            "type": "detailHeader",
+            "v": 1,
+            "props": {
+              "title": {
+                "$bind": "title"
+              },
+              "subtitle": {
+                "$bind": "sourceTitle"
+              },
+              "meta": {
+                "$bind": "labels.relative"
+              },
+              "poster": {
+                "$bind": "view.poster"
+              }
+            }
+          },
+          "data": {
+            "model": "FeedEntryView",
+            "item": {
+              "id": "{entry-night}",
+              "feedSourceId": "{source-night}",
+              "addonId": "org.example.full",
+              "sourceTitle": "Night cast",
+              "title": "Night 1",
+              "publishedAt": "2026-12-10T20:00:00+00:00",
+              "thumbnailUrl": "https://images.example.org/entries/feed-2.n1.png",
+              "available": true,
+              "watched": false,
+              "positionSeconds": null,
+              "labels": {
+                "subtitle": "Night cast · vor 3 Tagen",
+                "relative": "vor 3 Tagen"
+              },
+              "view": {
+                "route": "feed-entry/{entry-night}",
+                "poster": "https://images.example.org/entries/feed-2.n1.png",
+                "actions": {
+                  "watched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "unwatched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                }
+              }
+            },
+            "source": {
+              "operation": "getViewSection",
+              "url": "/api/v1/views/sections/header?route=feed-entry%2F{entry-night}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ]
+        },
+        {
+          "id": "actions",
+          "block": {
+            "type": "actionBar",
+            "v": 1,
+            "children": [
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "Gesehen",
+                  "icon": "check"
+                },
+                "action": {
+                  "type": "toggle",
+                  "bind": "watched",
+                  "on": {
+                    "type": "call",
+                    "operation": "setFeedEntryState",
+                    "method": "PUT",
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "off": {
+                    "type": "call",
+                    "operation": "setFeedEntryState",
+                    "method": "PUT",
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                },
+                "a11y": {
+                  "label": "Gesehen"
+                }
+              }
+            ]
+          },
+          "data": {
+            "model": "FeedEntryView",
+            "item": {
+              "id": "{entry-night}",
+              "feedSourceId": "{source-night}",
+              "addonId": "org.example.full",
+              "sourceTitle": "Night cast",
+              "title": "Night 1",
+              "publishedAt": "2026-12-10T20:00:00+00:00",
+              "thumbnailUrl": "https://images.example.org/entries/feed-2.n1.png",
+              "available": true,
+              "watched": false,
+              "positionSeconds": null,
+              "labels": {
+                "subtitle": "Night cast · vor 3 Tagen",
+                "relative": "vor 3 Tagen"
+              },
+              "view": {
+                "route": "feed-entry/{entry-night}",
+                "poster": "https://images.example.org/entries/feed-2.n1.png",
+                "actions": {
+                  "watched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": true
+                    }
+                  },
+                  "unwatched": {
+                    "url": "/api/v1/feeds/entries/{entry-night}/state",
+                    "body": {
+                      "watched": false
+                    }
+                  }
+                }
+              }
+            },
+            "source": {
+              "operation": "getViewSection",
+              "url": "/api/v1/views/sections/actions?route=feed-entry%2F{entry-night}",
+              "next": null,
+              "etag": null
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ],
+          "focus": "initial"
+        },
+        {
+          "id": "unplayable",
+          "block": {
+            "type": "emptyState",
+            "v": 1,
+            "props": {
+              "title": "Gerade nicht abspielbar",
+              "text": "Dieser Eintrag lässt sich nicht mehr abspielen."
+            }
+          },
+          "staleOn": [
+            "addons-changed",
+            "user-language"
+          ]
+        }
+      ],
+      "toolbar": []
+    }
+  }
+}

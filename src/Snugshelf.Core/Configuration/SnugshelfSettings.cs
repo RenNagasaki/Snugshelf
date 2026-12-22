@@ -20,6 +20,7 @@ public sealed class SnugshelfSettings
     public MetadataSettings Metadata { get; set; } = new();
     public LibrarySettings Library { get; set; } = new();
     public ImportSettings Import { get; set; } = new();
+    public FeedsSettings Feeds { get; set; } = new();
     public CleanupSettings Cleanup { get; set; } = new();
     public LiveTvSettings LiveTv { get; set; } = new();
     public JobsSettings Jobs { get; set; } = new();
@@ -177,6 +178,15 @@ public sealed class ImportSettings
 public sealed class PlexImportSettings
 {
     public string? Token { get; set; }
+}
+
+/// <summary>Addon feed sources (contract 1.6.0): how often the host timer enqueues <c>feed-fetch</c>.</summary>
+public sealed class FeedsSettings
+{
+    public static readonly TimeSpan MinFetchInterval = TimeSpan.FromMinutes(15);
+    public static readonly TimeSpan MaxFetchInterval = TimeSpan.FromHours(24);
+
+    public TimeSpan FetchInterval { get; set; } = TimeSpan.FromHours(1);
 }
 
 public sealed class CleanupSettings

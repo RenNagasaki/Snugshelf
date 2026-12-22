@@ -39,6 +39,8 @@ public static class EnrichedModels
     public const string DeviceView = nameof(DeviceView);
     public const string ApiKeyView = nameof(ApiKeyView);
     public const string BlockedUserView = nameof(BlockedUserView);
+    public const string FeedFollowView = nameof(FeedFollowView);
+    public const string FeedEntryView = nameof(FeedEntryView);
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -46,6 +48,7 @@ public static class EnrichedModels
         DiscoverCreditView, PersonView, PersonHit, NotificationView, RecommendationView, ItemReviewView, PlaylistSummary,
         PlaylistView, PlaylistEntryView, CollectionView, HistoryEntry, KeepMarkView, ChannelSummary, ChannelView, NowView,
         GuideChannel, ProgramView, YouTubeVideoView, YouTubeSubscriptionView, YouTubePlaylistSummary, DeviceView, ApiKeyView, BlockedUserView,
+        FeedFollowView, FeedEntryView,
     };
 }
 
@@ -73,6 +76,8 @@ public static class ModelContainers
             ["YouTubeChannelUploads"] = [("items", EnrichedModels.YouTubeVideoView)],
             ["YouTubePlaylistSummaryPage"] = [("items", EnrichedModels.YouTubePlaylistSummary)],
             ["YouTubePlaylistDetail"] = [("items", EnrichedModels.YouTubeVideoView)],
+            ["FeedFollowList"] = [("items", EnrichedModels.FeedFollowView)],
+            ["FeedEntryPage"] = [("items", EnrichedModels.FeedEntryView)],
         };
 
     /// <summary>

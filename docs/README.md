@@ -104,6 +104,7 @@ flowchart LR
 | Discover detail, availability per quality, request titles | `src/Snugshelf.Metadata/Discover/` |
 | Request endpoints | `src/Snugshelf.Server/Api/RequestEndpoints.cs` |
 | Watch history import, Plex source | `src/Snugshelf.Import/`, `src/Snugshelf.Import/Plex/` |
+| Import source registry and contract adapter (D171) | `src/Snugshelf.Core/Import/Registry/`, `src/Snugshelf.Import/Registries/`, `src/Snugshelf.Server/Addons/Registries/ContractImportSources.cs` |
 | Live TV contracts, DTOs, access rule, job parameters | `src/Snugshelf.Core/LiveTv/`, `src/Snugshelf.Core/Entities/LiveTv.cs` |
 | Job kind `channel-schedule` (Live TV schedule; handler from `m6-schedule`, enqueued through `IChannelScheduleRequests`) | `src/Snugshelf.Core/LiveTv/LiveTvContracts.cs`, `src/Snugshelf.Data/LiveTv/ChannelScheduleRequests.cs` |
 | Live TV participants and rebuild collector | `src/Snugshelf.Data/LiveTv/` |
@@ -111,6 +112,8 @@ flowchart LR
 | Job kind `youtube-feeds` (new-video ticker per linked YouTube account: RSS of the subscribed channels, dedupe, notifications, D164; scheduler `YouTubeFeedTicker`) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Integrations/YouTube/YouTubeFeedsJob.cs` |
 | YouTube account link (OAuth with PKCE, encrypted refresh token, needs-relink, live Data API reads, D164) | `src/Snugshelf.Integrations/YouTube/` (`YouTubeAccountService`, `YouTubeApi`, `YouTubeLiveData`), `src/Snugshelf.Server/Api/YouTubeEndpoints.cs`, `web/src/youtube/YouTubeAccountPage.tsx` |
 | Job kind `anime-mapping` (anime id mapping list, D155; handler from Feedback I T13) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Metadata/Anime/` |
+| Job kind `feed-fetch` (entries of addon feed sources, D171; timer `FeedFetchScheduler`, `feed-entry` notifications, housekeeping `feed-retention`) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Integrations/Feeds/Fetch/` |
+| Feed follows, entries, states, play targets (D171) | `src/Snugshelf.Integrations/Feeds/Follows/`, `src/Snugshelf.Server/Api/FeedEndpoints.cs`, core feed view `src/Snugshelf.Server/Views/Kinds/Feeds/` |
 | Social, notifications, avatars, collections: participants, user deletion, export parts (Feedback I) | `src/Snugshelf.Data/Items/ReviewParticipants.cs`, `src/Snugshelf.Data/Items/CollectionParticipants.cs`, `src/Snugshelf.Data/Users/SocialUserDeletionStep.cs`, `src/Snugshelf.Data/Export/SocialExportParts.cs` |
 | Live TV endpoints (skeletons until waves 1 and 2) | `src/Snugshelf.Server/Api/ChannelEndpoints.cs`, `src/Snugshelf.Server/Api/ChannelPlayEndpoints.cs`, `src/Snugshelf.Server/Api/GuideEndpoints.cs`, `src/Snugshelf.Server/Api/LiveStreamEndpoints.cs`, `src/Snugshelf.Server/Api/FillerPresetEndpoints.cs`, `src/Snugshelf.Server/Api/ClipEndpoints.cs` |
 | Live TV WebUI | `web/src/livetv/`, `web/src/livetv-player/` |

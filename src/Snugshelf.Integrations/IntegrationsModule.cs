@@ -3,6 +3,8 @@ using Snugshelf.Core.Paths;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data.Integrations;
 using Snugshelf.Integrations.Arr;
+using Snugshelf.Integrations.Feeds.Fetch;
+using Snugshelf.Integrations.Feeds.Follows;
 using Snugshelf.Integrations.Requests;
 using Snugshelf.Integrations.Sync;
 
@@ -10,7 +12,8 @@ namespace Snugshelf.Integrations;
 
 /// <summary>
 /// DI of the module <c>Integrations</c>: *arr instances and API client, <see cref="IPathMapper"/>, <see cref="IArrDateAdded"/>,
-/// the built-in request backend and media manager, request and holdings sync, and the *arr webhook. The endpoints live in
+/// the built-in request backend and media manager, request and holdings sync, the *arr webhook and the feed flow
+/// (contract 1.6.0; the guarded feed sources <c>Feeds/Registries/IFeedSources</c> come from the addon host). The endpoints live in
 /// <c>Server/Api/ArrEndpoints</c>; the webhook reports through <c>IServiceEventsFactory</c> and the partial scan debouncer,
 /// both registered by the addon host (decision 9).
 /// </summary>
@@ -32,6 +35,8 @@ public static class IntegrationsModule
         services.AddSingleton<ArrWebhookReceiver>();
         services.AddSnugshelfRequestSending();
         services.AddSnugshelfLibrarySync();
+        services.AddFeedFollows();
+        services.AddFeedFetch();
         return services;
     }
 

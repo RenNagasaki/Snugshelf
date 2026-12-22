@@ -1,8 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Import;
+using Snugshelf.Core.Import.Registry;
 using Snugshelf.Import.Plex;
-using Snugshelf.Import.Sources;
+using Snugshelf.Import.Registries;
 using Snugshelf.Import.Tests.Plex;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
@@ -23,7 +24,9 @@ public sealed class PlexTokenLogTests(PostgresFixture postgres)
         var scenario = new PlexScenario();
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres, s =>
             s.AddHttpClient(PlexSource.HttpClientName).ConfigurePrimaryHttpMessageHandler(scenario.Server.CreateHandler));
-        Assert.True(host.Host.Services.GetRequiredService<WatchHistorySources>().TryGet(PlexSource.Type, out var source));
+        var snapshot = await host.Host.Services.GetRequiredService<IImportSourceSnapshots>().TakeAsync(Ct);
+        Assert.True(host.Host.Services.GetRequiredService<IImportSources>().TryGet(PlexSource.Type, snapshot, out var handle));
+        var source = handle.Source;
         var connection = scenario.Connection;
 
         var info = await source.TestAsync(connection, Ct);

@@ -10,6 +10,7 @@ using Snugshelf.Import.Runs;
 using Snugshelf.Import.Sources;
 using Snugshelf.Import.Sources.Jobs;
 using Snugshelf.Import.Sync;
+using Snugshelf.Import.Testing;
 
 namespace Snugshelf.Import;
 
@@ -18,7 +19,7 @@ namespace Snugshelf.Import;
 /// Löschschritt liegen in <c>Data/Import</c> (Kontext und Transaktion des Aufrufers), registriert über
 /// <c>AddSnugshelfItemPurge</c> bzw. <c>CoreUserDeletionSteps</c>. Andockstellen der Pläne, hier registrieren:
 /// <list type="bullet">
-/// <item><c>m35-plex</c>: <c>IWatchHistorySource</c> für <c>plex</c> in <c>Plex/</c>.</item>
+/// <item><c>m35-plex</c>: built-in import source <c>plex</c> (<c>IBuiltInImportSource</c>) in <c>Plex/</c>.</item>
 /// <item><c>m35-merge</c>: <c>IImportMatcher</c>, Job <c>import-run</c>, <c>IHistorySync</c>, Zeitplan.</item>
 /// <item><c>m35-sources</c>: Quellen-Dienst, Jobs <c>import-purge</c>, <c>cleanup-import-orphans</c>, <c>rebuild-playcounts</c>, Export.</item>
 /// <item><c>m35-rematch</c> (Welle 2): Job <c>import-rematch</c>, Abo auf <c>ItemIdentityChanged</c>.</item>
@@ -48,16 +49,13 @@ public static class ImportModule
         services.AddSingleton<IJobHandler, RebuildPlayCountsJobHandler>();
         services.AddSingleton<ISourceInstanceGuard, SourceInstanceGuard>();
         services.AddSnugshelfPlexSource();
-        // Nur für E2E, sichtbar erst mit Import:TestSource=true (WatchHistorySources, D103).
-        services.AddSingleton<IWatchHistorySource, Testing.TestWatchHistorySource>();
+        services.AddSnugshelfTestImportSource();
         services.AddSingleton<UserExporter>();
-        services.AddSingleton<WatchHistorySources>();
         // m35-rematch: Job import-rematch, Abo auf ItemIdentityChanged, manuelle Zuordnung.
         services.AddSingleton<IJobHandler, ImportRematchJob>();
         services.AddSingleton<ImportMatchService>();
         services.AddHostedService<ItemIdentitySubscriber>();
         // Feedback I (D155 (h)): watchlists, invitation profiles, self-import.
-        services.AddSingleton<Watchlists.SourceCapabilities>();
         services.AddSingleton<Watchlists.WatchlistApplier>();
         services.AddSingleton<SelfImport.SelfImportSessions>();
         services.AddSingleton<SelfImport.PlaylistImporter>();

@@ -17,7 +17,8 @@ namespace Snugshelf.Server.Addons.Hosting;
 /// <summary>
 /// Step and export part names, read from instances because the contract declares them as properties, and the library
 /// types with the kinds they returned at load, the metadata and catalogue providers, request backends and media managers
-/// with their static members (fixed for the start).
+/// with their static members, the import sources with their capabilities and the feed source with its library types
+/// (fixed for the start).
 /// </summary>
 public sealed record AddonNamedTypes(
     IReadOnlyList<(string Name, Type Type)> HousekeepingSteps,
@@ -28,7 +29,9 @@ public sealed record AddonNamedTypes(
     IReadOnlyList<AddonMetadataProvider> MetadataProviders,
     IReadOnlyList<AddonCatalogueProvider> CatalogueProviders,
     IReadOnlyList<AddonRequestBackend> RequestBackends,
-    IReadOnlyList<AddonMediaManager> MediaManagers);
+    IReadOnlyList<AddonMediaManager> MediaManagers,
+    IReadOnlyList<AddonImportSource> ImportSources,
+    AddonFeedSource? FeedSource);
 
 /// <summary>A library type of an addon as read at load: the singleton instance and its kinds.</summary>
 public sealed record AddonLibraryType(string Name, ILibraryType Type, IReadOnlyList<KindDescriptor> Kinds);
@@ -36,7 +39,7 @@ public sealed record AddonLibraryType(string Name, ILibraryType Type, IReadOnlyL
 /// <summary>What an addon's contributions may not take: the built-in names and the addons committed before it (id order).</summary>
 public sealed record AddonTakenNames(BuiltInContributionNames BuiltIns, IReadOnlyList<LoadedAddon> Earlier)
 {
-    public static AddonTakenNames None { get; } = new(new BuiltInContributionNames([], [], []), []);
+    public static AddonTakenNames None { get; } = new(new BuiltInContributionNames([], [], [], []), []);
 }
 
 /// <summary>
@@ -48,7 +51,8 @@ public sealed record AddonTakenNames(BuiltInContributionNames BuiltIns, IReadOnl
 /// addons, valid role chains, engines, the English label, views only for own kinds and types, slots, route shapes,
 /// navigation and settings tab keys, notification kinds and endpoint names. Contract 1.4.0 adds the metadata and
 /// catalogue providers (D169, partial <c>AddonContributionValidator.Providers.cs</c>), contract 1.5.0 the request backends
-/// and media managers (partial <c>AddonContributionValidator.Services.cs</c>).
+/// and media managers (partial <c>AddonContributionValidator.Services.cs</c>), contract 1.6.0 the import sources and the feed
+/// source (partials <c>AddonContributionValidator.Imports.cs</c> and <c>.Feeds.cs</c>).
 /// </summary>
 public static partial class AddonContributionValidator
 {
@@ -148,6 +152,8 @@ public static partial class AddonContributionValidator
         CheckViews(manifest.Id, contributions, libraryTypes, taken.BuiltIns);
         var (metadataProviders, catalogueProviders) = CheckProviders(contributions, services, texts, taken, libraryTypes);
         var (requestBackends, mediaManagers) = CheckServices(contributions, services, texts);
+        var importSources = CheckImports(contributions, texts);
+        var feedSource = CheckFeeds(contributions, services, texts, taken, libraryTypes);
 
         var named = new AddonNamedTypes(
             Instances<IAddonHousekeepingStep>(services, contributions.HousekeepingSteps, s => s.Name),
@@ -158,7 +164,9 @@ public static partial class AddonContributionValidator
             metadataProviders,
             catalogueProviders,
             requestBackends,
-            mediaManagers);
+            mediaManagers,
+            importSources,
+            feedSource);
         Names("step", [.. named.HousekeepingSteps.Select(s => s.Name), .. named.RestoreFollowUpSteps.Select(s => s.Name), .. named.StartupSteps.Select(s => s.Name)]);
         Names("export part", named.ExportParts.Select(p => p.Name));
         if (named.ExportParts.FirstOrDefault(p => p.Name is "user" or "userItem") is { Name: { } reserved })
@@ -188,6 +196,8 @@ public static partial class AddonContributionValidator
         Listed(manifest, AddonContributes.CatalogueProviders, catalogueProviders.Select(p => p.Id));
         Listed(manifest, AddonContributes.RequestBackends, requestBackends.Select(b => b.Kind));
         Listed(manifest, AddonContributes.MediaManagers, mediaManagers.Select(m => m.Kind));
+        Listed(manifest, AddonContributes.ImportSources, importSources.Select(s => s.Name));
+        Listed(manifest, AddonContributes.FeedSources, feedSource is null ? [] : [feedSource.Name]);
         return named;
     }
 

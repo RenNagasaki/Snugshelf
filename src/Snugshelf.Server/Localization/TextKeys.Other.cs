@@ -75,6 +75,7 @@ public static partial class TextKeys
     public const string OtherNotificationsKindRequestAvailable = "view.other.notifications.kind_request_available";
     public const string OtherNotificationsKindEpisodeOnShelf = "view.other.notifications.kind_episode_on_shelf";
     public const string OtherNotificationsKindEpisodeAired = "view.other.notifications.kind_episode_aired";
+    public const string OtherNotificationsKindFeedEntry = "view.other.notifications.kind_feed_entry";
     public const string OtherNotificationsKindYouTubeVideo = "view.other.notifications.kind_you_tube_video";
     public const string OtherAppearanceBackdropTitle = "view.other.appearance.backdrop_title";
     public const string OtherAppearanceBackdrop = "view.other.appearance.backdrop";

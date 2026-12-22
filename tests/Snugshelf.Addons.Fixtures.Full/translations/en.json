@@ -2,5 +2,8 @@
   "metadataProviders.fullmeta": "Full metadata",
   "metadataProviders.fullfiles": "Full files",
   "requestBackends.bookshop": "Bookshop",
-  "mediaManagers.vault": "Vault"
+  "mediaManagers.vault": "Vault",
+  "libraryTypes.casts": "Casts",
+  "importSources.fullimport": "Full import",
+  "feedSources.fullfeed": "Full feeds"
 }

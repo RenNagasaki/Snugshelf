@@ -38,6 +38,12 @@ public static class JobKinds
     /// <summary>Daily refresh of the anime id mapping (Fribb/anime-lists, D155 (j)).</summary>
     public const string AnimeMapping = "anime-mapping";
 
+    /// <summary>
+    /// Fetches the entries of addon feed sources (contract 1.6.0, decision 8 of plan <c>m8-ext-import-feeds</c>): one
+    /// <c>FeedSource</c> as target or, without a target, every source with a follow whose addon is available.
+    /// </summary>
+    public const string FeedFetch = "feed-fetch";
+
     /// <summary>Column length of <see cref="Job.Kind"/>: room for addon kinds <c>&lt;addonId&gt;:&lt;name&gt;</c> (ADDONS.md 3).</summary>
     public const int MaxLength = 200;
 
@@ -46,7 +52,7 @@ public static class JobKinds
     {
         Scan, MetadataRefresh, CleanupRun, ImportRun, ImportRematch, RebuildPlayCounts, CleanupImportOrphans, Backup,
         DbMaintenance, TrashPurge, ImportPurge, ItemPurge, LibraryDelete, Housekeeping, StreamDetails, Trickplay,
-        ChannelSchedule, EpisodeAirCheck, YouTubeFeeds, AnimeMapping,
+        ChannelSchedule, EpisodeAirCheck, YouTubeFeeds, AnimeMapping, FeedFetch,
     };
 
     /// <summary>Was <c>POST /jobs</c> annimmt, sonst 400 <c>jobs.kind_not_allowed</c> (DATA_MODEL, D127).</summary>
@@ -77,7 +83,7 @@ public static class JobKinds
     /// </summary>
     public static IReadOnlySet<string> RunExclusive { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        CleanupRun,
+        CleanupRun, FeedFetch,
     };
 
     /// <summary>
@@ -92,6 +98,7 @@ public static class JobKinds
             [MetadataRefresh] = Metadata.MetadataRefreshJobParameters.MergeJson,
             [Trickplay] = Playback.TrickplayJobParameters.MergeJson,
             [ChannelSchedule] = LiveTv.ChannelScheduleJobParameters.MergeJson,
+            [FeedFetch] = Feeds.FeedFetchJobParameters.MergeJson,
         };
 }
 
@@ -135,6 +142,9 @@ public static class JobTargetTypes
 
     /// <summary>A Live TV channel (<c>channel-schedule</c>).</summary>
     public const string Channel = "Channel";
+
+    /// <summary>A feed source row (<c>feed-fetch</c> of one source).</summary>
+    public const string FeedSource = "FeedSource";
 }
 
 /// <summary>

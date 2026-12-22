@@ -76,18 +76,20 @@ public sealed class EndpointAdminTests(PostgresFixture postgres)
         Assert.Equal([AddonFixture.Full.Id, MissingId, AddonFixture.Old.Id], list.Addons.Select(a => a.Id));
         var full = list.Addons[0];
         Assert.Equal(
-            ("1.2.0", AddonStatus.Loaded, (string?)null, true, false, "Example", "AGPL-3.0-or-later", "https://example.org/fixtures/full", ">=1.5 <2"),
+            ("1.2.0", AddonStatus.Loaded, (string?)null, true, false, "Example", "AGPL-3.0-or-later", "https://example.org/fixtures/full", ">=1.6 <2"),
             (full.Version, full.Status, full.Reason, full.Enabled, full.RestartPending, full.Publisher, full.License, full.Source, full.Contract));
         Assert.Equal(new Dictionary<string, string> { ["en"] = "Full fixture", ["de"] = "Voll-Fixture" }, full.Names);
         Assert.Equal(["img-src images.example.org"], full.CspSources);
         Assert.Equal(["org.example.full.requests"], full.Meters);
         Assert.Equal(["work"], full.Contributes["jobs"]);
         Assert.Equal(["themes"], full.Contributes["themeSources"]);
-        Assert.Equal(29, full.Contributes["endpoints"].Count);
+        Assert.Equal(34, full.Contributes["endpoints"].Count);
         Assert.Equal(["fullmeta", "fullfiles"], full.Contributes["metadataProviders"]);
         Assert.Equal(["bookshop"], full.Contributes["requestBackends"]);
         Assert.Equal(["vault"], full.Contributes["mediaManagers"]);
-        Assert.Empty(full.Engines);
+        Assert.Equal(["fullimport"], full.Contributes["importSources"]);
+        Assert.Equal(["fullfeed"], full.Contributes["feedSources"]);
+        Assert.Equal(["audio-player"], full.Engines);
 
         var old = list.Addons[2];
         Assert.Equal((AddonStatus.Disabled, false, "https://example.org/fixtures/old", ">=1.0 <2"), (old.Status, old.Enabled, old.Source, old.Contract));
@@ -197,7 +199,7 @@ public sealed class EndpointAdminTests(PostgresFixture postgres)
 
         Assert.Equal([AddonFixture.Full.Id], endpoints);
         Assert.Equal([AddonFixture.Full.Id], hubs);
-        Assert.Empty(engines);
+        Assert.Equal([AddonFixture.Full.Id], engines);
         Assert.Empty(afterDisable);
     }
 

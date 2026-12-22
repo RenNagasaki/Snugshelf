@@ -18,13 +18,20 @@ public static class ImportSourceEndpoints
     public static RouteGroupBuilder MapImportSourceEndpoints(this RouteGroupBuilder api)
     {
         ArgumentNullException.ThrowIfNull(api);
+        api.MapGet("/import/source-types", ListTypesAsync).WithTags("Import")
+            .WithName("listImportSourceTypes")
+            .WithSummary("The import source types available now, built-ins first, then addon types (<addonId>:<name>) by addon id, with the addon id, the WebUI label key (types.<type> for a built-in, the addon's importSources.<name>) and the capabilities (watchlists, accountProfiles, selfImport).")
+            .RequireAuthorization(SnugshelfAuth.AdminPolicy)
+            .Produces<IReadOnlyList<ImportSourceTypeView>>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
         var sources = api.MapGroup("/import/sources").WithTags("Import")
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
         sources.MapGet("/", ListAsync)
             .WithName("listImportSources")
-            .WithSummary("Import sources, archived ones included (archivedAt). Tokens never leave the server.")
+            .WithSummary("Import sources, archived ones included (archivedAt). Tokens never leave the server. typeAvailable false: the source's type is not available now (its addon is disabled or missing).")
             .Produces<IReadOnlyList<ImportSourceView>>();
         sources.MapGet("/{id:guid}", GetAsync)
             .WithName("getImportSource")
@@ -32,60 +39,63 @@ public static class ImportSourceEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         sources.MapPost("/", CreateAsync)
             .WithName("createImportSource")
-            .WithSummary("Add a source after a successful test. Libraries can follow with PUT after a test. 400 import.source_unreachable, import.source_bad_response, 400 import.source_unauthorized, 400 import.source_type_unknown, 400 import.schedule_invalid, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped.")
+            .WithSummary("Add a source after a successful test. Libraries can follow with PUT after a test. 400 import.source_unreachable, import.source_bad_response, 400 import.source_unauthorized, 400 import.source_type_unknown, 409 import.source_type_unavailable, 400 import.schedule_invalid, 409 import.source_exists, 409 import.source_archived (reactivate instead), 409 import.source_library_mapped.")
             .Produces<ImportSourceView>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
         sources.MapPut("/{id:guid}", UpdateAsync)
             .WithName("updateImportSource")
-            .WithSummary("Change a source. Archived sources only take pathMappings and libraries (400 import.source_archived_readonly). A new URL or token tests the source and checks the instance key: 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists.")
+            .WithSummary("Change a source. Archived sources only take pathMappings and libraries (400 import.source_archived_readonly). A new URL or token tests the source and checks the instance key: 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists. 409 import.source_type_unavailable (its addon is disabled or missing).")
             .Produces<ImportSourceView>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         sources.MapDelete("/{id:guid}", DeleteAsync)
             .WithName("deleteImportSource")
-            .WithSummary("Archive the source (connection and schedule removed, history stays, D44). With purge=true remove source items, records, parked events and offsets as job import-purge, 202 { jobId }.")
+            .WithSummary("Archive the source (connection and schedule removed, history stays, D44). With purge=true remove source items, records, parked events and offsets as job import-purge, 202 { jobId }. Also allowed while the source's type is not available.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces<JobAccepted>(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status404NotFound);
         sources.MapPost("/{id:guid}/reactivate", ReactivateAsync)
             .WithName("reactivateImportSource")
-            .WithSummary("Reactivate an archived source with a new connection, same id (D46). 400 import.token_required, 409 import.source_not_archived, 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists.")
+            .WithSummary("Reactivate an archived source with a new connection, same id (D46). 400 import.token_required, 409 import.source_not_archived, 409 import.source_instance_mismatch, with acceptNewInstance 409 import.source_exists, 409 import.source_type_unavailable (its addon is disabled or missing).")
             .Produces<ImportSourceView>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         sources.MapPost("/{id:guid}/test", TestAsync)
             .WithName("testImportSource")
-            .WithSummary("Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, import.source_bad_response, 400 import.source_unauthorized, 409 import.source_archived.")
+            .WithSummary("Reach the source, compare its instance key and list its libraries. 400 import.source_unreachable, import.source_bad_response, 400 import.source_unauthorized, 409 import.source_archived, 409 import.source_type_unavailable (its addon is disabled or missing).")
             .Produces<ImportSourceTestView>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         sources.MapGet("/{id:guid}/accounts", AccountsAsync)
             .WithName("listImportAccounts")
-            .WithSummary("Accounts of the source with the stored mapping and a suggestion (same name or mail). 409 import.source_archived.")
+            .WithSummary("Accounts of the source with the stored mapping and a suggestion (same name or mail). 409 import.source_archived, 409 import.source_type_unavailable (its addon is disabled or missing).")
             .Produces<IReadOnlyList<ImportAccountView>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         sources.MapPost("/{id:guid}/accounts/{accountKey}/invite", InviteAccountAsync)
             .WithName("inviteImportAccount")
-            .WithSummary("Invite a new user for an unmapped account (D155 (o)): an invitation with role user, the account's name and picture as preset and the account, which the redemption maps to the new user. The import never creates users itself. 404 import.account_not_found, 409 import.account_mapped, 409 import.source_archived.")
+            .WithSummary("Invite a new user for an unmapped account (D155 (o)): an invitation with role user, the account's name and picture as preset and the account, which the redemption maps to the new user. The import never creates users itself. 404 import.account_not_found, 409 import.account_mapped, 409 import.source_archived, 409 import.source_type_unavailable (its addon is disabled or missing).")
             .Produces<InvitationCreated>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         sources.MapPut("/{id:guid}/accounts", UpdateAccountsAsync)
             .WithName("updateImportAccounts")
-            .WithSummary("Store the account mapping (userId null = skip). Every run reads it. 409 import.source_archived.")
+            .WithSummary("Store the account mapping (userId null = skip). Every run reads it. 409 import.source_archived. While the source's type is not available there is no source call: only accounts with a stored mapping, answered with the key as name and access unavailable.")
             .Produces<IReadOnlyList<ImportAccountView>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         return api;
     }
+
+    private static async Task<IResult> ListTypesAsync(ImportSourceService service, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await service.ListTypesAsync(cancellationToken));
 
     private static async Task<IResult> ListAsync(ImportSourceService service, CancellationToken cancellationToken) =>
         TypedResults.Ok(await service.ListAsync(cancellationToken));

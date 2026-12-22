@@ -1,7 +1,7 @@
 {
   "id": "org.example.full",
   "version": "1.2.0",
-  "contract": ">=1.5 <2",
+  "contract": ">=1.6 <2",
   "minServerVersion": "0.0.1",
   "entry": { "assembly": "Snugshelf.Addons.Fixtures.Full.dll", "type": "Snugshelf.Addons.Fixtures.Full.FullAddon" },
   "publisher": "Example",
@@ -24,6 +24,10 @@
     "metadataProviders": ["fullmeta", "fullfiles"],
     "requestBackends": ["bookshop"],
     "mediaManagers": ["vault"],
+    "libraryTypes": ["casts"],
+    "engines": ["audio-player"],
+    "importSources": ["fullimport"],
+    "feedSources": ["fullfeed"],
     "endpoints": [
       "GET store/{scope}",
       "GET store/{scope}/{key}",
@@ -53,7 +57,12 @@
       "POST services",
       "POST services/{id}/targets",
       "POST services/{id}/webhook-secret",
-      "PUT state"
+      "PUT state",
+      "PUT import/states",
+      "POST import/pins/{pinId}/confirm",
+      "PUT feeds/{feed}",
+      "PUT feeds/{feed}/entries/{entryId}",
+      "DELETE feeds/{feed}/entries/{entryId}"
     ]
   },
   "storeSchemaVersion": 1

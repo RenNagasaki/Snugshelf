@@ -103,6 +103,7 @@ public static class SettingsValidator
         v.Range("Library:MassLossFiles", s.Library.MassLossFiles, 1, int.MaxValue);
 
         v.Range("Import:ScanWaitHours", s.Import.ScanWaitHours, 0, 24 * 30);
+        v.Range("Feeds:FetchInterval", s.Feeds.FetchInterval, FeedsSettings.MinFetchInterval, FeedsSettings.MaxFetchInterval);
 
         // Cleanup
         v.Range("Cleanup:ActiveUserDays", s.Cleanup.ActiveUserDays, 1, 3650);
@@ -212,6 +213,12 @@ public static class SettingsValidator
         {
             if (value < min || value > max)
                 Add(key, $"must be between {min} and {max} (is {value}).");
+        }
+
+        public void Range(string key, TimeSpan value, TimeSpan min, TimeSpan max)
+        {
+            if (value < min || value > max)
+                Add(key, $"must be between {min:c} and {max:c} (is {value:c}).");
         }
 
         public void Required(string key, string? value)

@@ -71,6 +71,7 @@
   "view.other.notifications.kind_request_available": "Fulfilled requests",
   "view.other.notifications.kind_episode_on_shelf": "New episodes on the shelf",
   "view.other.notifications.kind_episode_aired": "Newly aired episodes",
+  "view.other.notifications.kind_feed_entry": "New feed entries",
   "view.other.notifications.kind_you_tube_video": "New YouTube videos",
   "view.other.appearance.backdrop_title": "Background image",
   "view.other.appearance.backdrop": "Background image across the whole app",

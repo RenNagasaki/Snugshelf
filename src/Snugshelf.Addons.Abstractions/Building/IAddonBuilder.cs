@@ -2,8 +2,10 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Addons.Abstractions.Catalogue;
 using Snugshelf.Addons.Abstractions.Events;
+using Snugshelf.Addons.Abstractions.Feeds;
 using Snugshelf.Addons.Abstractions.Health;
 using Snugshelf.Addons.Abstractions.Http;
+using Snugshelf.Addons.Abstractions.Imports;
 using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Addons.Abstractions.Jobs;
 using Snugshelf.Addons.Abstractions.LibraryTypes;
@@ -256,4 +258,46 @@ public interface IAddonBuilder
     /// </summary>
     void AddMediaManager<T>(string kind)
         where T : class, IMediaManager;
+
+    /// <summary>
+    /// An import source <paramref name="name"/> (contract 1.6.0), stored and addressed as type <c>&lt;addonId&gt;:&lt;name&gt;</c>,
+    /// listed in <c>contributes.importSources</c>, with the translation <c>importSources.&lt;name&gt;</c> in <c>en</c>. The name
+    /// follows the stricter <see cref="ImportRules.SourceNamePattern"/> (at most 32 characters, not
+    /// <see cref="AddonNames.LocalNamePattern"/>). Refused: a name outside the rule or registered twice by this addon.
+    /// </summary>
+    void AddImportSource<T>(string name)
+        where T : class, IImportSource;
+
+    /// <summary>
+    /// The watchlists of the import source <paramref name="name"/> of this addon (contract 1.6.0, name rule
+    /// <see cref="ImportRules.SourceNamePattern"/>). Refused without <see cref="AddImportSource{T}"/> of the same name.
+    /// </summary>
+    void AddImportWatchlists<T>(string name)
+        where T : class, IImportWatchlists;
+
+    /// <summary>
+    /// The account profiles (invitation preset) of the import source <paramref name="name"/> of this addon (contract 1.6.0,
+    /// name rule <see cref="ImportRules.SourceNamePattern"/>). Refused without <see cref="AddImportSource{T}"/> of the same name.
+    /// </summary>
+    void AddImportAccountProfiles<T>(string name)
+        where T : class, IImportAccountProfiles;
+
+    /// <summary>
+    /// The self-import of the import source <paramref name="name"/> of this addon (contract 1.6.0, name rule
+    /// <see cref="ImportRules.SourceNamePattern"/>), reached through <c>/self-import/&lt;addonId&gt;:&lt;name&gt;/...</c>.
+    /// Refused without <see cref="AddImportSource{T}"/> of the same name.
+    /// </summary>
+    void AddImportSelfImport<T>(string name)
+        where T : class, IImportSelfImport;
+
+    /// <summary>
+    /// The feed source of this addon (contract 1.6.0), at most one per addon, listed in <c>contributes.feedSources</c>, with
+    /// the translation <c>feedSources.&lt;name&gt;</c> in <c>en</c>. The name follows the stricter
+    /// <see cref="FeedRules.SourceNamePattern"/> (at most 32 characters, not <see cref="AddonNames.LocalNamePattern"/>).
+    /// Refused: a name outside the rule, a second feed source, no library types, or a library type that is not a built-in
+    /// type, a type of an addon earlier in id order or of this addon, has items or has an own library view (such as the
+    /// built-in <c>youtube</c>).
+    /// </summary>
+    void AddFeedSource<T>(string name)
+        where T : class, IFeedSource;
 }

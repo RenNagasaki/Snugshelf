@@ -66,5 +66,8 @@ public static class EnrichedOperations
         ["listOwnDevices"] = EnrichedModels.DeviceView,
         ["listApiKeys"] = EnrichedModels.ApiKeyView,
         ["listOwnBlocks"] = EnrichedModels.BlockedUserView,
+        ["listFeedFollows"] = "FeedFollowList",
+        ["followFeed"] = EnrichedModels.FeedFollowView,
+        ["listFeedEntries"] = "FeedEntryPage",
     };
 }

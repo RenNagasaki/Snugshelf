@@ -12,6 +12,10 @@ namespace Snugshelf.Import;
 public sealed record ImportSourceLibraryView(string SourceLibraryKey, Guid LibraryId);
 
 /// <summary>Eine Import-Quelle. <see cref="HasToken"/> statt des Tokens, <see cref="Url"/> nur bei nicht archivierten Quellen.</summary>
+/// <param name="TypeAvailable">
+/// The source's type is available now (ADDONS.md 9.2): <c>false</c> while its addon is disabled or missing; test, change,
+/// reactivate, accounts, invite and runs then answer 409 <c>import.source_type_unavailable</c>.
+/// </param>
 public sealed record ImportSourceView(
     Guid Id,
     string Type,
@@ -28,7 +32,15 @@ public sealed record ImportSourceView(
     DateTimeOffset? LastRunAt,
     DateTimeOffset? LastSuccessAt,
     DateTimeOffset? ArchivedAt,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    bool TypeAvailable);
+
+/// <summary>
+/// An import source type available now (<c>GET /import/source-types</c>): the stored <see cref="Type"/>, the addon that
+/// registers it, the WebUI label key (<c>types.&lt;type&gt;</c> for a built-in, the addon's <c>importSources.&lt;name&gt;</c>
+/// otherwise) and its optional capabilities (<c>watchlists</c>, <c>accountProfiles</c>, <c>selfImport</c>, canonical order).
+/// </summary>
+public sealed record ImportSourceTypeView(string Type, string AddonId, string LabelKey, IReadOnlyList<string> Capabilities);
 
 /// <summary><c>POST /import/sources</c>: verlangt einen erfolgreichen Test (400 <c>import.source_unreachable</c>, D46).</summary>
 public sealed record ImportSourceCreate(

@@ -193,10 +193,11 @@ A data section carries its first page inline and a **source** for everything aft
   `PersonHit`, `NotificationView`, `RecommendationView`, `ItemReviewView`, `PlaylistSummary`, `PlaylistView`,
   `PlaylistEntryView`, `CollectionView`, `HistoryEntry`, `KeepMarkView`, `ChannelSummary`, `ChannelView`, `NowView`,
   `GuideChannel`, `ProgramView`, `YouTubeVideoView`, `YouTubeSubscriptionView`, `YouTubePlaylistSummary`, `DeviceView`, `ApiKeyView`,
-  `BlockedUserView`. Wrappers (`HomeView`, `ItemCardPage`, `SearchResult`, `RequestPage`, `NotificationPage`, ...) are
+  `BlockedUserView`, `FeedFollowView`, `FeedEntryView` (contract 1.6.0, D171). Wrappers (`HomeView`, `ItemCardPage`, `SearchResult`, `RequestPage`, `NotificationPage`, ...) are
   walked, never labelled. `view.route` is one of `item/{id}`, `person/{id}`, `collection/{id}`, `playlist/{id}`,
   `discover/{kind}/{catalogueId}`, on a `ChannelSummary` the caller may edit, `livetv/channels/{id}` (the channel editor), and
-  on YouTube subscriptions and playlists `library/{id}/channel/{channelId}` and `library/{id}/playlist/{playlistId}`;
+  on YouTube subscriptions and playlists `library/{id}/channel/{channelId}` and `library/{id}/playlist/{playlistId}`,
+  on a `FeedEntryView` `feed-entry/{id}` (D171);
   `view.progress` is rounded to 3 decimals; null fields are left out. The OpenAPI document shows `labels` (object of strings) and `view` (schema `ModelView`) as optional on
   every enriched schema; nothing in them is required.
 - **Enriched raw operations:** the GET operations that answer these models (for example `getHome`, `listItems`,
@@ -204,8 +205,8 @@ A data section carries its first page inline and a **source** for everything aft
   `listNotifications`, `listRecommendations`, `listItemReviews`, `getPlaylist`, `getCollection`, `listMyKeeps`,
   `listChannels`, `getGuide`, `listYouTubeVideos`, `listYouTubeSubscriptions`, `listYouTubeChannelUploads`,
   `listYouTubePlaylists`, `getYouTubePlaylist`, `getNextYouTubeVideo`, `listOwnDevices`, `listApiKeys`,
-  `listOwnBlocks`) and the writes that return one (`createRequest`, `saveOwnItemReview`,
-  `changeCollectionItems`, `setYouTubeChannelBell`, ...). With a known hash their answer is enriched and carries its
+  `listOwnBlocks`, `listFeedFollows`, `listFeedEntries`) and the writes that return one (`createRequest`, `saveOwnItemReview`,
+  `changeCollectionItems`, `setYouTubeChannelBell`, `followFeed`, ...). With a known hash their answer is enriched and carries its
   own `ETag` (section 7.3); without the header it stays byte for byte the answer of before.
 
 **Per-entry actions (`view.actions`, D163):** an object, name -> `ModelAction { url, body? }`. `url` is a full
@@ -228,6 +229,7 @@ when empty. Names use the binding path rules of 4.3.
 | `DeviceView` | `revoke`: `revokeOwnDevice` | the device is not revoked and the caller is not signed in with an API key (the operation answers 403 then) |
 | `ApiKeyView` | `delete`: `deleteApiKey` | every listed key, also one no longer valid; never for a caller signed in with an API key |
 | `BlockedUserView` | `unblock`: `unblockUser` | always (the list holds only the caller's own blocks) |
+| `FeedEntryView` | `watched`, `unwatched`: `setFeedEntryState` (body `{ "watched": true }` or `false`) | signed-in caller; both always, a toggle needs both sides (D171) |
 
 What decides beyond the entry comes from the request: the caller, the operation and its route and query values. In a
 document the server reads them from the section's `source`, so a section whose source is `getViewSection` has no such
@@ -622,6 +624,8 @@ under "More", decided by the client from the order.
 | `library/{id}/videos` (YouTube) | the new videos from the cursor `before` | `listYouTubeVideos` | as above |
 | `library/{id}/channel/{channelId}` (YouTube) | uploads of a subscribed channel `posterGrid`, paged by `page`; 404 for a channel the caller is not subscribed to | `listYouTubeChannelUploads` | `engine` `youtube-embed` with `from` = `channel:<channelId>`, watched toggle |
 | `library/{id}/playlist/{playlistId}` (YouTube) | entries of an own playlist as a `list` in playlist order; 404 for a playlist the account does not own | `getYouTubePlaylist` | `engine` `youtube-embed` with `from` = `playlist:<playlistId>`, watched toggle |
+| `library/{id}` of a feed library (core feed view, contract 1.6.0, D171): a library whose type has no items and no library view of its own, is available and is served by a feed source registered at this start (available or not, so entries stay readable while its addon is off) | the caller's follows `hubRow`, new entries `posterGrid` (newest first, unavailable entries left out) with a watched toggle, each card navigating to `feed-entry/{entryId}`; one `emptyState` without follows; no sub-routes; every section stale on `addons-changed`. Following and unfollowing are API only in 1.6.0 (`followFeed`, `unfollowFeed`; a view form is in the backlog) | `listFeedFollows`, `listFeedEntries` | `navigate` to `view.route`, `toggle` watched (`setFeedEntryState` through `view.actions.watched`/`unwatched`) |
+| `feed-entry/{entryId}` (D171) | one feed entry: `detailHeader` (title, source, thumbnail, published), the watched toggle and a Play action; the play target is asked once while the page builds; without one (gone, addon not available, failed call) the page shows the entry with an explanatory `emptyState` instead of the action; 404 unless the caller follows the entry's source in a library the caller sees | `getViewSection` (no public single-entry operation), `getFeedEntryPlayTarget` | `engine` with the engine and parameters the source returned (a top-level `$bind` object or a repeated parameter name counts as no play target), `toggle` watched |
 | `link` | `qrSignIn`: enter a device code, approve or deny | none | `submit` `lookupDeviceCode`, `approveDeviceCode`, `denyDeviceCode` |
 | `about` | server name and logo, version, source code offer (AGPL-3.0 section 13: a link to the source of the running version), third-party licenses | `getSystemInfo`, `getThirdPartyLicenses`, `getAppearance` | `openUrl` (or `handoff`) to the source |
 
@@ -888,6 +892,7 @@ Labels per enriched model (as built, D163; separator: a middle dot between space
 | `NowView` | `remaining` |
 | `ProgramView` | `duration`, `time` (start and end in the server time zone) |
 | `YouTubeVideoView` | `subtitle` (channel - relative), `relative` |
+| `FeedEntryView` | `subtitle` (source title - relative), `relative` (published) |
 
 ### 9.3 Errors
 
@@ -960,3 +965,7 @@ the server. Until the rebuild the current WebUI stays as it is.
   item view with the kind's engine, `addons-changed`); a late slot section is left out; a throwing route answers 500
   with the addon id. Built-in documents are pinned by golden fixtures in all four catalogues
   (`Views/Golden/GoldenViewTests`, `SNUGSHELF_UPDATE_FIXTURES=1` rewrites them).
+- Core feed view (D171, as built in `IntegrationTests/Views/FeedViewTests`): the `casts` library of `Fixtures.Full`
+  answers the feed view and the entry page carries the Play `engine` action with engine `audio-player`; without a play
+  target the entry page shows its empty state; a YouTube library keeps its own view; golden files in all four
+  catalogues (`Views/Golden/Fixtures/Feeds/`).

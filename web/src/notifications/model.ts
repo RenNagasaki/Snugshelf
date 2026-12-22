@@ -8,7 +8,7 @@ export type NotificationPrefs = components['schemas']['NotificationPrefsView'];
 export const notificationEvent = 'notification';
 export const notificationPrefsEvent = 'notification-prefs';
 
-export const notificationKinds = ['recommendation', 'request-available', 'episode-on-shelf', 'episode-aired', 'youtube-video'] as const;
+export const notificationKinds = ['recommendation', 'request-available', 'episode-on-shelf', 'episode-aired', 'feed-entry', 'youtube-video'] as const;
 
 export type NotificationKind = (typeof notificationKinds)[number];
 
@@ -38,10 +38,10 @@ export interface NotificationGroup {
 }
 
 /**
- * A kind of an addon (`<addonId>:<name>`) leads to its item or library target, but only into a library this WebUI
- * draws (`hidden` holds the others).
+ * A kind of an addon (`<addonId>:<name>`) and `feed-entry` lead to their item or library target, but only into a
+ * library this WebUI draws (`hidden` holds the others).
  */
-function addonLink(view: NotificationView, hidden: ReadonlySet<string>): NotificationLink {
+function libraryTargetLink(view: NotificationView, hidden: ReadonlySet<string>): NotificationLink {
   const { itemId, libraryId } = view.target;
   if (libraryId !== null && hidden.has(libraryId)) return null;
   if (itemId !== null) return { to: 'item', id: itemId };
@@ -49,7 +49,7 @@ function addonLink(view: NotificationView, hidden: ReadonlySet<string>): Notific
 }
 
 function targetLink(view: NotificationView, hidden: ReadonlySet<string>): NotificationLink {
-  if (!isNotificationKind(view.kind)) return addonLink(view, hidden);
+  if (!isNotificationKind(view.kind) || view.kind === 'feed-entry') return libraryTargetLink(view, hidden);
   if (view.kind === 'youtube-video') {
     const videoId = view.details.videoId;
     return view.target.libraryId !== null && videoId ? { to: 'youtubeVideo', libraryId: view.target.libraryId, videoId } : null;

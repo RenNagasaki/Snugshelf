@@ -50,19 +50,28 @@ public sealed class MetadataBuiltInProviderIds(IEnumerable<IBuiltInMetadataProvi
     public IReadOnlyList<string> IdentityKeys => [.. metadata.SelectMany(p => p.IdentityKeys).Distinct(StringComparer.Ordinal)];
 }
 
+/// <summary>A built-in library type's shape for the feed source check (contract 1.6.0): items, and an own built-in library view.</summary>
+public sealed record BuiltInLibraryTypeShape(string Name, bool HasItems, bool HasOwnLibraryView);
+
 /// <summary>
 /// The live built-in names the loader checks addon contributions against (work package scope 2): read from every
-/// registered <see cref="IBuiltInLibraryTypes"/>, <see cref="IBuiltInViewKeys"/> and <see cref="IBuiltInProviderIds"/>
-/// when the loader asks.
+/// registered <see cref="IBuiltInLibraryTypes"/>, <see cref="IBuiltInViewKeys"/>, <see cref="IBuiltInProviderIds"/> and
+/// <see cref="BuiltInLibraryView"/> when the loader asks.
 /// </summary>
 public sealed class BuiltInContributionNames(
     IEnumerable<IBuiltInLibraryTypes> libraryTypes,
     IEnumerable<IBuiltInViewKeys> viewKeys,
-    IEnumerable<IBuiltInProviderIds> providerIds)
+    IEnumerable<IBuiltInProviderIds> providerIds,
+    IEnumerable<BuiltInLibraryView> libraryViews)
 {
     /// <summary>Every built-in library type with its kinds, in registration order.</summary>
     public IReadOnlyList<(string Name, IReadOnlyList<KindDescriptor> Kinds)> LibraryTypes =>
         [.. libraryTypes.SelectMany(s => s.LibraryTypes).Select(t => (t.Name, (IReadOnlyList<KindDescriptor>)[.. t.Kinds]))];
+
+    /// <summary>Every built-in library type with whether it holds items and whether a built-in library view covers it.</summary>
+    public IReadOnlyList<BuiltInLibraryTypeShape> LibraryTypeShapes =>
+        [.. libraryTypes.SelectMany(s => s.LibraryTypes).Select(t => new BuiltInLibraryTypeShape(t.Name, t.HasItems,
+            libraryViews.Any(v => v.Covers(ContractLibraryTypes.BuiltIn(t)))))];
 
     public IReadOnlyList<string> RoutePatterns => [.. viewKeys.SelectMany(s => s.RoutePatterns)];
 

@@ -15,7 +15,8 @@
       "createSubmit": "Testen und hinzufügen",
       "type": "Art",
       "types": {
-        "plex": "Plex"
+        "plex": "Plex",
+        "test": "Testquelle (E2E)"
       },
       "name": "Name",
       "url": "Server-Adresse",
@@ -267,6 +268,8 @@
     "import": {
       "source_not_found": "Die Import-Quelle gibt es nicht.",
       "source_type_unknown": "Diese Art von Quelle wird nicht unterstützt.",
+      "source_type_unavailable": "Das Addon dieser Art von Quelle ist deaktiviert oder fehlt. Aktiviere oder installiere es, um die Quelle wieder zu nutzen.",
+      "source_failed": "Die Import-Quelle ist gescheitert: ein Fehler, eine Zeitüberschreitung oder eine unerwartete Antwort. Versuch es später noch einmal oder prüfe ihr Addon.",
       "source_unreachable": "Die Quelle ist nicht erreichbar. Prüfe die Adresse.",
       "source_unauthorized": "Die Quelle lehnt die Zugangsdaten ab. Prüfe das Token.",
       "source_bad_response": "Die Quelle hat unerwartet geantwortet. Läuft unter der Adresse der richtige Server?",

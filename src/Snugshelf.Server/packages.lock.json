@@ -242,7 +242,7 @@
       "snugshelf.cleanup": {
         "type": "Project",
         "dependencies": {
-          "Snugshelf.Addons.Abstractions": "[1.5.0, )",
+          "Snugshelf.Addons.Abstractions": "[1.6.0, )",
           "Snugshelf.Data": "[0.1.0-dev, )"
         }
       },
@@ -276,20 +276,21 @@
       "snugshelf.import": {
         "type": "Project",
         "dependencies": {
+          "Snugshelf.Addons.Abstractions": "[1.6.0, )",
           "Snugshelf.Data": "[0.1.0-dev, )"
         }
       },
       "snugshelf.integrations": {
         "type": "Project",
         "dependencies": {
-          "Snugshelf.Addons.Abstractions": "[1.5.0, )",
+          "Snugshelf.Addons.Abstractions": "[1.6.0, )",
           "Snugshelf.Data": "[0.1.0-dev, )"
         }
       },
       "snugshelf.librarytypes.video": {
         "type": "Project",
         "dependencies": {
-          "Snugshelf.Addons.Abstractions": "[1.5.0, )",
+          "Snugshelf.Addons.Abstractions": "[1.6.0, )",
           "Snugshelf.Data": "[0.1.0-dev, )"
         }
       },
@@ -298,7 +299,7 @@
         "dependencies": {
           "SkiaSharp": "[4.157.0, )",
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.157.0, )",
-          "Snugshelf.Addons.Abstractions": "[1.5.0, )",
+          "Snugshelf.Addons.Abstractions": "[1.6.0, )",
           "Snugshelf.Data": "[0.1.0-dev, )"
         }
       },

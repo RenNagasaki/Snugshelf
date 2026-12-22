@@ -275,7 +275,7 @@ Reference run B8: 2026-11-26 on `efa38f4`, setup like the reference run M1 (cont
 | Importing twice = importing once | `ImportRunTests.Importing_twice_is_importing_once_and_offsets_follow_D31` (every `verify.js`, both providers), plus the second run without `Imported` in `PlexExitCriterionTests` |
 | Import against recorded Plex responses with < 2 % unmatched when paths are equal | `PlexExitCriterionTests` (real Plex handler against `tests/fixtures/plex/real-anonymized`, library from their paths with a real scan, rate per library, review N-9) |
 | Rematch with 1,000 changed identities, 5,000 unmatched source items, 5 accounts (25,000 records) < 60 s, both providers (D40) | B8, reference: 7.4 s (SQLite) and 11.0 s (Postgres), building the data not counted |
-| E2E of the admin page Import via a DryRun against the real endpoints (review M-5) | `web/e2e/import.spec.ts` (project `<lauf>-import`) against the source of type `test` (D103), which only switches on `Import:TestSource=true` (`WatchHistorySourcesTests`) |
+| E2E of the admin page Import via a DryRun against the real endpoints (review M-5) | `web/e2e/import.spec.ts` (project `<lauf>-import`) against the source of type `test` (D103), which only switches on `Import:TestSource=true` (`ImportSourcesTests`) |
 
 **Criterion -> test/evidence (M6)**
 

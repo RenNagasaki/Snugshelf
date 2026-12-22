@@ -105,9 +105,10 @@ public static class ServiceEndpoints
             return $"The entry '{entry.EntryKey}' has the unknown state '{entry.State}'.";
         if (write.Progress is < 0 or > 1)
             return "The progress lies outside 0 to 1.";
-        if (write.Modes?.FirstOrDefault(m => !ServiceModes.Members.Contains(m.Key) || !ServiceModes.ModeNames.Contains(m.Value)) is { Key: not null } mode)
+        if (write.Modes?.FirstOrDefault(m => !ServiceModes.Allows(m.Key, m.Value)) is { Key: not null } mode)
             return $"'{mode.Key}' -> '{mode.Value}' is not a member ({string.Join(", ", ServiceModes.Members.Order(StringComparer.Ordinal))}) "
-                + $"with a mode ({string.Join(", ", ServiceModes.ModeNames.Order(StringComparer.Ordinal))}).";
+                + $"with a mode ({string.Join(", ", ServiceModes.ModeNames.Order(StringComparer.Ordinal))}; "
+                + $"{ServiceModes.BadEngine} only on {FullFeedSource.PlayMember}, {ServiceModes.Invalid} only on {FullFeedSource.ResolveMember}).";
         return null;
     }
 
@@ -148,7 +149,10 @@ public sealed record WebhookSecretIssued(string Secret);
 /// <param name="Holdings">The bookshop holdings (<see cref="ServiceState.BookshopHoldings"/>).</param>
 /// <param name="VaultFiles">The vault files (<see cref="ServiceState.VaultFiles"/>).</param>
 /// <param name="VaultRemoved">The entry keys the vault removed after a delete (<see cref="ServiceState.VaultRemoved"/>).</param>
-/// <param name="Modes">The failure modes, member (<c>bookshop.send</c>, <c>vault.resolve</c>, ...) to mode (<c>throw</c>, <c>slow</c>, <c>badKey</c>).</param>
+/// <param name="Modes">
+/// The failure modes, member (<c>bookshop.send</c>, <c>vault.resolve</c>, <c>fullimport.items</c>, <c>fullfeed.fetch</c>, ...) to mode
+/// (<c>throw</c>, <c>slow</c>, <c>badKey</c>; <c>badEngine</c> on <c>fullfeed.play</c>, <c>invalid</c> on <c>fullfeed.resolve</c>).
+/// </param>
 public sealed record ServiceStateWrite(
     IReadOnlyList<BookshopEntry>? Entries = null,
     double? Progress = null,

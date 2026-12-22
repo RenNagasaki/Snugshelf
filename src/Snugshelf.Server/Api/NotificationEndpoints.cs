@@ -31,7 +31,8 @@ public static class NotificationEndpoints
             .WithName("listNotifications")
             .WithSummary("The own notifications, newest first, with the unread count. before = nextBefore of the previous page, limit 1 to 100 (default 30). "
                 + "An entry whose target item, library or Discover title the caller cannot see is neither listed nor counted; details per kind: "
-                + "request-available quality (4k, standard); episode-on-shelf showId, season, episode, episodeTitle; episode-aired showId (local show only), season, episode, airDate. "
+                + "request-available quality (4k, standard); episode-on-shelf showId, season, episode, episodeTitle; episode-aired showId (local show only), season, episode, airDate; "
+                + "feed-entry entryId, sourceTitle, thumbUrl (when set). "
                 + "text is the line of the entry in the request language (addon kinds write it themselves). Entries of a kind not registered now (its addon disabled or missing) "
                 + "are neither listed nor counted.")
             .WithDescription("400 request.invalid: before is not a cursor of this list, limit outside 1 to 100.")

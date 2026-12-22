@@ -1,10 +1,13 @@
 using System.Text.Json.Nodes;
+using Snugshelf.Addons.Abstractions.Imports;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Import.Matching;
 using Snugshelf.Import.Plex;
+using static Snugshelf.Import.Registries.ImportSourceMapping;
 using static Snugshelf.Import.Tests.Plex.PlexTestKit;
+using ImportItemKinds = Snugshelf.Addons.Abstractions.Imports.ImportItemKinds;
 
 namespace Snugshelf.Import.Tests.Plex;
 
@@ -14,7 +17,7 @@ namespace Snugshelf.Import.Tests.Plex;
 /// </summary>
 public class PlexItemsTests
 {
-    private static readonly SourceConnection Connection = new(PlexFakeServer.Url, "item-test-token");
+    private static readonly ImportConnection Connection = new(PlexFakeServer.Url, "item-test-token");
 
     /// <summary><c>createdAt</c> der Bibliothek für die echte Antwort: Items davor stammen aus der Dateizeit.</summary>
     private static readonly DateTimeOffset Created = DateTimeOffset.FromUnixTimeSeconds(1_700_000_000);
@@ -50,12 +53,12 @@ public class PlexItemsTests
     {
         var server = new PlexFakeServer();
         server.On("library/sections/1/all", PlexFakeServer.Fixture("real-anonymized", "linux-movies-owner.json"));
-        var library = new SourceLibrary("1", "Filme", ImportItemKind.Movie, Created);
+        var library = new ImportLibrary("1", "Filme", ImportItemKinds.Movie, Created);
 
         var items = await Source(server).GetItemsAsync(Connection, library, Ct).ToListAsync();
 
         Assert.Equal(14, items.Count);
-        Assert.All(items, i => Assert.Equal((ImportItemKind.Movie, "1", (SourceEpisode?)null), (i.Kind, i.LibraryKey, i.Episode)));
+        Assert.All(items, i => Assert.Equal((ImportItemKinds.Movie, "1", (ImportEpisode?)null), (i.Kind, i.LibraryKey, i.Episode)));
         var first = items.Single(i => i.Key == "1:plex://1000000");
         Assert.Equal(new Dictionary<string, string> { ["imdb"] = "1000001", ["tmdb"] = "1000002", ["tvdb"] = "1000003" }, first.ExternalIds);
         Assert.Equal("/data/movies/2 Basalt89 2 Distel51 (2003)/2 Basalt89 2 Distel51 (2003).mkv", first.Path);
@@ -75,14 +78,14 @@ public class PlexItemsTests
     public async Task Episodes_of_the_real_answer_follow_the_file_numbers_with_local_guids_as_rating_keys()
     {
         var server = ShowServer(PlexFakeServer.Fixture("real-anonymized", "linux-episodes-owner.json"), show => show == "47787" ? "tvdbDvd" : "");
-        var library = new SourceLibrary("2", "Serien", ImportItemKind.Show, Created);
+        var library = new ImportLibrary("2", "Serien", ImportItemKinds.Show, Created);
 
         var items = await Source(server).GetItemsAsync(Connection, library, Ct).ToListAsync();
 
         Assert.Equal(20, items.Count);
         Assert.All(items, i =>
         {
-            Assert.Equal(ImportItemKind.Episode, i.Kind);
+            Assert.Equal(ImportItemKinds.Episode, i.Kind);
             Assert.NotNull(i.Episode);
             Assert.Equal(EpisodeOrderingRules.File, i.Episode.Numbering);
         });
@@ -104,7 +107,7 @@ public class PlexItemsTests
     {
         var server = ShowServer(PlexFakeServer.Fixture("real-anonymized", "linux-episodes-owner.json"));
 
-        var items = await Source(server).GetItemsAsync(Connection, new SourceLibrary("2", "Serien", ImportItemKind.Show, Created), Ct).ToListAsync();
+        var items = await Source(server).GetItemsAsync(Connection, new ImportLibrary("2", "Serien", ImportItemKinds.Show, Created), Ct).ToListAsync();
 
         // S01E23-E24: Plex legt zwei Episoden auf dieselbe Datei, gleicher viewCount und lastViewedAt (D97).
         var pair = items.Where(i => i.Path?.EndsWith("S01E23-Nebel.mkv", StringComparison.Ordinal) == true).ToList();
@@ -130,7 +133,7 @@ public class PlexItemsTests
     {
         var server = ShowServer(PlexFakeServer.Fixture("episode-ordering", fixture), _ => seasonType);
 
-        var items = await Source(server).GetItemsAsync(Connection, new SourceLibrary("2", "Serien", ImportItemKind.Show, Created), Ct).ToListAsync();
+        var items = await Source(server).GetItemsAsync(Connection, new ImportLibrary("2", "Serien", ImportItemKinds.Show, Created), Ct).ToListAsync();
 
         Assert.Equal(3, items.Count);
         Assert.All(items, i => Assert.Equal((EpisodeOrderingRules.File, ordering), (i.Episode!.Numbering, i.Episode.Ordering)));
@@ -177,15 +180,15 @@ public class PlexItemsTests
 
         var info = await source.TestAsync(Connection, Ct);
 
-        Assert.Equal(expected, info.Platform);
+        Assert.Equal(expected, ToCorePlatform(info.Platform));
         Assert.Equal("999de994667db59db4cfe150737d4510ee557eb8", info.SourceInstanceKey);
         foreach (var library in info.Libraries)
         {
             var locations = root["Directory"]!.AsArray().Where(d => (string?)d!["key"] == library.Key)
-                .SelectMany(d => d!["Location"]!.AsArray()).Select(l => SourcePaths.Key((string)l!["path"]!, info.Platform).TrimEnd('/') + "/").ToList();
+                .SelectMany(d => d!["Location"]!.AsArray()).Select(l => SourcePaths.Key((string)l!["path"]!, ToCorePlatform(info.Platform)).TrimEnd('/') + "/").ToList();
             var items = await source.GetItemsAsync(Connection, library, Ct).ToListAsync();
             Assert.NotEmpty(items);
-            Assert.All(items, i => Assert.Contains(locations, l => SourcePaths.Key(i.Path!, info.Platform).StartsWith(l, StringComparison.Ordinal)));
+            Assert.All(items, i => Assert.Contains(locations, l => SourcePaths.Key(i.Path!, ToCorePlatform(info.Platform)).StartsWith(l, StringComparison.Ordinal)));
         }
     }
 
@@ -194,13 +197,13 @@ public class PlexItemsTests
     {
         var scenario = new PlexScenario();
 
-        var info = await Source(scenario.Server).TestAsync(scenario.Connection, Ct);
+        var info = await Source(scenario.Server).TestAsync(scenario.ContractConnection, Ct);
 
         Assert.Equal(PlexScenario.MachineIdentifier, info.SourceInstanceKey);
         Assert.Equal("1.43.5.11079-b3b13e506", info.Version);
-        Assert.Equal(SourcePlatform.Posix, info.Platform);
+        Assert.Equal(SourcePlatform.Posix, ToCorePlatform(info.Platform));
         Assert.Equal(["1", "2", "3", "6"], info.Libraries.Select(l => l.Key));
-        Assert.Equal([ImportItemKind.Movie, ImportItemKind.Show, ImportItemKind.Show, ImportItemKind.Show], info.Libraries.Select(l => l.Kind));
+        Assert.Equal([ImportItemKinds.Movie, ImportItemKinds.Show, ImportItemKinds.Show, ImportItemKinds.Show], info.Libraries.Select(l => l.Kind));
         Assert.All(info.Libraries, l => Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_600_000_000), l.CreatedAt));
     }
 
@@ -232,11 +235,11 @@ public class PlexItemsTests
     public async Task Unauthorized_and_unreachable_servers_give_their_codes()
     {
         var scenario = new PlexScenario();
-        var wrong = new SourceConnection(PlexFakeServer.Url, "not-a-token");
+        var wrong = new ImportConnection(PlexFakeServer.Url, "not-a-token");
 
         var unauthorized = await Assert.ThrowsAsync<SourceUnavailableException>(() => Source(scenario.Server).TestAsync(wrong, Ct));
         scenario.Server.ServerDown = true;
-        var unreachable = await Assert.ThrowsAsync<SourceUnavailableException>(() => Source(scenario.Server).TestAsync(scenario.Connection, Ct));
+        var unreachable = await Assert.ThrowsAsync<SourceUnavailableException>(() => Source(scenario.Server).TestAsync(scenario.ContractConnection, Ct));
 
         Assert.Equal(ImportErrors.SourceUnauthorized, unauthorized.Code);
         Assert.Equal("import.source_unauthorized", unauthorized.Code);
@@ -250,7 +253,7 @@ public class PlexItemsTests
         var server = new PlexFakeServer();
         server.On("library/sections/1/all", PlexFakeServer.Fixture("real-anonymized", "linux-movies-owner.json"));
 
-        var items = await Source(server, pageSize: 5).GetItemsAsync(Connection, new SourceLibrary("1", "Filme", ImportItemKind.Movie, Created), Ct).ToListAsync();
+        var items = await Source(server, pageSize: 5).GetItemsAsync(Connection, new ImportLibrary("1", "Filme", ImportItemKinds.Movie, Created), Ct).ToListAsync();
 
         Assert.Equal(14, items.Count);
         Assert.Equal([0, 5, 10], server.Requests.Select(r => r.Start!.Value));

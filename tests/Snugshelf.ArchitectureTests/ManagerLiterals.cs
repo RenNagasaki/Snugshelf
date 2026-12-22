@@ -10,7 +10,7 @@ namespace Snugshelf.ArchitectureTests;
 /// The *arr code stays inside <c>Snugshelf.Integrations/Arr</c> (decisions 2 and 12 of plan <c>m8-ext-requests-managers</c>):
 /// its types, its namespace and the literals <c>sonarr</c>, <c>radarr</c> and <c>snugshelf.arr</c> appear nowhere else in
 /// <c>src</c> but in the module registration, the *arr endpoints and the <c>arrKind</c> mapping of the library API; and
-/// <c>TransitionalCatalogue</c> serves only the import and the *arr code. Source scans, because constants inline as plain
+/// <c>TransitionalCatalogue</c> serves only the *arr code (the import left it with decision 18 of <c>m8-ext-import-feeds</c>). Source scans, because constants inline as plain
 /// strings in IL. <c>ArrOption</c> is an API record of <c>Core/Requests</c>, not a type of the *arr namespace.
 /// </summary>
 public sealed partial class ManagerLiterals
@@ -27,7 +27,7 @@ public sealed partial class ManagerLiterals
         "src/Snugshelf.Server/Libraries/LibraryService.cs",
     ];
 
-    private static readonly string[] TransitionalCatalogueAllowed = ["src/Snugshelf.Import/", "src/Snugshelf.Integrations/Arr/", TransitionalCatalogueFile];
+    private static readonly string[] TransitionalCatalogueAllowed = ["src/Snugshelf.Integrations/Arr/", TransitionalCatalogueFile];
 
     private static readonly Lazy<Regex> ArrTypes = new(() => TypePattern(ArrTypeNames()));
 
@@ -38,7 +38,7 @@ public sealed partial class ManagerLiterals
     }
 
     [Fact]
-    public void Only_the_import_and_the_arr_code_use_the_transitional_catalogue()
+    public void Only_the_arr_code_uses_the_transitional_catalogue()
     {
         Assert.Empty(Violations(TransitionalCatalogueInScope, text => Lines(text, TransitionalCatalogueType())));
     }
@@ -99,11 +99,11 @@ public sealed partial class ManagerLiterals
     [InlineData("src/Snugshelf.Core/Catalogue/CatalogueId.cs", true)]
     [InlineData("src/Snugshelf.Integrations/Requests/HeldTitles.cs", true)]
     [InlineData("src/Snugshelf.Metadata/Discover/DiscoverTitles.cs", true)]
-    [InlineData("src/Snugshelf.Import/Watchlists/WatchlistContracts.cs", false)]
+    [InlineData("src/Snugshelf.Import/Watchlists/WatchlistApplier.cs", true)]
     [InlineData("src/Snugshelf.Integrations/Arr/ArrHoldings.cs", false)]
     [InlineData(TransitionalCatalogueFile, false)]
     [InlineData("src/Snugshelf.Server/bin/Debug/net10.0/Generated.cs", false)]
-    public void The_transitional_catalogue_scope_is_src_without_the_import_and_the_arr_code(string path, bool inScope)
+    public void The_transitional_catalogue_scope_is_src_without_the_arr_code(string path, bool inScope)
     {
         Assert.Equal(inScope, TransitionalCatalogueInScope(path));
     }

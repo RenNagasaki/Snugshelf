@@ -2,5 +2,8 @@
   "metadataProviders.fullmeta": "Full-Metadaten",
   "metadataProviders.fullfiles": "Full-Dateien",
   "requestBackends.bookshop": "Buchladen",
-  "mediaManagers.vault": "Tresor"
+  "mediaManagers.vault": "Tresor",
+  "libraryTypes.casts": "Casts",
+  "importSources.fullimport": "Full-Import",
+  "feedSources.fullfeed": "Full-Feeds"
 }

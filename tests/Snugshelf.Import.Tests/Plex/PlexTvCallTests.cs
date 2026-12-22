@@ -1,4 +1,5 @@
 using System.Net;
+using Snugshelf.Addons.Abstractions.Imports;
 using Snugshelf.Core.Import;
 using Snugshelf.Import.Plex;
 using static Snugshelf.Import.Tests.Plex.PlexTestKit;
@@ -16,10 +17,10 @@ public sealed class PlexTvCallTests
         server.On(r => r.Path == "api/v2/friends" ? new PlexResponse(HttpStatusCode.OK, """[{"id":1002,"uuid":"f","username":"friend"}]""") : null);
         server.On(r => r.Path == "api/home/users" ? new PlexResponse(HttpStatusCode.InternalServerError, "") : null);
         var profiles = new PlexAccountProfiles(new FakeHttpClientFactory(server.CreateHandler()), new PlexGuidCache(new ManualClock()));
-        var connection = new SourceConnection(PlexFakeServer.Url, "t");
+        var connection = new ImportConnection(PlexFakeServer.Url, "t");
 
-        var owner = await profiles.GetAsync(connection, new SourceAccount("1", "x", null, SourceAccountAccess.Full), Ct);
-        var friend = await profiles.GetAsync(connection, new SourceAccount("1002", "x", null, SourceAccountAccess.Full), Ct);
+        var owner = await profiles.GetAsync(connection, new ImportAccount("1", "x", null, ImportAccountAccess.Full), Ct);
+        var friend = await profiles.GetAsync(connection, new ImportAccount("1002", "x", null, ImportAccountAccess.Full), Ct);
 
         Assert.Equal("Owner", owner!.Name);
         Assert.Equal("friend", friend!.Name);

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
+using Snugshelf.Core.Import.Registry;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
@@ -12,6 +13,7 @@ using Snugshelf.Core.Scheduling;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
+using Snugshelf.Import.Registries;
 using Snugshelf.Import.Sources.Jobs;
 
 namespace Snugshelf.Import.Sources;
@@ -31,17 +33,18 @@ public sealed record ImportSourceRemoval(Guid? JobId);
 /// <summary>
 /// Lebenszyklus der Import-Quellen (Plan <c>m35-sources</c>, IMPORT „Ablauf“ 1 bis 3, „Quelle entfernen“, D44, D46):
 /// Anlegen nach erfolgreichem Test, Ändern, Archivieren samt <c>purge</c>, Reaktivieren, Test, Accounts. Verbindungen nur
-/// über <see cref="ImportSourceConnections"/>, Handler nur über <see cref="WatchHistorySources"/>, Instanz-Prüfung über
+/// über <see cref="ImportSourceConnections"/>, Handler nur über <see cref="IImportSources"/>, Instanz-Prüfung über
 /// <see cref="ISourceInstanceGuard"/>. Nur Admins (die Endpunkte prüfen die Rolle). Tokens kommen nie in eine Antwort.
 /// </summary>
 public sealed class ImportSourceService(
     IDbContextFactory<SnugshelfDbContext> contexts,
     ImportSourceConnections connections,
-    WatchHistorySources sources,
+    IImportSources sources,
+    IImportSourceSnapshots snapshots,
+    IImportSourceRegistry registry,
     ISourceInstanceGuard guard,
     IJobScheduler scheduler,
     TimeProvider time,
-    Watchlists.SourceCapabilities capabilities,
     IItemKinds kinds)
 {
     /// <summary>Largest account picture taken for an invitation preset (the avatar upload limit is above it).</summary>
@@ -62,9 +65,10 @@ public sealed class ImportSourceService(
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var all = await db.ImportSources.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+        var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
         var views = new List<ImportSourceView>(all.Count);
         foreach (var source in all.OrderBy(s => s.ArchivedAt is not null).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Id))
-            views.Add(await ViewAsync(db, source, cancellationToken).ConfigureAwait(false));
+            views.Add(await ViewAsync(db, source, registry.AvailableFor(snapshot, source.Type) is not null, cancellationToken).ConfigureAwait(false));
         return views;
     }
 
@@ -72,14 +76,36 @@ public sealed class ImportSourceService(
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var source = await db.ImportSources.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id, cancellationToken).ConfigureAwait(false);
-        return source is null ? null : await ViewAsync(db, source, cancellationToken).ConfigureAwait(false);
+        if (source is null)
+            return null;
+        var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
+        return await ViewAsync(db, source, registry.AvailableFor(snapshot, source.Type) is not null, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <c>GET /import/source-types</c>: the types available now in registry order (built-ins first), with addon id, WebUI
+    /// label key and capabilities.
+    /// </summary>
+    public async Task<IReadOnlyList<ImportSourceTypeView>> ListTypesAsync(CancellationToken cancellationToken)
+    {
+        var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
+        return [.. registry.Available(snapshot).Select(i => new ImportSourceTypeView(i.Type, i.AddonId, LabelKey(i), i.Capabilities))];
+    }
+
+    /// <summary>The WebUI label key of a type: <c>types.&lt;type&gt;</c> for a built-in, <c>importSources.&lt;name&gt;</c> of its addon otherwise.</summary>
+    public static string LabelKey(ImportSourceTypeInfo info)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        return info.BuiltIn ? "types." + info.Type : "importSources." + info.Type[(info.AddonId.Length + 1)..];
     }
 
     public async Task<ImportResult<ImportSourceView>> CreateAsync(ImportSourceCreate input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (input.Type is null || !sources.TryGet(input.Type, out var handler))
+        if (input.Type is null || registry.Find(input.Type) is null)
             return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, ImportErrors.SourceTypeUnknown, $"No import source of type '{input.Type}'.");
+        if (await HandleAsync(input.Type, cancellationToken).ConfigureAwait(false) is not { } handle)
+            return Unavailable<ImportSourceView>(input.Type);
         if (Name(input.Name) is not { } name)
             return BadName<ImportSourceView>();
         if (ParseUrl(input.Url) is not { } url)
@@ -106,7 +132,7 @@ public sealed class ImportSourceService(
             CreatedAt = time.GetUtcNow(),
         };
         var stored = new SourceConnection(url, Token(input.Token));
-        var tested = await TestConnectionAsync(db, source, handler, stored, cancellationToken).ConfigureAwait(false);
+        var tested = await TestConnectionAsync(db, source, handle.Source, stored, cancellationToken).ConfigureAwait(false);
         if (tested.Error is { } testError)
             return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, testError.Code, testError.Message);
         var info = tested.Info!;
@@ -129,7 +155,7 @@ public sealed class ImportSourceService(
         if (await ReplaceLibrariesAsync(db, kinds, source.Id, input.Libraries ?? [], cancellationToken).ConfigureAwait(false) is { } libraryError)
             return Fail<ImportSourceView>(libraryError.Status, libraryError.Code, libraryError.Message);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return ImportResult<ImportSourceView>.Ok(await ViewAsync(db, source, cancellationToken).ConfigureAwait(false), StatusCodes.Status201Created);
+        return ImportResult<ImportSourceView>.Ok(await ViewAsync(db, source, true, cancellationToken).ConfigureAwait(false), StatusCodes.Status201Created);
     }
 
     public async Task<ImportResult<ImportSourceView>> UpdateAsync(Guid id, ImportSourceUpdate input, CancellationToken cancellationToken)
@@ -139,6 +165,8 @@ public sealed class ImportSourceService(
         var source = await db.ImportSources.SingleOrDefaultAsync(s => s.Id == id, cancellationToken).ConfigureAwait(false);
         if (source is null)
             return NotFound<ImportSourceView>();
+        if (await HandleAsync(source.Type, cancellationToken).ConfigureAwait(false) is not { } handle)
+            return Unavailable<ImportSourceView>(source.Type);
 
         if (source.ArchivedAt is not null && (input.Name is not null || input.Url is not null || input.Token is not null || input.Schedule is not null
             || input.ClearSchedule || input.ParallelMode is not null || input.MaxImportAgeHours is not null || input.AcceptNewInstance))
@@ -170,8 +198,6 @@ public sealed class ImportSourceService(
 
         if (input.Url is not null || input.Token is not null || input.AcceptNewInstance)
         {
-            if (!sources.TryGet(source.Type, out var handler))
-                return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, ImportErrors.SourceTypeUnknown, $"No import source of type '{source.Type}'.");
             var current = connections.ReadStored(source);
             Uri? url = current?.Url;
             if (input.Url is not null && (url = ParseUrl(input.Url)) is null)
@@ -179,7 +205,7 @@ public sealed class ImportSourceService(
             if (url is null)
                 return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, ImportErrors.SourceUnreachable, "The stored connection cannot be read, give the URL again.");
             var stored = new SourceConnection(url, input.Token is not null ? Token(input.Token) : current?.Token);
-            var tested = await TestConnectionAsync(db, source, handler, stored, cancellationToken).ConfigureAwait(false);
+            var tested = await TestConnectionAsync(db, source, handle.Source, stored, cancellationToken).ConfigureAwait(false);
             if (tested.Error is { } testError)
                 return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, testError.Code, testError.Message);
             if (InstanceProblem<ImportSourceView>(await guard.CheckExistingAsync(db, source, tested.Info!.SourceInstanceKey, input.AcceptNewInstance, cancellationToken)
@@ -200,7 +226,7 @@ public sealed class ImportSourceService(
             return Fail<ImportSourceView>(libraryError.Status, libraryError.Code, libraryError.Message);
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return ImportResult<ImportSourceView>.Ok(await ViewAsync(db, source, cancellationToken).ConfigureAwait(false));
+        return ImportResult<ImportSourceView>.Ok(await ViewAsync(db, source, true, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>
@@ -243,8 +269,8 @@ public sealed class ImportSourceService(
             return NotFound<ImportSourceView>();
         if (source.ArchivedAt is null)
             return Fail<ImportSourceView>(StatusCodes.Status409Conflict, ImportErrors.SourceNotArchived, "The source is not archived.");
-        if (!sources.TryGet(source.Type, out var handler))
-            return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, ImportErrors.SourceTypeUnknown, $"No import source of type '{source.Type}'.");
+        if (await HandleAsync(source.Type, cancellationToken).ConfigureAwait(false) is not { } handle)
+            return Unavailable<ImportSourceView>(source.Type);
         if (ParseUrl(input.Url) is not { } url)
             return BadUrl<ImportSourceView>();
 
@@ -257,7 +283,7 @@ public sealed class ImportSourceService(
             source.ArchivedAt = archivedAt;
             return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, ImportErrors.TokenRequired, "A token is required to reactivate this source.");
         }
-        var tested = await TestConnectionAsync(db, source, handler, stored, cancellationToken).ConfigureAwait(false);
+        var tested = await TestConnectionAsync(db, source, handle.Source, stored, cancellationToken).ConfigureAwait(false);
         if (tested.Error is { } testError)
             return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, testError.Code, testError.Message);
         var check = await guard.CheckExistingAsync(db, source, tested.Info!.SourceInstanceKey, input.AcceptNewInstance, cancellationToken).ConfigureAwait(false);
@@ -271,7 +297,7 @@ public sealed class ImportSourceService(
             new JsonObject { ["importSourceId"] = source.Id, ["type"] = source.Type, ["newInstance"] = check == SourceInstanceCheck.Replaced },
             ActorId: actorId, Ip: ip), now);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return ImportResult<ImportSourceView>.Ok(await ViewAsync(db, source, cancellationToken).ConfigureAwait(false));
+        return ImportResult<ImportSourceView>.Ok(await ViewAsync(db, source, true, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary><c>POST …/test</c>: erreicht die Quelle, vergleicht den Instanz-Schlüssel, aktualisiert <c>Platform</c>.</summary>
@@ -287,7 +313,7 @@ public sealed class ImportSourceService(
         SourceInfo info;
         try
         {
-            info = await reached.Handler!.TestAsync(reached.Connection!, cancellationToken).ConfigureAwait(false);
+            info = await reached.Handle!.Source.TestAsync(reached.Connection!, cancellationToken).ConfigureAwait(false);
         }
         catch (SourceUnavailableException e)
         {
@@ -315,12 +341,15 @@ public sealed class ImportSourceService(
         return ImportResult<IReadOnlyList<ImportAccountView>>.Ok(await AccountViewsAsync(db, id, read.Accounts!, time.GetUtcNow(), cancellationToken).ConfigureAwait(false));
     }
 
-    /// <summary>Speichert die genannten Zuordnungen (<c>userId</c> <c>null</c> = überspringen). Nur Accounts, die die Quelle meldet.</summary>
+    /// <summary>
+    /// Speichert die genannten Zuordnungen (<c>userId</c> <c>null</c> = überspringen). Nur Accounts, die die Quelle meldet; while
+    /// the source's type is not available (ADDONS.md 9.2) without a source call, only accounts with a stored mapping.
+    /// </summary>
     public async Task<ImportResult<IReadOnlyList<ImportAccountView>>> UpdateAccountsAsync(Guid id, ImportAccountMapUpdate input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var read = await ReadAccountsAsync(db, id, cancellationToken).ConfigureAwait(false);
+        var read = await MappingAccountsAsync(db, id, cancellationToken).ConfigureAwait(false);
         if (read.Error is { } error)
             return ImportResult<IReadOnlyList<ImportAccountView>>.Fail(error.Status, error.Code, error.Message);
         var assignments = input.Accounts ?? [];
@@ -347,48 +376,78 @@ public sealed class ImportSourceService(
                 db.ImportAccountMaps.Add(new ImportAccountMap { ImportSourceId = id, SourceAccountKey = assignment.SourceAccountKey, UserId = assignment.UserId });
         }
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return ImportResult<IReadOnlyList<ImportAccountView>>.Ok(await AccountViewsAsync(db, id, read.Accounts!, time.GetUtcNow(), cancellationToken).ConfigureAwait(false));
+        var fromMaps = read.Handle is null;
+        var accounts = fromMaps ? await StoredAccountsAsync(db, id, cancellationToken).ConfigureAwait(false) : read.Accounts!;
+        return ImportResult<IReadOnlyList<ImportAccountView>>.Ok(
+            await AccountViewsAsync(db, id, accounts, time.GetUtcNow(), cancellationToken, suggest: !fromMaps).ConfigureAwait(false));
     }
 
     private sealed record Failure(int Status, string Code, string Message);
 
-    private sealed record Reached(IWatchHistorySource? Handler, SourceConnection? Connection, Failure? Error);
+    private sealed record Reached(ImportSourceHandle? Handle, SourceConnection? Connection, Failure? Error);
 
     private sealed record Tested(SourceInfo? Info, Failure? Error);
 
-    private sealed record AccountsRead(IReadOnlyList<SourceAccount>? Accounts, Failure? Error);
+    private sealed record AccountsRead(IReadOnlyList<SourceAccount>? Accounts, ImportSourceHandle? Handle, Failure? Error);
+
+    /// <summary>The handle of a source type available now, <c>null</c> for a type without one.</summary>
+    private async Task<ImportSourceHandle?> HandleAsync(string type, CancellationToken cancellationToken)
+    {
+        var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
+        return sources.TryGet(type, snapshot, out var handle) ? handle : null;
+    }
 
     /// <summary>Handler und Verbindung einer gespeicherten Quelle: archiviert → 409, ohne lesbare Verbindung → 400 unreachable.</summary>
     private async Task<Reached> ReachAsync(SnugshelfDbContext db, ImportSource source, CancellationToken cancellationToken)
     {
         if (source.ArchivedAt is not null)
             return new(null, null, new(StatusCodes.Status409Conflict, ImportErrors.SourceArchived, "The source is archived."));
-        if (!sources.TryGet(source.Type, out var handler))
-            return new(null, null, new(StatusCodes.Status400BadRequest, ImportErrors.SourceTypeUnknown, $"No import source of type '{source.Type}'."));
+        if (await HandleAsync(source.Type, cancellationToken).ConfigureAwait(false) is not { } handle)
+            return new(null, null, UnavailableFailure(source.Type));
         var connection = await connections.ResolveAsync(db, source, cancellationToken).ConfigureAwait(false);
         return connection is null
             ? new(null, null, new(StatusCodes.Status400BadRequest, ImportErrors.SourceUnreachable, "The stored connection cannot be read."))
-            : new(handler, connection, null);
+            : new(handle, connection, null);
+    }
+
+    /// <summary>
+    /// The accounts a mapping may name: those the source reports, or while its type is not available the accounts with a
+    /// stored mapping (no source call; <see cref="AccountsRead.Handle"/> stays <c>null</c>).
+    /// </summary>
+    private async Task<AccountsRead> MappingAccountsAsync(SnugshelfDbContext db, Guid id, CancellationToken cancellationToken)
+    {
+        var source = await db.ImportSources.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id, cancellationToken).ConfigureAwait(false);
+        if (source is null || source.ArchivedAt is not null || await HandleAsync(source.Type, cancellationToken).ConfigureAwait(false) is not null)
+            return await ReadAccountsAsync(db, id, cancellationToken).ConfigureAwait(false);
+        return new(await StoredAccountsAsync(db, id, cancellationToken).ConfigureAwait(false), null, null);
+    }
+
+    /// <summary>Accounts known only from the stored mapping: the key as name, no mail, access <see cref="SourceAccountAccess.Unavailable"/>.</summary>
+    private static async Task<IReadOnlyList<SourceAccount>> StoredAccountsAsync(SnugshelfDbContext db, Guid id, CancellationToken cancellationToken)
+    {
+        var keys = await db.ImportAccountMaps.AsNoTracking().Where(m => m.ImportSourceId == id).Select(m => m.SourceAccountKey)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. keys.Order(StringComparer.Ordinal).Select(k => new SourceAccount(k, k, null, SourceAccountAccess.Unavailable))];
     }
 
     private async Task<AccountsRead> ReadAccountsAsync(SnugshelfDbContext db, Guid id, CancellationToken cancellationToken)
     {
         var source = await db.ImportSources.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id, cancellationToken).ConfigureAwait(false);
         if (source is null)
-            return new(null, new(StatusCodes.Status404NotFound, ImportErrors.SourceNotFound, "Import source not found."));
+            return new(null, null, new(StatusCodes.Status404NotFound, ImportErrors.SourceNotFound, "Import source not found."));
         var reached = await ReachAsync(db, source, cancellationToken).ConfigureAwait(false);
         if (reached.Error is not null)
-            return new(null, reached.Error);
+            return new(null, null, reached.Error);
         try
         {
             var accounts = new List<SourceAccount>();
-            await foreach (var account in reached.Handler!.GetAccountsAsync(reached.Connection!, cancellationToken).ConfigureAwait(false))
+            await foreach (var account in reached.Handle!.Source.GetAccountsAsync(reached.Connection!, cancellationToken).ConfigureAwait(false))
                 accounts.Add(account);
-            return new(accounts, null);
+            return new(accounts, reached.Handle, null);
         }
         catch (SourceUnavailableException e)
         {
-            return new(null, new(StatusCodes.Status400BadRequest, e.Code, e.Message));
+            return new(null, null, new(StatusCodes.Status400BadRequest, e.Code, e.Message));
         }
     }
 
@@ -411,7 +470,7 @@ public sealed class ImportSourceService(
         var connection = (await connections.ResolveAsync(db, source, cancellationToken).ConfigureAwait(false))!;
         var name = account.Name;
         byte[]? picture = null;
-        if (capabilities.Profiles(source.Type) is { } profiles)
+        if (read.Handle!.AccountProfiles is { } profiles)
         {
             try
             {
@@ -432,7 +491,7 @@ public sealed class ImportSourceService(
     }
 
     private static async Task<IReadOnlyList<ImportAccountView>> AccountViewsAsync(
-        SnugshelfDbContext db, Guid id, IReadOnlyList<SourceAccount> accounts, DateTimeOffset now, CancellationToken cancellationToken)
+        SnugshelfDbContext db, Guid id, IReadOnlyList<SourceAccount> accounts, DateTimeOffset now, CancellationToken cancellationToken, bool suggest = true)
     {
         var maps = await db.ImportAccountMaps.AsNoTracking().Where(m => m.ImportSourceId == id)
             .ToDictionaryAsync(m => m.SourceAccountKey, m => m.UserId, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
@@ -446,7 +505,7 @@ public sealed class ImportSourceService(
         [
             .. accounts.Select(a =>
             {
-                var nameKey = string.IsNullOrWhiteSpace(a.Name) ? null : User.NormalizeName(a.Name);
+                var nameKey = !suggest || string.IsNullOrWhiteSpace(a.Name) ? null : User.NormalizeName(a.Name);
                 var candidates = users.Where(u => (nameKey is not null && u.NameKey == nameKey)
                     || (!string.IsNullOrWhiteSpace(a.Email) && string.Equals(u.Email, a.Email.Trim(), StringComparison.OrdinalIgnoreCase)))
                     .Select(u => u.Id).Distinct().ToList();
@@ -475,7 +534,7 @@ public sealed class ImportSourceService(
         }
     }
 
-    private async Task<ImportSourceView> ViewAsync(SnugshelfDbContext db, ImportSource source, CancellationToken cancellationToken)
+    private async Task<ImportSourceView> ViewAsync(SnugshelfDbContext db, ImportSource source, bool typeAvailable, CancellationToken cancellationToken)
     {
         var connection = await connections.ResolveAsync(db, source, cancellationToken).ConfigureAwait(false);
         var libraries = await db.ImportSourceLibraries.AsNoTracking().Where(l => l.ImportSourceId == source.Id)
@@ -496,7 +555,8 @@ public sealed class ImportSourceService(
             source.LastRunAt,
             source.LastSuccessAt,
             source.ArchivedAt,
-            source.CreatedAt);
+            source.CreatedAt,
+            typeAvailable);
     }
 
     /// <summary>Liest <c>ImportSource.PathMappings</c> (JSON-Liste von <see cref="PathMapping"/>).</summary>
@@ -588,6 +648,16 @@ public sealed class ImportSourceService(
 
     private static ImportResult<T> Fail<T>(int status, string code, string message)
         where T : class => ImportResult<T>.Fail(status, code, message);
+
+    private static Failure UnavailableFailure(string type) =>
+        new(StatusCodes.Status409Conflict, ImportErrors.SourceTypeUnavailable, $"The import source type '{type}' is not available: its addon is disabled or missing.");
+
+    private static ImportResult<T> Unavailable<T>(string type)
+        where T : class
+    {
+        var failure = UnavailableFailure(type);
+        return Fail<T>(failure.Status, failure.Code, failure.Message);
+    }
 
     private static ImportResult<T> NotFound<T>()
         where T : class => Fail<T>(StatusCodes.Status404NotFound, ImportErrors.SourceNotFound, "Import source not found.");

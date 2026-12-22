@@ -4,9 +4,11 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Import.Registry;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Scheduling;
 using Snugshelf.Data;
+using Snugshelf.Import.Registries;
 using Snugshelf.Import.Runs;
 
 namespace Snugshelf.Import.Sync;
@@ -14,7 +16,8 @@ namespace Snugshelf.Import.Sync;
 /// <summary>
 /// Zeitplan der Quellen (<c>ImportSource.Schedule</c>, Cron in <c>Server:TimeZone</c>, wie <c>ScanTriggerService</c>): jede
 /// Minute die Quellen frisch lesen, fällige als <c>import-run</c> einstellen (Trigger <c>Schedule</c>, ausgeführt, kein DryRun).
-/// Archivierte Quellen nie, und nichts, solange ein <c>import-run</c> der Quelle wartet oder läuft (R-M5). Verpasste
+/// Archivierte Quellen nie, und nichts, solange ein <c>import-run</c> der Quelle wartet oder läuft (R-M5). A source whose type
+/// is not available (ADDONS.md 9.2) is logged and skipped, also when it was deferred. Verpasste
 /// Zeitpunkte holt er nicht nach. Ein Hosted Service des Moduls, weil Module den Host nicht kennen.
 /// <para>
 /// Warten vor dem Einstellen (D102): Ein fälliger Lauf, dessen Bibliotheken noch nicht fertig gescannt sind oder während ein
@@ -78,7 +81,7 @@ public sealed partial class ImportScheduleService(IServiceProvider services, Tim
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var waitLimit = TimeSpan.FromHours(services.GetRequiredService<SnugshelfSettings>().Import.ScanWaitHours);
         var planned = await db.ImportSources.AsNoTracking().Where(s => s.Schedule != null && s.ArchivedAt == null)
-            .Select(s => new { s.Id, s.Schedule }).ToListAsync(cancellationToken).ConfigureAwait(false);
+            .Select(s => new { s.Id, s.Schedule, s.Type }).ToListAsync(cancellationToken).ConfigureAwait(false);
         var candidates = new Dictionary<Guid, DateTimeOffset>();
         lock (_deferredLock)
         {
@@ -92,6 +95,16 @@ public sealed partial class ImportScheduleService(IServiceProvider services, Tim
         }
         foreach (var source in planned.Where(s => CronPlan.IsDue(s.Schedule, zone, after, until)))
             candidates.TryAdd(source.Id, until);
+
+        if (candidates.Count == 0)
+            return [];
+        var sources = services.GetRequiredService<IImportSources>();
+        var snapshot = await services.GetRequiredService<IImportSourceSnapshots>().TakeAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var source in planned.Where(s => candidates.ContainsKey(s.Id) && !sources.TryGet(s.Type, snapshot, out _)))
+        {
+            LogTypeUnavailable(logger, source.Id, source.Type);
+            candidates.Remove(source.Id);
+        }
 
         var backupRunning = await db.Jobs.AsNoTracking().AnyAsync(j => j.Kind == JobKinds.Backup && j.State == JobState.Running, cancellationToken)
             .ConfigureAwait(false);
@@ -126,4 +139,7 @@ public sealed partial class ImportScheduleService(IServiceProvider services, Tim
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Import schedule could not queue the due runs")]
     private static partial void LogFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Import schedule skips source {SourceId}: its type {Type} is not available")]
+    private static partial void LogTypeUnavailable(ILogger logger, Guid sourceId, string type);
 }

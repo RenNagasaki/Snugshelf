@@ -116,33 +116,53 @@ public sealed record VaultFile(
     int? Episode = null);
 
 /// <summary>
-/// The failure modes of the service members, an addon singleton set through <c>PUT state</c> (<c>modes</c>, member to mode;
-/// the whole set is replaced). <see cref="Throw"/> throws, <see cref="Slow"/> waits on the injected clock past the host's
-/// limit (asynchronous members only), <see cref="BadKey"/> returns an invalid value (an invalid key where the member returns
-/// one). Kept in memory, so a restart clears them.
+/// The failure modes of the service, import and feed members, an addon singleton set through <c>PUT state</c> (<c>modes</c>,
+/// member to mode; the whole set is replaced). <see cref="Throw"/> throws, <see cref="Slow"/> waits on the injected clock past
+/// the host's limit (asynchronous members only), <see cref="BadKey"/> returns an invalid value (an invalid key where the member
+/// returns one). <see cref="BadEngine"/> (only <c>fullfeed.play</c>) returns an engine the manifest does not declare,
+/// <see cref="Invalid"/> (only <c>fullfeed.resolve</c>) returns <c>Invalid("bad-input")</c>. Kept in memory, so a restart
+/// clears them.
 /// </summary>
 public sealed class ServiceModes
 {
     public const string Throw = "throw";
     public const string Slow = "slow";
     public const string BadKey = "badKey";
+    public const string BadEngine = "badEngine";
+    public const string Invalid = "invalid";
 
     /// <summary>An entry or file key outside the contract's key rule.</summary>
     public const string InvalidKey = "bad key!";
 
+    /// <summary>An import key outside every <c>ImportRules</c> key rule (a control character).</summary>
+    public const string InvalidImportKey = "bad\u0007key";
+
     public static readonly TimeSpan SlowDelay = TimeSpan.FromMinutes(5);
 
-    public static IReadOnlySet<string> ModeNames { get; } = new HashSet<string>(StringComparer.Ordinal) { Throw, Slow, BadKey };
+    public static IReadOnlySet<string> ModeNames { get; } = new HashSet<string>(StringComparer.Ordinal) { Throw, Slow, BadKey, BadEngine, Invalid };
 
-    public static IReadOnlySet<string> Members { get; } = new HashSet<string>(StringComparer.Ordinal)
+    /// <summary>The member each mode outside <see cref="Throw"/>, <see cref="Slow"/> and <see cref="BadKey"/> is limited to.</summary>
+    public static IReadOnlyDictionary<string, string> OnlyFor { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        [BadEngine] = FullFeedSource.PlayMember,
+        [Invalid] = FullFeedSource.ResolveMember,
+    };
+
+    public static IReadOnlySet<string> Members { get; } = new HashSet<string>(
+    [
         BookshopBackend.ValidateTargetMember, BookshopBackend.ValidateOverridesMember, BookshopBackend.IsActiveMember,
         BookshopBackend.SendMember, BookshopBackend.EntryStatesMember, BookshopBackend.QueueMember, BookshopBackend.HoldingsMember,
         BookshopBackend.HoldingQualityMember,
         VaultManager.OwnershipChangeMember, VaultManager.CoverageMember, VaultManager.SnapshotMember, VaultManager.ResolveMember,
         VaultManager.MonitoredMember, VaultManager.MonitoredRefsMember, VaultManager.EntryFilesMember, VaultManager.DeleteMember,
         VaultManager.ActionMember, VaultManager.RemoveEntryMember, VaultManager.DateAddedMember, VaultManager.WebhookMember,
-    };
+        .. FullImportSource.Members,
+        FullFeedSource.ResolveMember, FullFeedSource.FetchMember, FullFeedSource.PlayMember,
+    ], StringComparer.Ordinal);
+
+    /// <summary>Whether <paramref name="mode"/> may be set on <paramref name="member"/>.</summary>
+    public static bool Allows(string member, string mode) =>
+        Members.Contains(member) && ModeNames.Contains(mode) && (!OnlyFor.TryGetValue(mode, out var only) || only == member);
 
     private readonly ConcurrentDictionary<string, string> _modes = new(StringComparer.Ordinal);
 
@@ -157,7 +177,14 @@ public sealed class ServiceModes
     public IReadOnlyDictionary<string, string> Current => new SortedDictionary<string, string>(_modes, StringComparer.Ordinal);
 
     /// <summary>Applies the mode of an asynchronous member; <c>true</c> when it is to return an invalid value.</summary>
-    public async Task<bool> BehaveAsync(string member, TimeProvider time, CancellationToken cancellationToken)
+    public async Task<bool> BehaveAsync(string member, TimeProvider time, CancellationToken cancellationToken) =>
+        await ApplyAsync(member, time, cancellationToken) == BadKey;
+
+    /// <summary>
+    /// Applies <see cref="Throw"/> and <see cref="Slow"/> of an asynchronous member and returns the mode the member still acts
+    /// on (<see cref="BadKey"/>, <see cref="BadEngine"/>, <see cref="Invalid"/>), else <c>null</c>.
+    /// </summary>
+    public async Task<string?> ApplyAsync(string member, TimeProvider time, CancellationToken cancellationToken)
     {
         switch (_modes.GetValueOrDefault(member))
         {
@@ -165,11 +192,11 @@ public sealed class ServiceModes
                 throw new InvalidOperationException($"{member} is switched to fail.");
             case Slow:
                 await Task.Delay(SlowDelay, time, cancellationToken);
-                return false;
-            case BadKey:
-                return true;
+                return null;
+            case { } mode:
+                return mode;
             default:
-                return false;
+                return null;
         }
     }
 

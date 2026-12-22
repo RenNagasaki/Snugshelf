@@ -15,7 +15,8 @@
       "createSubmit": "Test and add",
       "type": "Type",
       "types": {
-        "plex": "Plex"
+        "plex": "Plex",
+        "test": "Test source (E2E)"
       },
       "name": "Name",
       "url": "Server URL",
@@ -267,6 +268,8 @@
     "import": {
       "source_not_found": "This import source does not exist.",
       "source_type_unknown": "This kind of source is not supported.",
+      "source_type_unavailable": "The addon of this kind of source is disabled or missing. Enable or install it to use the source again.",
+      "source_failed": "The import source failed: an error, a timeout or an unexpected answer. Try again later or check its addon.",
       "source_unreachable": "The source is not reachable. Check the address.",
       "source_unauthorized": "The source rejects the credentials. Check the token.",
       "source_bad_response": "The source sent an unexpected answer. Is the right server running at this address?",

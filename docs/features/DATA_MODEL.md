@@ -77,7 +77,7 @@ PlayEvent (Id, UserId, ItemId?, PlayedAt, DurationTicks?, Origin=Session|Import|
 
 ```
 ImportSource (Id, Type, Name, SourceInstanceKey, ConfigEncrypted?, PathMappings JSON, Platform=Posix|Windows|MacOs (from `TestAsync`, for path normalization without a source), Schedule?,
-              ParallelMode, MaxImportAgeHours (default 6), LastRunAt, LastSuccessAt, ArchivedAt?)   archived instead of deleted (D44), unique `(Type, SourceInstanceKey)` across all sources, archived ones included, reactivate through it (D46), FK `PlayEvent.ImportSourceId` with `RESTRICT`
+              ParallelMode, MaxImportAgeHours (default 6), LastRunAt, LastSuccessAt, ArchivedAt?)   `Type` up to 200 characters (built-in `plex`, `test`; addon types `<addonId>:<name>`; migration `WidenImportSourceType`, D171, 32 before), archived instead of deleted (D44), unique `(Type, SourceInstanceKey)` across all sources, archived ones included, reactivate through it (D46), FK `PlayEvent.ImportSourceId` with `RESTRICT`
 ImportSourceLibrary (ImportSourceId, LibraryId, SourceLibraryKey)   Library assignment, own table, unique (ImportSourceId, SourceLibraryKey): one source library -> exactly one library, several source libraries may point to the same one. FK `LibraryId` `CASCADE`
 ImportAccountMap (ImportSourceId, SourceAccountKey, UserId?)        null = skip account
 ImportSourceItem (Id, ImportSourceId, SourceItemKey, SourceLibraryKey, Kind, ItemId?, Status=Matched|Unmatched|Conflict, MatchedBy=Auto|Manual,
@@ -274,7 +274,7 @@ Recommendation (Id, FromUserId, ToUserId, Kind=Movie|Show, CatalogueProvider + C
              one open recommendation per sender, recipient and title (unique `IX_Recommendation_OpenPerTitle` filtered `DismissedAt IS NULL`), index `(ToUserId, DismissedAt)`
 UserNotification (Id, UserId, Kind (up to 200 characters since migration `WiderAddonKeys`, D168 (10); 32 before), DedupeKey, TargetItemId?, TargetLibraryId?, TargetKind?, TargetCatalogueProvider? + TargetCatalogueKey? (D166), TargetAgeRating?, PayloadJson, CreatedAt, ReadAt?, DeletedAt? (tombstone))
              unique `(UserId, Kind, DedupeKey)`, index `(UserId, CreatedAt)`, indexes on the targets, no FK on the targets (a target may go away, the reader filters by visibility).
-             Kinds: the registry `INotificationKinds` (D168): core kinds `NotificationKinds.Core` (`recommendation`, `request-available`, `episode-on-shelf`, `episode-aired`, `youtube-video`),
+             Kinds: the registry `INotificationKinds` (D168): core kinds `NotificationKinds.Core` (`recommendation`, `request-available`, `episode-on-shelf`, `episode-aired`, `feed-entry` (D171), `youtube-video`),
              then `<addonId>:<name>` of available addons; rows of a kind outside the registry stay stored, hidden and not counted.
              `WiderAddonKeys` (both providers): `Down` refuses while a kind is longer than 32 or prefs longer than 2000 characters (Postgres `RAISE EXCEPTION`, SQLite guard table `WiderAddonKeysDownGuard`); after going live only reversible by a restore
 ```
@@ -290,7 +290,7 @@ YouTubeChannelMute (Id, UserId (FK `CASCADE`), ChannelId, CreatedAt)   unique `(
 YouTubeSeenVideo (Id, UserId (FK `CASCADE`), VideoId, ChannelId, SeenAt)   unique `(UserId, VideoId)`, index `SeenAt`; dedupe of the ticker
 ```
 
-User deletion removes reviews, recommendations sent and received, notifications, the YouTube link, mutes, seen ids, video states (`FeedEntryState` of every source kind, and `FeedFollow`, D167) and personal collections (`SocialUserDeletionStep`; `YouTubeUserDeletionStep` revokes the token at Google after the commit, best effort), sets `ItemCollection.AddedByUserId` null and deletes the avatar file after the commit. Library deletion removes the Manual and Smart collections of the library with their memberships in its final batch (`LibraryRowsPurgeParticipant`); a YouTube link belongs to the user, not the library, and stays. Export parts: `reviews`, `recommendations`, `notifications` (prefs and entries), `collections`, `youTube` (link state and channel title, never the token; mutes; watched states), `avatar`, and since the M8 server views `blocks` (D163, `UserBlockExportPart`, scope `full`: per block of the user `otherUserId` and `createdAt`, never the other user's name). Job kinds: `episode-air-check`, `youtube-feeds`, `anime-mapping`. Housekeeping steps (retention): `notifications` (per user the newest 500, nothing older than 90 days, tombstones included), `youtube` (seen ids older than 30 days, video states (`FeedEntryState` of source kind `snugshelf.youtube`) not updated for 180 days, links `needs-relink` for 30 days lose `GoogleChannelId`, `Title` and the user's mutes), `youtube-notifications` (`youtube-video` notifications whose video YouTube no longer knows), `avatars` (files below `/config/avatars` older than 1 h that no user, logo or invitation references).
+User deletion removes reviews, recommendations sent and received, notifications, the YouTube link, mutes, seen ids, video states (`FeedEntryState` of every source kind, and `FeedFollow`, D167) and personal collections (`SocialUserDeletionStep`; `YouTubeUserDeletionStep` revokes the token at Google after the commit, best effort), sets `ItemCollection.AddedByUserId` null and deletes the avatar file after the commit. Library deletion removes the Manual and Smart collections of the library with their memberships in its final batch (`LibraryRowsPurgeParticipant`); a YouTube link belongs to the user, not the library, and stays. Export parts: `reviews`, `recommendations`, `notifications` (prefs and entries), `collections`, `youTube` (link state and channel title, never the token; mutes; watched states), `avatar`, `feeds` (D171, scope `full`: `follows` with library id, addon id, external id, title and follow time, and `states` of every source kind except `snugshelf.youtube`, sorted ordinal by source kind and external id), and since the M8 server views `blocks` (D163, `UserBlockExportPart`, scope `full`: per block of the user `otherUserId` and `createdAt`, never the other user's name). Job kinds: `episode-air-check`, `youtube-feeds`, `anime-mapping`, `feed-fetch` (D171, target type `FeedSource`, in `RunExclusive`). Housekeeping steps (retention): `notifications` (per user the newest 500, nothing older than 90 days, tombstones included), `youtube` (seen ids older than 30 days, video states (`FeedEntryState` of source kind `snugshelf.youtube`) not updated for 180 days, links `needs-relink` for 30 days lose `GoogleChannelId`, `Title` and the user's mutes), `youtube-notifications` (`youtube-video` notifications whose video YouTube no longer knows), `feed-retention` (order 63, D171: a `FeedSource` without follows 30 days after `LastFetchedAt` or, never fetched, its GUIDv7 creation time, in one statement with a `NOT EXISTS (FeedFollow)` condition; entries unavailable for 30 days; per source all but the 1000 newest entries by `PublishedAt`, then id; then `feed-entry` notifications whose entry is gone; `FeedEntryState` rows stay), `avatars` (files below `/config/avatars` older than 1 h that no user, logo or invitation references).
 
 **Live TV (M6, D135, D136; details and binding contracts: [LIVE_TV.md](LIVE_TV.md) "Contracts for wave 0", migration `AddLiveTv`)**
 
@@ -378,16 +378,23 @@ UserBlock (Id, BlockerUserId, BlockedUserId, CreatedAt)   VIEWS.md 8.2, unique `
 User + Sections? (JSON of the own home shelves, VIEWS.md 8.3, D163: an ordered array of `{ "key", "on" }`, at most 64 entries, key `^[a-z0-9:-]{1,100}$`, unknown keys kept; read and written by `getOwnHomeShelves`/`setOwnHomeShelves`)
 ServerSettings + AdminContact? (at most 500, the contact line of VIEWS.md 8.2)
 SecurityAudit.Kind   at most 200 characters (addon audit kinds `<addonId>:<name>`)
-FeedSource (Id, AddonId, ExternalId, Title, ThumbnailUrl?, FetchState JSON?, LastFetchedAt?, FailedRuns)   D167, empty until the
-            feed source extension point; unique `(AddonId, ExternalId)`
+FeedSource (Id, AddonId, ExternalId, Title, ThumbnailUrl?, FetchState JSON?, LastFetchedAt?, FailedRuns)   D167; unique
+            `(AddonId, ExternalId)`; in use since contract 1.6.0 (D171): one row per (addon, external id) shared by every
+            follower, upserted by `followFeed` with title and thumbnail of the resolution; `feed-fetch` sets
+            `LastFetchedAt`, `FetchState` and `FailedRuns = 0` on success, adds one to `FailedRuns` on failure;
+            deleted by `feed-retention`
 FeedFollow (Id, UserId, LibraryId, FeedSourceId, CreatedAt)   all three FKs CASCADE (the follow goes with its user, library or
-            source); unique `(UserId, LibraryId, FeedSourceId)`; deleted by `SocialUserDeletionStep`; empty, no export part yet
+            source); unique `(UserId, LibraryId, FeedSourceId)`; deleted by `SocialUserDeletionStep`; export part `feeds`
 FeedEntry (Id, FeedSourceId, ExternalId, Title, PublishedAt, ThumbnailUrl?, FetchedAt, UnavailableAt?)   FK `FeedSourceId` CASCADE,
-            unique `(FeedSourceId, ExternalId)`, index `(FeedSourceId, PublishedAt)`; empty
+            unique `(FeedSourceId, ExternalId)`, index `(FeedSourceId, PublishedAt)`; written by `feed-fetch` (D171):
+            `PublishedAt` in UTC, clamped to the fetch time when more than 1 day ahead; an existing entry keeps title and
+            thumbnail; `UnavailableAt` set for entries missing from a complete fetch, cleared when they come back
 FeedEntryState (Id, UserId, SourceKind, ExternalId, WatchedAt?, PositionSeconds?, UpdatedAt)   replaces `YouTubeVideoState` (ids
             kept); `SourceKind` = the owning addon id (YouTube `snugshelf.youtube`); FK `UserId` CASCADE, unique
             `(UserId, SourceKind, ExternalId)`, index `UpdatedAt`; the YouTube API, export part `youTube`, unlink and the
-            housekeeping step `youtube` touch only rows of `snugshelf.youtube`; deleted by `SocialUserDeletionStep`
+            housekeeping step `youtube` touch only rows of `snugshelf.youtube`; deleted by `SocialUserDeletionStep`;
+            rows of addon feed sources (`SourceKind` = the feed source's addon id) written by `setFeedEntryState`
+            (D171) and exported in the part `feeds`
 ```
 
 - **Lifecycle (`Data/Addons`, module `addons`):** purge deletes `item` and `user-item` rows of every batch's items and
@@ -401,12 +408,14 @@ FeedEntryState (Id, UserId, SourceKind, ExternalId, WatchedAt?, PositionSeconds?
   `UserBlock` rows of the user as blocker go into the export part `blocks` (scope `full`, `otherUserId` and
   `createdAt`, D163).
 - **Reserved rows (D161):** keys starting with `$` belong to the host; `global` rows `$secret:<name>` hold an addon's
-  encrypted secrets and are never listed, exported or counted against `Addons:StoreLimitMiB` (which counts characters
+  encrypted secrets, `user` rows `$secret:<name>` its user secrets (contract 1.6.0, D171; deleted with the user's rows),
+  and are never listed, exported or counted against `Addons:StoreLimitMiB` (which counts characters
   of the JSON values; one value at most 256 KiB in UTF-8 bytes).
 - **Module tables become neutral tables:** built (D167): `ArrInstance` -> `ExternalService`, `ArrRequestTarget` ->
   `ExternalServiceTarget`, `ArrLibraryEntry` -> `ExternalHolding`, `ArrUnmonitorPending` -> `ExternalPendingAction`,
-  `YouTubeVideoState` -> `FeedEntryState`; open: the other YouTube tables -> a user-scoped addon secret
+  `YouTubeVideoState` -> `FeedEntryState`; open: the other YouTube tables -> a user-scoped addon secret (the user scope
+  exists since D171)
   (`YouTubeAccountLink`) and the addon store user scope (mutes, seen ids; D164); built (D166): TMDB title ids of `MediaRequest`,
   `WatchlistWish` and `Recommendation` -> catalogue ids; built (D165): `ItemKind` -> kind strings registered by library
-  types; open: module columns of `ServerSettings` move into the addon store. The import tables stay as they are.
+  types; open: module columns of `ServerSettings` move into the addon store. The import tables stay as they are (only `ImportSource.Type` widened to 200 characters, D171).
 - New tables of addons never exist: addons store only in core structures and `AddonData` (no addon migrations).
