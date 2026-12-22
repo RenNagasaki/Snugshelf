@@ -29,7 +29,7 @@ public sealed class FeedSource : Entity
     public int FailedRuns { get; set; }
 }
 
-/// <summary>A user following a <see cref="FeedSource"/> in a library; goes with its user, library or source.</summary>
+/// <summary>A user following a <see cref="FeedSource"/> in a library; goes with its user or library, blocks deleting its source (D172).</summary>
 public sealed class FeedFollow : Entity
 {
     public Guid UserId { get; set; }

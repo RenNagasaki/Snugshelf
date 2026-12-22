@@ -1,8 +1,10 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Libraries;
+using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
@@ -13,7 +15,8 @@ namespace Snugshelf.IntegrationTests.Feeds;
 
 /// <summary>
 /// The neutral feed tables (ADDONS.md 6.3, work package neutral core tables, scope 1 and 8): a <see cref="FeedFollow"/>
-/// goes with its library, its user and its source, entries go with their source, follows and entries are unique, and
+/// goes with its library and its user and blocks deleting its source (D172), entries go with their source, follows and
+/// entries are unique, and
 /// the user deletion removes the user's follows and feed entry states of every source kind. Both providers.
 /// </summary>
 public sealed class FeedTablesTests(PostgresFixture postgres)
@@ -78,7 +81,7 @@ public sealed class FeedTablesTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Deleting_a_source_deletes_its_follows_and_entries(DatabaseKind kind)
+    public async Task Deleting_a_source_with_a_follow_is_refused_and_one_without_follows_takes_its_entries(DatabaseKind kind)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var library = await LibraryAsync(host, "Feeds");
@@ -86,13 +89,31 @@ public sealed class FeedTablesTests(PostgresFixture postgres)
         var (a, b) = await SourcesAsync(host);
         await AddAsync(host, Follow(user, library, a), Follow(user, library, b), Entry(a, "e1"), Entry(a, "e2"), Entry(b, "e1"));
 
+        Exception refused;
         await using (var db = await host.ContextAsync())
+            refused = await Assert.ThrowsAnyAsync<Exception>(() => db.FeedSources.Where(s => s.Id == a).ExecuteDeleteAsync(Ct));
+        var expected = new[] { (user, library, a), (user, library, b) }.Order().ToList();
+        var allEntries = new[] { (a, "e1"), (a, "e2"), (b, "e1") }.Order().ToList();
+        var followsAfterRefusal = await FollowsAsync(host);
+        var entriesAfterRefusal = await EntriesAsync(host);
+        await using (var db = await host.ContextAsync())
+        {
+            Assert.Equal(1, await db.FeedFollows.Where(f => f.FeedSourceId == a).ExecuteDeleteAsync(Ct));
             Assert.Equal(1, await db.FeedSources.Where(s => s.Id == a).ExecuteDeleteAsync(Ct));
+        }
 
+        Assert.True(host.Host.Services.GetRequiredService<IDatabaseProvider>().IsForeignKeyViolation(refused));
+        Assert.Equal(expected, followsAfterRefusal);
+        Assert.Equal(allEntries, entriesAfterRefusal);
         Assert.Equal([(user, library, b)], await FollowsAsync(host));
-        await using var check = await host.ContextAsync();
-        Assert.Equal([(b, "e1")], (await check.FeedEntries.AsNoTracking().Select(e => new { e.FeedSourceId, e.ExternalId }).ToListAsync(Ct))
-            .Select(e => (e.FeedSourceId, e.ExternalId)));
+        Assert.Equal([(b, "e1")], await EntriesAsync(host));
+    }
+
+    private static async Task<List<(Guid FeedSourceId, string ExternalId)>> EntriesAsync(ItemHost host)
+    {
+        await using var db = await host.ContextAsync();
+        var rows = await db.FeedEntries.AsNoTracking().Select(e => new { e.FeedSourceId, e.ExternalId }).ToListAsync(Ct);
+        return [.. rows.Select(r => (r.FeedSourceId, r.ExternalId)).Order()];
     }
 
     [Theory]

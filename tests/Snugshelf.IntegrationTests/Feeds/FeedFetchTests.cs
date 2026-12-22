@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Feeds;
@@ -486,6 +487,178 @@ public sealed partial class FeedFetchTests(PostgresFixture postgres)
         Assert.Equal([(user, library, raced)],
             (await check.FeedFollows.AsNoTracking().ToListAsync(Ct)).Select(f => (f.UserId, f.LibraryId, f.FeedSourceId)));
         Assert.Equal(new HousekeepingStepResult(1, false), result);
+    }
+
+    private static SnugshelfDbContextFactory RetentionContexts(ItemHost host, params IInterceptor[] extra)
+    {
+        var services = host.Host.Services;
+        return new SnugshelfDbContextFactory(services.GetRequiredService<IDatabaseProvider>(), services.GetRequiredService<ILoggerFactory>(),
+            b => b.AddInterceptors([new ForbiddenSqlGuard(), .. extra]), services.GetRequiredService<TimeProvider>());
+    }
+
+    /// <summary>
+    /// Waits until another session's <c>DELETE FROM "FeedSource"</c> waits for a lock. Polls on an own autocommit connection:
+    /// inside a transaction <c>pg_stat_activity</c> is a snapshot taken once.
+    /// </summary>
+    private static async Task WaitForBlockedSourceDeleteAsync(string connectionString, CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var poll = new NpgsqlCommand(
+            """
+            SELECT count(*) FROM pg_stat_activity
+            WHERE datname = current_database() AND pid <> pg_backend_pid() AND wait_event_type = 'Lock' AND query LIKE 'DELETE FROM "FeedSource"%'
+            """, connection);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while ((long)(await poll.ExecuteScalarAsync(cancellationToken))! == 0)
+        {
+            if (DateTime.UtcNow > deadline)
+                throw new TimeoutException("The retention's source DELETE never waited for a lock.");
+            await Task.Delay(20, cancellationToken);
+        }
+    }
+
+    /// <summary>Sources last fetched 31 days before <see cref="Night"/> without follows, each with the entry <c>&lt;name&gt;.a</c>.</summary>
+    private static async Task<Guid[]> OldSourcesAsync(ItemHost host, params string[] names)
+    {
+        var old = Night - TimeSpan.FromDays(31);
+        var ids = new Guid[names.Length];
+        for (var i = 0; i < names.Length; i++)
+            ids[i] = await SourceAsync(host.ContextAsync, names[i], old);
+        await using var db = await host.ContextAsync();
+        db.FeedEntries.AddRange(names.Select((name, i) =>
+            new FeedEntry { FeedSourceId = ids[i], ExternalId = name + ".a", Title = "A", PublishedAt = old, FetchedAt = old }));
+        await db.SaveChangesAsync(Ct);
+        return ids;
+    }
+
+    /// <summary>
+    /// Inserts <paramref name="follow"/> uncommitted, starts the step on <paramref name="retention"/> (its transaction is the
+    /// caller's), commits the follow once the source <c>DELETE</c> waits on it and returns the running step.
+    /// </summary>
+    private static async Task<Task<HousekeepingStepResult>> RunWhileAFollowCommitsAsync(ItemHost host, SnugshelfDbContext retention, FeedFollow follow)
+    {
+        var step = host.Host.Services.GetServices<IHousekeepingStep>().Single(s => s.Name == "feed-retention");
+        await using var follower = RetentionContexts(host).CreateDbContext();
+        await using var transaction = await follower.Database.BeginTransactionAsync(Ct);
+        follower.FeedFollows.Add(follow);
+        await follower.SaveChangesAsync(Ct);
+        var run = Task.Run(() => step.RunAsync(retention, new HousekeepingContext(Night), Ct), Ct);
+        try
+        {
+            await WaitForBlockedSourceDeleteAsync(host.Db.ConnectionString!, Ct);
+            await transaction.CommitAsync(Ct);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            await ((Task)run).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+            throw;
+        }
+        return run;
+    }
+
+    [Fact]
+    public async Task A_follow_committed_while_the_retention_delete_waits_on_it_keeps_its_source_and_entries()
+    {
+        await using var host = await ItemHost.StartAsync(DatabaseKind.Postgres, postgres);
+        var library = await LibraryAsync(host.ContextAsync, "Casts", Night);
+        var user = await host.AddUserAsync();
+        var raced = (await OldSourcesAsync(host, "raced", "control"))[0];
+
+        HousekeepingStepResult result;
+        await using (var retention = RetentionContexts(host).CreateDbContext())
+        {
+            await using var housekeeping = await retention.Database.BeginTransactionAsync(Ct);
+            result = await await RunWhileAFollowCommitsAsync(host, retention,
+                new FeedFollow { UserId = user, LibraryId = library, FeedSourceId = raced, CreatedAt = Night });
+            await housekeeping.CommitAsync(Ct);
+        }
+
+        Assert.Equal(new HousekeepingStepResult(1, false), result);
+        await using var check = await host.ContextAsync();
+        Assert.Equal([raced], await check.FeedSources.AsNoTracking().Select(s => s.Id).ToListAsync(Ct));
+        Assert.Equal(["raced.a"], await check.FeedEntries.AsNoTracking().Select(e => e.ExternalId).ToListAsync(Ct));
+        Assert.Equal([(user, library, raced)],
+            (await check.FeedFollows.AsNoTracking().ToListAsync(Ct)).Select(f => (f.UserId, f.LibraryId, f.FeedSourceId)));
+    }
+
+    [Fact]
+    public async Task A_second_follow_committed_while_the_retried_delete_waits_on_it_skips_the_step_and_rolls_everything_back()
+    {
+        await using var host = await ItemHost.StartAsync(DatabaseKind.Postgres, postgres);
+        var library = await LibraryAsync(host.ContextAsync, "Casts", Night);
+        var user = await host.AddUserAsync();
+        var sources = await OldSourcesAsync(host, "raced1", "raced2", "control");
+        var (raced1, raced2) = (sources[0], sources[1]);
+        await using var second = RetentionContexts(host).CreateDbContext();
+        var retry = new FollowOnRetriedSourceDelete(second, new FeedFollow { UserId = user, LibraryId = library, FeedSourceId = raced2, CreatedAt = Night },
+            host.Db.ConnectionString!);
+
+        HousekeepingStepSkippedException skipped;
+        await using (var retention = RetentionContexts(host, retry).CreateDbContext())
+        {
+            await using var housekeeping = await retention.Database.BeginTransactionAsync(Ct);
+            try
+            {
+                var run = await RunWhileAFollowCommitsAsync(host, retention,
+                    new FeedFollow { UserId = user, LibraryId = library, FeedSourceId = raced1, CreatedAt = Night });
+                skipped = await Assert.ThrowsAsync<HousekeepingStepSkippedException>(() => run);
+            }
+            finally
+            {
+                await retry.CommitterFinishedAsync();
+            }
+            await housekeeping.RollbackAsync(Ct);
+        }
+
+        Assert.Equal(1, retry.Fired);
+        Assert.True(host.Host.Services.GetRequiredService<IDatabaseProvider>().IsForeignKeyViolation(skipped.InnerException!));
+        await using var check = await host.ContextAsync();
+        Assert.Equal(sources.Order(), (await check.FeedSources.AsNoTracking().Select(s => s.Id).ToListAsync(Ct)).Order());
+        Assert.Equal(["control.a", "raced1.a", "raced2.a"],
+            (await check.FeedEntries.AsNoTracking().Select(e => e.ExternalId).ToListAsync(Ct)).Order(StringComparer.Ordinal));
+        Assert.Equal(new[] { (user, library, raced1), (user, library, raced2) }.Order(),
+            (await check.FeedFollows.AsNoTracking().ToListAsync(Ct)).Select(f => (f.UserId, f.LibraryId, f.FeedSourceId)).Order());
+    }
+
+    /// <summary>
+    /// On the second <c>DELETE</c> on <c>FeedSource</c> (the retry): inserts <paramref name="follow"/> uncommitted in
+    /// <paramref name="db"/> and starts a committer that commits it once that <c>DELETE</c> waits on it. Never awaits the
+    /// committer: the retried <c>DELETE</c> only runs after this interceptor returns.
+    /// </summary>
+    private sealed partial class FollowOnRetriedSourceDelete(SnugshelfDbContext db, FeedFollow follow, string connectionString) : DbCommandInterceptor
+    {
+        private int _deletes;
+        private int _fired;
+        private Task _committer = Task.CompletedTask;
+
+        public int Fired => Volatile.Read(ref _fired);
+
+        public Task CommitterFinishedAsync() => Volatile.Read(ref _committer);
+
+        [GeneratedRegex("DELETE FROM \"FeedSource\"", RegexOptions.IgnoreCase)]
+        private static partial Regex SourceDelete();
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (!SourceDelete().IsMatch(command.CommandText) || Interlocked.Increment(ref _deletes) != 2)
+                return result;
+            Interlocked.Exchange(ref _fired, 1);
+            var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            db.FeedFollows.Add(follow);
+            await db.SaveChangesAsync(cancellationToken);
+            Volatile.Write(ref _committer, Task.Run(async () =>
+            {
+                await using (transaction)
+                {
+                    await WaitForBlockedSourceDeleteAsync(connectionString, Ct);
+                    await transaction.CommitAsync(Ct);
+                }
+            }, Ct));
+            return result;
+        }
     }
 
     /// <summary>Runs the hook once, right before the first <c>DELETE</c> on the table <c>FeedSource</c> executes.</summary>

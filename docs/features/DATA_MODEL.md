@@ -383,8 +383,9 @@ FeedSource (Id, AddonId, ExternalId, Title, ThumbnailUrl?, FetchState JSON?, Las
             follower, upserted by `followFeed` with title and thumbnail of the resolution; `feed-fetch` sets
             `LastFetchedAt`, `FetchState` and `FailedRuns = 0` on success, adds one to `FailedRuns` on failure;
             deleted by `feed-retention`
-FeedFollow (Id, UserId, LibraryId, FeedSourceId, CreatedAt)   all three FKs CASCADE (the follow goes with its user, library or
-            source); unique `(UserId, LibraryId, FeedSourceId)`; deleted by `SocialUserDeletionStep`; export part `feeds`
+FeedFollow (Id, UserId, LibraryId, FeedSourceId, CreatedAt)   user and library FKs CASCADE, `FeedSourceId` NO ACTION (D172):
+            only `feed-retention` deletes sources and retries its batch once on a foreign key violation;
+            unique `(UserId, LibraryId, FeedSourceId)`; deleted by `SocialUserDeletionStep`; export part `feeds`
 FeedEntry (Id, FeedSourceId, ExternalId, Title, PublishedAt, ThumbnailUrl?, FetchedAt, UnavailableAt?)   FK `FeedSourceId` CASCADE,
             unique `(FeedSourceId, ExternalId)`, index `(FeedSourceId, PublishedAt)`; written by `feed-fetch` (D171):
             `PublishedAt` in UTC, clamped to the fetch time when more than 1 day ahead; an existing entry keeps title and

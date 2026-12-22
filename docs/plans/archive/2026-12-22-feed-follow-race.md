@@ -1,6 +1,6 @@
 ---
 title: Feed retention never removes a committed follow (FK FeedFollow->FeedSource NO ACTION)
-status: active
+status: done
 roadmap: none
 roadmap_reason: Bugfix of a race found in the D171 audit (feed retention vs. a concurrent follow), outside the planned M8 scope
 claims: [src/Snugshelf.Core/Entities/Feeds.cs, src/Snugshelf.Data/Configurations/FeedConfigurations.cs, src/Snugshelf.Data/IDatabaseProvider.cs, src/Snugshelf.Data.Postgres/PostgresProvider.cs, src/Snugshelf.Data.Sqlite/SqliteProvider.cs, src/Snugshelf.Data.Postgres/Migrations/**, src/Snugshelf.Data.Sqlite/Migrations/**, src/Snugshelf.Integrations/Feeds/Fetch/FeedRetentionStep.cs, src/Snugshelf.Integrations/Feeds/CLAUDE.md, tests/Snugshelf.IntegrationTests/Feeds/FeedFetchTests.cs, tests/Snugshelf.IntegrationTests/Feeds/FeedTablesTests.cs, tests/Snugshelf.IntegrationTests/Migrations/FeedFollowSourceNoActionMigrationTests.cs, tests/Snugshelf.Data.Postgres.Tests/PostgresConstraintErrorTests.cs, tests/Snugshelf.Data.Sqlite.Tests/SqliteConstraintErrorTests.cs, docs/features/ADDONS.md, docs/features/DATA_MODEL.md, docs/features/DATABASE.md, docs/OPEN_QUESTIONS.md, docs/release/TESTPLAN.md]

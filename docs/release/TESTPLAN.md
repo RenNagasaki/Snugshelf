@@ -974,3 +974,32 @@ Items per acceptance criterion of the work package:
 - [ ] By hand on `:edge`: a library without identity keys (an nfo-only list) gets watchlist entries as wishes instead of local marks (the behaviour change); a movie library with `tmdb` keeps marking local titles
 - [ ] By hand on a test instance without any addon: the admin import page, its type list (`plex` only) and `GET /import/source-types` (`plex`) work; no feed library exists, `GET /libraries/{id}/feeds` on a movie library answers 409 `feature.unavailable` on `followFeed`; the notification settings show the `feed-entry` switch; the job `feed-fetch` does not run without follows
 - [ ] By hand on a test instance with `Fixtures.Full` and `Fixtures.Library` in `/config/addons`: a source of type `org.example.full:fullimport` can be created, tested and run (the WebUI shows its raw type); a `casts` library follows `feed:<name>` through the API, the `feed-fetch` job fills its entries, the server views of a native client (or `GET /api/v1/views?route=library/<id>` with a registered catalogue) show follows and entries, the entry page plays through `audio-player`, and a `feed-entry` notification arrives; after disabling `Fixtures.Full` and a restart the import source shows `typeAvailable: false`, the play target answers 409 and the entries stay readable
+
+## 37. Feed retention never removes a committed follow (plan `2026-12-22-feed-follow-race`, D172)
+
+Goes live with `:edge`: migration `FeedFollowSourceNoAction` (both providers) turns the foreign key
+`FeedFollow.FeedSourceId -> FeedSource` from CASCADE into NO ACTION, rows unchanged; `Down` restores CASCADE, so the
+migration is reversible without a restore. The housekeeping step `feed-retention` deletes unfollowed sources behind a
+savepoint and retries the batch once on a foreign key violation; a second violation skips the step for the night
+(counter `feed-retention-skipped`, job `Succeeded`). No API, view or text change.
+
+Mixed states (image x database):
+
+| Image | Database | Result | Evidence |
+|---|---|---|---|
+| new | data of the old image | the start applies `FeedFollowSourceNoAction`; follows, sources and entries unchanged; a followed source can no longer be deleted | `Migrations/FeedFollowSourceNoActionMigrationTests` (both providers) |
+| old (image downgrade without restore) | migrated by the new image | the foreign key stays NO ACTION; the old step without retry fails on the race (`Failed` housekeeping job) instead of losing the follow; every other path is unchanged | by reasoning from the schema: the old step's statement is the same `DELETE`, refused by the same constraint (`FeedFetchTests` race tests on the new step) |
+| old (after `db downgrade` to the previous migration) | `Down` applied | CASCADE again, the old behaviour including the race | `Migrations/FeedFollowSourceNoActionMigrationTests` (`Down`) |
+
+Items per acceptance criterion of the work package:
+
+- [ ] Race: `Feeds/FeedFetchTests.A_follow_committed_while_the_retention_delete_waits_on_it_keeps_its_source_and_entries` (Postgres) red on `923ebfe4`, green after the fix
+- [ ] Existing race: `Feeds/FeedFetchTests.A_follow_committed_right_before_the_retention_delete_keeps_its_source_and_entries` green on both providers, unchanged
+- [ ] Second violation: `Feeds/FeedFetchTests.A_second_follow_committed_while_the_retried_delete_waits_on_it_skips_the_step_and_rolls_everything_back` (Postgres) green
+- [ ] Table rule: `Feeds/FeedTablesTests.Deleting_a_source_with_a_follow_is_refused_and_one_without_follows_takes_its_entries` green on both providers
+- [ ] Migration: `Migrations/FeedFollowSourceNoActionMigrationTests` green on both providers
+- [ ] Classification: `Data.Postgres.Tests/PostgresConstraintErrorTests`, `Data.Sqlite.Tests/SqliteConstraintErrorTests` green
+- [ ] Feed suites unchanged: `Feeds/*`, `Addons/FeedSourceTests`, `Addons/FeedRegistryTests`, `Views/FeedViewTests` and the `Migrations` namespace green on both providers
+- [ ] `test:server:pg18` and the migrations check green in the origin/main pipeline after the push
+
+No manual check beyond the automated tests: the race needs two transactions interleaved at a lock, which only the tests can arrange.

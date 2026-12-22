@@ -45,6 +45,12 @@ public interface IDatabaseProvider
 
     /// <summary>Für <c>/health/ready</c>: Verbindung möglich?</summary>
     Task<DatabaseHealth> CheckHealthAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// True when <paramref name="exception"/> or one of its inner exceptions is this database's foreign key violation
+    /// (D172, e.g. the retry of <c>feed-retention</c>).
+    /// </summary>
+    bool IsForeignKeyViolation(Exception exception);
 }
 
 /// <summary>Ergebnis von Startschritt 4. <see cref="Reachable"/> = false heißt: keine Verbindung (andere Exit-Code-Klasse).</summary>

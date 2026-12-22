@@ -4578,7 +4578,7 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.HasOne("Snugshelf.Core.Entities.FeedSource", null)
                         .WithMany()
                         .HasForeignKey("FeedSourceId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("Snugshelf.Core.Entities.Library", null)

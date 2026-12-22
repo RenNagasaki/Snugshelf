@@ -48,6 +48,7 @@ public interface IDatabaseProvider                                   // Snugshel
     Task<IReadOnlyList<string>> PrepareSchemaAsync(CancellationToken ct); // step 8 before the migration: pg_trgm
     IInstanceLock CreateInstanceLock();                                // start lock (D26)
     Task<DatabaseHealth> CheckHealthAsync(CancellationToken ct);       // /health/ready
+    bool IsForeignKeyViolation(Exception exception);                   // D172: the exception or an inner one is an FK violation
 }
 ```
 
@@ -61,6 +62,7 @@ The selection happens **exactly once**: `DatabaseProviders.Create(DatabaseSettin
 | `IDatabaseBackup` | `pg_dump` (custom format) as a job | `VACUUM INTO` as a job |
 | `IDatabaseMaintenance` (`Snugshelf.Data/Maintenance`, factory `IDatabaseProvider.CreateMaintenance()` like `CreateBackup()`, D66) | `VACUUM (ANALYZE)` outside a transaction | `PRAGMA optimize`, then `wal_checkpoint(PASSIVE)`, `TRUNCATE` only if `PASSIVE` has written everything (`TRUNCATE` waits for readers and blocks writers) |
 | `IJobLock` (let jobs run only once) | in-process `SemaphoreSlim` per key, because D26 allows only one instance (no advisory locks that hung on the connection pool) | same as Postgres |
+| Foreign key violation (`IsForeignKeyViolation`, D172; used by the retry of `feed-retention`) | `PostgresException` with SQLSTATE `23503` (`foreign_key_violation`), also as an inner exception | `SqliteException` with extended code `787` (`SQLITE_CONSTRAINT_FOREIGNKEY`), also as an inner exception |
 | `IInstanceLock` (start lock D26) | see "Start lock" below | exclusively locked file `snugshelf.db.instance-lock` next to the DB |
 | Case sensitivity when sorting/filtering | ICU collation (non-deterministic). `LIKE` on it works only from PG 18, hence D25. **Spike a (M0, measured 2026-11-18, Npgsql 10.0.3 against postgres:18.7 and 19rc2, ICU `und-u-ks-level2`, `deterministic: false`):** `Contains`/`StartsWith`/`EndsWith` with a constant -> `LIKE '%x%'`/`'x%'`/`'%x'`, with a parameter -> `LIKE @p_contains` etc. (pattern escaped in the code), with a column as pattern -> `strpos(a, b) > 0` or `left(a, length(b)) = b` / `right(…)`, `IndexOf` -> `strpos(a, b) - 1`. All forms run on the collation and ignore case (PG 18: "Allow LIKE with nondeterministic collations" and position search, [Release Notes 18](https://www.postgresql.org/docs/18/release-18.html)). `EF.Functions.ILike` fails with `0A000` (feature_not_supported). Proven by `tests/Snugshelf.IntegrationTests/Postgres/CollationTranslationTests.cs`, which also holds the draft of the guard `ForbiddenSqlGuard` (`DbCommandInterceptor`, rejects `ILIKE`, `SIMILAR TO` and the regex operators), which moves into the fixture of both providers in T6. `ILIKE`, `SIMILAR TO` and regex are forbidden on these columns (not supported), search runs via `ISearchIndex` | `NOCASE`. Sorting by title in both providers via `Item.SortKey` (M2 wave 0a): folded in code (`TextKeys`: NFKD without diacritics, `ß` -> `SS`, upper case), compared ordinally (Postgres collation `C`, SQLite `BINARY`). `SortTitle` itself is the raw value from the source or editor |
 

@@ -11,10 +11,13 @@ namespace Snugshelf.Integrations.Feeds.Fetch;
 /// whose <c>LastFetchedAt</c>, or the creation time in its GUIDv7 id when never fetched, is older than
 /// <see cref="FeedFetchRules.RetentionAge"/> (one statement with the <c>NOT EXISTS</c> follow condition, entries cascade); an
 /// entry unavailable that long; per source the entries beyond the <see cref="FeedFetchRules.MaxEntriesPerSource"/> newest;
-/// then the <c>feed-entry</c> notifications whose entry is gone. <c>FeedEntryState</c> rows stay.
+/// then the <c>feed-entry</c> notifications whose entry is gone. <c>FeedEntryState</c> rows stay. A follow committed while the
+/// source delete runs makes it fail on the foreign key (D172): the delete is rolled back to a savepoint and runs once more.
 /// </summary>
-public sealed class FeedRetentionStep(HousekeepingOptions options) : IHousekeepingStep
+public sealed class FeedRetentionStep(HousekeepingOptions options, IDatabaseProvider database) : IHousekeepingStep
 {
+    private const string Savepoint = "feed_retention_sources";
+
     public string Name => "feed-retention";
 
     public int Order => 63;
@@ -24,17 +27,50 @@ public sealed class FeedRetentionStep(HousekeepingOptions options) : IHousekeepi
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(context);
         var cutoff = FeedFetchRules.RetentionCutoff(context.Now);
-        var cutoffId = FeedFetchRules.FirstVersion7At(cutoff);
-        var follows = db.FeedFollows;
-        var sources = await HousekeepingDelete.BatchAsync(db.FeedSources,
-            s => !follows.Any(f => f.FeedSourceId == s.Id)
-                && ((s.LastFetchedAt != null && s.LastFetchedAt < cutoff) || (s.LastFetchedAt == null && s.Id.CompareTo(cutoffId) < 0)),
-            options.BatchSize, cancellationToken).ConfigureAwait(false);
+        var sources = await SourcesAsync(db, cutoff, cancellationToken).ConfigureAwait(false);
         var unavailable = await HousekeepingDelete.BatchAsync(db.FeedEntries, e => e.UnavailableAt != null && e.UnavailableAt < cutoff,
             options.BatchSize, cancellationToken).ConfigureAwait(false);
         var capped = await CapAsync(db, cancellationToken).ConfigureAwait(false);
         var notifications = await GoneNotificationsAsync(db, cancellationToken).ConfigureAwait(false);
         return HousekeepingDelete.Combine(sources, unavailable, capped, notifications);
+    }
+
+    private async Task<HousekeepingStepResult> SourcesAsync(SnugshelfDbContext db, DateTimeOffset cutoff, CancellationToken cancellationToken)
+    {
+        var transaction = db.Database.CurrentTransaction;
+        if (transaction is not null)
+            await transaction.CreateSavepointAsync(Savepoint, cancellationToken).ConfigureAwait(false);
+        HousekeepingStepResult result;
+        try
+        {
+            result = await DeleteSourcesAsync(db, cutoff, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception first) when (database.IsForeignKeyViolation(first))
+        {
+            if (transaction is not null)
+                await transaction.RollbackToSavepointAsync(Savepoint, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                result = await DeleteSourcesAsync(db, cutoff, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception second) when (database.IsForeignKeyViolation(second))
+            {
+                throw new HousekeepingStepSkippedException("feed sources gained a follow during retention", second);
+            }
+        }
+        if (transaction is not null)
+            await transaction.ReleaseSavepointAsync(Savepoint, cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    private Task<HousekeepingStepResult> DeleteSourcesAsync(SnugshelfDbContext db, DateTimeOffset cutoff, CancellationToken cancellationToken)
+    {
+        var cutoffId = FeedFetchRules.FirstVersion7At(cutoff);
+        var follows = db.FeedFollows;
+        return HousekeepingDelete.BatchAsync(db.FeedSources,
+            s => !follows.Any(f => f.FeedSourceId == s.Id)
+                && ((s.LastFetchedAt != null && s.LastFetchedAt < cutoff) || (s.LastFetchedAt == null && s.Id.CompareTo(cutoffId) < 0)),
+            options.BatchSize, cancellationToken);
     }
 
     private async Task<HousekeepingStepResult> CapAsync(SnugshelfDbContext db, CancellationToken cancellationToken)

@@ -147,6 +147,17 @@ public sealed class PostgresProvider(string connectionString, IPostgresClient? c
 
     public ISearchIndex CreateSearchIndex() => new PostgresSearchIndex();
 
+    public bool IsForeignKeyViolation(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
+                return true;
+        }
+        return false;
+    }
+
     public async Task<DatabaseHealth> CheckHealthAsync(CancellationToken cancellationToken)
     {
         try

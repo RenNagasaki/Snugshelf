@@ -28,7 +28,7 @@ internal sealed class FeedFollowConfiguration : IEntityTypeConfiguration<FeedFol
         builder.ToTable("FeedFollow");
         builder.HasOne<User>().WithMany().HasForeignKey(f => f.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Library>().WithMany().HasForeignKey(f => f.LibraryId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasOne<FeedSource>().WithMany().HasForeignKey(f => f.FeedSourceId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<FeedSource>().WithMany().HasForeignKey(f => f.FeedSourceId).OnDelete(DeleteBehavior.NoAction);
         builder.HasIndex(f => new { f.UserId, f.LibraryId, f.FeedSourceId }).IsUnique();
     }
 }

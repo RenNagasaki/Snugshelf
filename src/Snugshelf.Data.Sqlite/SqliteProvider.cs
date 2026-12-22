@@ -26,6 +26,9 @@ public sealed class SqliteProvider(
     /// </summary>
     public const int LockWaitSeconds = 30;
 
+    /// <summary><c>SQLITE_CONSTRAINT_FOREIGNKEY</c>, the extended result code of a foreign key violation.</summary>
+    public const int ForeignKeyConstraintError = 787;
+
     /// <summary>Dateiname des Start-Locks neben der DB. Nicht zu verwechseln mit <c>/config/database.lock</c>.</summary>
     public const string InstanceLockSuffix = ".instance-lock";
 
@@ -94,6 +97,17 @@ public sealed class SqliteProvider(
     public IDatabaseMaintenance CreateMaintenance() => new SqliteMaintenance(this);
 
     public ISearchIndex CreateSearchIndex() => new SqliteSearchIndex();
+
+    public bool IsForeignKeyViolation(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is SqliteException { SqliteExtendedErrorCode: ForeignKeyConstraintError })
+                return true;
+        }
+        return false;
+    }
 
     public async Task<DatabaseHealth> CheckHealthAsync(CancellationToken cancellationToken)
     {
