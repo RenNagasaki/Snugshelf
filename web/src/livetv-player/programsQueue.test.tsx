@@ -288,7 +288,10 @@ describe('useProgramsQueue: "Audio track" for editors', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
     expect(api.writes).toEqual([{ method: 'PUT', path: tracksPath, body: { streamIndex: 1, mediaVersionId: 'v1' } }]);
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Audio track for Movie' }));
+    // useFocusReturn focuses in a passive effect, which can run after the dialog is already gone.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Audio track for Movie' }));
+    });
   });
 
   it('"Channel rule" removes the pin with DELETE; Close leaves without a write', async () => {
