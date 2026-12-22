@@ -993,13 +993,13 @@ Mixed states (image x database):
 
 Items per acceptance criterion of the work package:
 
-- [ ] Race: `Feeds/FeedFetchTests.A_follow_committed_while_the_retention_delete_waits_on_it_keeps_its_source_and_entries` (Postgres) red on `923ebfe4`, green after the fix
-- [ ] Existing race: `Feeds/FeedFetchTests.A_follow_committed_right_before_the_retention_delete_keeps_its_source_and_entries` green on both providers, unchanged
-- [ ] Second violation: `Feeds/FeedFetchTests.A_second_follow_committed_while_the_retried_delete_waits_on_it_skips_the_step_and_rolls_everything_back` (Postgres) green
-- [ ] Table rule: `Feeds/FeedTablesTests.Deleting_a_source_with_a_follow_is_refused_and_one_without_follows_takes_its_entries` green on both providers
-- [ ] Migration: `Migrations/FeedFollowSourceNoActionMigrationTests` green on both providers
-- [ ] Classification: `Data.Postgres.Tests/PostgresConstraintErrorTests`, `Data.Sqlite.Tests/SqliteConstraintErrorTests` green
-- [ ] Feed suites unchanged: `Feeds/*`, `Addons/FeedSourceTests`, `Addons/FeedRegistryTests`, `Views/FeedViewTests` and the `Migrations` namespace green on both providers
-- [ ] `test:server:pg18` and the migrations check green in the origin/main pipeline after the push
+- [x] Race: `Feeds/FeedFetchTests.A_follow_committed_while_the_retention_delete_waits_on_it_keeps_its_source_and_entries` (Postgres) red on `923ebfe4` (local run during the plan, 2026-12-22), green after the fix in `test:server:pg18` of the origin/main pipeline of 848892db (2026-12-22; the pipeline of the fix 8c7dff6c reused this green backend record)
+- [x] Existing race: `Feeds/FeedFetchTests.A_follow_committed_right_before_the_retention_delete_keeps_its_source_and_entries` green on both providers, unchanged in `test:server:pg18` of the origin/main pipeline of 848892db (2026-12-22; the pipeline of the fix 8c7dff6c reused this green backend record)
+- [x] Second violation: `Feeds/FeedFetchTests.A_second_follow_committed_while_the_retried_delete_waits_on_it_skips_the_step_and_rolls_everything_back` (Postgres) green in `test:server:pg18` of the origin/main pipeline of 848892db (2026-12-22; the pipeline of the fix 8c7dff6c reused this green backend record)
+- [x] Table rule: `Feeds/FeedTablesTests.Deleting_a_source_with_a_follow_is_refused_and_one_without_follows_takes_its_entries` green on both providers in `test:server:pg18` of the origin/main pipeline of 848892db (2026-12-22; the pipeline of the fix 8c7dff6c reused this green backend record)
+- [x] Migration: `Migrations/FeedFollowSourceNoActionMigrationTests` green on both providers in `test:server:pg18` of the origin/main pipeline of 848892db (2026-12-22; the pipeline of the fix 8c7dff6c reused this green backend record)
+- [x] Classification: `Data.Postgres.Tests/PostgresConstraintErrorTests`, `Data.Sqlite.Tests/SqliteConstraintErrorTests` green in `test:server:pg18` of the origin/main pipeline of 848892db (2026-12-22; the pipeline of the fix 8c7dff6c reused this green backend record)
+- [x] Feed suites unchanged: `Feeds/*`, `Addons/FeedSourceTests`, `Addons/FeedRegistryTests`, `Views/FeedViewTests` and the `Migrations` namespace green on both providers in `test:server:pg18` of the origin/main pipeline of 848892db (2026-12-22; the pipeline of the fix 8c7dff6c reused this green backend record)
+- [x] `test:server:pg18` and the migrations check green in the origin/main pipeline after the push: both green in the pipeline of 848892db (2026-12-22), whose only red job was a flaky `test:web` focus assertion; the whole chain including `e2e`, `publish:edge` and `deploy:trigger` green in the pipeline of the fix 8c7dff6c (2026-12-22)
 
 No manual check beyond the automated tests: the race needs two transactions interleaved at a lock, which only the tests can arrange.
