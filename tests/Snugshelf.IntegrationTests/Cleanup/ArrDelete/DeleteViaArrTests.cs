@@ -2,15 +2,15 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Cleanup.Actions;
-using Snugshelf.Cleanup.Actions.DeleteViaArr;
+using Snugshelf.Cleanup.Actions.DeleteViaManager;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Integrations.Arr;
 
 namespace Snugshelf.IntegrationTests.Cleanup.ArrDelete;
 
@@ -22,6 +22,8 @@ namespace Snugshelf.IntegrationTests.Cleanup.ArrDelete;
 public sealed class DeleteViaArrTests(PostgresFixture postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static int? Num(string? key) => key is null ? null : int.Parse(key, System.Globalization.CultureInfo.InvariantCulture);
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
@@ -57,7 +59,7 @@ public sealed class DeleteViaArrTests(PostgresFixture postgres)
         var row = await h.CandidateRowAsync(candidate);
         Assert.Equal((CleanupCandidateState.Deleted, CleanupStep.Done, 1500000011L + 1500000012L), (row.State, row.Step, row.Bytes));
         Assert.Equal([(h.Files[411].FileId, (int?)411), (h.Files[412].FileId, 412)],
-            CleanupFiles.Read(row.FilesDeleted).Select(f => (f.MediaFileId, f.ArrFileId)).OrderBy(f => f.ArrFileId));
+            CleanupFiles.Read(row.FilesDeleted).Select(f => (f.MediaFileId, Num(f.FileKey))).OrderBy(f => f.Item2));
         Assert.Empty(await h.DutiesAsync());
         var audit = Assert.Single(await h.AuditAsync(CleanupAuditAction.Unmonitored));
         Assert.Equal((h.SonarrId.ToString("D"), "Season"), ((string?)JsonNode.Parse(audit.Detail)!["arrInstanceId"], (string?)JsonNode.Parse(audit.Detail)!["kind"]));
@@ -187,7 +189,7 @@ public sealed class DeleteViaArrTests(PostgresFixture postgres)
         Assert.Equal((CleanupCandidateState.Deleted, 4100000001L + 18200000002L), (row.State, row.Bytes));
         // 311 hat keine *arr-ID mehr (von uns gelöscht, nicht mehr gemeldet), 312 die aus dem Abgleich.
         Assert.Equal([(h.Files[311].FileId, (int?)null), (h.Files[312].FileId, 312)],
-            CleanupFiles.Read(row.FilesDeleted).Select(f => (f.MediaFileId, f.ArrFileId)).OrderBy(f => f.ArrFileId ?? 0));
+            CleanupFiles.Read(row.FilesDeleted).Select(f => (f.MediaFileId, Num(f.FileKey))).OrderBy(f => f.Item2 ?? 0));
         Assert.Single(await h.AuditAsync(CleanupAuditAction.Unmonitored));
         Assert.False((bool)h.Scenario.Movies.Single(m => (int)m!["id"]! == 31)!["monitored"]!);
         return [.. h.Arr.Log];
@@ -245,7 +247,7 @@ public sealed class DeleteViaArrTests(PostgresFixture postgres)
 
         Assert.True(result.Succeeded, result.FailedCode);
         Assert.Equal(["sonarr DELETE /api/v3/episodefile/412", "sonarr DELETE /api/v3/episodefile/414", "sonarr PUT /api/v3/episode/monitor"], h.Writes());
-        Assert.Equal([414], CleanupFiles.Read((await h.CandidateRowAsync(candidate)).FilesDeleted).Select(f => f.ArrFileId ?? 0));
+        Assert.Equal([414], CleanupFiles.Read((await h.CandidateRowAsync(candidate)).FilesDeleted).Select(f => Num(f.FileKey) ?? 0));
         ArrD20.AssertNeverDeletesEntriesWithFiles(h.Arr.Log);
     }
 
@@ -345,7 +347,7 @@ public sealed class DeleteViaArrTests(PostgresFixture postgres)
         var plan = await h.Action.PrepareAsync(await h.ExecutionAsync(candidate, CleanupScope.MediaVersion), Ct);
         var result = await h.RunAsync(candidate, CleanupScope.MediaVersion);
 
-        Assert.Equal([(h.Files[312].FileId, (int?)312)], plan.Files.Select(f => (f.MediaFileId, f.ArrFileId)));
+        Assert.Equal([(h.Files[312].FileId, (int?)312)], plan.Files.Select(f => (f.MediaFileId, Num(f.FileKey))));
         Assert.Equal(18200000002L, plan.Bytes);
         Assert.True(result.Succeeded, result.FailedCode);
         // Kein Entfernen des Eintrags bei einer Version.

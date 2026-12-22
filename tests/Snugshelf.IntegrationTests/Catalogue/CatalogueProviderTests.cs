@@ -175,8 +175,9 @@ public sealed class CatalogueProviderTests(PostgresFixture postgres)
         var listedWish = Assert.Single(await GetArrayAsync(host, "/discover/watchlist"))!;
         Assert.StartsWith("api/v1/images/provider/bookdb/harbour.png?", listedWish["posterUrl"]!.GetValue<string>(), StringComparison.Ordinal);
 
+        // No request backend is active (no *arr service, decision 15 of m8-ext-requests-managers).
         var request = await host.SendAsync(HttpMethod.Post, "/requests", new { kind = "show", catalogueId = "bookdb:long-road", is4K = false, seasons = new[] { 1 } });
-        Assert.Equal((HttpStatusCode.Conflict, "media_request.no_target"), (request.StatusCode, await ItemHost.CodeAsync(request)));
+        Assert.Equal((HttpStatusCode.Conflict, "feature.unavailable"), (request.StatusCode, await ItemHost.CodeAsync(request)));
 
         var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
         var road = await ShowAsync(host, library.Id, "The Long Road", "long-road");
@@ -279,7 +280,7 @@ public sealed class CatalogueProviderTests(PostgresFixture postgres)
         await using var host = await StartAsync(kind, withTmdb: true);
         var stored = await StoredRequestAsync(host);
 
-        Assert.Equal((HttpStatusCode.Conflict, "media_request.no_target"),
+        Assert.Equal((HttpStatusCode.Conflict, "feature.unavailable"),
             await ProblemAsync(host.SendAsync(HttpMethod.Post, "/requests", new { kind = "show", catalogueId = "bookdb:long-road", is4K = false, seasons = new[] { 1 } })));
         var view = await (await KitAsync(host)).GetAsync("discover/show/bookdb:long-road", KitCatalogue.Full, Admin(host), "en");
         var actions = Section(view, "actions")["block"]!["children"]!.AsArray();

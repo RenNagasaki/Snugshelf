@@ -176,7 +176,7 @@ public sealed partial class LibraryScanner(
         private int _skipped;
         private int _parseErrors;
         private int _presentBefore;
-        private IReadOnlyDictionary<string, DateTimeOffset>? _arrDates;
+        private IReadOnlyDictionary<string, ManagerDate>? _managerDates;
 
         public async Task LoadAsync(CancellationToken cancellationToken)
         {
@@ -355,17 +355,17 @@ public sealed partial class LibraryScanner(
 
         public async Task<ScanSummary> ApplyAsync(CancellationToken cancellationToken)
         {
-            if (LibraryContentKinds.Of(handler) is { } content && (_new.Count > 0 || fullScan) && owner.Services.GetService<IArrDateAdded>() is { } arr)
+            if (LibraryContentKinds.Of(handler) is { } content && (_new.Count > 0 || fullScan) && owner.Services.GetService<IManagerDateAdded>() is { } managers)
             {
                 try
                 {
                     var folders = library.Folders.Select(f => f.Path).ToList();
-                    _arrDates = await arr.GetByPathAsync(content, folders, cancellationToken).ConfigureAwait(false);
+                    _managerDates = await managers.GetByPathAsync(content, folders, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    // *arr nicht erreichbar: ohne dateAdded weiter, der nächste Voll-Scan wendet die Rangfolge neu an.
-                    LogArrFailed(owner.Logger, e, library.Id);
+                    // Media managers unavailable: go on without their date added, the next full scan applies the ranking again.
+                    LogManagerDatesFailed(owner.Logger, e, library.Id);
                 }
             }
 
@@ -498,7 +498,7 @@ public sealed partial class LibraryScanner(
         private void Add(DiscoveredFile file, ScanRoot root, ParsedMediaPath parsed, ProbeResult? probed)
         {
             var siblings = _listing.NamesIn(Path.GetDirectoryName(file.Path) ?? string.Empty);
-            var addedAt = AddedAtRules.Resolve(now, ArrDate(file.Path), NfoDate(file.Path, siblings),
+            var addedAt = AddedAtRules.Resolve(now, ManagerDateOf(file.Path), NfoDate(file.Path, siblings),
                 SnugshelfDbContext.TruncateToMicroseconds(file.MTime), root.Folder.InitialScanCompletedAt is null);
 
             // Hierarchie: oberstes Item über den Anker, darunter über (Eltern, Art, Nummer).
@@ -860,10 +860,10 @@ public sealed partial class LibraryScanner(
                 return;
             if (leaf.AddedAtSource is not (AddedAtSource.MTime or AddedAtSource.Scan))
                 return;
-            var arr = ArrDate(file.Path);
+            var managerDate = ManagerDateOf(file.Path);
             var siblings = _listing.NamesIn(Path.GetDirectoryName(file.Path) ?? string.Empty);
-            var nfo = arr is null ? NfoDate(file.Path, siblings) : null;
-            if (AddedAtRules.Reapply(leaf.AddedAtSource, now, arr, nfo) is { } better)
+            var nfo = managerDate is null ? NfoDate(file.Path, siblings) : null;
+            if (AddedAtRules.Reapply(leaf.AddedAtSource, now, managerDate, nfo) is { } better)
                 (leaf.AddedAt, leaf.AddedAtSource, leaf.AddedAtProvider) = better;
         }
 
@@ -984,7 +984,7 @@ public sealed partial class LibraryScanner(
                 _touched.Add(version.ItemId);
         }
 
-        private DateTimeOffset? ArrDate(string path) => _arrDates is not null && _arrDates.TryGetValue(path, out var date) ? date : null;
+        private ManagerDate? ManagerDateOf(string path) => _managerDates is not null && _managerDates.TryGetValue(path, out var date) ? date : null;
 
         private static DateTimeOffset? NfoDate(string path, IReadOnlyList<string> siblings) =>
             NfoDateAdded.Locate(path, siblings) is { } nfo ? NfoDateAdded.Read(nfo) : null;
@@ -1075,8 +1075,8 @@ public sealed partial class LibraryScanner(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Folder {Path} of library {LibraryId} is missing or not mounted, skipped")]
     private static partial void LogFolderUnavailable(ILogger logger, Guid libraryId, string path);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "dateAdded from the *arr instances for library {LibraryId} is unavailable, scanning without it")]
-    private static partial void LogArrFailed(ILogger logger, Exception exception, Guid libraryId);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The date added of the media managers for library {LibraryId} is unavailable, scanning without it")]
+    private static partial void LogManagerDatesFailed(ILogger logger, Exception exception, Guid libraryId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "File {Path} already belongs to another library, skipped")]
     private static partial void LogPathTaken(ILogger logger, string path);

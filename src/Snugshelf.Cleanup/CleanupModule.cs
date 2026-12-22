@@ -38,14 +38,15 @@ public static class CleanupModule
         services.AddSingleton<IStartupStep, CleanupStartupStep>();
         services.AddSingleton<IStartupStep, ArrOwnershipUpgradeStep>();
         services.AddSingleton<IStartupStep, LibraryTypeUnavailableStep>();
-        services.AddSingleton<ArrDependentRules>();
-        services.AddExternalServiceChangeParticipant<ArrInstanceChangeParticipant>();
+        services.AddSingleton<ManagerDependentRules>();
+        services.AddExternalServiceChangeParticipant<ManagerChangeParticipant>();
         services.AddSingleton<IRestoreFollowUpStep, CleanupRestoreFollowUpStep>();
 
         services.AddSnugshelfCleanupRules();
         services.AddSnugshelfCleanupCandidates();
         services.AddSnugshelfCleanupActions();
-        services.AddSnugshelfCleanupArrDelete();
+        services.AddSnugshelfCleanupManagerDelete();
+        services.AddManagerUnavailableStep();
         return services;
     }
 }

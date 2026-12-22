@@ -5,15 +5,17 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
+using Snugshelf.Addons.Abstractions.Requests;
+using Snugshelf.Addons.Abstractions.Services;
 using Snugshelf.Integrations.Arr;
+using Snugshelf.Integrations.Registries;
 using Snugshelf.IntegrationTests.Postgres;
 
 namespace Snugshelf.IntegrationTests.Arr;
 
 /// <summary>
-/// <see cref="IArrRequestSender"/> against <see cref="FakeArrHandler"/> (D146): the exact method, host, path and body of every
+/// <see cref="ArrRequestSender"/> against <see cref="FakeArrHandler"/> (D146): the exact method, host, path and body of every
 /// call. Fixture values: Radarr profiles 6/9, tags 3/5, root <c>/movies</c>; Sonarr profiles 4/8, tags 2/7, roots <c>/tv</c>
 /// and <c>/anime</c>. Each host gets an empty <see cref="FakeArrScenario"/>; tests add the entries they need.
 /// </summary>
@@ -31,7 +33,7 @@ public sealed class ArrRequestSenderTests(PostgresFixture postgres)
 
         public FakeArrHandler Arr => Running.Arr;
 
-        public IArrRequestSender Sender => Running.Host.Services.GetRequiredService<IArrRequestSender>();
+        public ArrRequestSender Sender => Running.Host.Services.GetRequiredService<ArrRequestSender>();
 
         public static async Task<Rig> StartAsync(PostgresFixture postgres, params string[] hosts)
         {
@@ -42,6 +44,9 @@ public sealed class ArrRequestSenderTests(PostgresFixture postgres)
         }
 
         public FakeArrScenario Scenario(string host) => Arr.Scenarios[host];
+
+        public IBuiltInRequestBackend Backend(string kind) =>
+            Running.Host.Services.GetServices<IBuiltInRequestBackend>().Single(b => b.Kind == kind);
 
         public async Task<Guid> InstanceAsync(ArrKind kind, string host) => (await Running.CreateInstanceAtAsync(kind, host)).Instance.Id;
 
@@ -57,8 +62,7 @@ public sealed class ArrRequestSenderTests(PostgresFixture postgres)
         public async Task<RequestSendResult> SendAsync(MediaRequest request, ExternalServiceTarget target, bool anime = false, string user = "jane")
         {
             Arr.Log.Clear();
-            var settings = ArrInstanceService.TargetSettingsOf(target);
-            return await Sender.SendAsync(new RequestSendInput(request, target, user, anime, settings.QualityProfileId, settings.RootFolderPath, settings.Tags), Ct);
+            return await Sender.SendAsync(SendContext(request, target, user, anime), Ct);
         }
 
         public List<string> Calls() => [.. Arr.Log.Select(r => r.WithHost)];
@@ -115,7 +119,7 @@ public sealed class ArrRequestSenderTests(PostgresFixture postgres)
 
         var result = await rig.SendAsync(Movie("603"), target);
 
-        Assert.Equal(RequestSendResult.Sent(radarr, 9001), result);
+        Assert.Equal(RequestSendResult.Sent(radarr, "9001"), result);
         Assert.Equal(
             ["GET radarr.test/api/v3/movie?tmdbId=603", "GET radarr.test/api/v3/movie/lookup/tmdb?tmdbId=603", "POST radarr.test/api/v3/movie"],
             rig.Calls());
@@ -128,7 +132,7 @@ public sealed class ArrRequestSenderTests(PostgresFixture postgres)
 
         // A repeat finds the entry first and never posts twice.
         var again = await rig.SendAsync(Movie("603"), target);
-        Assert.Equal(RequestSendResult.Sent(radarr, 9001), again);
+        Assert.Equal(RequestSendResult.Sent(radarr, "9001"), again);
         Assert.Equal(["GET radarr.test/api/v3/movie?tmdbId=603", "PUT radarr.test/api/v3/movie/editor", "POST radarr.test/api/v3/command"], rig.Calls());
         Assert.Equal("""{"movieIds":[9001],"monitored":true}""", rig.Body(HttpMethod.Put, "/api/v3/movie/editor").ToJsonString());
         Assert.Equal("""{"name":"MoviesSearch","movieIds":[9001]}""", rig.Body(HttpMethod.Post, "/api/v3/command").ToJsonString());
@@ -149,7 +153,7 @@ public sealed class ArrRequestSenderTests(PostgresFixture postgres)
 
         var result = await rig.SendAsync(Movie("438631", is4K: true), uhd);
 
-        Assert.Equal(RequestSendResult.Sent(radarr, 77), result);
+        Assert.Equal(RequestSendResult.Sent(radarr, "77"), result);
         Assert.Equal(["GET radarr.test/api/v3/movie?tmdbId=438631", "PUT radarr.test/api/v3/movie/editor", "POST radarr.test/api/v3/command"], rig.Calls());
         Assert.Equal("""{"movieIds":[77],"monitored":true,"qualityProfileId":9,"moveFiles":false}""", rig.Body(HttpMethod.Put, "/api/v3/movie/editor").ToJsonString());
         Assert.Equal("""{"name":"MoviesSearch","movieIds":[77]}""", rig.Body(HttpMethod.Post, "/api/v3/command").ToJsonString());
@@ -158,7 +162,7 @@ public sealed class ArrRequestSenderTests(PostgresFixture postgres)
 
         // A 4K profile is never moved down, and a profile of no standard target stays as it is.
         var again = await rig.SendAsync(Movie("438631"), uhd);
-        Assert.Equal(RequestSendResult.Sent(radarr, 77), again);
+        Assert.Equal(RequestSendResult.Sent(radarr, "77"), again);
         Assert.Equal("""{"movieIds":[77],"monitored":true}""", rig.Body(HttpMethod.Put, "/api/v3/movie/editor").ToJsonString());
     }
 
@@ -179,20 +183,20 @@ public sealed class ArrRequestSenderTests(PostgresFixture postgres)
         scenario.RefuseCreate = false;
         rig.Arr.DownHosts["radarr.test"] = true;
         var down = await rig.SendAsync(Movie("11"), target);
-        Assert.Equal((false, RequestErrors.ArrUnreachable, (Guid?)null), (down.Success, down.FailureCode, down.InstanceId));
+        Assert.Equal((false, RequestErrors.ArrUnreachable, (Guid?)null), (down.Success, down.FailureCode, down.ServiceId));
         Assert.Equal(["GET radarr.test/api/v3/movie?tmdbId=11"], rig.Calls());
 
         rig.Arr.DownHosts.Clear();
         scenario.TimeoutAfterCreate = true;
         var timedOut = await rig.SendAsync(Movie("11"), target);
-        Assert.Equal(RequestSendResult.Sent(radarr, 9001), timedOut);
+        Assert.Equal(RequestSendResult.Sent(radarr, "9001"), timedOut);
         Assert.Equal(
             ["GET radarr.test/api/v3/movie?tmdbId=11", "GET radarr.test/api/v3/movie/lookup/tmdb?tmdbId=11", "POST radarr.test/api/v3/movie", "GET radarr.test/api/v3/movie?tmdbId=11"],
             rig.Calls());
 
         // A retry after the timeout finds the entry: still one entry, no second POST, no search (searchOnAdd off).
         var retry = await rig.SendAsync(Movie("11"), target);
-        Assert.Equal(RequestSendResult.Sent(radarr, 9001), retry);
+        Assert.Equal(RequestSendResult.Sent(radarr, "9001"), retry);
         Assert.Equal(["GET radarr.test/api/v3/movie?tmdbId=11", "PUT radarr.test/api/v3/movie/editor"], rig.Calls());
         Assert.Single(scenario.Movies);
     }
@@ -259,7 +263,7 @@ public sealed class ArrRequestSenderTests(PostgresFixture postgres)
 
         var result = await rig.SendAsync(Show("121361", 3, 1), target);
 
-        Assert.Equal(RequestSendResult.Sent(sonarr, 9001), result);
+        Assert.Equal(RequestSendResult.Sent(sonarr, "9001"), result);
         Assert.Equal(
             ["GET sonarr.test/api/v3/series?tvdbId=121361", "GET sonarr.test/api/v3/series/lookup?term=tvdb:121361", "POST sonarr.test/api/v3/series"],
             rig.Calls());
@@ -306,7 +310,7 @@ public sealed class ArrRequestSenderTests(PostgresFixture postgres)
 
         var result = await rig.SendAsync(Show("81189", 3), target);
 
-        Assert.Equal(RequestSendResult.Sent(sonarr, 41), result);
+        Assert.Equal(RequestSendResult.Sent(sonarr, "41"), result);
         Assert.Equal(
         [
             "GET sonarr.test/api/v3/series?tvdbId=81189", "POST sonarr.test/api/v3/seasonpass", "GET sonarr.test/api/v3/episode?seriesId=41",
@@ -341,12 +345,144 @@ public sealed class ArrRequestSenderTests(PostgresFixture postgres)
         request.Is4K = true;
         var result = await rig.SendAsync(request, uhd);
 
-        Assert.Equal(RequestSendResult.Sent(sonarr, 41), result);
+        Assert.Equal(RequestSendResult.Sent(sonarr, "41"), result);
         Assert.Equal("""{"seriesIds":[41],"qualityProfileId":8,"moveFiles":false}""", rig.Body(HttpMethod.Put, "/api/v3/series/editor").ToJsonString());
         Assert.Equal(
             ["""{"name":"SeasonSearch","seriesId":41,"seasonNumber":1}""", """{"name":"SeasonSearch","seriesId":41,"seasonNumber":2}"""],
             rig.Arr.Log.Where(r => r.Path == "/api/v3/command").Select(r => r.Body));
         Assert.Equal((8, "standard"), ((int)scenario.Series.Single()!["qualityProfileId"]!, (string?)scenario.Series.Single()!["seriesType"]));
         Assert.DoesNotContain(rig.Arr.Log, r => r.Method == HttpMethod.Post && r.Path == "/api/v3/series");
+    }
+
+    private static ServiceRecord Service(Guid id, string kind) =>
+        new(id, kind, "Main", $"http://{kind}.test", "{}", [ServiceRules.RequestBackend, ServiceRules.MediaManager], true, true, 1);
+
+    /// <summary>The context the request service builds for a request without overrides (decision 7).</summary>
+    internal static RequestSendContext SendContext(MediaRequest request, ExternalServiceTarget target, string userName, bool anime) => new()
+    {
+        RequestId = request.Id,
+        ContentKind = RequestTargetKeys.ContentKindOf(request.Kind),
+        CatalogueProviderId = request.CatalogueProvider,
+        CatalogueKey = request.CatalogueKey,
+        AlternateIds = request.AlternateIds ?? new Dictionary<string, string>(),
+        Seasons = request.Seasons?.Select(n => new RequestSendSeason(n, request.AiredEpisodes?.GetValueOrDefault(n) ?? [])).ToList(),
+        Quality = RequestTargetKeys.QualityOf(request.Is4K),
+        Service = Service(target.ServiceId, request.Kind == DiscoverKind.Movie ? ArrAddon.Radarr : ArrAddon.Sonarr),
+        TargetSettingsJson = target.Settings,
+        OverridesJson = request.TargetSettings,
+        IsAnime = anime,
+        UserId = request.UserId,
+        UserName = userName,
+    };
+
+    private static string Ids(RequestHolding holding) => string.Join(',', holding.CatalogueIds.Select(c => $"{c.Key}:{c.Value}"));
+
+    private static RequestSendContext Context(Guid service, string contentKind, ExternalServiceTarget target, string? overrides = null) => new()
+    {
+        RequestId = Guid.Parse("01938a2b-0000-7000-8000-0000000000aa"),
+        ContentKind = contentKind,
+        CatalogueProviderId = TransitionalCatalogue.TmdbProviderId,
+        CatalogueKey = "1399",
+        Quality = ServiceRules.Standard,
+        Service = Service(service, contentKind == ServiceRules.Movie ? "radarr" : "sonarr"),
+        TargetSettingsJson = target.Settings,
+        OverridesJson = overrides,
+        UserId = UserId,
+        UserName = "jane",
+    };
+
+    [Fact]
+    public async Task The_backend_sends_a_context_with_its_overrides_and_the_anime_hint_through_the_sender()
+    {
+        await using var rig = await Rig.StartAsync(postgres, "sonarr.test");
+        var sonarr = await rig.InstanceAsync(ArrKind.Sonarr, "sonarr.test");
+        var target = await rig.TargetAsync(sonarr, new { name = "HD", isDefault = true, qualityProfileId = 4, rootFolderPath = "/tv", tags = new[] { 7 }, animeQualityProfileId = 8, animeRootFolderPath = "/anime", animeTags = new[] { 2 } });
+        rig.Scenario("sonarr.test").Lookups.Add(SeriesLookup(121361, 2));
+        var backend = rig.Backend("sonarr");
+        Assert.Equal(["sonarr", "radarr"], rig.Running.Host.Services.GetServices<IBuiltInRequestBackend>().Select(b => b.Kind));
+
+        // An overridden profile turns the anime profile, root and tags off; the series type follows the anime hint.
+        rig.Arr.Log.Clear();
+        var sent = await backend.SendAsync(Context(sonarr, ServiceRules.Series, target, """{"qualityProfileId":4}""") with
+        {
+            AlternateIds = new Dictionary<string, string> { ["tvdb"] = "121361" },
+            Seasons = [new RequestSendSeason(2, [1, 2])],
+            IsAnime = true,
+        }, Ct);
+
+        Assert.Equal((true, "9001"), (sent.Success, sent.EntryKey));
+        var body = rig.Body(HttpMethod.Post, "/api/v3/series");
+        Assert.Equal((4, "/tv", "[7]", "anime"), ((int)body["qualityProfileId"]!, (string?)body["rootFolderPath"], body["tags"]!.ToJsonString(), (string?)body["seriesType"]));
+        Assert.Equal("""[{"seasonNumber":0,"monitored":false},{"seasonNumber":1,"monitored":false},{"seasonNumber":2,"monitored":true}]""", body["seasons"]!.ToJsonString());
+
+        // Without the tvdb alternate id: the sender's refusal with its code and message, no call.
+        rig.Arr.Log.Clear();
+        var refused = await backend.SendAsync(Context(sonarr, ServiceRules.Series, target) with { Seasons = [new RequestSendSeason(1, [1])] }, Ct);
+        Assert.Equal((false, RequestErrors.ArrRefused, "The request has no valid TVDB id."), (refused.Success, refused.Code, refused.Message));
+        Assert.Empty(rig.Calls());
+    }
+
+    [Fact]
+    public async Task Entry_states_queue_and_holdings_come_from_the_request_sync_calls()
+    {
+        await using var rig = await Rig.StartAsync(postgres, "sonarr.test", "radarr.test");
+        var sonarr = await rig.InstanceAsync(ArrKind.Sonarr, "sonarr.test");
+        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
+        var scenario = rig.Scenario("sonarr.test");
+        // Season 1 complete, season 2 one of two files (monitored), season 3 without files (unmonitored).
+        var series = SeriesEntry(41, 81189, 4, (1, true), (2, true), (3, false));
+        foreach (var (index, files) in new[] { (0, 2), (1, 1), (2, 0) })
+            series["seasons"]![index]!["statistics"] = new JsonObject { ["episodeCount"] = 2, ["episodeFileCount"] = files, ["totalEpisodeCount"] = 2 };
+        scenario.Series.Add(series);
+        scenario.Queue.Add(new JsonObject { ["seriesId"] = 41, ["seasonNumber"] = 2, ["size"] = 100, ["sizeleft"] = 25, ["estimatedCompletionTime"] = "2026-12-22T10:00:00Z" });
+        scenario.Queue.Add(new JsonObject { ["seriesId"] = 50, ["size"] = 100, ["sizeleft"] = 100 });
+        var backend = rig.Backend("sonarr");
+        var service = Service(sonarr, "sonarr");
+        RequestEntryQuery[] queries =
+        [
+            RequestEntryQuery.Of("41", ServiceRules.Series, [1]),
+            RequestEntryQuery.Of("41", ServiceRules.Series, [2, 1]),
+            RequestEntryQuery.Of("41", ServiceRules.Series, []),
+            RequestEntryQuery.Of("42", ServiceRules.Series, [1]),
+            RequestEntryQuery.Of("x41", ServiceRules.Series, [1]),
+        ];
+
+        rig.Arr.Log.Clear();
+        var states = await backend.GetEntryStatesAsync(service, queries, Ct);
+
+        Assert.True(states.IsOk);
+        Assert.Equal(
+            [RequestEntryState.Complete, RequestEntryState.Incomplete, RequestEntryState.Incomplete, RequestEntryState.Gone, RequestEntryState.Gone],
+            queries.Select(q => states.Value![q]));
+        Assert.Equal(["GET sonarr.test/api/v3/series"], rig.Calls());
+
+        var queue = await backend.GetQueueAsync(service, ["41", "x"], Ct);
+        Assert.Equal([new RequestQueueEntry("41", 0.75, new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero))], queue.Value!);
+
+        var holdings = await backend.ListHoldingsAsync(service, Ct);
+        var holding = Assert.Single(holdings.Value!);
+        Assert.Equal(("41", "series", "tvdb:81189", "4", "1,2"),
+            (holding.EntryKey, holding.ContentKind, Ids(holding), holding.QualityKey, string.Join(',', holding.HeldSeasons!)));
+
+        // A service of the other kind or an unknown id is not this backend's; a host that is down does not answer.
+        Assert.Equal((false, ArrErrors.NotFound), ((await backend.GetEntryStatesAsync(Service(radarr, "radarr"), queries, Ct)).IsOk,
+            (await backend.ListHoldingsAsync(Service(Guid.NewGuid(), "sonarr"), Ct)).Code));
+        rig.Arr.DownHosts["sonarr.test"] = true;
+        Assert.Equal((false, ArrErrors.Unreachable), ((await backend.GetQueueAsync(service, ["41"], Ct)).IsOk, (await backend.GetEntryStatesAsync(service, queries, Ct)).Code));
+    }
+
+    [Fact]
+    public async Task Advanced_options_list_the_profiles_roots_and_tags_of_the_instance()
+    {
+        await using var rig = await Rig.StartAsync(postgres, "radarr.test");
+        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
+        var backend = rig.Backend("radarr");
+
+        var options = (await backend.GetAdvancedOptionsAsync(Service(radarr, "radarr"), ServiceRules.Movie, Ct))!.Value!;
+
+        Assert.Equal("6:HD-1080p,9:Ultra-HD|/movies|3:family,5:4k",
+            $"{string.Join(',', options.Profiles.Select(p => $"{p.Id}:{p.Name}"))}|{string.Join(',', options.RootFolders)}|{string.Join(',', options.Tags.Select(t => $"{t.Id}:{t.Name}"))}");
+        rig.Arr.DownHosts["radarr.test"] = true;
+        Assert.Equal(ArrErrors.Unreachable, (await backend.GetAdvancedOptionsAsync(Service(radarr, "radarr"), ServiceRules.Movie, Ct))!.Code);
     }
 }

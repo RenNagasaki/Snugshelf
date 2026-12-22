@@ -207,6 +207,14 @@
           "xunit.v3.runner.common": "[4.0.3]"
         }
       },
+      "snugshelf.addons.abstractions": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.0, )",
+          "Microsoft.Extensions.Options": "[10.0.0, )"
+        }
+      },
       "snugshelf.core": {
         "type": "Project",
         "dependencies": {
@@ -223,6 +231,7 @@
       "snugshelf.integrations": {
         "type": "Project",
         "dependencies": {
+          "Snugshelf.Addons.Abstractions": "[1.5.0, )",
           "Snugshelf.Data": "[0.1.0-dev, )"
         }
       },

@@ -55,18 +55,51 @@ public sealed record CleanupRunJobParameters(
 public sealed record TrashPurgeJobParameters(Guid? EntryId = null);
 
 /// <summary>
-/// Eine selbst gelöschte oder verschobene Datei (<c>CleanupCandidate.FilesDeleted</c>). <c>DeleteViaArr</c> records the owning
-/// instance and its *arr entry (D145), so later steps never resolve owners again.
+/// Eine selbst gelöschte oder verschobene Datei (<c>CleanupCandidate.FilesDeleted</c>). A deletion through a media manager
+/// records the owning service and the manager's opaque file and entry keys (D145, decision 3 of contract 1.5.0), so later
+/// steps never resolve owners again.
 /// </summary>
-public sealed record CleanupDeletedFile(Guid MediaFileId, string Path, long Size, int? ArrFileId = null, Guid? InstanceId = null, int? ArrEntryId = null);
+public sealed record CleanupDeletedFile(Guid MediaFileId, string Path, long Size, string? FileKey = null, Guid? ServiceId = null, string? EntryKey = null)
+{
+    /// <summary>
+    /// The element still carries a name from before <c>ManagerEntryKeys</c> (<c>arrFileId</c>, <c>instanceId</c>,
+    /// <c>arrEntryId</c>): its keys are unknown, never read as missing.
+    /// </summary>
+    [JsonIgnore]
+    public bool LegacyKeys { get; init; }
+}
 
 /// <summary>JSON von <c>CleanupCandidate.FilesDeleted</c>.</summary>
 public static class CleanupFiles
 {
-    public static IReadOnlyList<CleanupDeletedFile> Read(string? json) =>
-        string.IsNullOrWhiteSpace(json) ? [] : JsonSerializer.Deserialize<List<CleanupDeletedFile>>(json, CleanupConditions.Json) ?? [];
+    private static readonly string[] LegacyNames = ["arrFileId", "instanceId", "arrEntryId"];
+
+    public static IReadOnlyList<CleanupDeletedFile> Read(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return [];
+        using var document = JsonDocument.Parse(json);
+        if (document.RootElement.ValueKind != JsonValueKind.Array)
+            return [];
+        var files = new List<CleanupDeletedFile>(document.RootElement.GetArrayLength());
+        foreach (var element in document.RootElement.EnumerateArray())
+        {
+            var file = element.Deserialize<CleanupDeletedFile>(CleanupConditions.Json);
+            if (file is null)
+                continue;
+            files.Add(IsLegacy(element) ? file with { LegacyKeys = true } : file);
+        }
+        return files;
+    }
 
     public static string Write(IEnumerable<CleanupDeletedFile> files) => JsonSerializer.Serialize(files, CleanupConditions.Json);
+
+    /// <summary>Whether <paramref name="files"/> written as JSON fit <see cref="CleanupCandidate.MaxFilesDeletedLength"/>.</summary>
+    public static bool Fits(IEnumerable<CleanupDeletedFile> files) => Write(files).Length <= CleanupCandidate.MaxFilesDeletedLength;
+
+    private static bool IsLegacy(JsonElement element) =>
+        element.ValueKind == JsonValueKind.Object
+        && element.EnumerateObject().Any(p => LegacyNames.Any(n => string.Equals(p.Name, n, StringComparison.OrdinalIgnoreCase)));
 }
 
 /// <summary>
@@ -89,6 +122,9 @@ public static class CleanupErrors
     public const string RuleHistoryBaselineMissing = "cleanup.rule.history_baseline_missing";
     public const string RuleReadOnlyMount = "cleanup.rule.read_only_mount";
     public const string RuleArrMissing = "cleanup.rule.arr_missing";
+
+    /// <summary>Arming refused: the rule needs a media manager that is not available (ADDONS.md 9.2).</summary>
+    public const string RuleManagerUnavailable = "cleanup.rule.manager_unavailable";
 
     public const string RunNotFound = "cleanup.run_not_found";
     public const string RunNotPaused = "cleanup.run_not_paused";

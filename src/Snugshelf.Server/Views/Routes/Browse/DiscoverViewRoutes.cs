@@ -108,7 +108,7 @@ public sealed class DiscoverTitleViewRoute(DiscoverService discover, IRequestSer
         };
 
         var buttons = new List<Block>();
-        if (RequestableTitles.CanRequest(view.Rights, catalogueId))
+        if (RequestableTitles.CanRequest(view.Rights, view.Requestable))
             buttons.Add(ViewBlocks.Button(Text(TextKeys.BrowseTitleRequest), new PresentAction { Route = api + "/request" }, style: "primary"));
         var wish = ValueMap.Of(("kind", request.Values["kind"]), ("catalogueId", catalogueId.ToString()));
         buttons.Add(ViewBlocks.Button(Text(TextKeys.BrowseTitleWatchlist), new ToggleAction
@@ -201,7 +201,7 @@ public sealed class RequestSheetViewRoute(DiscoverService discover, IRequestServ
             return request.Document(null, ViewKind.Sheet, [BrowseBlocks.EmptySection("unavailable", ViewBlocks.EmptyState(Text(TextKeys.BrowseTitleUnavailable)))]);
         var title = texts.Format(language, TextKeys.BrowseRequestTitle, new Dictionary<string, object?> { ["title"] = view.Title });
         var rights = view.Rights;
-        if (!RequestableTitles.CanRequest(rights, catalogueId))
+        if (!RequestableTitles.CanRequest(rights, view.Requestable))
             return request.Document(title, ViewKind.Sheet, [BrowseBlocks.EmptySection("forbidden", ViewBlocks.EmptyState(Text(TextKeys.BrowseRequestForbidden)))]);
 
         var is4K = !rights.CanRequest;

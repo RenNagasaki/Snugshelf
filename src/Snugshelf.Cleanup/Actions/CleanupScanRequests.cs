@@ -16,7 +16,7 @@ public sealed class CleanupScanRequests(IJobScheduler scheduler, IEventBus event
         ArgumentNullException.ThrowIfNull(files);
         if (files.Count == 0)
             return;
-        var folders = files.Select(f => ArrPaths.Parent(f.Path)).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        var folders = files.Select(f => LocalPaths.Parent(f.Path)).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
         var ids = files.Select(f => f.MediaFileId).Distinct().ToList();
         var parameters = new ScanJobParameters(folders, ScanTriggers.Cleanup, ids);
         await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.Scan, JobTargetTypes.Library, libraryId, parameters), cancellationToken).ConfigureAwait(false);
@@ -31,7 +31,7 @@ public sealed class CleanupScanRequests(IJobScheduler scheduler, IEventBus event
     public async Task EnqueueRestoredAsync(Guid libraryId, string path, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
-        if (ArrPaths.Parent(path) is not { } folder)
+        if (LocalPaths.Parent(path) is not { } folder)
             return;
         var parameters = new ScanJobParameters([folder], ScanTriggers.Cleanup);
         await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.Scan, JobTargetTypes.Library, libraryId, parameters), cancellationToken).ConfigureAwait(false);

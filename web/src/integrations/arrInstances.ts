@@ -63,7 +63,7 @@ export function draftFrom(instance: ArrInstanceView | undefined): ArrDraft {
   };
 }
 
-/** Same comparison as `ArrPaths.TrimEnd` on the server: trimmed, trailing separators off, a lone `/` stays. */
+/** Same comparison as `LocalPaths.TrimEnd` on the server: trimmed, trailing separators off, a lone `/` stays. */
 export function normalizeArrPath(path: string): string {
   let trimmed = path.trim();
   const minimum = trimmed.startsWith('/') ? 1 : 0;

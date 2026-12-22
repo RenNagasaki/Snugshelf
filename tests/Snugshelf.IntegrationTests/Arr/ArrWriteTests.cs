@@ -2,7 +2,6 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Cleanup.ArrDelete;
 using Snugshelf.IntegrationTests.Postgres;

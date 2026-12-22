@@ -8,7 +8,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
@@ -202,7 +201,7 @@ public sealed class ArrBulkBenchmark(PostgresFixture postgres)
         int fromArr;
         await using (var context = await host.ContextAsync())
         {
-            fromArr = await context.Items.CountAsync(i => i.LibraryId == library.Id && i.AddedAtSource == AddedAtSource.Provider && i.AddedAtProvider == TransitionalAddedAtProviders.Arr
+            fromArr = await context.Items.CountAsync(i => i.LibraryId == library.Id && i.AddedAtSource == AddedAtSource.Provider && i.AddedAtProvider == ArrAddon.AddonId
                 && (i.Kind == VideoKinds.Episode || i.Kind == VideoKinds.Movie), Ct);
         }
         static string PathOf(string request) => request[request.IndexOf('/', StringComparison.Ordinal)..];

@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
+using Snugshelf.Integrations.Arr;
 
 namespace Snugshelf.IntegrationTests.Arr;
 
@@ -31,7 +31,8 @@ internal static class ArrRows
 {
     public static ExternalService Service(ArrKind kind, string name, string baseUrl, DateTimeOffset createdAt, string secret = "x") => new()
     {
-        AddonId = TransitionalArr.AddonId, Kind = ArrKinds.ToKey(kind), Name = name, BaseUrl = baseUrl, SecretEncrypted = secret, CreatedAt = createdAt,
+        AddonId = ArrAddon.AddonId, Kind = ArrKinds.ToKey(kind), Name = name, BaseUrl = baseUrl, SecretEncrypted = secret, CreatedAt = createdAt,
+        Points = "request-backend,media-manager",
     };
 
     public static ExternalServiceTarget Target(

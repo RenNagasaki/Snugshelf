@@ -274,7 +274,7 @@ public sealed class ExternalPendingAction : Entity
     /// <summary>The owning addon's action kind (*arr: <c>unmonitor-movie</c>, <c>-episode</c>, <c>-season</c>, <c>-series</c>).</summary>
     public required string ActionKind { get; set; }
 
-    /// <summary>JSON of the owning addon (*arr: <c>ArrUnmonitorIds</c>).</summary>
+    /// <summary>JSON of the owning addon (*arr: the entry ids of the unmonitor duty).</summary>
     public string Payload { get; set; } = "{}";
 
     public Guid? LibraryId { get; set; }

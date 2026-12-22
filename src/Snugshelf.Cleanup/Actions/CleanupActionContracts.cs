@@ -43,10 +43,10 @@ public sealed class CleanupRunCache
 }
 
 /// <summary>
-/// Eine Datei, die gelöscht oder verschoben werden soll (bei <c>DeleteViaArr</c> mit der Datei-ID und Größe aus *arr, dazu
-/// die besitzende Instanz und ihr Eintrag, D145).
+/// Eine Datei, die gelöscht oder verschoben werden soll (bei einer Löschung über einen Media-Manager mit dessen Datei-Schlüssel
+/// und Größe, dazu der besitzende Service und sein Eintrag, D145; the keys are the manager's opaque strings).
 /// </summary>
-public sealed record CleanupPlannedFile(Guid MediaFileId, string Path, long Size, int? ArrFileId = null, Guid? InstanceId = null, int? ArrEntryId = null);
+public sealed record CleanupPlannedFile(Guid MediaFileId, string Path, long Size, string? FileKey = null, Guid? ServiceId = null, string? EntryKey = null);
 
 /// <summary>
 /// Plan vor dem ersten Löschen: Dateien und Bytes für <c>MaxBytesPerRun</c> (bei *arr deren <c>size</c>, D20 Punkt 5).

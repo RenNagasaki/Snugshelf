@@ -6,7 +6,9 @@ namespace Snugshelf.ArchitectureTests;
 /// referenziert die beiden Provider. Fachmodule kennen einander nicht. The addon contract references nothing of the
 /// solution; the server and the built-in library types (<c>Snugshelf.LibraryTypes.Video</c>, which implement the
 /// contract's library type, D168 (2)) reference it (D160), and so does <c>Snugshelf.Metadata</c>, whose built-in NFO and
-/// TMDB providers implement the contract's metadata and catalogue providers (D169).
+/// TMDB providers implement the contract's metadata and catalogue providers (D169). <c>Snugshelf.Integrations</c> (the
+/// built-in *arr request backend and media manager) and <c>Snugshelf.Cleanup</c> (deletion through a media manager) use
+/// the request backend and media manager contract (contract 1.5.0).
 /// </summary>
 public static class Layering
 {
@@ -18,14 +20,16 @@ public static class Layering
     public const string AddonsAbstractions = "Snugshelf.Addons.Abstractions";
     public const string LibraryTypesVideo = "Snugshelf.LibraryTypes.Video";
     public const string Metadata = "Snugshelf.Metadata";
+    public const string Cleanup = "Snugshelf.Cleanup";
+    public const string Integrations = "Snugshelf.Integrations";
 
     public static readonly IReadOnlyList<string> Modules =
     [
         "Snugshelf.Scanning",
         Metadata,
         "Snugshelf.Streaming",
-        "Snugshelf.Cleanup",
-        "Snugshelf.Integrations",
+        Cleanup,
+        Integrations,
         "Snugshelf.Import",
         LibraryTypesVideo,
     ];
@@ -53,7 +57,7 @@ public static class Layering
         else if (project is DataPostgres or DataSqlite || Modules.Contains(project))
         {
             allowed.UnionWith([Data, Core]);
-            if (project is LibraryTypesVideo or Metadata)
+            if (project is LibraryTypesVideo or Metadata or Cleanup or Integrations)
                 allowed.Add(AddonsAbstractions);
         }
         else if (project == Server)

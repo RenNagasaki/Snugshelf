@@ -6,7 +6,6 @@ using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items;
 using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
@@ -15,6 +14,7 @@ using Snugshelf.Data.Lifecycle;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Integrations.Arr;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.IntegrationTests.Arr;
 

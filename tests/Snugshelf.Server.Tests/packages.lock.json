@@ -638,6 +638,7 @@
       "snugshelf.cleanup": {
         "type": "Project",
         "dependencies": {
+          "Snugshelf.Addons.Abstractions": "[1.5.0, )",
           "Snugshelf.Data": "[0.1.0-dev, )"
         }
       },
@@ -677,13 +678,14 @@
       "snugshelf.integrations": {
         "type": "Project",
         "dependencies": {
+          "Snugshelf.Addons.Abstractions": "[1.5.0, )",
           "Snugshelf.Data": "[0.1.0-dev, )"
         }
       },
       "snugshelf.librarytypes.video": {
         "type": "Project",
         "dependencies": {
-          "Snugshelf.Addons.Abstractions": "[1.4.0, )",
+          "Snugshelf.Addons.Abstractions": "[1.5.0, )",
           "Snugshelf.Data": "[0.1.0-dev, )"
         }
       },
@@ -692,7 +694,7 @@
         "dependencies": {
           "SkiaSharp": "[4.157.0, )",
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.157.0, )",
-          "Snugshelf.Addons.Abstractions": "[1.4.0, )",
+          "Snugshelf.Addons.Abstractions": "[1.5.0, )",
           "Snugshelf.Data": "[0.1.0-dev, )"
         }
       },
@@ -710,7 +712,7 @@
           "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",
           "Microsoft.IdentityModel.JsonWebTokens": "[8.23.0, )",
           "Serilog.AspNetCore": "[10.0.0, )",
-          "Snugshelf.Addons.Abstractions": "[1.4.0, )",
+          "Snugshelf.Addons.Abstractions": "[1.5.0, )",
           "Snugshelf.Cleanup": "[0.1.0-dev, )",
           "Snugshelf.Data.Postgres": "[0.1.0-dev, )",
           "Snugshelf.Data.Sqlite": "[0.1.0-dev, )",

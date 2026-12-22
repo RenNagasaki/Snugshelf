@@ -8,13 +8,14 @@ using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
+using Snugshelf.IntegrationTests.Addons;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Integrations.Arr;
 using Snugshelf.Integrations.Sync;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Discover;
@@ -336,7 +337,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres, s =>
         {
             FakeProviders.Use(s, web);
-            s.AddSingleton<IRequestDownloads>(new FixedDownloads(() => [new RequestDownload(instance, 7, 0.42, null)]));
+            s.AddSingleton<IRequestDownloads>(new FixedDownloads(() => [new RequestDownload(instance, "7", 0.42, null)]));
         });
         instance = await InstanceAsync(host, ArrKind.Radarr);
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
@@ -395,7 +396,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         {
             FakeProviders.Use(s, web);
             FreezeLibrarySync(s);
-            s.AddSingleton<IRequestDownloads>(new FixedDownloads(() => [new RequestDownload(radarr, 302, 0.42, null), new RequestDownload(radarr, 999, 0.9, null)]));
+            s.AddSingleton<IRequestDownloads>(new FixedDownloads(() => [new RequestDownload(radarr, "302", 0.42, null), new RequestDownload(radarr, "999", 0.9, null)]));
         });
         radarr = await InstanceAsync(host, ArrKind.Radarr);
         await TargetAsync(host, radarr, ArrKind.Radarr);
@@ -490,6 +491,53 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         // Cards match by TMDB id only.
         var card = await host.ReadAsync<DiscoverView>(await host.SendAsync(HttpMethod.Get, "/discover?category=shows&list=popular", userId: user));
         Assert.Equal((QualityState.Partial, QualityState.Partial), States(card.Items.Single().Availability));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_bookdb_title_held_by_an_addon_backend_service_is_requested_in_the_quality_the_backend_reads(DatabaseKind kind)
+    {
+        var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        await AddonFixtures.InstallAsync(db, AddonFixture.Library);
+        await AddonFixtures.InstallAsync(db, AddonFixture.Full);
+        await using var host = await AddonFixtures.StartAsync(db, s =>
+        {
+            FakeProviders.Use(s, new FakeWeb(), withTmdb: false);
+            FreezeLibrarySync(s);
+        });
+        Guid shop;
+        await using (var context = await host.ContextAsync())
+        {
+            var service = new ExternalService
+            {
+                AddonId = AddonFixture.Full.Id, Kind = "bookshop", Name = "Shop", BaseUrl = "http://shop.example.org", SecretEncrypted = "",
+                Points = "request-backend", CreatedAt = DateTimeOffset.UtcNow,
+            };
+            context.ExternalServices.Add(service);
+            context.ExternalServiceTargets.Add(new ExternalServiceTarget
+            {
+                ServiceId = service.Id, ContentKind = "series", Name = "Main", Quality = "standard", IsDefault = true, Settings = """{"shelf":"main"}""",
+                CreatedAt = DateTimeOffset.UtcNow,
+            });
+            var holding = new ExternalHolding
+            {
+                ServiceId = service.Id, ExternalEntryKey = "b-7", ContentKind = "series", QualityKey = "uhd", HeldSeasons = [1, 2], SyncedAt = DateTimeOffset.UtcNow,
+            };
+            context.ExternalHoldings.Add(holding);
+            context.ExternalHoldingCatalogueIds.Add(new ExternalHoldingCatalogueId { HoldingId = holding.Id, Provider = "bookdb", Key = "long-road" });
+            await context.SaveChangesAsync(Ct);
+            shop = service.Id;
+        }
+
+        var held = await host.Host.Services.GetRequiredService<IHeldTitles>().HeldForTitleAsync(DiscoverKind.Show, CatalogueId.FromStored("bookdb", "long-road"), null, Ct);
+        Assert.Equal((true, shop, "b-7", "1,2"), (Assert.Single(held).Is4K, held[0].ServiceId, held[0].EntryKey, string.Join(',', held[0].Seasons!)));
+
+        var view = await host.ReadAsync<DiscoverTitleView>(await host.SendAsync(HttpMethod.Get, "/discover/show/bookdb:long-road"));
+        Assert.Equal((QualityState.None, QualityState.Requested), States(view.Availability));
+        var page = await host.ReadAsync<DiscoverView>(await host.SendAsync(HttpMethod.Get, "/discover?provider=bookdb&list=new-books"));
+        Assert.Equal(
+            [("long-road", QualityState.None, QualityState.Requested), ("harbour", QualityState.None, QualityState.None)],
+            page.Items.Select(i => (i.CatalogueId.Key, i.Availability!.Standard.State, i.Availability.Uhd.State)));
     }
 
     [Theory]

@@ -5,12 +5,12 @@ using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Integrations.Arr;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.IntegrationTests.Arr;
 
@@ -311,7 +311,7 @@ public sealed class CleanupContractTests(PostgresFixture postgres)
         Guid candidateId;
         await using (var db = await host.ContextAsync())
             candidateId = await db.CleanupCandidates.Select(c => c.Id).SingleAsync(Ct);
-        var file = new CleanupDeletedFile(Guid.CreateVersion7(), Path.Combine(f.Folder, "e1.mkv"), 1, 11);
+        var file = new CleanupDeletedFile(Guid.CreateVersion7(), Path.Combine(f.Folder, "e1.mkv"), 1, "11");
         for (var i = 0; i < 2; i++)
         {
             await using var db = await host.ContextAsync();

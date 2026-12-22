@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Paths;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data.Integrations;
@@ -10,14 +9,15 @@ using Snugshelf.Integrations.Sync;
 namespace Snugshelf.Integrations;
 
 /// <summary>
-/// DI des Moduls <c>Integrations</c> (M1 Welle 1, Plan <c>m1-arr</c>): *arr-Instanzen, API-Client, <see cref="IPathMapper"/>,
-/// <see cref="IArrDateAdded"/> und die Entprellung der Webhook-Teil-Scans. Die Endpunkte liegen in <c>Server/Api/ArrEndpoints</c>.
+/// DI of the module <c>Integrations</c>: *arr instances and API client, <see cref="IPathMapper"/>, <see cref="IArrDateAdded"/>,
+/// the built-in request backend and media manager, request and holdings sync, and the *arr webhook. The endpoints live in
+/// <c>Server/Api/ArrEndpoints</c>; the webhook reports through <c>IServiceEventsFactory</c> and the partial scan debouncer,
+/// both registered by the addon host (decision 9).
 /// </summary>
 public static class IntegrationsModule
 {
     public static IServiceCollection AddSnugshelfIntegrations(this IServiceCollection services)
     {
-        services.AddOptions<ArrWebhookOptions>();
         services.AddHttpClient(ArrApi.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(100));
         services.AddSingleton<IPathMapper, ArrPathMapper>();
         services.AddSingleton<ArrSecrets>();
@@ -29,8 +29,6 @@ public static class IntegrationsModule
         services.AddSingleton<ArrInstanceService>();
         services.AddSingleton<IArrDateAdded, ArrDateAdded>();
         services.AddSingleton<IArrClient, ArrClient>();
-        services.AddSingleton<ArrScanDebouncer>();
-        services.AddHostedService(sp => sp.GetRequiredService<ArrScanDebouncer>());
         services.AddSingleton<ArrWebhookReceiver>();
         services.AddSnugshelfRequestSending();
         services.AddSnugshelfLibrarySync();
@@ -45,8 +43,11 @@ public static class IntegrationsModule
         services.AddSingleton<RequestViews>();
         services.AddSingleton<IRequestLockProbe, NoRequestLockProbe>();
         services.AddSingleton<IRequestService, RequestService>();
+        services.AddRequestBackendStates();
+        services.AddHeldTitles();
         services.AddOptions<RequestSyncOptions>();
-        services.AddSingleton<IArrRequestSender, ArrRequestSender>();
+        services.AddArrRequestBackend();
+        services.AddArrMediaManager();
         services.AddSingleton<RequestDownloadStore>();
         services.AddSingleton<IRequestDownloads>(sp => sp.GetRequiredService<RequestDownloadStore>());
         services.AddSingleton<RequestSync>();
@@ -56,15 +57,15 @@ public static class IntegrationsModule
         return services;
     }
 
-    /// <summary>The library sync (D148): the timer <c>arr-library-sync</c> and the participant for instance changes.</summary>
+    /// <summary>The holdings sync (D148, decision 7): the timer <c>arr-library-sync</c> and the participant for service changes.</summary>
     private static IServiceCollection AddSnugshelfLibrarySync(this IServiceCollection services)
     {
         services.AddOptions<ArrLibrarySyncOptions>();
-        services.AddSingleton<ArrLibrarySync>();
-        services.AddSingleton<ArrLibrarySyncService>();
-        services.AddSingleton<IArrLibrarySync>(sp => sp.GetRequiredService<ArrLibrarySyncService>());
-        services.AddHostedService(sp => sp.GetRequiredService<ArrLibrarySyncService>());
-        services.AddExternalServiceChangeParticipant<ArrLibraryInstanceChangeParticipant>();
+        services.AddSingleton<HoldingsSync>();
+        services.AddSingleton<HoldingsSyncService>();
+        services.AddSingleton<IHoldingsSync>(sp => sp.GetRequiredService<HoldingsSyncService>());
+        services.AddHostedService(sp => sp.GetRequiredService<HoldingsSyncService>());
+        services.AddExternalServiceChangeParticipant<HoldingsChangeParticipant>();
         return services;
     }
 }

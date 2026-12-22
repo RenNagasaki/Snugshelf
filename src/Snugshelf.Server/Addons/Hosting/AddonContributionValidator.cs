@@ -16,8 +16,8 @@ namespace Snugshelf.Server.Addons.Hosting;
 
 /// <summary>
 /// Step and export part names, read from instances because the contract declares them as properties, and the library
-/// types with the kinds they returned at load, the metadata and catalogue providers with their static members (fixed
-/// for the start).
+/// types with the kinds they returned at load, the metadata and catalogue providers, request backends and media managers
+/// with their static members (fixed for the start).
 /// </summary>
 public sealed record AddonNamedTypes(
     IReadOnlyList<(string Name, Type Type)> HousekeepingSteps,
@@ -26,7 +26,9 @@ public sealed record AddonNamedTypes(
     IReadOnlyList<(string Name, Type Type)> ExportParts,
     IReadOnlyList<AddonLibraryType> LibraryTypes,
     IReadOnlyList<AddonMetadataProvider> MetadataProviders,
-    IReadOnlyList<AddonCatalogueProvider> CatalogueProviders);
+    IReadOnlyList<AddonCatalogueProvider> CatalogueProviders,
+    IReadOnlyList<AddonRequestBackend> RequestBackends,
+    IReadOnlyList<AddonMediaManager> MediaManagers);
 
 /// <summary>A library type of an addon as read at load: the singleton instance and its kinds.</summary>
 public sealed record AddonLibraryType(string Name, ILibraryType Type, IReadOnlyList<KindDescriptor> Kinds);
@@ -45,7 +47,8 @@ public sealed record AddonTakenNames(BuiltInContributionNames BuiltIns, IReadOnl
 /// 1.3.0 adds (plan m8-ext-library-types scope 2): library type and kind names against the built-in types and earlier
 /// addons, valid role chains, engines, the English label, views only for own kinds and types, slots, route shapes,
 /// navigation and settings tab keys, notification kinds and endpoint names. Contract 1.4.0 adds the metadata and
-/// catalogue providers (D169, partial <c>AddonContributionValidator.Providers.cs</c>).
+/// catalogue providers (D169, partial <c>AddonContributionValidator.Providers.cs</c>), contract 1.5.0 the request backends
+/// and media managers (partial <c>AddonContributionValidator.Services.cs</c>).
 /// </summary>
 public static partial class AddonContributionValidator
 {
@@ -144,6 +147,7 @@ public static partial class AddonContributionValidator
         var libraryTypes = CheckLibraryTypes(contributions.LibraryTypes, services, texts, taken);
         CheckViews(manifest.Id, contributions, libraryTypes, taken.BuiltIns);
         var (metadataProviders, catalogueProviders) = CheckProviders(contributions, services, texts, taken, libraryTypes);
+        var (requestBackends, mediaManagers) = CheckServices(contributions, services, texts);
 
         var named = new AddonNamedTypes(
             Instances<IAddonHousekeepingStep>(services, contributions.HousekeepingSteps, s => s.Name),
@@ -152,7 +156,9 @@ public static partial class AddonContributionValidator
             Instances<IAddonExportPart>(services, contributions.ExportParts, p => p.Name),
             libraryTypes,
             metadataProviders,
-            catalogueProviders);
+            catalogueProviders,
+            requestBackends,
+            mediaManagers);
         Names("step", [.. named.HousekeepingSteps.Select(s => s.Name), .. named.RestoreFollowUpSteps.Select(s => s.Name), .. named.StartupSteps.Select(s => s.Name)]);
         Names("export part", named.ExportParts.Select(p => p.Name));
         if (named.ExportParts.FirstOrDefault(p => p.Name is "user" or "userItem") is { Name: { } reserved })
@@ -180,6 +186,8 @@ public static partial class AddonContributionValidator
         Listed(manifest, AddonContributes.NotificationKinds, contributions.NotificationKinds.Select(k => k.Name));
         Listed(manifest, AddonContributes.MetadataProviders, metadataProviders.Select(p => p.Id));
         Listed(manifest, AddonContributes.CatalogueProviders, catalogueProviders.Select(p => p.Id));
+        Listed(manifest, AddonContributes.RequestBackends, requestBackends.Select(b => b.Kind));
+        Listed(manifest, AddonContributes.MediaManagers, mediaManagers.Select(m => m.Kind));
         return named;
     }
 

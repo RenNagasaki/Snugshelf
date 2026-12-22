@@ -1,4 +1,5 @@
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations;
 
 namespace Snugshelf.Core.Items;
 
@@ -20,14 +21,14 @@ public static class AddedAtRules
 
     /// <summary>Für ein neu gefundenes Item.</summary>
     /// <param name="now">Fundzeitpunkt.</param>
-    /// <param name="arrDateAdded"><c>dateAdded</c> der Datei in der *arr-Instanz der Bibliothek.</param>
+    /// <param name="managerDateAdded">The earliest date added of the media managers with the reporting addon id.</param>
     /// <param name="nfoDateAdded"><c>&lt;dateadded&gt;</c> der NFO.</param>
     /// <param name="mtime">MTime der Datei.</param>
     /// <param name="initialScan">Der Ordner hat noch kein <c>InitialScanCompletedAt</c>.</param>
     public static AddedAtValue Resolve(
-        DateTimeOffset now, DateTimeOffset? arrDateAdded, DateTimeOffset? nfoDateAdded, DateTimeOffset mtime, bool initialScan)
+        DateTimeOffset now, ManagerDate? managerDateAdded, DateTimeOffset? nfoDateAdded, DateTimeOffset mtime, bool initialScan)
     {
-        if (Reliable(now, arrDateAdded, nfoDateAdded) is { } reliable)
+        if (Reliable(now, managerDateAdded, nfoDateAdded) is { } reliable)
             return reliable;
         if (initialScan && IsPlausible(mtime, now))
             return new(mtime, AddedAtSource.MTime);
@@ -39,11 +40,11 @@ public static class AddedAtRules
     /// ersetzt einen Wert mit Quelle <c>MTime</c> oder <c>Scan</c> in beide Richtungen. Belastbare Werte bleiben.
     /// </summary>
     public static AddedAtValue? Reapply(
-        AddedAtSource current, DateTimeOffset now, DateTimeOffset? arrDateAdded, DateTimeOffset? nfoDateAdded)
+        AddedAtSource current, DateTimeOffset now, ManagerDate? managerDateAdded, DateTimeOffset? nfoDateAdded)
     {
         if (current is not (AddedAtSource.MTime or AddedAtSource.Scan))
             return null;
-        return Reliable(now, arrDateAdded, nfoDateAdded);
+        return Reliable(now, managerDateAdded, nfoDateAdded);
     }
 
     /// <summary>
@@ -64,13 +65,13 @@ public static class AddedAtRules
         return imported < current ? new AddedAtValue(imported, AddedAtSource.Import) : null;
     }
 
-    /// <summary>Das Minimum der plausiblen belastbaren Quellen, bei Gleichstand *arr.</summary>
-    private static AddedAtValue? Reliable(DateTimeOffset now, DateTimeOffset? arr, DateTimeOffset? nfo)
+    /// <summary>The minimum of the plausible reliable sources; on a tie the media manager, stored with its addon id.</summary>
+    private static AddedAtValue? Reliable(DateTimeOffset now, ManagerDate? manager, DateTimeOffset? nfo)
     {
-        var arrOk = arr is { } a && IsPlausible(a, now);
+        var managerOk = manager is { } m && IsPlausible(m.At, now);
         var nfoOk = nfo is { } n && IsPlausible(n, now);
-        if (arrOk && (!nfoOk || arr!.Value <= nfo!.Value))
-            return new AddedAtValue(arr!.Value, AddedAtSource.Provider, TransitionalAddedAtProviders.Arr);
+        if (managerOk && (!nfoOk || manager!.Value.At <= nfo!.Value))
+            return new AddedAtValue(manager!.Value.At, AddedAtSource.Provider, manager.Value.AddonId);
         if (nfoOk)
             return new AddedAtValue(nfo!.Value, AddedAtSource.Provider, TransitionalAddedAtProviders.Nfo);
         return null;
@@ -80,11 +81,9 @@ public static class AddedAtRules
 /// <summary>An <c>Item.AddedAt</c> with its source; <see cref="Provider"/> is set exactly when the source is <c>Provider</c>.</summary>
 public readonly record struct AddedAtValue(DateTimeOffset At, AddedAtSource Source, string? Provider = null);
 
-// Transitional: the addon ids the first-party *arr and NFO addons will carry, so their plans change no stored value
-// (D166); they move into those addons.
+// Transitional: the addon id the first-party NFO addon will carry, so its plan changes no stored value (D166); it moves
+// into that addon.
 public static class TransitionalAddedAtProviders
 {
-    public const string Arr = "snugshelf.arr";
-
     public const string Nfo = "snugshelf.nfo";
 }

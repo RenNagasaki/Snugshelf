@@ -8,7 +8,7 @@ namespace Snugshelf.Integrations.Arr;
 /// Kleinschreibung, und Trenner werden in beide Richtungen umgesetzt.
 /// <para>
 /// Passt kein Mapping, kommt ein absoluter Unix-Pfad unverändert zurück (Snugshelf und *arr sehen dieselben Mounts, Review
-/// GAP-6). Ob ein Pfad unter einem Bibliotheksordner liegt, prüft der Aufrufer über <see cref="ArrPaths.IsUnder"/>.
+/// GAP-6). Ob ein Pfad unter einem Bibliotheksordner liegt, prüft der Aufrufer über <see cref="LocalPaths.IsUnder"/>.
 /// <c>null</c> nur, wenn der Pfad nicht absolut ist oder <c>..</c>-Segmente enthält.
 /// </para>
 /// </summary>
@@ -21,30 +21,30 @@ public sealed class ArrPathMapper : IPathMapper
             return null;
         var best = mappings
             .Where(m => !string.IsNullOrWhiteSpace(m.From) && !string.IsNullOrWhiteSpace(m.To))
-            .Select(m => (Mapping: m, Tail: ArrPaths.StripPrefix(foreignPath, m.From)))
+            .Select(m => (Mapping: m, Tail: LocalPaths.StripPrefix(foreignPath, m.From)))
             .Where(x => x.Tail is not null)
-            .OrderByDescending(x => ArrPaths.TrimEnd(x.Mapping.From).Length)
+            .OrderByDescending(x => LocalPaths.TrimEnd(x.Mapping.From).Length)
             .FirstOrDefault();
         var local = best.Tail is { } rest
-            ? ArrPaths.Join(ArrPaths.TrimEnd(best.Mapping.To), rest.Replace('\\', '/'), '/')
+            ? LocalPaths.Join(LocalPaths.TrimEnd(best.Mapping.To), rest.Replace('\\', '/'), '/')
             : foreignPath;
-        return ArrPaths.NormalizeLocal(local);
+        return LocalPaths.NormalizeLocal(local);
     }
 
     public string? ToForeign(string localPath, IReadOnlyList<PathMapping> mappings)
     {
         ArgumentNullException.ThrowIfNull(mappings);
-        if (ArrPaths.NormalizeLocal(localPath) is not { } local)
+        if (LocalPaths.NormalizeLocal(localPath) is not { } local)
             return null;
         var best = mappings
             .Where(m => !string.IsNullOrWhiteSpace(m.From) && !string.IsNullOrWhiteSpace(m.To))
-            .Select(m => (Mapping: m, Tail: ArrPaths.StripPrefix(local, m.To)))
+            .Select(m => (Mapping: m, Tail: LocalPaths.StripPrefix(local, m.To)))
             .Where(x => x.Tail is not null)
-            .OrderByDescending(x => ArrPaths.TrimEnd(x.Mapping.To).Length)
+            .OrderByDescending(x => LocalPaths.TrimEnd(x.Mapping.To).Length)
             .FirstOrDefault();
         if (best.Tail is not { } rest)
             return local;
-        var separator = ArrPaths.IsWindows(best.Mapping.From) ? '\\' : '/';
-        return ArrPaths.Join(ArrPaths.TrimEnd(best.Mapping.From), rest.Replace('/', separator), separator);
+        var separator = LocalPaths.IsWindows(best.Mapping.From) ? '\\' : '/';
+        return LocalPaths.Join(LocalPaths.TrimEnd(best.Mapping.From), rest.Replace('/', separator), separator);
     }
 }

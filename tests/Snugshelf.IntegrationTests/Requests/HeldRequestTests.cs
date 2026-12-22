@@ -1,11 +1,11 @@
 using System.Net;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Arr;
+using Snugshelf.Integrations.Arr;
 
 namespace Snugshelf.IntegrationTests.Requests;
 

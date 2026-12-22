@@ -32,11 +32,11 @@ public sealed class LibraryPathGuard(IDbContextFactory<SnugshelfDbContext> conte
     public static string? Resolve(IReadOnlyCollection<string> folders, string? path)
     {
         ArgumentNullException.ThrowIfNull(folders);
-        if (ArrPaths.NormalizeLocal(path) is not { } local)
+        if (LocalPaths.NormalizeLocal(path) is not { } local)
             return null;
         foreach (var folder in folders)
         {
-            if (ArrPaths.NormalizeLocal(folder) is not { } root || local == root || !ArrPaths.IsUnder(local, root))
+            if (LocalPaths.NormalizeLocal(folder) is not { } root || local == root || !LocalPaths.IsUnder(local, root))
                 continue;
             var current = root;
             foreach (var segment in local[(root.Length + 1)..].Split('/'))

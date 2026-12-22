@@ -15,6 +15,7 @@ using Snugshelf.Import.Matching;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Integrations.Arr;
 
 namespace Snugshelf.IntegrationTests.Import.Runs;
 
@@ -145,7 +146,7 @@ public sealed class ImportRunTests(PostgresFixture postgres)
             foreach (var (id, at) in new[] { (matrix.Id, T0.AddYears(-1)), (heat.Id, T0.AddYears(-5)) })
             {
                 await db.Items.Where(i => i.Id == id).ExecuteUpdateAsync(u => u.SetProperty(i => i.AddedAt, at)
-                    .SetProperty(i => i.AddedAtSource, AddedAtSource.Provider).SetProperty(i => i.AddedAtProvider, TransitionalAddedAtProviders.Arr), Ct);
+                    .SetProperty(i => i.AddedAtSource, AddedAtSource.Provider).SetProperty(i => i.AddedAtProvider, ArrAddon.AddonId), Ct);
             }
         }
         h.Fake.Items.AddRange([RunHarness.Movie("m1", "603", addedAt: T0.AddYears(-5)), RunHarness.Movie("m2", "949", addedAt: T0.AddYears(-1))]);
@@ -159,7 +160,7 @@ public sealed class ImportRunTests(PostgresFixture postgres)
         {
             var items = await db.Items.Where(i => i.Id == matrix.Id || i.Id == heat.Id).ToDictionaryAsync(i => i.Title, Ct);
             Assert.Equal((T0.AddYears(-5), AddedAtSource.Import, (string?)null), (items["Matrix"].AddedAt, items["Matrix"].AddedAtSource, items["Matrix"].AddedAtProvider));
-            Assert.Equal((T0.AddYears(-5), AddedAtSource.Provider, TransitionalAddedAtProviders.Arr), (items["Heat"].AddedAt, items["Heat"].AddedAtSource, items["Heat"].AddedAtProvider));
+            Assert.Equal((T0.AddYears(-5), AddedAtSource.Provider, ArrAddon.AddonId), (items["Heat"].AddedAt, items["Heat"].AddedAtSource, items["Heat"].AddedAtProvider));
         }
         var view = JsonDocument.Parse(await (await h.Host.SendAsync(HttpMethod.Get, $"/items/{matrix.Id}")).Content.ReadAsStringAsync(Ct)).RootElement;
         Assert.Equal(("import", JsonValueKind.Null), (view.GetProperty("addedAtSource").GetString(), view.GetProperty("addedAtProvider").ValueKind));

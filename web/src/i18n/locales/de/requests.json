@@ -149,6 +149,7 @@
       "not_found": "Diese Anfrage gibt es nicht.",
       "forbidden": "Das darfst du nicht anfragen.",
       "advanced_forbidden": "Anfrageziel, Profil, Stammordner und Tags darfst du nicht wählen.",
+      "advanced_unsupported": "Der Dienst dieses Anfrageziels bietet keine Wahl von Profil, Stammordner und Tags. Lass diese Felder leer.",
       "quota_exceeded": "Dein Kontingent reicht dafür nicht. Warte, bis ältere Anfragen aus dem Zeitraum fallen.",
       "season_invalid": "Wähle mindestens eine Staffel, die es gibt.",
       "no_tvdb": "Diese Serie hat keine TVDB-ID, Sonarr findet sie so nicht.",
@@ -160,8 +161,8 @@
       "arr_unreachable": "Sonarr oder Radarr ist nicht erreichbar.",
       "arr_refused": "Sonarr oder Radarr hat die Anfrage abgelehnt.",
       "season_unknown": "Sonarr kennt eine angefragte Staffel nicht. TVDB nummeriert sie vielleicht anders.",
-      "arr_entry_gone": "Der Eintrag wurde in Sonarr oder Radarr gelöscht.",
-      "arr_instance_gone": "Die *arr-Instanz dieser Anfrage wurde gelöscht.",
+      "arr_entry_gone": "Der Eintrag dieser Anfrage wurde bei ihrem Dienst gelöscht.",
+      "arr_instance_gone": "Der Dienst dieser Anfrage wurde gelöscht.",
       "send_failed": "Eine Anfrage ließ sich nicht senden. Sieh unter Anfragen nach."
     }
   }

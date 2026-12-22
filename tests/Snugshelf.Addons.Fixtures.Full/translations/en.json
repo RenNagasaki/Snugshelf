@@ -1,4 +1,6 @@
 {
   "metadataProviders.fullmeta": "Full metadata",
-  "metadataProviders.fullfiles": "Full files"
+  "metadataProviders.fullfiles": "Full files",
+  "requestBackends.bookshop": "Bookshop",
+  "mediaManagers.vault": "Vault"
 }

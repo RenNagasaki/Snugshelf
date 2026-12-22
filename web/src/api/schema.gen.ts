@@ -361,6 +361,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hooks/addon/{serviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Webhook of an addon service. HTTP Basic: any user name, the service's webhook secret as password.
+         * @description The raw body (any content type, at most 1 MiB) and its content type go to the service's media manager, then to its request backend; 204 also when the addon fails to handle it. An unknown service, a service without webhook secret, a service of an unavailable addon and a wrong secret answer the same 401 service.webhook_unauthorized. 413 service.webhook_payload_too_large, 429 auth.too_many_attempts.
+         */
+        post: operations["addonServiceWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/home": {
         parameters: {
             query?: never;
@@ -2518,7 +2538,7 @@ export interface paths {
         put?: never;
         /**
          * Request a catalogue title in standard or 4K (today only TMDB titles can be requested). Shows list the seasons (season 0 only when listed). With the auto-approve right of the quality it is sent at once, otherwise it waits for approval.
-         * @description Request target, profile, root folder and tags need the advanced right; otherwise the default request target of kind and quality decides. Seasons present, already requested or already held by Sonarr in the quality are dropped, the answer lists the requested ones. Presence counts every library, also those the requester cannot see; a movie present in the quality is already available, otherwise a movie Radarr already holds in the quality (monitored or with a file) is a duplicate. A standard request for a title with a sent or available 4K request on the same instance, or that the instance holds in 4K, is already available. The title goes on the requester's watchlist. Quotas count movie requests and show seasons of the last days in pending, approved, sent and available; the problem names the remaining count. A failed send answers 200 with status failed and failureCode. 400 request.invalid, media_request.season_invalid; 403 media_request.forbidden, media_request.advanced_forbidden; 404 discover.not_found (also a provider that is not active); 409 feature.unavailable (no catalogue provider is active, ADDONS.md 9.2; an unconfigured TMDB answered 503 before D169), media_request.quota_exceeded, media_request.duplicate, media_request.already_available, media_request.no_tvdb, media_request.no_target (also a title of a catalogue no request target serves, D169 (5)), media_request.target_invalid; 503 metadata.provider_unavailable.
+         * @description Request target, profile, root folder and tags need the advanced right; otherwise the default request target of kind and quality decides. Seasons present, already requested or already held by Sonarr in the quality are dropped, the answer lists the requested ones. Presence counts every library, also those the requester cannot see; a movie present in the quality is already available, otherwise a movie Radarr already holds in the quality (monitored or with a file) is a duplicate. A standard request for a title with a sent or available 4K request on the same instance, or that the instance holds in 4K, is already available. The title goes on the requester's watchlist. Quotas count movie requests and show seasons of the last days in pending, approved, sent and available; the problem names the remaining count. A failed send answers 200 with status failed and failureCode. 400 request.invalid, media_request.season_invalid, media_request.advanced_unsupported (advanced fields for a target whose request backend offers none), a refusal code of the target's request backend; 403 media_request.forbidden, media_request.advanced_forbidden; 404 discover.not_found (also a provider that is not active); 409 feature.unavailable (no catalogue provider or no request backend is active, or the chosen target's service is not active, ADDONS.md 9.2; an unconfigured TMDB answered 503 before D169), media_request.quota_exceeded, media_request.duplicate, media_request.already_available, media_request.no_tvdb, media_request.no_target (also a title of a catalogue no request target serves, D169 (5)), media_request.target_invalid; 503 metadata.provider_unavailable.
          */
         post: operations["createRequest"];
         delete?: never;
@@ -2582,7 +2602,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a pending or failed request, optionally with another request target, profile, root folder, tags or seasons, and send it. version is required.
-         * @description A deleted request target falls back to the default of the quality without the overrides (targetFallback). Changed seasons must not overlap another open request of the quality. 400 request.invalid, media_request.season_invalid; 404 media_request.not_found, discover.not_found; 409 item.conflict (stale version or a parallel decision), feature.unavailable (changed seasons of a show while no catalogue provider is active; without a season change the stored request data is used, D169 (5)), media_request.invalid_state, media_request.no_target, media_request.target_invalid, media_request.duplicate, media_request.already_available; 503 metadata.provider_unavailable (shows need the TMDB title). A failed send answers 200 with status failed and failureCode and raises the admin notice media_request.send_failed.
+         * @description A deleted request target falls back to the default of the quality without the overrides (targetFallback). Changed seasons must not overlap another open request of the quality. 400 request.invalid, media_request.season_invalid; 404 media_request.not_found, discover.not_found; 409 item.conflict (stale version or a parallel decision), feature.unavailable (changed seasons of a show while no catalogue provider is active, without a season change the stored request data is used, D169 (5); or the request's service is not active), media_request.invalid_state, media_request.no_target, media_request.target_invalid, media_request.duplicate, media_request.already_available; 503 metadata.provider_unavailable (shows need the TMDB title). A failed send answers 200 with status failed and failureCode and raises the admin notice media_request.send_failed.
          */
         post: operations["approveRequest"];
         delete?: never;
@@ -2622,7 +2642,7 @@ export interface paths {
         put?: never;
         /**
          * Send a failed request again.
-         * @description Sends exactly once more; the lookup finds an entry a timed-out send created. Without an active catalogue provider the stored request is sent (the anime rule of a show unknown, D169 (5)). 404 media_request.not_found, discover.not_found; 409 item.conflict, media_request.invalid_state, media_request.no_target, media_request.already_available; 503 metadata.provider_unavailable. A failed send answers 200 with status failed.
+         * @description Sends exactly once more; the lookup finds an entry a timed-out send created. Without an active catalogue provider the stored request is sent (the anime rule of a show unknown, D169 (5)). 404 media_request.not_found, discover.not_found; 409 item.conflict, feature.unavailable (the request's service is not active), media_request.invalid_state, media_request.no_target, media_request.already_available; 503 metadata.provider_unavailable. A failed send answers 200 with status failed.
          */
         post: operations["retryRequest"];
         delete?: never;
@@ -8906,6 +8926,53 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    addonServiceWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

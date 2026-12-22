@@ -1428,6 +1428,11 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("Points")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("SecretEncrypted")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -2712,8 +2717,8 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.Property<string>("FailureCode")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<bool>("Is4K")
                         .HasColumnType("boolean");

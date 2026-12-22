@@ -1,16 +1,21 @@
+using Snugshelf.Cleanup.Managers;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Integrations.Registries;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.Data.Addons;
 using Snugshelf.Data.Home;
 using Snugshelf.Data.Lifecycle;
+using Snugshelf.Integrations.Managers;
+using Snugshelf.Integrations.Registries;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Providers;
 using Snugshelf.Server.Addons.Http;
 using Snugshelf.Server.Addons.Loading;
 using Snugshelf.Server.Addons.Registries;
+using Snugshelf.Server.Addons.Services;
 using Snugshelf.Server.Health;
 
 namespace Snugshelf.Server.Addons.Hosting;
@@ -42,6 +47,16 @@ public static class AddonHostRegistration
         services.AddSingleton<ContractCatalogueProviders>();
         services.AddSingleton<ICatalogueProviders>(sp => sp.GetRequiredService<ContractCatalogueProviders>());
         services.AddSingleton<IProviderSnapshots, ContractProviderSnapshots>();
+        services.AddSingleton<AddonServiceCalls>();
+        services.AddSingleton<ContractServices>();
+        services.AddSingleton<IRequestBackends>(sp => sp.GetRequiredService<ContractServices>());
+        services.AddSingleton<IMediaManagers>(sp => sp.GetRequiredService<ContractServices>());
+        services.AddSingleton<IServiceSnapshots, ContractServiceSnapshots>();
+        services.AddSingleton<ServicePointReconciliation>();
+        services.AddSingleton<AddonServiceStore>();
+        services.AddSingleton<IServiceEventsFactory, ServiceEventsFactory>();
+        services.AddManagerEvents();
+        services.AddManagerDateAdded();
 
         services.AddSingleton<IJobKindCatalog, AddonJobKindCatalog>();
         services.AddSingleton<IAddonLockCatalog, AddonLockCatalog>();

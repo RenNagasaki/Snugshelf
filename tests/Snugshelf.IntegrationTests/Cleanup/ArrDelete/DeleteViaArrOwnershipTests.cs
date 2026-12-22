@@ -2,15 +2,15 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Cleanup.Actions;
-using Snugshelf.Cleanup.Actions.DeleteViaArr;
+using Snugshelf.Cleanup.Actions.DeleteViaManager;
 using Snugshelf.Cleanup.Rules;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Integrations.Arr;
 using static Snugshelf.IntegrationTests.Cleanup.Rules.RuleHostExtensions;
 
 namespace Snugshelf.IntegrationTests.Cleanup.ArrDelete;
@@ -26,7 +26,9 @@ public sealed class DeleteViaArrOwnershipTests(PostgresFixture postgres)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static List<(Guid MediaFileId, int? ArrFileId, Guid? InstanceId, int? EntryId)> Deleted(CleanupCandidate row) =>
-        [.. CleanupFiles.Read(row.FilesDeleted).Select(f => (f.MediaFileId, f.ArrFileId, f.InstanceId, f.ArrEntryId)).OrderBy(f => f.ArrFileId)];
+        [.. CleanupFiles.Read(row.FilesDeleted).Select(f => (f.MediaFileId, Num(f.FileKey), f.ServiceId, Num(f.EntryKey))).OrderBy(f => f.Item2)];
+
+    private static int? Num(string? key) => key is null ? null : int.Parse(key, System.Globalization.CultureInfo.InvariantCulture);
 
     private static string? Instance(CleanupAuditEntry audit) => (string?)JsonNode.Parse(audit.Detail)!["arrInstanceId"];
 
@@ -224,7 +226,7 @@ public sealed class DeleteViaArrOwnershipTests(PostgresFixture postgres)
         {
             var row = await db.CleanupCandidates.SingleAsync(c => c.Id == candidate, Ct);
             row.Step = CleanupStep.FilesDeleted;
-            row.FilesDeleted = CleanupFiles.Write([new CleanupDeletedFile(h.Files[511].FileId, h.Files[511].Path, 6100000051, 511)]);
+            row.FilesDeleted = CleanupFiles.Write([new CleanupDeletedFile(h.Files[511].FileId, h.Files[511].Path, 6100000051, "511")]);
             await db.SaveChangesAsync(Ct);
         }
 
@@ -235,5 +237,32 @@ public sealed class DeleteViaArrOwnershipTests(PostgresFixture postgres)
         var failed = await h.CandidateRowAsync(candidate);
         Assert.Equal((CleanupCandidateState.Failed, CleanupErrors.ArrMismatch), (failed.State, failed.LastError));
         Assert.Equal(candidate, Assert.Single(await h.AuditAsync(CleanupAuditAction.Failed)).CandidateId);
+    }
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_deleted_file_with_a_key_name_of_an_older_version_fails_the_candidate_as_mismatch_without_any_request(DatabaseKind kind)
+    {
+        // The element carries the new keys and an old name in another casing: the old name alone makes its keys unknown.
+        await using var h = await ArrDeleteHost.StartSharedAsync(kind, postgres);
+        var candidate = await h.CandidateAsync("dune", CleanupScope.Movie);
+        var stored = new JsonArray(new JsonObject
+        {
+            ["mediaFileId"] = h.Files[511].FileId.ToString("D"), ["path"] = h.Files[511].Path, ["size"] = 6100000051L, ["fileKey"] = "511",
+            ["serviceId"] = h.RadarrId.ToString("D"), ["entryKey"] = "51", ["ArrFileID"] = 511,
+        }).ToJsonString();
+        await using (var db = await h.Host.ContextAsync())
+        {
+            var row = await db.CleanupCandidates.SingleAsync(c => c.Id == candidate, Ct);
+            row.Step = CleanupStep.FilesDeleted;
+            row.FilesDeleted = stored;
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var result = await h.RunAsync(candidate, CleanupScope.Movie);
+
+        Assert.Equal((false, CleanupErrors.ArrMismatch), (result.Succeeded, result.FailedCode));
+        Assert.Empty(h.Arr.Log);
+        var failed = await h.CandidateRowAsync(candidate);
+        Assert.Equal((CleanupCandidateState.Failed, CleanupErrors.ArrMismatch, stored), (failed.State, failed.LastError, failed.FilesDeleted));
     }
 }

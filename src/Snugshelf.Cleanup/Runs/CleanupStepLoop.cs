@@ -1,10 +1,11 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Cleanup.Actions;
+using Snugshelf.Cleanup.Actions.DeleteViaManager;
+using Snugshelf.Cleanup.Managers;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
 
@@ -36,7 +37,7 @@ public sealed record CleanupStepLoopResult(bool Succeeded, string? FailedCode, I
 /// </summary>
 public sealed class CleanupStepLoop(
     IDbContextFactory<SnugshelfDbContext> contexts, ICleanupCandidates candidates, ICleanupFileRemovals removals, CleanupScanRequests scans,
-    IJobLock locks, TimeProvider time)
+    IJobLock locks, IMediaManagers managers, TimeProvider time)
 {
     public async Task<CleanupStepLoopResult> ExecuteAsync(ICleanupAction action, CleanupExecution execution, CleanupPlan plan,
         CancellationToken cancellationToken)
@@ -63,6 +64,15 @@ public sealed class CleanupStepLoop(
                 var added = result.Deleted.Where(d => files.All(f => f.MediaFileId != d.MediaFileId)).DistinctBy(d => d.MediaFileId).ToList();
                 if (result.FailedCode is null && result.NextStep != CleanupStep.Done && !CleanupSteps.IsBefore(step, result.NextStep) && added.Count == 0)
                     throw new InvalidOperationException($"Action {action.Action} did not advance candidate {execution.CandidateId} past {step}.");
+                if (added.Count > 0 && !CleanupFiles.Fits([.. files, .. added]))
+                {
+                    result = result with
+                    {
+                        NextStep = CleanupStep.None, Deleted = [], FailedCode = CleanupErrors.ArrMismatch,
+                        Message = $"The deleted files of this candidate would exceed {CleanupCandidate.MaxFilesDeletedLength} characters; finish it by hand.",
+                    };
+                    added = [];
+                }
                 files.AddRange(added);
                 if (await FinishAsync(execution, step, result, files).ConfigureAwait(false))
                     return new CleanupStepLoopResult(true, null, files);
@@ -131,10 +141,11 @@ public sealed class CleanupStepLoop(
 
     /// <summary>
     /// Unmonitor of these instances done: their duties of the candidate go, one audit <c>Unmonitored</c> per duty with
-    /// <c>arrInstanceId</c> and <c>kind</c> (dieselbe Form wie der Prozessor offener Pflichten). An instance without a row
-    /// (duty never created) still gets an entry with <c>kind</c> from the candidate's scope. Returns the removed row ids.
+    /// <c>arrInstanceId</c> and <c>kind</c> (dieselbe Form wie der Prozessor offener Pflichten; <c>kind</c> is the audit detail
+    /// name of the service's manager). An instance without a row (duty never created) still gets an entry with <c>kind</c>
+    /// from the candidate's scope. Returns the removed row ids.
     /// </summary>
-    private static async Task<List<Guid>> UnmonitoredAsync(SnugshelfDbContext db, CleanupExecution execution, IReadOnlyList<Guid> instances,
+    private async Task<List<Guid>> UnmonitoredAsync(SnugshelfDbContext db, CleanupExecution execution, IReadOnlyList<Guid> instances,
         DateTimeOffset now)
     {
         var id = execution.CandidateId;
@@ -145,13 +156,15 @@ public sealed class CleanupStepLoop(
             .ToListAsync(CancellationToken.None).ConfigureAwait(false));
         duties = [.. duties.DistinctBy(a => a.Id)];
         var runId = await db.CleanupCandidates.Where(c => c.Id == id).Select(c => c.RunId).SingleAsync(CancellationToken.None).ConfigureAwait(false);
+        var owners = await db.ExternalServices.AsNoTracking().Where(s => wanted.Contains(s.Id)).Select(s => new { s.Id, s.AddonId, s.Kind })
+            .ToDictionaryAsync(s => s.Id, s => (s.AddonId, s.Kind), CancellationToken.None).ConfigureAwait(false);
         foreach (var instance in wanted)
         {
             var mine = duties.Where(d => d.ServiceId == instance).ToList();
             foreach (var duty in mine)
             {
                 CleanupAudit.Add(db, CleanupAuditAction.Unmonitored, execution.ItemId, id, runId, null, now,
-                    new JsonObject { ["arrInstanceId"] = duty.ServiceId.ToString("D"), ["kind"] = ArrActionKinds.DetailName(duty.ActionKind) });
+                    new JsonObject { ["arrInstanceId"] = duty.ServiceId.ToString("D"), ["kind"] = DetailName(owners, duty) });
                 db.ExternalPendingActions.Remove(duty);
             }
             if (mine.Count == 0)
@@ -162,6 +175,9 @@ public sealed class CleanupStepLoop(
         }
         return [.. duties.Select(d => d.Id)];
     }
+
+    private string DetailName(Dictionary<Guid, (string AddonId, string Kind)> owners, ExternalPendingAction duty) =>
+        ManagerActions.DetailName(owners.TryGetValue(duty.ServiceId, out var owner) ? managers.For(owner.AddonId, owner.Kind) : null, duty.ActionKind);
 
     private sealed class NoLock : IAsyncDisposable
     {

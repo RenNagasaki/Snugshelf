@@ -1,0 +1,12 @@
+Negative control of ManagerLiterals: lines 2-9 use an *arr type, the *arr namespace or an *arr literal, 10-11 the transitional catalogue.
+var client = services.GetRequiredService<IArrClient>();
+var settings = ArrTargetSettings.Parse(target.Settings);
+using Snugshelf.Integrations.Arr;
+if (service.AddonId == ArrAddon.AddonId) return;
+var kind = "sonarr";
+var filter = "\"Kind\" IN ('radarr')";
+const string Owner = "snugshelf.arr";
+return ArrResult<bool>.Fail(409, code, message);
+var id = TransitionalCatalogue.Tmdb(key);
+using static Snugshelf.Core.Catalogue.TransitionalCatalogue;
+Not a hit: ArrOption, ArrOptions, MyArrAddon, IArrClients, Snugshelf.Integrations.Arrangements, "sonarrs", "Radarr", "snugshelf.arrx", TransitionalCatalogues, ArrPaths, "arr".

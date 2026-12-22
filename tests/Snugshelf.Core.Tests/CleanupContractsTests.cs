@@ -99,10 +99,35 @@ public sealed class CleanupContractsTests
     [Fact]
     public void Files_deleted_round_trips()
     {
-        var file = new CleanupDeletedFile(Guid.CreateVersion7(), "/m/a.mkv", 42, 7);
+        var file = new CleanupDeletedFile(Guid.CreateVersion7(), "/m/a.mkv", 42, "7", Guid.CreateVersion7(), "3");
         Assert.Equal([file], CleanupFiles.Read(CleanupFiles.Write([file])));
         Assert.Empty(CleanupFiles.Read("[]"));
         Assert.Contains(CleanupErrors.RunDiscarded, CleanupErrors.All);
         Assert.Contains(CleanupDryRunReasons.NoLibrary, CleanupErrors.All);
+    }
+
+    [Theory]
+    [InlineData("arrFileId")]
+    [InlineData("INSTANCEID")]
+    [InlineData("ArrEntryId")]
+    public void Files_deleted_with_a_key_name_of_an_older_version_are_legacy(string name)
+    {
+        var id = Guid.CreateVersion7();
+        var json = $$"""[{"mediaFileId":"{{id}}","path":"/m/a.mkv","size":42},{"mediaFileId":"{{id}}","path":"/m/b.mkv","size":7,"{{name}}":5}]""";
+
+        var files = CleanupFiles.Read(json);
+
+        Assert.Equal([(false, (string?)null), (true, null)], files.Select(f => (f.LegacyKeys, f.FileKey)));
+        Assert.Equal(["/m/a.mkv", "/m/b.mkv"], files.Select(f => f.Path));
+    }
+
+    [Fact]
+    public void Files_deleted_fit_the_column_up_to_its_length()
+    {
+        var empty = CleanupFiles.Write([new CleanupDeletedFile(Guid.Empty, "", 1)]).Length;
+        var fitting = new CleanupDeletedFile(Guid.Empty, new string('p', CleanupCandidate.MaxFilesDeletedLength - empty), 1);
+
+        Assert.True(CleanupFiles.Fits([fitting]));
+        Assert.False(CleanupFiles.Fits([fitting with { Path = fitting.Path + "p" }]));
     }
 }

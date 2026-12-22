@@ -6,12 +6,12 @@ using Snugshelf.Cleanup.Rules;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Integrations.Arr;
 using Snugshelf.LibraryTypes.Video;
 using static Snugshelf.IntegrationTests.Cleanup.Rules.RuleHostExtensions;
 
@@ -189,7 +189,7 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
             {
                 ItemId = show.Id, LibraryId = rig.ShowLibrary, State = CleanupCandidateState.Executing, Action = CleanupAction.DeleteViaManager,
                 Step = CleanupStep.FilesDeleting, DeleteAt = T0, CreatedAt = T0, ChangedAt = T0,
-                FilesDeleted = CleanupFiles.Write([new CleanupDeletedFile(Guid.CreateVersion7(), Path.Combine(rig.Tv, "Thrones", "S01E01.mkv"), 5, 711, sonarr, 7)]),
+                FilesDeleted = CleanupFiles.Write([new CleanupDeletedFile(Guid.CreateVersion7(), Path.Combine(rig.Tv, "Thrones", "S01E01.mkv"), 5, "711", sonarr, "7")]),
             };
             db.AddRange(show, candidate);
             await db.SaveChangesAsync(Ct);
@@ -226,7 +226,7 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
             {
                 ItemId = item.Id, LibraryId = rig.MovieLibrary, State = CleanupCandidateState.Executing, Action = CleanupAction.DeleteViaManager,
                 Step = CleanupStep.FilesDeleting, DeleteAt = T0, CreatedAt = T0, ChangedAt = T0,
-                FilesDeleted = CleanupFiles.Write([new CleanupDeletedFile(Guid.CreateVersion7(), Path.Combine(rig.Movies, "Dune (2021)", "Dune.mkv"), 5, 611, radarr4K, 61)]),
+                FilesDeleted = CleanupFiles.Write([new CleanupDeletedFile(Guid.CreateVersion7(), Path.Combine(rig.Movies, "Dune (2021)", "Dune.mkv"), 5, "611", radarr4K, "61")]),
             };
             db.AddRange(item, candidate);
             await db.SaveChangesAsync(Ct);

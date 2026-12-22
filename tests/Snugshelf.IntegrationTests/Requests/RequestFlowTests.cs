@@ -4,13 +4,15 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Integrations.Arr;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.IntegrationTests.Arr;
+using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Addons.Abstractions.Requests;
 
 namespace Snugshelf.IntegrationTests.Requests;
 
@@ -219,11 +221,20 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
     public async Task Failures_no_target_unreachable_with_retry_and_a_deleted_instance(DatabaseKind kind)
     {
         await using var rig = await RequestRig.StartAsync(kind, postgres);
-        var user = await rig.UserAsync("jane", u => u.AutoApprove = true);
+        var user = await rig.UserAsync("jane", u => (u.AutoApprove, u.CanRequest4K) = (true, true));
+        var noTvdb = new { kind = "show", catalogueId = "tmdb:2000", is4K = false, seasons = new[] { 1 } };
 
-        Assert.Equal((HttpStatusCode.Conflict, RequestErrors.NoTarget), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Movie("603"))));
+        // Without any *arr service no request backend is active (decision 15).
+        Assert.Equal((HttpStatusCode.Conflict, CatalogueErrors.FeatureUnavailable), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Movie("603"))));
+        Assert.Equal((HttpStatusCode.Conflict, CatalogueErrors.FeatureUnavailable), await RequestRig.ProblemAsync(await rig.CreateAsync(user, noTvdb)));
         Assert.Empty(await rig.RowsAsync());
-        Assert.Equal((HttpStatusCode.Conflict, RequestErrors.NoTvdb), await RequestRig.ProblemAsync(await rig.CreateAsync(user, new { kind = "show", catalogueId = "tmdb:2000", is4K = false, seasons = new[] { 1 } })));
+
+        // Sonarr serves shows only: a movie has no backend serving it, a 4K show no default target, a show without tvdb id lacks the required alternate.
+        await rig.SonarrAsync();
+        Assert.Equal((HttpStatusCode.Conflict, RequestErrors.NoTarget), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Movie("603"))));
+        Assert.Equal((HttpStatusCode.Conflict, RequestErrors.NoTarget), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Show(true, 1))));
+        Assert.Equal((HttpStatusCode.Conflict, RequestErrors.NoTvdb), await RequestRig.ProblemAsync(await rig.CreateAsync(user, noTvdb)));
+        Assert.Empty(await rig.RowsAsync());
         Assert.Equal((HttpStatusCode.BadRequest, RequestErrors.SeasonInvalid), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Show(false, 7))));
         Assert.Equal((HttpStatusCode.BadRequest, RequestErrors.SeasonInvalid), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Show(false))));
         Assert.Equal((HttpStatusCode.NotFound, "discover.not_found"), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Movie("42"))));
@@ -406,5 +417,114 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         var notVisible = await RequestRig.ReadAsync<RequestView>(await rig.AsUserAsync(other, HttpMethod.Get, $"/requests/{foreign.Id}"));
         Assert.Equal((MediaRequestStatus.Available, false), (notVisible.Status, notVisible.VisibleToYou));
         Assert.Equal(radarr, (await rig.RowAsync(request.Id)).ServiceId);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Requestable_titles_and_default_targets_count_only_active_request_backends(DatabaseKind kind)
+    {
+        await using var rig = await RequestRig.StartAsync(kind, postgres);
+        var user = await rig.UserAsync("jane", u => u.CanRequest4K = true);
+        async Task<(bool Requestable, bool Default, bool Default4K)> TitleAsync(string titleKind, string tmdbId)
+        {
+            var view = await RequestRig.ReadAsync<DiscoverTitleView>(await rig.AsUserAsync(user, HttpMethod.Get, $"/discover/{titleKind}/tmdb:{tmdbId}"));
+            return (view.Requestable, view.Rights.HasDefaultTarget, view.Rights.HasDefault4KTarget);
+        }
+
+        Assert.Equal((false, false, false), await TitleAsync("movie", "603"));
+
+        // A service without a target keeps the *arr backend inactive (decision 15); a 4K target of Radarr activates movies only.
+        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
+        await rig.InstanceAsync(ArrKind.Sonarr, "sonarr.test");
+        Assert.Equal((false, false, false), await TitleAsync("movie", "603"));
+        Assert.Equal((HttpStatusCode.Conflict, CatalogueErrors.FeatureUnavailable), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Movie("603"))));
+        await rig.TargetAsync(radarr, new { name = "UHD", is4K = true, isDefault = true, qualityProfileId = 9, rootFolderPath = "/movies" });
+
+        Assert.Equal((true, false, true), await TitleAsync("movie", "603"));
+        Assert.Equal((false, false, false), await TitleAsync("show", "1399"));
+        Assert.Equal((HttpStatusCode.Conflict, RequestErrors.NoTarget), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Show(false, 1))));
+        Assert.Equal((HttpStatusCode.Conflict, RequestErrors.NoTarget), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Movie("603"))));
+        Assert.Equal(MediaRequestStatus.Pending, (await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(user, Movie("603", is4K: true)))).Status);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_backend_without_advanced_options_sends_through_the_contract_and_an_inactive_one_changes_nothing(DatabaseKind kind)
+    {
+        var shop = new FakeRequestBackend();
+        await using var rig = await RequestRig.StartAsync(kind, postgres, s => FakeRequestBackend.Register(s, shop));
+        var (service, targets) = await rig.ShopServiceAsync(ExternalContentKinds.Movie, ExternalContentKinds.Series);
+        var user = await rig.UserAsync("jane");
+
+        Assert.Equal((HttpStatusCode.BadRequest, RequestErrors.AdvancedUnsupported), await RequestRig.ProblemAsync(
+            await rig.AsAdminAsync(HttpMethod.Post, "/requests", new { kind = "movie", catalogueId = "tmdb:603", is4K = false, qualityProfileId = 6 })));
+        // The series support requires an imdb id, TMDB gives the show a tvdb id only.
+        Assert.Equal((HttpStatusCode.Conflict, RequestErrors.NoTvdb), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Show(false, 1))));
+        Assert.Empty(await rig.RowsAsync());
+        var options = await RequestRig.ReadAsync<RequestOptions>(await rig.AsAdminAsync(HttpMethod.Get, "/requests/options?kind=movie&is4K=false"));
+        var option = Assert.Single(options.Targets);
+        Assert.Equal((targets[0], true, 0, 0, 0, (string?)null),
+            (option.TargetId, option.IsDefault, option.QualityProfiles.Count, option.RootFolders.Count, option.AvailableTags.Count, option.Error));
+
+        var pending = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(user, Movie("603")));
+        var sent = await RequestRig.ReadAsync<RequestView>(await rig.AsAdminAsync(HttpMethod.Post, $"/requests/{pending.Id}/approve", new { version = pending.Version }));
+        Assert.Equal(MediaRequestStatus.Sent, sent.Status);
+        var row = await rig.RowAsync(pending.Id);
+        Assert.Equal(((Guid?)service, "entry-1"), (row.ServiceId, row.ExternalEntryKey));
+        var context = Assert.Single(shop.Sent);
+        Assert.Equal((pending.Id, "movie", "tmdb", "603", "standard", service, """{"shelf":"main"}""", (string?)null, user, "jane", false),
+            (context.RequestId, context.ContentKind, context.CatalogueProviderId, context.CatalogueKey, context.Quality, context.Service.Id,
+                context.TargetSettingsJson, context.OverridesJson, context.UserId, context.UserName, context.IsAnime));
+        Assert.Equal(((IReadOnlyList<RequestSendSeason>?)null, 0, "Shop", "request-backend"),
+            (context.Seasons, context.AlternateIds.Count, context.Service.Name, string.Join(',', context.Service.Points)));
+
+        // A failure code of the backend is stored as it comes and raises the notice.
+        shop.Outcome = RequestSendOutcome.Failed("shop_down", "The shop is closed.");
+        var second = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(user, Movie("550")));
+        var failed = await RequestRig.ReadAsync<RequestView>(await rig.AsAdminAsync(HttpMethod.Post, $"/requests/{second.Id}/approve", new { version = second.Version }));
+        Assert.Equal((MediaRequestStatus.Failed, "shop_down"), (failed.Status, failed.FailureCode));
+        Assert.Equal([second.Id.ToString("D")], await rig.NoticeScopesAsync());
+
+        // Inactive: create, retry, approve and the resend answer or change nothing (decision 10).
+        shop.Active = false;
+        var approved = await rig.AddRowAsync(user, r => (r.CatalogueKey, r.Status, r.TargetId) = ("680", MediaRequestStatus.Approved, targets[0]));
+        var waiting = await rig.AddRowAsync(user, r => (r.CatalogueKey, r.TargetId) = ("13", targets[0]));
+        var before = await rig.RowsAsync();
+        var unavailable = (HttpStatusCode.Conflict, CatalogueErrors.FeatureUnavailable);
+        Assert.Equal(unavailable, await RequestRig.ProblemAsync(await rig.CreateAsync(user, Movie("603"))));
+        Assert.Equal(unavailable, await RequestRig.ProblemAsync(await rig.AsAdminAsync(HttpMethod.Post, $"/requests/{second.Id}/retry")));
+        Assert.Equal(unavailable, await RequestRig.ProblemAsync(
+            await rig.AsAdminAsync(HttpMethod.Post, $"/requests/{waiting.Id}/approve", new { version = waiting.Version })));
+        var requests = rig.Running.Host.Services.GetRequiredService<IRequestService>();
+        Assert.Equal(MediaRequestStatus.Approved, await requests.ResendAsync(approved.Id, Ct));
+        Assert.Equal(
+            before.Select(r => (r.Id, r.Status, r.Version, r.FailureCode)),
+            (await rig.RowsAsync()).Select(r => (r.Id, r.Status, r.Version, r.FailureCode)));
+        Assert.Equal(2, shop.Sent.Count);
+        var title = await RequestRig.ReadAsync<DiscoverTitleView>(await rig.AsUserAsync(user, HttpMethod.Get, "/discover/movie/tmdb:603"));
+        Assert.Equal((false, false), (title.Requestable, title.Rights.HasDefaultTarget));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Advanced_fields_are_packed_and_validated_by_the_target_backend(DatabaseKind kind)
+    {
+        var shop = new FakeRequestBackend { Advanced = true };
+        await using var rig = await RequestRig.StartAsync(kind, postgres, s => FakeRequestBackend.Register(s, shop));
+        var (_, targets) = await rig.ShopServiceAsync(ExternalContentKinds.Movie);
+
+        // A built-in backend's refusal code passes as it comes (only addon codes get the addon id prefix).
+        Assert.Equal((HttpStatusCode.BadRequest, "bad_profile"), await RequestRig.ProblemAsync(
+            await rig.AsAdminAsync(HttpMethod.Post, "/requests", new { kind = "movie", catalogueId = "tmdb:603", is4K = false, qualityProfileId = 13 })));
+        var created = await RequestRig.ReadAsync<RequestView>(await rig.AsAdminAsync(HttpMethod.Post, "/requests",
+            new { kind = "movie", catalogueId = "tmdb:603", is4K = false, rootFolderPath = "/shelf", tags = new[] { 4 } }));
+
+        Assert.Equal(["""{"qualityProfileId":13}""", """{"rootFolderPath":"/shelf","tags":[4]}"""], shop.Validated);
+        Assert.Equal((MediaRequestStatus.Sent, (Guid?)targets[0], "/shelf", "[4]"),
+            (created.Status, created.TargetId, created.RootFolderPath, System.Text.Json.JsonSerializer.Serialize(created.Tags)));
+        Assert.Equal("""{"rootFolderPath":"/shelf","tags":[4]}""", Assert.Single(shop.Sent).OverridesJson);
+        var option = Assert.Single((await RequestRig.ReadAsync<RequestOptions>(await rig.AsAdminAsync(HttpMethod.Get, "/requests/options?kind=movie"))).Targets);
+        Assert.Equal([new ArrOption(1, "Any")], option.QualityProfiles);
+        Assert.Equal(["/shelf"], option.RootFolders);
     }
 }

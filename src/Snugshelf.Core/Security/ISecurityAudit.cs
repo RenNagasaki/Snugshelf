@@ -79,6 +79,9 @@ public readonly partial record struct SecurityAuditKind
     /// <summary>Webhook-Secret einer *arr-Instanz ausgegeben (Anlegen oder Neusetzen), <c>Detail.renewed</c> unterscheidet.</summary>
     public static SecurityAuditKind ArrWebhookSecretIssued { get; } = new(nameof(ArrWebhookSecretIssued));
 
+    /// <summary>Webhook secret of an addon's service issued (<c>IAddonServices</c>), <c>Detail.addonId</c> and <c>Detail.serviceId</c>.</summary>
+    public static SecurityAuditKind ServiceWebhookSecretIssued { get; } = new(nameof(ServiceWebhookSecretIssued));
+
     /// <summary>Import-Quelle archiviert (<c>DELETE /import/sources/{id}</c>, D44), <c>Detail</c> mit Quell-Id und Typ.</summary>
     public static SecurityAuditKind ImportSourceArchived { get; } = new(nameof(ImportSourceArchived));
 
@@ -141,6 +144,7 @@ public readonly partial record struct SecurityAuditKind
         nameof(LibraryAccessChanged),
         nameof(UserRestrictionsChanged),
         nameof(ArrWebhookSecretIssued),
+        nameof(ServiceWebhookSecretIssued),
         nameof(ImportSourceArchived),
         nameof(ImportSourcePurged),
         nameof(ImportSourceReactivated),

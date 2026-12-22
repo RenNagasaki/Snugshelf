@@ -8,10 +8,13 @@ using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Addons.Abstractions.Jobs;
 using Snugshelf.Addons.Abstractions.LibraryTypes;
 using Snugshelf.Addons.Abstractions.Lifecycle;
+using Snugshelf.Addons.Abstractions.Managers;
 using Snugshelf.Addons.Abstractions.Metadata;
 using Snugshelf.Addons.Abstractions.Notifications;
 using Snugshelf.Addons.Abstractions.Providers;
+using Snugshelf.Addons.Abstractions.Requests;
 using Snugshelf.Addons.Abstractions.Security;
+using Snugshelf.Addons.Abstractions.Services;
 using Snugshelf.Addons.Abstractions.Store;
 using Snugshelf.Addons.Abstractions.Texts;
 using Snugshelf.Addons.Abstractions.Themes;
@@ -31,7 +34,8 @@ namespace Snugshelf.Addons.Abstractions.Building;
 /// (<see cref="IAddonStore"/>, <see cref="IAddonJobScheduler"/>, <see cref="IAddonLocks"/>, <see cref="IAddonClientEvents"/>,
 /// <see cref="IAddonAudit"/>, <see cref="IAddonNotices"/>, <see cref="Settings.IAddonSettings"/>, <see cref="IAddonSecrets"/>,
 /// <see cref="IAddonHttpClients"/>, <see cref="IItemQuery"/>, <see cref="ILibraryQuery"/>, <see cref="IAddonTexts"/>,
-/// <see cref="IAddonNotifications"/>, <see cref="TimeProvider"/>, logging).</para>
+/// <see cref="IAddonNotifications"/>, <see cref="IAddonServices"/>, <see cref="IRequestBackendEvents"/>, <see cref="IMediaManagerEvents"/>,
+/// <see cref="TimeProvider"/>, logging).</para>
 /// </summary>
 public interface IAddonBuilder
 {
@@ -234,4 +238,22 @@ public interface IAddonBuilder
     /// </summary>
     void AddCatalogueProvider<T>(string id)
         where T : class, ICatalogueProvider;
+
+    /// <summary>
+    /// A request backend for the service kind <paramref name="kind"/> (contract 1.5.0, <see cref="ServiceRules.KindPattern"/>,
+    /// not prefixed), listed in <c>contributes.requestBackends</c>, with the translation <c>requestBackends.&lt;kind&gt;</c> in
+    /// <c>en</c>. Refused: a kind registered twice as a request backend by this addon, no or an unknown content kind, an
+    /// invalid catalogue provider id. Another addon may register the same kind.
+    /// </summary>
+    void AddRequestBackend<T>(string kind)
+        where T : class, IRequestBackend;
+
+    /// <summary>
+    /// A media manager for the service kind <paramref name="kind"/> (contract 1.5.0), listed in <c>contributes.mediaManagers</c>,
+    /// with the translation <c>mediaManagers.&lt;kind&gt;</c> in <c>en</c>. Refused: a kind registered twice as a media manager
+    /// by this addon, no or an unknown content kind, an action kind outside <see cref="ServiceRules.ActionKindPattern"/> or
+    /// declared twice. The request backend of the same addon may use the same kind; its service rows then have both points.
+    /// </summary>
+    void AddMediaManager<T>(string kind)
+        where T : class, IMediaManager;
 }

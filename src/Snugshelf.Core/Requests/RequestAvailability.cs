@@ -45,10 +45,10 @@ public sealed record VersionSize(int? Width, int? Height)
 }
 
 /// <summary>An open request of the title as availability sees it.</summary>
-public sealed record OpenRequest(bool Is4K, MediaRequestStatus Status, Guid? InstanceId, int? EntryId, DateTimeOffset CreatedAt);
+public sealed record OpenRequest(bool Is4K, MediaRequestStatus Status, Guid? ServiceId, string? EntryKey, DateTimeOffset CreatedAt);
 
 /// <summary>A queue record of an *arr entry (in memory, <see cref="IRequestDownloads"/>).</summary>
-public sealed record RequestDownload(Guid InstanceId, int EntryId, double Progress, DateTimeOffset? EstimatedCompletion);
+public sealed record RequestDownload(Guid ServiceId, string EntryKey, double Progress, DateTimeOffset? EstimatedCompletion);
 
 /// <summary>Availability rules (D146). Pure.</summary>
 public static class RequestAvailability
@@ -110,10 +110,10 @@ public static class RequestAvailability
         var progress = new Dictionary<bool, double>();
         foreach (var download in downloads)
         {
-            var owner = requests.Where(r => r.Status == MediaRequestStatus.Sent && r.InstanceId == download.InstanceId && r.EntryId == download.EntryId)
+            var owner = requests.Where(r => r.Status == MediaRequestStatus.Sent && r.ServiceId == download.ServiceId && r.EntryKey == download.EntryKey)
                 .MaxBy(r => r.CreatedAt);
             bool? quality = owner?.Is4K
-                ?? held.FirstOrDefault(h => h.InstanceId == download.InstanceId && h.EntryId == download.EntryId)?.Is4K;
+                ?? held.FirstOrDefault(h => h.ServiceId == download.ServiceId && h.EntryKey == download.EntryKey)?.Is4K;
             if (quality is { } is4K)
                 progress[is4K] = Math.Max(progress.GetValueOrDefault(is4K), download.Progress);
         }

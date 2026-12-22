@@ -6,10 +6,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Paths;
 using Snugshelf.Data;
+using Snugshelf.Data.Integrations;
 using Snugshelf.Data.Sqlite;
 using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Arr;
@@ -70,7 +70,7 @@ public sealed class NeutralCoreTablesMigrationTests(PostgresFixture postgres)
             Assert.Equal(new[] { harness.RadarrId, harness.SonarrId }.Order(), services.Keys.Order());
             var (sonarr, radarr) = (services[harness.SonarrId], services[harness.RadarrId]);
             Assert.Equal(
-                (TransitionalArr.AddonId, "sonarr", "Sonarr", "http://sonarr.test/base", harness.ApiKeyEncrypted, ArrSecrets.HashWebhookSecret(NeutralCoreTablesHarness.WebhookSecret), T0, 3L),
+                (ArrAddon.AddonId, "sonarr", "Sonarr", "http://sonarr.test/base", harness.ApiKeyEncrypted, ServiceWebhookSecrets.Hash(NeutralCoreTablesHarness.WebhookSecret), T0, 3L),
                 (sonarr.AddonId, sonarr.Kind, sonarr.Name, sonarr.BaseUrl, sonarr.SecretEncrypted, sonarr.WebhookSecretHash, sonarr.CreatedAt, sonarr.Version));
             Assert.Equal(
                 ("snugshelf.arr", "radarr", "Radarr", "http://radarr.test", harness.ApiKeyEncrypted, (string?)null, T0, 1L),

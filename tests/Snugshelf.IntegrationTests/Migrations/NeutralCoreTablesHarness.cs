@@ -8,10 +8,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Paths;
 using Snugshelf.Data;
+using Snugshelf.Data.Integrations;
 using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
@@ -278,7 +278,7 @@ internal sealed class NeutralCoreTablesHarness : IDisposable
         {
             ["Id"] = SonarrId, ["Kind"] = "Sonarr", ["Name"] = "Sonarr", ["BaseUrl"] = "http://sonarr.test/base", ["ApiKeyEncrypted"] = ApiKeyEncrypted,
             ["PathMappings"] = JsonSerializer.Serialize(SonarrMappings, OldJson), ["RemoveEntryAfterDelete"] = true,
-            ["WebhookSecretHash"] = ArrSecrets.HashWebhookSecret(WebhookSecret), ["CreatedAt"] = T0, ["Version"] = 3L,
+            ["WebhookSecretHash"] = ServiceWebhookSecrets.Hash(WebhookSecret), ["CreatedAt"] = T0, ["Version"] = 3L,
         });
         await InsertAsync(db, "ArrInstance", new()
         {

@@ -8,13 +8,13 @@ using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Integrations.Arr;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.IntegrationTests.Arr;
 
@@ -60,7 +60,7 @@ public sealed class CleanupStepLoopTests(PostgresFixture postgres)
         public CleanupExecution Execution(CleanupStep step = CleanupStep.None, IReadOnlyList<CleanupDeletedFile>? files = null) =>
             new(CandidateId, ItemId, null, LibraryId, CleanupScope.Movie, step, files ?? []);
 
-        public CleanupDeletedFile File => new(FileId, FilePath, 1, 201);
+        public CleanupDeletedFile File => new(FileId, FilePath, 1, "201");
     }
 
     private static async Task<Fixture> StartAsync(DatabaseKind kind, PostgresFixture postgres, CleanupAction action)
@@ -187,6 +187,27 @@ public sealed class CleanupStepLoopTests(PostgresFixture postgres)
         await using var check = await host.ContextAsync();
         var done = await check.CleanupCandidates.SingleAsync(c => c.Id == f.CandidateId, Ct);
         Assert.Equal((CleanupCandidateState.Deleted, 6L), (done.State, done.Bytes));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_step_whose_files_would_outgrow_the_column_fails_as_mismatch_before_the_write(DatabaseKind kind)
+    {
+        var f = await StartAsync(kind, postgres, CleanupAction.DeleteViaManager);
+        await using var host = f.Host;
+        var huge = new CleanupDeletedFile(Guid.CreateVersion7(), "/" + new string('p', CleanupCandidate.MaxFilesDeletedLength), 1, "202");
+        var action = new ScriptedAction(CleanupAction.DeleteViaManager,
+            _ => Task.FromResult(new CleanupStepResult(CleanupStep.FilesDeleting, [f.File])),
+            _ => Task.FromResult(new CleanupStepResult(CleanupStep.FilesDeleted, [huge])));
+
+        var result = await f.Loop.ExecuteAsync(action, f.Execution(), new CleanupPlan([], 2), Ct);
+
+        Assert.Equal((false, CleanupErrors.ArrMismatch), (result.Succeeded, result.FailedCode));
+        Assert.Equal([f.File], result.FilesDeleted);
+        await using var check = await host.ContextAsync();
+        var candidate = await check.CleanupCandidates.SingleAsync(c => c.Id == f.CandidateId, Ct);
+        Assert.Equal((CleanupCandidateState.Failed, CleanupErrors.ArrMismatch, CleanupFiles.Write([f.File])),
+            (candidate.State, candidate.LastError, candidate.FilesDeleted));
     }
 
     [Theory]

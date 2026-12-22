@@ -1,8 +1,14 @@
 # Requests from Discover into Sonarr/Radarr
 
 > Part of [../ARCHITECTURE.md](../ARCHITECTURE.md). Decision D146 in [../OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md), request
-> targets and instance ownership in D145, the library sync in D148. Modules `Snugshelf.Integrations` (service, sender, sync) and
-> `Snugshelf.Metadata` (titles, availability, watchlist).
+> targets and instance ownership in D145, the library sync in D148, request backends on the addon contract in D170. Modules
+> `Snugshelf.Integrations` (service, sync, the built-in *arr backend) and `Snugshelf.Metadata` (titles, availability,
+> watchlist).
+
+Since contract 1.5.0 (D170) a request goes to a **request backend** (ADDONS.md 1.1): the built-in Sonarr/Radarr backend
+or an addon's. The workflow below (rights, quotas, duplicate and presence checks, locks, states, events, notices) is
+core and the same for every backend; the backend sends, reports entry states, the download queue and the titles its
+services hold. Where this document names Sonarr/Radarr, it describes the built-in backend.
 
 Users request movies and series from Discover, or from the page of a title already on the shelf (the same request
 button, offering the quality or seasons the shelf lacks). A request goes to the default request target of its kind and quality, or waits in the
@@ -39,17 +45,24 @@ approval queue when the user lacks the auto-approve right. Every title shows its
    9.2, for example no TMDB key and no addon catalogue) 409 `feature.unavailable` (an unconfigured TMDB answered 503
    before D169); a provider of this id that is not active 404 `discover.not_found`; the provider down: 503
    `metadata.provider_unavailable`.
-3. Requestable (D169 (5)): until request backends (contract 1.5.0) only titles of the `tmdb` catalogue can be
-   requested (the ids Radarr and Sonarr add by, `RequestableTitles`); a title of another catalogue provider answers 409
-   `media_request.no_target`. This is not the 9.2 row "requests without a request backend" (`feature.unavailable`):
-   that row is about a missing backend addon, this code about titles no request target serves. Discover titles carry
-   the additive `requestable` (`discoverTitle`, computed by the same helper), so views and the WebUI leave the request
-   action out for them (the request sheet shows the forbidden state).
-4. Shows: `seasons` lists season numbers TMDB knows (400 `media_request.season_invalid`). Season 0 counts only when
-   listed; "all" in the dialog and the quick request mean every TMDB season above 0 at request time, future seasons need a new request. A
-   show without tvdb id: 409 `media_request.no_tvdb`.
-5. Request target: the chosen one (advanced right) or the default of kind and quality. None: 409
-   `media_request.no_target`, a chosen one of another kind or quality: 409 `media_request.target_invalid`.
+3. Requestable (D169 (5), D170 (10), `RequestableTitles`): only active request backends count (ADDONS.md 9.2: the
+   row has the point, the addon is available, the kind is registered, `IsActive`; the built-in *arr backend is active
+   while a `sonarr`/`radarr` service with a target of the content kind exists). Without any active backend 409
+   `feature.unavailable`; with backends but none whose catalogue support accepts the title's catalogue provider for its
+   content kind (built-in: `tmdb` for movies and series) 409 `media_request.no_target`. Discover titles carry the
+   additive `requestable` (`discoverTitle`, computed by the same helper), so views and the WebUI leave the request
+   action out for both cases (the request sheet shows the forbidden state).
+4. Shows: `seasons` lists season numbers the catalogue knows (400 `media_request.season_invalid`). Season 0 counts only
+   when listed; "all" in the dialog and the quick request mean every season above 0 at request time, future seasons need a new request.
+5. Request target: the chosen one (advanced right) or the default of kind and quality, resolved among the targets of
+   active backends that serve the kind and the title's catalogue provider. None: 409 `media_request.no_target`; a
+   chosen one of another kind or quality, or of a backend not serving the title: 409 `media_request.target_invalid`; a
+   chosen one on a service that is not active: 409 `feature.unavailable`. A title without an alternate id the target's
+   backend requires (built-in Sonarr: `tvdb`): 409 `media_request.no_tvdb` (the generic "required alternate id missing"
+   answer keeps today's code). Advanced fields (`qualityProfileId`, `rootFolderPath`, `tags`) are packed into one JSON
+   object the target's backend validates and normalizes (stored in `TargetSettings`); a backend without advanced
+   options answers 400 `media_request.advanced_unsupported`, a refusal of the backend 400 with its code (an addon's
+   prefixed `<addonId>.`).
 6. Duplicates and presence per quality, over every library (a title in a library the requester cannot see is not
    downloaded again):
    - movies: an open request (`Pending`, `Approved`, `Sent`) of the same quality: 409 `media_request.duplicate`; a
@@ -78,7 +91,10 @@ locks and re-resolves before any write.
   and writes nothing. Without a resolvable target it takes `media-request-user` and `request-title` only and answers
   `media_request.no_target`.
 - Approve: the same with the decision's target; `request-title` only when the seasons change. The service check
-  happens before any write.
+  happens before any write. Approve and retry of a request whose service (the stored `ServiceId` once sent, before
+  that the explicit target's service or the default resolved among active backends) is not active answer 409
+  `feature.unavailable` and write nothing (checked after the D169 (5) catalogue rule); the sync's resend and an
+  auto-approved send leave such a request `Approved`.
 - Retry, the sync's resend and the send after approve or auto-approve: `request-send` of the re-resolved service,
   the service check before the retry's write. The send goes out only when the re-resolved service equals the locked
   one; otherwise the row stays `Approved` for the next resend and *arr is not called. Without a resolvable target:
@@ -130,17 +146,21 @@ the request dialog (seasons, advanced choices, quota), and its submit sends the 
 - A foreign request answers 404 `media_request.not_found` to a user.
 - When the chosen request target was deleted, sending uses the default of the quality without the stored overrides,
   and the view shows `targetFallback`.
-- Cancel waits for a send in flight and never touches *arr: a cancelled `Sent` request leaves the *arr entry.
+- Cancel waits for a send in flight and never calls the backend: a cancelled `Sent` request leaves the entry on its
+  service.
 
 ### Statuses
 
-`Pending` (waits for approval), `Approved` (approved, sending or to be repeated), `Sent` (the *arr entry exists and
-is monitored), `Available`, `Declined`, `Failed` (with `failureCode`). Every change publishes the client event
+`Pending` (waits for approval), `Approved` (approved, sending or to be repeated), `Sent` (the backend reported the
+entry with its entry key; *arr: the entry exists and is monitored), `Available`, `Declined`, `Failed` (with
+`failureCode`; a failure code of an addon backend is stored as `<addonId>.<code>`, at most 200 characters). Every change publishes the client event
 `request-changed` to the owner and the admins; a cancel publishes the status `cancelled` (the row is gone).
 
 ## Sending to Sonarr/Radarr
 
-Supported: Sonarr v4 and Radarr v5 (API v3). Sonarr v3 refuses `POST series` without a language profile; the request
+The built-in request backend (`Snugshelf.Integrations/Arr/ArrRequestBackend`, kinds `sonarr` and `radarr`). Every
+backend's send is idempotent: it looks the title up first and never adds it twice, so a repeat after a lost answer
+returns the same entry key. Supported: Sonarr v4 and Radarr v5 (API v3). Sonarr v3 refuses `POST series` without a language profile; the request
 then fails with `media_request.arr_refused`.
 
 Every route and field was checked against the `openapi.json` and the controllers and services of branch `develop`
@@ -180,18 +200,21 @@ should go.
 
 ## Sync and status per quality
 
-- The sync runs every 2 minutes while `Approved` or `Sent` requests or held entries ("Library sync") exist, and shortly
-  after the webhook events `Grab` and `Download` of a known instance.
+- The sync (timer `request-sync`) runs every 2 minutes while `Approved` or `Sent` requests or held entries ("Library
+  sync") exist, and shortly after a backend's `QueueChanged` event (15 s quiet, at most 1 min; *arr: the webhook
+  events `Grab` and `Download` of a known instance).
 - `Approved` requests left over (for example after a restart) are sent again, with the lookup first.
-- Per instance with `Sent` requests: one bulk entry list. Per instance with `Sent` requests or held entries: the paged
-  download queue. The download progress
-  (`size`/`sizeleft`, estimated completion) lives in memory only; after a restart the next run rebuilds it. A failed
-  instance keeps its last snapshot for up to 10 minutes and changes no status.
-- `Sent` becomes `Available` when *arr reports the content complete (movie has a file; every requested season has
-  `episodeFileCount >= episodeCount > 0`) and the title is present locally in the requested quality. Complete in
-  *arr but not yet scanned locally is checked at most once an hour.
-- An entry gone from *arr: `Failed` `media_request.arr_entry_gone`; a deleted instance: `Failed`
-  `media_request.arr_instance_gone`.
+- Per service of an active backend with `Sent` requests: one entry state call with one query per (entry key, content
+  kind, requested seasons). Per service with `Sent` requests or held entries: one queue call for those entry keys. The
+  download progress (estimated completion) lives in memory only; after a restart the next run rebuilds it. A failed
+  service keeps its last snapshot for up to 10 minutes and changes no status; a service that is not active is skipped
+  and its requests keep their state.
+- Entry states: `Gone`, `Incomplete` (present, the requested content not fully held) or `Complete` (a movie has its
+  file; every requested season is fully held; *arr: `episodeFileCount >= episodeCount > 0`). `Sent` becomes `Available`
+  only for `Complete` and the title present locally in the requested quality; complete but not yet scanned locally is
+  checked at most once an hour.
+- `Gone`: `Failed` `media_request.arr_entry_gone`; a deleted service: `Failed` `media_request.arr_instance_gone` (codes
+  kept, D170 (6)).
 - The view of a request carries `visibleToYou`: whether the requester can see the title in a library, so an
   available request in a library the user lacks access to explains itself.
 
@@ -206,8 +229,16 @@ Discover cards, the detail `GET /discover/{kind}/{catalogueId}` and the movie/se
 
 ## Library sync
 
-Decision D148. Titles that Sonarr or Radarr already hold are not offered for request, also when another request tool or
-an operator added them directly in *arr.
+Decision D148. Titles that a request backend's services already hold are not offered for request, also when another
+request tool or an operator added them directly in Sonarr or Radarr.
+
+- **For every backend (D170 (7)):** the holdings sync (timer `arr-library-sync`, name kept) asks every service of an
+  active backend that has a request target for its holdings (entry key, content kind, catalogue ids, quality key, held
+  seasons) and stores them per service, ordered by entry key (ordinal); a backend triggers it with `HoldingsChanged`.
+  A service that does not answer keeps its rows, an inactive one is not asked and its rows are ignored on read.
+  Holdings match a title by (provider, key) of its catalogue id and of the alternate ids the service's backend declares
+  for the content kind; the quality is the backend's `HoldingQuality` on read. A held title answers like the rules
+  below. The bullets below are the rules of the built-in *arr backend.
 
 - **Held:** a movie that is monitored or has a file. A season when series and season are monitored, or when it is
   complete (`totalEpisodeCount > 0` and `episodeFileCount >= totalEpisodeCount`). A show when at least one season is
@@ -228,7 +259,8 @@ an operator added them directly in *arr.
 - **State:** a held title counts like an open request of its quality: `requested` (per season only the held seasons),
   `downloading` with progress while the *arr queue holds its entry. `available` and `partial` stay bound to local
   versions the viewer can see; a title complete in *arr but not visible locally stays `requested`.
-- **Matching:** Discover cards match by TMDB id, the detail and `POST /requests` also by TVDB id.
+- **Matching:** Discover cards match by the catalogue id (TMDB), the detail and `POST /requests` also by the
+  alternate ids the backend declares (TVDB for Sonarr).
 - **Webhook setup:** for the triggers above the *arr webhook needs On Grab, On Import, On Rename, On Delete (with the file
   deletes) and On Movie Added / On Series Add. Without them changes show up with the next timer run.
 - **Known limits:** season numbers are Sonarr's (TVDB numbering), where TMDB numbers differently the per-season state can
@@ -237,12 +269,15 @@ an operator added them directly in *arr.
 
 ## Errors
 
-`media_request.*`: `not_found`, `forbidden`, `advanced_forbidden`, `quota_exceeded`, `season_invalid`, `no_tvdb`,
-`no_target`, `target_invalid`, `duplicate`, `already_available`, `invalid_state`, `arr_unreachable`, `arr_refused`,
-`season_unknown`, `arr_entry_gone`, `arr_instance_gone`, notice `send_failed`. `no_target` also answers a title of a catalogue
-provider no request target serves (D169 (5)). Without any active catalogue provider `createRequest` of a Discover title
-answers 409 `feature.unavailable` (ADDONS.md 9.2); approve, retry and resend of stored requests continue from the stored
-request data, and the request sync skips its title lookups. Users API: `user.quota_invalid`,
+`media_request.*`: `not_found`, `forbidden`, `advanced_forbidden`, `advanced_unsupported`, `quota_exceeded`,
+`season_invalid`, `no_tvdb`, `no_target`, `target_invalid`, `duplicate`, `already_available`, `invalid_state`,
+`arr_unreachable`, `arr_refused`, `season_unknown`, `arr_entry_gone`, `arr_instance_gone`, notice `send_failed`. An
+addon backend's send failure is stored as `<addonId>.<code>`; a failing addon backend gives `addon.handler_failed`.
+`no_target` also answers a title of a catalogue provider no active request backend serves (D169 (5), D170). Without
+any active catalogue provider or without any active request backend `createRequest` of a Discover title answers 409
+`feature.unavailable` (ADDONS.md 9.2); approve, retry and resend of stored requests continue from the stored request
+data without a catalogue provider, and the request sync skips its title lookups; approve and retry of a request whose
+service is not active answer 409 `feature.unavailable`. Users API: `user.quota_invalid`,
 `user.guest_no_requests`. `request.*` stays the generic HTTP layer.
 
 ## Data, export and deletion

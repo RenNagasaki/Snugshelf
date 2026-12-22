@@ -13,7 +13,7 @@ const stored: ArrInstanceView = {
   targets: [],
 };
 
-describe('normalizeArrPath (like ArrPaths.TrimEnd)', () => {
+describe('normalizeArrPath (like LocalPaths.TrimEnd)', () => {
   it.each([
     [' /tv/ ', '/tv'],
     ['/tv//', '/tv'],

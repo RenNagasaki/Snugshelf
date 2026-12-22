@@ -52,8 +52,8 @@ public sealed class RequestAvailabilityTests
     [Fact]
     public void Present_beats_a_request_and_a_download()
     {
-        OpenRequest[] requests = [new(false, MediaRequestStatus.Sent, Instance, 7, T0)];
-        RequestDownload[] downloads = [new(Instance, 7, 0.5, null)];
+        OpenRequest[] requests = [new(false, MediaRequestStatus.Sent, Instance, "7", T0)];
+        RequestDownload[] downloads = [new(Instance, "7", 0.5, null)];
 
         var availability = RequestAvailability.Of(LocalPresence.Full, LocalPresence.None, requests, downloads);
 
@@ -64,8 +64,8 @@ public sealed class RequestAvailabilityTests
     [Fact]
     public void Download_of_a_sent_request_shows_progress_for_its_quality()
     {
-        OpenRequest[] requests = [new(true, MediaRequestStatus.Sent, Instance, 7, T0)];
-        RequestDownload[] downloads = [new(Instance, 7, 0.4567, null), new(Instance, 8, 0.9, null)];
+        OpenRequest[] requests = [new(true, MediaRequestStatus.Sent, Instance, "7", T0)];
+        RequestDownload[] downloads = [new(Instance, "7", 0.4567, null), new(Instance, "8", 0.9, null)];
 
         var availability = RequestAvailability.Of(LocalPresence.None, LocalPresence.None, requests, downloads);
 
@@ -78,10 +78,10 @@ public sealed class RequestAvailabilityTests
     {
         OpenRequest[] requests =
         [
-            new(false, MediaRequestStatus.Sent, Instance, 7, T0),
-            new(true, MediaRequestStatus.Sent, Instance, 7, T0.AddDays(1)),
+            new(false, MediaRequestStatus.Sent, Instance, "7", T0),
+            new(true, MediaRequestStatus.Sent, Instance, "7", T0.AddDays(1)),
         ];
-        RequestDownload[] downloads = [new(Instance, 7, 0.2, null)];
+        RequestDownload[] downloads = [new(Instance, "7", 0.2, null)];
 
         var availability = RequestAvailability.Of(LocalPresence.None, LocalPresence.None, requests, downloads);
 
@@ -106,8 +106,8 @@ public sealed class RequestAvailabilityTests
     [InlineData(MediaRequestStatus.Available)]
     public void Closed_requests_do_not_count(MediaRequestStatus status)
     {
-        OpenRequest[] requests = [new(false, status, Instance, 7, T0)];
-        RequestDownload[] downloads = [new(Instance, 7, 0.5, null)];
+        OpenRequest[] requests = [new(false, status, Instance, "7", T0)];
+        RequestDownload[] downloads = [new(Instance, "7", 0.5, null)];
 
         var availability = RequestAvailability.Of(LocalPresence.None, LocalPresence.None, requests, downloads);
 
@@ -117,10 +117,57 @@ public sealed class RequestAvailabilityTests
     [Fact]
     public void Progress_is_clamped()
     {
-        OpenRequest[] requests = [new(false, MediaRequestStatus.Sent, Instance, 7, T0)];
+        OpenRequest[] requests = [new(false, MediaRequestStatus.Sent, Instance, "7", T0)];
 
-        var availability = RequestAvailability.Of(LocalPresence.None, LocalPresence.None, requests, [new(Instance, 7, 1.7, null)]);
+        var availability = RequestAvailability.Of(LocalPresence.None, LocalPresence.None, requests, [new(Instance, "7", 1.7, null)]);
 
         Assert.Equal(1, availability.Standard.Progress);
+    }
+
+    [Fact]
+    public void Held_title_counts_as_requested_in_its_quality_only()
+    {
+        HeldTitle[] held = [new(false, Instance, "7", null)];
+
+        var availability = RequestAvailability.Of(LocalPresence.None, LocalPresence.None, [], [], held);
+
+        Assert.Equal(new QualityAvailability(QualityState.Requested), availability.Standard);
+        Assert.Equal(QualityAvailability.None, availability.Uhd);
+    }
+
+    [Fact]
+    public void Held_beats_partial_and_loses_to_full_presence()
+    {
+        HeldTitle[] held = [new(false, Instance, "7", [1]), new(true, Instance, "8", [1])];
+
+        var availability = RequestAvailability.Of(LocalPresence.Partial, LocalPresence.Full, [], [], held);
+
+        Assert.Equal(new QualityAvailability(QualityState.Requested), availability.Standard);
+        Assert.Equal(new QualityAvailability(QualityState.Available), availability.Uhd);
+    }
+
+    [Fact]
+    public void Download_of_a_held_entry_shows_downloading_in_the_held_quality()
+    {
+        HeldTitle[] held = [new(true, Instance, "7", null)];
+        RequestDownload[] downloads = [new(Instance, "7", 0.25, null), new(Instance, "99", 0.9, null)];
+
+        var availability = RequestAvailability.Of(LocalPresence.None, LocalPresence.None, [], downloads, held);
+
+        Assert.Equal(QualityAvailability.None, availability.Standard);
+        Assert.Equal(new QualityAvailability(QualityState.Downloading, 0.25), availability.Uhd);
+    }
+
+    [Fact]
+    public void A_sent_request_owns_the_download_before_a_held_title_on_the_same_entry()
+    {
+        OpenRequest[] requests = [new(false, MediaRequestStatus.Sent, Instance, "7", T0)];
+        HeldTitle[] held = [new(true, Instance, "7", null)];
+        RequestDownload[] downloads = [new(Instance, "7", 0.5, null)];
+
+        var availability = RequestAvailability.Of(LocalPresence.None, LocalPresence.None, requests, downloads, held);
+
+        Assert.Equal(new QualityAvailability(QualityState.Downloading, 0.5), availability.Standard);
+        Assert.Equal(new QualityAvailability(QualityState.Requested), availability.Uhd);
     }
 }

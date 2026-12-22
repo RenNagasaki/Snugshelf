@@ -1,18 +1,26 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Snugshelf.Addons.Abstractions;
+using Snugshelf.Addons.Abstractions.Building;
+using Snugshelf.Addons.Abstractions.Managers;
+using Snugshelf.Addons.Abstractions.Services;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data;
+using Snugshelf.IntegrationTests.Addons;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Integrations.Arr;
 using Snugshelf.Scanning;
 using Snugshelf.Scanning.Probing;
+using Snugshelf.Server.Addons.Services;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Tests;
 
@@ -91,6 +99,8 @@ internal sealed class ScanHarness : IAsyncDisposable
 
     public FakeArrDates Arr { get; }
 
+    internal TestDatabase Db => _db;
+
     public ConcurrentQueue<ItemsScanned> Scanned { get; } = new();
 
     public ConcurrentQueue<ItemsRemoved> Removed { get; } = new();
@@ -99,9 +109,19 @@ internal sealed class ScanHarness : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static async Task<ScanHarness> StartAsync(DatabaseKind kind, PostgresFixture postgres, params (string Key, string? Value)[] settings)
+    public static Task<ScanHarness> StartAsync(DatabaseKind kind, PostgresFixture postgres, params (string Key, string? Value)[] settings) =>
+        StartAsync(kind, postgres, null, settings);
+
+    /// <summary>Like <see cref="StartAsync(DatabaseKind, PostgresFixture, ValueTuple{string, string}[])"/> with <see cref="DateCaseAddon"/> installed and enabled.</summary>
+    public static Task<ScanHarness> StartWithDateAddonAsync(DatabaseKind kind, PostgresFixture postgres) =>
+        StartAsync(kind, postgres, DateCaseAddon.InstallAsync);
+
+    private static async Task<ScanHarness> StartAsync(DatabaseKind kind, PostgresFixture postgres, Func<TestDatabase, Task>? install,
+        params (string Key, string? Value)[] settings)
     {
         var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        if (install is not null)
+            await install(db);
         var time = new FakeTimeProvider(Start);
         var probe = new FakeProbe();
         var arr = new FakeArrDates();
@@ -178,4 +198,97 @@ internal sealed class ScanHarness : IAsyncDisposable
         await Host.DisposeAsync();
         _db.Dispose();
     }
+}
+
+/// <summary>
+/// A media manager addon for the scanner's date added (kind <see cref="Kind"/>, movies): its dates come from
+/// <c>dates.json</c> in its addon folder (path to date), read on every call, restricted to the asked folders; every call
+/// appends the asked content kind and the names of the services it got to <c>calls.txt</c>.
+/// </summary>
+public sealed class DateCaseAddon : IAddon
+{
+    public const string Id = "org.example.dates";
+
+    public const string Kind = "dates";
+
+    public const string DatesFile = "dates.json";
+
+    public const string CallsFile = "calls.txt";
+
+    public void Configure(IAddonBuilder builder)
+    {
+        builder.Services.AddSingleton(new DateCaseFolder(builder.Context.Folder));
+        builder.AddMediaManager<DateCaseManager>(Kind);
+    }
+
+    internal static string Folder(TestDatabase db) => AddonFixtures.Folder(db, new AddonFixture(AppContext.BaseDirectory, Id, "1.0.0"));
+
+    internal static async Task InstallAsync(TestDatabase db)
+    {
+        var folder = Folder(db);
+        Directory.CreateDirectory(Path.Combine(folder, "translations"));
+        File.Copy(typeof(DateCaseAddon).Assembly.Location, Path.Combine(folder, "Snugshelf.IntegrationTests.dll"));
+        await File.WriteAllTextAsync(Path.Combine(folder, "translations", "en.json"), new JsonObject { ["mediaManagers." + Kind] = "Dates" }.ToJsonString(),
+            TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(folder, "addon.json"), new JsonObject
+        {
+            ["id"] = Id,
+            ["version"] = "1.0.0",
+            ["contract"] = ">=1.5 <2",
+            ["entry"] = new JsonObject { ["assembly"] = "Snugshelf.IntegrationTests.dll", ["type"] = typeof(DateCaseAddon).FullName },
+            ["license"] = "MIT",
+            ["names"] = new JsonObject { ["en"] = "Date case" },
+            ["contributes"] = new JsonObject { ["mediaManagers"] = new JsonArray(Kind) },
+        }.ToJsonString(), TestContext.Current.CancellationToken);
+        await AddonFixtures.AddStateAsync(db, Id, "1.0.0");
+    }
+
+    internal static void WriteDates(TestDatabase db, IReadOnlyDictionary<string, DateTimeOffset> dates) =>
+        File.WriteAllText(Path.Combine(Folder(db), DatesFile), JsonSerializer.Serialize(dates));
+
+    internal static string[] Calls(TestDatabase db) =>
+        File.Exists(Path.Combine(Folder(db), CallsFile)) ? File.ReadAllLines(Path.Combine(Folder(db), CallsFile)) : [];
+}
+
+public sealed record DateCaseFolder(string Path);
+
+public sealed class DateCaseManager(DateCaseFolder folder) : IMediaManager
+{
+    private const string NoFiles = "The date case manager owns no files.";
+
+    public IReadOnlyList<string> ContentKinds => [ServiceRules.Movie];
+
+    public IReadOnlyList<ManagerActionKind> ActionKinds => [new("unmonitor", "Movie")];
+
+    public Task<IReadOnlyDictionary<string, DateTimeOffset>?> GetDateAddedAsync(IReadOnlyList<ServiceRecord> services, string contentKind,
+        IReadOnlyList<string> folders, CancellationToken cancellationToken)
+    {
+        File.AppendAllLines(Path.Combine(folder.Path, DateCaseAddon.CallsFile), [contentKind + ":" + string.Join(",", services.Select(s => s.Name))]);
+        var file = Path.Combine(folder.Path, DateCaseAddon.DatesFile);
+        var dates = File.Exists(file) ? JsonSerializer.Deserialize<Dictionary<string, DateTimeOffset>>(File.ReadAllText(file))! : [];
+        return Task.FromResult<IReadOnlyDictionary<string, DateTimeOffset>?>(
+            dates.Where(d => folders.Any(f => d.Key.StartsWith(f + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal)))
+                .ToDictionary(d => d.Key, d => d.Value, StringComparer.Ordinal));
+    }
+
+    public Task<IReadOnlyList<ManagerCoverage>> GetCoverageAsync(IReadOnlyList<ServiceRecord> services, string contentKind,
+        IReadOnlyList<ManagerLibrary> libraries, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ManagerCoverage>>([.. libraries.Select(l => new ManagerCoverage(l.Id, [], false))]);
+
+    public Task<IOwnershipSnapshot> LoadSnapshotAsync(IReadOnlyList<ServiceRecord> services, string contentKind, CancellationToken cancellationToken) =>
+        throw new NotSupportedException(NoFiles);
+
+    public Task<ManagerCallResult<ManagerEntryFiles>> GetEntryFilesAsync(ServiceRecord service, string entryKey, ManagerScope scope,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException(NoFiles);
+
+    public Task<ManagerCallResult<bool>> DeleteFileAsync(ServiceRecord service, string entryKey, string fileKey, CancellationToken cancellationToken) =>
+        throw new NotSupportedException(NoFiles);
+
+    public Task<ManagerCallResult<bool>> RunActionAsync(ServiceRecord service, string actionKind, string payloadJson, CancellationToken cancellationToken) =>
+        throw new NotSupportedException(NoFiles);
+
+    public Task<ManagerCallResult<ManagerEntryRemoval>> RemoveEntryAfterDeleteAsync(ServiceRecord service, string entryKey,
+        CancellationToken cancellationToken) =>
+        throw new NotSupportedException(NoFiles);
 }

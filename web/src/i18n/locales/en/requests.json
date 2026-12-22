@@ -149,6 +149,7 @@
       "not_found": "This request does not exist.",
       "forbidden": "You may not request this.",
       "advanced_forbidden": "You may not choose the request target, profile, root folder or tags.",
+      "advanced_unsupported": "The service of this request target offers no choice of profile, root folder or tags. Leave these fields empty.",
       "quota_exceeded": "Your quota does not cover this. Wait until older requests leave the period.",
       "season_invalid": "Choose at least one season that exists.",
       "no_tvdb": "This show has no TVDB ID, so Sonarr cannot find it.",
@@ -160,8 +161,8 @@
       "arr_unreachable": "Sonarr or Radarr cannot be reached.",
       "arr_refused": "Sonarr or Radarr refused the request.",
       "season_unknown": "Sonarr does not know a requested season. TVDB may number it differently.",
-      "arr_entry_gone": "The entry was deleted in Sonarr or Radarr.",
-      "arr_instance_gone": "The *arr instance of this request was deleted.",
+      "arr_entry_gone": "The entry of this request was deleted at its service.",
+      "arr_instance_gone": "The service of this request was deleted.",
       "send_failed": "A request could not be sent. Check it under Requests."
     }
   }

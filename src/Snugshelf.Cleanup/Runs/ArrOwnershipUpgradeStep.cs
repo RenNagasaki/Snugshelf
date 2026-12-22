@@ -14,7 +14,7 @@ namespace Snugshelf.Cleanup.Runs;
 /// that depends on *arr ownership (<c>DeleteViaArr</c> or <c>inArrMonitored</c>) goes into DryRun with
 /// <c>cleanup.rule.arr_changed</c> and an admin notice; the marker is set in the same transaction, so it runs once.
 /// </summary>
-public sealed class ArrOwnershipUpgradeStep(IDbContextFactory<SnugshelfDbContext> contexts, ArrDependentRules rules, TimeProvider time) : IStartupStep
+public sealed class ArrOwnershipUpgradeStep(IDbContextFactory<SnugshelfDbContext> contexts, ManagerDependentRules rules, TimeProvider time) : IStartupStep
 {
     public int Slot => StartupSlots.CleanupRuns;
 

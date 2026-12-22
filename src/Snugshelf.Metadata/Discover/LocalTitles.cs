@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Requests;
@@ -154,8 +153,6 @@ public static class LocalTitles
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return rows.GroupBy(r => (r.Kind, CatalogueId.FromStored(r.CatalogueProvider, r.CatalogueKey))).ToDictionary(
             g => g.Key,
-            g => g.Select(r => new OpenTitleRequest(new OpenRequest(r.Is4K, r.Status, r.ServiceId, EntryOf(r.ExternalEntryKey), r.CreatedAt), r.Seasons)).ToList());
+            g => g.Select(r => new OpenTitleRequest(new OpenRequest(r.Is4K, r.Status, r.ServiceId, r.ExternalEntryKey, r.CreatedAt), r.Seasons)).ToList());
     }
-
-    private static int? EntryOf(string? entryKey) => ArrKeys.TryParse(entryKey, out var entry) ? entry : null;
 }

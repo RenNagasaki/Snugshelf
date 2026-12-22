@@ -108,7 +108,9 @@ language, `ResolveContext`, format, route values, query, `Addons`: one lazy `IAd
   `<category>-<list>` and the legacy source URL (golden fixtures), other rows `<provider>-<key with - for .>` over
   `discover?provider=&list=`; with an addon list every section is also stale on `addons-changed`. Labels through
   `Localization/CatalogueLabels` (server texts for built-ins, the addon's translations otherwise). The title view leaves
-  the request action out (and the request sheet shows the forbidden state) for titles `RequestableTitles` refuses.
+  the request action out (and the request sheet shows the forbidden state) for titles `RequestableTitles` refuses: since
+  D170 the active request backends decide (`DiscoverTitleView.Requestable`; without any backend every title is
+  `requestable: false`, so the golden catalogue views without *arr services carry `requestable: false`).
   About: the attribution of every registered catalogue provider with an `AttributionLabelKey` (active or not, so the
   golden `about.json` without a TMDB key keeps it). Person page: the `other` section is left out on 409.
 - Texts: keys in `Localization/TextKeys.<Area>.cs` + `Texts/{de,en}/<area>.json` (wording `docs/sprache.md`);

@@ -127,27 +127,11 @@ public interface IRequestService
     Task<MediaRequestStatus?> ResendAsync(Guid requestId, CancellationToken cancellationToken);
 }
 
-/// <summary>What the service decided to send; the sender adds the user tag and finds an existing entry.</summary>
-public sealed record RequestSendInput(
-    MediaRequest Request,
-    ExternalServiceTarget Target,
-    string UserName,
-    bool IsAnime,
-    int QualityProfileId,
-    string RootFolderPath,
-    IReadOnlyList<int> Tags);
-
-public sealed record RequestSendResult(bool Success, Guid? InstanceId, int? EntryId, string? FailureCode, string? Message)
+public sealed record RequestSendResult(bool Success, Guid? ServiceId, string? EntryKey, string? FailureCode, string? Message)
 {
-    public static RequestSendResult Sent(Guid instanceId, int entryId) => new(true, instanceId, entryId, null, null);
+    public static RequestSendResult Sent(Guid serviceId, string entryKey) => new(true, serviceId, entryKey, null, null);
 
     public static RequestSendResult Failed(string code, string message) => new(false, null, null, code, message);
-}
-
-/// <summary>Sends a request to Sonarr/Radarr (Integrations). Lookup first, so a repeat never adds twice.</summary>
-public interface IArrRequestSender
-{
-    Task<RequestSendResult> SendAsync(RequestSendInput input, CancellationToken cancellationToken);
 }
 
 /// <summary>Queue records of the entries of sent requests and of held entries, in memory (D146, D148).</summary>
@@ -162,8 +146,8 @@ public interface IRequestSync
     void Trigger();
 }
 
-/// <summary>The library sync (timer <c>arr-library-sync</c>, D148); <see cref="Trigger"/> asks for a run soon.</summary>
-public interface IArrLibrarySync
+/// <summary>The holdings sync (timer <c>arr-library-sync</c>, D148); <see cref="Trigger"/> asks for a run soon.</summary>
+public interface IHoldingsSync
 {
     void Trigger();
 }
@@ -242,7 +226,10 @@ public sealed record RequestRightsView(
 
 public sealed record DiscoverSeasonView(int Number, string? Name, int EpisodeCount, DateOnly? AirDate, QualityState Standard, QualityState Uhd);
 
-/// <summary><c>GET /discover/{kind}/{catalogueId}</c>: what the request dialog needs.</summary>
+/// <summary>
+/// <c>GET /discover/{kind}/{catalogueId}</c>: what the request dialog needs. <see cref="Requestable"/>: an active request
+/// backend serves the title's catalogue provider and kind (<see cref="RequestableTitles"/>).
+/// </summary>
 public sealed record DiscoverTitleView(
     DiscoverKind Kind,
     CatalogueId CatalogueId,
@@ -256,7 +243,8 @@ public sealed record DiscoverTitleView(
     IReadOnlyList<DiscoverSeasonView> Seasons,
     RequestRightsView Rights)
 {
-    public bool Requestable => RequestableTitles.IsRequestable(CatalogueId);
+    // Not positional: the property keeps its optional place in the OpenAPI schema (API unchanged).
+    public bool Requestable { get; init; }
 }
 
 /// <summary>Client event <c>request-changed</c>: to the owner and admins. <c>cancelled</c> only as event, the row is gone.</summary>
@@ -277,17 +265,4 @@ public sealed record RequestChangedClientEvent(Guid UserId, Guid RequestId, stri
         MediaRequestStatus.Declined => "declined",
         _ => "failed",
     };
-}
-
-/// <summary>
-/// Which catalogue titles can be requested (D169 (5)): until request backends (contract 1.5.0) only titles of the TMDB
-/// catalogue, the ids Radarr and Sonarr add by. <c>createRequest</c> refuses any other with 409 <c>media_request.no_target</c>,
-/// and views leave the request action out for them.
-/// </summary>
-public static class RequestableTitles
-{
-    public static bool IsRequestable(CatalogueId id) => TransitionalCatalogue.IsTmdb(id);
-
-    public static bool CanRequest(RequestRightsView rights, CatalogueId id) =>
-        (rights.CanRequest || rights.CanRequest4K) && IsRequestable(id);
 }

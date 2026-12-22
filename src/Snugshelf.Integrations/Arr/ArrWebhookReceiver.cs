@@ -1,9 +1,10 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Snugshelf.Core.Entities;
 using Snugshelf.Core.Paths;
-using Snugshelf.Core.Requests;
 using Snugshelf.Data;
+using Snugshelf.Integrations.Managers;
 
 namespace Snugshelf.Integrations.Arr;
 
@@ -23,10 +24,14 @@ public sealed record ArrWebhookOutcome(string EventType, int Folders, int Ignore
 /// library with <c>DeletingAt</c>); there is no library link any more.
 /// </para>
 /// <para>
-/// <c>Grab</c> and <c>Download</c> of a known instance trigger the request sync (<see cref="IRequestSync.Trigger"/>, D146);
-/// <c>Grab</c> scans nothing. <c>MovieAdded</c>, <c>SeriesAdd</c>, <c>Download</c>, <c>MovieDelete</c>, <c>SeriesDelete</c>,
-/// <c>MovieFileDelete</c> and <c>EpisodeFileDelete</c> of a known instance trigger the library sync
-/// (<see cref="IArrLibrarySync.Trigger"/>, D148; <c>WebhookEventType</c> of both, develop Radarr 68dd818a7a, Sonarr 5c6c271fda).
+/// <c>Grab</c> and <c>Download</c> of a known instance report a queue change (request sync, D146); <c>Grab</c> scans nothing.
+/// <c>MovieAdded</c>, <c>SeriesAdd</c>, <c>Download</c>, <c>MovieDelete</c>, <c>SeriesDelete</c>, <c>MovieFileDelete</c> and
+/// <c>EpisodeFileDelete</c> of a known instance report a holdings change (library sync, D148; <c>WebhookEventType</c> of
+/// both, develop Radarr 68dd818a7a, Sonarr 5c6c271fda).
+/// </para>
+/// <para>
+/// Everything goes through the host events of <see cref="ArrAddon.AddonId"/> (<see cref="IServiceEventsFactory"/>,
+/// decision 9): folder changes to the generic partial scan debouncer, queue and holdings changes to the syncs.
 /// </para>
 /// </summary>
 public sealed partial class ArrWebhookReceiver(
@@ -34,9 +39,7 @@ public sealed partial class ArrWebhookReceiver(
     ArrInstanceConnections connections,
     ArrLibraryFolders libraries,
     IPathMapper mapper,
-    ArrScanDebouncer debouncer,
-    IRequestSync requestSync,
-    IArrLibrarySync librarySync,
+    IServiceEventsFactory events,
     ILogger<ArrWebhookReceiver> logger)
 {
     private static readonly HashSet<string> Handled = new(StringComparer.OrdinalIgnoreCase)
@@ -55,6 +58,8 @@ public sealed partial class ArrWebhookReceiver(
 
     private static readonly HashSet<string> WholeFolder = new(StringComparer.OrdinalIgnoreCase) { "SeriesDelete", "MovieDelete" };
 
+    private readonly AddonServiceEvents _events = events.For(ArrAddon.AddonId);
+
     public async Task<ArrWebhookOutcome> HandleAsync(Guid instanceId, JsonElement payload, CancellationToken cancellationToken)
     {
         var eventType = payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("eventType", out var type) && type.ValueKind == JsonValueKind.String
@@ -64,7 +69,7 @@ public sealed partial class ArrWebhookReceiver(
             return new ArrWebhookOutcome(eventType, 0, 0);
 
         IReadOnlyList<PathMapping> mappings;
-        List<(Guid LibraryId, string Path)> libraryFolders;
+        List<string> libraryFolders;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
             var instance = await ArrServices.Of(db.ExternalServices.AsNoTracking()).SingleOrDefaultAsync(i => i.Id == instanceId, cancellationToken)
@@ -72,15 +77,15 @@ public sealed partial class ArrWebhookReceiver(
             if (instance is null)
                 return new ArrWebhookOutcome(eventType, 0, 0);
             if (RequestEvents.Contains(eventType))
-                requestSync.Trigger();
+                _events.RequestBackend.QueueChanged(instanceId);
             if (LibraryEvents.Contains(eventType))
-                librarySync.Trigger();
+                _events.RequestBackend.HoldingsChanged(instanceId);
             if (!Handled.Contains(eventType))
                 return new ArrWebhookOutcome(eventType, 0, 0);
             var connected = connections.Connect(instance);
             mappings = connected.Mappings;
             var all = await libraries.LoadAsync(db, cancellationToken).ConfigureAwait(false);
-            libraryFolders = [.. all.Where(l => l.Kind == connected.Kind).SelectMany(l => l.Folders.Select(f => (l.LibraryId, f)))];
+            libraryFolders = [.. ArrLibraryFolders.FoldersOf(all, connected.Kind)];
         }
 
         var folders = new HashSet<string>(StringComparer.Ordinal);
@@ -89,17 +94,17 @@ public sealed partial class ArrWebhookReceiver(
         {
             var local = mapper.ToLocal(foreign, mappings);
             if (local is not null && isFile)
-                local = ArrPaths.Parent(local);
-            var library = local is null ? null : libraryFolders.Where(f => ArrPaths.IsUnder(local, f.Path)).Select(f => (Guid?)f.LibraryId).FirstOrDefault();
-            if (library is not { } libraryId)
+                local = LocalPaths.Parent(local);
+            if (local is null || !libraryFolders.Any(f => LocalPaths.IsUnder(local, f)))
             {
                 ignored++;
                 LogIgnored(logger, instanceId, eventType);
                 continue;
             }
-            if (folders.Add(local!))
-                debouncer.Add(libraryId, local!);
+            folders.Add(local);
         }
+        if (folders.Count > 0)
+            _events.MediaManager.FoldersChanged(instanceId, [.. folders.Order(StringComparer.Ordinal)]);
         return new ArrWebhookOutcome(eventType, folders.Count, ignored);
     }
 

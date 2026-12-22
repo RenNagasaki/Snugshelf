@@ -42,10 +42,10 @@ public sealed class TrashService(
         if (entry.RestoredAt is not null || entry.PurgedAt is not null)
             return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupErrors.TrashDone, "The entry was already restored or purged.");
         var folder = await db.LibraryFolders.AsNoTracking().SingleAsync(f => f.Id == entry.LibraryFolderId, cancellationToken).ConfigureAwait(false);
-        var root = ArrPaths.NormalizeLocal(folder.Path);
+        var root = LocalPaths.NormalizeLocal(folder.Path);
         var trash = LibraryPathGuard.Resolve([folder.Path], entry.TrashPath);
         var original = LibraryPathGuard.Resolve([folder.Path], entry.OriginalPath);
-        if (root is null || trash is null || original is null || !TrashLayout.IsInTrash(trash, root) || ArrPaths.IsUnder(original, TrashLayout.Root(root)))
+        if (root is null || trash is null || original is null || !TrashLayout.IsInTrash(trash, root) || LocalPaths.IsUnder(original, TrashLayout.Root(root)))
             return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupErrors.PathOutside, "A path of the entry is outside its library folder.");
         if (!volumes.Exists(root))
             return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupErrors.MountMissing, $"The library folder {root} is missing.");
@@ -54,7 +54,7 @@ public sealed class TrashService(
         if (!files.Exists(trash))
             return NotFound();
 
-        var parent = files.CreateDirectory(ArrPaths.Parent(original)!);
+        var parent = files.CreateDirectory(LocalPaths.Parent(original)!);
         if (!parent.Ok)
             return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupArmChecks.Code(parent.Result), parent.Message ?? original);
         if (LibraryPathGuard.Resolve([folder.Path], original) is null)
@@ -115,7 +115,7 @@ public static class TrashCleanup
     {
         ArgumentNullException.ThrowIfNull(files);
         var root = TrashLayout.Root(libraryFolder);
-        for (var dir = ArrPaths.Parent(trashPath); dir is not null && TrashLayout.IsInTrash(dir, libraryFolder); dir = ArrPaths.Parent(dir))
+        for (var dir = LocalPaths.Parent(trashPath); dir is not null && TrashLayout.IsInTrash(dir, libraryFolder); dir = LocalPaths.Parent(dir))
         {
             if (string.Equals(dir, root, StringComparison.Ordinal) || !files.DeleteEmptyDirectory(dir))
                 return;

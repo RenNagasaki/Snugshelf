@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Paths;
@@ -49,6 +48,6 @@ public sealed class ArrLibraryFolders(ILibraryTypeRegistry libraryTypes)
     public static bool IsUnderAny(string localPath, IReadOnlyList<string> folders)
     {
         ArgumentNullException.ThrowIfNull(folders);
-        return folders.Any(folder => ArrPaths.IsUnder(localPath, folder));
+        return folders.Any(folder => LocalPaths.IsUnder(localPath, folder));
     }
 }

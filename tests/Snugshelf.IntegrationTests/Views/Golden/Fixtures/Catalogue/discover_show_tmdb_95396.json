@@ -272,7 +272,7 @@
                 "hasDefaultTarget": false,
                 "hasDefault4KTarget": false
               },
-              "requestable": true,
+              "requestable": false,
               "labels": {
                 "subtitle": "2022",
                 "meta": "2022 · 2 Staffeln"
@@ -713,7 +713,7 @@
                 "hasDefaultTarget": false,
                 "hasDefault4KTarget": false
               },
-              "requestable": true,
+              "requestable": false,
               "labels": {
                 "subtitle": "2022",
                 "meta": "2022 · 2 Staffeln"
@@ -1101,7 +1101,7 @@
                 "hasDefaultTarget": false,
                 "hasDefault4KTarget": false
               },
-              "requestable": true,
+              "requestable": false,
               "labels": {
                 "subtitle": "2022",
                 "meta": "2022 · 2 Staffeln"
@@ -1470,7 +1470,7 @@
                 "hasDefaultTarget": false,
                 "hasDefault4KTarget": false
               },
-              "requestable": true,
+              "requestable": false,
               "labels": {
                 "subtitle": "2022",
                 "meta": "2022 · 2 Staffeln"

@@ -11,7 +11,7 @@ public sealed class MediaRequest : Entity, IVersioned
 
     public const int MaxDeclineReasonLength = 500;
 
-    public const int MaxFailureCodeLength = 64;
+    public const int MaxFailureCodeLength = 200;
 
     public const int MaxTargetSettingsLength = 8000;
 
@@ -49,7 +49,7 @@ public sealed class MediaRequest : Entity, IVersioned
     /// <summary>Resolved at creation; <c>null</c> only after the request target was deleted.</summary>
     public Guid? TargetId { get; set; }
 
-    /// <summary>The request's overrides of its target as JSON of the service's addon (*arr: <c>ArrRequestOverrides</c>); <c>null</c> = none.</summary>
+    /// <summary>The request's overrides of its target as JSON of the service's addon, validated by its backend; <c>null</c> = none.</summary>
     public string? TargetSettings { get; set; }
 
     /// <summary>The service the request was sent to.</summary>

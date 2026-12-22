@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Cleanup.Actions;
 using Snugshelf.Cleanup.Api;
+using Snugshelf.Cleanup.Runs;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
@@ -48,7 +49,8 @@ public sealed class CleanupRuleService(
     CleanupQueries queries,
     IEventBus events,
     TimeProvider time,
-    IItemKinds kinds)
+    IItemKinds kinds,
+    ManagerOwnership managers)
 {
     /// <summary>Höchstzahl der Items einer Vorschau, darüber <c>Truncated</c>.</summary>
     public const int PreviewLimit = 200;
@@ -143,6 +145,8 @@ public sealed class CleanupRuleService(
     /// <summary>
     /// Scharf schalten: gültige Bedingungen, Historien-Felder nur mit <c>HistoryBaselineAt</c> an jeder Bibliothek (D19),
     /// Prüfung der Aktion (<see cref="ICleanupAction.CheckArmAsync"/>, Code durchgereicht), feste Auswahl ohne gesperrte User.
+    /// A <c>managerMonitored</c> condition needs every media manager row served and every library's content kind served
+    /// (<see cref="ManagerServiceSet.Blocks"/>), else 409 <c>cleanup.rule.manager_unavailable</c>, whatever the action.
     /// </summary>
     public Task<CleanupRuleResult<CleanupRuleView>> ArmAsync(Guid id, CancellationToken cancellationToken) =>
         UnderRunLockAsync(id, async (db, rule) =>
@@ -164,6 +168,12 @@ public sealed class CleanupRuleService(
                         "History conditions need a history baseline in every library of the rule (import or confirmation).",
                         new JsonObject { ["libraries"] = new JsonArray([.. missing.Select(l => (JsonNode)JsonValue.Create(l.Id.ToString("D")))]) }.ToJsonString()));
                 }
+            }
+            if (CleanupConditions.UsesField(conditions, CleanupConditionFields.ManagerMonitored)
+                && (await managers.LoadServicesAsync(cancellationToken).ConfigureAwait(false)).Blocks(libraries.Select(l => managers.ContentKindOf(l.Type))))
+            {
+                return new Work(CleanupRuleResult<CleanupRuleView>.Fail(409, CleanupErrors.RuleManagerUnavailable,
+                    "The rule asks whether a media manager monitors its titles, and a media manager it needs is not available."));
             }
             var folders = await db.LibraryFolders.AsNoTracking().Where(f => libraryIds.Contains(f.LibraryId)).ToListAsync(cancellationToken).ConfigureAwait(false);
             if (await actions.For(rule.Action).CheckArmAsync(new CleanupArmContext(rule, conditions, libraries, folders), cancellationToken).ConfigureAwait(false)

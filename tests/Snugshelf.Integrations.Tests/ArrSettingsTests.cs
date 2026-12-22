@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
-using Snugshelf.Core.Integrations;
+using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Paths;
+using Snugshelf.Integrations.Arr;
 
 namespace Snugshelf.Integrations.Tests;
 
@@ -133,4 +134,25 @@ public sealed class ArrSettingsTests
         Assert.Equal("""{"movieId":42}""", new ArrUnmonitorIds(MovieId: 42).Write());
         Assert.Null(ArrUnmonitorIds.Parse("{broken"));
     }
+
+    [Fact]
+    public void The_busy_code_of_a_service_change_keeps_the_stored_arr_value() =>
+        Assert.Equal(ArrInstanceCodes.InstanceBusy, ServiceChangeCodes.InstanceBusy);
+
+    [Fact]
+    public void Duty_ids_round_trip_and_leave_out_what_the_kind_does_not_need()
+    {
+        var season = new ArrUnmonitorIds(SeriesId: 41, SeasonNumber: 1, EpisodeIds: [4101, 4102]);
+        Assert.Equal("""{"seriesId":41,"seasonNumber":1,"episodeIds":[4101,4102]}""", season.Write());
+        var read = ArrUnmonitorIds.Parse(season.Write())!;
+        Assert.Equal((41, 1, (int?)null), (read.SeriesId!.Value, read.SeasonNumber!.Value, read.MovieId));
+        Assert.Equal([4101, 4102], read.EpisodeIds!);
+        Assert.Equal("""{"movieId":31}""", new ArrUnmonitorIds(MovieId: 31).Write());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not json")]
+    [InlineData("[1,2]")]
+    public void Unreadable_duty_ids_are_null(string json) => Assert.Null(ArrUnmonitorIds.Parse(json));
 }

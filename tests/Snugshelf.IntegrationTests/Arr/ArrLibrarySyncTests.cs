@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Integrations.Arr;
@@ -17,7 +16,7 @@ using Snugshelf.IntegrationTests.Postgres;
 namespace Snugshelf.IntegrationTests.Arr;
 
 /// <summary>
-/// The library sync (D148, timer <c>arr-library-sync</c>) against <see cref="FakeArrHandler"/> with the fixtures of
+/// The holdings sync (D148, decision 7, timer <c>arr-library-sync</c>) through the built-in *arr request backend against <see cref="FakeArrHandler"/> with the fixtures of
 /// <c>tests/fixtures/arr/library</c> and an injected clock. The request sync loop is frozen; tests call it directly.
 /// </summary>
 public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
@@ -28,7 +27,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
 
     private sealed record Row(string Host, int Entry, DiscoverKind Kind, string? Tmdb, string? Tvdb, int Profile, string? Seasons, DateTimeOffset SyncedAt);
 
-    private sealed class CountingLibrarySync : IArrLibrarySync
+    private sealed class CountingLibrarySync : IHoldingsSync
     {
         private int _triggers;
 
@@ -57,7 +56,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
 
         public Dictionary<string, string> Secrets { get; } = [];
 
-        public ArrLibrarySync Sync => Running.Host.Services.GetRequiredService<ArrLibrarySync>();
+        public HoldingsSync Sync => Running.Host.Services.GetRequiredService<HoldingsSync>();
 
         public RequestSync RequestSync => Running.Host.Services.GetRequiredService<RequestSync>();
 
@@ -89,14 +88,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
             return id;
         }
 
-        public async Task<Guid> TargetAsync(Guid instanceId, ArrKind kind)
-        {
-            object body = kind == ArrKind.Radarr
-                ? new { name = "HD", qualityProfileId = 6, rootFolderPath = "/movies" }
-                : new { name = "HD", qualityProfileId = 4, rootFolderPath = "/tv" };
-            return (await Running.ReadAsync<ArrRequestTargetView>(
-                await Running.SendAsync(HttpMethod.Post, $"/integrations/arr/{instanceId}/targets", body), HttpStatusCode.Created)).Id;
-        }
+        public Task<Guid> TargetAsync(Guid instanceId, ArrKind kind) => Running.CreateTargetAsync(instanceId, kind);
 
         public async Task<List<Row>> RowsAsync()
         {
@@ -348,8 +340,8 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
     {
         await using var rig = await Rig.StartAsync(postgres, kind, loop: true);
         var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test", target: false);
-        var service = rig.Running.Host.Services.GetRequiredService<ArrLibrarySyncService>();
-        var results = new ConcurrentQueue<ArrLibrarySyncResult>();
+        var service = rig.Running.Host.Services.GetRequiredService<HoldingsSyncService>();
+        var results = new ConcurrentQueue<HoldingsSyncResult>();
         var ran = new SemaphoreSlim(0);
         service.RunCompleted += result =>
         {
@@ -394,7 +386,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
     public async Task Each_library_event_of_a_known_instance_triggers_the_library_sync(DatabaseKind kind)
     {
         var counter = new CountingLibrarySync();
-        await using var rig = await Rig.StartAsync(postgres, kind, configure: s => s.AddSingleton<IArrLibrarySync>(counter));
+        await using var rig = await Rig.StartAsync(postgres, kind, configure: s => s.AddSingleton<IHoldingsSync>(counter));
         await rig.InstanceAsync(ArrKind.Radarr, "radarr.test", target: false);
         await rig.InstanceAsync(ArrKind.Sonarr, "sonarr.test", target: false);
         var seen = new List<(string Event, int Triggers)>();
@@ -428,7 +420,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
     public async Task An_ownership_change_triggers_a_resync_and_a_rename_does_not(DatabaseKind kind)
     {
         var counter = new CountingLibrarySync();
-        await using var rig = await Rig.StartAsync(postgres, kind, configure: s => s.AddSingleton<IArrLibrarySync>(counter));
+        await using var rig = await Rig.StartAsync(postgres, kind, configure: s => s.AddSingleton<IHoldingsSync>(counter));
         var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test", target: false);
         async Task Put(string name, string url) => Assert.Equal(HttpStatusCode.OK,
             (await rig.Running.SendAsync(HttpMethod.Put, $"/integrations/arr/{radarr}", new { name, baseUrl = url, pathMappings = Array.Empty<ArrMapping>() })).StatusCode);
@@ -459,7 +451,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
 
         Assert.Equal((0, 0, 0, 0, 0), (result.Resent, result.Available, result.Failed, result.Checked, result.InstancesFailed.Count));
         Assert.Equal(["GET radarr.test/api/v3/queue?page=1&pageSize=100&movieIds=101&movieIds=102"], rig.Arr.Log.Select(r => r.WithHost));
-        Assert.Equal([new RequestDownload(radarr, 101, 0.42, new DateTimeOffset(2026, 12, 9, 13, 0, 0, TimeSpan.Zero))], rig.Downloads.Current);
+        Assert.Equal([new RequestDownload(radarr, "101", 0.42, new DateTimeOffset(2026, 12, 9, 13, 0, 0, TimeSpan.Zero))], rig.Downloads.Current);
 
         Movie(scenario, 101)["monitored"] = false;
         await rig.Sync.RunAsync(Ct);

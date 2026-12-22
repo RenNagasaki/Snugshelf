@@ -21,6 +21,7 @@
       "cleanup.rule.library_invalid",
       "cleanup.rule.library_type_unavailable",
       "cleanup.rule.limits_invalid",
+      "cleanup.rule.manager_unavailable",
       "cleanup.rule.name_invalid",
       "cleanup.rule.name_taken",
       "cleanup.rule.no_library",
@@ -141,6 +142,7 @@
   "requests": {
     "errors": [
       "media_request.advanced_forbidden",
+      "media_request.advanced_unsupported",
       "media_request.already_available",
       "media_request.arr_entry_gone",
       "media_request.arr_instance_gone",

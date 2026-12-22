@@ -7,7 +7,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data;
 using Snugshelf.Integrations.Arr;
@@ -152,6 +151,18 @@ internal sealed class ArrTestHost : IAsyncDisposable
         var url = host == "sonarr.test" ? "http://sonarr.test/base" : $"http://{host}";
         return await ReadAsync<ArrInstanceCreated>(await SendAsync(HttpMethod.Post, "/integrations/arr",
             new { kind, name = host, baseUrl = url, apiKey = FakeArrHandler.ApiKey, pathMappings = mappings }), HttpStatusCode.Created);
+    }
+
+    /// <summary>
+    /// A standard request target on the profile and root folder of the top-level fixtures (Radarr 6 and <c>/movies</c>,
+    /// Sonarr 4 and <c>/tv</c>); a target makes the built-in request backend of the kind active (decision 15).
+    /// </summary>
+    public async Task<Guid> CreateTargetAsync(Guid instanceId, ArrKind kind)
+    {
+        object body = kind == ArrKind.Radarr
+            ? new { name = "HD", qualityProfileId = 6, rootFolderPath = "/movies" }
+            : new { name = "HD", qualityProfileId = 4, rootFolderPath = "/tv" };
+        return (await ReadAsync<ArrRequestTargetView>(await SendAsync(HttpMethod.Post, $"/integrations/arr/{instanceId}/targets", body), HttpStatusCode.Created)).Id;
     }
 
     /// <summary>A library without any *arr link (D145): instances find it through the kind of its type.</summary>

@@ -53,6 +53,12 @@ public sealed record AddonMetadataProviderRegistration(string Id, Type ProviderT
 /// <summary>A catalogue provider (contract 1.4.0): <see cref="ProviderType"/> implements <c>ICatalogueProvider</c>, transient in the addon.</summary>
 public sealed record AddonCatalogueProviderRegistration(string Id, Type ProviderType);
 
+/// <summary>A request backend (contract 1.5.0) for a service kind: <see cref="BackendType"/> implements <c>IRequestBackend</c>, transient in the addon.</summary>
+public sealed record AddonRequestBackendRegistration(string Kind, Type BackendType);
+
+/// <summary>A media manager (contract 1.5.0) for a service kind: <see cref="ManagerType"/> implements <c>IMediaManager</c>, transient in the addon.</summary>
+public sealed record AddonMediaManagerRegistration(string Kind, Type ManagerType);
+
 /// <summary>A view route <c>addon/&lt;addonId&gt;/&lt;pattern&gt;</c>; <see cref="ContributorType"/> implements <c>IViewContributor</c>.</summary>
 public sealed record AddonViewRouteRegistration(string Pattern, Type ContributorType);
 
@@ -188,6 +194,12 @@ public sealed class AddonContributions
 
     /// <summary>Catalogue providers in registration order (the registry order inside the addon).</summary>
     public List<AddonCatalogueProviderRegistration> CatalogueProviders { get; } = [];
+
+    /// <summary>Request backends in registration order (the registry order inside the addon).</summary>
+    public List<AddonRequestBackendRegistration> RequestBackends { get; } = [];
+
+    /// <summary>Media managers in registration order (the registry order inside the addon).</summary>
+    public List<AddonMediaManagerRegistration> MediaManagers { get; } = [];
 
     public List<AddonViewRouteRegistration> ViewRoutes { get; } = [];
 

@@ -7,12 +7,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Integrations.Arr;
+using Snugshelf.Integrations.Managers;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Http;
@@ -348,7 +348,7 @@ public sealed class ArrTests(PostgresFixture postgres)
     [Fact]
     public async Task Twenty_webhooks_become_one_partial_scan_and_paths_outside_are_ignored()
     {
-        await using var running = await StartAsync(DatabaseKind.Sqlite, s => s.Configure<ArrWebhookOptions>(o =>
+        await using var running = await StartAsync(DatabaseKind.Sqlite, s => s.Configure<ManagerScanOptions>(o =>
         {
             o.Debounce = TimeSpan.FromMilliseconds(500);
             o.PollInterval = TimeSpan.FromMilliseconds(50);
@@ -381,7 +381,7 @@ public sealed class ArrTests(PostgresFixture postgres)
         var outside = await running.HookAsync(radarr.Instance.Id, radarr.WebhookSecret, ArrFixtures.Read("radarr-webhook-download.json"));
         var outcome = (await outside.Content.ReadFromJsonAsync<ArrWebhookOutcome>(Json, Ct))!;
         Assert.Equal((0, 1), (outcome.Folders, outcome.Ignored));
-        Assert.Equal(0, running.Host.Services.GetRequiredService<ArrScanDebouncer>().PendingCount);
+        Assert.Equal(0, running.Host.Services.GetRequiredService<ManagerScanDebouncer>().PendingCount);
     }
 
     [Fact]

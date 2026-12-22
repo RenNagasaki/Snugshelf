@@ -81,7 +81,7 @@ public sealed class DeleteFilesAction(CleanupFileSet fileSet, ILibraryFileSystem
     /// <summary>Leere Elternordner bis unter <paramref name="root"/>, Halt am ersten nicht leeren und an <c>.snugshelf-trash</c>.</summary>
     private void RemoveEmptyParents(string path, string root)
     {
-        for (var dir = ArrPaths.Parent(path); dir is not null && !string.Equals(dir, root, StringComparison.Ordinal) && ArrPaths.IsUnder(dir, root); dir = ArrPaths.Parent(dir))
+        for (var dir = LocalPaths.Parent(path); dir is not null && !string.Equals(dir, root, StringComparison.Ordinal) && LocalPaths.IsUnder(dir, root); dir = LocalPaths.Parent(dir))
         {
             if (string.Equals(System.IO.Path.GetFileName(dir), TrashLayout.FolderName, StringComparison.Ordinal) || !files.DeleteEmptyDirectory(dir))
                 return;

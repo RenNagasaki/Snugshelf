@@ -77,6 +77,9 @@ public static class CleanupDryRunReasons
 
     /// <summary>A library of the rule has a type not registered at this start (its addon is disabled or missing, ADDONS.md 9.2).</summary>
     public const string LibraryTypeUnavailable = "cleanup.rule.library_type_unavailable";
+
+    /// <summary>The rule needs a media manager that is not available (ADDONS.md 9.2); also the code of the admin notice.</summary>
+    public const string ManagerUnavailable = CleanupErrors.RuleManagerUnavailable;
 }
 
 /// <summary>Aktive Zustände eines Kandidaten (partielle Unique-Indexe).</summary>

@@ -1,14 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Social;
-using Snugshelf.Integrations.Arr;
 
 namespace Snugshelf.Integrations.Requests;
 
@@ -21,9 +19,7 @@ public sealed class RequestViews(
     IItemVisibilityCache visibility,
     IRequestDownloads downloads,
     IDiscoverPosterUrls posters,
-    ArrInstanceConnections connections,
-    IItemKinds kinds,
-    ArrApi api)
+    IItemKinds kinds)
 {
     public async Task<IReadOnlyList<RequestView>> BuildAsync(RequestActor actor, IReadOnlyList<MediaRequest> requests, CancellationToken cancellationToken)
     {
@@ -50,7 +46,7 @@ public sealed class RequestViews(
             var targetName = r.TargetId is { } id
                 ? targetNames.GetValueOrDefault(id)
                 : defaults.GetValueOrDefault((RequestTargetKeys.ContentKindOf(r.Kind), RequestTargetKeys.QualityOf(r.Is4K)));
-            var overrides = ArrRequestOverrides.Parse(r.TargetSettings);
+            var overrides = RequestAdvancedFields.Parse(r.TargetSettings);
             return new RequestView(
                 r.Id, r.UserId, names.GetValueOrDefault(r.UserId), r.Kind, RequestTitleIds.Of(r), r.Title, r.Year,
                 r.PosterPath is { } path ? posterUrls.GetValueOrDefault(new PosterRef(r.CatalogueProvider, path)) : null, r.Is4K, r.Seasons, r.Status, r.TargetId, targetName, fallback,
@@ -66,21 +62,19 @@ public sealed class RequestViews(
     private async Task<Dictionary<Guid, double>> ProgressAsync(SnugshelfDbContext db, IReadOnlyList<MediaRequest> requests, CancellationToken cancellationToken)
     {
         var result = new Dictionary<Guid, double>();
-        var current = downloads.Current.GroupBy(d => (d.InstanceId, d.EntryId)).ToDictionary(g => g.Key, g => g.Max(d => d.Progress));
+        var current = downloads.Current.GroupBy(d => (d.ServiceId, d.EntryKey)).ToDictionary(g => g.Key, g => g.Max(d => d.Progress));
         var sent = requests.Select(r => (Request: r, Entry: SentEntry(r)))
             .Where(s => s.Entry is { } entry && current.ContainsKey(entry)).Select(s => (s.Request, Entry: s.Entry!.Value)).ToList();
         if (sent.Count == 0)
             return result;
-        var instances = sent.Select(s => s.Entry.InstanceId).Distinct().ToList();
-        var entries = sent.Select(s => s.Request.ExternalEntryKey!).Distinct().ToList();
+        var services = sent.Select(s => s.Entry.ServiceId).Distinct().ToList();
+        var entries = sent.Select(s => s.Entry.EntryKey).Distinct().ToList();
         var owners = await db.MediaRequests.AsNoTracking()
-            .Where(r => r.Status == MediaRequestStatus.Sent && r.ServiceId != null && instances.Contains(r.ServiceId.Value)
+            .Where(r => r.Status == MediaRequestStatus.Sent && r.ServiceId != null && services.Contains(r.ServiceId.Value)
                 && r.ExternalEntryKey != null && entries.Contains(r.ExternalEntryKey))
             .Select(r => new { r.Id, r.ServiceId, r.ExternalEntryKey, r.CreatedAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
         var newest = owners
-            .Select(o => (o.Id, o.CreatedAt, Entry: ArrKeys.TryParse(o.ExternalEntryKey, out var entry) ? (o.ServiceId!.Value, entry) : ((Guid, int)?)null))
-            .Where(o => o.Entry is not null)
-            .GroupBy(o => o.Entry!.Value)
+            .GroupBy(o => (o.ServiceId!.Value, o.ExternalEntryKey!))
             .ToDictionary(g => g.Key, g => g.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).First().Id);
         foreach (var (request, entry) in sent)
         {
@@ -90,10 +84,10 @@ public sealed class RequestViews(
         return result;
     }
 
-    /// <summary>The (instance, entry) of a sent request, <c>null</c> when it has none or its entry key is not an *arr id.</summary>
-    private static (Guid InstanceId, int EntryId)? SentEntry(MediaRequest request) =>
-        request.Status == MediaRequestStatus.Sent && request.ServiceId is { } instance && ArrKeys.TryParse(request.ExternalEntryKey, out var entry)
-            ? (instance, entry)
+    /// <summary>The (service, entry key) of a sent request, <c>null</c> when it has none.</summary>
+    private static (Guid ServiceId, string EntryKey)? SentEntry(MediaRequest request) =>
+        request.Status == MediaRequestStatus.Sent && request.ServiceId is { } service && request.ExternalEntryKey is { } entry
+            ? (service, entry)
             : null;
 
     /// <summary>
@@ -127,59 +121,50 @@ public sealed class RequestViews(
     }
 
     /// <summary>
-    /// The request targets of a kind and quality, default first, with the live profiles, root folders and tags of their
-    /// instances: one set of calls per instance; an instance that does not answer sets its code on its targets.
+    /// The request targets of a kind and quality on services of active backends serving the kind, default first, with the
+    /// advanced options of their services (<see cref="Addons.Abstractions.Requests.IRequestBackend.GetAdvancedOptionsAsync"/>):
+    /// one call per service; a backend without advanced options gives empty lists, a service that does not answer sets its
+    /// code on its targets.
     /// </summary>
-    public async Task<RequestOptions> OptionsAsync(DiscoverKind kind, bool is4K, CancellationToken cancellationToken)
+    public async Task<RequestOptions> OptionsAsync(RequestBackendState state, DiscoverKind kind, bool is4K, CancellationToken cancellationToken)
     {
-        List<ExternalServiceTarget> targets;
-        Dictionary<Guid, ExternalService> instances;
+        ArgumentNullException.ThrowIfNull(state);
         var (contentKind, quality) = (RequestTargetKeys.ContentKindOf(kind), RequestTargetKeys.QualityOf(is4K));
+        List<ExternalServiceTarget> targets;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
             targets = await db.ExternalServiceTargets.AsNoTracking().Where(t => t.ContentKind == contentKind && t.Quality == quality)
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
-            var instanceIds = targets.Select(t => t.ServiceId).Distinct().ToList();
-            instances = await ArrServices.Of(db.ExternalServices.AsNoTracking()).Where(i => instanceIds.Contains(i.Id))
-                .ToDictionaryAsync(i => i.Id, cancellationToken).ConfigureAwait(false);
         }
+        targets = [.. targets.Where(t => state.ForService(t.ServiceId)?.SupportFor(contentKind) is not null)];
         var live = new Dictionary<Guid, LiveOptions>();
-        foreach (var instance in instances.Values.OrderBy(i => i.Id))
-            live[instance.Id] = await LiveAsync(instance, cancellationToken).ConfigureAwait(false);
+        foreach (var serviceId in targets.Select(t => t.ServiceId).Distinct().Order())
+        {
+            var backend = state.ForService(serviceId)!;
+            var answer = await backend.Backend.GetAdvancedOptionsAsync(backend.Services[serviceId], contentKind, cancellationToken).ConfigureAwait(false);
+            live[serviceId] = answer switch
+            {
+                null => LiveOptions.None,
+                { IsOk: true, Value: { } options } => new LiveOptions(
+                    [.. options.Profiles.Select(p => new ArrOption(p.Id, p.Name))], [.. options.RootFolders], [.. options.Tags.Select(t => new ArrOption(t.Id, t.Name))], null),
+                _ => LiveOptions.Failed(answer.Code!),
+            };
+        }
         return new RequestOptions([.. targets
             .OrderByDescending(t => t.IsDefault).ThenBy(t => t.Name, StringComparer.Ordinal).ThenBy(t => t.Id)
             .Select(t =>
             {
-                var options = live.GetValueOrDefault(t.ServiceId) ?? LiveOptions.Failed(ArrErrors.NotFound);
-                var settings = ArrInstanceService.TargetSettingsOf(t);
-                return new RequestTargetOptions(t.Id, t.Name, t.IsDefault, settings.QualityProfileId, settings.RootFolderPath, [.. settings.Tags],
+                var options = live[t.ServiceId];
+                var defaults = RequestAdvancedFields.Parse(t.Settings);
+                return new RequestTargetOptions(t.Id, t.Name, t.IsDefault, defaults?.QualityProfileId ?? 0, defaults?.RootFolderPath ?? string.Empty, [.. defaults?.Tags ?? []],
                     options.Profiles, options.RootFolders, options.Tags, options.Error);
             })]);
     }
 
     private sealed record LiveOptions(IReadOnlyList<ArrOption> Profiles, IReadOnlyList<string> RootFolders, IReadOnlyList<ArrOption> Tags, string? Error)
     {
-        public static LiveOptions Failed(string code) => new([], [], [], code);
-    }
+        public static LiveOptions None { get; } = new([], [], [], null);
 
-    private async Task<LiveOptions> LiveAsync(ExternalService instance, CancellationToken cancellationToken)
-    {
-        if (connections.Connect(instance).Connection is not { } connection)
-            return LiveOptions.Failed(ArrErrors.ApiKeyUnreadable);
-        try
-        {
-            var profiles = await api.GetQualityProfilesAsync(connection, cancellationToken).ConfigureAwait(false);
-            var roots = await api.GetRootFoldersAsync(connection, cancellationToken).ConfigureAwait(false);
-            var tags = await api.GetTagsAsync(connection, cancellationToken).ConfigureAwait(false);
-            return new LiveOptions(
-                [.. profiles.OrderBy(p => p.Id).Select(p => new ArrOption(p.Id, p.Name ?? string.Empty))],
-                [.. roots.Select(r => r.Path).OfType<string>().Order(StringComparer.Ordinal)],
-                [.. tags.OrderBy(t => t.Id).Select(t => new ArrOption(t.Id, t.Label ?? string.Empty))],
-                null);
-        }
-        catch (ArrApiException e)
-        {
-            return LiveOptions.Failed(e.Code);
-        }
+        public static LiveOptions Failed(string code) => new([], [], [], code);
     }
 }

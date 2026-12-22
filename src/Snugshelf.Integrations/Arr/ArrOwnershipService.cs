@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Paths;
 using Snugshelf.Data;
@@ -64,7 +63,7 @@ public sealed partial class ArrOwnershipService(
         })];
     }
 
-    private static bool Covers(string root, string folder) => ArrPaths.IsUnder(root, folder) || ArrPaths.IsUnder(folder, root);
+    private static bool Covers(string root, string folder) => LocalPaths.IsUnder(root, folder) || LocalPaths.IsUnder(folder, root);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "*arr instance {InstanceId} is {State} ({Code}), ownership snapshot incomplete")]
     private static partial void LogNotOk(ILogger logger, Guid instanceId, ArrInstanceState state, string? code);

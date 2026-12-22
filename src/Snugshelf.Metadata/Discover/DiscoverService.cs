@@ -4,10 +4,10 @@ using Snugshelf.Addons.Abstractions.Providers;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Catalogue;
+using Snugshelf.Core.Catalogue.Providers;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
@@ -73,7 +73,8 @@ public sealed record DiscoverProviderLists(string ProviderId, string? AddonId, I
 public sealed partial class DiscoverService(
     IDbContextFactory<SnugshelfDbContext> contexts, CatalogueAccess catalogue, CandidatePosters posters, IUserItemStateService states,
     IItemVisibilityCache visibility, IEventBus bus, TimeProvider time, IDiscoverTitles titles, IRequestDownloads downloads, AgeRatingTables ages,
-    ITitleDetailsCache detailsCache, IItemKinds kinds, SnugshelfSettings settings)
+    ITitleDetailsCache detailsCache, IItemKinds kinds, SnugshelfSettings settings, IRequestableTitleSnapshots requestable,
+    IHeldTitles heldTitles)
     : IWatchlistWriter
 {
     private const int IdChunk = 500;
@@ -429,25 +430,28 @@ public sealed partial class DiscoverService(
         var key = (title.Kind, title.CatalogueId);
         var local = (await LocalTitles.ReadAsync(db, kinds, viewer, [key], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(key, LocalTitle.None(kind));
         var requests = (await LocalTitles.OpenRequestsAsync(db, [key], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(key) ?? [];
-        IReadOnlyCollection<CatalogueId> heldIds = [title.CatalogueId, .. AlternateIdsOf(title.AlternateIds)];
-        var held = await ArrLibraryQueries.HeldForTitleAsync(db, title.Kind, heldIds, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        var held = await heldTitles.HeldForTitleAsync(title.Kind, title.CatalogueId, title.AlternateIds, cancellationToken).ConfigureAwait(false);
         var (availability, seasons) = DiscoverStates.Title(local, title.Seasons, requests, [.. downloads.Current], held);
         var entry = (await EntriesAsync(db, viewer, [(new DiscoverFound(kind, title.CatalogueId, title.Title, title.Year, title.Overview, title.PosterPath, null), null)],
             false, cancellationToken).ConfigureAwait(false))[0];
-        var rights = await RightsAsync(db, viewer.UserId, isAdmin, kind, cancellationToken).ConfigureAwait(false);
+        var backends = await requestable.TakeAsync(cancellationToken).ConfigureAwait(false);
+        var rights = await RightsAsync(db, backends, viewer.UserId, isAdmin, kind, cancellationToken).ConfigureAwait(false);
         return new ItemResult<DiscoverTitleView>(
-            new DiscoverTitleView(kind, title.CatalogueId, title.Title, title.Year, title.Overview, entry.PosterUrl, entry.ItemId, entry.Watchlist, availability, seasons, rights),
+            new DiscoverTitleView(kind, title.CatalogueId, title.Title, title.Year, title.Overview, entry.PosterUrl, entry.ItemId, entry.Watchlist, availability, seasons, rights)
+            {
+                Requestable = backends.IsRequestable(kind, title.CatalogueId),
+            },
             StatusCodes.Status200OK);
     }
 
-    private async Task<RequestRightsView> RightsAsync(SnugshelfDbContext db, Guid userId, bool isAdmin, DiscoverKind kind, CancellationToken cancellationToken)
+    /// <summary>The viewer's request rights; the default targets count only on services of active backends serving the kind (decision 10).</summary>
+    private async Task<RequestRightsView> RightsAsync(
+        SnugshelfDbContext db, RequestableTitles backends, Guid userId, bool isAdmin, DiscoverKind kind, CancellationToken cancellationToken)
     {
-        var contentKind = RequestTargetKeys.ContentKindOf(kind);
-        var defaults = await db.ExternalServiceTargets.AsNoTracking().Where(t => t.ContentKind == contentKind && t.IsDefault)
-            .Select(t => t.Quality == ExternalQuality.Uhd).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var (standardDefault, uhdDefault) = (backends.HasDefaultTarget(kind, false), backends.HasDefaultTarget(kind, true));
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId, cancellationToken).ConfigureAwait(false);
         if (user is null)
-            return new RequestRightsView(false, false, false, false, false, null, null, defaults.Contains(false), defaults.Contains(true));
+            return new RequestRightsView(false, false, false, false, false, null, null, standardDefault, uhdDefault);
         var principal = RequestPrincipal.Of(user, isAdmin);
         IReadOnlyList<QuotaEntry> history = [];
         if (!principal.IsAdmin && (principal.MovieQuota is not null || principal.ShowQuota is not null))
@@ -461,7 +465,7 @@ public sealed partial class DiscoverService(
             RequestRights.MayRequest(principal, false), RequestRights.MayRequest(principal, true), RequestRights.MayUseAdvanced(principal),
             RequestRights.AutoApproves(principal, false), RequestRights.AutoApproves(principal, true),
             RequestRights.Remaining(principal, DiscoverKind.Movie, history, now), RequestRights.Remaining(principal, DiscoverKind.Show, history, now),
-            defaults.Contains(false), defaults.Contains(true));
+            standardDefault, uhdDefault);
     }
 
     /// <summary>Card state per quality of the titles (D146), with a fixed number of queries for any number of titles.</summary>
@@ -470,7 +474,7 @@ public sealed partial class DiscoverService(
     {
         var local = await LocalTitles.ReadAsync(db, kinds, viewer, keys, cancellationToken).ConfigureAwait(false);
         var requests = await LocalTitles.OpenRequestsAsync(db, keys, cancellationToken).ConfigureAwait(false);
-        var held = await ArrLibraryQueries.HeldAsync(db, keys, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        var held = await heldTitles.HeldAsync(keys, cancellationToken).ConfigureAwait(false);
         var current = downloads.Current;
         var result = new Dictionary<(DiscoverKind, CatalogueId), Availability>();
         foreach (var key in keys.Distinct())
@@ -495,11 +499,6 @@ public sealed partial class DiscoverService(
     /// </summary>
     public bool TryParseTitle(string? kind, string? catalogueId, out DiscoverKind discoverKind, out CatalogueId id) =>
         catalogue.TryParseTitle(kind, catalogueId, out discoverKind, out id);
-
-    /// <summary>Alternate ids of a title (such as tvdb) that can be catalogue ids.</summary>
-    internal static IEnumerable<CatalogueId> AlternateIdsOf(IReadOnlyDictionary<string, string>? alternateIds) =>
-        (alternateIds ?? new Dictionary<string, string>()).Select(a => CatalogueId.TryCreate(a.Key, a.Value, out var id) ? id : (CatalogueId?)null)
-            .OfType<CatalogueId>();
 
     private async Task<List<DiscoverEntry>> EntriesAsync(
         SnugshelfDbContext db, ItemViewer viewer, List<(DiscoverFound Item, DateTimeOffset? AddedAt)> found, bool withAvailability,

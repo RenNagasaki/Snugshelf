@@ -1418,6 +1418,11 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Points")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("SecretEncrypted")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -2685,7 +2690,7 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("FailureCode")
-                        .HasMaxLength(64)
+                        .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("Is4K")

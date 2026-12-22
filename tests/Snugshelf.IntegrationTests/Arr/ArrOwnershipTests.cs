@@ -3,10 +3,10 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Integrations.Arr;
+using Snugshelf.Integrations.Managers;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Core.Items.Kinds;
@@ -167,7 +167,7 @@ public sealed class ArrOwnershipTests(PostgresFixture postgres)
 
         var scheduled = await running.ReadAsync<ArrWebhookOutcome>(await running.HookAsync(radarr4k.Instance.Id, radarr4k.WebhookSecret, payload), HttpStatusCode.OK);
         var ignored = await running.ReadAsync<ArrWebhookOutcome>(await running.HookAsync(radarrIntoClips.Instance.Id, radarrIntoClips.WebhookSecret, payload), HttpStatusCode.OK);
-        await running.Host.Services.GetRequiredService<ArrScanDebouncer>().FlushAsync(all: true, Ct);
+        await running.Host.Services.GetRequiredService<ManagerScanDebouncer>().FlushAsync(all: true, Ct);
 
         Assert.Equal((1, 0), (scheduled.Folders, scheduled.Ignored));
         Assert.Equal((0, 1), (ignored.Folders, ignored.Ignored));

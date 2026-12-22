@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -36,7 +37,9 @@ public sealed class ArrOwnershipUpgradeTests(PostgresFixture postgres)
     };
 
     private static string Files(params (Guid MediaFile, int ArrFile, string Path)[] files) =>
-        CleanupFiles.Write(files.Select(f => new CleanupDeletedFile(f.MediaFile, f.Path, 1000, f.ArrFile)));
+        JsonSerializer.Serialize(files.Select(f => new OldFile(f.MediaFile, f.Path, 1000, f.ArrFile)), CleanupConditions.Json);
+
+    private static List<OldFile> Read(string json) => JsonSerializer.Deserialize<List<OldFile>>(json, CleanupConditions.Json)!;
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
@@ -83,22 +86,26 @@ public sealed class ArrOwnershipUpgradeTests(PostgresFixture postgres)
             await db.SaveChangesAsync(Ct);
             await db.Database.ExecuteSqlRawAsync("""UPDATE "Library" SET "ArrInstanceId" = {0} WHERE "Id" = {1}""", [radarr, linked.Id], Ct);
 
-            await db.GetService<IMigrator>().MigrateAsync(cancellationToken: Ct);
+            // Up to this migration only: ManagerEntryKeys renames the keys afterwards (its own tests).
+            await db.GetService<IMigrator>().MigrateAsync(migrations.Single(m => m.EndsWith(Migration, StringComparison.Ordinal)), cancellationToken: Ct);
         }
 
         await using var check = contexts.CreateDbContext();
         var stored = await check.CleanupCandidates.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.FilesDeleted, Ct);
         Assert.Equal(
-            [new CleanupDeletedFile(third, "/m/c.mkv", 1000, 3, radarr), new CleanupDeletedFile(first, "/m/a.mkv", 1000, 1, radarr),
-                new CleanupDeletedFile(second, "/m/b.mkv", 1000, 2, radarr)],
-            CleanupFiles.Read(stored[executing.Id]));
-        Assert.Equal([new CleanupDeletedFile(first, "/m/x.mkv", 1000, 9, radarr)], CleanupFiles.Read(stored[failed.Id]));
+            [new OldFile(third, "/m/c.mkv", 1000, 3, radarr), new OldFile(first, "/m/a.mkv", 1000, 1, radarr),
+                new OldFile(second, "/m/b.mkv", 1000, 2, radarr)],
+            Read(stored[executing.Id]));
+        Assert.Equal([new OldFile(first, "/m/x.mkv", 1000, 9, radarr)], Read(stored[failed.Id]));
         Assert.Equal(single, stored[deleted.Id]);
         Assert.Equal(single, stored[trash.Id]);
         Assert.Equal(single, stored[noLink.Id]);
         Assert.Equal(overLong, stored[tooLong.Id]);
-        Assert.Null(Assert.Single(CleanupFiles.Read(stored[tooLong.Id])).InstanceId);
+        Assert.Null(Assert.Single(Read(stored[tooLong.Id])).InstanceId);
     }
+
+    /// <summary>A <c>FilesDeleted</c> element as this migration wrote it, before <c>ManagerEntryKeys</c>.</summary>
+    private sealed record OldFile(Guid MediaFileId, string Path, long Size, int? ArrFileId = null, Guid? InstanceId = null);
 
     [Fact]
     public async Task The_bundled_sqlite_orders_json_group_array()

@@ -1,7 +1,7 @@
 {
   "id": "org.example.full",
   "version": "1.2.0",
-  "contract": ">=1.4 <2",
+  "contract": ">=1.5 <2",
   "minServerVersion": "0.0.1",
   "entry": { "assembly": "Snugshelf.Addons.Fixtures.Full.dll", "type": "Snugshelf.Addons.Fixtures.Full.FullAddon" },
   "publisher": "Example",
@@ -22,6 +22,8 @@
     "healthChecks": ["status"],
     "themeSources": ["themes"],
     "metadataProviders": ["fullmeta", "fullfiles"],
+    "requestBackends": ["bookshop"],
+    "mediaManagers": ["vault"],
     "endpoints": [
       "GET store/{scope}",
       "GET store/{scope}/{key}",
@@ -47,7 +49,11 @@
       "GET problem",
       "GET image",
       "POST meta-mode/{mode}",
-      "GET meta-calls"
+      "GET meta-calls",
+      "POST services",
+      "POST services/{id}/targets",
+      "POST services/{id}/webhook-secret",
+      "PUT state"
     ]
   },
   "storeSchemaVersion": 1

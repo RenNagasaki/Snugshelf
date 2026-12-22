@@ -16,7 +16,7 @@ public sealed class DiscoverStatesTests
 
     private static LocalEpisode Ep(int season, int episode, params VersionSize[] versions) => new(season, episode, versions);
 
-    private static OpenTitleRequest Request(bool is4K, MediaRequestStatus status, Guid? instance = null, int? entry = null, DateTimeOffset? at = null, params int[] seasons) =>
+    private static OpenTitleRequest Request(bool is4K, MediaRequestStatus status, Guid? instance = null, string? entry = null, DateTimeOffset? at = null, params int[] seasons) =>
         new(new OpenRequest(is4K, status, instance, entry, at ?? T0), seasons.Length == 0 ? null : seasons);
 
     private static (QualityState, QualityState) States(Availability a) => (a.Standard.State, a.Uhd.State);
@@ -94,10 +94,10 @@ public sealed class DiscoverStatesTests
         var instance = Guid.NewGuid();
         var requests = new[]
         {
-            Request(false, MediaRequestStatus.Sent, instance, 5, T0),
-            Request(true, MediaRequestStatus.Sent, instance, 5, T0.AddHours(1)),
+            Request(false, MediaRequestStatus.Sent, instance, "5", T0),
+            Request(true, MediaRequestStatus.Sent, instance, "5", T0.AddHours(1)),
         };
-        var downloads = new[] { new RequestDownload(instance, 5, 0.42, null), new RequestDownload(Guid.NewGuid(), 5, 0.9, null) };
+        var downloads = new[] { new RequestDownload(instance, "5", 0.42, null), new RequestDownload(Guid.NewGuid(), "5", 0.9, null) };
 
         var card = DiscoverStates.Card(Movie(Hd), requests, downloads, []);
 
@@ -110,11 +110,11 @@ public sealed class DiscoverStatesTests
     public void A_held_title_is_requested_in_its_quality_downloading_with_its_queue_record_and_loses_to_a_local_version()
     {
         var instance = Guid.NewGuid();
-        HeldTitle[] held = [new HeldTitle(true, instance, 31, null)];
+        HeldTitle[] held = [new HeldTitle(true, instance, "31", null)];
 
         Assert.Equal((QualityState.None, QualityState.Requested), States(DiscoverStates.Card(LocalTitle.None(DiscoverKind.Movie), [], [], held)));
         Assert.Equal((QualityState.None, QualityState.Available), States(DiscoverStates.Card(Movie(Uhd), [], [], held)));
-        var downloading = DiscoverStates.Card(Movie(Hd), [], [new RequestDownload(instance, 31, 0.25, null), new RequestDownload(instance, 32, 0.9, null)], held);
+        var downloading = DiscoverStates.Card(Movie(Hd), [], [new RequestDownload(instance, "31", 0.25, null), new RequestDownload(instance, "32", 0.9, null)], held);
         Assert.Equal(new Availability(new QualityAvailability(QualityState.Available), new QualityAvailability(QualityState.Downloading, 0.25)), downloading);
         var (title, seasons) = DiscoverStates.Title(LocalTitle.None(DiscoverKind.Movie), [], [], [], held);
         Assert.Equal((QualityState.None, QualityState.Requested), States(title));
@@ -127,11 +127,11 @@ public sealed class DiscoverStatesTests
         var instance = Guid.NewGuid();
         var show = new LocalTitle(DiscoverKind.Show, Guid.NewGuid(), [], [Ep(1, 1, Hd), Ep(1, 2, Hd), Ep(2, 1, Hd), Ep(2, 2)]);
         DiscoverSeason[] seasons = [new(1, "One", 2, null, [1, 2]), new(2, "Two", 2, null, [1, 2]), new(3, "Three", 2, null, [1, 2])];
-        HeldTitle[] held = [new HeldTitle(false, instance, 41, [2, 3])];
+        HeldTitle[] held = [new HeldTitle(false, instance, "41", [2, 3])];
 
         Assert.Equal((QualityState.Partial, QualityState.None), States(DiscoverStates.Card(show, [], [], [])));
         Assert.Equal((QualityState.Requested, QualityState.None), States(DiscoverStates.Card(show, [], [], held)));
-        var (title, views) = DiscoverStates.Title(show, seasons, [], [new RequestDownload(instance, 41, 0.5, null)], held);
+        var (title, views) = DiscoverStates.Title(show, seasons, [], [new RequestDownload(instance, "41", 0.5, null)], held);
 
         Assert.Equal(
             [(1, QualityState.Available, QualityState.None), (2, QualityState.Downloading, QualityState.None), (3, QualityState.Downloading, QualityState.None)],

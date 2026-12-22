@@ -82,7 +82,8 @@ public sealed class EndpointTests(PostgresFixture postgres)
             "DELETE secrets/{name}", "DELETE store/{scope}/{key}", "DELETE switches/{name}", "GET admin/ping", "GET counters", "GET image", "GET items",
             "GET libraries", "GET locks", "GET meta-calls", "GET problem", "GET secrets/{name}", "GET settings", "GET store/{scope}",
             "GET store/{scope}/{key}", "GET whoami", "POST audit", "POST events", "POST jobs", "POST locks/{suffix}", "POST meta-mode/{mode}",
-            "POST notices", "PUT secrets/{name}", "PUT store/{scope}/{key}", "PUT switches/{name}",
+            "POST notices", "POST services", "POST services/{id}/targets", "POST services/{id}/webhook-secret", "PUT secrets/{name}", "PUT state",
+            "PUT store/{scope}/{key}", "PUT switches/{name}",
         ];
         Assert.Equal(expected.Order(StringComparer.Ordinal), operations.Order(StringComparer.Ordinal));
 

@@ -13,7 +13,9 @@ namespace Snugshelf.Data.Cleanup;
 public interface ICleanupFileRemovals
 {
     /// <summary>
-    /// Vereinigt <paramref name="files"/> mit <c>FilesDeleted</c> des Kandidaten (je <c>MediaFileId</c> einmal).
+    /// Vereinigt <paramref name="files"/> mit <c>FilesDeleted</c> des Kandidaten (je <c>MediaFileId</c> einmal). Throws
+    /// <see cref="InvalidOperationException"/> for a row with an element from before <c>ManagerEntryKeys</c>
+    /// (<see cref="CleanupDeletedFile.LegacyKeys"/>).
     /// <paramref name="unmonitor"/>: the unmonitor duties of a <c>DeleteViaArr</c> deletion, each added only when the
     /// candidate has none for its instance yet.
     /// </summary>
@@ -34,6 +36,9 @@ public sealed class CleanupFileRemovals : ICleanupFileRemovals
         ArgumentNullException.ThrowIfNull(unmonitor);
         var candidate = await db.CleanupCandidates.SingleAsync(c => c.Id == candidateId, cancellationToken).ConfigureAwait(false);
         var known = CleanupFiles.Read(candidate.FilesDeleted).ToList();
+        // Rewriting would drop the old key names and with them the only record of the files' owners.
+        if (known.Any(f => f.LegacyKeys) || files.Any(f => f.LegacyKeys))
+            throw new InvalidOperationException($"Candidate {candidateId} has deleted files with the *arr keys of an older version; they are not rewritten.");
         foreach (var file in files.Where(f => known.All(k => k.MediaFileId != f.MediaFileId)))
             known.Add(file);
         candidate.FilesDeleted = CleanupFiles.Write(known);

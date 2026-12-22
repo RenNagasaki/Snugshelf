@@ -7,13 +7,13 @@ using Snugshelf.Cleanup.Rules;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Integrations.Arr;
 using Snugshelf.LibraryTypes.Video;
 using static Snugshelf.IntegrationTests.Cleanup.Rules.RuleHostExtensions;
 
@@ -170,6 +170,20 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
         return new Harness(host, queries, sessions, arr, ownership);
     }
 
+    /// <summary>A service row with the point <c>media-manager</c>; the built-in *arr manager answers for it through the fakes.</summary>
+    private static async Task<Guid> ManagerRowAsync(ItemHost host, string addonId, string kind)
+    {
+        var row = new ExternalService
+        {
+            AddonId = addonId, Kind = kind, Name = kind, BaseUrl = $"http://{kind}.test/", SecretEncrypted = "x", Points = "media-manager",
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        await using var db = await host.ContextAsync();
+        db.ExternalServices.Add(row);
+        await db.SaveChangesAsync(Ct);
+        return row.Id;
+    }
+
     private static CleanupRule Rule(CleanupScope scope = CleanupScope.Movie, CleanupConditionNode? conditions = null) => new()
     {
         Name = "r", NameKey = "R", Scope = scope, Action = CleanupAction.NotifyOnly, Conditions = CleanupConditions.Write(conditions ?? And(AddedOver(30))),
@@ -245,7 +259,7 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
         var host = harness.Host;
         var folder = host.Folder("shows");
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, folder);
-        var instance = Guid.CreateVersion7();
+        var instance = await ManagerRowAsync(host, ArrAddon.AddonId, ArrAddon.Sonarr);
         var episodes = new List<Item>();
         foreach (var (title, tvdb, arrId) in new[] { ("A", "100", 1), ("B", "200", 2) })
         {
@@ -295,6 +309,40 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_manager_row_without_its_manager_makes_monitored_unknown_for_every_title(DatabaseKind kind)
+    {
+        await using var harness = await StartAsync(kind, postgres);
+        var host = harness.Host;
+        var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var films = await host.AddMoviesAsync(movies.Id, 2);
+        var radarr = await ManagerRowAsync(host, ArrAddon.AddonId, ArrAddon.Radarr);
+        harness.Ownership.Owners[$"/media/{films[0].Title}.mkv"] = ArrOwnership.Owned(radarr, 1);
+        harness.Ownership.Monitored[(radarr, 1)] = false;
+        var notMonitored = await StoreAsync(host, Rule(conditions: And(AddedOver(30), Leaf(CleanupConditionFields.ManagerMonitored, CleanupConditionOps.Equal, false))),
+            movies.Id);
+        var monitoredRule = Rule(conditions: And(AddedOver(30), Leaf(CleanupConditionFields.ManagerMonitored, CleanupConditionOps.Equal, true)));
+        monitoredRule.Name = "m";
+        monitoredRule.NameKey = "M";
+        var monitored = await StoreAsync(host, monitoredRule, movies.Id);
+
+        // The owned film is not monitored, the other one is owned by nobody: both match.
+        Assert.Equal(films.Select(f => f.Id).Order(), (await host.Matcher().MatchAsync(notMonitored, null, Ct)).Select(m => m.ItemId).Order());
+        Assert.Equal(1, harness.Ownership.Loads);
+
+        // A media manager row of an addon that is not loaded: every film is unknown, even the one radarr owns.
+        await ManagerRowAsync(host, "org.example.gone", "vault");
+        Assert.Empty(await host.Matcher().MatchAsync(notMonitored, null, Ct));
+        Assert.Empty(await host.Matcher().MatchAsync(monitored, null, Ct));
+        var preview = await host.Matcher().EvaluateAsync(new CleanupRuleShape(notMonitored, CleanupConditions.Parse(notMonitored.Conditions), [movies.Id], []),
+            null, _ => true, Ct);
+        Assert.Equal(films.Select(f => (f.Id, true, false)).Order(), preview.Select(e => (e.Unit.Item.Id, e.Verdict.Unknown, e.Verdict.Matched)).Order());
+        // No snapshot is loaded for a content kind that cannot be told.
+        Assert.Equal(1, harness.Ownership.Loads);
+        Assert.Empty(harness.Arr.Calls);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task Five_thousand_items_and_ten_users_need_no_query_per_item(DatabaseKind kind)
     {
         const int Items = 5_000;
@@ -302,6 +350,7 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
         var host = harness.Host;
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var films = await host.AddMoviesAsync(movies.Id, Items);
+        await ManagerRowAsync(host, ArrAddon.AddonId, ArrAddon.Radarr);
         var users = new List<Guid>();
         for (var n = 0; n < 10; n++)
             users.Add(await host.AddActiveUserAsync(movies.Id));

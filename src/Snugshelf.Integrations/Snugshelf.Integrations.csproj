@@ -7,6 +7,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../Snugshelf.Data/Snugshelf.Data.csproj" />
+    <!-- The built-in *arr request backend and media manager implement the addon contract (contract 1.5.0). -->
+    <ProjectReference Include="../Snugshelf.Addons.Abstractions/Snugshelf.Addons.Abstractions.csproj" />
   </ItemGroup>
 
   <ItemGroup>

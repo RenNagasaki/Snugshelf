@@ -9,12 +9,14 @@ using Snugshelf.Cleanup;
 using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Catalogue.Providers;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Integrations.Registries;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Playback;
+using Snugshelf.Data.Integrations;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.Data.Notices;
@@ -119,18 +121,23 @@ public static class SnugshelfHost
         services.AddSingleton<IRatingCountryCatalog>(NoRatingCountries.Instance);
         // Fachmodule (M1): jedes trägt seine Dienste in seiner eigenen Methode ein, nicht hier.
         services.AddSnugshelfVideoLibraries();
-        // Library types and item kinds (D165, D168), metadata and catalogue providers (D169): frozen right after start
-        // step 8a, read on use only.
+        // Library types and item kinds (D165, D168), metadata and catalogue providers (D169), request backends and media
+        // managers (contract 1.5.0): frozen right after start step 8a, read on use only.
         services.AddSingleton<LibraryTypeRegistry>();
         services.AddSingleton<ILibraryTypeRegistry>(sp => sp.GetRequiredService<LibraryTypeRegistry>());
         services.AddSingleton<MetadataProviderRegistry>();
         services.AddSingleton<IMetadataProviderRegistry>(sp => sp.GetRequiredService<MetadataProviderRegistry>());
         services.AddSingleton<CatalogueProviderRegistry>();
         services.AddSingleton<ICatalogueProviderRegistry>(sp => sp.GetRequiredService<CatalogueProviderRegistry>());
+        services.AddSingleton<RequestBackendRegistry>();
+        services.AddSingleton<IRequestBackendRegistry>(sp => sp.GetRequiredService<RequestBackendRegistry>());
+        services.AddSingleton<MediaManagerRegistry>();
+        services.AddSingleton<IMediaManagerRegistry>(sp => sp.GetRequiredService<MediaManagerRegistry>());
         services.AddSingleton<IItemKinds, RegisteredItemKinds>();
         services.AddSnugshelfScanning();
         services.AddSnugshelfMetadata();
         services.AddSnugshelfIntegrations();
+        services.AddExternalServiceChanges();
         services.AddSnugshelfBackup();
         services.AddSnugshelfStreaming();
         services.AddSnugshelfImport();
@@ -243,6 +250,7 @@ public static class SnugshelfHost
         api.MapLibraryDeleteEndpoints();
         api.MapItemEndpoints();
         api.MapArrEndpoints();
+        api.MapAddonWebhook();
         // Andockstellen der M2-Pläne (Welle 0b), jede in eigener Datei.
         api.MapHomeEndpoints();
         api.MapItemStateEndpoints();

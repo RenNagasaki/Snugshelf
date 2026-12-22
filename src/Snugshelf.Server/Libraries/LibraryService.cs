@@ -5,7 +5,6 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
@@ -18,6 +17,7 @@ using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.LiveTv;
 using Snugshelf.Data.Security;
+using Snugshelf.Integrations.Arr;
 using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Http;
 

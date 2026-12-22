@@ -1,5 +1,4 @@
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Paths;
 
 namespace Snugshelf.Integrations.Arr;

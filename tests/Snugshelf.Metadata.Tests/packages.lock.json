@@ -237,7 +237,7 @@
         "dependencies": {
           "SkiaSharp": "[4.157.0, )",
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.157.0, )",
-          "Snugshelf.Addons.Abstractions": "[1.4.0, )",
+          "Snugshelf.Addons.Abstractions": "[1.5.0, )",
           "Snugshelf.Data": "[0.1.0-dev, )"
         }
       },

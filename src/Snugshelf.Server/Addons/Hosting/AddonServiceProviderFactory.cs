@@ -6,8 +6,11 @@ using Snugshelf.Addons.Abstractions.Events;
 using Snugshelf.Addons.Abstractions.Http;
 using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Addons.Abstractions.Jobs;
+using Snugshelf.Addons.Abstractions.Managers;
 using Snugshelf.Addons.Abstractions.Notifications;
+using Snugshelf.Addons.Abstractions.Requests;
 using Snugshelf.Addons.Abstractions.Security;
+using Snugshelf.Addons.Abstractions.Services;
 using Snugshelf.Addons.Abstractions.Settings;
 using Snugshelf.Addons.Abstractions.Store;
 using Snugshelf.Core.Configuration;
@@ -22,6 +25,8 @@ using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Addons;
 using Snugshelf.Data.Items;
+using Snugshelf.Integrations.Managers;
+using Snugshelf.Server.Addons.Services;
 
 namespace Snugshelf.Server.Addons.Hosting;
 
@@ -63,6 +68,10 @@ public sealed class AddonServiceProviderFactory(IServiceProvider host, Snugshelf
         services.AddSingleton<IAddonSettings>(new AddonSettings(context, contributions, values));
         services.AddSingleton<IAddonSecrets>(new AddonSecrets(context, host.GetRequiredService<AddonSecretStore>(),
             host.GetRequiredService<IDataProtectionProvider>()));
+        services.AddSingleton<IAddonServices>(new AddonServices(context, host.GetRequiredService<AddonServiceStore>()));
+        var events = host.GetRequiredService<IServiceEventsFactory>().For(context.Id);
+        services.AddSingleton(events.MediaManager);
+        services.AddSingleton(events.RequestBackend);
         services.AddSingleton<IAddonHttpClients>(new AddonHttpClients(context, host.GetRequiredService<IHttpClientFactory>()));
         services.AddSingleton<IAddonNotifications>(new AddonNotifications(context, contributions, host.GetRequiredService<INotificationPublisher>()));
         var query = new AddonItemQuery(

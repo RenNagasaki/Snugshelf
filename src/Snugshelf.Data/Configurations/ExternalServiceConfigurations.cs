@@ -20,6 +20,7 @@ internal sealed class ExternalServiceConfiguration : IEntityTypeConfiguration<Ex
         builder.Property(s => s.SecretEncrypted).HasMaxLength(ExternalService.MaxSecretLength);
         builder.Property(s => s.Settings).HasMaxLength(ExternalService.MaxSettingsLength);
         builder.Property(s => s.WebhookSecretHash).HasMaxLength(ExternalService.MaxWebhookSecretHashLength);
+        builder.Property(s => s.Points).HasMaxLength(ExternalService.MaxPointsLength);
     }
 }
 

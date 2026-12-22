@@ -2,11 +2,12 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Snugshelf.Addons.Abstractions.Requests;
+using Snugshelf.Addons.Abstractions.Services;
+using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
-using Snugshelf.Integrations.Requests;
 
 namespace Snugshelf.Integrations.Arr;
 
@@ -20,19 +21,33 @@ public sealed partial class ArrRequestSender(
     IDbContextFactory<SnugshelfDbContext> contexts,
     ArrInstanceConnections connections,
     ArrApi api,
-    ILogger<ArrRequestSender> logger) : IArrRequestSender
+    ILogger<ArrRequestSender> logger)
 {
-    public async Task<RequestSendResult> SendAsync(RequestSendInput input, CancellationToken cancellationToken)
+    /// <summary>
+    /// The send of the request backend contract (decision 7): the same protocol, the profile, root folder and tags resolved
+    /// from the overrides over the target settings as the request service resolves them.
+    /// </summary>
+    public Task<RequestSendResult> SendAsync(RequestSendContext context, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(context);
+        var settings = ArrTargetSettings.Parse(context.TargetSettingsJson) ?? new ArrTargetSettings();
+        var overrides = ArrRequestOverrides.Parse(context.OverridesJson) ?? new ArrRequestOverrides();
+        return SendAsync(new ArrSendRequest(context.RequestId, context.Service.Id, context.Quality == ServiceRules.Uhd, context.IsAnime, context.UserId,
+            context.UserName, context.CatalogueProviderId, context.CatalogueKey, context.AlternateIds, context.Seasons?.Select(s => s.Number).ToList(),
+            settings, overrides, overrides.QualityProfileId ?? settings.QualityProfileId, overrides.RootFolderPath ?? settings.RootFolderPath,
+            overrides.Tags ?? settings.Tags), cancellationToken);
+    }
+
+    private async Task<RequestSendResult> SendAsync(ArrSendRequest input, CancellationToken cancellationToken)
+    {
         ExternalService? instance;
         List<int> standardProfiles;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
-            instance = await ArrServices.Of(db.ExternalServices.AsNoTracking()).SingleOrDefaultAsync(i => i.Id == input.Target.ServiceId, cancellationToken)
+            instance = await ArrServices.Of(db.ExternalServices.AsNoTracking()).SingleOrDefaultAsync(i => i.Id == input.ServiceId, cancellationToken)
                 .ConfigureAwait(false);
             var standard = (await db.ExternalServiceTargets.AsNoTracking()
-                    .Where(t => t.ServiceId == input.Target.ServiceId && t.Quality == ExternalQuality.Standard)
+                    .Where(t => t.ServiceId == input.ServiceId && t.Quality == ExternalQuality.Standard)
                     .ToListAsync(cancellationToken).ConfigureAwait(false))
                 .Select(ArrInstanceService.TargetSettingsOf).ToList();
             standardProfiles = [.. standard.Select(t => t.QualityProfileId), .. standard.Select(t => t.AnimeQualityProfileId).OfType<int>()];
@@ -43,8 +58,7 @@ public sealed partial class ArrRequestSender(
         if (connected.Connection is not { } connection)
             return RequestSendResult.Failed(RequestErrors.ArrUnreachable, "The stored API key of the *arr instance cannot be decrypted.");
 
-        var send = new Send(input, instance, connection, standardProfiles.ToHashSet(), ArrInstanceService.TargetSettingsOf(input.Target),
-            ArrRequestOverrides.Parse(input.Request.TargetSettings) ?? new ArrRequestOverrides());
+        var send = new Send(input, instance, connection, standardProfiles.ToHashSet());
         try
         {
             return connected.Kind == ArrKind.Radarr
@@ -53,7 +67,7 @@ public sealed partial class ArrRequestSender(
         }
         catch (ArrApiException e)
         {
-            LogFailed(logger, e, input.Request.Id, instance.Id, e.Code);
+            LogFailed(logger, e, input.RequestId, instance.Id, e.Code);
             return e.HttpStatus is >= 400 and < 500
                 ? RequestSendResult.Failed(RequestErrors.ArrRefused, e.Message)
                 : RequestSendResult.Failed(RequestErrors.ArrUnreachable, e.Message);
@@ -63,7 +77,7 @@ public sealed partial class ArrRequestSender(
     private async Task<RequestSendResult> SendMovieAsync(Send send, CancellationToken cancellationToken)
     {
         var (input, connection) = (send.Input, send.Connection);
-        if (RequestTitleIds.TmdbKey(RequestTitleIds.Of(input.Request)) is not { } tmdbKey
+        if (ArrRequestTitleIds.TmdbKey(CatalogueId.FromStored(input.CatalogueProvider, input.CatalogueKey)) is not { } tmdbKey
             || !int.TryParse(tmdbKey, NumberStyles.None, CultureInfo.InvariantCulture, out var tmdbId) || tmdbId <= 0)
             return RequestSendResult.Failed(RequestErrors.ArrRefused, "The request has no valid TMDB id.");
 
@@ -82,7 +96,7 @@ public sealed partial class ArrRequestSender(
             await api.EditMoviesAsync(connection, editor, cancellationToken).ConfigureAwait(false);
             if (send.Settings.SearchOnAdd)
                 await api.CommandAsync(connection, new JsonObject { ["name"] = "MoviesSearch", ["movieIds"] = new JsonArray(existing.Id) }, cancellationToken).ConfigureAwait(false);
-            return RequestSendResult.Sent(send.Instance.Id, existing.Id);
+            return RequestSendResult.Sent(send.Instance.Id, ArrKeys.Format(existing.Id));
         }
 
         var movie = await api.LookupMovieAsync(connection, tmdbId, cancellationToken).ConfigureAwait(false);
@@ -100,9 +114,9 @@ public sealed partial class ArrRequestSender(
     private async Task<RequestSendResult> SendSeriesAsync(Send send, CancellationToken cancellationToken)
     {
         var (input, connection) = (send.Input, send.Connection);
-        if (!int.TryParse(RequestTitleIds.TvdbOf(input.Request.AlternateIds), NumberStyles.None, CultureInfo.InvariantCulture, out var tvdbId) || tvdbId <= 0)
+        if (!int.TryParse(ArrRequestTitleIds.TvdbOf(input.AlternateIds), NumberStyles.None, CultureInfo.InvariantCulture, out var tvdbId) || tvdbId <= 0)
             return RequestSendResult.Failed(RequestErrors.ArrRefused, "The request has no valid TVDB id.");
-        var requested = (input.Request.Seasons ?? []).Distinct().Order().ToList();
+        var requested = (input.Seasons ?? []).Distinct().Order().ToList();
         if (requested.Count == 0)
             return RequestSendResult.Failed(RequestErrors.ArrRefused, "The request names no season.");
 
@@ -191,7 +205,7 @@ public sealed partial class ArrRequestSender(
                     cancellationToken).ConfigureAwait(false);
             }
         }
-        return RequestSendResult.Sent(send.Instance.Id, series.Id);
+        return RequestSendResult.Sent(send.Instance.Id, ArrKeys.Format(series.Id));
     }
 
     /// <summary>TMDB and TVDB number seasons differently at times; a season Sonarr does not list fails the request.</summary>
@@ -210,17 +224,17 @@ public sealed partial class ArrRequestSender(
         {
             var created = await add().ConfigureAwait(false);
             if (created["id"]?.GetValue<int>() is { } id and > 0)
-                return RequestSendResult.Sent(send.Instance.Id, id);
+                return RequestSendResult.Sent(send.Instance.Id, ArrKeys.Format(id));
         }
         catch (ArrApiException e) when (e.Code == ArrErrors.Unreachable)
         {
-            LogRecheck(logger, e, send.Input.Request.Id);
+            LogRecheck(logger, e, send.Input.RequestId);
             if (await TryFindAsync(find).ConfigureAwait(false) is { } found)
-                return RequestSendResult.Sent(send.Instance.Id, found);
+                return RequestSendResult.Sent(send.Instance.Id, ArrKeys.Format(found));
             throw;
         }
         return await find().ConfigureAwait(false) is { } again
-            ? RequestSendResult.Sent(send.Instance.Id, again)
+            ? RequestSendResult.Sent(send.Instance.Id, ArrKeys.Format(again))
             : RequestSendResult.Failed(RequestErrors.ArrRefused, "The *arr instance did not return the added entry.");
     }
 
@@ -241,7 +255,7 @@ public sealed partial class ArrRequestSender(
     /// the same instance to the 4K profile, never the other way.
     /// </summary>
     private static bool UpgradesProfile(Send send, int current, int profile) =>
-        send.Input.Request.Is4K && current != profile && send.StandardProfiles.Contains(current);
+        send.Input.Is4K && current != profile && send.StandardProfiles.Contains(current);
 
     private async Task<ArrMovie?> FindMovieAsync(ArrConnection connection, int tmdbId, CancellationToken cancellationToken) =>
         (await api.GetMoviesByTmdbAsync(connection, tmdbId, cancellationToken).ConfigureAwait(false)).FirstOrDefault(m => m.TmdbId == tmdbId);
@@ -256,7 +270,7 @@ public sealed partial class ArrRequestSender(
             return null;
         if (send.UserTag is { } known)
             return known;
-        var label = RequestTagLabel.For(send.Input.Request.UserId, send.Input.UserName);
+        var label = RequestTagLabel.For(send.Input.UserId, send.Input.UserName);
         var tags = await api.GetTagsAsync(send.Connection, cancellationToken).ConfigureAwait(false);
         var tag = tags.FirstOrDefault(t => string.Equals(t.Label, label, StringComparison.OrdinalIgnoreCase))?.Id
             ?? (await api.AddTagAsync(send.Connection, label, cancellationToken).ConfigureAwait(false))["id"]!.GetValue<int>();
@@ -291,15 +305,31 @@ public sealed partial class ArrRequestSender(
         _ => "standard",
     };
 
-    private sealed class Send(
-        RequestSendInput input, ExternalService instance, ArrConnection connection, HashSet<int> standardProfiles, ArrTargetSettings settings,
-        ArrRequestOverrides overrides)
+    /// <summary>What one send needs, from the request service's input or the backend context alike.</summary>
+    private sealed record ArrSendRequest(
+        Guid RequestId,
+        Guid ServiceId,
+        bool Is4K,
+        bool IsAnime,
+        Guid UserId,
+        string UserName,
+        string CatalogueProvider,
+        string CatalogueKey,
+        IReadOnlyDictionary<string, string>? AlternateIds,
+        IReadOnlyList<int>? Seasons,
+        ArrTargetSettings Settings,
+        ArrRequestOverrides Overrides,
+        int QualityProfileId,
+        string RootFolderPath,
+        IReadOnlyList<int> Tags);
+
+    private sealed class Send(ArrSendRequest input, ExternalService instance, ArrConnection connection, HashSet<int> standardProfiles)
     {
-        public ArrTargetSettings Settings { get; } = settings;
+        public ArrTargetSettings Settings => Input.Settings;
 
-        public ArrRequestOverrides Overrides { get; } = overrides;
+        public ArrRequestOverrides Overrides => Input.Overrides;
 
-        public RequestSendInput Input { get; } = input;
+        public ArrSendRequest Input { get; } = input;
 
         public ExternalService Instance { get; } = instance;
 

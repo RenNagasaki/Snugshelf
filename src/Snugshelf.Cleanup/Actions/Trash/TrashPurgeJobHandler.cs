@@ -63,7 +63,7 @@ public sealed class TrashPurgeJobHandler(
         if (entry.RestoredAt is not null || entry.PurgedAt is not null)
             throw new JobFailedException(CleanupErrors.TrashDone, "The entry was already restored or purged.");
         var folder = await db.LibraryFolders.AsNoTracking().SingleAsync(f => f.Id == entry.LibraryFolderId, cancellationToken).ConfigureAwait(false);
-        if (ArrPaths.NormalizeLocal(folder.Path) is not { } root || !volumes.Exists(root))
+        if (LocalPaths.NormalizeLocal(folder.Path) is not { } root || !volumes.Exists(root))
             throw new JobFailedException(CleanupErrors.MountMissing, $"The library folder {folder.Path} is missing.");
         if (Purge(db, entry, root, now, counters) is { } code)
             throw new JobFailedException(code, $"{entry.TrashPath} could not be deleted.");
@@ -78,7 +78,7 @@ public sealed class TrashPurgeJobHandler(
         {
             if (cancellationToken.IsCancellationRequested)
                 break;
-            if (ArrPaths.NormalizeLocal(folder.Path) is not { } root || !volumes.Exists(root))
+            if (LocalPaths.NormalizeLocal(folder.Path) is not { } root || !volumes.Exists(root))
             {
                 counters["skipped-folders"]++;
                 continue;
@@ -95,7 +95,7 @@ public sealed class TrashPurgeJobHandler(
             }
 
             // Datei ohne Zeile → nie löschen, nur melden.
-            var known = open.Select(e => ArrPaths.NormalizeLocal(e.TrashPath)).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            var known = open.Select(e => LocalPaths.NormalizeLocal(e.TrashPath)).OfType<string>().ToHashSet(StringComparer.Ordinal);
             var orphans = TrashFiles(root).Where(p => !known.Contains(p)).ToList();
             if (orphans.Count > 0)
             {
@@ -152,7 +152,7 @@ public sealed class TrashPurgeJobHandler(
         if (!Directory.Exists(trash))
             return [];
         var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = true };
-        return Directory.EnumerateFiles(trash, "*", options).Select(ArrPaths.NormalizeLocal).OfType<string>();
+        return Directory.EnumerateFiles(trash, "*", options).Select(LocalPaths.NormalizeLocal).OfType<string>();
     }
 
     /// <summary>Leere Ordner unter <c>.snugshelf-trash</c> (Schlüssel-, dann Datumsordner), nie den Papierkorb selbst.</summary>

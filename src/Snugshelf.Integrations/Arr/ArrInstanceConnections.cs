@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Paths;
 using Snugshelf.Data;
 
@@ -50,7 +49,7 @@ public static class ArrServices
     public static IQueryable<ExternalService> Of(IQueryable<ExternalService> services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return services.Where(s => s.AddonId == TransitionalArr.AddonId && (s.Kind == TransitionalArr.Sonarr || s.Kind == TransitionalArr.Radarr));
+        return services.Where(s => s.AddonId == ArrAddon.AddonId && (s.Kind == ArrAddon.Sonarr || s.Kind == ArrAddon.Radarr));
     }
 
     // Settings the *arr code did not write read as an instance without mappings that keeps its entries.

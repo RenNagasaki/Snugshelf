@@ -54,8 +54,9 @@ public static partial class StartupSequence
 
         // 8a) Load addons (ADDONS.md 4.2): after the keys (secrets), before step 9, which runs the loaded addons'
         // restore follow-up steps. A failing addon is marked failed and never stops the start. Then the library types
-        // and item kinds are frozen (D168), then the metadata and catalogue providers (D169); a crashing loader still
-        // freezes the built-ins.
+        // and item kinds are frozen (D168), then the metadata and catalogue providers (D169), then the request backends and
+        // media managers, whose service rows get their points reconciled (contract 1.5.0); a crashing loader still freezes
+        // the built-ins.
         var libraryTypesValid = false;
         try
         {
@@ -67,6 +68,7 @@ public static partial class StartupSequence
         }
         if (!libraryTypesValid)
             return ExitCodes.LibraryTypesInvalid;
+        await services.GetRequiredService<Addons.Registries.ServicePointReconciliation>().RunAsync(cancellationToken).ConfigureAwait(false);
 
         // 9) Nachlauf einer Restore-Marke Ready (D52), in einer Transaktion, vor allen weiteren Schritten.
         await services.GetRequiredService<RestoreFollowUp>().RunAsync(cancellationToken).ConfigureAwait(false);
@@ -110,6 +112,7 @@ public static partial class StartupSequence
             services.GetRequiredService<Addons.Registries.ContractLibraryTypes>().Freeze();
             services.GetRequiredService<Addons.Registries.ContractMetadataProviders>().Freeze();
             services.GetRequiredService<Addons.Registries.ContractCatalogueProviders>().Freeze();
+            services.GetRequiredService<Addons.Registries.ContractServices>().Freeze();
             return true;
         }
         catch (InvalidOperationException e)

@@ -8,14 +8,16 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Snugshelf.Addons.Abstractions.Requests;
+using Snugshelf.Addons.Abstractions.Services;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Integrations.Arr;
+using Snugshelf.Integrations.Registries;
 using Snugshelf.Integrations.Sync;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
@@ -141,6 +143,29 @@ internal sealed class RequestRig : IAsyncDisposable
         var instance = await InstanceAsync(ArrKind.Sonarr, host);
         var target = await TargetAsync(instance, new { name = is4K ? "UHD" : "HD", is4K, isDefault = true, qualityProfileId = is4K ? 8 : 4, rootFolderPath = "/tv", searchOnAdd = true });
         return (instance, target);
+    }
+
+    /// <summary>
+    /// A service row of <see cref="FakeRequestBackend"/> (register the backend through <see cref="FakeRequestBackend.Register"/>)
+    /// with a standard default target per content kind given.
+    /// </summary>
+    public async Task<(Guid Service, IReadOnlyList<Guid> Targets)> ShopServiceAsync(params string[] contentKinds)
+    {
+        await using var db = await ContextAsync();
+        var service = new ExternalService
+        {
+            AddonId = FakeRequestBackend.Addon, Kind = FakeRequestBackend.ServiceKind, Name = "Shop", BaseUrl = "http://shop.test", SecretEncrypted = "",
+            Points = "request-backend", CreatedAt = Start,
+        };
+        db.ExternalServices.Add(service);
+        var targets = contentKinds.Select(kind => new ExternalServiceTarget
+        {
+            ServiceId = service.Id, ContentKind = kind, Name = "Shop " + kind, Quality = ExternalQuality.Standard, IsDefault = true,
+            Settings = """{"shelf":"main"}""", CreatedAt = Start,
+        }).ToList();
+        db.ExternalServiceTargets.AddRange(targets);
+        await db.SaveChangesAsync(Ct);
+        return (service.Id, [.. targets.Select(t => t.Id)]);
     }
 
     public async Task<Guid> UserAsync(string name, Action<User>? setup = null, params Guid[] libraries)
@@ -279,4 +304,78 @@ internal sealed class RequestRig : IAsyncDisposable
         _subscription.Dispose();
         await Running.DisposeAsync();
     }
+}
+
+/// <summary>
+/// A request backend registered as a built-in of addon <see cref="Addon"/>, kind <see cref="ServiceKind"/>: movies and series
+/// of the <c>tmdb</c> catalogue, series only with an <c>imdb</c> alternate id; no advanced options unless
+/// <see cref="Advanced"/>. <see cref="Active"/> switches it off; every send is recorded and answers <see cref="Outcome"/>.
+/// </summary>
+internal sealed class FakeRequestBackend : IBuiltInRequestBackend
+{
+    public const string Addon = "org.example.shop";
+
+    public const string ServiceKind = "shop";
+
+    public bool Active { get; set; } = true;
+
+    public bool Advanced { get; init; }
+
+    public RequestSendOutcome Outcome { get; set; } = RequestSendOutcome.Sent("entry-1");
+
+    public ConcurrentQueue<RequestSendContext> Sent { get; } = new();
+
+    public ConcurrentQueue<string> Validated { get; } = new();
+
+    public string AddonId => Addon;
+
+    public string Kind => ServiceKind;
+
+    public IReadOnlyList<string> ContentKinds => [ServiceRules.Movie, ServiceRules.Series];
+
+    public IReadOnlyList<RequestCatalogueSupport> CatalogueSupport =>
+        [new(ServiceRules.Movie, ["tmdb"], [], []), new(ServiceRules.Series, ["tmdb"], ["imdb"], ["imdb"])];
+
+    public bool SupportsAdvancedOptions => Advanced;
+
+    /// <summary>Registers <paramref name="backend"/> as a built-in request backend of the host.</summary>
+    public static void Register(IServiceCollection services, FakeRequestBackend backend) => services.AddSingleton<IBuiltInRequestBackend>(backend);
+
+    public RequestValidation ValidateTargetSettings(string settingsJson) => RequestValidation.Valid(settingsJson);
+
+    /// <summary>Refuses a profile of 13 with the local code <c>bad_profile</c>, else answers the JSON as given.</summary>
+    public RequestValidation ValidateOverrides(string overridesJson)
+    {
+        Validated.Enqueue(overridesJson);
+        return overridesJson.Contains("\"qualityProfileId\":13", StringComparison.Ordinal)
+            ? RequestValidation.Invalid("bad_profile", "No profile 13.")
+            : RequestValidation.Valid(overridesJson);
+    }
+
+    public bool IsActive(IReadOnlyList<RequestServiceState> services) => Active && services.Any(s => s.TargetCounts.Values.Any(c => c > 0));
+
+    public Task<RequestCallResult<RequestAdvancedOptions>?> GetAdvancedOptionsAsync(ServiceRecord service, string contentKind, CancellationToken cancellationToken) =>
+        Task.FromResult<RequestCallResult<RequestAdvancedOptions>?>(Advanced
+            ? RequestCallResult<RequestAdvancedOptions>.Ok(new RequestAdvancedOptions([new RequestOption(1, "Any")], ["/shelf"], []))
+            : null);
+
+    public Task<RequestSendOutcome> SendAsync(RequestSendContext context, CancellationToken cancellationToken)
+    {
+        Sent.Enqueue(context);
+        return Task.FromResult(Outcome);
+    }
+
+    public Task<RequestCallResult<IReadOnlyDictionary<RequestEntryQuery, RequestEntryState>>> GetEntryStatesAsync(ServiceRecord service,
+        IReadOnlyList<RequestEntryQuery> entries, CancellationToken cancellationToken) =>
+        Task.FromResult(RequestCallResult<IReadOnlyDictionary<RequestEntryQuery, RequestEntryState>>.Ok(
+            entries.ToDictionary(e => e, _ => RequestEntryState.Incomplete)));
+
+    public Task<RequestCallResult<IReadOnlyList<RequestQueueEntry>>> GetQueueAsync(ServiceRecord service, IReadOnlyList<string> entryKeys,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(RequestCallResult<IReadOnlyList<RequestQueueEntry>>.Ok([]));
+
+    public Task<RequestCallResult<IReadOnlyList<RequestHolding>>> ListHoldingsAsync(ServiceRecord service, CancellationToken cancellationToken) =>
+        Task.FromResult(RequestCallResult<IReadOnlyList<RequestHolding>>.Ok([]));
+
+    public string? HoldingQuality(HoldingQualityInput input) => null;
 }

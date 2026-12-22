@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
@@ -56,8 +55,12 @@ public sealed class ArrInstanceChangeTests(PostgresFixture postgres)
         return (running, participant);
     }
 
-    private static ExternalServiceChange Change(ExternalServiceChangeKind change, Guid id, bool baseUrlChanged = false, bool settingsChanged = false) =>
-        new(change, id, TransitionalArr.AddonId, TransitionalArr.Radarr, ContentKind.Movie, baseUrlChanged, settingsChanged);
+    private static (ExternalServiceChangeKind, Guid, string, string, string, string, bool, bool) Change(ExternalServiceChangeKind change, Guid id,
+        bool baseUrlChanged = false, bool settingsChanged = false) =>
+        (change, id, ArrAddon.AddonId, ArrAddon.Radarr, "request-backend,media-manager", nameof(ContentKind.Movie), baseUrlChanged, settingsChanged);
+
+    private static (ExternalServiceChangeKind, Guid, string, string, string, string, bool, bool) Seen(ExternalServiceChange c) =>
+        (c.Change, c.ServiceId, c.AddonId, c.Kind, string.Join(',', c.Points), string.Join(',', c.ContentKinds), c.BaseUrlChanged, c.SettingsChanged);
 
     private static object Body(string name, string baseUrl, string from, bool? removeEntry = null) =>
         new { name, baseUrl, pathMappings = new[] { new ArrMapping(from, "/media/movies") }, removeEntryAfterDelete = removeEntry };
@@ -95,7 +98,7 @@ public sealed class ArrInstanceChangeTests(PostgresFixture postgres)
                 Change(ExternalServiceChangeKind.Updated, id, settingsChanged: true),
                 Change(ExternalServiceChangeKind.Deleted, id),
             ],
-            participant.Applied);
+            participant.Applied.Select(Seen));
         Assert.All(participant.Observed, o => Assert.Equal((true, true), o));
         Assert.True(await FreeAsync(locks));
     }

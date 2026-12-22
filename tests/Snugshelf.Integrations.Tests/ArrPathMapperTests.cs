@@ -65,11 +65,11 @@ public sealed class ArrPathMapperTests
     [InlineData("/media", "/media/tv", false)]
     [InlineData("/anything", "/", true)]
     public void IsUnder_respects_boundaries(string path, string folder, bool expected) =>
-        Assert.Equal(expected, ArrPaths.IsUnder(path, folder));
+        Assert.Equal(expected, LocalPaths.IsUnder(path, folder));
 
     [Theory]
     [InlineData("/a/b/c.mkv", "/a/b")]
     [InlineData("/a", "/")]
     [InlineData("/", null)]
-    public void Parent_of_a_local_path(string path, string? parent) => Assert.Equal(parent, ArrPaths.Parent(path));
+    public void Parent_of_a_local_path(string path, string? parent) => Assert.Equal(parent, LocalPaths.Parent(path));
 }

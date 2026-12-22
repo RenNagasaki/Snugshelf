@@ -25,10 +25,12 @@ public sealed class ExternalService : Entity, IVersioned
 
     public const int MaxWebhookSecretHashLength = 512;
 
-    /// <summary>The owning addon (<see cref="TransitionalArr.AddonId"/> for Sonarr and Radarr).</summary>
+    public const int MaxPointsLength = 64;
+
+    /// <summary>The owning addon's id.</summary>
     public required string AddonId { get; set; }
 
-    /// <summary>The addon's own kind string (<see cref="TransitionalArr.Sonarr"/>, <see cref="TransitionalArr.Radarr"/>).</summary>
+    /// <summary>The owning addon's own kind string.</summary>
     public required string Kind { get; set; }
 
     public required string Name { get; set; }
@@ -40,6 +42,12 @@ public sealed class ExternalService : Entity, IVersioned
     public string Settings { get; set; } = "{}";
 
     public string? WebhookSecretHash { get; set; }
+
+    /// <summary>
+    /// The extension points the row serves, comma-separated (<c>request-backend</c>, <c>media-manager</c>). Kept while the
+    /// owning addon is disabled or removed, so its manager rows still block manager-dependent rules.
+    /// </summary>
+    public string Points { get; set; } = string.Empty;
 
     public DateTimeOffset CreatedAt { get; set; }
 
@@ -115,13 +123,3 @@ public static class ExternalContentKinds
     }
 }
 
-// Transitional: the owner id and kinds of the built-in Sonarr and Radarr code; the arr addon plan moves them into
-// snugshelf.arr and removes this class.
-public static class TransitionalArr
-{
-    public const string AddonId = TransitionalAddedAtProviders.Arr;
-
-    public const string Sonarr = "sonarr";
-
-    public const string Radarr = "radarr";
-}

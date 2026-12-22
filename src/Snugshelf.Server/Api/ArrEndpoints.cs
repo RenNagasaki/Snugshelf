@@ -1,6 +1,4 @@
-using System.Net.Http.Headers;
 using System.Security.Claims;
-using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Integrations.Arr;
@@ -195,7 +193,7 @@ public static class ArrEndpoints
         var key = "arr-hook|" + FailedAttemptKeys.Address(context.Connection.RemoteIpAddress);
         if (throttle.RetryAfter(key) is { } wait)
             return ThrottledProblem.Create(context, wait);
-        var secret = BasicPassword(context.Request.Headers.Authorization.ToString());
+        var secret = AddonWebhookEndpoints.BasicPassword(context.Request.Headers.Authorization.ToString());
         if (await instances.VerifyWebhookSecretAsync(instanceId, secret, cancellationToken) is null)
         {
             throttle.RecordFailure(key);
@@ -229,21 +227,4 @@ public static class ArrEndpoints
             return TypedResults.Ok(await receiver.HandleAsync(instanceId, document.RootElement, cancellationToken));
     }
 
-    /// <summary>Passwort aus <c>Authorization: Basic</c> (Benutzername beliebig), sonst <c>null</c>.</summary>
-    internal static string? BasicPassword(string header)
-    {
-        if (!AuthenticationHeaderValue.TryParse(header, out var value)
-            || !string.Equals(value.Scheme, "Basic", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(value.Parameter))
-            return null;
-        try
-        {
-            var decoded = Encoding.UTF8.GetString(Convert.FromBase64String(value.Parameter));
-            var colon = decoded.IndexOf(':', StringComparison.Ordinal);
-            return colon < 0 ? null : decoded[(colon + 1)..];
-        }
-        catch (FormatException)
-        {
-            return null;
-        }
-    }
 }

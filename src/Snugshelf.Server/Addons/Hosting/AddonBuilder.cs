@@ -10,8 +10,10 @@ using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Addons.Abstractions.Jobs;
 using Snugshelf.Addons.Abstractions.LibraryTypes;
 using Snugshelf.Addons.Abstractions.Lifecycle;
+using Snugshelf.Addons.Abstractions.Managers;
 using Snugshelf.Addons.Abstractions.Metadata;
 using Snugshelf.Addons.Abstractions.Notifications;
+using Snugshelf.Addons.Abstractions.Requests;
 using Snugshelf.Addons.Abstractions.Security;
 using Snugshelf.Addons.Abstractions.Store;
 using Snugshelf.Addons.Abstractions.Themes;
@@ -204,6 +206,18 @@ public sealed class AddonBuilder(AddonContext context) : IAddonBuilder
     public void AddCatalogueProvider<T>(string id) where T : class, ICatalogueProvider
     {
         Contributions.CatalogueProviders.Add(new AddonCatalogueProviderRegistration(id, typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    public void AddRequestBackend<T>(string kind) where T : class, IRequestBackend
+    {
+        Contributions.RequestBackends.Add(new AddonRequestBackendRegistration(kind, typeof(T)));
+        Services.TryAddTransient<T>();
+    }
+
+    public void AddMediaManager<T>(string kind) where T : class, IMediaManager
+    {
+        Contributions.MediaManagers.Add(new AddonMediaManagerRegistration(kind, typeof(T)));
         Services.TryAddTransient<T>();
     }
 

@@ -59,7 +59,7 @@ public sealed class MoveToTrashAction(CleanupFileSet fileSet, ILibraryFileSystem
                 continue;
             }
             var target = TrashLayout.Target(file.FolderPath, now, key, name);
-            var created = files.CreateDirectory(ArrPaths.Parent(target)!);
+            var created = files.CreateDirectory(LocalPaths.Parent(target)!);
             if (!created.Ok)
             {
                 (code, message) = (CleanupArmChecks.Code(created.Result), $"{TrashLayout.Root(file.FolderPath)}: {created.Message}");

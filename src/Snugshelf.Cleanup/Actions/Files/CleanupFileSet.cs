@@ -51,13 +51,13 @@ public sealed class CleanupFileSet(IDbContextFactory<SnugshelfDbContext> context
                           select new { file.Id, file.Path, file.Size, version.ItemId }).ToListAsync(cancellationToken).ConfigureAwait(false);
 
         var done = execution.FilesDeleted.Select(f => f.MediaFileId).ToHashSet();
-        var roots = folders.Select(f => (f.Id, Root: ArrPaths.NormalizeLocal(f.Path))).Where(f => f.Root is not null).ToList();
+        var roots = folders.Select(f => (f.Id, Root: LocalPaths.NormalizeLocal(f.Path))).Where(f => f.Root is not null).ToList();
         var result = new List<CleanupSetFile>();
         foreach (var row in rows.Where(r => !done.Contains(r.Id)))
         {
             if (LibraryPathGuard.Resolve([.. folders.Select(f => f.Path)], row.Path) is not { } path)
                 return CleanupFileSetResult.Fail(CleanupErrors.PathOutside, $"{row.Path} is not below a folder of the library or crosses a symlink.");
-            var folder = roots.Where(f => ArrPaths.IsUnder(path, f.Root!)).MaxBy(f => f.Root!.Length);
+            var folder = roots.Where(f => LocalPaths.IsUnder(path, f.Root!)).MaxBy(f => f.Root!.Length);
             if (!volumes.Exists(folder.Root!))
                 return CleanupFileSetResult.Fail(CleanupErrors.MountMissing, $"The library folder {folder.Root} is missing.");
             result.Add(new CleanupSetFile(row.Id, row.ItemId, titles.GetValueOrDefault(row.ItemId, string.Empty), path, row.Size, folder.Id, folder.Root!));

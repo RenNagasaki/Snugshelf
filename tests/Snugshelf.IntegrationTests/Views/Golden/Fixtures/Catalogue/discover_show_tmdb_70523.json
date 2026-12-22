@@ -294,7 +294,7 @@
                 "hasDefaultTarget": false,
                 "hasDefault4KTarget": false
               },
-              "requestable": true,
+              "requestable": false,
               "labels": {
                 "subtitle": "2017",
                 "meta": "2017 · 4 Staffeln",
@@ -783,7 +783,7 @@
                 "hasDefaultTarget": false,
                 "hasDefault4KTarget": false
               },
-              "requestable": true,
+              "requestable": false,
               "labels": {
                 "subtitle": "2017",
                 "meta": "2017 · 4 Staffeln",
@@ -1219,7 +1219,7 @@
                 "hasDefaultTarget": false,
                 "hasDefault4KTarget": false
               },
-              "requestable": true,
+              "requestable": false,
               "labels": {
                 "subtitle": "2017",
                 "meta": "2017 · 4 Staffeln",
@@ -1655,7 +1655,7 @@
                 "hasDefaultTarget": false,
                 "hasDefault4KTarget": false
               },
-              "requestable": true,
+              "requestable": false,
               "labels": {
                 "subtitle": "2017",
                 "meta": "2017 · 4 Staffeln",

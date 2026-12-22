@@ -25,7 +25,7 @@ public static class TrashLayout
     public static bool IsInTrash(string path, string libraryFolder)
     {
         var root = Root(libraryFolder);
-        return !string.Equals(path, root, StringComparison.Ordinal) && ArrPaths.IsUnder(path, root);
+        return !string.Equals(path, root, StringComparison.Ordinal) && LocalPaths.IsUnder(path, root);
     }
 
     /// <summary>Sucht <c>*/&lt;key&gt;/&lt;fileName&gt;</c> in allen Datumsordnern (Retry nach Absturz, auch an einem anderen Tag).</summary>
@@ -38,7 +38,7 @@ public static class TrashLayout
         {
             var candidate = day + "/" + key + "/" + fileName;
             if (File.Exists(candidate))
-                return ArrPaths.NormalizeLocal(candidate);
+                return LocalPaths.NormalizeLocal(candidate);
         }
         return null;
     }

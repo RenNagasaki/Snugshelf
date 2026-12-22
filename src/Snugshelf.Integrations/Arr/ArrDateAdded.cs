@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Paths;
 
@@ -29,7 +28,7 @@ public sealed partial class ArrDateAdded(
     {
         ArgumentNullException.ThrowIfNull(libraryFolders);
         var result = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
-        List<string> folders = [.. libraryFolders.Select(ArrPaths.NormalizeLocal).OfType<string>()];
+        List<string> folders = [.. libraryFolders.Select(LocalPaths.NormalizeLocal).OfType<string>()];
         if (folders.Count == 0 || ArrKinds.ForContent(content) is not { } kind)
             return result;
         foreach (var instance in await connections.LoadAsync(kind, cancellationToken).ConfigureAwait(false))
@@ -84,7 +83,7 @@ public sealed partial class ArrDateAdded(
         {
             if (show.Statistics is { EpisodeFileCount: 0 } || string.IsNullOrEmpty(show.Path)
                 || mapper.ToLocal(show.Path, instance.Mappings) is not { } local
-                || !folders.Any(f => ArrPaths.IsUnder(local, f) || ArrPaths.IsUnder(f, local)))
+                || !folders.Any(f => LocalPaths.IsUnder(local, f) || LocalPaths.IsUnder(f, local)))
                 continue;
             files.AddRange(await api.GetEpisodeFilesAsync(connection, show.Id, cancellationToken).ConfigureAwait(false));
         }

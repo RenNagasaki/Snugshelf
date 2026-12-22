@@ -8,7 +8,6 @@ using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Requests;
 using Snugshelf.Integrations.Arr;
@@ -62,7 +61,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
     }
 
     /// <summary>Only <see cref="ResendAsync"/>: the sending protocol's resend branch with the real sender, without locks.</summary>
-    private sealed class ResendingRequests(IDbContextFactory<SnugshelfDbContext> contexts, IArrRequestSender sender) : IRequestService
+    private sealed class ResendingRequests(IDbContextFactory<SnugshelfDbContext> contexts, ArrRequestSender sender) : IRequestService
     {
         public async Task<MediaRequestStatus?> ResendAsync(Guid requestId, CancellationToken cancellationToken)
         {
@@ -71,10 +70,9 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
             if (request is null || request.Status != MediaRequestStatus.Approved)
                 return request?.Status;
             var target = await db.ExternalServiceTargets.AsNoTracking().SingleAsync(t => t.Id == request.TargetId, cancellationToken);
-            var settings = ArrInstanceService.TargetSettingsOf(target);
-            var result = await sender.SendAsync(new RequestSendInput(request, target, "admin", false, settings.QualityProfileId, settings.RootFolderPath, settings.Tags), cancellationToken);
+            var result = await sender.SendAsync(ArrRequestSenderTests.SendContext(request, target, "admin", anime: false), cancellationToken);
             request.Status = result.Success ? MediaRequestStatus.Sent : MediaRequestStatus.Failed;
-            (request.ServiceId, request.ExternalEntryKey, request.FailureCode) = (result.InstanceId, ArrRows.EntryKey(result.EntryId), result.FailureCode);
+            (request.ServiceId, request.ExternalEntryKey, request.FailureCode) = (result.ServiceId, result.EntryKey, result.FailureCode);
             await db.SaveChangesAsync(cancellationToken);
             return request.Status;
         }
@@ -145,10 +143,13 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
 
         public FakeArrScenario Scenario(string host) => Arr.Scenarios.GetOrAdd(host, _ => new FakeArrScenario("requests"));
 
+        /// <summary>An instance with a standard target, so the built-in backend of its kind is active (decision 15).</summary>
         public async Task<Guid> InstanceAsync(ArrKind kind, string host)
         {
             Scenario(host);
-            return (await Running.CreateInstanceAtAsync(kind, host)).Instance.Id;
+            var id = (await Running.CreateInstanceAtAsync(kind, host)).Instance.Id;
+            await Running.CreateTargetAsync(id, kind);
+            return id;
         }
 
         public async Task<MediaRequest> AddAsync(Action<MediaRequest> setup)
@@ -221,7 +222,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         var result = await rig.Sync.RunAsync(Ct);
 
         Assert.Equal((0, 1, 2, 2), (result.Resent, result.Available, result.Failed, result.Checked));
-        Assert.Equal([new RequestDownload(radarr, 31, 0.42, new DateTimeOffset(2026, 12, 7, 13, 0, 0, TimeSpan.Zero))], rig.Downloads.Current);
+        Assert.Equal([new RequestDownload(radarr, "31", 0.42, new DateTimeOffset(2026, 12, 7, 13, 0, 0, TimeSpan.Zero))], rig.Downloads.Current);
         Assert.Equal(
             ["GET radarr.test/api/v3/movie", "GET radarr.test/api/v3/queue?page=1&pageSize=100&movieIds=31&movieIds=32&movieIds=33&movieIds=34"],
             rig.Arr.Log.Select(r => r.WithHost));
@@ -331,7 +332,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         await using var rig = await Rig.StartAsync(postgres, kind);
         var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
         var target = await rig.Running.ReadAsync<ArrRequestTargetView>(await rig.Running.SendAsync(HttpMethod.Post, $"/integrations/arr/{radarr}/targets",
-            new { name = "HD", isDefault = true, qualityProfileId = 6, rootFolderPath = "/movies" }), HttpStatusCode.Created);
+            new { name = "Default", isDefault = true, qualityProfileId = 6, rootFolderPath = "/movies" }), HttpStatusCode.Created);
         var request = await rig.AddAsync(r =>
         {
             (r.CatalogueKey, r.Status, r.TargetId) = ("603", MediaRequestStatus.Approved, target.Id);
@@ -351,6 +352,35 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         Assert.Equal(0, (await rig.Sync.RunAsync(Ct)).Resent);
         Assert.Equal(["GET /api/v3/movie", "GET /api/v3/queue?page=1&pageSize=100&movieIds=9001"], rig.Arr.Log.Select(r => $"{r.Method} {r.Path}{r.Query}"));
         Assert.Single(rig.Scenario("radarr.test").Movies);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_service_whose_backend_is_not_active_is_skipped_and_its_requests_keep_their_state(DatabaseKind kind)
+    {
+        await using var rig = await Rig.StartAsync(postgres, kind);
+        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
+        rig.Scenario("sonarr.test").Series.Add(SeriesEntry(41, 81189, (1, 2, 2)));
+        var sonarr = (await rig.Running.CreateInstanceAtAsync(ArrKind.Sonarr, "sonarr.test")).Instance.Id;
+        rig.Scenario("radarr.test").Movies.Add(MovieEntry(31, 1001, hasFile: true));
+        var movie = await rig.AddAsync(r => (r.CatalogueKey, r.ServiceId, r.ExternalEntryKey) = ("1001", radarr, "31"));
+        var show = await rig.AddAsync(r =>
+        {
+            (r.Kind, r.CatalogueKey, r.Seasons, r.ServiceId, r.ExternalEntryKey) = (DiscoverKind.Show, "1399", [1], sonarr, "99");
+            r.AiredEpisodes = new Dictionary<int, List<int>> { [1] = [1, 2] };
+        });
+        rig.Presence.Titles[("1001", false)] = Full;
+        rig.Arr.Log.Clear();
+
+        var result = await rig.Sync.RunAsync(Ct);
+
+        // Sonarr has no target, so the Sonarr backend is not active: its entry 99 is not asked and not failed as gone.
+        Assert.Equal((0, 1, 0, 1, 0), (result.Resent, result.Available, result.Failed, result.Checked, result.InstancesFailed.Count));
+        Assert.Equal(["GET radarr.test/api/v3/movie", "GET radarr.test/api/v3/queue?page=1&pageSize=100&movieIds=31"], rig.Arr.Log.Select(r => r.WithHost));
+        var kept = await rig.ReadAsync(show.Id);
+        Assert.Equal((MediaRequestStatus.Sent, (string?)null, 0L, (DateTimeOffset?)null), (kept.Status, kept.FailureCode, kept.Version, kept.LastCheckedAt));
+        Assert.Equal(MediaRequestStatus.Available, (await rig.ReadAsync(movie.Id)).Status);
+        Assert.Equal(["1001"], rig.Presence.Calls.Select(c => c.TmdbId));
     }
 
     [Fact]
@@ -460,7 +490,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
             "GET radarr.test/api/v3/movie", "GET radarr.test/api/v3/queue?page=1&pageSize=100", "GET radarr.test/api/v3/queue?page=2&pageSize=100",
             "GET sonarr.test/api/v3/queue?page=1&pageSize=100", "GET sonarr.test/api/v3/queue?page=2&pageSize=100", "GET sonarr.test/api/v3/series",
         ], rig.Arr.Log.Select(r => r.WithHost).Order(StringComparer.Ordinal));
-        Assert.Equal((150, 150), (rig.Downloads.Current.Count(d => d.InstanceId == radarr && d.Progress == 0.5), rig.Downloads.Current.Count(d => d.InstanceId == sonarr && d.Progress == 0.75)));
+        Assert.Equal((150, 150), (rig.Downloads.Current.Count(d => d.ServiceId == radarr && d.Progress == 0.5), rig.Downloads.Current.Count(d => d.ServiceId == sonarr && d.Progress == 0.75)));
         Assert.Empty(rig.Presence.Calls);
         Assert.Empty(rig.Titles.Calls);
     }

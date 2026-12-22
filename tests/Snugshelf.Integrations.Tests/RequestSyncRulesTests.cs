@@ -2,7 +2,6 @@ using Snugshelf.Core.Catalogue;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Integrations;
 using Snugshelf.Core.Requests;
 using Snugshelf.Integrations.Arr;
 using Snugshelf.Integrations.Sync;
@@ -35,9 +34,9 @@ public sealed class RequestSyncRulesTests
     [Fact]
     public void A_movie_is_complete_in_arr_only_with_a_file()
     {
-        Assert.True(RequestSyncRules.ArrComplete(Movie(), new ArrMovie(31, "M", "/movies/M", true, null), null));
-        Assert.False(RequestSyncRules.ArrComplete(Movie(), new ArrMovie(31, "M", "/movies/M", false, null), null));
-        Assert.False(RequestSyncRules.ArrComplete(Movie(), null, null));
+        Assert.True(ArrRequestSyncRules.ArrComplete(Movie(), new ArrMovie(31, "M", "/movies/M", true, null), null));
+        Assert.False(ArrRequestSyncRules.ArrComplete(Movie(), new ArrMovie(31, "M", "/movies/M", false, null), null));
+        Assert.False(ArrRequestSyncRules.ArrComplete(Movie(), null, null));
     }
 
     [Theory]
@@ -48,15 +47,15 @@ public sealed class RequestSyncRulesTests
     public void A_series_season_is_complete_when_every_counted_episode_has_a_file(int count, int files, bool complete)
     {
         var request = Show([1, 2]);
-        Assert.Equal(complete, RequestSyncRules.ArrComplete(request, null, Series((1, 8, 8), (2, count, files), (3, 5, 0))));
+        Assert.Equal(complete, ArrRequestSyncRules.ArrComplete(request, null, Series((1, 8, 8), (2, count, files), (3, 5, 0))));
     }
 
     [Fact]
     public void A_season_arr_does_not_list_or_a_request_without_seasons_is_not_complete()
     {
-        Assert.False(RequestSyncRules.ArrComplete(Show([1, 4]), null, Series((1, 8, 8))));
-        Assert.False(RequestSyncRules.ArrComplete(Show([]), null, Series((1, 8, 8))));
-        Assert.False(RequestSyncRules.ArrComplete(Show([1]), null, new ArrSeries(41, "Show", null, null)));
+        Assert.False(ArrRequestSyncRules.ArrComplete(Show([1, 4]), null, Series((1, 8, 8))));
+        Assert.False(ArrRequestSyncRules.ArrComplete(Show([]), null, Series((1, 8, 8))));
+        Assert.False(ArrRequestSyncRules.ArrComplete(Show([1]), null, new ArrSeries(41, "Show", null, null)));
     }
 
     [Fact]
@@ -108,13 +107,13 @@ public sealed class RequestSyncRulesTests
             new ArrQueueRecord(100, 10, null) { SeriesId = 99 },
             new ArrQueueRecord(100, 10, null),
         };
-        var downloads = RequestSyncRules.Downloads(instance, ArrKind.Sonarr, records, new HashSet<int> { 41, 42, 43 });
+        var downloads = ArrRequestSyncRules.Downloads(instance, ArrKind.Sonarr, records, new HashSet<int> { 41, 42, 43 });
         Assert.Equal(
-            [new RequestDownload(instance, 41, 0.6, eta), new RequestDownload(instance, 42, 0, null), new RequestDownload(instance, 43, 0, null)],
+            [new RequestDownload(instance, "41", 0.6, eta), new RequestDownload(instance, "42", 0, null), new RequestDownload(instance, "43", 0, null)],
             downloads);
 
-        var movie = RequestSyncRules.Downloads(instance, ArrKind.Radarr, [new ArrQueueRecord(1000, 580, null) { MovieId = 31, SeriesId = 41 }], new HashSet<int> { 31, 41 });
-        Assert.Equal([new RequestDownload(instance, 31, 0.42, null)], movie);
+        var movie = ArrRequestSyncRules.Downloads(instance, ArrKind.Radarr, [new ArrQueueRecord(1000, 580, null) { MovieId = 31, SeriesId = 41 }], new HashSet<int> { 31, 41 });
+        Assert.Equal([new RequestDownload(instance, "31", 0.42, null)], movie);
     }
 
     [Fact]
@@ -159,17 +158,17 @@ public sealed class RequestSyncRulesTests
         var time = new FakeTimeProvider(Start);
         var store = new RequestDownloadStore(time, Options.Create(new RequestSyncOptions()));
         var (a, b) = (Guid.CreateVersion7(), Guid.CreateVersion7());
-        store.Set(a, [new RequestDownload(a, 31, 0.5, null)]);
-        store.Set(b, [new RequestDownload(b, 41, 0.25, null)]);
-        Assert.Equal([31, 41], store.Current.Select(d => d.EntryId).Order());
+        store.Set(a, [new RequestDownload(a, "31", 0.5, null)]);
+        store.Set(b, [new RequestDownload(b, "41", 0.25, null)]);
+        Assert.Equal(["31", "41"], store.Current.Select(d => d.EntryKey).Order());
 
         time.Advance(TimeSpan.FromMinutes(5));
-        store.Set(b, [new RequestDownload(b, 41, 0.75, null)]);
+        store.Set(b, [new RequestDownload(b, "41", 0.75, null)]);
         store.Retain(new HashSet<Guid> { a, b });
         time.Advance(TimeSpan.FromMinutes(5));
-        Assert.Equal([0.5, 0.75], store.Current.OrderBy(d => d.EntryId).Select(d => d.Progress));
+        Assert.Equal([0.5, 0.75], store.Current.OrderBy(d => d.EntryKey).Select(d => d.Progress));
         time.Advance(TimeSpan.FromSeconds(1));
-        Assert.Equal([41], store.Current.Select(d => d.EntryId));
+        Assert.Equal(["41"], store.Current.Select(d => d.EntryKey));
 
         store.Retain(new HashSet<Guid> { a });
         Assert.Empty(store.Current);
