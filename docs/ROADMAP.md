@@ -508,6 +508,7 @@ Taken over from the old local worklog on 2026-11-30.
 - [ ] Release: after commit and pipeline, tick TESTPLAN sections 1 and 5 for `PlexReadOnlyTests` and `Older_image_...` from the test report
 - [ ] Release: check the dashboard GPU with a real NVIDIA GPU in operation (`nvidia-smi` in the container, plausible values, `gpuUnavailable=unavailable` on errors)
 - [ ] Release: check D127 by hand after the rollout with a real TMDB key (TESTPLAN section 3)
+- [ ] Release: add a `docs/release/TESTPLAN.md` section for D173 (server-localized problem details: `detail` by user locale, `Accept-Language` and server default, title stays English, unsupported language falls back; post-merge checks of 2026-12-23 on `:edge` 0.1.0-edge.202 as evidence)
 - [ ] WebUI: look at D121 to D126 in the browser (carousel, episode tiles, background, theme music, hover slideshow, playlists) and add test plan items to `docs/release/TESTPLAN.md`
 - [ ] WebUI appearance: user overrides for light/dark and an own accent color (D116 point 5; the logo upload landed with Feedback I, D155)
 - [x] WebUI home: plan the design template elements without function (watchlist, mood tile, surprise me, trailer) as features of their own
