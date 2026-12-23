@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Problems;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 
@@ -35,7 +36,8 @@ public static class ProgressEndpoints
         if (SnugshelfClaims.UserId(user) is not { } userId)
             return ApiProblem.NotSignedIn();
         if (request.PositionTicks < 0)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "positionTicks must not be negative.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "positionTicks must not be negative.",
+                text: ProblemText.Of("problems.request.invalid.playback_position_negative"));
         var result = await registry.ReportProgressAsync(id, userId, request.PositionTicks, request.Paused, cancellationToken);
         if (result.Value is not { } view)
             return PlaybackProblems.From(result.Failure!);

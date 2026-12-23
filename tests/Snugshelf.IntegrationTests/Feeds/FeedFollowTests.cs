@@ -103,12 +103,12 @@ public sealed class FeedFollowTests(PostgresFixture postgres)
         HttpStatusCode expected = HttpStatusCode.Created) =>
         await host.ReadAsync<FeedFollowView>(await FollowAsync(host, library, user, new { input, source }), expected);
 
-    private static async Task<(HttpStatusCode Status, string Code, string? Detail)> ProblemAsync(Task<HttpResponseMessage> request)
+    private static async Task<(HttpStatusCode Status, string Code, string? AddonCode, string? Detail)> ProblemAsync(Task<HttpResponseMessage> request)
     {
         var response = await request;
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
-        var detail = body.RootElement.TryGetProperty("detail", out var d) ? d.GetString() : null;
-        return (response.StatusCode, body.RootElement.GetProperty("code").GetString()!, detail);
+        string? Read(string name) => body.RootElement.TryGetProperty(name, out var value) ? value.GetString() : null;
+        return (response.StatusCode, body.RootElement.GetProperty("code").GetString()!, Read(FeedErrors.AddonCodeExtension), Read("detail"));
     }
 
     private static async Task<List<FeedEntry>> SeedEntriesAsync(ItemHost host, Guid sourceId, params (string ExternalId, DateTimeOffset PublishedAt, bool Unavailable)[] entries)
@@ -180,7 +180,7 @@ public sealed class FeedFollowTests(PostgresFixture postgres)
         Assert.Equal((HttpStatusCode.BadRequest, FeedErrors.InputInvalid), Short(await ProblemAsync(FollowAsync(host, library, user, new { input = "" }))));
         Assert.Equal((HttpStatusCode.BadRequest, FeedErrors.InputInvalid), Short(await ProblemAsync(FollowAsync(host, library, user, new { input = "feed:\u00011" }))));
         Assert.Equal((HttpStatusCode.BadRequest, FeedErrors.InputInvalid), Short(await ProblemAsync(FollowAsync(host, library, user, null))));
-        Assert.Equal((HttpStatusCode.BadRequest, FeedErrors.InputInvalid, A + ".bad-input"),
+        Assert.Equal((HttpStatusCode.BadRequest, FeedErrors.InputInvalid, A + ".bad-input", "The feed source cannot use this input. Check the address and try again."),
             await ProblemAsync(FollowAsync(host, library, user, new { input = "bad" })));
         Assert.Equal((HttpStatusCode.BadGateway, FeedErrors.SourceFailed), Short(await ProblemAsync(FollowAsync(host, library, user, new { input = "badcode" }))));
         Assert.Equal((HttpStatusCode.NotFound, FeedErrors.NotFound), Short(await ProblemAsync(FollowAsync(host, library, user, new { input = "unknown" }))));
@@ -416,7 +416,7 @@ public sealed class FeedFollowTests(PostgresFixture postgres)
         Assert.Equal(0, await check.FeedEntries.CountAsync(Ct));
     }
 
-    private static (HttpStatusCode, string) Short((HttpStatusCode Status, string Code, string? Detail) problem) => (problem.Status, problem.Code);
+    private static (HttpStatusCode, string) Short((HttpStatusCode Status, string Code, string? AddonCode, string? Detail) problem) => (problem.Status, problem.Code);
 
     /// <summary>
     /// Deletes the stored source once, on another connection, right before the first save that adds a follow to a source

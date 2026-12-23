@@ -7,6 +7,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Integrations.Registries;
 using Snugshelf.Core.Paths;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Requests;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
@@ -120,10 +121,15 @@ public sealed record ArrOwnershipSummary(int Entries, int UnderLibraries, int Un
 /// <summary>Root-Folder der Instanz, über das Pfad-Mapping abgebildet: <see cref="LocalExists"/> zeigt, ob das Mapping stimmt.</summary>
 public sealed record ArrTestRootFolder(string Path, bool Accessible, string? LocalPath, bool LocalExists);
 
-public sealed record ArrResult<T>(T? Value, int Status, string? Code = null, string? Message = null)
+/// <summary>An instance or target result for the endpoints; <see cref="Message"/> is the English <c>title</c>, <see cref="Text"/> the server text (D173).</summary>
+public sealed record ArrResult<T>(T? Value, int Status, string? Code = null, string? Message = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
     where T : class
 {
     public static ArrResult<T> Fail(int status, string code, string message) => new(null, status, code, message);
+
+    public static ArrResult<T> Fail(int status, string code, string message, ProblemText text, IReadOnlyList<ProblemField>? fields = null) =>
+        new(null, status, code, message, text, fields);
 }
 
 /// <summary>
@@ -152,6 +158,10 @@ public sealed class ArrInstanceService(
     IHoldingsSync librarySync)
 {
     public const int MaxPathMappings = 50;
+
+    public const int MaxNameLength = 200;
+
+    public const int MaxApiKeyLength = 200;
 
     /// <summary>Upper bound of the serialized path mappings (the length the old mapping column allowed).</summary>
     public const int MaxPathMappingsLength = 8000;
@@ -194,7 +204,7 @@ public sealed class ArrInstanceService(
             CreatedAt = time.GetUtcNow(),
         };
         if (Apply(instance, input) is { } error)
-            return ArrResult<ArrInstanceCreated>.Fail(StatusCodes.Status400BadRequest, error.Code, error.Message);
+            return ArrResult<ArrInstanceCreated>.Fail(StatusCodes.Status400BadRequest, error.Code, error.Message, error.Text);
 
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -218,10 +228,11 @@ public sealed class ArrInstanceService(
         if (instance is null)
             return ArrResult<ArrInstanceView>.Fail(StatusCodes.Status404NotFound, ArrErrors.NotFound, "*arr instance not found.");
         if (input.Kind is { } kind && ArrKinds.ToKey(kind) != instance.Kind)
-            return ArrResult<ArrInstanceView>.Fail(StatusCodes.Status400BadRequest, ArrErrors.KindInvalid, "The kind of an instance cannot change.");
+            return ArrResult<ArrInstanceView>.Fail(StatusCodes.Status400BadRequest, ArrErrors.KindInvalid, "The kind of an instance cannot change.",
+                ProblemText.Of("problems.arr.kind_invalid.fixed"));
         var (baseUrl, settings) = (instance.BaseUrl, instance.Settings);
         if (Apply(instance, input) is { } error)
-            return ArrResult<ArrInstanceView>.Fail(StatusCodes.Status400BadRequest, error.Code, error.Message);
+            return ArrResult<ArrInstanceView>.Fail(StatusCodes.Status400BadRequest, error.Code, error.Message, error.Text);
 
         var change = Change(ExternalServiceChangeKind.Updated, instance) with
         {
@@ -250,7 +261,8 @@ public sealed class ArrInstanceService(
         var pending = await db.ExternalPendingActions.CountAsync(a => a.ServiceId == id, cancellationToken).ConfigureAwait(false);
         if (pending > 0)
             return ArrResult<ArrInstanceView>.Fail(StatusCodes.Status409Conflict, ArrErrors.UnmonitorPending,
-                $"{pending} items deleted through this instance still have to be unmonitored. Wait for the next cleanup run or fix the connection.");
+                $"{pending} items deleted through this instance still have to be unmonitored. Wait for the next cleanup run or fix the connection.",
+                ProblemText.Of("problems.arr.unmonitor_pending.count", ("count", pending)));
         var view = View(instance, await TargetsAsync(db, [instance], cancellationToken).ConfigureAwait(false));
 
         var outcome = await changes.CommitAsync(db, Change(ExternalServiceChangeKind.Deleted, instance),
@@ -362,16 +374,17 @@ public sealed class ArrInstanceService(
         new(change, instance.Id, instance.AddonId, instance.Kind, ExternalServiceChange.PointsOf(instance.Points),
             [ArrKinds.ContentOf(ArrKinds.Parse(instance.Kind))]);
 
-    private (string Code, string Message)? Apply(ExternalService instance, ArrInstanceInput input)
+    private (string Code, string Message, ProblemText Text)? Apply(ExternalService instance, ArrInstanceInput input)
     {
         var name = input.Name?.Trim() ?? string.Empty;
-        if (name.Length is 0 or > 200)
-            return (ArrErrors.NameInvalid, "The name needs 1 to 200 characters.");
+        if (name.Length is 0 or > MaxNameLength)
+            return (ArrErrors.NameInvalid, "The name needs 1 to 200 characters.", ProblemText.Of("problems.arr.name_invalid.length", ("max", MaxNameLength)));
 
         var url = input.BaseUrl?.Trim() ?? string.Empty;
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")
             || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment) || !string.IsNullOrEmpty(uri.UserInfo) || url.Length > 2000)
-            return (ArrErrors.UrlInvalid, "baseUrl is an absolute http(s) URL without query, fragment or credentials, e.g. http://sonarr:8989.");
+            return (ArrErrors.UrlInvalid, "baseUrl is an absolute http(s) URL without query, fragment or credentials, e.g. http://sonarr:8989.",
+                ProblemText.Of("problems.arr.url_invalid"));
 
         var mappings = new List<PathMapping>();
         foreach (var mapping in input.PathMappings ?? [])
@@ -379,20 +392,23 @@ public sealed class ArrInstanceService(
             var from = mapping?.From is { } f ? LocalPaths.TrimEnd(f) : string.Empty;
             var to = mapping?.To is { } t ? LocalPaths.NormalizeLocal(t) : null;
             if (from.Length == 0 || (!from.StartsWith('/') && !LocalPaths.IsWindows(from)) || to is null)
-                return (ArrErrors.PathMappingInvalid, "Each path mapping needs an absolute *arr path (from) and an absolute Snugshelf path (to).");
+                return (ArrErrors.PathMappingInvalid, "Each path mapping needs an absolute *arr path (from) and an absolute Snugshelf path (to).",
+                    ProblemText.Of("problems.arr.path_mapping_invalid"));
             if (mappings.Any(m => m.From == from))
-                return (ArrErrors.PathMappingInvalid, $"The *arr path '{from}' is mapped twice.");
+                return (ArrErrors.PathMappingInvalid, $"The *arr path '{from}' is mapped twice.",
+                    ProblemText.Of("problems.arr.path_mapping_invalid.admin_duplicate", ("path", from)));
             mappings.Add(new PathMapping(from, to));
         }
         if (mappings.Count > MaxPathMappings)
-            return (ArrErrors.PathMappingInvalid, $"At most {MaxPathMappings} path mappings.");
+            return (ArrErrors.PathMappingInvalid, $"At most {MaxPathMappings} path mappings.",
+                ProblemText.Of("problems.arr.path_mapping_invalid.too_many", ("max", MaxPathMappings)));
         if (JsonSerializer.Serialize(mappings, ArrSettingsJson.Options).Length > MaxPathMappingsLength)
-            return (ArrErrors.PathMappingInvalid, "The path mappings are too long.");
+            return (ArrErrors.PathMappingInvalid, "The path mappings are too long.", ProblemText.Of("problems.arr.path_mapping_invalid.too_long"));
 
         if (!string.IsNullOrWhiteSpace(input.ApiKey))
         {
-            if (input.ApiKey.Trim().Length > 200)
-                return (ArrErrors.ApiKeyRequired, "The API key is too long.");
+            if (input.ApiKey.Trim().Length > MaxApiKeyLength)
+                return (ArrErrors.ApiKeyRequired, "The API key is too long.", ProblemText.Of("problems.arr.api_key_required.too_long", ("max", MaxApiKeyLength)));
             instance.SecretEncrypted = secrets.ProtectApiKey(input.ApiKey.Trim());
         }
 
@@ -460,7 +476,8 @@ public sealed class ArrInstanceService(
         if (target is null)
             return TargetNotFound();
         if (input.Version is not { } version)
-            return ArrResult<ArrRequestTargetView>.Fail(StatusCodes.Status400BadRequest, ArrErrors.TargetFieldInvalid, "version is required.");
+            return ArrResult<ArrRequestTargetView>.Fail(StatusCodes.Status400BadRequest, ArrErrors.TargetFieldInvalid, "version is required.",
+                ProblemText.Of("problems.arr.target_field_invalid.version_required"));
         if (version != target.Version)
             return VersionConflict();
         db.Entry(target).Property(t => t.Version).OriginalValue = version;
@@ -498,15 +515,16 @@ public sealed class ArrInstanceService(
     {
         var name = input.Name?.Trim() ?? string.Empty;
         if (name.Length is 0 or > ExternalServiceTarget.MaxNameLength)
-            return Invalid(ArrErrors.TargetNameInvalid, $"The name needs 1 to {ExternalServiceTarget.MaxNameLength} characters.");
+            return Invalid(ArrErrors.TargetNameInvalid, $"The name needs 1 to {ExternalServiceTarget.MaxNameLength} characters.",
+                ProblemText.Of("problems.arr.target_name_invalid.length", ("max", ExternalServiceTarget.MaxNameLength)));
         var kind = ArrKinds.Parse(instance.Kind);
         var fields = ArrTargetFields.Of(input);
         if (ArrTargetValidation.CheckTarget(kind, fields) is { } error)
-            return Invalid(error.Code, error.Message);
+            return Invalid(error.Code, error.Message, error.Text);
         var profileId = fields.QualityProfileId!.Value;
         if (await db.ExternalServiceTargets.AnyAsync(t => t.ServiceId == instance.Id && t.Name == name && t.Id != target.Id, cancellationToken)
             .ConfigureAwait(false))
-            return Invalid(ArrErrors.TargetNameTaken, "Another target of this instance has this name.");
+            return Invalid(ArrErrors.TargetNameTaken, "Another target of this instance has this name.", ProblemText.Of("problems.arr.target_name_taken"));
 
         if (connections.Connect(instance).Connection is not { } connection)
             return ArrResult<ArrRequestTargetView>.Fail(StatusCodes.Status502BadGateway, ArrErrors.ApiKeyUnreadable,
@@ -526,14 +544,14 @@ public sealed class ArrInstanceService(
         }
 
         if (!profiles.Any(p => p.Id == profileId) || (input.AnimeQualityProfileId is { } animeProfile && !profiles.Any(p => p.Id == animeProfile)))
-            return Invalid(ArrErrors.TargetProfileInvalid, "The quality profile does not exist on the instance.");
+            return Invalid(ArrErrors.TargetProfileInvalid, "The quality profile does not exist on the instance.", ProblemText.Of("problems.arr.target_profile_invalid"));
         var root = KnownRoot(roots, input.RootFolderPath!);
         var animeRoot = input.AnimeRootFolderPath is null ? null : KnownRoot(roots, input.AnimeRootFolderPath);
         if (root is null || (input.AnimeRootFolderPath is not null && animeRoot is null))
-            return Invalid(ArrErrors.TargetRootInvalid, "The root folder does not exist on the instance.");
+            return Invalid(ArrErrors.TargetRootInvalid, "The root folder does not exist on the instance.", ProblemText.Of("problems.arr.target_root_invalid"));
         var known = tags.Select(t => t.Id).ToHashSet();
         if ((input.Tags ?? []).Any(t => !known.Contains(t)) || (input.AnimeTags ?? []).Any(t => !known.Contains(t)))
-            return Invalid(ArrErrors.TargetTagInvalid, "A tag does not exist on the instance.");
+            return Invalid(ArrErrors.TargetTagInvalid, "A tag does not exist on the instance.", ProblemText.Of("problems.arr.target_tag_invalid"));
 
         target.Name = name;
         target.Quality = input.Is4K == true ? ExternalQuality.Uhd : ExternalQuality.Standard;
@@ -541,8 +559,8 @@ public sealed class ArrInstanceService(
         target.Settings = ArrTargetValidation.Normalize(kind, fields, root, animeRoot).Write();
         return null;
 
-        static ArrResult<ArrRequestTargetView> Invalid(string code, string message) =>
-            ArrResult<ArrRequestTargetView>.Fail(StatusCodes.Status400BadRequest, code, message);
+        static ArrResult<ArrRequestTargetView> Invalid(string code, string message, ProblemText text) =>
+            ArrResult<ArrRequestTargetView>.Fail(StatusCodes.Status400BadRequest, code, message, text);
     }
 
     /// <summary>The root folder as the instance spells it, compared without trailing separators (Windows paths case-insensitive).</summary>

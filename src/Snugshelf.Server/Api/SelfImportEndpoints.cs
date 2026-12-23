@@ -97,7 +97,7 @@ public static class SelfImportEndpoints
         var result = await service.StartAsync(userId, type, request, cancellationToken);
         return result.Value is { } started
             ? TypedResults.Accepted($"self-import/jobs/{started.JobId}", new JobAccepted(started.JobId))
-            : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            : ApiProblem.From(result);
     }
 
     private static async Task<IResult> GetJobAsync(Guid jobId, ClaimsPrincipal user, HttpContext context, SelfImportService service, CancellationToken cancellationToken)
@@ -111,6 +111,6 @@ public static class SelfImportEndpoints
         where T : class
     {
         context.Response.Headers.CacheControl = "no-store";
-        return result.Value is { } value ? TypedResults.Ok(value) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } value ? TypedResults.Ok(value) : ApiProblem.From(result);
     }
 }

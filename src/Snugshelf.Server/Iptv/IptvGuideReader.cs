@@ -40,7 +40,7 @@ public static class IptvGuideReader
             var end = start + MaxWindow < to ? start + MaxWindow : to;
             var window = await channels.GuideAsync(viewer, start, end, null, cancellationToken).ConfigureAwait(false);
             if (!window.Succeeded)
-                return LiveTvResult<IptvGuide>.Fail(window.Status, window.Code!, window.Message ?? "");
+                return LiveTvResult<IptvGuide>.Fail(window);
             guideChannels ??= [.. window.Value!.Select(c => new IptvChannel(c.Id, c.Number, c.Name, LogoHashOf(c.LogoUrl)))];
             foreach (var channel in window.Value!)
             {

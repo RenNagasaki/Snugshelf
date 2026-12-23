@@ -50,7 +50,7 @@ public static class ImportMatchEndpoints
         ImportMatchService service, CancellationToken cancellationToken)
     {
         var result = await service.ListAsync(id, status, matchedBy, cursor, limit, cancellationToken);
-        return result.Value is { } page ? TypedResults.Ok(page) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } page ? TypedResults.Ok(page) : ApiProblem.From(result);
     }
 
     private static async Task<IResult> MatchAsync(Guid id, Guid sourceItemId, ManualMatchRequest body, ImportMatchService service, CancellationToken cancellationToken) =>
@@ -64,14 +64,14 @@ public static class ImportMatchEndpoints
         var result = await service.MatchManyAsync(id, body ?? new ManualMatchBatch([]), cancellationToken);
         if (result.Job is { } job)
             return TypedResults.Accepted($"jobs/{job.JobId}", new JobAccepted(job.JobId));
-        var extensions = new Dictionary<string, object?> { [ProblemCodes.Extension] = result.Code };
-        if (result.Errors.Count > 0)
-            extensions["errors"] = result.Errors;
-        return TypedResults.Problem(statusCode: result.Status, title: result.Message, extensions: extensions);
+        if (result is not { Errors.Count: > 0, Text: { } text })
+            return ApiProblem.From(result);
+        return ApiProblem.Create(result.Status, result.Code!, result.Message!, text: text,
+            extensions: new Dictionary<string, object?> { ["errors"] = result.Errors });
     }
 
     private static IResult Accepted(Snugshelf.Import.Sources.ImportResult<JobEnqueueResult> result) =>
         result.Value is { } job
             ? TypedResults.Accepted($"jobs/{job.JobId}", new JobAccepted(job.JobId))
-            : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            : ApiProblem.From(result);
 }

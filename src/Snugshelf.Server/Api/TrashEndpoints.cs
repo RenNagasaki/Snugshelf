@@ -43,12 +43,12 @@ public static class TrashEndpoints
         if (SnugshelfClaims.UserId(user) is not { } actorId)
             return ApiProblem.NotSignedIn();
         var result = await trash.RestoreAsync(id, actorId, cancellationToken);
-        return result.Value is { } entry ? TypedResults.Ok(entry) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } entry ? TypedResults.Ok(entry) : ApiProblem.From(result);
     }
 
     private static async Task<Results<Accepted<JobEnqueueResult>, ProblemHttpResult>> PurgeAsync(Guid id, TrashService trash, CancellationToken cancellationToken)
     {
         var result = await trash.RequestPurgeAsync(id, cancellationToken);
-        return result.Value is { } job ? TypedResults.Accepted($"jobs/{job.JobId}", job) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } job ? TypedResults.Accepted($"jobs/{job.JobId}", job) : ApiProblem.From(result);
     }
 }

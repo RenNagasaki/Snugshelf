@@ -514,7 +514,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         var (_, targets) = await rig.ShopServiceAsync(ExternalContentKinds.Movie);
 
         // A built-in backend's refusal code passes as it comes (only addon codes get the addon id prefix).
-        Assert.Equal((HttpStatusCode.BadRequest, "bad_profile"), await RequestRig.ProblemAsync(
+        Assert.Equal((HttpStatusCode.BadRequest, "request.invalid"), await RequestRig.ProblemAsync(
             await rig.AsAdminAsync(HttpMethod.Post, "/requests", new { kind = "movie", catalogueId = "tmdb:603", is4K = false, qualityProfileId = 13 })));
         var created = await RequestRig.ReadAsync<RequestView>(await rig.AsAdminAsync(HttpMethod.Post, "/requests",
             new { kind = "movie", catalogueId = "tmdb:603", is4K = false, rootFolderPath = "/shelf", tags = new[] { 4 } }));

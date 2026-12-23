@@ -310,5 +310,5 @@ public static class YouTubeEndpoints
     private static Results<Ok<T>, ProblemHttpResult> Answer<T>(YouTubeResult<T> result) =>
         result.IsOk ? TypedResults.Ok(result.Value!) : Problem(result);
 
-    private static ProblemHttpResult Problem<T>(YouTubeResult<T> result) => ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    private static ProblemHttpResult Problem<T>(YouTubeResult<T> result) => ApiProblem.From(result);
 }

@@ -79,7 +79,9 @@ public sealed class TrashTests(PostgresFixture postgres)
         var response = await RestoreAsync(f, entry.Id);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal(CleanupErrors.TrashTargetExists, await ItemHost.CodeAsync(response));
+        var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement;
+        Assert.Equal((CleanupErrors.TrashTargetExists, $"A file already lies at “{entry.OriginalPath}” and is not overwritten. Move or delete that file first."),
+            (problem.GetProperty("code").GetString(), problem.GetProperty("detail").GetString()));
         Assert.Equal("downloaded again", File.ReadAllText(entry.OriginalPath));
         Assert.Equal("FilmFilm/a.mkv", File.ReadAllText(entry.TrashPath));
         Assert.Null((await EntryAsync(f, entry.Id)).RestoredAt);

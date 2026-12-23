@@ -10,6 +10,7 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Requests;
 using Snugshelf.Core.Security;
 using Snugshelf.Core.Users;
@@ -160,12 +161,32 @@ public sealed record InvitationPreset(string? Name, byte[]? Picture, Guid? Impor
 /// <summary>Neuer Reset-Code. <see cref="Code"/> steht nur in dieser Antwort (D42).</summary>
 public sealed record ResetCodeCreated(Guid UserId, string Code, DateTimeOffset ExpiresAt);
 
-/// <summary>Ergebnis einer Admin-Aktion: Wert oder Fehler mit Status und Code.</summary>
-public sealed record UserResult<T>(T? Value, int Status = StatusCodes.Status200OK, string? Code = null, string? Title = null)
+/// <summary>
+/// Ergebnis einer Admin-Aktion: Wert oder Fehler mit Status und Code. <see cref="Title"/> is the English <c>title</c>,
+/// <see cref="Text"/> and <see cref="Fields"/> the server text and the failing form fields (D173).
+/// </summary>
+public sealed record UserResult<T>(T? Value, int Status = StatusCodes.Status200OK, string? Code = null, string? Title = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
+    string? IProblemOutcome.Message => Title;
+
     public static UserResult<T> Ok(T value) => new(value);
 
     public static UserResult<T> Fail(int status, string code, string title) => new(default, status, code, title);
+
+    public static UserResult<T> Fail(int status, string code, string title, ProblemText text, IReadOnlyList<ProblemField>? fields = null) =>
+        new(default, status, code, title, text, fields);
+
+    /// <summary>A 400 <c>request.invalid</c> with the failing fields; the first field's text is the <c>detail</c>.</summary>
+    public static UserResult<T> Invalid(string title, IReadOnlyList<ProblemField> fields) =>
+        new(default, StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, title, fields[0].Text, fields);
+
+    /// <summary>The refusal of a settings validator: its code, English message, text and field.</summary>
+    public static UserResult<T> Refused(SettingsError error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        return new(default, StatusCodes.Status400BadRequest, error.Code, error.Message, error.Text, error.Field is { } field ? [field] : null);
+    }
 }
 
 /// <summary>
@@ -192,6 +213,8 @@ public sealed class UserAdminService(
 
     private const string MaxAgeInvalid = "maxAge must be one of 0, 6, 12, 16, 18.";
 
+    private static ProblemText MaxAgeText => ProblemText.Of("problems.request.invalid.users_max_age", ("allowed", string.Join(", ", AgeRatingStages.All)));
+
     public async Task<IReadOnlyList<UserView>> ListAsync(CancellationToken cancellationToken)
     {
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
@@ -215,7 +238,7 @@ public sealed class UserAdminService(
         InvitationPreset? preset = null)
     {
         if (maxAge is { } age && !AgeRatingStages.IsValid(age))
-            return UserResult<InvitationCreated>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, MaxAgeInvalid);
+            return UserResult<InvitationCreated>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, MaxAgeInvalid, MaxAgeText);
         var now = time.GetUtcNow();
         var code = AccessCodes.Generate();
         var invitation = new Invitation
@@ -303,15 +326,18 @@ public sealed class UserAdminService(
     {
         ArgumentNullException.ThrowIfNull(update);
         if (update.MaxAge is not null && update.ClearMaxAge)
-            return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Send either maxAge or clearMaxAge."));
+            return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Send either maxAge or clearMaxAge.",
+                ProblemText.Of("problems.request.invalid.users_max_age_and_clear")));
         if (update.MaxAge is { } age && !AgeRatingStages.IsValid(age))
-            return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, MaxAgeInvalid));
+            return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, MaxAgeInvalid, MaxAgeText));
         if (update.MaxStreams is < 0 || update.MaxTranscodes is < 0 || update.MaxRemoteBitrate is < 0 || update.MaxKeepMarks is < 0)
             return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest,
-                "maxStreams, maxTranscodes, maxRemoteBitrate and maxKeepMarks must be 0 (unlimited) or greater."));
+                "maxStreams, maxTranscodes, maxRemoteBitrate and maxKeepMarks must be 0 (unlimited) or greater.",
+                ProblemText.Of("problems.request.invalid.users_limits_negative")));
         if (update.Requests is { QuotasValid: false })
             return Task.FromResult(UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, RequestErrors.QuotaInvalid,
-                "A quota needs limit 1..1000 and days 1..365, and not together with its clear flag."));
+                "A quota needs limit 1..1000 and days 1..365, and not together with its clear flag.",
+                ProblemText.Of("problems.user.quota_invalid.users_ranges", ("maxLimit", RequestQuota.MaxLimit), ("maxDays", RequestQuota.MaxDays))));
         return ChangeAdminSetAsync(actorId, userId, removesAdmin: update.Role is { } target && target != UserRole.Admin, selfForbidden: false, async (db, user) =>
         {
             Action? committed = null;
@@ -460,7 +486,7 @@ public sealed class UserAdminService(
     {
         var (normalized, error) = (prefs ?? PlaybackPrefs.Empty).Normalize();
         if (normalized is null)
-            return UserResult<UserView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, error!);
+            return UserResult<UserView>.Invalid(error!, PrefsFields(prefs ?? PlaybackPrefs.Empty));
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem && !u.Disabled, cancellationToken).ConfigureAwait(false);
         if (user is null)
@@ -481,7 +507,7 @@ public sealed class UserAdminService(
     public async Task<UserResult<IReadOnlyList<string>>> SetOwnSidebarOrderAsync(Guid userId, IReadOnlyList<string?>? order, CancellationToken cancellationToken)
     {
         if (SidebarOrderRules.Validate(order) is { } error)
-            return UserResult<IReadOnlyList<string>>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, error);
+            return UserResult<IReadOnlyList<string>>.Refused(error);
         IReadOnlyList<string> keys = [.. order!.Select(k => k!)];
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem && !u.Disabled, cancellationToken).ConfigureAwait(false);
@@ -509,7 +535,7 @@ public sealed class UserAdminService(
     public async Task<UserResult<HomeShelvesView>> SetOwnHomeShelvesAsync(Guid userId, IReadOnlyList<HomeShelfInput?>? shelves, CancellationToken cancellationToken)
     {
         if (HomeShelfRules.Validate(shelves) is { } error)
-            return UserResult<HomeShelvesView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, error);
+            return UserResult<HomeShelvesView>.Refused(error);
         IReadOnlyList<HomeShelf> list = [.. shelves!.Select(s => new HomeShelf(s!.Key!, s.On!.Value))];
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem && !u.Disabled, cancellationToken).ConfigureAwait(false);
@@ -532,17 +558,25 @@ public sealed class UserAdminService(
     public async Task<UserResult<HomeCarouselChoice>> SetOwnHomeCarouselAsync(Guid userId, ItemViewer viewer, string? mode, IReadOnlyList<Guid>? libraryIds,
         CancellationToken cancellationToken)
     {
+        var refused = new List<(string Title, ProblemField Field)>();
         if (!HomeCarouselModes.IsValid(mode))
-            return UserResult<HomeCarouselChoice>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest,
-                $"mode must be '{HomeCarouselModes.Newest}' or '{HomeCarouselModes.Random}'.");
+            refused.Add(($"mode must be '{HomeCarouselModes.Newest}' or '{HomeCarouselModes.Random}'.",
+                new ProblemField("mode", ProblemText.Of("problems.request.invalid.users_carousel_mode"))));
         List<Guid> ids = [.. (libraryIds ?? []).Distinct()];
-        if (ids.Count > User.MaxHomeCarouselLibraries)
-            return UserResult<HomeCarouselChoice>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest,
-                $"libraryIds holds at most {User.MaxHomeCarouselLibraries} libraries.");
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
-        var selectable = await RecentlyAddedHub.VisibleLibrariesAsync(db, kinds, viewer, cancellationToken).ConfigureAwait(false);
-        if (ids.FindIndex(id => !selectable.Contains(id)) is var unknown and >= 0)
-            return UserResult<HomeCarouselChoice>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"Unknown library {ids[unknown]}.");
+        if (ids.Count > User.MaxHomeCarouselLibraries)
+        {
+            refused.Add(($"libraryIds holds at most {User.MaxHomeCarouselLibraries} libraries.",
+                new ProblemField("libraryIds", ProblemText.Of("problems.request.invalid.users_carousel_library_count", ("max", User.MaxHomeCarouselLibraries)))));
+        }
+        else
+        {
+            var selectable = await RecentlyAddedHub.VisibleLibrariesAsync(db, kinds, viewer, cancellationToken).ConfigureAwait(false);
+            if (ids.FindIndex(id => !selectable.Contains(id)) is var unknown and >= 0)
+                refused.Add(($"Unknown library {ids[unknown]}.", new ProblemField("libraryIds", ProblemText.Of("problems.request.invalid.users_carousel_library_unknown"))));
+        }
+        if (refused.Count > 0)
+            return UserResult<HomeCarouselChoice>.Invalid(refused[0].Title, [.. refused.Select(r => r.Field)]);
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem && !u.Disabled, cancellationToken).ConfigureAwait(false);
         if (user is null)
             return UserResult<HomeCarouselChoice>.Fail(StatusCodes.Status401Unauthorized, ProblemCodes.TokenRevoked, "The sign-in is no longer valid.");
@@ -562,8 +596,8 @@ public sealed class UserAdminService(
     public async Task<UserResult<UserLanguageView>> SetOwnLanguageAsync(Guid userId, string? language, CancellationToken cancellationToken)
     {
         if (language is not null && !UiLanguages.IsSupported(language))
-            return UserResult<UserLanguageView>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest,
-                $"language must be one of {string.Join(", ", UiLanguages.Supported)} or null.");
+            return UserResult<UserLanguageView>.Invalid($"language must be one of {string.Join(", ", UiLanguages.Supported)} or null.",
+                [new ProblemField("language", ProblemText.Of("problems.request.invalid.users_language"))]);
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId && !u.IsSystem && !u.Disabled, cancellationToken).ConfigureAwait(false);
         if (user is null)
@@ -589,6 +623,23 @@ public sealed class UserAdminService(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         events.Publish(new ThemeLanguageChangedEvent(userId, ownLanguage));
         return UserResult<ThemeLanguageView>.Ok(new ThemeLanguageView(ownLanguage));
+    }
+
+    /// <summary>Every playback preference <see cref="PlaybackPrefs.Normalize"/> refuses, keyed by its body path of <c>PUT /users/me</c>.</summary>
+    private static List<ProblemField> PrefsFields(PlaybackPrefs prefs)
+    {
+        var fields = new List<ProblemField>();
+        if (!string.IsNullOrWhiteSpace(prefs.AudioLang) && PlaybackLanguages.Normalize(prefs.AudioLang) is null)
+            fields.Add(new("playbackPrefs.audioLang", ProblemText.Of("problems.request.invalid.users_audio_language")));
+        if (prefs.SubtitleMode is { } mode && !Enum.IsDefined(mode))
+            fields.Add(new("playbackPrefs.subtitleMode", ProblemText.Of("problems.request.invalid.users_subtitle_mode")));
+        if (!string.IsNullOrWhiteSpace(prefs.SubtitleLang) && PlaybackLanguages.Normalize(prefs.SubtitleLang) is null)
+            fields.Add(new("playbackPrefs.subtitleLang", ProblemText.Of("problems.request.invalid.users_subtitle_language")));
+        if (prefs.MaxQuality is not null && !MaxQualities.IsValid(prefs.MaxQuality))
+            fields.Add(new("playbackPrefs.maxQuality", ProblemText.Of("problems.request.invalid.users_max_quality")));
+        if (fields.Count == 0)
+            fields.Add(new("playbackPrefs", ProblemText.Of("problems.request.invalid.users_playback_prefs")));
+        return fields;
     }
 
     /// <summary>Wie in der API (camelCase).</summary>
@@ -624,7 +675,7 @@ public sealed class UserAdminService(
                 events.Publish(new UserDeleted(user.Id));
             });
         }, cancellationToken).ConfigureAwait(false);
-        return result.Code is null ? UserResult<bool>.Ok(true) : UserResult<bool>.Fail(result.Status, result.Code, result.Title!);
+        return result.Code is null ? UserResult<bool>.Ok(true) : new UserResult<bool>(false, result.Status, result.Code, result.Title, result.Text, result.Fields);
     }
 
     private Task<UserResult<UserView>> ChangeAdminSetAsync(Guid actorId, Guid userId, bool removesAdmin, bool selfForbidden,

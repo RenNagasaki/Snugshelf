@@ -35,7 +35,7 @@ public static class SimilarEndpoints
             return ApiProblem.NotSignedIn();
         var result = await similar.GetAsync(viewer, id, cancellationToken);
         if (result.Value is not { } cards)
-            return ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            return ApiProblem.From(result);
         return ImageEtag.OkOrNotModified(context, cards).Result switch
         {
             Ok<IReadOnlyList<ItemCard>> ok => ok,

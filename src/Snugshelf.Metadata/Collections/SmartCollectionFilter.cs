@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Problems;
 using Snugshelf.Metadata.Items;
 
 namespace Snugshelf.Metadata.Collections;
@@ -24,25 +25,32 @@ public sealed record SmartCollectionFilter(
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     /// <summary>Error text for an invalid filter, else <c>null</c> (400 <c>collection.filter_invalid</c>).</summary>
-    public string? Validate()
+    public string? Validate() => Refusal()?.Message;
+
+    /// <summary>The English error text and the server text of an invalid filter (D173), else <c>null</c>.</summary>
+    public (string Message, ProblemText Text)? Refusal()
     {
         var genre = Genre?.Trim();
         if (genre is { Length: > Core.Entities.Genre.MaxNameLength })
-            return "genre is too long.";
-        if (YearFrom is { } from && from is < MinYear or > MaxYear)
-            return $"yearFrom must lie between {MinYear} and {MaxYear}.";
-        if (YearTo is { } to && to is < MinYear or > MaxYear)
-            return $"yearTo must lie between {MinYear} and {MaxYear}.";
+            return ("genre is too long.", ProblemText.Of("problems.collection.filter_invalid.genre_length", ("max", Core.Entities.Genre.MaxNameLength)));
+        if ((YearFrom is { } from && from is < MinYear or > MaxYear) || (YearTo is { } to && to is < MinYear or > MaxYear))
+        {
+            var message = YearFrom is < MinYear or > MaxYear
+                ? $"yearFrom must lie between {MinYear} and {MaxYear}."
+                : $"yearTo must lie between {MinYear} and {MaxYear}.";
+            return (message, ProblemText.Of("problems.collection.filter_invalid.year_range", ("min", MinYear), ("max", MaxYear)));
+        }
         if (YearFrom is { } a && YearTo is { } b && a > b)
-            return "yearFrom must not lie after yearTo.";
+            return ("yearFrom must not lie after yearTo.", ProblemText.Of("problems.collection.filter_invalid.year_order"));
         if (Resolution is { } resolution && !ItemResolutions.IsKnown(resolution))
-            return $"Unknown resolution '{resolution}' (sd, hd, uhd).";
+            return ($"Unknown resolution '{resolution}' (sd, hd, uhd).", ProblemText.Of("problems.collection.filter_invalid.resolution"));
         if (Role is { } role && !PersonRoles.IsKnown(role))
-            return $"Unknown role '{role}' (cast, director).";
+            return ($"Unknown role '{role}' (cast, director).", ProblemText.Of("problems.collection.filter_invalid.role"));
         if (PersonIds is { Count: > ItemQueries.MaxPersonFilters })
-            return $"At most {ItemQueries.MaxPersonFilters} personIds.";
+            return ($"At most {ItemQueries.MaxPersonFilters} personIds.",
+                ProblemText.Of("problems.collection.filter_invalid.people_count", ("max", ItemQueries.MaxPersonFilters)));
         if (string.IsNullOrEmpty(genre) && YearFrom is null && YearTo is null && Resolution is null && PersonIds is not { Count: > 0 })
-            return "A smart collection needs at least one filter (genre, years, resolution or people).";
+            return ("A smart collection needs at least one filter (genre, years, resolution or people).", ProblemText.Of("problems.collection.filter_invalid.empty"));
         return null;
     }
 

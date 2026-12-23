@@ -135,6 +135,13 @@ public static class AccountRules
 
     public static readonly string NameRuleText = $"The user name must have 1 to {Core.Entities.User.MaxNameLength} characters without control characters.";
 
+    /// <summary>The server texts of <see cref="PasswordRuleText"/> and <see cref="NameRuleText"/> (D173).</summary>
+    public static readonly Core.Problems.ProblemText PasswordRule =
+        Core.Problems.ProblemText.Of("problems.auth.password_invalid.length", ("min", MinPasswordLength), ("max", MaxPasswordLength));
+
+    public static readonly Core.Problems.ProblemText NameRule =
+        Core.Problems.ProblemText.Of("problems.user.name_invalid.auth_length", ("max", Core.Entities.User.MaxNameLength));
+
     /// <summary>Fehlercode oder <c>null</c>.</summary>
     public static string? CheckPassword(string? password) =>
         password is null || password.Length < MinPasswordLength || password.Length > MaxPasswordLength ? Http.ProblemCodes.PasswordInvalid : null;

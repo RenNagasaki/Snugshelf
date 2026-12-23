@@ -152,7 +152,7 @@ public static class CollectionEndpoints
     private static Results<Ok<T>, StatusCodeHttpResult, ProblemHttpResult> CachedOrProblem<T>(HttpContext context, ItemResult<T> result) =>
         result.Code is null ? ImageEtag.Cached(context, result.Value!) : Problem(result);
 
-    private static ProblemHttpResult Problem<T>(ItemResult<T> result) => ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    private static ProblemHttpResult Problem<T>(ItemResult<T> result) => ApiProblem.From(result);
 
     private static async ValueTask<ItemViewer?> ViewerAsync(ClaimsPrincipal user, ItemService items, CancellationToken cancellationToken) =>
         SnugshelfClaims.UserId(user) is { } userId ? await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) : null;

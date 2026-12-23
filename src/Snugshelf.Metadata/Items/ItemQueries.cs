@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Metadata.Collections;
@@ -74,22 +75,24 @@ public static class ItemQueries
             && db.MediaFiles.Any(f => f.MediaVersionId == v.Id && f.MissingSince == null)));
     }
 
-    /// <summary>Fehlertext für ungültige Filter, sonst <c>null</c> (400 <c>item.field_invalid</c>).</summary>
-    public static string? Validate(ItemQuery query)
+    /// <summary>Fehlertext und server text für ungültige Filter, sonst <c>null</c> (400 <c>item.field_invalid</c>).</summary>
+    public static (string Message, ProblemText Text)? Validate(ItemQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
         if (query.Resolution is { } resolution && !ItemResolutions.IsKnown(resolution))
-            return $"Unknown resolution '{resolution}' (sd, hd, uhd).";
+            return ($"Unknown resolution '{resolution}' (sd, hd, uhd).", ProblemText.Of("problems.item.field_invalid.resolution", ("value", resolution),
+                ("allowed", string.Join(", ", ItemResolutions.Sd, ItemResolutions.Hd, ItemResolutions.Uhd))));
         if (query.Role is { } role && !PersonRoles.IsKnown(role))
-            return $"Unknown role '{role}' (cast, director).";
+            return ($"Unknown role '{role}' (cast, director).", ProblemText.Of("problems.item.field_invalid.role", ("value", role),
+                ("allowed", string.Join(", ", PersonRoles.Cast, PersonRoles.Director))));
         if (query.PersonIds is { Count: > MaxPersonFilters })
-            return $"At most {MaxPersonFilters} personId values.";
+            return ($"At most {MaxPersonFilters} personId values.", ProblemText.Of("problems.item.field_invalid.too_many_people", ("max", MaxPersonFilters)));
         if (query.StartAt is { } startAt)
         {
             if (Letter(startAt) is null)
-                return $"startAt must be a letter A-Z or '{OtherLetter}'.";
+                return ($"startAt must be a letter A-Z or '{OtherLetter}'.", ProblemText.Of("problems.item.field_invalid.start_letter", ("other", OtherLetter)));
             if (query.Sort != ItemSort.Title)
-                return "startAt needs sort=title.";
+                return ("startAt needs sort=title.", ProblemText.Of("problems.item.field_invalid.start_needs_title_sort"));
         }
         return null;
     }

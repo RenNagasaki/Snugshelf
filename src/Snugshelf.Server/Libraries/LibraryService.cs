@@ -11,6 +11,7 @@ using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Metadata.Providers;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Scheduling;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
@@ -59,14 +60,21 @@ public sealed record LibraryInput(
     JsonObject? Settings = null);
 
 /// <summary>Ergebnis von <see cref="LibraryService.DeleteAsync"/>: <c>202 { jobId }</c> oder ein Fehler.</summary>
-public sealed record LibraryDeleteResult(Guid? JobId, int Status, string? Code = null, string? Message = null)
+public sealed record LibraryDeleteResult(Guid? JobId, int Status, string? Code = null, string? Message = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
     public static LibraryDeleteResult Fail(int status, string code, string message) => new(null, status, code, message);
+
+    public static LibraryDeleteResult Fail(int status, string code, string message, ProblemText text) => new(null, status, code, message, text);
 }
 
-public sealed record LibraryResult(LibraryView? Library, int Status, string? Code = null, string? Message = null)
+public sealed record LibraryResult(LibraryView? Library, int Status, string? Code = null, string? Message = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
     public static LibraryResult Fail(int status, string code, string message) => new(null, status, code, message);
+
+    public static LibraryResult Fail(int status, string code, string message, ProblemText? text, IReadOnlyList<ProblemField>? fields = null) =>
+        new(null, status, code, message, text, fields);
 }
 
 /// <summary>
@@ -141,7 +149,8 @@ public sealed partial class LibraryService(
         ArgumentNullException.ThrowIfNull(input);
         var type = input.Type?.Trim() ?? string.Empty;
         if (!libraryTypes.IsRegistered(type))
-            return LibraryResult.Fail(StatusCodes.Status400BadRequest, TypeUnknownCode, $"Unknown library type '{type}'.");
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, TypeUnknownCode, $"Unknown library type '{type}'.",
+                ProblemText.Of("problems.library.type_unknown.named", ("type", type)));
         var library = new Library { Name = string.Empty, Type = type, CreatedAt = time.GetUtcNow() };
 
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -167,17 +176,18 @@ public sealed partial class LibraryService(
         ArgumentNullException.ThrowIfNull(input);
         await using var scan = await locks.TryAcquireAsync(JobLockKeys.Scan(id), cancellationToken).ConfigureAwait(false);
         if (scan is null)
-            return LibraryResult.Fail(StatusCodes.Status409Conflict, BusyCode, "A scan of this library is running.");
+            return LibraryResult.Fail(StatusCodes.Status409Conflict, BusyCode, "A scan of this library is running.", ProblemText.Of("problems.library.busy.scan_running"));
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var library = await db.Libraries.Include(l => l.Folders).SingleOrDefaultAsync(l => l.Id == id, cancellationToken).ConfigureAwait(false);
         if (library is null)
-            return LibraryResult.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Library not found.");
+            return LibraryResult.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Library not found.", ProblemText.Of("problems.library.not_found.admin"));
         if (library.DeletingAt is not null)
-            return LibraryResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library is being deleted.");
+            return LibraryResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library is being deleted.", ProblemText.Of("problems.library.deleting.admin"));
         if (input.Type is { } type && type.Trim() != library.Type)
-            return LibraryResult.Fail(StatusCodes.Status400BadRequest, TypeUnknownCode, "The type of a library cannot change.");
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, TypeUnknownCode, "The type of a library cannot change.", ProblemText.Of("problems.library.type_unknown.type_fixed"));
         if (!libraryTypes.IsRegistered(library.Type))
-            return LibraryResult.Fail(StatusCodes.Status409Conflict, TypeUnavailableCode, $"The library type '{library.Type}' is not available.");
+            return LibraryResult.Fail(StatusCodes.Status409Conflict, TypeUnavailableCode, $"The library type '{library.Type}' is not available.",
+                ProblemText.Of("problems.library.type_unavailable.named", ("type", library.Type)));
 
         var before = library.Folders.ToList();
         var settingsBefore = ParseSettings(library.Settings);
@@ -191,7 +201,7 @@ public sealed partial class LibraryService(
         await using var trash = cleanupRun is not null
             ? await locks.TryAcquireAsync(JobLockKeys.Trash, cancellationToken).ConfigureAwait(false) : null;
         if (removed.Count > 0 && (cleanupRun is null || trash is null))
-            return LibraryResult.Fail(StatusCodes.Status409Conflict, BusyCode, "A cleanup run or trash purge is running.");
+            return LibraryResult.Fail(StatusCodes.Status409Conflict, BusyCode, "A cleanup run or trash purge is running.", ProblemText.Of("problems.library.busy.cleanup_running"));
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         if (removed.Count > 0)
         {
@@ -259,11 +269,11 @@ public sealed partial class LibraryService(
         {
             var library = await db.Libraries.SingleOrDefaultAsync(l => l.Id == id, cancellationToken).ConfigureAwait(false);
             if (library is null)
-                return LibraryDeleteResult.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Library not found.");
+                return LibraryDeleteResult.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Library not found.", ProblemText.Of("problems.library.not_found.admin"));
             if (await ActiveDeleteJobAsync(db, id, cancellationToken).ConfigureAwait(false))
-                return LibraryDeleteResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library is already being deleted.");
+                return LibraryDeleteResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library is already being deleted.", ProblemText.Of("problems.library.deleting.already"));
             if (await purger.CheckLibraryAsync(id, cancellationToken).ConfigureAwait(false) is { } refusal)
-                return LibraryDeleteResult.Fail(StatusCodes.Status409Conflict, refusal.Code, refusal.Message);
+                return new LibraryDeleteResult(null, StatusCodes.Status409Conflict, refusal.Code, refusal.Message, refusal.Text, refusal.Fields);
             if (library.DeletingAt is null)
             {
                 var now = time.GetUtcNow();
@@ -277,7 +287,7 @@ public sealed partial class LibraryService(
                 }
                 catch (DbUpdateConcurrencyException)
                 {
-                    return LibraryDeleteResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library is already being deleted.");
+                    return LibraryDeleteResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library is already being deleted.", ProblemText.Of("problems.library.deleting.already"));
                 }
                 // Nach dem Commit: Die Items der Bibliothek sind ab jetzt für niemanden sichtbar (Item-Teil des Caches).
                 visibility.InvalidateAll();
@@ -299,11 +309,11 @@ public sealed partial class LibraryService(
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var library = await db.Libraries.Include(l => l.Folders).SingleOrDefaultAsync(l => l.Id == id, cancellationToken).ConfigureAwait(false);
         if (library is null)
-            return LibraryResult.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Library not found.");
+            return LibraryResult.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Library not found.", ProblemText.Of("problems.library.not_found.admin"));
         if (library.DeletingAt is null)
             return LibraryResult.Fail(StatusCodes.Status409Conflict, NotDeletingCode, "The library is not being deleted.");
         if (await ActiveDeleteJobAsync(db, id, cancellationToken).ConfigureAwait(false))
-            return LibraryResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "A library-delete job is queued or running.");
+            return LibraryResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "A library-delete job is queued or running.", ProblemText.Of("problems.library.deleting.job_running"));
         library.DeletingAt = null;
         SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.LibraryDeleteCancelled,
             new JsonObject { ["libraryId"] = id.ToString(), ["name"] = library.Name }, ActorId: actorId), time.GetUtcNow());
@@ -313,7 +323,7 @@ public sealed partial class LibraryService(
         }
         catch (DbUpdateConcurrencyException)
         {
-            return LibraryResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library changed in the meantime.");
+            return LibraryResult.Fail(StatusCodes.Status409Conflict, DeletingCode, "The library changed in the meantime.", ProblemText.Of("problems.library.deleting.changed"));
         }
         visibility.InvalidateAll();
         events.Publish(new LibraryAvailabilityChanged(id));
@@ -355,7 +365,8 @@ public sealed partial class LibraryService(
     {
         var name = input.Name?.Trim() ?? string.Empty;
         if (name.Length is 0 or > Library.MaxNameLength)
-            return LibraryResult.Fail(StatusCodes.Status400BadRequest, NameInvalidCode, $"The name needs 1 to {Library.MaxNameLength} characters.");
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, NameInvalidCode, $"The name needs 1 to {Library.MaxNameLength} characters.",
+                ProblemText.Of("problems.library.name_invalid.length", ("max", Library.MaxNameLength)));
 
         var country = (input.RatingCountry ?? (isNew ? "US" : library.RatingCountry)).Trim().ToUpperInvariant();
         if (!CountryPattern().IsMatch(country))
@@ -363,7 +374,8 @@ public sealed partial class LibraryService(
         // Abgelehnt wird nur ein neues oder geändertes Land ohne Tabelle (D66 Punkt 11): Eine Bibliothek mit gespeichertem
         // Land ohne Tabelle bleibt bearbeitbar. Der Standard US hat eine Tabelle.
         if ((isNew || country != library.RatingCountry) && !ratingCountries.Countries.Contains(country, StringComparer.Ordinal))
-            return LibraryResult.Fail(StatusCodes.Status400BadRequest, RatingCountryUnsupportedCode, $"There is no age rating table for {country}.");
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, RatingCountryUnsupportedCode, $"There is no age rating table for {country}.",
+                ProblemText.Of("problems.library.rating_country_unsupported.named", ("country", country)));
 
         var schedule = string.IsNullOrWhiteSpace(input.ScanSchedule) ? null : input.ScanSchedule.Trim();
         // Fünf Felder wie jeder Zeitplan, den ein Admin eingibt (CronPlan). Sekunden nahm die alte Prüfung an, der Scan
@@ -373,7 +385,7 @@ public sealed partial class LibraryService(
 
         var handler = libraryTypes.Find(library.Type);
         if (schedule is not null && handler is { HasItems: false })
-            return LibraryResult.Fail(StatusCodes.Status400BadRequest, ScanScheduleInvalidCode, "Libraries of this type are not scanned.");
+            return LibraryResult.Fail(StatusCodes.Status400BadRequest, ScanScheduleInvalidCode, "Libraries of this type are not scanned.", ProblemText.Of("problems.library.scan_schedule_invalid.not_scanned"));
         var hasFolders = handler?.HasFolders ?? true;
         if (!hasFolders && input.Folders is { Count: > 0 })
             return LibraryResult.Fail(StatusCodes.Status400BadRequest, FoldersNotAllowedCode, "Libraries of this type have no folders.");
@@ -383,11 +395,14 @@ public sealed partial class LibraryService(
         foreach (var raw in input.Folders ?? [])
         {
             if (LibraryPaths.Normalize(raw) is not { } path)
-                return LibraryResult.Fail(StatusCodes.Status400BadRequest, FolderInvalidCode, $"'{raw}' is not an absolute path.");
+                return LibraryResult.Fail(StatusCodes.Status400BadRequest, FolderInvalidCode, $"'{raw}' is not an absolute path.",
+                    ProblemText.Of("problems.library.folder_invalid.path", ("path", raw)));
             if (!Directory.Exists(path))
-                return LibraryResult.Fail(StatusCodes.Status400BadRequest, FolderNotFoundCode, $"Folder '{path}' does not exist or is not readable.");
+                return LibraryResult.Fail(StatusCodes.Status400BadRequest, FolderNotFoundCode, $"Folder '{path}' does not exist or is not readable.",
+                    ProblemText.Of("problems.library.folder_not_found.path", ("path", path)));
             if (paths.FirstOrDefault(p => LibraryPaths.Overlaps(p, path)) is { } clash)
-                return LibraryResult.Fail(StatusCodes.Status409Conflict, FolderOverlapCode, $"Folders '{clash}' and '{path}' overlap.");
+                return LibraryResult.Fail(StatusCodes.Status409Conflict, FolderOverlapCode, $"Folders '{clash}' and '{path}' overlap.",
+                    ProblemText.Of("problems.library.folder_overlap.paths", ("path", path), ("otherPath", clash)));
             paths.Add(path);
         }
         var others = await db.LibraryFolders.AsNoTracking().Where(f => f.LibraryId != library.Id).Select(f => f.Path)
@@ -395,22 +410,23 @@ public sealed partial class LibraryService(
         foreach (var path in paths)
         {
             if (others.FirstOrDefault(o => LibraryPaths.Overlaps(o, path)) is { } clash)
-                return LibraryResult.Fail(StatusCodes.Status409Conflict, FolderOverlapCode, $"Folder '{path}' overlaps '{clash}' of another library.");
+                return LibraryResult.Fail(StatusCodes.Status409Conflict, FolderOverlapCode, $"Folder '{path}' overlaps '{clash}' of another library.",
+                    ProblemText.Of("problems.library.folder_overlap.other_library", ("path", path), ("otherPath", clash)));
         }
 
         if (input.Settings is { } rawSettings)
         {
             var typeSettings = CanonicalSettings(handler, rawSettings);
             if (handler?.ValidateLibrarySettings(typeSettings) is { } refused)
-                return LibraryResult.Fail(StatusCodes.Status400BadRequest, refused.Code, refused.Message);
+                return SettingsRefusal(refused);
             foreach (var validator in settingsValidators)
             {
                 if (validator.ValidateLibrarySettings(library, typeSettings) is { } invalid)
-                    return LibraryResult.Fail(StatusCodes.Status400BadRequest, invalid.Code, invalid.Message);
+                    return SettingsRefusal(invalid);
             }
             var json = typeSettings.ToJsonString();
             if (json.Length > 8000)
-                return LibraryResult.Fail(StatusCodes.Status400BadRequest, SettingsInvalidCode, "The settings are too large.");
+                return LibraryResult.Fail(StatusCodes.Status400BadRequest, SettingsInvalidCode, "The settings are too large.", ProblemText.Of("problems.library.settings_invalid.libraries_too_large"));
             library.Settings = json;
         }
 
@@ -423,6 +439,14 @@ public sealed partial class LibraryService(
             library.Folders.Add(new LibraryFolder { LibraryId = library.Id, Path = path });
         return null;
     }
+
+    /// <summary>
+    /// A refused setting answers its code and text; its field becomes <c>errors["settings.&lt;key&gt;"]</c>, the JSON path of
+    /// the settings key in the body (D173 "Settings fields").
+    /// </summary>
+    private static LibraryResult SettingsRefusal(SettingsError error) =>
+        LibraryResult.Fail(StatusCodes.Status400BadRequest, error.Code, error.Message, error.Text,
+            error.Field is { } field ? [field with { Name = "settings." + field.Name }] : null);
 
     private static async Task<Dictionary<Guid, Guid>> DeleteJobsAsync(SnugshelfDbContext db, CancellationToken cancellationToken) =>
         await db.Jobs.AsNoTracking()

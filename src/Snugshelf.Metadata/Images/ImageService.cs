@@ -6,15 +6,19 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Core.Problems;
 
 namespace Snugshelf.Metadata.Images;
 
 /// <summary>Eine auszuliefernde Bilddatei samt Cache-Angaben.</summary>
 public sealed record ImageFile(string Path, string ContentType, string ETag, DateTimeOffset ExpiresAt);
 
-public sealed record ImageResult(ImageFile? File, int Status, string? Code = null, string? Message = null)
+public sealed record ImageResult(ImageFile? File, int Status, string? Code = null, string? Message = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
     public static ImageResult Fail(int status, string code, string message) => new(null, status, code, message);
+
+    public static ImageResult Fail(int status, string code, string message, ProblemText? text) => new(null, status, code, message, text);
 }
 
 public sealed record SignedImage(

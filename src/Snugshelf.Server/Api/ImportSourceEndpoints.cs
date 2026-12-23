@@ -153,7 +153,7 @@ public static class ImportSourceEndpoints
         var created = await users.InviteAsync(actorId, UserRole.User, false, null, null, context.Connection.RemoteIpAddress?.ToString(), cancellationToken,
             new InvitationPreset(preset.Name, preset.Picture, id, accountKey));
         if (created.Value is not { } invitation)
-            return ApiProblem.Create(created.Status, created.Code!, created.Title!);
+            return ApiProblem.From(created);
         context.Response.Headers.CacheControl = "no-store";
         return TypedResults.Created((string?)null, invitation);
     }
@@ -162,5 +162,5 @@ public static class ImportSourceEndpoints
         where T : class => result.Value is { } value ? TypedResults.Ok(value) : Problem(result);
 
     private static ProblemHttpResult Problem<T>(ImportResult<T> result)
-        where T : class => ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        where T : class => ApiProblem.From(result);
 }

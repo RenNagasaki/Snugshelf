@@ -6,6 +6,7 @@ using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Metadata.Providers;
+using Snugshelf.Core.Problems;
 using Snugshelf.Metadata.Providers;
 using Snugshelf.Data;
 using Microsoft.EntityFrameworkCore;
@@ -79,7 +80,8 @@ public sealed class MetadataSettingsValidator(IItemKinds kinds, IMetadataProvide
         var stored = LibrarySettingKeys.Parse(library.Settings);
         if (settings[LibrarySettingKeys.Language] is { } language
             && (LibrarySettingKeys.ReadString(settings, LibrarySettingKeys.Language) is not { } text || !MetadataLanguages.IsValid(text)))
-            return new SettingsError(ItemErrors.SettingInvalid, $"Language '{language}' is not a language tag like de-DE.");
+            return Refused(ItemErrors.SettingInvalid, $"Language '{language}' is not a language tag like de-DE.", LibrarySettingKeys.Language,
+                ProblemText.Of("problems.item.setting_invalid.language_tag", ("value", Shown(language))));
         if (Providers(libraryType, settings, stored) is { } providersError)
             return providersError;
         var isShows = kinds.ForLibraryType(libraryType).Any(d => d.Role == ItemKindRole.Series);
@@ -88,9 +90,11 @@ public sealed class MetadataSettingsValidator(IItemKinds kinds, IMetadataProvide
         if (settings[LibrarySettingKeys.FileNumbering] is { } numbering)
         {
             if (!isShows)
-                return new SettingsError(ItemErrors.SettingInvalid, "FileNumbering is a setting of show libraries.");
+                return Refused(ItemErrors.SettingInvalid, "FileNumbering is a setting of show libraries.", LibrarySettingKeys.FileNumbering,
+                    ProblemText.Of("problems.item.setting_invalid.file_numbering_shows_only"));
             if (LibrarySettingKeys.ReadString(settings, LibrarySettingKeys.FileNumbering) is not { } pair || !LibrarySettingKeys.PairPattern().IsMatch(pair))
-                return new SettingsError(ItemErrors.SettingInvalid, $"FileNumbering '{numbering}' is not a pair like tvdb.aired.");
+                return Refused(ItemErrors.SettingInvalid, $"FileNumbering '{numbering}' is not a pair like tvdb.aired.", LibrarySettingKeys.FileNumbering,
+                    ProblemText.Of("problems.item.setting_invalid.file_numbering_pair", ("value", Shown(numbering))));
         }
         return null;
     }
@@ -107,7 +111,8 @@ public sealed class MetadataSettingsValidator(IItemKinds kinds, IMetadataProvide
         if (settings[CoreLibrarySettings.MetadataProviders] is not { } node)
             return null;
         if (CoreLibrarySettings.ReadProviders(settings) is not { } ids)
-            return new SettingsError(LibrarySettingsErrors.SettingsInvalid, $"MetadataProviders '{node.ToJsonString()}' is not a list of provider ids.");
+            return Refused(LibrarySettingsErrors.SettingsInvalid, $"MetadataProviders '{node.ToJsonString()}' is not a list of provider ids.",
+                CoreLibrarySettings.MetadataProviders, ProblemText.Of("problems.library.settings_invalid.providers_not_list"));
         if (!CoreLibrarySettings.ProvidersChanged(stored, settings))
             return null;
         var typeKinds = kinds.ForLibraryType(libraryType).Select(d => d.Kind.Value).ToHashSet(StringComparer.Ordinal);
@@ -115,11 +120,14 @@ public sealed class MetadataSettingsValidator(IItemKinds kinds, IMetadataProvide
         foreach (var id in ids)
         {
             if (!seen.Add(id))
-                return new SettingsError(LibrarySettingsErrors.SettingsInvalid, $"MetadataProviders names '{id}' twice.");
+                return Refused(LibrarySettingsErrors.SettingsInvalid, $"MetadataProviders names '{id}' twice.", CoreLibrarySettings.MetadataProviders,
+                    ProblemText.Of("problems.library.settings_invalid.provider_twice", ("provider", id)));
             if (registry.Find(id) is not { } provider)
-                return new SettingsError(LibrarySettingsErrors.SettingsInvalid, $"MetadataProviders names '{id}', which is no metadata provider of this server.");
+                return Refused(LibrarySettingsErrors.SettingsInvalid, $"MetadataProviders names '{id}', which is no metadata provider of this server.",
+                    CoreLibrarySettings.MetadataProviders, ProblemText.Of("problems.library.settings_invalid.provider_unknown", ("provider", id)));
             if (!provider.Kinds.Any(typeKinds.Contains))
-                return new SettingsError(LibrarySettingsErrors.SettingsInvalid, $"Metadata provider '{id}' serves no kind of library type {libraryType}.");
+                return Refused(LibrarySettingsErrors.SettingsInvalid, $"Metadata provider '{id}' serves no kind of library type {libraryType}.",
+                    CoreLibrarySettings.MetadataProviders, ProblemText.Of("problems.library.settings_invalid.provider_wrong_type", ("provider", id)));
         }
         return null;
     }
@@ -130,15 +138,25 @@ public sealed class MetadataSettingsValidator(IItemKinds kinds, IMetadataProvide
         if (settings[LibrarySettingKeys.EpisodeOrdering] is not { } node)
             return null;
         if (!allowed)
-            return new SettingsError(ItemErrors.SettingInvalid, "EpisodeOrdering is a setting of shows.");
+            return Refused(ItemErrors.SettingInvalid, "EpisodeOrdering is a setting of shows.", LibrarySettingKeys.EpisodeOrdering,
+                ProblemText.Of("problems.item.setting_invalid.episode_ordering_shows_only"));
         var value = LibrarySettingKeys.ReadString(settings, LibrarySettingKeys.EpisodeOrdering);
         if (value is not null && value == LibrarySettingKeys.ReadString(stored, LibrarySettingKeys.EpisodeOrdering))
             return null;
         var available = Available(libraryType, librarySettings);
         return value is not null && available.Contains(value, StringComparer.Ordinal)
             ? null
-            : new SettingsError(ItemErrors.OrderingUnavailable, $"Episode ordering '{node.ToJsonString()}' is not available, use one of: {string.Join(", ", available)}.");
+            : Refused(ItemErrors.OrderingUnavailable, $"Episode ordering '{node.ToJsonString()}' is not available, use one of: {string.Join(", ", available)}.",
+                LibrarySettingKeys.EpisodeOrdering,
+                ProblemText.Of("problems.item.ordering_unavailable.choices", ("value", Shown(node)), ("choices", string.Join(", ", available))));
     }
+
+    private static SettingsError Refused(string code, string message, string key, ProblemText text) =>
+        new(code, message, text, new ProblemField(key, text));
+
+    /// <summary>The refused value as the client sent it: a string without its JSON quotes, anything else as JSON.</summary>
+    private static string Shown(JsonNode node) =>
+        node is JsonValue value && value.TryGetValue<string>(out var text) ? text : node.ToJsonString();
 
     /// <summary><c>file</c> and the orderings of the active providers in the effective list, in list order.</summary>
     public IReadOnlyList<string> Available(string libraryType, JsonObject? librarySettings) =>

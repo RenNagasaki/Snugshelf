@@ -340,15 +340,23 @@ public sealed class AddonViewTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task A_throwing_addon_route_answers_500_with_the_addon_id(DatabaseKind kind)
+    public async Task A_throwing_addon_route_answers_500_with_the_addon_id_and_its_site_text(DatabaseKind kind)
     {
         await using var scene = await StartAsync(kind, postgres);
 
-        using var response = await scene.Kit.SendAsync($"addon/{Books}/fail", KitCatalogue.Full, scene.Admin.Auth);
+        using var german = await scene.Kit.SendAsync($"addon/{Books}/fail", KitCatalogue.Full, scene.Admin.Auth, "de");
+        using var english = await scene.Kit.SendAsync($"addon/{Books}/fail", KitCatalogue.Full, scene.Admin.Auth, "en");
 
+        Assert.Equal(("server.internal_error", Books, "Ein Addon konnte diese Seite nicht aufbauen. Versuch es später noch einmal oder frag einen Admin."),
+            await FailureAsync(german));
+        Assert.Equal(("server.internal_error", Books, "An addon could not build this page. Try again later or ask an admin."), await FailureAsync(english));
+    }
+
+    private static async Task<(string Code, string AddonId, string Detail)> FailureAsync(HttpResponseMessage response)
+    {
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         var problem = JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
-        Assert.Equal(("server.internal_error", Books), (problem["code"]!.GetValue<string>(), problem["detail"]!.GetValue<string>()));
+        return (problem["code"]!.GetValue<string>(), problem["addonId"]!.GetValue<string>(), problem["detail"]!.GetValue<string>());
     }
 
     [Theory]

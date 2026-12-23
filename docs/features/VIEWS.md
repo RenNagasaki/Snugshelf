@@ -250,6 +250,18 @@ Settings and editors are views of `kind: "form"` or sections with a `form` block
 - Validation is the operation's own: a 400 `problem+json` with `errors` keyed by field name carries server-localized
   messages that the client shows at the fields. Clients may check `required` and lengths before sending; the server
   check decides.
+- As built (D173): `errors` is an object from the JSON body path the form field `name` uses (dot path, for example
+  `blocks.0.entries.0.count` in the schedule form) to the field's text in the request language. It names every failing
+  field where the validator collects them (else the first); the first field's text is also the problem's `detail`; a
+  field without a text is left out; an `errors` extension a problem already carries is never overwritten (the
+  catalogue's `errors.blocks` of `registerCatalogue` and the list of `{sourceItemId, code}` of `matchImportSourceItems`
+  keep their shapes and their own OpenAPI schemas). Live TV answers keep the extension `field` (bracket form, for
+  example `blocks[0].entries[0].count`) beside `errors`. Library settings fields are `settings.<key as validated>` (an
+  addon type's key as sent, a built-in type's key as its handler reads it, for example `settings.EpisodeOrdering`); the
+  item setting is `episodeOrdering`. An addon's `SettingsProblem.Field` gets the addon's translation of
+  `<addonId>.<code>`, else the addon's literal `Detail` (ADDONS.md 5.4); a built-in contract validator's field gets the
+  `item.setting_invalid` default. Binding and JSON type errors (a body that does not parse or a value of the wrong
+  type) answer the localized `request.invalid` default without `errors`; `errors` covers semantic validation only.
 - Addon settings forms use the same blocks (ADDONS.md section 5); forms of admin settings are served only to clients
   with the admin capability (section 8.3).
 
@@ -901,13 +913,33 @@ described views show `detail` as is. This amends ARCHITECTURE section 7 "Errors"
 native engines may still map core codes to their own texts. Addon codes start with the addon id
 (`org.example.audiobooks.chapter_missing`).
 
-As built (D163): the server localizes `detail` for the codes of the M8 server views work (`view.catalogue_required`,
-`view.not_found`, `view.format_unsupported`, `catalogue.unknown`, `catalogue.primitives_missing`,
-`social.report_own`, `social.block_self`, `social.block_unknown_user`) by wrapping the host's problem customization;
-every other core code keeps its English `detail` until the M8 task "Server-localized problem details for every core
-problem code" (ROADMAP), which also covers the field errors of existing operations that described forms submit to.
-Since D168 an addon problem without `detail` gets the addon's `problems.<code>` translation in the request language,
-else `en`; without a translation `detail` stays absent (ADDONS.md 5.5).
+As built (D173, extending D163 and D168): every core problem code, the framework and middleware codes included, has
+a server-localized `detail`. `title` stays the English developer text and is never for display; `code` is for logic.
+`src/Snugshelf.Server/Http/LocalizedProblemDetails.cs` wraps the host's problem customization and fills `detail` in
+this order:
+
+1. An addon code (its prefix is the id of a registered addon, in any state) keeps the addon's own `detail`; without
+   one it gets the addon's `problems.<code>` translation in the request language, else `en`; without a translation
+   `detail` stays absent (ADDONS.md 5.5).
+2. The problem site's text: a site key `problems.<code>.<variant>` with ICU arguments, used where the site says more
+   than the default (a limit, an allowed value, a name the user typed).
+3. The default text `problems.<code>`.
+4. For the status fallback `http.<status>` (a framework problem without a code of its own) the generic `problems.http`
+   with `{status}`.
+5. A core code without any text throws `InvalidOperationException` outside production and answers `problems.http` in
+   production; it never falls back to `title`.
+
+A core `detail` a site set is always replaced. Keys: `problems.<code>` and `problems.<code>.<variant>` (lower snake
+case, a complete literal at the site), in `Localization/Texts/<lang>/problems*.json`, one file per owner area; a
+language without the key uses the English text. Arguments are user-helpful values only (names and titles, limits,
+allowed values, counts, `Retry-After` seconds), never internal ids, exception messages or external service answers;
+server paths appear only in admin texts. The language is the request language of 9.1; when reading it fails or is
+cancelled the server uses `Accept-Language`, then `en`, and problems written by middleware (rate limit, shutdown,
+admin networks, IPTV key, media session) read `Accept-Language` only. A problem about an addon names it in the
+extension `addonId` (for example 500 `server.internal_error` of an addon endpoint or document, 409 `addon.failed`,
+409 `addon.store_limit`, 404 `addon.not_found`), and 400 `feed.input_invalid` passes the source's addon-prefixed code
+in the extension `addonCode`; neither is ever part of `detail`. Field errors of form targets: section 4.5. OpenAPI
+documents `code`, `errors`, `addonId` and `addonCode` on `ProblemDetails`.
 
 ### 9.4 WebUI after its rebuild
 

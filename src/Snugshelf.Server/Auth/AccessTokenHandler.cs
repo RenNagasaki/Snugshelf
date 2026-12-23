@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
+using Snugshelf.Core.Problems;
 using Snugshelf.Server.Devices;
 using Snugshelf.Server.Http;
 
@@ -96,14 +97,17 @@ public sealed class AccessTokenHandler(
         }
         var code = Context.Items[FailureCodeItem] as string;
         Response.Headers.WWWAuthenticate = code is null ? SnugshelfAuth.Scheme : $"{SnugshelfAuth.Scheme} error=\"invalid_token\"";
-        await ApiProblem.WriteAsync(Context, StatusCodes.Status401Unauthorized, code ?? ProblemCodes.Unauthorized,
-            code switch
-            {
-                ProblemCodes.TokenRevoked => "The access token was revoked. Refresh it.",
-                ProblemCodes.TokenExpired => "The access token expired. Refresh it.",
-                ProblemCodes.ApiKeyInvalid => "The API key is no longer valid.",
-                _ => "Not signed in.",
-            }).ConfigureAwait(false);
+        var (title, text) = code switch
+        {
+            ProblemCodes.TokenRevoked => ("The access token was revoked. Refresh it.", ProblemText.Of("problems.auth.token_revoked.access_token")),
+            ProblemCodes.TokenExpired => ("The access token expired. Refresh it.", ProblemText.Of("problems.auth.token_expired.access_token")),
+            ProblemCodes.ApiKeyInvalid => ("The API key is no longer valid.", ProblemText.Of("problems.auth.api_key_invalid.bearer")),
+            _ => ("Not signed in.", (ProblemText?)null),
+        };
+        var status = StatusCodes.Status401Unauthorized;
+        await (text is null
+            ? ApiProblem.WriteAsync(Context, status, code ?? ProblemCodes.Unauthorized, title)
+            : ApiProblem.WriteAsync(Context, status, code!, title, text)).ConfigureAwait(false);
     }
 
     private AuthenticateResult Fail(string code, string reason)

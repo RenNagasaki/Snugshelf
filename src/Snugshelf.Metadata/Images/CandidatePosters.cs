@@ -6,15 +6,19 @@ using Snugshelf.Data;
 using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Providers;
 using Snugshelf.Metadata.Providers.Tmdb;
+using Snugshelf.Core.Problems;
 
 namespace Snugshelf.Metadata.Images;
 
 /// <summary>Ein Poster eines Fix-Match-Kandidaten, wie TMDB es geliefert hat.</summary>
 public sealed record CandidatePoster(byte[] Bytes, string ContentType, DateTimeOffset ExpiresAt);
 
-public sealed record CandidatePosterResult(CandidatePoster? Poster, int Status, string? Code = null, string? Message = null)
+public sealed record CandidatePosterResult(CandidatePoster? Poster, int Status, string? Code = null, string? Message = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
     public static CandidatePosterResult Fail(int status, string code, string message) => new(null, status, code, message);
+
+    public static CandidatePosterResult Fail(int status, string code, string message, ProblemText? text) => new(null, status, code, message, text);
 }
 
 /// <summary>Kind of a TMDB image Snugshelf passes through; it decides the sizes a URL may be signed for.</summary>
@@ -125,9 +129,11 @@ public sealed class CandidatePosters(
         var path = "/" + name;
         size ??= TmdbImageSizes.W185;
         if (!TmdbClient.IsImagePath(path))
-            return CandidatePosterResult.Fail(StatusCodes.Status400BadRequest, PathInvalidCode, "The poster name is a TMDB file name like abc.jpg.");
+            return CandidatePosterResult.Fail(StatusCodes.Status400BadRequest, PathInvalidCode, "The poster name is a TMDB file name like abc.jpg.",
+                ProblemText.Of("problems.image.path_invalid.poster_name"));
         if (!TmdbImageSizes.IsKnown(size))
-            return CandidatePosterResult.Fail(StatusCodes.Status400BadRequest, PathInvalidCode, "size is w185, w300, w780 or w1280.");
+            return CandidatePosterResult.Fail(StatusCodes.Status400BadRequest, PathInvalidCode, "size is w185, w300, w780 or w1280.",
+                ProblemText.Of("problems.image.path_invalid.size", ("allowed", "w185, w300, w780, w1280")));
         if (signer.ReadImageToken(token) is not { } info)
             return Invalid();
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
@@ -168,7 +174,8 @@ public sealed class CandidatePosters(
         }
         catch (DownloadRejectedException)
         {
-            return CandidatePosterResult.Fail(StatusCodes.Status502BadGateway, Refresh.MetadataRefreshJobHandler.ProviderUnavailableNotice, "TMDB did not deliver the poster.");
+            return CandidatePosterResult.Fail(StatusCodes.Status502BadGateway, Refresh.MetadataRefreshJobHandler.ProviderUnavailableNotice, "TMDB did not deliver the poster.",
+                ProblemText.Of("problems.metadata.provider_unavailable.tmdb_poster"));
         }
         var poster = new CandidatePoster(bytes, path.EndsWith(".png", StringComparison.Ordinal) ? "image/png" : "image/jpeg", now + CacheFor);
         _cache.Add(key, poster, now);

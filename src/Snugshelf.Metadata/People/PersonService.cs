@@ -156,7 +156,7 @@ public sealed partial class PersonService(
         return new ItemResult<IReadOnlyList<DiscoverEntry>>(entries, StatusCodes.Status200OK);
 
         static ItemResult<IReadOnlyList<DiscoverEntry>> Fail(CatalogueRefusal refusal) =>
-            ItemResult<IReadOnlyList<DiscoverEntry>>.Fail(refusal.Status, refusal.Code, refusal.Message);
+            ItemResult<IReadOnlyList<DiscoverEntry>>.Fail(refusal.Status, refusal.Code, refusal.Message, refusal.Text);
     }
 
     /// <summary>

@@ -4,6 +4,7 @@ using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data.History;
 
 namespace Snugshelf.Data.Items;
@@ -33,9 +34,11 @@ public sealed class UserItemStateService(
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(patch);
         if (patch.Rating is { } rating && (rating < 0 || rating > 100))
-            return Fail(400, UserStateErrors.Invalid, "The rating must be between 0 and 100.");
+            return Fail(400, UserStateErrors.Invalid, "The rating must be between 0 and 100.",
+                ProblemText.Of("problems.item.state_invalid.rating_range", ("min", 0), ("max", 100)), "rating");
         if (patch.Rating is not null && patch.ClearRating == true)
-            return Fail(400, UserStateErrors.Invalid, "Set either rating or clearRating, not both.");
+            return Fail(400, UserStateErrors.Invalid, "Set either rating or clearRating, not both.",
+                ProblemText.Of("problems.item.state_invalid.rating_and_clear"), "rating");
 
         for (var attempt = 1; ; attempt++)
         {
@@ -55,7 +58,8 @@ public sealed class UserItemStateService(
         }
     }
 
-    private static StateResult Fail(int status, string code, string message) => new(null, status, code, message);
+    private static StateResult Fail(int status, string code, string message, ProblemText? text = null, string? field = null) =>
+        new(null, status, code, message, text, field is null || text is null ? null : [new ProblemField(field, text)]);
 
     private async Task<Applied> ApplyAsync(ItemViewer viewer, Guid itemId, StatePatch patch, CancellationToken cancellationToken)
     {
@@ -70,7 +74,8 @@ public sealed class UserItemStateService(
             : await WatchTargetsAsync(visible, item, descriptor.Role, cancellationToken).ConfigureAwait(false);
         if (targets.Count > MaxEpisodes)
             return new Applied(Fail(400, UserStateErrors.TooLarge,
-                $"Watched applies to at most {MaxEpisodes} episodes per request."), []);
+                $"Watched applies to at most {MaxEpisodes} episodes per request.",
+                ProblemText.Of("problems.item.state_too_large.episodes", ("max", MaxEpisodes))), []);
 
         var userId = viewer.UserId;
         var now = time.GetUtcNow();

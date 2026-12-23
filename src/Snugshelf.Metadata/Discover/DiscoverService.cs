@@ -11,6 +11,7 @@ using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Requests;
 using Snugshelf.Core.Scheduling;
 using Snugshelf.Data;
@@ -121,7 +122,7 @@ public sealed partial class DiscoverService(
         if (!catalogue.Registry.AnyActive(snapshot))
             return Fail<DiscoverView>(CatalogueAccess.FeatureOff);
         if (catalogue.ActiveProvider(snapshot, TmdbCatalogueProvider.ProviderId) is null)
-            return Fail<DiscoverView>(CatalogueAccess.NotFound);
+            return ListNotFound<DiscoverView>("No active catalogue provider has this list.");
         return new ItemResult<DiscoverView>(new DiscoverView([], 1, 0), StatusCodes.Status200OK);
     }
 
@@ -136,7 +137,7 @@ public sealed partial class DiscoverService(
         if (!catalogue.Registry.AnyActive(snapshot))
             return Fail<DiscoverView>(CatalogueAccess.FeatureOff);
         if (catalogue.ActiveProvider(snapshot, providerId) is not { } provider || !provider.Lists.Any(l => l.Key == listKey))
-            return ItemResult<DiscoverView>.Fail(StatusCodes.Status404NotFound, NotFoundCode, "No active catalogue provider has this list.");
+            return ListNotFound<DiscoverView>("No active catalogue provider has this list.");
         page = Math.Clamp(page, 1, MaxPage);
         var language = await ServerLanguageAsync(cancellationToken).ConfigureAwait(false);
         var now = time.GetUtcNow();
@@ -160,7 +161,7 @@ public sealed partial class DiscoverService(
                 return Fail<DiscoverView>(CatalogueAccess.Unavailable);
             }
             if (found is null)
-                return ItemResult<DiscoverView>.Fail(StatusCodes.Status404NotFound, NotFoundCode, "The catalogue provider does not know this list.");
+                return ListNotFound<DiscoverView>("The catalogue provider does not know this list.");
             result = found with { TotalPages = Math.Min(found.TotalPages, MaxPage) };
             if (_cache.Count >= MaxCached)
                 _cache.Clear();
@@ -336,7 +337,7 @@ public sealed partial class DiscoverService(
         {
             var state = await states.SetAsync(viewer, itemId, new StatePatch(null, null, null, null, Watchlist: true), cancellationToken).ConfigureAwait(false);
             if (state.State is null)
-                return ItemResult<DiscoverEntry>.Fail(state.Status, state.Code!, state.Message!);
+                return ItemResult<DiscoverEntry>.Fail(state);
             var item = await db.VisibleItemsFor(viewer).AsNoTracking().Where(i => i.Id == itemId).Select(i => new { i.Title, i.Year })
                 .SingleAsync(cancellationToken).ConfigureAwait(false);
             return new ItemResult<DiscoverEntry>(
@@ -425,7 +426,7 @@ public sealed partial class DiscoverService(
         ArgumentNullException.ThrowIfNull(viewer);
         var found = await titles.GetTitleAsync(kind, catalogueId, kind == DiscoverKind.Show, cancellationToken).ConfigureAwait(false);
         if (found.Value is not { } title)
-            return ItemResult<DiscoverTitleView>.Fail(found.Status, found.Code!, found.Message!);
+            return ItemResult<DiscoverTitleView>.Fail(found);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var key = (title.Kind, title.CatalogueId);
         var local = (await LocalTitles.ReadAsync(db, kinds, viewer, [key], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(key, LocalTitle.None(kind));
@@ -567,5 +568,8 @@ public sealed partial class DiscoverService(
     private DiscoverEntry EntryOf(WatchlistWish wish, Guid userId, long generation) =>
         new(wish.Kind, CatalogueOf(wish), wish.Title, wish.Year, null, posters.DiscoverUrlFor(userId, generation, wish.CatalogueProvider, wish.PosterPath), null, null, true, wish.AddedAt);
 
-    private static ItemResult<T> Fail<T>(CatalogueRefusal refusal) => ItemResult<T>.Fail(refusal.Status, refusal.Code, refusal.Message);
+    private static ItemResult<T> Fail<T>(CatalogueRefusal refusal) => ItemResult<T>.Fail(refusal.Status, refusal.Code, refusal.Message, refusal.Text);
+
+    private static ItemResult<T> ListNotFound<T>(string message) =>
+        ItemResult<T>.Fail(StatusCodes.Status404NotFound, NotFoundCode, message, ProblemText.Of("problems.discover.not_found.list"));
 }

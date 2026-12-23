@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Libraries;
@@ -206,7 +207,8 @@ public static partial class MediaFileEndpoints
     private static IResult ConversionProblem(SubtitleFile result) =>
         result.Error is SubtitleFile.SourceMissing or PartSubtitles.Incompatible
             ? SubtitleNotFound()
-            : ApiProblem.Create(StatusCodes.Status500InternalServerError, ProblemCodes.InternalError, "The subtitle could not be converted.");
+            : ApiProblem.Create(StatusCodes.Status500InternalServerError, ProblemCodes.InternalError, "The subtitle could not be converted.",
+                text: ProblemText.Of("problems.server.internal_error.playback_subtitle"));
 
     /// <summary>Present files of the version in part order with their checked paths; a missing part or one outside the library is skipped.</summary>
     private static async Task<List<(MediaFile File, string Path)>> VersionFilesAsync(SnugshelfDbContext db, Guid versionId, CancellationToken cancellationToken)
@@ -278,11 +280,14 @@ public static partial class MediaFileEndpoints
         _ => "application/octet-stream",
     };
 
-    private static IResult FileNotFound() => ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "File not found.");
+    private static IResult FileNotFound() =>
+        ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "File not found.", text: ProblemText.Of("problems.request.not_found.playback_file"));
 
-    private static IResult SubtitleNotFound() => ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "Subtitle not found.");
+    private static IResult SubtitleNotFound() =>
+        ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "Subtitle not found.", text: ProblemText.Of("problems.request.not_found.playback_subtitle"));
 
-    private static IResult FontNotFound() => ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "Font not found.");
+    private static IResult FontNotFound() =>
+        ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "Font not found.", text: ProblemText.Of("problems.request.not_found.playback_font"));
 
     [GeneratedRegex("^[0-9a-f]{64}$")]
     private static partial Regex FontHash();

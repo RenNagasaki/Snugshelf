@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Snugshelf.Core.Problems;
 using Snugshelf.Import;
 using Snugshelf.Import.Runs;
 using Snugshelf.Server.Auth;
@@ -46,9 +47,12 @@ public static class LibraryHistoryEndpoints
         return outcome switch
         {
             LibraryBaselineOutcome.Set => TypedResults.Ok(view!),
-            LibraryBaselineOutcome.NotFound => ApiProblem.Create(StatusCodes.Status404NotFound, LibraryService.NotFoundCode, "The library does not exist."),
-            LibraryBaselineOutcome.Deleting => ApiProblem.Create(StatusCodes.Status409Conflict, LibraryService.DeletingCode, "The library is being deleted."),
-            _ => ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The baseline must not be in the future."),
+            LibraryBaselineOutcome.NotFound => ApiProblem.Create(StatusCodes.Status404NotFound, LibraryService.NotFoundCode, "The library does not exist.",
+                text: ProblemText.Of("problems.library.not_found.admin")),
+            LibraryBaselineOutcome.Deleting => ApiProblem.Create(StatusCodes.Status409Conflict, LibraryService.DeletingCode, "The library is being deleted.",
+                text: ProblemText.Of("problems.library.deleting.admin")),
+            _ => ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The baseline must not be in the future.",
+                text: ProblemText.Of("problems.request.invalid.libraries_baseline_future")),
         };
     }
 }

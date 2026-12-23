@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 
 namespace Snugshelf.Integrations.YouTube;
@@ -144,7 +145,8 @@ public sealed class YouTubeLibraryService(
     {
         ArgumentNullException.ThrowIfNull(viewer);
         if (input is null)
-            return YouTubeResult<YouTubeSubscriptionView>.Fail(StatusCodes.Status400BadRequest, YouTubeErrors.StateInvalid, "Send { \"on\": true|false }.");
+            return YouTubeResult<YouTubeSubscriptionView>.Fail(StatusCodes.Status400BadRequest, YouTubeErrors.StateInvalid, "Send { \"on\": true|false }.",
+                ProblemText.Of("problems.youtube.state_invalid.bell"));
         if (await NameAsync(viewer, libraryId, cancellationToken).ConfigureAwait(false) is null)
             return LibraryMissing<YouTubeSubscriptionView>();
         var subscription = await SubscriptionAsync(viewer.UserId, channelId, cancellationToken).ConfigureAwait(false);
@@ -177,7 +179,8 @@ public sealed class YouTubeLibraryService(
     {
         ArgumentNullException.ThrowIfNull(viewer);
         if (limit is < 1 or > MaxLimit)
-            return YouTubeResult<YouTubeFeedPage>.Fail(StatusCodes.Status400BadRequest, YouTubeErrors.CursorInvalid, $"limit must be 1 to {MaxLimit}.");
+            return YouTubeResult<YouTubeFeedPage>.Fail(StatusCodes.Status400BadRequest, YouTubeErrors.CursorInvalid, $"limit must be 1 to {MaxLimit}.",
+                ProblemText.Of("problems.youtube.cursor_invalid.limit", ("max", MaxLimit)));
         (DateTimeOffset At, string VideoId)? cursor = null;
         if (before is { Length: > 0 })
         {
@@ -300,7 +303,8 @@ public sealed class YouTubeLibraryService(
         ArgumentNullException.ThrowIfNull(viewer);
         if (input is null || (input.Watched is null && input.PositionSeconds is null) || input.PositionSeconds is < 0 or > MaxPositionSeconds)
             return YouTubeResult<YouTubeVideoStateView>.Fail(StatusCodes.Status400BadRequest, YouTubeErrors.StateInvalid,
-                $"Send watched and/or positionSeconds (0 to {MaxPositionSeconds}).");
+                $"Send watched and/or positionSeconds (0 to {MaxPositionSeconds}).",
+                ProblemText.Of("problems.youtube.state_invalid.position", ("max", MaxPositionSeconds)));
         if (await NameAsync(viewer, libraryId, cancellationToken).ConfigureAwait(false) is null)
             return LibraryMissing<YouTubeVideoStateView>();
         if (!YouTubeIds.IsVideoId(videoId))

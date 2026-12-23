@@ -76,5 +76,5 @@ public static class LibraryScanEndpoints
     private static Results<Accepted<JobAccepted>, ProblemHttpResult> ToHttp(ScanStartResult result) =>
         result.JobId is { } jobId
             ? TypedResults.Accepted($"jobs/{jobId}", new JobAccepted(jobId))
-            : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            : ApiProblem.From(result);
 }

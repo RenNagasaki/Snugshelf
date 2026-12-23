@@ -93,13 +93,13 @@ public static class LibraryEndpoints
         var result = await libraries.CreateAsync(input, cancellationToken);
         return result.Library is { } library
             ? TypedResults.Created($"libraries/{library.Id}", library)
-            : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<LibraryView>, ProblemHttpResult>> UpdateAsync(
         Guid id, LibraryInput input, LibraryService libraries, CancellationToken cancellationToken)
     {
         var result = await libraries.UpdateAsync(id, input, cancellationToken);
-        return result.Library is { } library ? TypedResults.Ok(library) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Library is { } library ? TypedResults.Ok(library) : ApiProblem.From(result);
     }
 }

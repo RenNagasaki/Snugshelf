@@ -11,6 +11,7 @@ using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Scheduling;
 using Snugshelf.Data;
 using Snugshelf.Data.LiveTv;
@@ -65,7 +66,8 @@ public sealed partial class LiveTvChannelService(
         {
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             if (!await CreatorRights.CanCreateAsync(db, viewer.UserId, viewer.IsAdmin, cancellationToken).ConfigureAwait(false))
-                return LiveTvResult<ChannelView>.Fail(StatusCodes.Status403Forbidden, LiveTvErrors.CreateForbidden, "You may not create channels.");
+                return LiveTvResult<ChannelView>.Fail(StatusCodes.Status403Forbidden, LiveTvErrors.CreateForbidden, "You may not create channels.",
+                    ProblemText.Of("problems.channel.create_forbidden"));
             var now = time.GetUtcNow();
             var channel = new Snugshelf.Core.Entities.Channel
             {
@@ -93,13 +95,13 @@ public sealed partial class LiveTvChannelService(
             if (create.Number is { } explicitNumber)
             {
                 if (explicitNumber < 1)
-                    return Invalid<ChannelView>(new FieldError("number", "The number must be at least 1."));
+                    return Invalid<ChannelView>(NumberTooLow());
                 if (await NumberTakenAsync(db, explicitNumber, null, cancellationToken).ConfigureAwait(false))
                     return NumberTaken<ChannelView>();
             }
             var members = (create.MemberIds ?? []).Distinct().ToList();
             if (!await ActiveUsersAsync(db, members, cancellationToken).ConfigureAwait(false))
-                return Invalid<ChannelView>(new FieldError("memberIds", "Every member must be an existing, active user."));
+                return Invalid<ChannelView>(InactiveMembers());
             channel.Number = create.Number ?? (await db.Channels.MaxAsync(c => (int?)c.Number, cancellationToken).ConfigureAwait(false) ?? 0) + 1;
             db.Channels.Add(channel);
             db.ChannelMembers.AddRange(members.Select(m => new ChannelMember { ChannelId = channel.Id, UserId = m }));
@@ -143,7 +145,8 @@ public sealed partial class LiveTvChannelService(
             before = row!;
             var ownerChange = patch.OwnerUserId is { } newOwner && newOwner != before.Channel.OwnerUserId;
             if (ownerChange && !viewer.IsAdmin)
-                return LiveTvResult<ChannelView>.Fail(StatusCodes.Status403Forbidden, LiveTvErrors.EditForbidden, "Only admins change the owner.");
+                return LiveTvResult<ChannelView>.Fail(StatusCodes.Status403Forbidden, LiveTvErrors.EditForbidden, "Only admins change the owner.",
+                    ProblemText.Of("problems.channel.edit_forbidden.owner"));
             if (patch.Version != before.Channel.Version)
                 return VersionConflict<ChannelView>();
             if (ClearError(patch) is { } clearError)
@@ -156,14 +159,15 @@ public sealed partial class LiveTvChannelService(
             if (patch.Number is { } number && number != before.Channel.Number)
             {
                 if (number < 1)
-                    return Invalid<ChannelView>(new FieldError("number", "The number must be at least 1."));
+                    return Invalid<ChannelView>(NumberTooLow());
                 if (await NumberTakenAsync(db, number, channelId, cancellationToken).ConfigureAwait(false))
                     return NumberTaken<ChannelView>();
             }
             if (ownerChange)
             {
                 if (!await ActiveUsersAsync(db, [patch.OwnerUserId!.Value], cancellationToken).ConfigureAwait(false))
-                    return Invalid<ChannelView>(new FieldError("ownerUserId", "The owner must be an existing, active user."));
+                    return Invalid<ChannelView>(new FieldError("ownerUserId", "The owner must be an existing, active user.",
+                        ProblemText.Of("problems.request.invalid.livetv_owner")));
                 channel.OwnerUserId = patch.OwnerUserId!.Value;
                 channel.RatingStale = true;
             }
@@ -171,7 +175,7 @@ public sealed partial class LiveTvChannelService(
             {
                 var wanted = memberIds.Distinct().ToHashSet();
                 if (!await ActiveUsersAsync(db, wanted, cancellationToken).ConfigureAwait(false))
-                    return Invalid<ChannelView>(new FieldError("memberIds", "Every member must be an existing, active user."));
+                    return Invalid<ChannelView>(InactiveMembers());
                 var current = await db.ChannelMembers.Where(m => m.ChannelId == channelId).ToListAsync(cancellationToken).ConfigureAwait(false);
                 db.ChannelMembers.RemoveRange(current.Where(m => !wanted.Contains(m.UserId)));
                 db.ChannelMembers.AddRange(wanted.Except(current.Select(m => m.UserId)).Select(m => new ChannelMember { ChannelId = channelId, UserId = m }));
@@ -250,7 +254,8 @@ public sealed partial class LiveTvChannelService(
         if (row is null || !ChannelAccess.CanSee(viewer, row.Audience))
             return NotFound<T>();
         if (edit && !CanEdit(viewer, row.Channel.OwnerUserId))
-            return LiveTvResult<T>.Fail(StatusCodes.Status403Forbidden, LiveTvErrors.EditForbidden, "Only the owner and admins edit this channel.");
+            return LiveTvResult<T>.Fail(StatusCodes.Status403Forbidden, LiveTvErrors.EditForbidden, "Only the owner and admins edit this channel.",
+                ProblemText.Of("problems.channel.edit_forbidden"));
         return null;
     }
 
@@ -265,8 +270,19 @@ public sealed partial class LiveTvChannelService(
     private static LiveTvResult<T> NumberTaken<T>() =>
         LiveTvResult<T>.Fail(StatusCodes.Status409Conflict, LiveTvErrors.NumberTaken, "Another channel has this number.");
 
-    private static LiveTvResult<T> Invalid<T>(FieldError error) =>
-        LiveTvResult<T>.Fail(StatusCodes.Status400BadRequest, LiveTvFields.RequestInvalid, error.Message);
+    private static LiveTvResult<T> Invalid<T>(FieldError error) => error.Fail<T>(LiveTvFields.RequestInvalid);
+
+    private static FieldError NumberTooLow() =>
+        new("number", "The number must be at least 1.", ProblemText.Of("problems.request.invalid.livetv_channel_number", ("min", 1)));
+
+    private static FieldError InactiveMembers() =>
+        new("memberIds", "Every member must be an existing, active user.", ProblemText.Of("problems.request.invalid.livetv_members"));
+
+    internal static ProblemText NameLength(int max) => ProblemText.Of("problems.request.invalid.livetv_name_length", ("max", max));
+
+    internal static ProblemText UnknownChoice => ProblemText.Of("problems.request.invalid.livetv_unknown_choice");
+
+    private static ProblemText Language => ProblemText.Of("problems.request.invalid.livetv_language", ("max", UserShowPrefs.MaxLanguageLength));
 
     private async Task<ChannelView> ViewAsync(SnugshelfDbContext db, ItemViewer viewer, ChannelWithAudience row, CancellationToken cancellationToken)
     {
@@ -290,34 +306,37 @@ public sealed partial class LiveTvChannelService(
     private FieldError? Validate(Snugshelf.Core.Entities.Channel channel)
     {
         if (channel.Name.Length is 0 or > Snugshelf.Core.Entities.Channel.MaxNameLength)
-            return new("name", $"1 to {Snugshelf.Core.Entities.Channel.MaxNameLength} characters.");
+            return new("name", $"1 to {Snugshelf.Core.Entities.Channel.MaxNameLength} characters.", NameLength(Snugshelf.Core.Entities.Channel.MaxNameLength));
         if (channel.Description is { Length: > Snugshelf.Core.Entities.Channel.MaxDescriptionLength })
-            return new("description", $"At most {Snugshelf.Core.Entities.Channel.MaxDescriptionLength} characters.");
+            return new("description", $"At most {Snugshelf.Core.Entities.Channel.MaxDescriptionLength} characters.",
+                ProblemText.Of("problems.request.invalid.livetv_too_long", ("max", Snugshelf.Core.Entities.Channel.MaxDescriptionLength)));
         if (!Enum.IsDefined(channel.Visibility))
-            return new("visibility", "Unknown visibility.");
+            return new("visibility", "Unknown visibility.", UnknownChoice);
         if (!Enum.IsDefined(channel.Playback))
-            return new("playback", "Unknown playback.");
+            return new("playback", "Unknown playback.", UnknownChoice);
         if (channel.TimeZone.Length > Snugshelf.Core.Entities.Channel.MaxTimeZoneLength
             || CronPlan.ResolveZone(channel.TimeZone, null, new List<string>()) is null)
-            return new("timeZone", "Not an IANA time zone.");
+            return new("timeZone", "Not an IANA time zone.", ProblemText.Of("problems.request.invalid.livetv_time_zone"));
         if (channel.RoundStartMinutes is { } minutes && !RoundStartChoices.Contains(minutes))
-            return new("roundStartMinutes", "One of 5, 6, 10, 12, 15, 20, 30 or 60.");
+            return new("roundStartMinutes", "One of 5, 6, 10, 12, 15, 20, 30 or 60.",
+                ProblemText.Of("problems.request.invalid.livetv_round_start", ("allowed", string.Join(", ", RoundStartChoices))));
         if (!IsProfile(channel.ProfileKey))
-            return new("profileKey", "Not a profile of LiveTv:Profiles.");
+            return new("profileKey", "Not a profile of LiveTv:Profiles.", ProblemText.Of("problems.request.invalid.livetv_profile"));
         if (channel.LowProfileKey is { } low && !IsProfile(low))
-            return new("lowProfileKey", "Not a profile of LiveTv:Profiles.");
+            return new("lowProfileKey", "Not a profile of LiveTv:Profiles.", ProblemText.Of("problems.request.invalid.livetv_profile"));
         if (channel.AudioLanguage is { } audio && !IsLanguage(audio))
-            return new("audioLanguage", $"A language code of 1 to {UserShowPrefs.MaxLanguageLength} letters or '-'.");
+            return new("audioLanguage", $"A language code of 1 to {UserShowPrefs.MaxLanguageLength} letters or '-'.", Language);
         if (!Enum.IsDefined(channel.SubtitleRule))
-            return new("subtitleRule", "Unknown subtitle rule.");
+            return new("subtitleRule", "Unknown subtitle rule.", UnknownChoice);
         if (channel.SubtitleLanguage is { } subtitle && !IsLanguage(subtitle))
-            return new("subtitleLanguage", $"A language code of 1 to {UserShowPrefs.MaxLanguageLength} letters or '-'.");
+            return new("subtitleLanguage", $"A language code of 1 to {UserShowPrefs.MaxLanguageLength} letters or '-'.", Language);
         if (channel.SubtitleRule == ChannelSubtitleRule.Language && channel.SubtitleLanguage is null)
-            return new("subtitleLanguage", "The subtitle rule 'language' needs a subtitle language.");
+            return new("subtitleLanguage", "The subtitle rule 'language' needs a subtitle language.",
+                ProblemText.Of("problems.request.invalid.livetv_subtitle_language_required"));
         if (!Enum.IsDefined(channel.LogoPosition))
-            return new("logoPosition", "Unknown logo position.");
+            return new("logoPosition", "Unknown logo position.", UnknownChoice);
         if (!Enum.IsDefined(channel.LogoMode))
-            return new("logoMode", "Unknown logo mode.");
+            return new("logoMode", "Unknown logo mode.", UnknownChoice);
         return null;
     }
 
@@ -331,7 +350,7 @@ public sealed partial class LiveTvChannelService(
         foreach (var name in patch.Clear ?? [])
         {
             if (name is null || !ChannelClearableFields.All.Contains(name))
-                return new("clear", $"'{name}' cannot be cleared.");
+                return new("clear", $"'{name}' cannot be cleared.", ProblemText.Of("problems.request.invalid.livetv_clear_unknown", ("name", name ?? "")));
             var alsoSet = name switch
             {
                 ChannelClearableFields.Description => patch.Description is not null,
@@ -341,7 +360,7 @@ public sealed partial class LiveTvChannelService(
                 _ => patch.SubtitleLanguage is not null,
             };
             if (alsoSet)
-                return new(name, "Set and cleared at once.");
+                return new(name, "Set and cleared at once.", ProblemText.Of("problems.request.invalid.livetv_set_and_cleared"));
         }
         return null;
     }

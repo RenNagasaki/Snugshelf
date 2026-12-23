@@ -74,6 +74,13 @@ plan `docs/plans/2026-12-02-m6-schedule.md` (archived after the merge). Endpoint
   `RatingStale` and requests `RebuildFrom(now)`. `now` reads raw program rows (at most 4 queries); `GET /channels` and
   `GET /guide` fold groups (`ProgramGroups`, group ids grow with time inside a channel).
 
+## Problem texts (D173)
+
+- Defaults of every Live TV code (`channel.*`, `schedule.invalid`, `logo.*`, `livetv.*`, `filler_preset.*`) and the site keys live in `Server/Localization/Texts/<lang>/problems.livetv.json`; codes of other areas get only `livetv_`-prefixed variants (`problems.request.invalid.livetv_*`, `request.not_found.livetv_*`, `server.unavailable.livetv_stream`, `request.not_implemented.livetv_runs`).
+- `LiveTvResult<T>` is an `IProblemOutcome` with `Text`/`Fields`; `LiveTvResult<T>.Fail(IProblemOutcome)` copies another failure (a `PlaybackFailure` or another `LiveTvResult`) with its text, so every hand-over keeps it (`LiveViewerActions`, `LiveHlsPlayHandler.Fail`, `StitchPlayHandler`, `IptvGuideReader`).
+- `FieldError(Field, Text, Problem)`: every validation error carries its site key; `FieldError.Fail<T>(code)` and `LiveTvFields.Fail` keep the message `path: text` (so `ChannelEndpoints.Problem` still writes the extension `field` with the bracket path) and add `errors[LiveTvFields.FormPath(path)]` (the form field name, a dot path: `blocks.0.entries.1.count`) with the same text as `detail`.
+- Tests: `IntegrationTests/LiveTv/LiveTvProblemTextTests` (site key and default by locale and header, `errors` of `createChannel`, `updateChannel`, `replaceChannelSchedule`, stream limit of a live play), `Iptv/IptvProblemTextTests`.
+
 ## Pitfalls
 - **Whole milliseconds:** every program boundary and in/out point is a whole ms (`EngineTime`); Postgres stores us,
   SQLite ticks, so anything finer would read back differently and break resume equality.

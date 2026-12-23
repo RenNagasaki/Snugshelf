@@ -67,6 +67,6 @@ public static class ServerSettingsEndpoints
         var (view, error) = await settings.ReplaceAsync(request, cancellationToken);
         return view is not null
             ? TypedResults.Ok(view)
-            : ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, error!);
+            : ApiProblem.Create(StatusCodes.Status400BadRequest, error!.Code, error.Message, text: error.Text!);
     }
 }

@@ -61,7 +61,7 @@ public static class ApiKeyEndpoints
             return ApiProblem.NotSignedIn();
         var result = await keys.CreateAsync(userId, request.Name, context.Connection.RemoteIpAddress, cancellationToken);
         if (result.Key is not { } created)
-            return ApiProblem.Create(result.Status, result.Code!, result.Title!);
+            return ApiProblem.From(result);
         // The plaintext key appears only in this answer.
         context.Response.Headers.CacheControl = "no-store";
         return TypedResults.Created((string?)null, created);

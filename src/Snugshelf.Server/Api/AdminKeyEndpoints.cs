@@ -43,6 +43,6 @@ public static class AdminKeyEndpoints
         }
         return result.RetryAfter is { } wait
             ? ThrottledProblem.Create(context, wait)
-            : ApiProblem.Create(result.Status, result.Code!, result.Title!);
+            : ApiProblem.From(result);
     }
 }

@@ -41,6 +41,6 @@ public static class AppearanceEndpoints
         var (view, error) = await appearance.ReplaceAsync(request, cancellationToken);
         return view is not null
             ? TypedResults.Ok(view)
-            : ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, error!);
+            : ApiProblem.Create(StatusCodes.Status400BadRequest, error!.Code, error.Message, text: error.Text!);
     }
 }

@@ -5,6 +5,7 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Problems;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Playback;
@@ -213,7 +214,8 @@ public static class LiveStreamEndpoints
         if (!allowed.Succeeded)
             return ChannelEndpoints.Problem(allowed);
         if (profile is not null && !string.Equals(profile, viewer.Profile, StringComparison.Ordinal))
-            return ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "This is not the viewer's profile.");
+            return ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "This is not the viewer's profile.",
+                text: ProblemText.Of("problems.request.not_found.livetv_viewer_profile"));
         return null;
     }
 
@@ -254,13 +256,21 @@ public static class LiveStreamEndpoints
         var status = answer.Status == StatusCodes.Status200OK ? StatusCodes.Status404NotFound : answer.Status;
         if (status == StatusCodes.Status503ServiceUnavailable)
             ApiProblem.SetRetryAfter(context.Response, TimeSpan.FromSeconds(2));
-        return ApiProblem.Create(status, answer.Code ?? ProblemCodes.ForStatus(status), status switch
+        var code = answer.Code ?? ProblemCodes.ForStatus(status);
+        var title = status switch
         {
             StatusCodes.Status404NotFound => "Not found.",
             StatusCodes.Status503ServiceUnavailable => "The live stream is not available.",
             _ => "The live stream request was refused.",
-        });
+        };
+        return code switch
+        {
+            LiveStreamCodes.NotFound => ApiProblem.Create(status, code, title, text: ProblemText.Of("problems.request.not_found.livetv_stream")),
+            LiveStreamCodes.Unavailable => ApiProblem.Create(status, code, title, text: ProblemText.Of("problems.server.unavailable.livetv_stream")),
+            _ => ApiProblem.Create(status, code, title),
+        };
     }
 
-    private static ProblemHttpResult NotFound() => ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "Segment not found.");
+    private static ProblemHttpResult NotFound() =>
+        ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "Segment not found.", text: ProblemText.Of("problems.request.not_found.livetv_stream"));
 }

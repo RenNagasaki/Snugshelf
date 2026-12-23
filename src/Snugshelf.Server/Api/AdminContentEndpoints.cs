@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Problems;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
@@ -33,9 +34,10 @@ public static class AdminContentEndpoints
     {
         var parsedSort = AdminContentSort.Title;
         if (!string.IsNullOrEmpty(sort) && (!Enum.TryParse(sort, ignoreCase: true, out parsedSort) || !Enum.IsDefined(parsedSort) || int.TryParse(sort, out _)))
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown sort '{sort}'.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown sort '{sort}'.",
+                text: ProblemText.Of("problems.item.field_invalid.admin_content_sort", ("sort", sort)));
         var request = new AdminContentQuery(libraryId, query, unmatched ?? false, parsedSort, desc ?? false, page ?? 1, pageSize ?? AdminContentService.DefaultPageSize);
         var result = await service.ListAsync(SnugshelfClaims.UserId(user) ?? Guid.Empty, request, cancellationToken);
-        return result.Value is { } value ? ImageEtag.Cached(context, value) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } value ? ImageEtag.Cached(context, value) : ApiProblem.From(result);
     }
 }

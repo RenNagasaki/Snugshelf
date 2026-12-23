@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Snugshelf.Core.Problems;
 using Snugshelf.Integrations.Arr;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
@@ -116,33 +117,33 @@ public static class ArrEndpoints
         var result = await instances.CreateAsync(input, actorId, context.Connection.RemoteIpAddress?.ToString(), cancellationToken);
         return result.Value is { } created
             ? TypedResults.Created($"integrations/arr/{created.Instance.Id}", created)
-            : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<ArrInstanceView>, ProblemHttpResult>> UpdateAsync(
         Guid id, ArrInstanceInput input, ArrInstanceService instances, CancellationToken cancellationToken)
     {
         var result = await instances.UpdateAsync(id, input, cancellationToken);
-        return result.Value is { } view ? TypedResults.Ok(view) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } view ? TypedResults.Ok(view) : ApiProblem.From(result);
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(Guid id, ArrInstanceService instances, CancellationToken cancellationToken)
     {
         var result = await instances.DeleteAsync(id, cancellationToken);
-        return result.Value is not null ? TypedResults.NoContent() : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is not null ? TypedResults.NoContent() : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<ArrTestResult>, ProblemHttpResult>> TestAsync(Guid id, ArrInstanceService instances, CancellationToken cancellationToken)
     {
         var result = await instances.TestAsync(id, cancellationToken);
-        return result.Value is { } test ? TypedResults.Ok(test) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } test ? TypedResults.Ok(test) : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<IReadOnlyList<ArrLibraryCoverageView>>, ProblemHttpResult>> ListLibraryCoverageAsync(
         ArrInstanceService instances, CancellationToken cancellationToken)
     {
         var result = await instances.ListLibraryCoverageAsync(cancellationToken);
-        return result.Value is { } coverage ? TypedResults.Ok(coverage) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } coverage ? TypedResults.Ok(coverage) : ApiProblem.From(result);
     }
 
     private static async Task<Results<Created<ArrRequestTargetView>, ProblemHttpResult>> CreateTargetAsync(
@@ -151,21 +152,21 @@ public static class ArrEndpoints
         var result = await instances.CreateTargetAsync(id, input, cancellationToken);
         return result.Value is { } target
             ? TypedResults.Created($"integrations/arr/targets/{target.Id}", target)
-            : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<ArrRequestTargetView>, ProblemHttpResult>> UpdateTargetAsync(
         Guid targetId, ArrRequestTargetInput input, ArrInstanceService instances, CancellationToken cancellationToken)
     {
         var result = await instances.UpdateTargetAsync(targetId, input, cancellationToken);
-        return result.Value is { } target ? TypedResults.Ok(target) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } target ? TypedResults.Ok(target) : ApiProblem.From(result);
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteTargetAsync(
         Guid targetId, ArrInstanceService instances, CancellationToken cancellationToken)
     {
         var result = await instances.DeleteTargetAsync(targetId, cancellationToken);
-        return result.Value is not null ? TypedResults.NoContent() : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is not null ? TypedResults.NoContent() : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<ArrWebhookSecret>, ProblemHttpResult>> RenewSecretAsync(
@@ -174,7 +175,7 @@ public static class ArrEndpoints
         if (SnugshelfClaims.UserId(user) is not { } actorId)
             return ApiProblem.NotSignedIn();
         var result = await instances.RenewWebhookSecretAsync(id, actorId, context.Connection.RemoteIpAddress?.ToString(), cancellationToken);
-        return result.Value is { } secret ? TypedResults.Ok(secret) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } secret ? TypedResults.Ok(secret) : ApiProblem.From(result);
     }
 
     /// <summary>
@@ -203,7 +204,7 @@ public static class ArrEndpoints
         throttle.RecordSuccess(key);
 
         if (context.Request.ContentLength > MaxWebhookBytes)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, WebhookPayloadInvalidCode, "The payload is too large.");
+            return PayloadTooLarge();
         JsonDocument document;
         try
         {
@@ -213,7 +214,7 @@ public static class ArrEndpoints
             while ((read = await context.Request.Body.ReadAsync(buffer, cancellationToken)) > 0)
             {
                 if (limited.Length + read > MaxWebhookBytes)
-                    return ApiProblem.Create(StatusCodes.Status400BadRequest, WebhookPayloadInvalidCode, "The payload is too large.");
+                    return PayloadTooLarge();
                 limited.Write(buffer, 0, read);
             }
             limited.Position = 0;
@@ -221,10 +222,15 @@ public static class ArrEndpoints
         }
         catch (JsonException)
         {
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, WebhookPayloadInvalidCode, "The payload is not JSON.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, WebhookPayloadInvalidCode, "The payload is not JSON.",
+                text: ProblemText.Of("problems.arr.webhook_payload_invalid.not_json"));
         }
         using (document)
             return TypedResults.Ok(await receiver.HandleAsync(instanceId, document.RootElement, cancellationToken));
     }
+
+    private static ProblemHttpResult PayloadTooLarge() =>
+        ApiProblem.Create(StatusCodes.Status400BadRequest, WebhookPayloadInvalidCode, "The payload is too large.",
+            text: ProblemText.Of("problems.arr.webhook_payload_invalid.too_large", ("megabytes", MaxWebhookBytes / (1024 * 1024))));
 
 }

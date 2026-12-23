@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using Microsoft.Extensions.Options;
 using Snugshelf.Core.Configuration;
+using Snugshelf.Core.Problems;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Configuration;
 
@@ -100,12 +101,18 @@ public static class SnugshelfRateLimiting
 
     internal static string Address(HttpContext context) => "ip:" + NetworkPolicy.PartitionKey(context.Connection.RemoteIpAddress);
 
-    /// <summary>429 als problem+json mit <c>code</c> und <c>Retry-After</c> in Sekunden.</summary>
+    /// <summary>429 als problem+json mit <c>code</c> und <c>Retry-After</c> in Sekunden, <c>detail</c> in the header language.</summary>
     internal static async Task RejectAsync(HttpContext context, RateLimitLease lease)
     {
-        if (lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-            ApiProblem.SetRetryAfter(context.Response, retryAfter);
-        await ApiProblem.WriteAsync(context, StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyRequests, "Too many requests.").ConfigureAwait(false);
+        ProblemLanguage.UseHeaderOnly(context);
+        if (!lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            await ApiProblem.WriteAsync(context, StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyRequests, "Too many requests.").ConfigureAwait(false);
+            return;
+        }
+        ApiProblem.SetRetryAfter(context.Response, retryAfter);
+        await ApiProblem.WriteAsync(context, StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyRequests, "Too many requests.",
+            text: ProblemText.Of("problems.request.rate_limited.retry_after", ("seconds", ApiProblem.RetryAfterSeconds(retryAfter)))).ConfigureAwait(false);
     }
 }
 

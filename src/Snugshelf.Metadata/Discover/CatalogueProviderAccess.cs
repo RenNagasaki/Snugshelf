@@ -6,6 +6,7 @@ using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Catalogue.Providers;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Metadata.Providers;
+using Snugshelf.Core.Problems;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.Metadata.Discover;
@@ -30,8 +31,8 @@ public interface ICatalogueProviders
     ICatalogueProvider? Find(string id);
 }
 
-/// <summary>Why a catalogue call is refused, as a problem answer.</summary>
-public sealed record CatalogueRefusal(int Status, string Code, string Message);
+/// <summary>Why a catalogue call is refused, as a problem answer with its server text (D173).</summary>
+public sealed record CatalogueRefusal(int Status, string Code, string Message, ProblemText? Text = null);
 
 /// <summary>An active catalogue provider with its registry entry.</summary>
 public sealed record ActiveCatalogueProvider(CatalogueProviderInfo Info, ICatalogueProvider Provider);
@@ -45,16 +46,19 @@ public sealed record ActiveCatalogueProvider(CatalogueProviderInfo Info, ICatalo
 public sealed class CatalogueAccess(ICatalogueProviderRegistry registry, ICatalogueProviders providers, IProviderSnapshots snapshots)
 {
     public static readonly CatalogueRefusal FeatureOff =
-        new(StatusCodes.Status409Conflict, CatalogueErrors.FeatureUnavailable, "No catalogue provider is active.");
+        new(StatusCodes.Status409Conflict, CatalogueErrors.FeatureUnavailable, "No catalogue provider is active.",
+            ProblemText.Of("problems.feature.unavailable.catalogue_off"));
 
     public static readonly CatalogueRefusal NotFound =
-        new(StatusCodes.Status404NotFound, CatalogueErrors.NotFound, "No active catalogue serves this title.");
+        new(StatusCodes.Status404NotFound, CatalogueErrors.NotFound, "No active catalogue serves this title.",
+            ProblemText.Of("problems.discover.not_found.not_served"));
 
     public static readonly CatalogueRefusal Invalid =
         new(StatusCodes.Status400BadRequest, CatalogueErrors.IdInvalid, "catalogueId is <provider>:<key> with a key the provider accepts.");
 
     public static readonly CatalogueRefusal Unavailable =
-        new(StatusCodes.Status503ServiceUnavailable, MetadataRefreshJobHandler.ProviderUnavailableNotice, "The catalogue provider is not reachable.");
+        new(StatusCodes.Status503ServiceUnavailable, MetadataRefreshJobHandler.ProviderUnavailableNotice, "The catalogue provider is not reachable.",
+            ProblemText.Of("problems.metadata.provider_unavailable.discover_catalogue"));
 
     public ICatalogueProviderRegistry Registry => registry;
 

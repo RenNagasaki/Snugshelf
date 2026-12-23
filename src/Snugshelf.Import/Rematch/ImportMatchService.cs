@@ -5,6 +5,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Import.Runs;
 using Snugshelf.Import.Sources;
@@ -32,7 +33,8 @@ public sealed class ImportMatchService(IDbContextFactory<SnugshelfDbContext> con
         if (!string.IsNullOrEmpty(cursor))
         {
             if (!Guid.TryParse(cursor, out var parsed))
-                return ImportResult<ImportSourceItemPage>.Fail(StatusCodes.Status400BadRequest, ImportSourceService.BadRequestCode, "The cursor is invalid.");
+                return ImportResult<ImportSourceItemPage>.Fail(StatusCodes.Status400BadRequest, ImportSourceService.BadRequestCode, "The cursor is invalid.",
+                    ProblemText.Of("problems.request.invalid.import_cursor"));
             after = parsed;
         }
         var take = Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit);
@@ -94,7 +96,8 @@ public sealed class ImportMatchService(IDbContextFactory<SnugshelfDbContext> con
         ArgumentNullException.ThrowIfNull(batch);
         var entries = batch.Items ?? [];
         if (entries.Count > MaxBatch)
-            return ManualMatchBatchResult.Fail(StatusCodes.Status400BadRequest, ImportErrors.BatchTooLarge, $"At most {MaxBatch} assignments at once.");
+            return ManualMatchBatchResult.Fail(StatusCodes.Status400BadRequest, ImportErrors.BatchTooLarge, $"At most {MaxBatch} assignments at once.",
+                ProblemText.Of("problems.import.batch_too_large.limit", ("max", MaxBatch)));
         if (entries.GroupBy(e => e.SourceItemId).FirstOrDefault(g => g.Count() > 1) is { } twice)
             return ManualMatchBatchResult.Fail(StatusCodes.Status400BadRequest, ImportErrors.BatchDuplicate, $"The source item {twice.Key} is given twice.");
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -118,9 +121,11 @@ public sealed class ImportMatchService(IDbContextFactory<SnugshelfDbContext> con
                 errors.Add(new ManualMatchBatchError(entry.SourceItemId, code));
         }
         if (errors.Count > 0)
-            return ManualMatchBatchResult.Fail(StatusCodes.Status400BadRequest, ImportErrors.BatchInvalid, "Some assignments are invalid, none was applied.", errors);
+            return ManualMatchBatchResult.Fail(StatusCodes.Status400BadRequest, ImportErrors.BatchInvalid, "Some assignments are invalid, none was applied.",
+                ProblemText.Of("problems.import.batch_invalid.count", ("count", errors.Count)), errors);
         if (entries.Count == 0)
-            return ManualMatchBatchResult.Fail(StatusCodes.Status400BadRequest, ImportSourceService.BadRequestCode, "The list is empty.");
+            return ManualMatchBatchResult.Fail(StatusCodes.Status400BadRequest, ImportSourceService.BadRequestCode, "The list is empty.",
+                ProblemText.Of("problems.request.invalid.import_match_empty"));
         var job = await EnqueueAsync(new ImportRematchJobParameters(Assignments: [.. entries]), cancellationToken).ConfigureAwait(false);
         return new ManualMatchBatchResult(job, StatusCodes.Status202Accepted, null, null, []);
     }
@@ -173,9 +178,15 @@ public sealed class ImportMatchService(IDbContextFactory<SnugshelfDbContext> con
     }
 }
 
-/// <summary>Ergebnis der Sammel-Route: Job oder Fehler, bei <see cref="ImportErrors.BatchInvalid"/> je Eintrag.</summary>
-public sealed record ManualMatchBatchResult(JobEnqueueResult? Job, int Status, string? Code, string? Message, IReadOnlyList<ManualMatchBatchError> Errors)
+/// <summary>
+/// Ergebnis der Sammel-Route: Job oder Fehler, bei <see cref="ImportErrors.BatchInvalid"/> je Eintrag. <see cref="Errors"/>
+/// stays the problem's <c>errors</c> list; <see cref="Text"/> is the server text of its <c>detail</c> (D173).
+/// </summary>
+public sealed record ManualMatchBatchResult(JobEnqueueResult? Job, int Status, string? Code, string? Message, IReadOnlyList<ManualMatchBatchError> Errors,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
-    public static ManualMatchBatchResult Fail(int status, string code, string message, IReadOnlyList<ManualMatchBatchError>? errors = null) =>
-        new(null, status, code, message, errors ?? []);
+    public static ManualMatchBatchResult Fail(int status, string code, string message) => new(null, status, code, message, []);
+
+    public static ManualMatchBatchResult Fail(int status, string code, string message, ProblemText text, IReadOnlyList<ManualMatchBatchError>? errors = null) =>
+        new(null, status, code, message, errors ?? [], text);
 }

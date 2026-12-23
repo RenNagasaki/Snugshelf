@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
@@ -14,7 +15,11 @@ using Snugshelf.Server.Http;
 namespace Snugshelf.Server.DeviceCodes;
 
 /// <summary>Error of a device code call: status, problem code and, for 429, the wait.</summary>
-public sealed record DeviceCodeError(int Status, string Code, string Title, TimeSpan? RetryAfter = null);
+public sealed record DeviceCodeError(int Status, string Code, string Title, TimeSpan? RetryAfter = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
+{
+    string? IProblemOutcome.Message => Title;
+}
 
 /// <summary>Value of a successful device code call or its error.</summary>
 public sealed record DeviceCodeResult<T>(T? Value, DeviceCodeError? Error)
@@ -40,6 +45,9 @@ public sealed partial class DeviceCodeService(
     private const int MaxUserCodeAttempts = 10;
     private const int MaxDeviceCodeInputLength = 200;
 
+    /// <summary>The JSON body path of the user code (<see cref="UserCodeRequest"/>, field <c>userCode</c> of the <c>link</c> form).</summary>
+    public const string UserCodeField = "userCode";
+
     // Starts run one at a time (one instance, D26): the caps and the user code uniqueness are exact.
     private readonly SemaphoreSlim _starts = new(1, 1);
 
@@ -50,16 +58,19 @@ public sealed partial class DeviceCodeService(
         ArgumentNullException.ThrowIfNull(verificationUri);
         var name = Clip(request.DeviceName, Device.MaxNameLength);
         if (name is null)
-            return BadRequest("deviceName is required.");
+            return BadRequest("deviceName is required.", ProblemText.Of("problems.request.invalid.auth_device_name_required"));
         if (DisplayText.HasHiddenCharacters(name))
-            return BadRequest("deviceName must not contain control or format characters.");
+            return BadRequest("deviceName must not contain control or format characters.",
+                ProblemText.Of("problems.request.invalid.auth_device_name_hidden_characters"));
         var appVersion = Clip(request.AppVersion, Device.MaxAppVersionLength);
         if (appVersion is not null && DisplayText.HasHiddenCharacters(appVersion))
-            return BadRequest("appVersion must not contain control or format characters.");
+            return BadRequest("appVersion must not contain control or format characters.",
+                ProblemText.Of("problems.request.invalid.auth_app_version_hidden_characters"));
         // "$" of the pattern also matches before a final newline.
         if (request.Platform is not { } platform || !PlatformRegex().IsMatch(platform) || platform.EndsWith('\n')
             || platform is DevicePlatforms.ApiKey or DevicePlatforms.Web)
-            return BadRequest("platform must be lowercase [a-z0-9-] of 1 to 40 characters and not api-key or web.");
+            return BadRequest("platform must be lowercase [a-z0-9-] of 1 to 40 characters and not api-key or web.",
+                ProblemText.Of("problems.request.invalid.auth_platform_invalid"));
 
         var partition = NetworkPolicy.PartitionKey(address);
         await _starts.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -70,9 +81,9 @@ public sealed partial class DeviceCodeService(
             var open = Open(db, now);
             if (await CapReachedAsync(open.Where(c => c.RequestPartition == partition), limits.MaxOpenPerPartition, now, cancellationToken)
                     .ConfigureAwait(false) is { } partitionWait)
-                return Throttled(partitionWait);
+                return CapReached(partitionWait);
             if (await CapReachedAsync(open, limits.MaxOpenTotal, now, cancellationToken).ConfigureAwait(false) is { } totalWait)
-                return Throttled(totalWait);
+                return CapReached(totalWait);
 
             var userCode = await NewUserCodeAsync(open, cancellationToken).ConfigureAwait(false);
             var deviceCode = System.Buffers.Text.Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(DeviceCodeRules.DeviceCodeBytes));
@@ -291,13 +302,22 @@ public sealed partial class DeviceCodeService(
         return string.IsNullOrEmpty(trimmed) ? null : trimmed.Length > max ? trimmed[..max] : trimmed;
     }
 
-    private static DeviceCodeError BadRequest(string title) => new(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, title);
+    private static DeviceCodeError BadRequest(string title, ProblemText text) => new(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, title, Text: text);
 
     private static DeviceCodeError Throttled(TimeSpan wait) =>
-        new(StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyAttempts, "Too many attempts. Try again later.", wait);
+        new(StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyAttempts, "Too many attempts. Try again later.", wait, ThrottledProblem.Text(wait));
 
-    private static DeviceCodeError CodeInvalid() =>
-        new(StatusCodes.Status400BadRequest, ProblemCodes.CodeInvalid, "The code is unknown, expired or already used.");
+    private static DeviceCodeError CapReached(TimeSpan wait) =>
+        new(StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyAttempts, "Too many attempts. Try again later.", wait,
+            ProblemText.Of("problems.auth.too_many_attempts.device_codes_open", ("seconds", ApiProblem.RetryAfterSeconds(wait))));
+
+    /// <summary>The user code of <c>lookup</c>, <c>approve</c> and <c>deny</c> is wrong: the form shows it at its field <c>userCode</c>.</summary>
+    private static DeviceCodeError CodeInvalid()
+    {
+        var text = ProblemText.Of("problems.auth.code_invalid.user_code");
+        return new(StatusCodes.Status400BadRequest, ProblemCodes.CodeInvalid, "The code is unknown, expired or already used.", Text: text,
+            Fields: [new ProblemField(UserCodeField, text)]);
+    }
 
     private static AuthResult DeviceCodeInvalid() =>
         AuthResult.Fail(StatusCodes.Status400BadRequest, ProblemCodes.DeviceCodeInvalid, "The device code is unknown, expired or no longer valid.");

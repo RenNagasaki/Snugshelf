@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Problems;
 
 namespace Snugshelf.Core.Metadata;
 
@@ -50,8 +51,11 @@ public static class LibrarySettingsErrors
     public const string SettingsInvalid = "library.settings_invalid";
 }
 
-/// <summary>Eine abgelehnte Einstellung, wird 400 mit <see cref="Code"/>.</summary>
-public sealed record SettingsError(string Code, string Message);
+/// <summary>
+/// Eine abgelehnte Einstellung, wird 400 mit <see cref="Code"/>. <see cref="Text"/> is the server text of the site (D173),
+/// <see cref="Field"/> the refused settings key as validated (relative, never prefixed; the consumer sets the JSON path).
+/// </summary>
+public sealed record SettingsError(string Code, string Message, ProblemText? Text = null, ProblemField? Field = null);
 
 /// <summary>
 /// Prüft die Einstellungen in <c>Library.Settings</c> und <c>Item.ExtraJson</c>, die das Metadaten-Modul auswertet

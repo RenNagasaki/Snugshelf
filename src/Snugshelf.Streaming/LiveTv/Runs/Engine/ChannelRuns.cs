@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
 using Snugshelf.Data.Playback;
@@ -220,7 +221,8 @@ public sealed partial class ChannelRuns(
         if (profile is null || await sources.ChannelAsync(channelId, cancellationToken).ConfigureAwait(false) is not { } channel)
             return LiveTvResult<LiveShiftStarted>.Fail(404, LiveTvErrors.ChannelNotFound, "Channel not found.");
         if (!await space.HasSpaceAsync(cancellationToken).ConfigureAwait(false))
-            return LiveTvResult<LiveShiftStarted>.Fail(429, LiveTvErrors.Capacity, "No space for a timeshift stream.");
+            return LiveTvResult<LiveShiftStarted>.Fail(429, LiveTvErrors.Capacity, "No space for a timeshift stream.",
+                ProblemText.Of("problems.livetv.capacity.timeshift"));
         var rev = ShiftRevision.Of(viewerId, at);
         var folder = Path.Combine(Root, "shift", viewerId.ToString("N"), rev);
         var run = new ChannelRun($"shift:{viewerId:N}:{rev}", channel, profile.Key, profile, new SegmentGrid(at, Live.SegmentSeconds), folder,
@@ -241,7 +243,8 @@ public sealed partial class ChannelRuns(
         {
             if (_shifts.Remove(run))
                 await StopRunAsync(run).ConfigureAwait(false);
-            return LiveTvResult<LiveShiftStarted>.Fail(404, LiveStreamCodes.NotFound, "No program to play at this time.");
+            return LiveTvResult<LiveShiftStarted>.Fail(404, LiveStreamCodes.NotFound, "No program to play at this time.",
+                ProblemText.Of("problems.request.not_found.livetv_no_program"));
         }
         return LiveTvResult<LiveShiftStarted>.Ok(new LiveShiftStarted(rev, at));
     }
@@ -402,15 +405,16 @@ public sealed partial class ChannelRuns(
             {
                 var profile = Live.Profiles.FirstOrDefault(p => string.Equals(p.Key, profileKey, StringComparison.Ordinal));
                 if (profile is null)
-                    return LiveTvResult<ChannelRun>.Fail(404, LiveStreamCodes.NotFound, "Unknown live profile.");
+                    return LiveTvResult<ChannelRun>.Fail(404, LiveStreamCodes.NotFound, "Unknown live profile.",
+                        ProblemText.Of("problems.request.not_found.livetv_profile"));
                 if (await sources.ChannelAsync(channelId, cancellationToken).ConfigureAwait(false) is not { } channel)
                     return LiveTvResult<ChannelRun>.Fail(404, LiveTvErrors.ChannelNotFound, "Channel not found.");
                 if (!await space.HasSpaceAsync(cancellationToken).ConfigureAwait(false))
-                    return Capacity("No space in the transcode folder for a channel run.");
+                    return Capacity("No space in the transcode folder for a channel run.", ProblemText.Of("problems.livetv.capacity.transcode_space"));
                 if (_runs.Values.Count(r => r.State == LiveRunState.Running) >= MaxActiveChannels())
-                    return Capacity("LiveTv:MaxActiveChannels channel runs are running.");
+                    return Capacity("LiveTv:MaxActiveChannels channel runs are running.", ProblemText.Of("problems.livetv.capacity"));
                 if (!transitions.TryAcquireRunSlot(key))
-                    return Capacity("Playback:ServerMaxTranscodes is reached.");
+                    return Capacity("Playback:ServerMaxTranscodes is reached.", ProblemText.Of("problems.livetv.capacity.server_transcodes"));
                 existing = new ChannelRun(key, channel, profileKey, profile, new SegmentGrid(channel.Epoch, Live.SegmentSeconds),
                     Path.Combine(Root, channelId.ToString("N"), profileKey), now) { HoldsSlot = true, IdleSince = viewerId is null ? now : null };
                 _runs[key] = existing;
@@ -849,9 +853,9 @@ public sealed partial class ChannelRuns(
 
     private static LiveStreamAnswer Unavailable() => new(503, LiveStreamCodes.Unavailable);
 
-    private static LiveTvResult<ChannelRun> Capacity(string message) => LiveTvResult<ChannelRun>.Fail(429, LiveTvErrors.Capacity, message);
+    private static LiveTvResult<ChannelRun> Capacity(string message, ProblemText text) => LiveTvResult<ChannelRun>.Fail(429, LiveTvErrors.Capacity, message, text);
 
-    private static LiveTvResult<T> Fail<T>(LiveTvResult<ChannelRun> failed) => LiveTvResult<T>.Fail(failed.Status, failed.Code!, failed.Message ?? failed.Code!);
+    private static LiveTvResult<T> Fail<T>(LiveTvResult<ChannelRun> failed) => LiveTvResult<T>.Fail(failed);
 
     private static void InterlockedMax(ref int target, int value)
     {

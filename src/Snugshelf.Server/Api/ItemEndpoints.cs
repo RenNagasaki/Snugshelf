@@ -8,6 +8,7 @@ using Microsoft.OpenApi;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Problems;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Themes;
@@ -218,25 +219,27 @@ public static class ItemEndpoints
         var syncPoint = ItemService.SyncPoint(time.GetUtcNow());
         var wantedIds = ids is { Length: > 0 } ? ids.Distinct().ToList() : null;
         if (wantedIds is { Count: > ItemService.MaxLimit })
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"At most {ItemService.MaxLimit} ids.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"At most {ItemService.MaxLimit} ids.",
+                text: ProblemText.Of("problems.request.invalid.items_too_many_ids", ("max", ItemService.MaxLimit)));
         if (!TryParseKind(kind, kinds, out var parsedKind))
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown kind '{kind}'.");
+            return UnknownKind(kind);
         if (!TryParseEnum<ItemSort>(sort, out var parsedSort))
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown sort '{sort}'.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown sort '{sort}'.",
+                text: ProblemText.Of("problems.item.field_invalid.sort", ("value", sort)));
         if (await ViewerAsync(user, service, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var query = new ItemQuery(libraryId, parsedKind, parentId, genre, updatedSince, includeRemoved ?? false, cursor, limit,
             yearFrom, yearTo, watched, resolution, parsedSort ?? ItemSort.Title, desc ?? false, startAt, favorite, watchlist,
             personId is { Length: > 0 } ? personId : null, role, collectionId, Ids: wantedIds);
         var result = await service.ListAsync(viewer, query, cancellationToken);
-        return result.Value is { } page ? Synced(context, syncPoint, page) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } page ? Synced(context, syncPoint, page) : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<ItemIdList>, StatusCodeHttpResult, ProblemHttpResult>> IdsAsync(
         HttpContext context, ClaimsPrincipal user, ItemService service, IItemKinds kinds, Guid? libraryId, string? kind, CancellationToken cancellationToken)
     {
         if (!TryParseKind(kind, kinds, out var parsedKind))
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown kind '{kind}'.");
+            return UnknownKind(kind);
         if (await ViewerAsync(user, service, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         return Cached(context, await service.IdsAsync(viewer, libraryId, parsedKind, cancellationToken));
@@ -248,22 +251,23 @@ public static class ItemEndpoints
         CancellationToken cancellationToken)
     {
         if (!TryParseKind(kind, kinds, out var parsedKind))
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown kind '{kind}'.");
+            return UnknownKind(kind);
         if (!TryParseEnum<ItemFacetScope>(scope, out var parsedScope))
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown scope '{scope}' (grid, rules).");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown scope '{scope}' (grid, rules).",
+                text: ProblemText.Of("problems.item.field_invalid.scope", ("value", scope)));
         if (await ViewerAsync(user, service, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var query = new ItemQuery(libraryId, parsedKind, parentId, genre, null, includeRemoved ?? false, null, null, yearFrom, yearTo, watched, resolution,
             PersonIds: personId is { Length: > 0 } ? personId : null, Role: role, CollectionId: collectionId, FacetScope: parsedScope ?? ItemFacetScope.Grid);
         var result = await service.FacetsAsync(viewer, query, cancellationToken);
-        return result.Value is { } facets ? TypedResults.Ok(facets) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } facets ? TypedResults.Ok(facets) : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<ItemPage>, StatusCodeHttpResult, ProblemHttpResult>> UnmatchedAsync(
         Guid id, HttpContext context, ClaimsPrincipal user, ItemService service, string? cursor, int? limit, CancellationToken cancellationToken)
     {
         var result = await service.UnmatchedAsync(UserId(user), id, cursor, limit, cancellationToken);
-        return result.Value is { } page ? Cached(context, page) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } page ? Cached(context, page) : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<ItemView>, StatusCodeHttpResult, ProblemHttpResult>> GetAsync(
@@ -280,7 +284,7 @@ public static class ItemEndpoints
         if (await ViewerAsync(user, service, cancellationToken) is not { } viewer)
             return NotFound();
         var result = await service.ChildrenAsync(viewer, id, includeRemoved ?? false, updatedSince, cancellationToken);
-        return result.Value is { } children ? Synced(context, syncPoint, children) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } children ? Synced(context, syncPoint, children) : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<PlayTargetView>, ProblemHttpResult>> PlayTargetAsync(
@@ -291,7 +295,7 @@ public static class ItemEndpoints
         var result = await service.PlayTargetAsync(viewer, id, cancellationToken);
         if (result.Target is { } target)
             return TypedResults.Ok(target);
-        var problem = ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        var problem = ApiProblem.From(result);
         if (result.OpenSeasonId is { } openSeason)
             problem.ProblemDetails.Extensions[PlayTargetRules.OpenSeasonIdExtension] = openSeason;
         return problem;
@@ -384,7 +388,7 @@ public static class ItemEndpoints
         Guid id, ItemPatch patch, ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken)
     {
         var result = await service.PatchAsync(UserId(user), id, patch, cancellationToken);
-        return result.Value is { } item ? TypedResults.Ok(item) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } item ? TypedResults.Ok(item) : ApiProblem.From(result);
     }
 
     private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> RefreshAsync(
@@ -399,7 +403,7 @@ public static class ItemEndpoints
         Guid id, string? query, int? year, string? provider, HttpContext context, ClaimsPrincipal user, ItemService service, CancellationToken cancellationToken)
     {
         var result = await service.MatchCandidatesAsync(id, UserId(user), query, year, provider, cancellationToken);
-        return result.Value is { } candidates ? Cached(context, candidates) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } candidates ? Cached(context, candidates) : ApiProblem.From(result);
     }
 
     private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> PurgeAsync(
@@ -411,7 +415,7 @@ public static class ItemEndpoints
     {
         var result = await images.GetAsync(id, st, w, format, cancellationToken);
         if (result.File is not { } file)
-            return ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            return ApiProblem.From(result);
         // Nur so lange cachen, wie das Token gilt (ARCHITECTURE §7 „Caching“), das Token steckt in der URL.
         var seconds = Math.Max(0, (long)(file.ExpiresAt - time.GetUtcNow()).TotalSeconds);
         context.Response.Headers.CacheControl = $"private, max-age={seconds.ToString(CultureInfo.InvariantCulture)}";
@@ -423,7 +427,7 @@ public static class ItemEndpoints
     {
         var result = await themes.GetAsync(id, st, cancellationToken);
         if (result.File is not { } file)
-            return ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            return ApiProblem.From(result);
         var seconds = Math.Max(0, (long)(file.ExpiresAt - time.GetUtcNow()).TotalSeconds);
         context.Response.Headers.CacheControl = $"private, max-age={seconds.ToString(CultureInfo.InvariantCulture)}";
         return TypedResults.PhysicalFile(file.Path, file.ContentType, enableRangeProcessing: true);
@@ -466,7 +470,7 @@ public static class ItemEndpoints
     {
         var result = await posters.GetAsync(name, size, st, cancellationToken);
         if (result.Poster is not { } poster)
-            return ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            return ApiProblem.From(result);
         context.Response.Headers.CacheControl = "private, max-age=600";
         return TypedResults.File(poster.Bytes, poster.ContentType);
     }
@@ -476,7 +480,7 @@ public static class ItemEndpoints
     {
         var result = await images.GetAsync(providerId, key, size, st, cancellationToken);
         if (result.Bytes is not { } bytes)
-            return ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            return ApiProblem.From(result);
         context.Response.Headers.CacheControl = "private, max-age=600";
         context.Response.Headers.XContentTypeOptions = "nosniff";
         context.Response.Headers.ETag = result.ETag;
@@ -490,7 +494,8 @@ public static class ItemEndpoints
     {
         var ids = request.ImageIds ?? [];
         if (ImageService.TooManyToSign(ids))
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"At most {ImageService.MaxSignIds} distinct image ids.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"At most {ImageService.MaxSignIds} distinct image ids.",
+                text: ProblemText.Of("problems.request.invalid.images_too_many_ids", ("max", ImageService.MaxSignIds)));
         return TypedResults.Ok(await images.SignAsync(UserId(user), SnugshelfClaims.IsAdmin(user), ids, cancellationToken));
     }
 
@@ -499,7 +504,11 @@ public static class ItemEndpoints
     private static Results<Accepted<JobAccepted>, ProblemHttpResult> Accepted(ItemResult<Core.Jobs.JobEnqueueResult> result) =>
         result.Value is { } job
             ? TypedResults.Accepted($"jobs/{job.JobId}", new JobAccepted(job.JobId))
-            : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            : ApiProblem.From(result);
+
+    private static ProblemHttpResult UnknownKind(string? kind) =>
+        ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"Unknown kind '{kind}'.",
+            text: ProblemText.Of("problems.item.field_invalid.kind", ("value", kind)));
 
     private static ProblemHttpResult NotFound() => ApiProblem.Create(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
 }

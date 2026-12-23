@@ -37,6 +37,6 @@ public static class ItemStateEndpoints
             || await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var result = await states.SetAsync(viewer, id, patch, cancellationToken);
-        return result.State is { } state ? TypedResults.Ok(state) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.State is { } state ? TypedResults.Ok(state) : ApiProblem.From(result);
     }
 }

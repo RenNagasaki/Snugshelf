@@ -6,13 +6,17 @@ using Snugshelf.Addons.Abstractions.Providers;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Metadata.Refresh;
+using Snugshelf.Core.Problems;
 
 namespace Snugshelf.Metadata.Images;
 
 /// <summary>An answer of <see cref="ProviderImageService.GetAsync"/>: the image with its sniffed type and ETag, or a problem.</summary>
-public sealed record ProviderImageResult(byte[]? Bytes, string? ContentType, string? ETag, int Status, string? Code = null, string? Message = null)
+public sealed record ProviderImageResult(byte[]? Bytes, string? ContentType, string? ETag, int Status, string? Code = null, string? Message = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
     public static ProviderImageResult Fail(int status, string code, string message) => new(null, null, null, status, code, message);
+
+    public static ProviderImageResult Fail(int status, string code, string message, ProblemText? text) => new(null, null, null, status, code, message, text);
 }
 
 /// <summary>
@@ -29,13 +33,15 @@ public sealed class ProviderImageService(IDbContextFactory<SnugshelfDbContext> c
         ArgumentNullException.ThrowIfNull(providerId);
         ArgumentNullException.ThrowIfNull(key);
         if (!ProviderRules.IsValidId(providerId) || sources.Find(providerId) is not { Sizes.Count: > 0 } images)
-            return ProviderImageResult.Fail(StatusCodes.Status404NotFound, ImageService.NotFoundCode, $"No provider '{providerId}' serves images.");
+            return ProviderImageResult.Fail(StatusCodes.Status404NotFound, ImageService.NotFoundCode, $"No provider '{providerId}' serves images.",
+                ProblemText.Of("problems.image.not_found.no_image_provider", ("provider", providerId)));
         if (!ProviderRules.IsValidImageKey(key))
-            return ProviderImageResult.Fail(StatusCodes.Status400BadRequest, CandidatePosters.PathInvalidCode, $"The key matches {ProviderRules.ImageKeyPattern}.");
+            return ProviderImageResult.Fail(StatusCodes.Status400BadRequest, CandidatePosters.PathInvalidCode, $"The key matches {ProviderRules.ImageKeyPattern}.",
+                ProblemText.Of("problems.image.path_invalid.image_key"));
         size ??= images.Sizes[0];
         if (!images.Sizes.Contains(size, StringComparer.Ordinal))
             return ProviderImageResult.Fail(StatusCodes.Status400BadRequest, CandidatePosters.PathInvalidCode,
-                $"size is one of {string.Join(", ", images.Sizes)}.");
+                $"size is one of {string.Join(", ", images.Sizes)}.", ProblemText.Of("problems.image.path_invalid.size", ("allowed", string.Join(", ", images.Sizes))));
         if (await VerifyAsync(token, ProviderImageUrls.Reference(providerId, size, key), cancellationToken).ConfigureAwait(false) is { } refused)
             return refused;
 
@@ -99,5 +105,6 @@ public sealed class ProviderImageService(IDbContextFactory<SnugshelfDbContext> c
     }
 
     private static ProviderImageResult Unavailable(string providerId, string what) =>
-        ProviderImageResult.Fail(StatusCodes.Status502BadGateway, MetadataRefreshJobHandler.ProviderUnavailableNotice, $"Provider {providerId} {what}.");
+        ProviderImageResult.Fail(StatusCodes.Status502BadGateway, MetadataRefreshJobHandler.ProviderUnavailableNotice, $"Provider {providerId} {what}.",
+            ProblemText.Of("problems.metadata.provider_unavailable.image", ("provider", providerId)));
 }

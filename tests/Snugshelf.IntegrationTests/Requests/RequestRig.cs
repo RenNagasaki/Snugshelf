@@ -343,12 +343,12 @@ internal sealed class FakeRequestBackend : IBuiltInRequestBackend
 
     public RequestValidation ValidateTargetSettings(string settingsJson) => RequestValidation.Valid(settingsJson);
 
-    /// <summary>Refuses a profile of 13 with the local code <c>bad_profile</c>, else answers the JSON as given.</summary>
+    /// <summary>Refuses a profile of 13 with the core code <c>request.invalid</c> (a built-in backend answers core codes, D173), else answers the JSON as given.</summary>
     public RequestValidation ValidateOverrides(string overridesJson)
     {
         Validated.Enqueue(overridesJson);
         return overridesJson.Contains("\"qualityProfileId\":13", StringComparison.Ordinal)
-            ? RequestValidation.Invalid("bad_profile", "No profile 13.")
+            ? RequestValidation.Invalid("request.invalid", "No profile 13.")
             : RequestValidation.Valid(overridesJson);
     }
 

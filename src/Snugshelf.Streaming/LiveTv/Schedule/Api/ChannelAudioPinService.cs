@@ -5,6 +5,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
@@ -86,8 +87,8 @@ public sealed class ChannelAudioPinService(
             var stream = input?.StreamIndex is { } index ? ChannelAudioRule.Candidates(version).FirstOrDefault(c => c.Index == index) : null;
             if (stream is null)
             {
-                return LiveTvResult<ChannelAudioTracks>.Fail(StatusCodes.Status400BadRequest, LiveTvFields.RequestInvalid,
-                    LiveTvFields.Message("streamIndex", "Not an embedded audio track of the version."));
+                return LiveTvFields.Fail<ChannelAudioTracks>(StatusCodes.Status400BadRequest, LiveTvFields.RequestInvalid, "streamIndex",
+                    "Not an embedded audio track of the version.", ProblemText.Of("problems.request.invalid.livetv_audio_stream"));
             }
             var pin = AudioPinRef.Of(stream);
 
@@ -101,7 +102,8 @@ public sealed class ChannelAudioPinService(
                     if (await db.ChannelAudioPins.CountAsync(p => p.ChannelId == channelId, cancellationToken).ConfigureAwait(false) >= ChannelAudioPin.MaxPerChannel)
                     {
                         return LiveTvResult<ChannelAudioTracks>.Fail(StatusCodes.Status409Conflict, LiveTvErrors.AudioPinsFull,
-                            $"A channel pins the audio track of at most {ChannelAudioPin.MaxPerChannel} items.");
+                            $"A channel pins the audio track of at most {ChannelAudioPin.MaxPerChannel} items.",
+                            ProblemText.Of("problems.channel.audio_pins_full.limit", ("max", ChannelAudioPin.MaxPerChannel)));
                     }
                     db.ChannelAudioPins.Add(new ChannelAudioPin
                     {
@@ -240,8 +242,8 @@ public sealed class ChannelAudioPinService(
         LiveTvResult<ChannelAudioTracks>.Fail(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
 
     private static LiveTvResult<ChannelAudioTracks> VersionInvalid() =>
-        LiveTvResult<ChannelAudioTracks>.Fail(StatusCodes.Status400BadRequest, LiveTvFields.RequestInvalid,
-            LiveTvFields.Message("mediaVersionId", "Not a playable version of the item."));
+        LiveTvFields.Fail<ChannelAudioTracks>(StatusCodes.Status400BadRequest, LiveTvFields.RequestInvalid, "mediaVersionId",
+            "Not a playable version of the item.", ProblemText.Of("problems.request.invalid.livetv_audio_version"));
 
     private sealed record ItemTitle(ItemKindRole? Role, string GuideTitle);
 

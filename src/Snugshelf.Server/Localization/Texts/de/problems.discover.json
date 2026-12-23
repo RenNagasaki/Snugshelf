@@ -1,0 +1,21 @@
+{
+  "problems.discover.id_invalid": "Dieser Katalogtitel ist ungültig. Lade die Seite neu.",
+  "problems.discover.id_invalid.title": "Öffnen lassen sich nur Filme und Serien mit einem gültigen Katalogtitel. Lade die Seite neu.",
+  "problems.discover.not_found": "Der Katalog kennt diesen Titel nicht. Wähl einen anderen Titel.",
+  "problems.discover.not_found.list": "Kein aktiver Katalog bietet diese Liste an. Lade die Seite neu.",
+  "problems.discover.not_found.not_served": "Kein aktiver Katalog bietet diesen Titel an. Bitte einen Admin, seinen Katalog einzuschalten.",
+  "problems.feature.unavailable": "Diese Funktion ist gerade nicht verfügbar. Versuch es später noch einmal oder frag einen Admin.",
+  "problems.feature.unavailable.catalogue_off": "Es ist kein Katalog eingeschaltet, deshalb geht das gerade nicht. Bitte einen Admin, einen Katalog einzuschalten.",
+  "problems.image.not_found.discover_no_photo": "Diese Person hat kein Foto. Lade die Seite neu.",
+  "problems.item.field_invalid.surprise_max_age_rating": "Diese Altersfreigabe gibt es nicht. Erlaubt sind {allowed}. Wähl eine davon.",
+  "problems.item.field_invalid.surprise_max_runtime": "Die Länge liegt zwischen 1 und {max} Minuten. Wähl eine Länge in diesem Bereich.",
+  "problems.item.field_invalid.surprise_min_rating": "Die Mindestbewertung liegt zwischen 0 und {max}. Wähl einen Wert in diesem Bereich.",
+  "problems.metadata.provider_unavailable.discover_catalogue": "Der Katalog ist gerade nicht erreichbar. Versuch es später noch einmal.",
+  "problems.metadata.provider_unavailable.discover_person_photo": "Der Anbieter „{provider}“ hat das Foto nicht geliefert. Versuch es später noch einmal.",
+  "problems.person.not_found": "Diese Person gibt es nicht. Lade die Seite neu.",
+  "problems.request.invalid.discover_list_required": "Die App hat nicht gesagt, welche Liste sie zeigen soll. Aktualisiere die App.",
+  "problems.request.invalid.discover_list_unknown": "Die App hat nach einer Liste gefragt, die der Server nicht kennt. Aktualisiere die App.",
+  "problems.request.invalid.history_origin": "Die App hat den Verlauf auf eine Art abgefragt, die der Server nicht kennt. Aktualisiere die App.",
+  "problems.search.query_invalid": "Die Suche ist zu kurz oder zu lang. Ändere die Suche.",
+  "problems.search.query_invalid.length": "Eine Suche braucht {min} bis {max} Zeichen. Ändere die Suche."
+}

@@ -1,3 +1,6 @@
+using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Problems;
+
 namespace Snugshelf.Core.Items;
 
 /// <summary>Anlass einer harten Löschung (DATA_MODEL, D53).</summary>
@@ -30,8 +33,14 @@ public sealed record PurgeBatch(
     Guid? LibraryFolderId,
     bool IsFinal);
 
-/// <summary>Ablehnung durch einen Teilnehmer (nur <see cref="PurgeReason.ItemPurge"/> und die Route von <c>library-delete</c>), wird 409 mit <see cref="Code"/>.</summary>
-public sealed record PurgeRefusal(string Code, string Message);
+/// <summary>
+/// Ablehnung durch einen Teilnehmer (nur <see cref="PurgeReason.ItemPurge"/> und die Route von <c>library-delete</c>), wird 409 mit
+/// <see cref="Code"/> (404 for <c>item.not_found</c>); <see cref="Text"/> is the server text of the refusing site (D173).
+/// </summary>
+public sealed record PurgeRefusal(string Code, string Message, ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
+{
+    public int Status => Code == ItemErrors.NotFound ? 404 : 409;
+}
 
 /// <summary>Zähler eines Teilnehmers für das Sicherheits-Audit <c>ItemPurged</c>, Schlüssel <c>&lt;modul&gt;.&lt;zähler&gt;</c> (z. B. <c>import.parkedEvents</c>).</summary>
 public sealed class PurgeCounters : Dictionary<string, long>

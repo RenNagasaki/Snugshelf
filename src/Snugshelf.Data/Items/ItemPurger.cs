@@ -10,6 +10,7 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
 using Snugshelf.Data.Security;
+using Snugshelf.Core.Problems;
 
 namespace Snugshelf.Data.Items;
 
@@ -54,7 +55,7 @@ public sealed partial class ItemPurger(
         if (item is null)
             return new PurgeRefusal(ItemErrors.NotFound, "Item not found.");
         if (await db.Libraries.AnyAsync(l => l.Id == item.LibraryId && l.DeletingAt != null, cancellationToken).ConfigureAwait(false))
-            return new PurgeRefusal(LibraryDeletingCode, "The library is being deleted.");
+            return new PurgeRefusal(LibraryDeletingCode, "The library is being deleted.", ProblemText.Of("problems.library.deleting.items_purge"));
         if (item.RemovedAt is null)
             return new PurgeRefusal(ItemErrors.NotRemoved, "Only removed items can be purged.");
         var levels = await LevelsAsync(db, itemId, cancellationToken).ConfigureAwait(false);

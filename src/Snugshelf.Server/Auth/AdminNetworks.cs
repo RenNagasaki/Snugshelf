@@ -48,6 +48,7 @@ public sealed class SnugshelfAuthorizationResultHandler : IAuthorizationMiddlewa
         if (authorizeResult.Forbidden
             && authorizeResult.AuthorizationFailure?.FailedRequirements.OfType<AdminNetworkRequirement>().Any() == true)
         {
+            ProblemLanguage.UseHeaderOnly(context);
             await ApiProblem.WriteAsync(context, StatusCodes.Status403Forbidden, ProblemCodes.AdminNetworkDenied,
                 "Admin functions are not available from this network.").ConfigureAwait(false);
             return;

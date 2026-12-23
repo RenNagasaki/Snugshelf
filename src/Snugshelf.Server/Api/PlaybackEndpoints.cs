@@ -5,6 +5,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Metadata.Items;
@@ -91,7 +92,10 @@ public static class PlaybackEndpoints
             return ApiProblem.NotSignedIn();
         var (prefs, error) = body.Normalize();
         if (prefs is null)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, error!);
+        {
+            var fields = body.ProblemFields();
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, error!, text: fields[0].Text!, fields: fields);
+        }
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken))
         {
             if (await CheckShowAsync(db, items, kinds, user, userId, id, cancellationToken) is { } problem)
@@ -111,7 +115,8 @@ public static class PlaybackEndpoints
             .SingleOrDefaultAsync(cancellationToken);
         if (kind is null)
             return ApiProblem.Create(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
-        return kinds.RoleOf(kind.Value) == ItemKindRole.Series ? null : ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Playback preferences are kept per show.");
+        return kinds.RoleOf(kind.Value) == ItemKindRole.Series ? null : ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Playback preferences are kept per show.",
+                text: ProblemText.Of("problems.request.invalid.playback_prefs_not_show"));
     }
 
     private static async Task<Results<Ok<DecideResponse>, ProblemHttpResult>> DecideAsync(
@@ -133,6 +138,6 @@ public static class PlaybackProblems
     public static ProblemHttpResult From(PlaybackFailure failure)
     {
         ArgumentNullException.ThrowIfNull(failure);
-        return ApiProblem.Create(failure.Status, failure.Code, failure.Message);
+        return ApiProblem.From(failure);
     }
 }

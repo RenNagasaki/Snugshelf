@@ -54,7 +54,7 @@ public sealed class SimilarItemsService(
             var externalIds = await db.ExternalIds.AsNoTracking().Where(e => e.ItemId == id).OrderBy(e => e.Provider).Select(e => new { e.Provider, e.Value })
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
             if (await catalogue.FeatureAsync(cancellationToken).ConfigureAwait(false) is { } off)
-                return ItemResult<IReadOnlyList<ItemCard>>.Fail(off.Status, off.Code, off.Message);
+                return ItemResult<IReadOnlyList<ItemCard>>.Fail(off.Status, off.Code, off.Message, off.Text);
             if (kinds.DiscoverKindOf(item.Kind) is not { } found)
                 return Empty();
             titleKind = found;
@@ -84,7 +84,8 @@ public sealed class SimilarItemsService(
             }
             catch (ProviderUnavailableException)
             {
-                return ItemResult<IReadOnlyList<ItemCard>>.Fail(CatalogueAccess.Unavailable.Status, CatalogueAccess.Unavailable.Code, CatalogueAccess.Unavailable.Message);
+                return ItemResult<IReadOnlyList<ItemCard>>.Fail(CatalogueAccess.Unavailable.Status, CatalogueAccess.Unavailable.Code, CatalogueAccess.Unavailable.Message,
+                    CatalogueAccess.Unavailable.Text);
             }
             if (_similar.Count >= MaxCached)
                 _similar.Clear();

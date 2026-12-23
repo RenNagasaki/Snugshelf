@@ -55,7 +55,7 @@ public static class UserBlockEndpoints
         if (SnugshelfClaims.UserId(user) is not { } callerId)
             return ApiProblem.NotSignedIn();
         var result = await blocks.BlockAsync(callerId, userId, cancellationToken);
-        return result.Code is null ? TypedResults.NoContent() : ApiProblem.Create(result.Status, result.Code, result.Message!);
+        return result.Code is null ? TypedResults.NoContent() : ApiProblem.From(result);
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> UnblockAsync(

@@ -99,16 +99,25 @@ public static class CleanupRuleEndpoints
 
     private static IResult Respond<T>(CleanupRuleResult<T> result) => result.IsOk && result.Value is { } value ? TypedResults.Ok(value) : Problem(result);
 
-    /// <summary>Fehler des Dienstes: ohne Code bei 409 der Versionskonflikt (<c>item.conflict</c>, Review M-7), bei 400 <c>request.invalid</c>.</summary>
+    /// <summary>
+    /// Fehler des Dienstes: ohne Code bei 409 der Versionskonflikt (<c>item.conflict</c>, Review M-7), bei 400 <c>request.invalid</c>.
+    /// <see cref="CleanupRuleResult{T}.Detail"/> goes into the extensions, <see cref="CleanupRuleResult{T}.Text"/> is the localized <c>detail</c>.
+    /// </summary>
     private static ProblemHttpResult Problem<T>(CleanupRuleResult<T> result)
     {
         var code = result.Code ?? (result.Status == StatusCodes.Status409Conflict ? ItemService.ConflictCode : ProblemCodes.BadRequest);
-        var problem = ApiProblem.Create(result.Status, code, result.Message ?? "The request failed.");
+        var title = result.Message ?? "The request failed.";
+        var extensions = new Dictionary<string, object?>(StringComparer.Ordinal);
         if (result.Detail is { } detail && System.Text.Json.Nodes.JsonNode.Parse(detail) is System.Text.Json.Nodes.JsonObject extra)
         {
             foreach (var (key, value) in extra)
-                problem.ProblemDetails.Extensions[key] = value?.DeepClone();
+                extensions[key] = value?.DeepClone();
         }
+        if (result.Text is { } text)
+            return ApiProblem.Create(result.Status, code, title, text: text, fields: result.Fields, extensions: extensions);
+        var problem = ApiProblem.Create(result.Status, code, title);
+        foreach (var (key, value) in extensions)
+            problem.ProblemDetails.Extensions[key] = value;
         return problem;
     }
 

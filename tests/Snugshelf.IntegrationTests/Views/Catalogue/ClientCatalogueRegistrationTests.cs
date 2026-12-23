@@ -84,6 +84,33 @@ public sealed class ClientCatalogueRegistrationTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Refusals_answer_a_localized_detail_naming_the_limit_or_the_allowed_values(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres);
+        var user = await host.AddUserAsync();
+
+        async Task<string?> DetailAsync(JsonObject catalogue, string language)
+        {
+            var request = Register(Bytes(catalogue), TestAuth.User(user));
+            request.Headers.AcceptLanguage.ParseAdd(language);
+            var refused = await SendAsync(host, request);
+            Assert.Equal((HttpStatusCode.BadRequest, "request.invalid"), (refused.Status, Code(refused.Body)));
+            return refused.Body.GetProperty("detail").GetString();
+        }
+
+        var tooMany = Sample(extraBlocks: ClientCatalogueReader.MaxBlocks - MandatoryPrimitives.Types.Count + 1);
+        var platform = Sample(platform: "windows", primitives: false);
+
+        Assert.Equal("Der Katalog der App nennt mehr als 500 Bausteine. Aktualisiere die App.", await DetailAsync(tooMany, "de"));
+        Assert.Equal("The catalogue of the app lists more than 500 blocks. Update the app.", await DetailAsync(tooMany, "en"));
+        Assert.Equal("Der Katalog nennt eine unbekannte Plattform. Erlaubt sind ios, ipados, macos, tvos, android, androidtv, web. Aktualisiere die App.",
+            await DetailAsync(platform, "de"));
+        Assert.Equal("The catalogue names an unknown platform. Allowed are ios, ipados, macos, tvos, android, androidtv, web. Update the app.",
+            await DetailAsync(platform, "en"));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task The_limits_themselves_are_accepted(DatabaseKind kind)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);

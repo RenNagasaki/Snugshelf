@@ -2,15 +2,30 @@ using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Problems;
 
 namespace Snugshelf.Core.Requests;
 
-/// <summary>A result with an HTTP status and code for the endpoints, like <c>ItemResult</c> in Metadata.</summary>
-public sealed record RequestResult<T>(T? Value, int Status, string? Code = null, string? Message = null)
+/// <summary>
+/// A result with an HTTP status and code for the endpoints, like <c>ItemResult</c> in Metadata; <see cref="Message"/> is the
+/// English <c>title</c>, <see cref="Text"/> and <see cref="Fields"/> the server text and failing form fields (D173).
+/// </summary>
+public sealed record RequestResult<T>(T? Value, int Status, string? Code = null, string? Message = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
     public static RequestResult<T> Ok(T value) => new(value, 200);
 
     public static RequestResult<T> Fail(int status, string code, string message) => new(default, status, code, message);
+
+    public static RequestResult<T> Fail(int status, string code, string message, ProblemText? text, IReadOnlyList<ProblemField>? fields = null) =>
+        new(default, status, code, message, text, fields);
+
+    /// <summary>The same failure for another value type, with its text and fields.</summary>
+    public static RequestResult<T> FailFrom(IProblemOutcome failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        return new(default, failure.Status, failure.Code, failure.Message, failure.Text, failure.Fields);
+    }
 }
 
 /// <summary>The caller with the effective role of the principal (D138: an API key of an admin is not an admin).</summary>

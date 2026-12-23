@@ -39,7 +39,7 @@ public static class FeedEndpoints
                 + "sources serving the library's type are asked in registry order and the first that finds a feed wins. 201 with the new follow (a new feed "
                 + "is fetched right away by the job feed-fetch), 200 when the caller already follows it here.")
             .WithDescription("400 feed.input_invalid: input missing, longer than 2048 characters or with control characters, or a source refused it "
-                + "(detail = <addonId>.<code>). 404 feed.not_found: no source found a feed. 409 feature.unavailable: no available feed source serves the "
+                + "(extension addonCode = <addonId>.<code>). 404 feed.not_found: no source found a feed. 409 feature.unavailable: no available feed source serves the "
                 + "library's type (or not the given source). 429 request.rate_limited (policy search). 502 feed.source_failed: a source call failed and no other "
                 + "source found the feed. " + Visibility)
             .Produces<FeedFollowView>(StatusCodes.Status201Created)
@@ -139,5 +139,9 @@ public static class FeedEndpoints
     private static Results<Ok<T>, ProblemHttpResult> Answer<T>(FeedResult<T> result) =>
         result.IsOk ? TypedResults.Ok(result.Value!) : Problem(result);
 
-    private static ProblemHttpResult Problem<T>(FeedResult<T> result) => ApiProblem.Create(result.Status, result.Code!, result.Message!, result.Detail);
+    private static ProblemHttpResult Problem<T>(FeedResult<T> result) =>
+        result is { AddonCode: { } addonCode, Text: { } text }
+            ? ApiProblem.Create(result.Status, result.Code!, result.Message!, text: text, fields: result.Fields,
+                extensions: new Dictionary<string, object?>(StringComparer.Ordinal) { [FeedErrors.AddonCodeExtension] = addonCode })
+            : ApiProblem.From(result);
 }

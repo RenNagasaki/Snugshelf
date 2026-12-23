@@ -96,6 +96,7 @@ public sealed class TestHost : IAsyncDisposable
             foreach (var type in extraLibraryTypes ?? [])
                 builder.Services.AddSingleton(type);
             configureServices?.Invoke(builder.Services);
+            ProblemDetailCheck.Install(builder.Services);
 
             var app = builder.Build();
             built = Stopwatch.GetTimestamp();

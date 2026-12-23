@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.RateLimiting;
+using Snugshelf.Core.Problems;
 
 namespace Snugshelf.Server.Http;
 
@@ -26,7 +27,9 @@ public sealed class SnugshelfRateLimitingMiddleware(RequestDelegate next, Snugsh
         using var lease = limiter.TryAcquire(context, policy);
         if (lease is null)
         {
-            await ApiProblem.WriteAsync(context, StatusCodes.Status503ServiceUnavailable, ProblemCodes.Unavailable, "The server is shutting down.").ConfigureAwait(false);
+            ProblemLanguage.UseHeaderOnly(context);
+            await ApiProblem.WriteAsync(context, StatusCodes.Status503ServiceUnavailable, ProblemCodes.Unavailable, "The server is shutting down.",
+                text: ProblemText.Of("problems.server.unavailable.shutting_down")).ConfigureAwait(false);
             return;
         }
         if (!lease.IsAcquired)

@@ -36,7 +36,7 @@ public class ClipSettingsValidatorTests
     {
         var error = validator.ValidateLibrarySettings(LibraryTypeNames.Clips, Settings($$"""{"DefaultAgeRating":{{value}}}"""));
 
-        Assert.Equal(ItemErrors.SettingInvalid, error?.Code);
+        Assert.Equal((ItemErrors.SettingInvalid, "DefaultAgeRating"), (error?.Code, error?.Field));
     }
 
     [Theory]
@@ -46,7 +46,7 @@ public class ClipSettingsValidatorTests
     {
         var error = validator.ValidateLibrarySettings(type, Settings("""{"DefaultAgeRating":16}"""));
 
-        Assert.Equal(new SettingsProblem(ItemErrors.SettingInvalid, detail: "DefaultAgeRating is a setting of clips libraries."), error);
+        Assert.Equal(new SettingsProblem(ItemErrors.SettingInvalid, "DefaultAgeRating", "DefaultAgeRating is a setting of clips libraries."), error);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public class ClipSettingsValidatorTests
     {
         var error = validator.ValidateLibrarySettings(LibraryTypeNames.Clips, Settings("""{"Language":"de-DE"}"""));
 
-        Assert.Equal(new SettingsProblem(ItemErrors.SettingInvalid, detail: "Language is not a setting of clips libraries."), error);
+        Assert.Equal(new SettingsProblem(ItemErrors.SettingInvalid, "Language", "Language is not a setting of clips libraries."), error);
         Assert.Null(validator.ValidateLibrarySettings(LibraryTypeNames.Movies, Settings("""{"Language":"de-DE"}""")));
     }
 }

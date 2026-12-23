@@ -323,14 +323,20 @@ public static class ChannelEndpoints
     internal static Results<Ok<T>, StatusCodeHttpResult, ProblemHttpResult> CachedOrProblem<T>(HttpContext context, LiveTvResult<T> result) =>
         result.Succeeded ? ImageEtag.Cached(context, result.Value!) : Problem(result);
 
-    /// <summary>The problem of a failed <see cref="LiveTvResult{T}"/>; a field path in the message goes to the extension <c>field</c>.</summary>
+    /// <summary>
+    /// The problem of a failed <see cref="LiveTvResult{T}"/>; a field path in the message goes to the extension <c>field</c>,
+    /// the result's text and fields to <c>detail</c> and <c>errors</c> (D173).
+    /// </summary>
     internal static ProblemHttpResult Problem<T>(LiveTvResult<T> result)
     {
-        var (field, text) = LiveTvFields.Split(result.Message);
-        var extensions = new Dictionary<string, object?> { [ProblemCodes.Extension] = result.Code };
+        var (field, title) = LiveTvFields.Split(result.Message);
+        var extensions = new Dictionary<string, object?>();
         if (field is not null)
             extensions["field"] = field;
-        return TypedResults.Problem(statusCode: result.Status, title: text, extensions: extensions);
+        if (result.Text is { } text)
+            return ApiProblem.Create(result.Status, result.Code ?? ProblemCodes.ForStatus(result.Status), title, text: text, fields: result.Fields, extensions: extensions);
+        extensions[ProblemCodes.Extension] = result.Code;
+        return TypedResults.Problem(statusCode: result.Status, title: title, extensions: extensions);
     }
 
     internal static async ValueTask<ItemViewer?> ViewerAsync(ClaimsPrincipal user, ItemService items, CancellationToken cancellationToken) =>

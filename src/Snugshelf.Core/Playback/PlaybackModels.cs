@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Problems;
 
 namespace Snugshelf.Core.Playback;
 
@@ -21,28 +22,37 @@ public sealed record DeviceProfile(
     public const int MaxEntries = 32;
 
     /// <summary>Fehlertext für 400 <c>playback.profile_invalid</c>, sonst <c>null</c>.</summary>
-    public string? Validate()
+    public string? Validate() => Problem()?.Message;
+
+    /// <summary>The 400 <c>playback.profile_invalid</c> of the first refused value with its server text (D173), else <c>null</c>.</summary>
+    public PlaybackFailure? Problem()
     {
         if (Count(Containers) > MaxEntries || Count(Video) > MaxEntries || Count(Audio) > MaxEntries || Count(Subtitles?.Text) > MaxEntries)
-            return $"At most {MaxEntries} entries per list.";
+            return Invalid($"At most {MaxEntries} entries per list.", ProblemText.Of("problems.playback.profile_invalid.list_too_long", ("max", MaxEntries)));
         if (Containers?.FirstOrDefault(c => !MediaContainers.All.Contains(c)) is { } container)
-            return $"Unknown container '{container}'.";
-        if (Video?.FirstOrDefault(v => v is null || !VideoCodecs.All.Contains(v.Codec)) is { } video)
-            return $"Unknown video codec '{video?.Codec}'.";
+            return Invalid($"Unknown container '{container}'.", ProblemText.Of("problems.playback.profile_invalid.container", ("container", container)));
+        // A list pattern, not "is { }": an entry sent as null must be refused here, not slip through to the next check.
+        if (Video?.Where(v => v is null || !VideoCodecs.All.Contains(v.Codec)).Take(1).ToList() is [var video])
+            return Invalid($"Unknown video codec '{video?.Codec}'.", Named("problems.playback.profile_invalid.video_codec", video?.Codec));
         if (Video?.FirstOrDefault(v => Count(v.Profiles) > MaxEntries
                 || v.Profiles?.Any(p => p is null || !VideoProfiles.IsKnown(v.Codec, p)) == true
                 || v.MaxBitDepth is < VideoProfiles.MinBitDepth or > VideoProfiles.MaxBitDepth) is { } invalid)
-            return $"Invalid profiles or maxBitDepth for video codec '{invalid.Codec}'.";
-        if (Audio?.FirstOrDefault(a => a is null || !AudioCodecs.All.Contains(a.Codec) || a.MaxChannels is <= 0 or > 32) is { } audio)
-            return $"Unknown audio codec '{audio?.Codec}' or invalid maxChannels.";
+            return Invalid($"Invalid profiles or maxBitDepth for video codec '{invalid.Codec}'.", Named("problems.playback.profile_invalid.video_profile", invalid.Codec));
+        if (Audio?.Where(a => a is null || !AudioCodecs.All.Contains(a.Codec) || a.MaxChannels is <= 0 or > 32).Take(1).ToList() is [var audio])
+            return Invalid($"Unknown audio codec '{audio?.Codec}' or invalid maxChannels.", Named("problems.playback.profile_invalid.audio_codec", audio?.Codec));
         if (Subtitles?.Text?.FirstOrDefault(s => !SubtitleFormats.All.Contains(s) || SubtitleFormats.IsImage(s)) is { } subtitle)
-            return $"Unknown text subtitle format '{subtitle}'.";
+            return Invalid($"Unknown text subtitle format '{subtitle}'.", ProblemText.Of("problems.playback.profile_invalid.subtitle_format", ("format", subtitle)));
         if (MaxBitrate is < 0)
-            return "maxBitrate must not be negative.";
+            return Invalid("maxBitrate must not be negative.", ProblemText.Of("problems.playback.profile_invalid.max_bitrate"));
         if (MaxResolution is not null && !MaxQualities.IsValid(MaxResolution))
-            return $"Unknown maxResolution '{MaxResolution}'.";
+            return Invalid($"Unknown maxResolution '{MaxResolution}'.", ProblemText.Of("problems.playback.profile_invalid.max_resolution", ("resolution", MaxResolution)));
         return null;
     }
+
+    private static PlaybackFailure Invalid(string message, ProblemText? text) => new(400, PlaybackErrors.ProfileInvalid, message, text);
+
+    // A list entry sent as null has no codec to name; the default text of the code covers it.
+    private static ProblemText? Named(string key, string? codec) => codec is null ? null : ProblemText.Of(key, ("codec", codec));
 
     private static int Count<T>(IReadOnlyList<T>? list) => list?.Count ?? 0;
 }
@@ -304,8 +314,12 @@ public enum SessionEndingKind
 /// <summary>Eine Meldung aus der DB ans Register, nach dem Commit über <see cref="ISessionRegistry.ApplyEnded"/>.</summary>
 public sealed record SessionEnding(Guid SessionId, SessionEndingKind Kind, SessionEndReason? Reason = null, Guid? ItemId = null);
 
-/// <summary>Fehler eines Wiedergabe-Vorgangs: Status, <c>code</c> (<see cref="PlaybackErrors"/>) und englischer Titel.</summary>
-public sealed record PlaybackFailure(int Status, string Code, string Message);
+/// <summary>
+/// Fehler eines Wiedergabe-Vorgangs: Status, <c>code</c> (<see cref="PlaybackErrors"/>) und englischer Titel, dazu der
+/// Server-Text der Stelle (D173; ohne ihn gilt der Standardtext des Codes).
+/// </summary>
+public sealed record PlaybackFailure(int Status, string Code, string Message, ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null)
+    : IProblemOutcome;
 
 /// <summary>Wert oder Fehler.</summary>
 public sealed record PlaybackResult<T>(T? Value, PlaybackFailure? Failure = null)
@@ -313,6 +327,9 @@ public sealed record PlaybackResult<T>(T? Value, PlaybackFailure? Failure = null
     public static PlaybackResult<T> Ok(T value) => new(value);
 
     public static PlaybackResult<T> Fail(int status, string code, string message) => new(default, new PlaybackFailure(status, code, message));
+
+    public static PlaybackResult<T> Fail(int status, string code, string message, ProblemText text, IReadOnlyList<ProblemField>? fields = null) =>
+        new(default, new PlaybackFailure(status, code, message, text, fields));
 
     public static PlaybackResult<T> Fail(PlaybackFailure failure) => new(default, failure);
 }

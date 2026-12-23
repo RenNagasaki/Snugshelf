@@ -22,12 +22,12 @@ public sealed class ClipSettingsValidator
         if (settings.TryGetPropertyValue(ClipRules.DefaultAgeRatingKey, out var rating))
         {
             if (!isClips)
-                return new SettingsProblem(ItemErrors.SettingInvalid, detail: "DefaultAgeRating is a setting of clips libraries.");
+                return new SettingsProblem(ItemErrors.SettingInvalid, ClipRules.DefaultAgeRatingKey, "DefaultAgeRating is a setting of clips libraries.");
             if (rating is not null && ClipRules.DefaultAgeRating(settings) is null)
-                return new SettingsProblem(ItemErrors.SettingInvalid, detail: $"DefaultAgeRating '{rating.ToJsonString()}' is not one of 0, 6, 12, 16, 18.");
+                return new SettingsProblem(ItemErrors.SettingInvalid, ClipRules.DefaultAgeRatingKey, $"DefaultAgeRating '{rating.ToJsonString()}' is not one of 0, 6, 12, 16, 18.");
         }
         if (isClips && settings[LanguageKey] is not null)
-            return new SettingsProblem(ItemErrors.SettingInvalid, detail: "Language is not a setting of clips libraries.");
+            return new SettingsProblem(ItemErrors.SettingInvalid, LanguageKey, "Language is not a setting of clips libraries.");
         return null;
     }
 }

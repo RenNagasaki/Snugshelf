@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
+using Snugshelf.Server.Http;
 using Snugshelf.Server.Views.Catalogue;
 
 namespace Snugshelf.Server.Views.Enrichment;
@@ -16,6 +17,7 @@ public static class EnrichmentOpenApi
     public static void Configure(OpenApiOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ProblemOpenApi.Configure(options);
         options.AddSchemaTransformer(async (schema, context, cancellationToken) =>
         {
             if (schema is not { Properties: { } properties } || options.CreateSchemaReferenceId(context.JsonTypeInfo) is not { } id)

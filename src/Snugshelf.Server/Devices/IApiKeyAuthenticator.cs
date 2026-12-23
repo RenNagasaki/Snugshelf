@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Claims;
+using Snugshelf.Core.Problems;
 
 namespace Snugshelf.Server.Devices;
 
@@ -18,8 +19,11 @@ public interface IApiKeyAuthenticator
 /// Principal of a valid key (claims <c>sub</c>, role <c>user</c>, <c>did</c>, <c>kind=api-key</c>, <c>iatms</c>) or a
 /// failure with status, problem code and, for 429, the wait.
 /// </summary>
-public sealed record ApiKeyResult(ClaimsPrincipal? Principal, int Status = StatusCodes.Status200OK, string? Code = null, TimeSpan? RetryAfter = null)
+public sealed record ApiKeyResult(ClaimsPrincipal? Principal, int Status = StatusCodes.Status200OK, string? Code = null, TimeSpan? RetryAfter = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
+    string? IProblemOutcome.Message => null;
+
     public bool Succeeded => Principal is not null;
 
     public static ApiKeyResult Success(ClaimsPrincipal principal) => new(principal);

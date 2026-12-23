@@ -2,22 +2,6 @@
 
 Read before working on sessions, decision, transcode, `/files`, `/stream`, `/sessions`. Plan: `docs/ROADMAP.md` > M3 (wave 0 with stages 0a to 0c), decisions D80 (data) and D81 (contracts), review `docs/archive/reviews/2026-11-22-m3-welle0.md`.
 
-## Data (wave 0a, D80)
-- **Entities** in `Core/Entities/Playback.cs`: `PlaybackSession` (entity, `IVersioned`), `PlaybackMode` and `SessionEndReason` (text), `UserShowPrefs` (key `(UserId, ShowId)`), `SubtitleMode` (text, values from D81). `User.MaxStreams`/`MaxTranscodes`/`MaxRemoteBitrate`/`PlaybackPrefs` (JSON text), `PlayEvent.PlaybackSessionId`.
-- **Configuration** `Data/Configurations/PlaybackConfigurations.cs`: FKs of the session `RESTRICT` except `ChannelId` (`SET NULL`, M6), partial unique indexes `IX_PlaybackSession_OpenPerDevice` (`"EndedAt" IS NULL AND "Role" <> 'Preloaded'`) and `IX_PlaybackSession_PreloadPerDevice` (`... "Role" = 'Preloaded'`, M6 wave 0, PLAYBACK "Live TV sessions"), `IX_PlayEvent_PerSession` (in `HistoryConfigurations`, FK `SET NULL`). `UserShowPrefs.ShowId` `CASCADE`, `UserId` `RESTRICT`.
-- **`Decision`** is JSON text without an FK to `MediaStream` (tracks drop out with a tombstone). 0b fixes the schema. No client IP in the DB.
-- **Migration `AddPlayback`:** The SQLite version attaches `PlayEvent.PlaybackSessionId` via `ALTER TABLE … ADD COLUMN … REFERENCES … ON DELETE SET NULL` (raw SQL), because `AddForeignKey` rebuilds the table outside the transaction (DATABASE.md "Migrations"). The snapshot contains the FK normally. `Down` of the SQLite version rebuilds (downgrade not supported).
-
-## Cleanup (wave 0a)
-- `Data/Playback/PlaybackParticipants.cs`, all module prefix `streaming`:
-  - `PlaybackPurgeParticipant`: `CheckAsync` -> `item.in_use` (`PlaybackDataErrors.ItemInUse`, text in `metadata.json`) on an open session, only `ItemPurge` and route `LibraryDelete` (empty batch = whole library). `ApplyAsync` ends open ones with `Revoked`, deletes all sessions of the batch items (counters `streaming.revokedSessions`, `streaming.sessions`).
-  - `PlaybackMergeParticipant`: re-attaches sessions (also open ones) to the target via `ExecuteUpdate`, never refuses. `UserShowPrefs` of the source move over as long as the target has no row of the user (target wins).
-  - `PlaybackUserDeletionStep` (`Order` 10, in `CoreUserDeletionSteps.All` before `DevicesStep`): ends, deletes sessions and `UserShowPrefs`.
-  - `PlaybackSessionCleanup.DeleteAsync` sets `PlayEvent.PlaybackSessionId` to `null` itself beforehand (ExecuteDelete bypasses the change tracker, the FK of the DB stays the safeguard).
-- Registration of the participants in `AddSnugshelfItemPurge` (`Data/Items/ItemPurgeJobs.cs`).
-- `housekeeping`: `PlaybackSessionRetentionStep` `playback-sessions` (order 35) in `Data/Housekeeping/RetentionSteps.cs`, `devices` and `media-version-tombstones` leave rows that a session points to.
-- All helpers in `PlaybackSessionCleanup` (`CloseOpenAsync`, `RevokeOpenAsync`, `DeleteAsync`) and the merge participant report every affected session in `db.SessionEndings` (0b).
-
 ## Contracts and API (wave 0b, D81)
 - **Core/Playback:** vocabulary `PlaybackVocabulary.cs` (`MediaContainers`, `VideoCodecs`, `AudioCodecs`, `SubtitleFormats`, `MediaCodecNames.FromProbe`/`Container` with table `tests/fixtures/playback/codecs.tsv`, `PlaybackReasons`, `MaxQualities`, `PlaybackLanguages` = the only mapping ISO 639-2/B <-> BCP 47). Models `PlaybackModels.cs` (`DeviceProfile.Validate`, `PlaybackDecision` = schema of `Decision`, `PlaybackPrefs.Normalize`, `PlaybackContext.EffectiveMaxBitrate`, `PlaybackJson` for both JSON columns). Contracts `PlaybackContracts.cs` (`IPlaybackDecider`, `ISessionRegistry` : `ISessionLiveness`, `IActiveSessions`, `IStreamUrlFactory`, `IShowPrefsWriter`, `ITranscodeCapabilities`, `IPlaybackProgressSink`, `IPlaybackWriteBuffer`, `PlaybackErrors`, `MediaPaths` = the only place of the URL forms; `MediaPaths.Stream` takes the revision `Transcoding/StreamRevision.Of`, form `stream/{sessionId}/{st}/{rev}/{file}`, D133). DTOs `PlaybackApi.cs`. Events: domain `PlaybackSessionChanged` (`DomainEvents.cs`), client `session`/`progress` (`PlaybackEvents.cs`, rules in `EventVisibility`).
 - **Data:** `ISessionEndings` on the context (`db.SessionEndings`, `Drain` after the commit -> `ISessionRegistry.ApplyEnded`, synchronous). Callers: `ItemPurger` (per batch), `MetadataRefreshJobHandler.RefreshOneAsync` (merge), `AuthRevocation` (in `AuthChange`/`AllUsersChange.Committed`, also delete user), `RestoreFollowUp`, `HousekeepingJobHandler`. `PlaybackSessionStore` (start: UPDATE `Replaced` before INSERT, `DbUpdateException` retried once, then 409 `playback.session_conflict`; with `sessionId` the same session is decided again, otherwise 409 `session_not_replaceable`; `CloseAsync` conditional; wave 0d transitions share its end-and-insert path). `PlaybackRestoreStep` (`closedSessions`, always `Revoked`), `ShowPrefsWriter` (upsert). `Data/Lifecycle/IGenerationRaisedStep` with `RevocationScope` (user, device, `Everyone`, `ExceptDeviceId`).
@@ -41,10 +25,16 @@ Read before working on sessions, decision, transcode, `/files`, `/stream`, `/ses
 - **Module:** `Progress/ProgressModule.AddSnugshelfProgress` (last call in `AddSnugshelfStreaming`, since `m3-progress` with sink, hubs and history).
 - **Test helpers** (`PlaybackHarness`): `AddShowAsync` (seasons and episodes with version, runtime, tracks; another series into the same library via `libraryId`), `AddUserAsync` (libraries, `maxAge`), `MovieRuntime` on both versions of `AddMovieAsync`, `GetSessionAsync`/`ProgressAsync`/`ProgressOkAsync`/`StopAsync`/`NewDeviceAsync` (`SessionKit` now only calls them). Tests `Playback/PlaybackWave2ContractTests`.
 
+## Problem texts (D173)
+- `PlaybackFailure` implements `IProblemOutcome` (optional `Text`/`Fields`, `PlaybackResult<T>.Fail(..., ProblemText)`); `PlaybackProblems.From` answers `ApiProblem.From`, `Message` stays the English `title`. Texts live in `Server/Localization/Texts/<lang>/problems.playback.json` (defaults of every `playback.*` code and `item.in_use`, site keys of other codes prefixed `playback_`). Never a media path in a text (user area).
+- Site keys with arguments: `limit_reached.streams`/`.transcodes` (`{max}`, from `SessionRules.Refusal`, which names the first limit reached; `Allows` is `Refusal is null`), `profile_invalid.*` from `DeviceProfile.Problem()` (container, codec, format, resolution, list limit; `Validate()` returns its `Message`). `PUT /items/{id}/playback-prefs` answers `errors` `audioLang`/`subtitleMode`/`subtitleLang` (`ShowPrefsView.ProblemFields`).
+- `MediaSessionFilter` marks its own 401/429 `ProblemLanguage.UseHeaderOnly` (language from `Accept-Language`, no user lookup); `LiveViewerActions` passes a `PlaybackFailure` on through `LiveTvResult<T>.Fail(IProblemOutcome)` with its text and fields (Live TV area).
+
 ## Sub-files (read before working there)
 
 | Area | File |
 |---|---|
+| Playback data: entities, configuration, `Decision` JSON, migration `AddPlayback`, purge/merge/user-deletion participants, retention (wave 0a, D80) | `src/Snugshelf.Data/Playback/CLAUDE.md` |
 | Session register, limits, timeout, revocation, transitions (`m3-sessions`, wave 0d) | `src/Snugshelf.Streaming/Sessions/CLAUDE.md` |
 | Decision, track selection, `/files`, `/subtitles` (`.vtt`, `.ass`, `/info`, `/fonts`, font cache D134), device profile (`m3-direct`, also for `Direct/` and `Subtitles/`) | `src/Snugshelf.Streaming/Decision/CLAUDE.md` |
 | Remux/transcode, HLS, throttle, hardware (`m3-transcode`) | `src/Snugshelf.Streaming/Transcoding/CLAUDE.md` |

@@ -2,6 +2,7 @@ using Snugshelf.Core.Catalogue;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -171,6 +172,8 @@ public sealed class PersonPhotoTests(PostgresFixture postgres)
         Assert.Equal((HttpStatusCode.NotFound, PersonService.NotFoundCode), await GetAsync(scene, "/" + await SignedAsync(scene, scene.Hidden)));
         Assert.Equal((HttpStatusCode.NotFound, PersonService.NotFoundCode), await GetAsync(scene, "/" + await SignedAsync(scene, Guid.CreateVersion7())));
         Assert.Equal((HttpStatusCode.NotFound, ImageService.NotFoundCode), await GetAsync(scene, "/" + await SignedAsync(scene, scene.NoPhoto)));
+        Assert.Equal("Diese Person hat kein Foto. Lade die Seite neu.", await DetailAsync(scene, "/" + await SignedAsync(scene, scene.NoPhoto), "de"));
+        Assert.Equal("This person does not exist. Reload the page.", await DetailAsync(scene, "/" + await SignedAsync(scene, scene.Hidden), "en"));
 
         scene.Time.Advance(TimeSpan.FromDays(3));
         Assert.Equal((HttpStatusCode.Unauthorized, ImageService.TokenExpiredCode), await GetAsync(scene, $"/{url}"));
@@ -205,6 +208,7 @@ public sealed class PersonPhotoTests(PostgresFixture postgres)
 
         var failing = await PhotoUrlAsync(scene, scene.Failing);
         Assert.Equal((HttpStatusCode.BadGateway, "metadata.provider_unavailable"), await GetAsync(scene, $"/{failing}"));
+        Assert.Equal("Der Anbieter „tmdb“ hat das Foto nicht geliefert. Versuch es später noch einmal.", await DetailAsync(scene, $"/{failing}", "de"));
         web.Bytes($"{Photo}q.jpg", FakeWeb.Png(40, 60, SKColors.Yellow));
         scene.Time.Advance(PersonPhotoService.FailureFor - TimeSpan.FromSeconds(1));
         Assert.Equal((HttpStatusCode.BadGateway, "metadata.provider_unavailable"), await GetAsync(scene, $"/{failing}"));
@@ -352,6 +356,14 @@ public sealed class PersonPhotoTests(PostgresFixture postgres)
     {
         var response = await scene.Host.Client.GetAsync(url, Ct);
         return (response.StatusCode, await ItemHost.CodeAsync(response));
+    }
+
+    private static async Task<string?> DetailAsync(Scene scene, string url, string language)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.AcceptLanguage.ParseAdd(language);
+        using var response = await scene.Host.Client.SendAsync(request, Ct);
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("detail").GetString();
     }
 
     private static int Width(byte[] image)

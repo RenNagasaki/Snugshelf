@@ -1,0 +1,21 @@
+{
+  "problems.discover.id_invalid": "This catalogue title is not valid. Reload the page.",
+  "problems.discover.id_invalid.title": "Only movies and shows with a valid catalogue title can be opened. Reload the page.",
+  "problems.discover.not_found": "The catalogue does not know this title. Choose another title.",
+  "problems.discover.not_found.list": "No active catalogue offers this list. Reload the page.",
+  "problems.discover.not_found.not_served": "No active catalogue offers this title. Ask an admin to switch on its catalogue.",
+  "problems.feature.unavailable": "This function is not available right now. Try again later or ask an admin.",
+  "problems.feature.unavailable.catalogue_off": "No catalogue is switched on, so this is not available. Ask an admin to switch on a catalogue.",
+  "problems.image.not_found.discover_no_photo": "This person has no photo. Reload the page.",
+  "problems.item.field_invalid.surprise_max_age_rating": "This age rating does not exist. Allowed are {allowed}. Choose one of them.",
+  "problems.item.field_invalid.surprise_max_runtime": "The length lies between 1 and {max} minutes. Choose a length in this range.",
+  "problems.item.field_invalid.surprise_min_rating": "The minimum rating lies between 0 and {max}. Choose a value in this range.",
+  "problems.metadata.provider_unavailable.discover_catalogue": "The catalogue cannot be reached right now. Try again later.",
+  "problems.metadata.provider_unavailable.discover_person_photo": "The provider “{provider}” did not deliver the photo. Try again later.",
+  "problems.person.not_found": "This person does not exist. Reload the page.",
+  "problems.request.invalid.discover_list_required": "The app did not say which list to show. Update the app.",
+  "problems.request.invalid.discover_list_unknown": "The app asked for a list the server does not know. Update the app.",
+  "problems.request.invalid.history_origin": "The app asked for the history in a way the server does not know. Update the app.",
+  "problems.search.query_invalid": "The search is too short or too long. Change the search.",
+  "problems.search.query_invalid.length": "A search needs {min} to {max} characters. Change the search."
+}

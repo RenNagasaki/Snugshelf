@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Requests;
 using Snugshelf.Core.Users;
 using Snugshelf.Data.Social;
@@ -96,7 +97,7 @@ public static class RecommendationEndpoints
         if (await ReviewEndpoints.ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var result = await recommendations.ReportAsync(viewer, id, cancellationToken);
-        return result.Code is null ? TypedResults.NoContent() : ApiProblem.Create(result.Status, result.Code, result.Message!);
+        return result.Code is null ? TypedResults.NoContent() : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<IReadOnlyList<RecommendationRecipientView>>, StatusCodeHttpResult, ProblemHttpResult>> RecipientsAsync(
@@ -107,7 +108,7 @@ public static class RecommendationEndpoints
             return ApiProblem.NotSignedIn();
         var target = await TargetAsync(viewer, itemId, kind, catalogueId, discover, recommendations, cancellationToken);
         if (target.Value is not { } resolved)
-            return ApiProblem.Create(target.Status, target.Code!, target.Message!);
+            return ApiProblem.From(target);
         return ImageEtag.Cached(context, await recommendations.RecipientsAsync(viewer, resolved, cancellationToken));
     }
 
@@ -119,9 +120,9 @@ public static class RecommendationEndpoints
             return ApiProblem.NotSignedIn();
         var target = await TargetAsync(viewer, request?.ItemId, request?.Kind, request?.CatalogueId, discover, recommendations, cancellationToken);
         if (target.Value is not { } resolved)
-            return ApiProblem.Create(target.Status, target.Code!, target.Message!);
+            return ApiProblem.From(target);
         var result = await recommendations.SendAsync(viewer, resolved, request?.UserIds, request?.Note, cancellationToken);
-        return result.Value is { } sent ? TypedResults.Ok(sent) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } sent ? TypedResults.Ok(sent) : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<IReadOnlyList<RecommendationView>>, StatusCodeHttpResult, ProblemHttpResult>> ListAsync(
@@ -150,7 +151,8 @@ public static class RecommendationEndpoints
         if (itemId is { } id)
             return await recommendations.ItemTargetAsync(viewer, id, cancellationToken);
         if (kind is null && catalogueId is null)
-            return SocialResult<RecommendationTarget>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Give itemId, or kind and catalogueId.");
+            return SocialResult<RecommendationTarget>.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Give itemId, or kind and catalogueId.",
+                ProblemText.Of("problems.request.invalid.recommendations_title_missing"));
         if (!discover.TryParseTitle(kind, catalogueId?.Trim(), out var k, out var title))
             return SocialResult<RecommendationTarget>.Fail(StatusCodes.Status400BadRequest, DiscoverService.IdInvalidCode, "kind is movie or show, catalogueId <provider>:<key>.");
         var details = await discover.DetailsAsync(viewer, k, title, cancellationToken);

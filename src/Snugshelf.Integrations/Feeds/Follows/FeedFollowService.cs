@@ -7,6 +7,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Feeds;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Integrations.Feeds.Registries;
 
@@ -91,12 +92,14 @@ public sealed class FeedFollowService(
             return LibraryMissing<FeedFollowed>();
         if (!IsValidInput(input?.Input))
             return FeedResult<FeedFollowed>.Fail(StatusCodes.Status400BadRequest, FeedErrors.InputInvalid,
-                $"Send input with 1 to {MaxInputLength} characters without control characters.");
+                $"Send input with 1 to {MaxInputLength} characters without control characters.",
+                ProblemText.Of("problems.feed.input_invalid.length", ("max", MaxInputLength)));
 
         var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
         var candidates = registry.ForLibraryType(type, snapshot).Where(c => input!.Source is null || c.AddonId == input.Source).ToList();
         if (candidates.Count == 0)
-            return FeedResult<FeedFollowed>.Fail(StatusCodes.Status409Conflict, FeedErrors.FeatureUnavailable, "No available feed source serves this library.");
+            return FeedResult<FeedFollowed>.Fail(StatusCodes.Status409Conflict, FeedErrors.FeatureUnavailable, "No available feed source serves this library.",
+                ProblemText.Of("problems.feature.unavailable.feeds_library"));
 
         var query = new FeedResolveQuery(input!.Input!, viewer.UserId, language);
         string? invalid = null;
@@ -124,8 +127,10 @@ public sealed class FeedFollowService(
         if (failed)
             return SourceFailed<FeedFollowed>();
         if (invalid is not null)
-            return FeedResult<FeedFollowed>.Fail(StatusCodes.Status400BadRequest, FeedErrors.InputInvalid, "The feed source refused the input.", invalid);
-        return FeedResult<FeedFollowed>.Fail(StatusCodes.Status404NotFound, FeedErrors.NotFound, "No feed source found a feed for the input.");
+            return FeedResult<FeedFollowed>.FailFromSource(StatusCodes.Status400BadRequest, FeedErrors.InputInvalid, "The feed source refused the input.",
+                ProblemText.Of("problems.feed.input_invalid"), invalid);
+        return FeedResult<FeedFollowed>.Fail(StatusCodes.Status404NotFound, FeedErrors.NotFound, "No feed source found a feed for the input.",
+            ProblemText.Of("problems.feed.not_found.no_feed"));
     }
 
     public async Task<FeedResult<bool>> UnfollowAsync(ItemViewer viewer, Guid libraryId, Guid followId, CancellationToken cancellationToken)
@@ -137,7 +142,7 @@ public sealed class FeedFollowService(
         var deleted = await db.FeedFollows.Where(f => f.Id == followId && f.UserId == viewer.UserId && f.LibraryId == libraryId)
             .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         return deleted == 0
-            ? FeedResult<bool>.Fail(StatusCodes.Status404NotFound, FeedErrors.NotFound, "Follow not found.")
+            ? FeedResult<bool>.Fail(StatusCodes.Status404NotFound, FeedErrors.NotFound, "Follow not found.", ProblemText.Of("problems.feed.not_found.follow"))
             : FeedResult<bool>.Ok(true);
     }
 
@@ -148,7 +153,8 @@ public sealed class FeedFollowService(
         if (cursor is not null)
         {
             if (DecodeCursor(cursor) is not { } decoded)
-                return FeedResult<FeedEntryPage>.Fail(StatusCodes.Status400BadRequest, FeedErrors.RequestInvalid, "cursor is not a cursor of this list.");
+                return FeedResult<FeedEntryPage>.Fail(StatusCodes.Status400BadRequest, FeedErrors.RequestInvalid, "cursor is not a cursor of this list.",
+                    ProblemText.Of("problems.request.invalid.feeds_cursor"));
             after = decoded;
         }
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -182,7 +188,8 @@ public sealed class FeedFollowService(
         ArgumentNullException.ThrowIfNull(viewer);
         if (input is null || (input.Watched is null && input.PositionSeconds is null) || input.PositionSeconds is < 0 or > MaxPositionSeconds)
             return FeedResult<FeedEntryStateView>.Fail(StatusCodes.Status400BadRequest, FeedErrors.RequestInvalid,
-                $"Send watched and/or positionSeconds (0 to {MaxPositionSeconds}).");
+                $"Send watched and/or positionSeconds (0 to {MaxPositionSeconds}).",
+                ProblemText.Of("problems.request.invalid.feeds_state", ("max", MaxPositionSeconds)));
         for (var attempt = 0; ; attempt++)
         {
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -227,7 +234,8 @@ public sealed class FeedFollowService(
         var addonId = visible.Source.AddonId;
         var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
         if (!IsAvailable(snapshot, addonId) || sources.For(addonId) is not { } source)
-            return FeedResult<FeedPlayTargetView>.Fail(StatusCodes.Status409Conflict, FeedErrors.FeatureUnavailable, "The feed source of this entry is not available.");
+            return FeedResult<FeedPlayTargetView>.Fail(StatusCodes.Status409Conflict, FeedErrors.FeatureUnavailable, "The feed source of this entry is not available.",
+                ProblemText.Of("problems.feature.unavailable.feeds_entry"));
         FeedPlayTarget? target;
         try
         {
@@ -239,7 +247,8 @@ public sealed class FeedFollowService(
             return SourceFailed<FeedPlayTargetView>();
         }
         if (target is null)
-            return FeedResult<FeedPlayTargetView>.Fail(StatusCodes.Status404NotFound, FeedErrors.NotFound, "The feed source no longer plays this entry.");
+            return FeedResult<FeedPlayTargetView>.Fail(StatusCodes.Status404NotFound, FeedErrors.NotFound, "The feed source no longer plays this entry.",
+                ProblemText.Of("problems.feed.not_found.play_gone"));
         using var parameters = JsonDocument.Parse(target.ParametersJson);
         return FeedResult<FeedPlayTargetView>.Ok(new FeedPlayTargetView(entryId, target.Engine, parameters.RootElement.Clone()));
     }

@@ -5,6 +5,7 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.LiveTv;
@@ -15,11 +16,14 @@ namespace Snugshelf.Scanning.Clips;
 public sealed record ClipScanEntry(Item Item, string? TagSourcePath);
 
 /// <summary>Result of the clip API: a value or status, code and message for the problem answer.</summary>
-public sealed record ClipResult<T>(T? Value, int Status, string? Code = null, string? Message = null)
+public sealed record ClipResult<T>(T? Value, int Status, string? Code = null, string? Message = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
     public static ClipResult<T> Ok(T value) => new(value, 200);
 
     public static ClipResult<T> Fail(int status, string code, string message) => new(default, status, code, message);
+
+    public static ClipResult<T> Fail(int status, string code, string message, ProblemText text) => new(default, status, code, message, text);
 }
 
 /// <summary>
@@ -104,14 +108,17 @@ public sealed class ClipTagService(IDbContextFactory<SnugshelfDbContext> context
             return ClipResult<IReadOnlyList<string>>.Fail(status, code!, message!);
 
         if (tags is null)
-            return ClipResult<IReadOnlyList<string>>.Fail(400, BadRequestCode, "The body must be a JSON array of tags.");
+            return ClipResult<IReadOnlyList<string>>.Fail(400, BadRequestCode, "The body must be a JSON array of tags.",
+                ProblemText.Of("problems.request.invalid.clips_tags_not_list"));
         if (tags.Count > MaxManualTags)
-            return ClipResult<IReadOnlyList<string>>.Fail(400, BadRequestCode, $"At most {MaxManualTags} tags.");
+            return ClipResult<IReadOnlyList<string>>.Fail(400, BadRequestCode, $"At most {MaxManualTags} tags.",
+                ProblemText.Of("problems.request.invalid.clips_too_many_tags", ("max", MaxManualTags)));
         var requested = new HashSet<string>(StringComparer.Ordinal);
         foreach (var raw in tags)
         {
             if (ClipTags.Normalize(raw) is not { } tag)
-                return ClipResult<IReadOnlyList<string>>.Fail(400, BadRequestCode, $"Every tag needs 1 to {ClipTags.MaxLength} characters.");
+                return ClipResult<IReadOnlyList<string>>.Fail(400, BadRequestCode, $"Every tag needs 1 to {ClipTags.MaxLength} characters.",
+                    ProblemText.Of("problems.request.invalid.clips_tag_length", ("max", ClipTags.MaxLength)));
             requested.Add(tag);
         }
 
@@ -119,7 +126,7 @@ public sealed class ClipTagService(IDbContextFactory<SnugshelfDbContext> context
         var libraryId = await clips.Where(i => i.Id == itemId).Select(i => (Guid?)i.LibraryId)
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (libraryId is not { } library)
-            return ClipResult<IReadOnlyList<string>>.Fail(404, ItemErrors.NotFound, "Clip not found.");
+            return ClipResult<IReadOnlyList<string>>.Fail(404, ItemErrors.NotFound, "Clip not found.", ProblemText.Of("problems.item.not_found.clips_clip"));
 
         try
         {
@@ -165,16 +172,19 @@ public sealed class ClipTagService(IDbContextFactory<SnugshelfDbContext> context
 
         var take = limit ?? DefaultLimit;
         if (take is < 1 or > MaxLimit)
-            return ClipResult<ClipPage>.Fail(400, BadRequestCode, $"limit must be 1 to {MaxLimit}.");
+            return ClipResult<ClipPage>.Fail(400, BadRequestCode, $"limit must be 1 to {MaxLimit}.",
+                ProblemText.Of("problems.request.invalid.clips_limit_range", ("max", MaxLimit)));
         string? normalizedTag = null;
         if (!string.IsNullOrWhiteSpace(tag) && (normalizedTag = ClipTags.Normalize(tag)) is null)
-            return ClipResult<ClipPage>.Fail(400, BadRequestCode, $"tag must have at most {ClipTags.MaxLength} characters.");
+            return ClipResult<ClipPage>.Fail(400, BadRequestCode, $"tag must have at most {ClipTags.MaxLength} characters.",
+                ProblemText.Of("problems.request.invalid.clips_tag_filter_length", ("max", ClipTags.MaxLength)));
         var text = q?.Trim();
         if (text is { Length: > MaxQueryLength })
-            return ClipResult<ClipPage>.Fail(400, BadRequestCode, $"q must have at most {MaxQueryLength} characters.");
+            return ClipResult<ClipPage>.Fail(400, BadRequestCode, $"q must have at most {MaxQueryLength} characters.",
+                ProblemText.Of("problems.request.invalid.clips_query_length", ("max", MaxQueryLength)));
         ClipCursor? after = null;
         if (!string.IsNullOrEmpty(cursor) && (after = ClipCursor.Decode(cursor)) is null)
-            return ClipResult<ClipPage>.Fail(400, BadRequestCode, "The cursor is invalid.");
+            return ClipResult<ClipPage>.Fail(400, BadRequestCode, "The cursor is invalid.", ProblemText.Of("problems.request.invalid.clips_cursor_invalid"));
 
         var clips = ClipQueries.Matching(db.VisibleItemsFor(viewer), db.ClipTags, kinds, libraryId, normalizedTag);
         if (!string.IsNullOrEmpty(text) && TextKeys.Fold(text) is { Length: > 0 } folded)

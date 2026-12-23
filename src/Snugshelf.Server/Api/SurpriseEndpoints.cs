@@ -42,7 +42,7 @@ public static class SurpriseEndpoints
     {
         var filter = new SurpriseFilter(libraryId, string.IsNullOrWhiteSpace(genre) ? null : genre, maxRuntime, maxAgeRating, unwatched ?? false, minRating);
         if (filter.Validate() is { } invalid)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, invalid);
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, invalid.Message, text: invalid.Text);
         if (SnugshelfClaims.UserId(user) is not { } userId
             || await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();

@@ -51,7 +51,7 @@ public static class ClientCatalogueProblems
     public static ProblemHttpResult For(ClientCatalogueReadResult refused) => refused switch
     {
         ClientCatalogueReadResult.Invalid invalid =>
-            ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The catalogue is invalid.", invalid.Detail),
+            ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The catalogue is invalid.", text: invalid.Text),
         ClientCatalogueReadResult.FormatUnsupported unsupported => Unsupported(unsupported.MinClientVersion),
         ClientCatalogueReadResult.PrimitivesMissing missing => Missing(missing.Missing),
         _ => throw new ArgumentOutOfRangeException(nameof(refused), refused, "Not a refusal."),

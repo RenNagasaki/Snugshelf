@@ -4,6 +4,7 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 
 namespace Snugshelf.Streaming.LiveTv.Runs;
@@ -78,7 +79,7 @@ public sealed class LiveChannelAccess(
         var channel = await channels.GetAsync(viewer, channelId, cancellationToken).ConfigureAwait(false);
         return channel.Succeeded
             ? LiveTvResult<bool>.Ok(true)
-            : LiveTvResult<bool>.Fail(channel.Status, channel.Code!, channel.Message ?? NotFoundMessage);
+            : LiveTvResult<bool>.Fail(channel);
     }
 
     private sealed record Entry(LiveTvResult<bool> Result, DateTimeOffset ExpiresAt);

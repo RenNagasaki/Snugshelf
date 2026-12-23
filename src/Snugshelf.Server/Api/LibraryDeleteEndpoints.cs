@@ -42,7 +42,7 @@ public static class LibraryDeleteEndpoints
         var result = await libraries.DeleteAsync(id, actorId, cancellationToken);
         return result.JobId is { } jobId
             ? TypedResults.Accepted($"jobs/{jobId}", new JobAccepted(jobId))
-            : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<LibraryView>, ProblemHttpResult>> CancelAsync(
@@ -51,6 +51,6 @@ public static class LibraryDeleteEndpoints
         if (SnugshelfClaims.UserId(user) is not { } actorId)
             return ApiProblem.NotSignedIn();
         var result = await libraries.CancelDeleteAsync(id, actorId, cancellationToken);
-        return result.Library is { } library ? TypedResults.Ok(library) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Library is { } library ? TypedResults.Ok(library) : ApiProblem.From(result);
     }
 }

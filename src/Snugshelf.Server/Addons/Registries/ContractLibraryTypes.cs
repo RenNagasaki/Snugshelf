@@ -4,6 +4,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Problems;
 using Snugshelf.Server.Addons.Hosting;
 
 namespace Snugshelf.Server.Addons.Registries;
@@ -171,9 +172,20 @@ internal sealed class ContractLibraryTypeHandler : ILibraryTypeHandler
         _ => IdentityImpact.None,
     };
 
-    private SettingsError? Problem(SettingsProblem? problem) => problem is null
-        ? null
-        : new SettingsError(AddonId is null ? problem.Code : AddonId + "." + problem.Code, problem.Detail ?? problem.Code);
+    /// <summary>
+    /// The core error of a refused setting; its field keeps the settings key as validated (D173). An addon field takes the
+    /// addon's translation of its code, a built-in field (English detail only) the default setting text.
+    /// </summary>
+    private SettingsError? Problem(SettingsProblem? problem)
+    {
+        if (problem is null)
+            return null;
+        var code = AddonId is null ? problem.Code : AddonId + "." + problem.Code;
+        var field = problem.Field is { Length: > 0 } name
+            ? new ProblemField(name, AddonId is null ? ProblemText.Of("problems.item.setting_invalid") : null, AddonId is null ? null : code, problem.Detail)
+            : null;
+        return new SettingsError(code, problem.Detail ?? problem.Code, Field: field);
+    }
 
     private SettingsError? Failed(Exception exception) =>
         new(AddonErrors.Failed, $"Addon {AddonId} failed checking the settings of library type '{LibraryType}'.");

@@ -8,6 +8,8 @@ namespace Snugshelf.Server.Tests.Localization;
 /// <summary>The embedded de/en server texts (VIEWS.md 9): parity, ICU syntax, key constants, wording limits.</summary>
 public sealed partial class ServerTextCatalogueTests
 {
+    private const string ProblemPrefix = "problems.";
+
     private static readonly ServerTextCatalogue Catalogue = ServerTextCatalogue.FromAssembly(typeof(ServerTextCatalogue).Assembly);
 
     [Fact]
@@ -19,15 +21,19 @@ public sealed partial class ServerTextCatalogueTests
             Catalogue.Texts["de"].Keys.Order(StringComparer.Ordinal));
     }
 
+    /// <summary>
+    /// Problem texts (<c>problems.</c>) need no constant (D173): defaults are looked up by code and site keys are complete
+    /// literals at sites outside the server too; <c>ProblemTextsTests</c> and <c>ServerTextUsageTests</c> guard them.
+    /// </summary>
     [Fact]
-    public void Every_key_constant_is_in_both_languages_and_every_key_has_a_constant()
+    public void Every_key_constant_is_in_both_languages_and_every_key_but_the_problem_texts_has_a_constant()
     {
         var constants = KeyConstants();
         Assert.Equal(constants.Count, constants.Distinct(StringComparer.Ordinal).Count());
         foreach (var language in new[] { "de", "en" })
         {
             Assert.Empty(constants.Except(Catalogue.Texts[language].Keys, StringComparer.Ordinal));
-            Assert.Empty(Catalogue.Texts[language].Keys.Except(constants, StringComparer.Ordinal));
+            Assert.Empty(Catalogue.Texts[language].Keys.Where(k => !k.StartsWith(ProblemPrefix, StringComparison.Ordinal)).Except(constants, StringComparer.Ordinal));
         }
     }
 

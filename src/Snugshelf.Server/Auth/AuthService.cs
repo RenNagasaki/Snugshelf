@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Notices;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
@@ -24,17 +25,24 @@ public sealed record AuthTokens(
     string Role);
 
 /// <summary>Ergebnis eines Auth-Vorgangs: Tokens oder ein Fehler mit Status und Code.</summary>
-public sealed record AuthResult(AuthTokens? Tokens, int Status = StatusCodes.Status200OK, string? Code = null, string? Title = null, TimeSpan? RetryAfter = null)
+public sealed record AuthResult(AuthTokens? Tokens, int Status = StatusCodes.Status200OK, string? Code = null, string? Title = null, TimeSpan? RetryAfter = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
+    string? IProblemOutcome.Message => Title;
+
     public static AuthResult Ok(AuthTokens tokens) => new(tokens);
 
     public static AuthResult Fail(int status, string code, string title) => new(null, status, code, title);
 
-    public static AuthResult Throttled(TimeSpan wait) => new(null, StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyAttempts, "Too many failed attempts. Try again later.", wait);
+    public static AuthResult Fail(int status, string code, string title, ProblemText text) => new(null, status, code, title, Text: text);
+
+    public static AuthResult Throttled(TimeSpan wait) =>
+        new(null, StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyAttempts, ThrottledProblem.Title, wait, ThrottledProblem.Text(wait));
 
     /// <summary>A sign-in that kept losing to concurrent changes of the user (D157 (9)): 503 with <c>Retry-After: 1</c>.</summary>
     public static AuthResult SignInConflict() => new(null, StatusCodes.Status503ServiceUnavailable, ProblemCodes.Unavailable,
-        "The sign-in collided with a concurrent change of the account. Try again.", TimeSpan.FromSeconds(1));
+        "The sign-in collided with a concurrent change of the account. Try again.", TimeSpan.FromSeconds(1),
+        ProblemText.Of("problems.server.unavailable.auth_sign_in_conflict"));
 }
 
 /// <summary>Angaben des Clients zum Device beim Login (D56).</summary>
@@ -77,7 +85,8 @@ public sealed partial class AuthService(
     {
         ArgumentNullException.ThrowIfNull(device);
         if (string.IsNullOrWhiteSpace(userName) || string.IsNullOrEmpty(password) || password.Length > AccountRules.MaxPasswordLength)
-            return AuthResult.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "User name and password are required.");
+            return AuthResult.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "User name and password are required.",
+                ProblemText.Of("problems.request.invalid.auth_sign_in_required"));
 
         var throttleKey = FailedAttemptKeys.UserAndAddress(userName, address);
         if (throttle.RetryAfter(throttleKey) is { } wait)
@@ -315,9 +324,10 @@ public sealed partial class AuthService(
         IPAddress? address, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(currentPassword) || currentPassword.Length > AccountRules.MaxPasswordLength)
-            return AuthResult.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The current password is required.");
+            return AuthResult.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The current password is required.",
+                ProblemText.Of("problems.request.invalid.auth_current_password_required"));
         if (AccountRules.CheckPassword(newPassword) is { } passwordError)
-            return AuthResult.Fail(StatusCodes.Status400BadRequest, passwordError, AccountRules.PasswordRuleText);
+            return AuthResult.Fail(StatusCodes.Status400BadRequest, passwordError, AccountRules.PasswordRuleText, AccountRules.PasswordRule);
 
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
         var user = await db.Users.FindAsync([userId], cancellationToken).ConfigureAwait(false);
@@ -329,7 +339,8 @@ public sealed partial class AuthService(
         if (check.RetryAfter is { } wait)
             return AuthResult.Throttled(wait);
         if (!check.Valid)
-            return AuthResult.Fail(StatusCodes.Status403Forbidden, ProblemCodes.InvalidCredentials, "The current password is wrong.");
+            return AuthResult.Fail(StatusCodes.Status403Forbidden, ProblemCodes.InvalidCredentials, "The current password is wrong.",
+                ProblemText.Of("problems.auth.invalid_credentials.current_password"));
 
         var now = time.GetUtcNow();
         user.PasswordHash = hasher.Hash(newPassword!);

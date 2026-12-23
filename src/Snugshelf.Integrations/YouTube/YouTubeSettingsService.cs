@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 
 namespace Snugshelf.Integrations.YouTube;
@@ -59,7 +60,8 @@ public sealed class YouTubeSettingsService(IDbContextFactory<SnugshelfDbContext>
         ArgumentNullException.ThrowIfNull(input);
         if (Invalid(input.ClientId, ServerSettings.MaxYouTubeClientIdLength) || Invalid(input.ClientSecret, MaxSecretLength))
             return YouTubeResult<YouTubeSettingsView>.Fail(StatusCodes.Status400BadRequest, YouTubeErrors.SettingsInvalid,
-                $"Values must have no spaces or control characters; client id at most {ServerSettings.MaxYouTubeClientIdLength}, secret at most {MaxSecretLength} characters.");
+                $"Values must have no spaces or control characters; client id at most {ServerSettings.MaxYouTubeClientIdLength}, secret at most {MaxSecretLength} characters.",
+                ProblemText.Of("problems.youtube.settings_invalid.length", ("clientMax", ServerSettings.MaxYouTubeClientIdLength), ("secretMax", MaxSecretLength)));
         var clientId = Change(input.ClientId);
         var secret = Change(input.ClientSecret) is { } s ? new Box(s.Value is null ? null : _secretProtector.Protect(s.Value)) : null;
         var changed = false;

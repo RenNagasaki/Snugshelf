@@ -4,6 +4,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Metadata.Items;
@@ -122,7 +123,8 @@ public sealed class PlaylistService(IDbContextFactory<SnugshelfDbContext> contex
     {
         ArgumentNullException.ThrowIfNull(input);
         if (input.ItemIds is not { } itemIds)
-            return Task.FromResult(ItemResult<PlaylistView>.Fail(StatusCodes.Status400BadRequest, RequestInvalidCode, "itemIds is required."));
+            return Task.FromResult(ItemResult<PlaylistView>.Fail(StatusCodes.Status400BadRequest, RequestInvalidCode, "itemIds is required.",
+                ProblemText.Of("problems.request.invalid.playlists_items_required")));
         return ChangeAsync(viewer, id, (db, playlist, ct) => AppendAsync(db, viewer, playlist, itemIds, time.GetUtcNow(), ct), cancellationToken);
     }
 
@@ -136,7 +138,7 @@ public sealed class PlaylistService(IDbContextFactory<SnugshelfDbContext> contex
             db.PlaylistEntries.Remove(entry);
             return null;
         }, cancellationToken, withView: false).ConfigureAwait(false);
-        return result.Code is null ? new ItemResult<bool>(true, StatusCodes.Status204NoContent) : ItemResult<bool>.Fail(result.Status, result.Code, result.Message!);
+        return result.Code is null ? new ItemResult<bool>(true, StatusCodes.Status204NoContent) : ItemResult<bool>.Fail(result);
     }
 
     /// <summary>
@@ -283,9 +285,14 @@ public sealed class PlaylistService(IDbContextFactory<SnugshelfDbContext> contex
 
     private static ItemResult<T> Conflict<T>() => ItemResult<T>.Fail(StatusCodes.Status409Conflict, ConflictCode, "The playlist was changed in the meantime.");
 
-    private static ItemResult<T> NameInvalid<T>() =>
-        ItemResult<T>.Fail(StatusCodes.Status400BadRequest, RequestInvalidCode, $"name must have 1 to {Playlist.MaxNameLength} characters.");
+    private static ItemResult<T> NameInvalid<T>()
+    {
+        var text = ProblemText.Of("problems.request.invalid.playlists_name_length", ("max", Playlist.MaxNameLength));
+        return ItemResult<T>.Fail(StatusCodes.Status400BadRequest, RequestInvalidCode, $"name must have 1 to {Playlist.MaxNameLength} characters.", text,
+            [new ProblemField("name", text)]);
+    }
 
     private static ItemResult<PlaylistView> TooLarge() =>
-        ItemResult<PlaylistView>.Fail(StatusCodes.Status400BadRequest, TooLargeCode, $"A playlist holds at most {Playlist.MaxEntries} entries.");
+        ItemResult<PlaylistView>.Fail(StatusCodes.Status400BadRequest, TooLargeCode, $"A playlist holds at most {Playlist.MaxEntries} entries.",
+            ProblemText.Of("problems.playlist.too_large.limit", ("max", Playlist.MaxEntries)));
 }

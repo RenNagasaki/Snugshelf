@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Snugshelf.Core.Problems;
 using Snugshelf.Import;
 using Snugshelf.Import.Export;
 using Snugshelf.Server.Auth;
@@ -72,5 +73,6 @@ public static class UserExportEndpoints
     }
 
     private static IResult BadScope() =>
-        ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "scope is history or full.");
+        ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "scope is history or full.",
+            text: ProblemText.Of("problems.request.invalid.export_scope"));
 }

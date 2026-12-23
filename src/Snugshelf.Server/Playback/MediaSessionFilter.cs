@@ -76,16 +76,16 @@ public sealed partial class MediaSessionFilter(
             LogRejected(result);
             return result.Status switch
             {
-                MediaTokenStatus.SessionEnded => SessionEnded(),
-                MediaTokenStatus.SessionBlocked => LimitReached(),
-                _ => TokenInvalid(),
+                MediaTokenStatus.SessionEnded => SessionEnded(http),
+                MediaTokenStatus.SessionBlocked => LimitReached(http),
+                _ => TokenInvalid(http),
             };
         }
 
         if (sessions.Find(result.SessionId) is not { } session)
         {
             LogRejected(result);
-            return SessionEnded();
+            return SessionEnded(http);
         }
         http.Items[ItemKey] = new MediaSessionContext(session.SessionId, session.UserId, session.MediaVersionId, session.Decision);
         sessions.Touch(session.SessionId);
@@ -97,21 +97,21 @@ public sealed partial class MediaSessionFilter(
         var http = context.HttpContext;
         var cancellationToken = http.RequestAborted;
         if (signer.ReadViewerToken(token) is not { } info || keys.Find(SigningKeyPurpose.MediaUrl, info.Kid) is null)
-            return TokenInvalid();
+            return TokenInvalid(http);
         if (await viewers.FindAsync(info.ViewerId, cancellationToken).ConfigureAwait(false) is not { } viewer)
-            return RejectViewer(info.ViewerId, MediaTokenStatus.SessionUnknown, SessionEnded());
+            return RejectViewer(info.ViewerId, MediaTokenStatus.SessionUnknown, SessionEnded(http));
         var channelMatches = http.Request.RouteValues.TryGetValue("channelId", out var raw) && Guid.TryParse(raw as string, out var channelId)
             && channelId == viewer.ChannelId;
         if (signer.VerifyViewer(token, viewer.UserId) != MediaTokenStatus.Valid || !channelMatches)
-            return RejectViewer(info.ViewerId, MediaTokenStatus.Invalid, TokenInvalid());
+            return RejectViewer(info.ViewerId, MediaTokenStatus.Invalid, TokenInvalid(http));
         if (viewer.SessionId is not { } sessionId)
-            return RejectViewer(info.ViewerId, MediaTokenStatus.SessionEnded, SessionEnded());
+            return RejectViewer(info.ViewerId, MediaTokenStatus.SessionEnded, SessionEnded(http));
 
         var liveness = await sessions.CheckAsync(sessionId, cancellationToken).ConfigureAwait(false);
         if (liveness.State == SessionLivenessState.Blocked)
-            return RejectViewer(info.ViewerId, MediaTokenStatus.SessionBlocked, LimitReached());
+            return RejectViewer(info.ViewerId, MediaTokenStatus.SessionBlocked, LimitReached(http));
         if (liveness.State != SessionLivenessState.Alive || sessions.Find(sessionId) is not { } session)
-            return RejectViewer(info.ViewerId, MediaTokenStatus.SessionEnded, SessionEnded());
+            return RejectViewer(info.ViewerId, MediaTokenStatus.SessionEnded, SessionEnded(http));
         http.Items[ItemKey] = new MediaSessionContext(session.SessionId, session.UserId, session.MediaVersionId, session.Decision);
         http.Items[ViewerKey] = viewer;
         sessions.Touch(session.SessionId);
@@ -126,15 +126,22 @@ public sealed partial class MediaSessionFilter(
         return answer;
     }
 
-    private static IResult TokenInvalid() =>
-        ApiProblem.Create(StatusCodes.Status401Unauthorized, ImageService.TokenInvalidCode, "The media token is not valid.");
+    private static IResult TokenInvalid(HttpContext http) => HeaderOnly(http,
+        ApiProblem.Create(StatusCodes.Status401Unauthorized, ImageService.TokenInvalidCode, "The media token is not valid."));
 
-    private static IResult SessionEnded() =>
+    private static IResult SessionEnded(HttpContext http) => HeaderOnly(http,
         ApiProblem.Create(StatusCodes.Status401Unauthorized, PlaybackErrors.SessionEnded,
-            "The playback session has ended. Ask GET /sessions/{id} for the reason.");
+            "The playback session has ended. Ask GET /sessions/{id} for the reason."));
 
-    private static IResult LimitReached() =>
-        ApiProblem.Create(StatusCodes.Status429TooManyRequests, PlaybackErrors.LimitReached, "The playback limit is reached.");
+    private static IResult LimitReached(HttpContext http) => HeaderOnly(http,
+        ApiProblem.Create(StatusCodes.Status429TooManyRequests, PlaybackErrors.LimitReached, "The playback limit is reached."));
+
+    // Refused media requests come in loops (WebKit, HLS) and are checked in memory only: their text reads no user from the database.
+    private static IResult HeaderOnly(HttpContext http, IResult problem)
+    {
+        ProblemLanguage.UseHeaderOnly(http);
+        return problem;
+    }
 
     private void LogRejected(SessionTokenResult result)
     {

@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
@@ -10,7 +11,11 @@ using Snugshelf.Server.Http;
 namespace Snugshelf.Server.Devices;
 
 /// <summary>Result of <see cref="ApiKeyService.CreateAsync"/>: the key or a problem.</summary>
-public sealed record ApiKeyCreateResult(ApiKeyCreated? Key, int Status = StatusCodes.Status201Created, string? Code = null, string? Title = null);
+public sealed record ApiKeyCreateResult(ApiKeyCreated? Key, int Status = StatusCodes.Status201Created, string? Code = null, string? Title = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
+{
+    string? IProblemOutcome.Message => Title;
+}
 
 /// <summary>
 /// Own API keys (D138 decision 4): create with a device of its own (platform <c>api-key</c>), list, delete. Deleting goes
@@ -26,7 +31,8 @@ public sealed class ApiKeyService(IDbContextFactory<SnugshelfDbContext> contexts
         var trimmed = name?.Trim();
         if (string.IsNullOrEmpty(trimmed) || trimmed.Length > ApiKey.MaxNameLength || DisplayText.HasHiddenCharacters(trimmed))
             return new ApiKeyCreateResult(null, StatusCodes.Status400BadRequest, ProblemCodes.BadRequest,
-                $"The name needs 1 to {ApiKey.MaxNameLength} characters without control or format characters.");
+                $"The name needs 1 to {ApiKey.MaxNameLength} characters without control or format characters.",
+                ProblemText.Of("problems.request.invalid.auth_api_key_name", ("max", ApiKey.MaxNameLength)));
 
         // One instance per DB (D26): a lock per user keeps the limit exact for parallel requests.
         var userLock = _userLocks[(userId.GetHashCode() & int.MaxValue) % Stripes];
@@ -40,7 +46,8 @@ public sealed class ApiKeyService(IDbContextFactory<SnugshelfDbContext> contexts
                 return new ApiKeyCreateResult(null, StatusCodes.Status401Unauthorized, ProblemCodes.TokenRevoked, "The sign-in is no longer valid.");
             if (await db.ApiKeys.CountAsync(k => k.UserId == userId && k.DeletedAt == null, cancellationToken).ConfigureAwait(false) >= ApiKeyFormat.MaxKeysPerUser)
                 return new ApiKeyCreateResult(null, StatusCodes.Status409Conflict, ProblemCodes.ApiKeyLimitReached,
-                    $"There are already {ApiKeyFormat.MaxKeysPerUser} API keys. Delete one first.");
+                    $"There are already {ApiKeyFormat.MaxKeysPerUser} API keys. Delete one first.",
+                    ProblemText.Of("problems.apikey.limit_reached.max", ("count", ApiKeyFormat.MaxKeysPerUser)));
 
             var now = time.GetUtcNow();
             var plaintext = ApiKeyText.Generate();

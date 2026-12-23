@@ -5,6 +5,7 @@ using Snugshelf.Cleanup.Api;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.Data.Items;
@@ -32,7 +33,8 @@ public enum KeepOutcome
     Invalid,
 }
 
-public sealed record KeepResult(KeepOutcome Outcome, KeepMarkView? Mark = null);
+/// <summary>The outcome of <see cref="KeepService"/>; <see cref="Text"/> is the server text of a failure that says more than the code's default (D173).</summary>
+public sealed record KeepResult(KeepOutcome Outcome, KeepMarkView? Mark = null, ProblemText? Text = null);
 
 /// <summary>
 /// Behalten-Markierungen setzen und entfernen (DELETION_RULES §Ausnahmen, D106 (4), Plan <c>m4-candidates</c>). Nur auf
@@ -58,8 +60,10 @@ public sealed class KeepService(IDbContextFactory<SnugshelfDbContext> contexts, 
         var locked = request.Locked == true;
         if (locked && !viewer.IsAdmin)
             return new KeepResult(KeepOutcome.AdminOnly);
-        if (request.Reason is { Length: > KeepMark.MaxReasonLength } || (request.ExpiresAt is { } expires && expires <= time.GetUtcNow()))
-            return new KeepResult(KeepOutcome.Invalid);
+        if (request.Reason is { Length: > KeepMark.MaxReasonLength })
+            return new KeepResult(KeepOutcome.Invalid, Text: ProblemText.Of("problems.request.invalid.keep_reason_length", ("max", KeepMark.MaxReasonLength)));
+        if (request.ExpiresAt is { } expires && expires <= time.GetUtcNow())
+            return new KeepResult(KeepOutcome.Invalid, Text: ProblemText.Of("problems.request.invalid.keep_expiry_past"));
 
         var gate = _gates.GetOrAdd(locked ? "locked:" + itemId.ToString("D") : "user:" + viewer.UserId.ToString("D"), _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -97,7 +101,7 @@ public sealed class KeepService(IDbContextFactory<SnugshelfDbContext> contexts, 
             ? await db.KeepMarks.SingleOrDefaultAsync(m => m.ItemId == itemId && m.Locked, cancellationToken).ConfigureAwait(false)
             : await db.KeepMarks.SingleOrDefaultAsync(m => m.ItemId == itemId && m.UserId == userId && !m.Locked, cancellationToken).ConfigureAwait(false);
         if (mark is null)
-            return new KeepResult(KeepOutcome.KeepNotFound);
+            return new KeepResult(KeepOutcome.KeepNotFound, Text: locked ? ProblemText.Of("problems.keep.not_found.admin_lock") : null);
         db.KeepMarks.Remove(mark);
         CleanupAudit.Add(db, CleanupAuditAction.KeepRemoved, itemId, null, null, userId, now, Detail(mark));
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -122,8 +126,8 @@ public sealed class KeepService(IDbContextFactory<SnugshelfDbContext> contexts, 
                 : await db.KeepMarks.SingleOrDefaultAsync(m => m.ItemId == itemId && m.UserId == userId && !m.Locked, cancellationToken).ConfigureAwait(false);
             if (mark is null)
             {
-                if (!locked && await QuotaReachedAsync(db, userId, null, now, cancellationToken).ConfigureAwait(false))
-                    return new KeepResult(KeepOutcome.QuotaExceeded);
+                if (!locked && await QuotaReachedAsync(db, userId, null, now, cancellationToken).ConfigureAwait(false) is { } max)
+                    return QuotaExceeded(max);
                 mark = new KeepMark { ItemId = itemId, UserId = userId, Locked = locked, Reason = request.Reason, ExpiresAt = request.ExpiresAt, CreatedAt = now };
                 db.KeepMarks.Add(mark);
                 CleanupAudit.Add(db, CleanupAuditAction.KeepAdded, itemId, null, null, userId, now, Detail(mark));
@@ -132,8 +136,8 @@ public sealed class KeepService(IDbContextFactory<SnugshelfDbContext> contexts, 
             {
                 // Eine abgelaufene eigene Markierung wird wieder aktiv und zählt dann wieder zum Kontingent.
                 var expired = mark.ExpiresAt is { } old && old <= now;
-                if (!locked && expired && await QuotaReachedAsync(db, userId, mark.Id, now, cancellationToken).ConfigureAwait(false))
-                    return new KeepResult(KeepOutcome.QuotaExceeded);
+                if (!locked && expired && await QuotaReachedAsync(db, userId, mark.Id, now, cancellationToken).ConfigureAwait(false) is { } max)
+                    return QuotaExceeded(max);
                 mark.Reason = request.Reason;
                 mark.ExpiresAt = request.ExpiresAt;
             }
@@ -150,16 +154,22 @@ public sealed class KeepService(IDbContextFactory<SnugshelfDbContext> contexts, 
         return new KeepResult(KeepOutcome.Ok, view);
     }
 
-    /// <summary>Aktive Markierungen ohne <c>Locked</c> (ohne <paramref name="except"/>) erreichen <c>MaxKeepMarks</c>? Leer/0 = unbegrenzt.</summary>
-    private static async Task<bool> QuotaReachedAsync(SnugshelfDbContext db, Guid userId, Guid? except, DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>
+    /// Aktive Markierungen ohne <c>Locked</c> (ohne <paramref name="except"/>) erreichen <c>MaxKeepMarks</c>? Leer/0 = unbegrenzt.
+    /// Returns the reached quota, <c>null</c> while there is room.
+    /// </summary>
+    private static async Task<int?> QuotaReachedAsync(SnugshelfDbContext db, Guid userId, Guid? except, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var max = await db.Users.Where(u => u.Id == userId).Select(u => u.MaxKeepMarks).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (max is not > 0)
-            return false;
+            return null;
         var count = await db.KeepMarks.CountAsync(m => m.UserId == userId && !m.Locked && (m.ExpiresAt == null || m.ExpiresAt > now) && m.Id != except,
             cancellationToken).ConfigureAwait(false);
-        return count >= max;
+        return count >= max ? max : null;
     }
+
+    private static KeepResult QuotaExceeded(int max) =>
+        new(KeepOutcome.QuotaExceeded, Text: ProblemText.Of("problems.keep.quota_exceeded.max", ("max", max)));
 
     private static JsonObject Detail(KeepMark mark) => new() { ["keepMarkId"] = mark.Id.ToString("D"), ["itemId"] = mark.ItemId.ToString("D") };
 }

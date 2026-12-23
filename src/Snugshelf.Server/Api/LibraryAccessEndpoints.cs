@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Snugshelf.Core.Problems;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Libraries;
@@ -39,7 +40,8 @@ public static class LibraryAccessEndpoints
         var actorId = SnugshelfClaims.UserId(user) ?? Guid.Empty;
         var (view, known) = await access.SetAsync(actorId, id, request.LibraryIds ?? [], context.Connection.RemoteIpAddress?.ToString(), cancellationToken);
         if (!known)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, LibraryService.NotFoundCode, "Unknown library.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, LibraryService.NotFoundCode, "Unknown library.",
+                text: ProblemText.Of("problems.library.not_found.access_unknown"));
         return view is null ? UserNotFound() : TypedResults.Ok(view);
     }
 

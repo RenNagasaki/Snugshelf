@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Problems;
 
 namespace Snugshelf.Core.Playback;
 
@@ -181,5 +182,18 @@ public sealed record ShowPrefsView(string? AudioLang = null, SubtitleMode? Subti
         return PlaybackPrefs.LanguageError(AudioLang, SubtitleMode, SubtitleLang, out var audio, out var subtitle) is { } error
             ? (null, error)
             : (new ShowPrefsView(audio, SubtitleMode, subtitle), null);
+    }
+
+    /// <summary>Every field <see cref="Normalize"/> refuses, keyed by its body path, with its server text (D173).</summary>
+    public IReadOnlyList<ProblemField> ProblemFields()
+    {
+        var fields = new List<ProblemField>();
+        if (!string.IsNullOrWhiteSpace(AudioLang) && PlaybackLanguages.Normalize(AudioLang) is null)
+            fields.Add(new("audioLang", ProblemText.Of("problems.request.invalid.playback_audio_language")));
+        if (SubtitleMode is { } mode && !Enum.IsDefined(mode))
+            fields.Add(new("subtitleMode", ProblemText.Of("problems.request.invalid.playback_subtitle_mode")));
+        if (!string.IsNullOrWhiteSpace(SubtitleLang) && PlaybackLanguages.Normalize(SubtitleLang) is null)
+            fields.Add(new("subtitleLang", ProblemText.Of("problems.request.invalid.playback_subtitle_language")));
+        return fields;
     }
 }

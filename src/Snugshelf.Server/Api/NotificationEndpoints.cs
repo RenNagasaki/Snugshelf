@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data.Notifications;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Auth;
@@ -74,10 +75,12 @@ public static class NotificationEndpoints
             return ApiProblem.NotSignedIn();
         var size = limit ?? NotificationService.DefaultLimit;
         if (size is < 1 or > NotificationService.MaxLimit)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"limit must be 1 to {NotificationService.MaxLimit}.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"limit must be 1 to {NotificationService.MaxLimit}.",
+                text: ProblemText.Of("problems.request.invalid.notifications_limit", ("max", NotificationService.MaxLimit)));
         return await notifications.ListAsync(viewer, await language.GetAsync(cancellationToken), before, size, cancellationToken) is { } page
             ? TypedResults.Ok(page)
-            : ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "before is not a cursor of this list.");
+            : ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "before is not a cursor of this list.",
+                text: ProblemText.Of("problems.request.invalid.notifications_cursor"));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> MarkReadAsync(
@@ -122,7 +125,7 @@ public static class NotificationEndpoints
         if (SnugshelfClaims.UserId(user) is not { } userId)
             return ApiProblem.NotSignedIn();
         if (NotificationService.Validate(request?.Off, [.. await notifications.RegisteredKindsAsync(cancellationToken)]) is { } error)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, error);
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, error.Code, error.Message, text: error.Text!, fields: [error.Field!]);
         return await notifications.SetPrefsAsync(userId, [.. request!.Off!.Select(k => k!)], cancellationToken) is { } view
             ? TypedResults.Ok(WithSwitches(view, texts, await language.GetAsync(cancellationToken)))
             : ApiProblem.NotSignedIn();

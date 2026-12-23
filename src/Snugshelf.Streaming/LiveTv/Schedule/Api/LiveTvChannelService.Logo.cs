@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Problems;
 using Snugshelf.Streaming.LiveTv.Schedule.Audience;
 
 namespace Snugshelf.Streaming.LiveTv.Schedule.Api;
@@ -38,11 +39,13 @@ public sealed partial class LiveTvChannelService
 
             var bytes = await ReadLimitedAsync(content, MaxLogoBytes + 1, cancellationToken).ConfigureAwait(false);
             if (bytes.Length > MaxLogoBytes)
-                return LiveTvResult<LogoResult>.Fail(StatusCodes.Status413PayloadTooLarge, LiveTvErrors.LogoTooLarge, "The logo is larger than 1 MiB.");
+                return LiveTvResult<LogoResult>.Fail(StatusCodes.Status413PayloadTooLarge, LiveTvErrors.LogoTooLarge, "The logo is larger than 1 MiB.",
+                    ProblemText.Of("problems.logo.too_large.file_size", ("max", MaxLogoBytes / (1024 * 1024))));
             if (LogoImage.Read(bytes) is not { } image)
                 return LiveTvResult<LogoResult>.Fail(StatusCodes.Status415UnsupportedMediaType, LiveTvErrors.LogoUnsupported, "The logo must be PNG or WebP.");
             if (image.Width > MaxLogoSide || image.Height > MaxLogoSide)
-                return LiveTvResult<LogoResult>.Fail(StatusCodes.Status413PayloadTooLarge, LiveTvErrors.LogoTooLarge, "The logo is larger than 1024 px per side.");
+                return LiveTvResult<LogoResult>.Fail(StatusCodes.Status413PayloadTooLarge, LiveTvErrors.LogoTooLarge, "The logo is larger than 1024 px per side.",
+                    ProblemText.Of("problems.logo.too_large.dimensions", ("max", MaxLogoSide)));
 
             hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
             Directory.CreateDirectory(logos.Root);

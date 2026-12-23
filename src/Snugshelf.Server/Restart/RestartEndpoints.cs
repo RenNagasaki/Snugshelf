@@ -53,6 +53,6 @@ public static class RestartEndpoints
         }
         return outcome.RetryAfter is { } wait
             ? ThrottledProblem.Create(context, wait)
-            : ApiProblem.Create(outcome.Status, outcome.Code!, outcome.Title!);
+            : ApiProblem.From(outcome);
     }
 }

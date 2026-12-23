@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Metadata.Items;
@@ -175,32 +176,36 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
         if (ValidName(input.Name) is not { } name)
             return NameInvalid<CollectionView>();
         if (input.Kind is not (CollectionKind.Manual or CollectionKind.Smart))
-            return ItemResult<CollectionView>.Fail(StatusCodes.Status400BadRequest, KindInvalidCode, "kind must be manual or smart.");
+            return ItemResult<CollectionView>.Fail(StatusCodes.Status400BadRequest, KindInvalidCode, "kind must be manual or smart.",
+                ProblemText.Of("problems.collection.kind_invalid.manual_or_smart"));
         if (input.LibraryId is not { } libraryId)
-            return ItemResult<CollectionView>.Fail(StatusCodes.Status400BadRequest, LibraryInvalidCode, "libraryId is required.");
+            return ItemResult<CollectionView>.Fail(StatusCodes.Status400BadRequest, LibraryInvalidCode, "libraryId is required.",
+                ProblemText.Of("problems.collection.library_invalid.required"));
         var smart = input.Kind == CollectionKind.Smart;
         string? filterJson = null;
         if (smart)
         {
             if (input.ItemIds is { Count: > 0 })
-                return ItemResult<CollectionView>.Fail(StatusCodes.Status400BadRequest, KindInvalidCode, "A smart collection takes no itemIds.");
+                return ItemResult<CollectionView>.Fail(StatusCodes.Status400BadRequest, KindInvalidCode, "A smart collection takes no itemIds.",
+                    ProblemText.Of("problems.collection.kind_invalid.smart_items"));
             if (FilterJsonOf(input.Filter) is not { } json)
                 return FilterInvalid<CollectionView>(input.Filter);
             filterJson = json;
         }
         else if (input.Filter is not null)
         {
-            return ItemResult<CollectionView>.Fail(StatusCodes.Status400BadRequest, KindInvalidCode, "A manual collection takes no filter.");
+            return ItemResult<CollectionView>.Fail(StatusCodes.Status400BadRequest, KindInvalidCode, "A manual collection takes no filter.",
+                ProblemText.Of("problems.collection.kind_invalid.manual_filter"));
         }
         var shared = input.Shared == true;
         if (shared && !viewer.IsAdmin)
-            return Forbidden<CollectionView>("Only admins create shared collections.");
+            return Forbidden<CollectionView>("Only admins create shared collections.", ProblemText.Of("problems.collection.forbidden.shared_create"));
 
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var userId = viewer.UserId;
         var guest = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => (bool?)u.IsGuest).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (guest is not false)
-            return Forbidden<CollectionView>("Guests do not create collections.");
+            return Forbidden<CollectionView>("Guests do not create collections.", ProblemText.Of("problems.collection.forbidden.guest"));
         var library = await db.Libraries.AsNoTracking().Where(l => l.Id == libraryId && l.DeletingAt == null).Select(l => new { l.Id, l.Type })
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (library is null || !(viewer.IsAdmin || viewer.LibraryIds.Contains(libraryId)))
@@ -218,7 +223,7 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
         {
             var resolved = await ResolveAsync(db, viewer, libraryId, itemIds, cancellationToken).ConfigureAwait(false);
             if (resolved.Code is not null)
-                return ItemResult<CollectionView>.Fail(resolved.Status, resolved.Code, resolved.Message!);
+                return ItemResult<CollectionView>.Fail(resolved);
             var position = 0;
             foreach (var itemId in resolved.Value!)
                 db.ItemCollections.Add(new ItemCollection { ItemId = itemId, CollectionId = collection.Id, Position = position++, AddedByUserId = userId });
@@ -243,7 +248,8 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
         if (input.Filter is not null)
         {
             if (collection.Kind != CollectionKind.Smart)
-                return ItemResult<CollectionView>.Fail(StatusCodes.Status400BadRequest, KindInvalidCode, "Only a smart collection has a filter.");
+                return ItemResult<CollectionView>.Fail(StatusCodes.Status400BadRequest, KindInvalidCode, "Only a smart collection has a filter.",
+                    ProblemText.Of("problems.collection.kind_invalid.filter_on_manual"));
             if (FilterJsonOf(input.Filter) is not { } json)
                 return FilterInvalid<CollectionView>(input.Filter);
             collection.FilterJson = json;
@@ -300,7 +306,7 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
                 return TooLarge<CollectionView>();
             var resolved = await ResolveAsync(db, viewer, libraryId, fresh, cancellationToken).ConfigureAwait(false);
             if (resolved.Code is not null)
-                return ItemResult<CollectionView>.Fail(resolved.Status, resolved.Code, resolved.Message!);
+                return ItemResult<CollectionView>.Fail(resolved);
             foreach (var itemId in resolved.Value!)
             {
                 var row = new ItemCollection { ItemId = itemId, CollectionId = id, AddedByUserId = viewer.UserId };
@@ -345,7 +351,7 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
         if (collection.Kind == CollectionKind.Provider)
             return new(null, ItemResult<T>.Fail(StatusCodes.Status409Conflict, ReadOnlyCode, "TMDB and NFO collections follow the metadata and cannot be changed."));
         if (!CollectionAccess.CanEdit(viewer, collection))
-            return new(null, Forbidden<T>("Only admins change shared collections."));
+            return new(null, Forbidden<T>("Only admins change shared collections.", ProblemText.Of("problems.collection.forbidden.shared_change")));
         return new(collection, null);
     }
 
@@ -443,14 +449,25 @@ public sealed class CollectionService(IDbContextFactory<SnugshelfDbContext> cont
 
     private static ItemResult<T> NotFound<T>() => ItemResult<T>.Fail(StatusCodes.Status404NotFound, NotFoundCode, "Collection not found.");
 
-    private static ItemResult<T> Forbidden<T>(string message) => ItemResult<T>.Fail(StatusCodes.Status403Forbidden, ForbiddenCode, message);
+    private static ItemResult<T> Forbidden<T>(string message, ProblemText text) =>
+        ItemResult<T>.Fail(StatusCodes.Status403Forbidden, ForbiddenCode, message, text);
 
     private static ItemResult<T> TooLarge<T>() =>
-        ItemResult<T>.Fail(StatusCodes.Status400BadRequest, TooLargeCode, $"A collection holds at most {MaxMembers} titles.");
+        ItemResult<T>.Fail(StatusCodes.Status400BadRequest, TooLargeCode, $"A collection holds at most {MaxMembers} titles.",
+            ProblemText.Of("problems.collection.too_large.limit", ("max", MaxMembers)));
 
-    private static ItemResult<T> NameInvalid<T>() =>
-        ItemResult<T>.Fail(StatusCodes.Status400BadRequest, NameInvalidCode, $"name must have 1 to {Collection.MaxNameLength} characters.");
+    private static ItemResult<T> NameInvalid<T>()
+    {
+        var text = ProblemText.Of("problems.collection.name_invalid.length", ("max", Collection.MaxNameLength));
+        return ItemResult<T>.Fail(StatusCodes.Status400BadRequest, NameInvalidCode, $"name must have 1 to {Collection.MaxNameLength} characters.", text,
+            [new ProblemField("name", text)]);
+    }
 
-    private static ItemResult<T> FilterInvalid<T>(SmartCollectionFilter? filter) =>
-        ItemResult<T>.Fail(StatusCodes.Status400BadRequest, FilterInvalidCode, filter?.Validate() ?? (filter is null ? "A smart collection needs a filter." : "The filter is too long."));
+    private static ItemResult<T> FilterInvalid<T>(SmartCollectionFilter? filter)
+    {
+        var (message, text) = filter?.Refusal() ?? (filter is null
+            ? ("A smart collection needs a filter.", ProblemText.Of("problems.collection.filter_invalid.missing"))
+            : ("The filter is too long.", ProblemText.Of("problems.collection.filter_invalid.too_long")));
+        return ItemResult<T>.Fail(StatusCodes.Status400BadRequest, FilterInvalidCode, message, text);
+    }
 }

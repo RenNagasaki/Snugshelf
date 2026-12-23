@@ -4627,7 +4627,7 @@ export interface paths {
         put?: never;
         /**
          * Follow a feed by what the user typed (input: a URL, handle or id). source = an addon id asks only that source; without it the available sources serving the library's type are asked in registry order and the first that finds a feed wins. 201 with the new follow (a new feed is fetched right away by the job feed-fetch), 200 when the caller already follows it here.
-         * @description 400 feed.input_invalid: input missing, longer than 2048 characters or with control characters, or a source refused it (detail = <addonId>.<code>). 404 feed.not_found: no source found a feed. 409 feature.unavailable: no available feed source serves the library's type (or not the given source). 429 request.rate_limited (policy search). 502 feed.source_failed: a source call failed and no other source found the feed. The library must be visible to the caller (admins: every library), never one being deleted: 404 library.not_found.
+         * @description 400 feed.input_invalid: input missing, longer than 2048 characters or with control characters, or a source refused it (extension addonCode = <addonId>.<code>). 404 feed.not_found: no source found a feed. 409 feature.unavailable: no available feed source serves the library's type (or not the given source). 429 request.rate_limited (policy search). 502 feed.source_failed: a source call failed and no other source found the feed. The library must be visible to the caller (admins: every library), never one being deleted: 404 library.not_found.
          */
         post: operations["followFeed"];
         delete?: never;
@@ -5310,6 +5310,25 @@ export interface components {
          * @example tmdb:603
          */
         CatalogueId: string;
+        /** @description The 400 of registerCatalogue (catalogue.primitives_missing). */
+        CatalogueProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number | string;
+            detail?: null | string;
+            instance?: null | string;
+            /** @description The stable problem code for client logic (VIEWS.md 9.3); never shown to the user. */
+            code?: string;
+            /** @description The id of the addon the problem concerns, when it concerns one. */
+            addonId?: string;
+            /** @description The addon-prefixed code (<addonId>.<code>) an addon answered, when the problem passes one on. */
+            addonCode?: string;
+            errors?: {
+                /** @description The primitive names every client must know that the catalogue lacks. */
+                blocks?: string[];
+            };
+        };
         ChangePasswordRequest: {
             currentPassword: null | string;
             newPassword: null | string;
@@ -6352,6 +6371,28 @@ export interface components {
             /** Format: date-time */
             invitationExpiresAt?: null | string;
         };
+        /** @description The 400 of matchImportSourceItems (import.batch_invalid with errors per entry). */
+        ImportBatchProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number | string;
+            detail?: null | string;
+            instance?: null | string;
+            /** @description The stable problem code for client logic (VIEWS.md 9.3); never shown to the user. */
+            code?: string;
+            /** @description The id of the addon the problem concerns, when it concerns one. */
+            addonId?: string;
+            /** @description The addon-prefixed code (<addonId>.<code>) an addon answered, when the problem passes one on. */
+            addonCode?: string;
+            /** @description The refused entries of the batch. */
+            errors?: {
+                /** Format: uuid */
+                sourceItemId: string;
+                /** @description Why this entry was refused. */
+                code: string;
+            }[];
+        };
         ImportedSourceState: {
             watched: boolean;
             /** Format: date-time */
@@ -7291,6 +7332,7 @@ export interface components {
         PreviewsView: {
             urls: string[];
         };
+        /** @description A problem answer (RFC 9457). title is the English developer text, detail the text for the user in the request language. */
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -7298,6 +7340,16 @@ export interface components {
             status?: null | number | string;
             detail?: null | string;
             instance?: null | string;
+            /** @description The stable problem code for client logic (VIEWS.md 9.3); never shown to the user. */
+            code?: string;
+            /** @description The id of the addon the problem concerns, when it concerns one. */
+            addonId?: string;
+            /** @description The addon-prefixed code (<addonId>.<code>) an addon answered, when the problem passes one on. */
+            addonCode?: string;
+            /** @description Semantic validation of a form target (VIEWS.md 4.5): the JSON body path of each failing field to its text in the request language. */
+            errors?: {
+                [key: string]: string;
+            };
         };
         /** @enum {unknown} */
         ProgramRole: "content" | "preRoll" | "midRoll" | "postRoll" | "tail" | "fallback" | "ident";
@@ -11266,7 +11318,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/problem+json": components["schemas"]["CatalogueProblemDetails"];
                 };
             };
             /** @description Unauthorized */
@@ -18671,7 +18723,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/problem+json": components["schemas"]["ImportBatchProblemDetails"];
                 };
             };
             /** @description Unauthorized */

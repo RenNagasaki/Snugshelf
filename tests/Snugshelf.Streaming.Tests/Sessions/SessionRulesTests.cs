@@ -68,6 +68,21 @@ public sealed class SessionRulesTests
     }
 
     [Fact]
+    public void Refusal_names_the_first_limit_reached_with_its_value()
+    {
+        SessionSlot[] others = [Normal(Alice, PlaybackMode.Transcode), Normal(Bob, PlaybackMode.Transcode)];
+
+        Assert.Equal(new SessionLimitRefusal(SessionLimitKind.Streams, 1),
+            SessionRules.Refusal(Normal(Alice, PlaybackMode.Transcode), others, new UserLimits(1, 1), 1));
+        Assert.Equal(new SessionLimitRefusal(SessionLimitKind.Transcodes, 1),
+            SessionRules.Refusal(Normal(Alice, PlaybackMode.Transcode), others, new UserLimits(3, 1), 1));
+        Assert.Equal(new SessionLimitRefusal(SessionLimitKind.ServerTranscodes, 2),
+            SessionRules.Refusal(Normal(Alice, PlaybackMode.Transcode), others, new UserLimits(3, 2), 2));
+        Assert.Null(SessionRules.Refusal(Normal(Alice, PlaybackMode.Remux), others, new UserLimits(3, 1), 1));
+        Assert.Null(SessionRules.Refusal(Preloaded(Alice, PlaybackMode.Transcode), others, new UserLimits(1, 1), 1));
+    }
+
+    [Fact]
     public void Preloaded_sessions_count_against_no_limit_and_are_never_refused()
     {
         SessionSlot[] others =

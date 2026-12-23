@@ -77,16 +77,16 @@ public sealed class FeedSourceTests(PostgresFixture postgres)
     private static async Task<JsonObject> FollowedAsync(ItemHost host, Guid library, Guid? user, string input, HttpStatusCode expected = HttpStatusCode.Created) =>
         await host.ReadAsync<JsonObject>(await FollowAsync(host, library, user, new { input }), expected);
 
-    private static async Task<(HttpStatusCode Status, string Code, string? Detail)> ProblemAsync(Task<HttpResponseMessage> request)
+    private static async Task<(HttpStatusCode Status, string Code, string? AddonCode, string? Detail)> ProblemAsync(Task<HttpResponseMessage> request)
     {
         using var response = await request;
         var body = JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
-        return (response.StatusCode, (string)body["code"]!, (string?)body["detail"]);
+        return (response.StatusCode, (string)body["code"]!, (string?)body["addonCode"], (string?)body["detail"]);
     }
 
     private static async Task<(HttpStatusCode Status, string Code)> CodeAsync(Task<HttpResponseMessage> request)
     {
-        var (status, code, _) = await ProblemAsync(request);
+        var (status, code, _, _) = await ProblemAsync(request);
         return (status, code);
     }
 
@@ -316,7 +316,7 @@ public sealed class FeedSourceTests(PostgresFixture postgres)
         Assert.Equal((HttpStatusCode.NotFound, "feed.not_found"), unknown);
         Assert.Equal((HttpStatusCode.Conflict, "feature.unavailable"), notServed);
         Assert.Equal((HttpStatusCode.Conflict, "feature.unavailable"), otherSource);
-        Assert.Equal((HttpStatusCode.BadRequest, "feed.input_invalid", $"{Full}.bad-input"), invalid);
+        Assert.Equal((HttpStatusCode.BadRequest, "feed.input_invalid", $"{Full}.bad-input", "The feed source cannot use this input. Check the address and try again."), invalid);
         Assert.Equal((HttpStatusCode.BadGateway, "feed.source_failed"), badCode);
         Assert.Equal((HttpStatusCode.BadGateway, "feed.source_failed"), thrown);
         Assert.Equal("feed.not_found", (string)longest["code"]!);

@@ -48,6 +48,8 @@ public sealed class ArrRequestBackend(
 
     public RequestValidation ValidateOverrides(string overridesJson) => ArrTargetValidation.ValidateOverrides(overridesJson);
 
+    public BuiltInRefusal? ExplainOverrides(string overridesJson) => ArrTargetValidation.ExplainOverrides(overridesJson);
+
     /// <summary>Decision 15: active while a service of the kind has a target of the backend's content kind.</summary>
     public bool IsActive(IReadOnlyList<RequestServiceState> services)
     {

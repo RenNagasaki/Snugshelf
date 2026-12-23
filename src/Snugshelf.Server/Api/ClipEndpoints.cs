@@ -78,5 +78,5 @@ public static class ClipEndpoints
     }
 
     private static Results<Ok<T>, ProblemHttpResult> Answer<T>(ClipResult<T> result) =>
-        result.Value is { } value ? TypedResults.Ok(value) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        result.Value is { } value ? TypedResults.Ok(value) : ApiProblem.From(result);
 }

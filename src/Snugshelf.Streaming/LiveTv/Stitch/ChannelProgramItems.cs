@@ -4,6 +4,7 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
@@ -41,7 +42,7 @@ public sealed class ChannelProgramItems(
         ArgumentNullException.ThrowIfNull(viewer);
         var channel = await channels.GetAsync(viewer, channelId, cancellationToken).ConfigureAwait(false);
         if (!channel.Succeeded)
-            return PlaybackResult<ChannelProgramItem>.Fail(channel.Status, channel.Code!, channel.Message ?? "");
+            return PlaybackResult<ChannelProgramItem>.Fail(new PlaybackFailure(channel.Status, channel.Code!, channel.Message ?? "", channel.Text, channel.Fields));
         var view = channel.Value!;
 
         var now = time.GetUtcNow();

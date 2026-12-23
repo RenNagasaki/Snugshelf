@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.People;
@@ -50,7 +51,8 @@ public static class SearchEndpoints
     {
         if (ItemSearch.ValidQuery(q) is not { } query)
             return ApiProblem.Create(StatusCodes.Status400BadRequest, QueryInvalidCode,
-                $"The search term must be {ItemSearch.MinQueryLength} to {ItemSearch.MaxQueryLength} characters long.");
+                $"The search term must be {ItemSearch.MinQueryLength} to {ItemSearch.MaxQueryLength} characters long.",
+                text: ProblemText.Of("problems.search.query_invalid.length", ("min", ItemSearch.MinQueryLength), ("max", ItemSearch.MaxQueryLength)));
         if (SnugshelfClaims.UserId(user) is not { } userId
             || await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();

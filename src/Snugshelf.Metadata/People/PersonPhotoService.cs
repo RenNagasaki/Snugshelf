@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
@@ -70,7 +71,8 @@ public sealed partial class PersonPhotoService(
             var stored = await files.CachedAsync(providerId, profilePath, known, cancellationToken).ConfigureAwait(false)
                 ?? (FailedRecently(providerId, profilePath) ? null : await DownloadOnceAsync(providerId, profilePath).ConfigureAwait(false));
             if (stored is null)
-                return ImageResult.Fail(StatusCodes.Status502BadGateway, MetadataRefreshJobHandler.ProviderUnavailableNotice, $"{providerId} did not deliver the photo.");
+                return ImageResult.Fail(StatusCodes.Status502BadGateway, MetadataRefreshJobHandler.ProviderUnavailableNotice, $"{providerId} did not deliver the photo.",
+                    ProblemText.Of("problems.metadata.provider_unavailable.discover_person_photo", ("provider", providerId)));
             if (stored.Path != person.PhotoPath || stored.BlurHash != person.PhotoBlurHash)
             {
                 await db.People.Where(p => p.Id == personId && p.ProfilePath == profilePath).ExecuteUpdateAsync(u => u
@@ -85,16 +87,19 @@ public sealed partial class PersonPhotoService(
         }
         else
         {
-            return ImageResult.Fail(StatusCodes.Status404NotFound, ImageService.NotFoundCode, "The person has no photo.");
+            return NoPhoto();
         }
 
         var normalized = ImageStore.NormalizeWidth(width);
         var file = await store.GetSizedAsync(relative, normalized, chosen, cancellationToken).ConfigureAwait(false);
         if (file is null)
-            return ImageResult.Fail(StatusCodes.Status404NotFound, ImageService.NotFoundCode, "The person has no photo.");
+            return NoPhoto();
         var etag = $"\"{personId:N}-{Path.GetFileName(relative)}-{normalized}-{chosen.ToString().ToLowerInvariant()}\"";
         return new ImageResult(new ImageFile(file, ImageRequests.ContentType(chosen), etag, user.ExpiresAt), StatusCodes.Status200OK);
     }
+
+    private static ImageResult NoPhoto() =>
+        ImageResult.Fail(StatusCodes.Status404NotFound, ImageService.NotFoundCode, "The person has no photo.", ProblemText.Of("problems.image.not_found.discover_no_photo"));
 
     public void Dispose() => _downloads.Dispose();
 

@@ -62,6 +62,7 @@ public sealed class IptvKeyFilter(IApiKeyAuthenticator apiKeys) : IEndpointFilte
 
     private static ProblemHttpResult Problem(HttpContext http, AuthFailure failure)
     {
+        ProblemLanguage.UseHeaderOnly(http);
         if (failure.RetryAfter is { } wait)
             return ThrottledProblem.Create(http, wait);
         return ApiProblem.Create(StatusCodes.Status401Unauthorized, failure.Code,

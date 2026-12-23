@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Cleanup.Api;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Problems;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 
@@ -36,13 +37,19 @@ public static class CleanupCandidateEndpoints
         if (state is not null)
         {
             if (!Enum.TryParse<CleanupCandidateState>(state, ignoreCase: true, out var value) || !Enum.IsDefined(value) || int.TryParse(state, out _))
-                return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Unknown state.");
+            {
+                return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Unknown state.",
+                    text: ProblemText.Of("problems.request.invalid.cleanup_candidate_state", ("states", StateNames)));
+            }
             parsed = value;
         }
         return await queries.ListCandidatesAsync(parsed, libraryId, ruleId, itemId, cursor, limit, cancellationToken) is { } page
             ? TypedResults.Ok(page)
             : CursorInvalid();
     }
+
+    private static readonly string StateNames =
+        string.Join(", ", Enum.GetValues<CleanupCandidateState>().Select(s => System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(s.ToString())));
 
     /// <summary>400 <c>item.cursor_invalid</c> für alle Cursor-Listen der Lösch-Regeln (Kandidaten, Markierungen, Papierkorb).</summary>
     internal static ProblemHttpResult CursorInvalid() =>

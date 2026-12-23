@@ -4,6 +4,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Notices;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Users;
 using Snugshelf.Data.Items;
 
@@ -27,7 +28,7 @@ public sealed class ReviewService(IDbContextFactory<SnugshelfDbContext> contexts
         ArgumentNullException.ThrowIfNull(viewer);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         if (await CheckItemAsync(db, viewer, itemId, cancellationToken).ConfigureAwait(false) is { } problem)
-            return SocialResult<ItemReviewList>.Fail(problem.Status, problem.Code!, problem.Message!);
+            return problem.Failure<ItemReviewList>();
         var rows = await SocialBlocks.ReviewsFor(db, viewer.UserId).Where(r => r.ItemId == itemId)
             .Join(db.Users.AsNoTracking(), r => r.UserId, u => u.Id, (r, u) => new { Review = r, u.Name, u.AvatarFile })
             .OrderByDescending(r => r.Review.CreatedAt).ThenByDescending(r => r.Review.Id)
@@ -55,9 +56,13 @@ public sealed class ReviewService(IDbContextFactory<SnugshelfDbContext> contexts
         if (!await MayWriteAsync(db, viewer.UserId, cancellationToken).ConfigureAwait(false))
             return SocialResult<ItemReviewView>.Fail(403, SocialErrors.ReviewForbidden, "Guests and disabled users do not write reviews.");
         if (trimmed.Length is 0 or > ItemReview.MaxTextLength)
-            return SocialResult<ItemReviewView>.Fail(400, SocialErrors.ReviewTextInvalid, $"The text holds 1 to {ItemReview.MaxTextLength} characters.");
+        {
+            var length = ProblemText.Of("problems.review.text_invalid.length", ("max", ItemReview.MaxTextLength));
+            return SocialResult<ItemReviewView>.Fail(400, SocialErrors.ReviewTextInvalid, $"The text holds 1 to {ItemReview.MaxTextLength} characters.", length,
+                [new ProblemField("text", length)]);
+        }
         if (await CheckItemAsync(db, viewer, itemId, cancellationToken).ConfigureAwait(false) is { } problem)
-            return SocialResult<ItemReviewView>.Fail(problem.Status, problem.Code!, problem.Message!);
+            return problem.Failure<ItemReviewView>();
 
         var review = await UpsertAsync(db, viewer.UserId, itemId, trimmed, cancellationToken).ConfigureAwait(false);
         if (review is null)
@@ -81,7 +86,7 @@ public sealed class ReviewService(IDbContextFactory<SnugshelfDbContext> contexts
         ArgumentNullException.ThrowIfNull(viewer);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         if (await CheckItemAsync(db, viewer, itemId, cancellationToken).ConfigureAwait(false) is { } problem)
-            return SocialResult<bool>.Fail(problem.Status, problem.Code!, problem.Message!);
+            return problem;
         var deleted = await db.ItemReviews.Where(r => r.ItemId == itemId && r.UserId == viewer.UserId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         return deleted > 0 ? SocialResult<bool>.Ok(true) : NotFound<bool>();
     }

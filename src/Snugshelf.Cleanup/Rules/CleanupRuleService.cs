@@ -10,6 +10,7 @@ using Snugshelf.Core.Events;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Scheduling;
 using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
@@ -19,9 +20,11 @@ namespace Snugshelf.Cleanup.Rules;
 /// <summary>
 /// Ergebnis von <see cref="CleanupRuleService"/>. Fehler: <see cref="Status"/> mit <see cref="Code"/>; ohne Code bei 400 ein
 /// allgemeiner Eingabefehler (<c>request.invalid</c>), bei 409 ein Versionskonflikt (<c>item.conflict</c> setzt der Endpunkt
-/// im Host, Review M-7).
+/// im Host, Review M-7). <see cref="Detail"/> is a JSON object the host copies into the problem's extensions (<c>path</c>,
+/// <c>libraries</c>); <see cref="Text"/> is the server text of the site (D173).
 /// </summary>
-public sealed record CleanupRuleResult<T>(T? Value, int Status, string? Code = null, string? Message = null, string? Detail = null)
+public sealed record CleanupRuleResult<T>(T? Value, int Status, string? Code = null, string? Message = null, string? Detail = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
     public bool IsOk => Status is >= 200 and < 300;
 
@@ -29,7 +32,10 @@ public sealed record CleanupRuleResult<T>(T? Value, int Status, string? Code = n
 
     public static CleanupRuleResult<T> Fail(int status, string? code, string message, string? detail = null) => new(default, status, code, message, detail);
 
-    public CleanupRuleResult<TOther> As<TOther>() => new(default, Status, Code, Message, Detail);
+    public static CleanupRuleResult<T> Fail(int status, string? code, string message, ProblemText text, string? detail = null) =>
+        new(default, status, code, message, detail, text);
+
+    public CleanupRuleResult<TOther> As<TOther>() => new(default, Status, Code, Message, Detail, Text, Fields);
 }
 
 /// <summary>
@@ -68,7 +74,8 @@ public sealed class CleanupRuleService(
         if (input.Name is null || input.Scope is null || input.Action is null || input.LibraryIds is null)
         {
             return Missing(input) is { } missing ? missing.As<CleanupRuleView>()
-                : CleanupRuleResult<CleanupRuleView>.Fail(400, null, "Name, scope, action and libraryIds are required.");
+                : CleanupRuleResult<CleanupRuleView>.Fail(400, null, "Name, scope, action and libraryIds are required.",
+                    ProblemText.Of("problems.request.invalid.cleanup_rule_required"));
         }
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var applied = await ApplyAsync(db, rule, input, isNew: true, cancellationToken).ConfigureAwait(false);
@@ -84,7 +91,7 @@ public sealed class CleanupRuleService(
         catch (DbUpdateException)
         {
             if (await NameTakenAsync(rule, cancellationToken).ConfigureAwait(false))
-                return NameTaken();
+                return NameTaken(rule.Name);
             throw;
         }
         return CleanupRuleResult<CleanupRuleView>.Ok((await queries.GetRuleAsync(rule.Id, cancellationToken).ConfigureAwait(false))!, 201);
@@ -94,7 +101,7 @@ public sealed class CleanupRuleService(
     {
         ArgumentNullException.ThrowIfNull(input);
         if (input.Version is null)
-            return CleanupRuleResult<CleanupRuleView>.Fail(400, null, "version is required.");
+            return CleanupRuleResult<CleanupRuleView>.Fail(400, null, "version is required.", ProblemText.Of("problems.request.invalid.cleanup_rule_version"));
         return await UnderRunLockAsync(id, async (db, rule) =>
         {
             if (rule.Version != input.Version)
@@ -123,7 +130,7 @@ public sealed class CleanupRuleService(
     {
         var held = await locks.TryAcquireAsync(JobLockKeys.CleanupRun, cancellationToken).ConfigureAwait(false);
         if (held is null)
-            return CleanupRuleResult<bool>.Fail(409, CleanupErrors.RunInProgress, "A cleanup run is in progress.");
+            return CleanupRuleResult<bool>.Fail(409, CleanupErrors.RunInProgress, "A cleanup run is in progress.", RuleLockedText);
         await using (held.ConfigureAwait(false))
         {
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -158,7 +165,10 @@ public sealed class CleanupRuleService(
             var libraries = await db.Libraries.AsNoTracking().Where(l => libraryIds.Contains(l.Id) && l.DeletingAt == null).ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
             if (libraries.Count == 0)
-                return new Work(CleanupRuleResult<CleanupRuleView>.Fail(409, CleanupErrors.RuleLibraryInvalid, "The rule has no library."));
+            {
+                return new Work(CleanupRuleResult<CleanupRuleView>.Fail(409, CleanupErrors.RuleLibraryInvalid, "The rule has no library.",
+                    ProblemText.Of("problems.cleanup.rule.library_invalid.none_left")));
+            }
             if (CleanupConditions.Fields(conditions).Any(CleanupConditionFields.History.Contains))
             {
                 var missing = libraries.Where(l => l.HistoryBaselineAt is null).OrderBy(l => l.Name, StringComparer.Ordinal).ToList();
@@ -166,6 +176,8 @@ public sealed class CleanupRuleService(
                 {
                     return new Work(CleanupRuleResult<CleanupRuleView>.Fail(409, CleanupErrors.RuleHistoryBaselineMissing,
                         "History conditions need a history baseline in every library of the rule (import or confirmation).",
+                        ProblemText.Of("problems.cleanup.rule.history_baseline_missing.libraries", ("count", missing.Count),
+                            ("libraries", string.Join(", ", missing.Select(l => l.Name)))),
                         new JsonObject { ["libraries"] = new JsonArray([.. missing.Select(l => (JsonNode)JsonValue.Create(l.Id.ToString("D")))]) }.ToJsonString()));
                 }
             }
@@ -173,20 +185,22 @@ public sealed class CleanupRuleService(
                 && (await managers.LoadServicesAsync(cancellationToken).ConfigureAwait(false)).Blocks(libraries.Select(l => managers.ContentKindOf(l.Type))))
             {
                 return new Work(CleanupRuleResult<CleanupRuleView>.Fail(409, CleanupErrors.RuleManagerUnavailable,
-                    "The rule asks whether a media manager monitors its titles, and a media manager it needs is not available."));
+                    "The rule asks whether a media manager monitors its titles, and a media manager it needs is not available.",
+                    ProblemText.Of("problems.cleanup.rule.manager_unavailable.monitored_condition")));
             }
             var folders = await db.LibraryFolders.AsNoTracking().Where(f => libraryIds.Contains(f.LibraryId)).ToListAsync(cancellationToken).ConfigureAwait(false);
             if (await actions.For(rule.Action).CheckArmAsync(new CleanupArmContext(rule, conditions, libraries, folders), cancellationToken).ConfigureAwait(false)
                 is { } code)
             {
-                return new Work(CleanupRuleResult<CleanupRuleView>.Fail(409, code, $"The action {CleanupActions.StoredName(rule.Action)} cannot be armed for this rule."));
+                return new Work(ArmRefused(code, rule.Action));
             }
             if (rule.UserSet == CleanupUserSet.Explicit && await (from link in db.CleanupRuleUsers
                                                                   join user in db.Users on link.UserId equals user.Id
                                                                   where link.RuleId == id && user.Disabled
                                                                   select link.UserId).AnyAsync(cancellationToken).ConfigureAwait(false))
             {
-                return new Work(CleanupRuleResult<CleanupRuleView>.Fail(409, CleanupErrors.RuleUserInvalid, "A selected user is disabled."));
+                return new Work(CleanupRuleResult<CleanupRuleView>.Fail(409, CleanupErrors.RuleUserInvalid, "A selected user is disabled.",
+                    ProblemText.Of("problems.cleanup.rule.user_invalid.disabled")));
             }
             var now = time.GetUtcNow();
             rule.DryRun = false;
@@ -272,16 +286,20 @@ public sealed class CleanupRuleService(
     private async Task<Applied> ApplyAsync(SnugshelfDbContext db, CleanupRule rule, CleanupRuleInput input, bool isNew, CancellationToken cancellationToken,
         bool checkName = true)
     {
-        static Applied Fail(string code, string message, string? detail = null) => new([], [], CleanupRuleResult<CleanupRuleView>.Fail(400, code, message, detail));
+        static Applied Fail(string code, string message, ProblemText text, string? detail = null) =>
+            new([], [], CleanupRuleResult<CleanupRuleView>.Fail(400, code, message, text, detail));
 
         if (input.Name is not null)
         {
             var name = input.Name.Trim();
             if (name.Length is 0 or > CleanupRule.MaxNameLength)
-                return Fail(CleanupErrors.RuleNameInvalid, $"The name needs 1 to {CleanupRule.MaxNameLength} characters.");
+            {
+                return Fail(CleanupErrors.RuleNameInvalid, $"The name needs 1 to {CleanupRule.MaxNameLength} characters.",
+                    ProblemText.Of("problems.cleanup.rule.name_invalid.length", ("max", CleanupRule.MaxNameLength)));
+            }
             var key = User.NormalizeName(name);
             if (checkName && await db.CleanupRules.AnyAsync(r => r.NameKey == key && r.Id != rule.Id, cancellationToken).ConfigureAwait(false))
-                return new([], [], NameTaken());
+                return new([], [], NameTaken(name));
             rule.Name = name;
             rule.NameKey = key;
         }
@@ -292,30 +310,36 @@ public sealed class CleanupRuleService(
             return new([], [], invalid);
         var written = CleanupConditions.Write(conditions);
         if (written.Length > CleanupRule.MaxConditionsLength)
-            return Fail(CleanupErrors.RuleConditionInvalid, "The condition tree is too large.", Path(""));
+        {
+            return Fail(CleanupErrors.RuleConditionInvalid, "The condition tree is too large.", ProblemText.Of("problems.cleanup.rule.condition_invalid.too_large"),
+                Path(""));
+        }
         if (action == CleanupAction.MoveToTrash && CleanupConditions.UsesField(conditions, CleanupConditionFields.DiskFreePercent))
-            return Fail(CleanupErrors.RuleActionInvalid, "MoveToTrash frees no space, it cannot follow a diskFreePercent trigger.");
+            return Fail(CleanupErrors.RuleActionInvalid, "MoveToTrash frees no space, it cannot follow a diskFreePercent trigger.", TrashDiskTriggerText);
         var schedule = input.Schedule is null ? rule.Schedule : string.IsNullOrWhiteSpace(input.Schedule) ? null : input.Schedule.Trim();
         if (schedule is not null && (schedule.Length > CleanupRule.MaxScheduleLength || !CronPlan.TryParse(schedule, out _, out _)))
-            return Fail(CleanupErrors.RuleScheduleInvalid, "The schedule is not a valid cron expression.");
+            return Fail(CleanupErrors.RuleScheduleInvalid, "The schedule is not a valid cron expression.", ProblemText.Of("problems.cleanup.rule.schedule_invalid"));
         if ((input.ClearMaxItemsPerRun == true && input.MaxItemsPerRun is not null) || (input.ClearMaxBytesPerRun == true && input.MaxBytesPerRun is not null))
-            return Fail(CleanupErrors.RuleLimitsInvalid, "Set a limit or clear it, not both.");
+            return Fail(CleanupErrors.RuleLimitsInvalid, "Set a limit or clear it, not both.", ProblemText.Of("problems.cleanup.rule.limits_invalid.set_or_clear"));
         var maxItems = input.ClearMaxItemsPerRun == true ? null : input.MaxItemsPerRun ?? rule.MaxItemsPerRun;
         var maxBytes = input.ClearMaxBytesPerRun == true ? null : input.MaxBytesPerRun ?? rule.MaxBytesPerRun;
         var grace = input.GraceDays ?? rule.GraceDays;
         var playback = input.ActivePlaybackDays ?? rule.ActivePlaybackDays;
         if (maxItems is < 1 || maxBytes is < 1 || grace is < 0 or > MaxGraceDays || playback is < 0 or > MaxActivePlaybackDays)
-            return Fail(CleanupErrors.RuleLimitsInvalid, "Limits must be at least 1, grace and active playback days between 0 and 3650.");
+        {
+            return Fail(CleanupErrors.RuleLimitsInvalid, "Limits must be at least 1, grace and active playback days between 0 and 3650.",
+                ProblemText.Of("problems.cleanup.rule.limits_invalid.range", ("maxGraceDays", MaxGraceDays), ("maxPlaybackDays", MaxActivePlaybackDays)));
+        }
 
         var libraries = input.LibraryIds?.ToList() ?? await LibrariesOfAsync(db, rule.Id, cancellationToken).ConfigureAwait(false);
         if (libraries.Count == 0 || libraries.Distinct().Count() != libraries.Count)
-            return Fail(CleanupErrors.RuleLibraryInvalid, "Choose at least one library, each once.");
+            return Fail(CleanupErrors.RuleLibraryInvalid, "Choose at least one library, each once.", ProblemText.Of("problems.cleanup.rule.library_invalid.each_once"));
         var types = await db.Libraries.AsNoTracking().Where(l => libraries.Contains(l.Id) && l.DeletingAt == null).Select(l => l.Type)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         if (types.Count != libraries.Count)
-            return Fail(CleanupErrors.RuleLibraryInvalid, "A library does not exist or is being deleted.");
+            return Fail(CleanupErrors.RuleLibraryInvalid, "A library does not exist or is being deleted.", ProblemText.Of("problems.cleanup.rule.library_invalid"));
         if (types.Any(t => !kinds.ForLibraryType(t).Any(d => d.Flags.HasFlag(ItemKindFlags.Listed))))
-            return Fail(CleanupErrors.RuleLibraryInvalid, "Clips and YouTube libraries have no deletion rules.");
+            return Fail(CleanupErrors.RuleLibraryInvalid, "Clips and YouTube libraries have no deletion rules.", ProblemText.Of("problems.cleanup.rule.library_invalid.no_rules"));
         Func<ItemKindDescriptor, bool>? wanted = scope switch
         {
             CleanupScope.Movie => d => d.Role == ItemKindRole.Standalone && d.Flags.HasFlag(ItemKindFlags.Listed),
@@ -325,7 +349,9 @@ public sealed class CleanupRuleService(
         if (wanted is not null && types.Any(t => !kinds.ForLibraryType(t).Any(wanted)))
         {
             var needs = scope == CleanupScope.Movie ? "standalone titles" : "series";
-            return Fail(CleanupErrors.RuleScopeInvalid, $"Scope {scope} needs libraries with {needs}.");
+            return Fail(CleanupErrors.RuleScopeInvalid, $"Scope {scope} needs libraries with {needs}.", scope == CleanupScope.Movie
+                ? ProblemText.Of("problems.cleanup.rule.scope_invalid.needs_standalone")
+                : ProblemText.Of("problems.cleanup.rule.scope_invalid.needs_series"));
         }
 
         var userSet = input.UserSet ?? rule.UserSet;
@@ -335,11 +361,12 @@ public sealed class CleanupRuleService(
         if (ruleUsers.Select(u => u.UserId).Distinct().Count() != ruleUsers.Count
             || (userSet == CleanupUserSet.Explicit && (ruleUsers.Count == 0 || ruleUsers.Any(u => u.Mode != CleanupRuleUserMode.Include))))
         {
-            return Fail(CleanupErrors.RuleUserInvalid, "Each user once; a fixed selection needs at least one user and only include entries.");
+            return Fail(CleanupErrors.RuleUserInvalid, "Each user once; a fixed selection needs at least one user and only include entries.",
+                ProblemText.Of("problems.cleanup.rule.user_invalid.selection"));
         }
         var userIds = ruleUsers.Select(u => u.UserId).ToList();
         if (userIds.Count > 0 && await db.Users.CountAsync(u => userIds.Contains(u.Id) && !u.IsSystem, cancellationToken).ConfigureAwait(false) != userIds.Count)
-            return Fail(CleanupErrors.RuleUserInvalid, "A user does not exist.");
+            return Fail(CleanupErrors.RuleUserInvalid, "A user does not exist.", ProblemText.Of("problems.cleanup.rule.user_invalid.missing"));
 
         rule.Scope = scope;
         rule.Action = action;
@@ -364,14 +391,19 @@ public sealed class CleanupRuleService(
     internal static CleanupRuleResult<CleanupRuleView>? CheckConditions(CleanupConditionNode conditions, CleanupScope scope)
     {
         if (CleanupConditions.Validate(conditions) is { } error)
-            return CleanupRuleResult<CleanupRuleView>.Fail(400, CleanupErrors.RuleConditionInvalid, error.Message, Path(error.Path));
+            return CleanupRuleResult<CleanupRuleView>.Fail(400, CleanupErrors.RuleConditionInvalid, error.Message,
+                error.Text ?? ProblemText.Of("problems.cleanup.rule.condition_invalid"), Path(error.Path));
         if (FindMisplaced(conditions, "", topLevel: conditions.Group is null || conditions.Group == CleanupConditionOps.And, depth: 0) is { } path)
         {
             return CleanupRuleResult<CleanupRuleView>.Fail(400, CleanupErrors.RuleConditionInvalid,
-                "Exclusions (tag/collection notIn) and the diskFreePercent trigger belong on the top 'and' level.", Path(path));
+                "Exclusions (tag/collection notIn) and the diskFreePercent trigger belong on the top 'and' level.",
+                ProblemText.Of("problems.cleanup.rule.condition_invalid.top_level_only"), Path(path));
         }
         if (FindOutOfScope(conditions, "", scope) is { } scopePath)
-            return CleanupRuleResult<CleanupRuleView>.Fail(400, CleanupErrors.RuleConditionInvalid, "This field does not fit the scope (hasNewerVersion needs MediaVersion).", Path(scopePath));
+        {
+            return CleanupRuleResult<CleanupRuleView>.Fail(400, CleanupErrors.RuleConditionInvalid, "This field does not fit the scope (hasNewerVersion needs MediaVersion).",
+                ProblemText.Of("problems.cleanup.rule.condition_invalid.version_scope"), Path(scopePath));
+        }
         return null;
     }
 
@@ -408,10 +440,11 @@ public sealed class CleanupRuleService(
     private static string Path(string path) => new JsonObject { ["path"] = path }.ToJsonString();
 
     private static CleanupRuleResult<bool>? Missing(CleanupRuleInput input) =>
-        input.Name is null ? CleanupRuleResult<bool>.Fail(400, CleanupErrors.RuleNameInvalid, "The name is required.")
-        : input.Scope is null ? CleanupRuleResult<bool>.Fail(400, CleanupErrors.RuleScopeInvalid, "The scope is required.")
-        : input.Action is null ? CleanupRuleResult<bool>.Fail(400, CleanupErrors.RuleActionInvalid, "The action is required.")
-        : input.LibraryIds is null ? CleanupRuleResult<bool>.Fail(400, CleanupErrors.RuleLibraryInvalid, "Choose at least one library.")
+        input.Name is null ? CleanupRuleResult<bool>.Fail(400, CleanupErrors.RuleNameInvalid, "The name is required.", ProblemText.Of("problems.cleanup.rule.name_invalid.required"))
+        : input.Scope is null ? CleanupRuleResult<bool>.Fail(400, CleanupErrors.RuleScopeInvalid, "The scope is required.", ProblemText.Of("problems.cleanup.rule.scope_invalid.required"))
+        : input.Action is null ? CleanupRuleResult<bool>.Fail(400, CleanupErrors.RuleActionInvalid, "The action is required.", ProblemText.Of("problems.cleanup.rule.action_invalid.required"))
+        : input.LibraryIds is null
+            ? CleanupRuleResult<bool>.Fail(400, CleanupErrors.RuleLibraryInvalid, "Choose at least one library.", ProblemText.Of("problems.cleanup.rule.library_invalid.required"))
         : null;
 
     /// <summary>Was eine scharfe Regel bei Änderung in den DryRun schickt: alles außer Name, Enabled, Schedule (Review M-5).</summary>
@@ -434,6 +467,27 @@ public sealed class CleanupRuleService(
 
     private static CleanupRuleResult<T> NotFound<T>() => CleanupRuleResult<T>.Fail(404, CleanupErrors.RuleNotFound, "The rule does not exist.");
 
+    private static readonly ProblemText RuleLockedText = ProblemText.Of("problems.cleanup.run_in_progress.rule_locked");
+
+    private static readonly ProblemText TrashDiskTriggerText = ProblemText.Of("problems.cleanup.rule.action_invalid.trash_disk_trigger");
+
+    /// <summary>The refusal of <see cref="ICleanupAction.CheckArmAsync"/>: one complete site key per action and code, else the code's default text.</summary>
+    private static CleanupRuleResult<CleanupRuleView> ArmRefused(string code, CleanupAction action)
+    {
+        ProblemText? text = (code, action) switch
+        {
+            (CleanupErrors.MountMissing, CleanupAction.DeleteFiles) => ProblemText.Of("problems.cleanup.mount_missing.arm_delete_files"),
+            (CleanupErrors.MountMissing, CleanupAction.MoveToTrash) => ProblemText.Of("problems.cleanup.mount_missing.arm_move_to_trash"),
+            (CleanupErrors.RuleReadOnlyMount, CleanupAction.DeleteFiles) => ProblemText.Of("problems.cleanup.rule.read_only_mount.delete_files"),
+            (CleanupErrors.RuleReadOnlyMount, CleanupAction.MoveToTrash) => ProblemText.Of("problems.cleanup.rule.read_only_mount.move_to_trash"),
+            (CleanupErrors.RuleActionInvalid, CleanupAction.MoveToTrash) => TrashDiskTriggerText,
+            (CleanupErrors.RuleManagerUnavailable, CleanupAction.DeleteViaManager) => ProblemText.Of("problems.cleanup.rule.manager_unavailable.delete_via_manager"),
+            _ => null,
+        };
+        var message = $"The action {CleanupActions.StoredName(action)} cannot be armed for this rule.";
+        return text is null ? CleanupRuleResult<CleanupRuleView>.Fail(409, code, message) : CleanupRuleResult<CleanupRuleView>.Fail(409, code, message, text);
+    }
+
     private sealed record Work(CleanupRuleResult<CleanupRuleView>? Error, CandidateChange? Change = null)
     {
         public static Work Done(CandidateChange? change = null) => new(null, change);
@@ -448,7 +502,7 @@ public sealed class CleanupRuleService(
     {
         var held = await locks.TryAcquireAsync(JobLockKeys.CleanupRun, cancellationToken).ConfigureAwait(false);
         if (held is null)
-            return CleanupRuleResult<CleanupRuleView>.Fail(409, CleanupErrors.RunInProgress, "A cleanup run is in progress.");
+            return CleanupRuleResult<CleanupRuleView>.Fail(409, CleanupErrors.RunInProgress, "A cleanup run is in progress.", RuleLockedText);
         await using (held.ConfigureAwait(false))
         {
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -470,7 +524,7 @@ public sealed class CleanupRuleService(
             catch (DbUpdateException e) when (e is not DbUpdateConcurrencyException)
             {
                 if (await NameTakenAsync(rule, cancellationToken).ConfigureAwait(false))
-                    return NameTaken();
+                    return NameTaken(rule.Name);
                 throw;
             }
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -486,7 +540,9 @@ public sealed class CleanupRuleService(
         return await db.CleanupRules.AnyAsync(r => r.NameKey == rule.NameKey && r.Id != rule.Id, cancellationToken).ConfigureAwait(false);
     }
 
-    private static CleanupRuleResult<CleanupRuleView> NameTaken() => CleanupRuleResult<CleanupRuleView>.Fail(409, CleanupErrors.RuleNameTaken, "Another rule has this name.");
+    private static CleanupRuleResult<CleanupRuleView> NameTaken(string name) =>
+        CleanupRuleResult<CleanupRuleView>.Fail(409, CleanupErrors.RuleNameTaken, "Another rule has this name.", ProblemText.Of("problems.cleanup.rule.name_taken.named", ("name", name)));
 
-    private static CleanupRuleResult<CleanupRuleView> Conflict() => CleanupRuleResult<CleanupRuleView>.Fail(409, null, "The rule was changed in the meantime.");
+    private static CleanupRuleResult<CleanupRuleView> Conflict() =>
+        CleanupRuleResult<CleanupRuleView>.Fail(409, null, "The rule was changed in the meantime.", ProblemText.Of("problems.item.conflict.cleanup_rule"));
 }

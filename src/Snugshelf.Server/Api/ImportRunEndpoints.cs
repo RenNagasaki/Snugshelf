@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
+using Snugshelf.Core.Problems;
 using Snugshelf.Import;
 using Snugshelf.Import.Runs;
 using Snugshelf.Server.Auth;
@@ -63,7 +64,7 @@ public static class ImportRunEndpoints
         var result = await runs.StartAsync(request, cancellationToken);
         return result.Value is { } jobId
             ? TypedResults.Accepted($"jobs/{jobId}", new JobAccepted(jobId))
-            : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            : ApiProblem.From(result);
     }
 
     private static async Task<Ok<IReadOnlyList<ImportRunView>>> ListAsync(Guid? importSourceId, ImportRunService runs, CancellationToken cancellationToken) =>
@@ -73,7 +74,8 @@ public static class ImportRunEndpoints
         Guid id, string? format, ImportRunService runs, CancellationToken cancellationToken)
     {
         if (format is not null && !string.Equals(format, CsvFormat, StringComparison.OrdinalIgnoreCase))
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "format must be csv or empty.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "format must be csv or empty.",
+                text: ProblemText.Of("problems.request.invalid.import_run_format"));
         if (await runs.GetAsync(id, cancellationToken) is not { } run)
             return ApiProblem.Create(StatusCodes.Status404NotFound, ImportErrors.RunNotFound, "The import run does not exist.");
         if (format is not null)
@@ -87,6 +89,6 @@ public static class ImportRunEndpoints
         if (SnugshelfClaims.UserId(user) is not { } actorId)
             return ApiProblem.NotSignedIn();
         var result = await runs.ConfirmBaselineAsync(id, actorId, cancellationToken);
-        return result.Value is { } views ? TypedResults.Ok(views) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } views ? TypedResults.Ok(views) : ApiProblem.From(result);
     }
 }

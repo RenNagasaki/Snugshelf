@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Server.Libraries;
 
@@ -11,7 +12,11 @@ namespace Snugshelf.Server.Scanning;
 public sealed record ScanStartRequest(IReadOnlyList<string>? Folders = null);
 
 /// <summary>Ergebnis der Prüfung vor dem Einstellen (Scan und Refresh der Bibliothek).</summary>
-public sealed record ScanStartResult(Guid? JobId, int Status, string? Code, string? Message);
+public sealed record ScanStartResult(Guid? JobId, int Status, string? Code, string? Message,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
+{
+    public static ScanStartResult Fail(int status, string code, string message, ProblemText text) => new(null, status, code, message, text);
+}
 
 /// <summary>
 /// Manueller Scan (ARCHITECTURE §7) und Refresh der Bibliothek: prüft synchron und stellt den Job <c>scan</c> bzw.
@@ -44,7 +49,8 @@ public static class ScanRequests
             foreach (var raw in requested)
             {
                 if (LibraryPaths.Normalize(raw) is not { } path || !library.Folders.Any(f => LibraryPaths.Contains(f.Path, path)))
-                    return new ScanStartResult(null, StatusCodes.Status400BadRequest, FolderOutsideLibraryCode, $"'{raw}' is not inside a folder of this library.");
+                    return ScanStartResult.Fail(StatusCodes.Status400BadRequest, FolderOutsideLibraryCode, $"'{raw}' is not inside a folder of this library.",
+                        ProblemText.Of("problems.scan.folder_outside_library.path", ("path", raw)));
                 folders.Add(path);
             }
         }
@@ -108,8 +114,8 @@ public static class ScanRequests
     private static ScanStartResult? WithoutItems(Core.Entities.Library library, ILibraryTypeRegistry libraryTypes) =>
         libraryTypes.Find(library.Type) switch
         {
-            null => new ScanStartResult(null, StatusCodes.Status409Conflict, LibraryService.TypeUnavailableCode,
-                $"The library type '{library.Type}' is not available."),
+            null => ScanStartResult.Fail(StatusCodes.Status409Conflict, LibraryService.TypeUnavailableCode,
+                $"The library type '{library.Type}' is not available.", ProblemText.Of("problems.library.type_unavailable.named", ("type", library.Type))),
             { HasItems: false } => new ScanStartResult(null, StatusCodes.Status409Conflict, LibraryService.NoItemsCode, "Libraries of this type hold no items."),
             _ => null,
         };
@@ -120,6 +126,6 @@ public static class ScanRequests
     /// </summary>
     private static ScanStartResult Refusal(Core.Entities.Library? library) =>
         library is null
-            ? new ScanStartResult(null, StatusCodes.Status404NotFound, LibraryService.NotFoundCode, "Library not found.")
-            : new ScanStartResult(null, StatusCodes.Status409Conflict, LibraryService.DeletingCode, "The library is being deleted.");
+            ? ScanStartResult.Fail(StatusCodes.Status404NotFound, LibraryService.NotFoundCode, "Library not found.", ProblemText.Of("problems.library.not_found.admin"))
+            : ScanStartResult.Fail(StatusCodes.Status409Conflict, LibraryService.DeletingCode, "The library is being deleted.", ProblemText.Of("problems.library.deleting.admin"));
 }

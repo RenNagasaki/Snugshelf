@@ -150,7 +150,7 @@ public static class AuthEndpoints
             return TypedResults.Created((string?)null, new SetupResponse(userId));
         if (result.RetryAfter is { } wait)
             return ThrottledProblem.Create(context, wait);
-        return ApiProblem.Create(result.Status, result.Code!, result.Title!);
+        return ApiProblem.From(result);
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> ResetAsync(
@@ -159,7 +159,7 @@ public static class AuthEndpoints
         var result = await codes.RedeemResetAsync(request.Code, request.Password, context.Connection.RemoteIpAddress, cancellationToken);
         if (result.UserId is not null)
             return TypedResults.NoContent();
-        return result.RetryAfter is { } wait ? ThrottledProblem.Create(context, wait) : ApiProblem.Create(result.Status, result.Code!, result.Title!);
+        return result.RetryAfter is { } wait ? ThrottledProblem.Create(context, wait) : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<InvitePreview>, ProblemHttpResult>> PreviewInviteAsync(
@@ -169,7 +169,7 @@ public static class AuthEndpoints
         context.Response.Headers.CacheControl = "no-store";
         if (preview is not null)
             return TypedResults.Ok(preview);
-        return error!.RetryAfter is { } wait ? ThrottledProblem.Create(context, wait) : ApiProblem.Create(error.Status, error.Code!, error.Title!);
+        return error!.RetryAfter is { } wait ? ThrottledProblem.Create(context, wait) : ApiProblem.From(error);
     }
 
     private static async Task<Results<Created<InviteRedeemResponse>, ProblemHttpResult>> RedeemInviteAsync(
@@ -178,7 +178,7 @@ public static class AuthEndpoints
         var result = await codes.RedeemInviteAsync(request.Code, request.Username, request.Password, context.Connection.RemoteIpAddress, cancellationToken);
         if (result.UserId is { } userId)
             return TypedResults.Created((string?)null, new InviteRedeemResponse(userId));
-        return result.RetryAfter is { } wait ? ThrottledProblem.Create(context, wait) : ApiProblem.Create(result.Status, result.Code!, result.Title!);
+        return result.RetryAfter is { } wait ? ThrottledProblem.Create(context, wait) : ApiProblem.From(result);
     }
 
     /// <summary>Token-Paar oder Problem, gemeinsam für Login, Refresh und den eigenen Passwortwechsel.</summary>
@@ -192,7 +192,7 @@ public static class AuthEndpoints
         }
         if (result.RetryAfter is { } wait)
             ApiProblem.SetRetryAfter(context.Response, wait);
-        return ApiProblem.Create(result.Status, result.Code!, result.Title!);
+        return ApiProblem.From(result);
     }
 
     internal static Task RetryAfterOn503Documented(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)

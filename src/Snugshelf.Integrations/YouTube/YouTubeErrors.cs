@@ -1,3 +1,5 @@
+using Snugshelf.Core.Problems;
+
 namespace Snugshelf.Integrations.YouTube;
 
 /// <summary>Error, reason and notice codes of the YouTube library (D155 (i), D164); texts under <c>errors.youtube.*</c> in <c>youtube.json</c>.</summary>
@@ -41,8 +43,12 @@ public static class YouTubeErrors
     public static IReadOnlyList<string> RelinkReasons { get; } = [GrantRevoked, ClientInvalid, ClientUnauthorized, TokenUnreadable, ClientChanged, OAuthNotConfigured];
 }
 
-/// <summary>Outcome of a YouTube operation: a value, or an HTTP status with a code from <see cref="YouTubeErrors"/>.</summary>
-public sealed record YouTubeResult<T>(T? Value, int Status, string? Code, string? Message)
+/// <summary>
+/// Outcome of a YouTube operation: a value, or an HTTP status with a code from <see cref="YouTubeErrors"/>; <see cref="Message"/>
+/// is the English <c>title</c>, <see cref="Text"/> the server text of the site (D173, default <c>problems.&lt;code&gt;</c> when null).
+/// </summary>
+public sealed record YouTubeResult<T>(T? Value, int Status, string? Code, string? Message, ProblemText? Text = null,
+    IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
     public bool IsOk => Code is null;
 
@@ -50,5 +56,8 @@ public sealed record YouTubeResult<T>(T? Value, int Status, string? Code, string
 
     public static YouTubeResult<T> Fail(int status, string code, string message) => new(default, status, code, message);
 
-    public YouTubeResult<TOther> As<TOther>() => new(default, Status, Code, Message);
+    public static YouTubeResult<T> Fail(int status, string code, string message, ProblemText? text, IReadOnlyList<ProblemField>? fields = null) =>
+        new(default, status, code, message, text, fields);
+
+    public YouTubeResult<TOther> As<TOther>() => new(default, Status, Code, Message, Text, Fields);
 }

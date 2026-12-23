@@ -25,6 +25,7 @@ namespace Snugshelf.IntegrationTests.Addons;
 public sealed class AddonStoreHostTests(PostgresFixture postgres)
 {
     private const string Full = "org.example.full";
+    private const string StoreLimitText = "The addon has no room for more data. Ask an admin.";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -34,7 +35,7 @@ public sealed class AddonStoreHostTests(PostgresFixture postgres)
 
     private sealed record Written(long Version);
 
-    private sealed record Problem(string Code, string? Detail);
+    private sealed record Problem(string Code, string? AddonId, string? Detail);
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
@@ -106,9 +107,9 @@ public sealed class AddonStoreHostTests(PostgresFixture postgres)
         var fitsAgain = await host.FullAsync(HttpMethod.Put, "store/global/chunk-5", new { value = chunk });
 
         Assert.Equal(HttpStatusCode.OK, largest.StatusCode);
-        Assert.Equal(new Problem("addon.store_limit", Full), await ProblemAsync(over, HttpStatusCode.Conflict));
+        Assert.Equal(new Problem("addon.store_limit", Full, StoreLimitText), await ProblemAsync(over, HttpStatusCode.Conflict));
         Assert.All(fills, status => Assert.Equal(HttpStatusCode.OK, status));
-        Assert.Equal(new Problem("addon.store_limit", Full), await ProblemAsync(full, HttpStatusCode.Conflict));
+        Assert.Equal(new Problem("addon.store_limit", Full, StoreLimitText), await ProblemAsync(full, HttpStatusCode.Conflict));
         Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (smaller.StatusCode, fitsAgain.StatusCode));
     }
 
@@ -288,7 +289,7 @@ public sealed class AddonStoreHostTests(PostgresFixture postgres)
         var response = await host.SendAsync(HttpMethod.Delete, $"/users/{user}");
 
         await using var context = await host.ContextAsync();
-        Assert.Equal(new Problem(AddonErrors.Failed, Full), await ProblemAsync(response, HttpStatusCode.Conflict));
+        Assert.Equal(new Problem(AddonErrors.Failed, Full, "An addon failed, so nothing was changed. Try again later or ask an admin."), await ProblemAsync(response, HttpStatusCode.Conflict));
         Assert.True(await context.Users.AnyAsync(u => u.Id == user, Ct));
         Assert.True(await context.AddonData.AnyAsync(d => d.AddonId == Full && d.UserId == user && d.Key == "k", Ct));
         Assert.Equal(Full, Assert.Single(await host.NoticesAsync(AddonErrors.Failed)).Scope);
@@ -299,6 +300,7 @@ public sealed class AddonStoreHostTests(PostgresFixture postgres)
         var body = await response.Content.ReadAsStringAsync(Ct);
         Assert.True(response.StatusCode == expected, $"{response.StatusCode}: {body}");
         var root = JsonDocument.Parse(body).RootElement;
-        return new Problem(root.GetProperty("code").GetString()!, root.TryGetProperty("detail", out var detail) ? detail.GetString() : null);
+        string? Text(string name) => root.TryGetProperty(name, out var value) ? value.GetString() : null;
+        return new Problem(root.GetProperty("code").GetString()!, Text("addonId"), Text("detail"));
     }
 }

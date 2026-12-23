@@ -82,43 +82,43 @@ with localized messages. `code` stays unchanged for logic; `title` stays the Eng
 
 ## Acceptance criteria
 
-- [ ] `tests/Snugshelf.ArchitectureTests/ProblemCodes.inventory.txt` lists every core problem code once (code, owner
+- [x] `tests/Snugshelf.ArchitectureTests/ProblemCodes.inventory.txt` lists every core problem code once (code, owner
       task, defining file; 292 codes of the 2026-12-23 inventory plus any found during the work), a test proves every
       listed code is a string literal in a non-test Snugshelf assembly, and a test proves each has a `problems.<code>`
       text in `de` and `en` that differ and end with a full stop.
-- [ ] Tests prove every `problems.*` key exists in both languages, formats with its arguments, and is used (site keys
+- [x] Tests prove every `problems.*` key exists in both languages, formats with its arguments, and is used (site keys
       as complete string literals in the IL, default keys through an inventory code that is itself an IL literal);
       `ServerTextUsageTests` and `ServerTextCatalogueTests` pass with the new key families.
-- [ ] Outside production a core (non-addon) code without a default text throws when its problem is written (host
+- [x] Outside production a core (non-addon) code without a default text throws when its problem is written (host
       test); in production `detail` falls back to `problems.http` with the status, never to `title`.
-- [ ] A problem whose language read throws or is cancelled still answers with an English (or `Accept-Language`)
+- [x] A problem whose language read throws or is cancelled still answers with an English (or `Accept-Language`)
       `detail` (host test); a burst of `request.rate_limited` 429 answers reads no database row for the language (host test).
-- [ ] With `Accept: text/html` a problem with a site key carries no internal entry on the wire (host test).
-- [ ] Framework and middleware problems carry a localized `detail`: routing 404, 405, 415, binding 400, authorization
+- [x] With `Accept: text/html` a problem with a site key carries no internal entry on the wire (host test).
+- [x] Framework and middleware problems carry a localized `detail`: routing 404, 405, 415, binding 400, authorization
       403, 401 without a token, 429 with `Retry-After`, admin network 403, each by a host test in German and English.
-- [ ] Per area task: host tests show the German and the English `detail` of a site key with an argument and of a
+- [x] Per area task: host tests show the German and the English `detail` of a site key with an argument and of a
       default text (request language by `User.Locale` and by `Accept-Language`).
-- [ ] Every `submit` target (collections create and update, playlists create and rename, `createRequest`,
+- [x] Every `submit` target (collections create and update, playlists create and rename, `createRequest`,
       `sendRecommendation`, `setItemState`, `saveOwnItemReview`, `createChannel`, `updateChannel`,
       `replaceChannelSchedule`, `lookupDeviceCode`, `approveDeviceCode`, `denyDeviceCode`, `updateOwnUser`,
       `setOwnHomeCarousel`, `setOwnLanguage`, `setOwnThemeLanguage`, `setOwnNotificationPrefs`, `setOwnHomeShelves`,
       `setOwnSidebarOrder`) answers an invalid field with 400 and `errors` naming that field (the expected key is written
       in the area task's test) with a localized text, each by a host test; Live TV answers still carry `field`.
-- [ ] A library setting refused by an addon `SettingsProblem` with a field answers `errors["settings.<key>"]` with
+- [x] A library setting refused by an addon `SettingsProblem` with a field answers `errors["settings.<key>"]` with
       the addon's translation (host test with a fixture addon); a built-in validator's field answers
       `errors["settings.<Key>"]` with the `item.setting_invalid` default; an item setting answers
       `errors["episodeOrdering"]`.
-- [ ] `server.internal_error` of an addon view, `addon.failed`, `addon.store_limit` and every other problem that
+- [x] `server.internal_error` of an addon view, `addon.failed`, `addon.store_limit` and every other problem that
       carried an addon id carry `addonId` and (after T10) a localized `detail`; `feed.input_invalid` carries `addonCode`; the
       existing addon and feed host tests assert the extensions.
-- [ ] No ICU argument name in any `problems.*` text ends in `Id`, `Ids`, `Exception` or `Message`; `Path` arguments
+- [x] No ICU argument name in any `problems.*` text ends in `Id`, `Ids`, `Exception` or `Message`; `Path` arguments
       appear only in admin-area keys (test); the test-host `detail` check is active for every integration test.
-- [ ] German texts pass the existing banned-word and wording tests; no text or argument names a media manager or
+- [x] German texts pass the existing banned-word and wording tests; no text or argument names a media manager or
       says "download".
-- [ ] `docs/api/openapi.json` re-exported with the documented extensions and the two separate `errors` schemas;
+- [x] `docs/api/openapi.json` re-exported with the documented extensions and the two separate `errors` schemas;
       `npm run api:check` green; `oasdiff` reports no breaking change.
-- [ ] The docs of scope item 8 describe the built state; the ROADMAP M8 task is ticked.
-- [ ] `dotnet test --project tests/Snugshelf.IntegrationTests` (against the `docker-host` context) and a green
+- [x] The docs of scope item 8 describe the built state; the ROADMAP M8 task is ticked.
+- [x] `dotnet test --project tests/Snugshelf.IntegrationTests` (against the `docker-host` context) and a green
       `VERIFY_LEVEL=quick node .claude/verify.js` for exactly the merged plan tree.
 
 ## Post-merge checks

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Snugshelf.Core.Problems;
 using Snugshelf.Server.Addons.OpenApi;
 using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Auth;
@@ -65,7 +66,8 @@ public static class AddonAdminEndpoints
         if (SnugshelfClaims.UserId(user) is not { } actorId)
             return ApiProblem.NotSignedIn();
         if (request.Enabled is not { } enabled)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "enabled is required.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "enabled is required.",
+                text: ProblemText.Of("problems.request.invalid.addons_enabled_required"));
         var view = await admin.SetEnabledAsync(id, enabled, actorId, context.Connection.RemoteIpAddress, cancellationToken);
         return view is null ? NotFound(id) : TypedResults.Ok(view);
     }
@@ -74,5 +76,6 @@ public static class AddonAdminEndpoints
         registry.Find(id) is { } addon ? TypedResults.Ok(documents.Build(addon)) : NotFound(id);
 
     private static ProblemHttpResult NotFound(string id) =>
-        ApiProblem.Create(StatusCodes.Status404NotFound, AddonErrors.NotFound, "No such addon.", id);
+        ApiProblem.Create(StatusCodes.Status404NotFound, AddonErrors.NotFound, "No such addon.", text: ProblemText.Of("problems.addon.not_found"),
+            extensions: AddonErrors.Concerning(id));
 }

@@ -1,3 +1,6 @@
+using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Problems;
+
 namespace Snugshelf.Streaming.LiveTv.Schedule.Api;
 
 /// <summary>
@@ -13,6 +16,20 @@ public static class LiveTvFields
     private const string Separator = ": ";
 
     public static string Message(string field, string text) => field + Separator + text;
+
+    /// <summary>
+    /// The form field name of <paramref name="field"/> (VIEWS.md 4.5, a dot path: <c>blocks[1].entries[0].count</c> is
+    /// <c>blocks.1.entries.0.count</c>), the key of the problem's <c>errors</c>.
+    /// </summary>
+    public static string FormPath(string field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        return field.Replace("[", ".", StringComparison.Ordinal).Replace("]", "", StringComparison.Ordinal);
+    }
+
+    /// <summary>A failure whose message starts with <paramref name="field"/> and whose text is also the field's <c>errors</c> entry.</summary>
+    public static LiveTvResult<T> Fail<T>(int status, string code, string field, string message, ProblemText text) =>
+        LiveTvResult<T>.Fail(status, code, Message(field, message), text, [new ProblemField(FormPath(field), text)]);
 
     /// <summary>The path and the text of <paramref name="message"/>; no path when it does not start with one.</summary>
     public static (string? Field, string Text) Split(string? message)

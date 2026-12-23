@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Snugshelf.Core.Avatars;
+using Snugshelf.Core.Problems;
 using Snugshelf.Server.Appearance;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Avatars;
@@ -108,7 +109,7 @@ public static class AvatarEndpoints
             return invalid;
         await using var content = file!.OpenReadStream();
         var result = await avatars.SetOwnAsync(userId, content, crop, cancellationToken);
-        return result.ErrorCode is { } code ? Problem(context, code) : TypedResults.Ok(new OwnAvatarView(result.AvatarUrl));
+        return result.ErrorCode is { } code ? Problem(context, code, AvatarTargetKind.User) : TypedResults.Ok(new OwnAvatarView(result.AvatarUrl));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteOwnAsync(
@@ -117,7 +118,7 @@ public static class AvatarEndpoints
         if (SnugshelfClaims.UserId(user) is not { } userId)
             return ApiProblem.NotSignedIn();
         var result = await avatars.DeleteOwnAsync(userId, cancellationToken);
-        return result.ErrorCode is { } code ? Problem(context, code) : TypedResults.NoContent();
+        return result.ErrorCode is { } code ? Problem(context, code, AvatarTargetKind.User) : TypedResults.NoContent();
     }
 
     private static async Task<Results<PhysicalFileHttpResult, ProblemHttpResult>> GetUserAvatarAsync(
@@ -137,7 +138,7 @@ public static class AvatarEndpoints
             return invalid;
         await using var content = file!.OpenReadStream();
         var (view, error) = await appearance.SetLogoAsync(content, crop, cancellationToken);
-        return view is not null ? TypedResults.Ok(view) : Problem(context, error!);
+        return view is not null ? TypedResults.Ok(view) : Problem(context, error!, AvatarTargetKind.Logo);
     }
 
     private static async Task<Ok<AppearanceView>> DeleteLogoAsync(AppearanceService appearance, CancellationToken cancellationToken) =>
@@ -156,11 +157,13 @@ public static class AvatarEndpoints
     {
         crop = null;
         if (file is null)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Send the image as the form field 'file'.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Send the image as the form field 'file'.",
+                text: ProblemText.Of("problems.request.invalid.avatars_file_missing"));
         if (x is null && y is null && width is null && height is null)
             return null;
         if (x is not { } left || y is not { } top || width is not { } w || height is not { } h)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, AvatarErrors.CropInvalid, "Send all of x, y, width and height, or none.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, AvatarErrors.CropInvalid, "Send all of x, y, width and height, or none.",
+                text: ProblemText.Of("problems.avatar.crop_invalid.incomplete"));
         crop = new AvatarCrop(left, top, w, h);
         return null;
     }
@@ -168,7 +171,7 @@ public static class AvatarEndpoints
     private static ProblemHttpResult NotFound() =>
         ApiProblem.Create(StatusCodes.Status404NotFound, NotFoundCode, "No such avatar.");
 
-    private static ProblemHttpResult Problem(HttpContext context, string code)
+    private static ProblemHttpResult Problem(HttpContext context, string code, AvatarTargetKind target)
     {
         var (status, title) = code switch
         {
@@ -185,6 +188,17 @@ public static class AvatarEndpoints
         };
         if (status == StatusCodes.Status503ServiceUnavailable)
             ApiProblem.SetRetryAfter(context.Response, TimeSpan.FromSeconds(5));
-        return ApiProblem.Create(status, code, title);
+        return Text(code, target) is { } text ? ApiProblem.Create(status, code, title, text: text) : ApiProblem.Create(status, code, title);
     }
+
+    /// <summary>The site text of a code whose limit or rule the default does not name; <c>null</c> = the default text.</summary>
+    private static ProblemText? Text(string code, AvatarTargetKind target) => code switch
+    {
+        AvatarErrors.TooLarge => ProblemText.Of("problems.avatar.too_large.limit", ("megabytes", AvatarRules.MaxBytes / (1024 * 1024))),
+        AvatarErrors.DimensionsTooLarge => ProblemText.Of("problems.avatar.dimensions_too_large.limit", ("pixels", AvatarRules.MaxSide)),
+        AvatarErrors.AspectInvalid when target == AvatarTargetKind.Logo =>
+            ProblemText.Of("problems.avatar.aspect_invalid.logo", ("maxRatio", (int)AvatarRules.MaxLogoAspect)),
+        AvatarErrors.AspectInvalid => ProblemText.Of("problems.avatar.aspect_invalid.square"),
+        _ => null,
+    };
 }

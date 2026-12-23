@@ -4,6 +4,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Notices;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Notices;
 
@@ -61,7 +62,9 @@ public sealed class CleanupPurgeParticipant(IEnumerable<ICleanupPurgePolicy> pol
             return null;
         var ids = batch.ItemIds.ToList();
         var locked = await db.KeepMarks.AnyAsync(k => k.Locked && ids.Contains(k.ItemId), cancellationToken).ConfigureAwait(false);
-        return locked ? new PurgeRefusal(CleanupDataErrors.ItemProtected, "An admin protects this item or one of its children.") : null;
+        return locked
+            ? new PurgeRefusal(CleanupDataErrors.ItemProtected, "An admin protects this item or one of its children.", ProblemText.Of("problems.item.protected.admin_lock"))
+            : null;
     }
 
     public async Task<PurgeCounters> ApplyAsync(SnugshelfDbContext db, PurgeBatch batch, CancellationToken cancellationToken)

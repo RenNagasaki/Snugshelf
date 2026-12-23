@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Requests;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
@@ -78,8 +79,7 @@ public static class RequestEndpoints
     private static RequestActor? Actor(ClaimsPrincipal user) =>
         SnugshelfClaims.UserId(user) is { } userId ? new RequestActor(userId, SnugshelfClaims.IsAdmin(user)) : null;
 
-    private static ProblemHttpResult Problem<T>(RequestResult<T> result) =>
-        ApiProblem.Create(result.Status, result.Code ?? ProblemCodes.BadRequest, result.Message ?? "Request failed.");
+    private static ProblemHttpResult Problem<T>(RequestResult<T> result) => ApiProblem.From(result);
 
     private static async Task<Results<Ok<RequestPage>, StatusCodeHttpResult, ProblemHttpResult>> ListAsync(
         HttpContext context, ClaimsPrincipal user, IRequestService service, CancellationToken cancellationToken,
@@ -88,12 +88,14 @@ public static class RequestEndpoints
         if (Actor(user) is not { } actor)
             return ApiProblem.NotSignedIn();
         if (!Enum.TryParse<RequestScope>(scope ?? nameof(RequestScope.Mine), true, out var s) || !Enum.IsDefined(s) || page < 1)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Unknown scope or page below 1.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Unknown scope or page below 1.",
+                text: ProblemText.Of("problems.request.invalid.requests_list"));
         MediaRequestStatus? filter = null;
         if (status is not null)
         {
             if (!Enum.TryParse<MediaRequestStatus>(status, true, out var parsed) || !Enum.IsDefined(parsed))
-                return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Unknown status.");
+                return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Unknown status.",
+                    text: ProblemText.Of("problems.request.invalid.requests_status"));
             filter = parsed;
         }
         var result = await service.ListAsync(actor, s, filter, page, cancellationToken);
@@ -106,7 +108,8 @@ public static class RequestEndpoints
         if (Actor(user) is not { } actor)
             return ApiProblem.NotSignedIn();
         if (!Enum.TryParse<DiscoverKind>(kind, true, out var k) || !Enum.IsDefined(k))
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "kind is movie or show.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "kind is movie or show.",
+                text: ProblemText.Of("problems.request.invalid.requests_kind"));
         var result = await service.OptionsAsync(actor, k, is4K, cancellationToken);
         return result.Value is { } value ? TypedResults.Ok(value) : Problem(result);
     }

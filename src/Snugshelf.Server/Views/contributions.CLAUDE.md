@@ -21,8 +21,8 @@ file first; behaviour: `docs/features/ADDONS.md` 5.1 and 5.2 (as built), `docs/f
   listed top-level kind); video item builders match `VideoKinds` in `Kinds/Video/` only
   (`ArchitectureTests/ItemKindNames`). Test types: `IntegrationTests/Kinds/RoleBrowseTests`.
 - Addon content: every addon call runs in `AddonFailureGuard` with 5 s (`ContractViews.InvokeAsync`); a failing or
-  late addon document is 500 `server.internal_error` with the addon id in `detail` (`AddonViewFailedException`), a
-  failing, late or `null` slot section, tab label or navigation entry is left out. Slot sections get the id
+  late addon document is 500 `server.internal_error` with the addon id in the extension `addonId` (D173,
+  `AddonViewFailedException`), a failing, late or `null` slot section, tab label or navigation entry is left out. Slot sections get the id
   `<addonId>:<name>`, core first, then by addon id and registration order (`ViewDispatch.PlaceItemSlots`: behind
   `header`, `actions`, `children`/`seasons`/`episodes`, each falling back to the slot before, `item.end` last; search
   appends `search.results`). Navigation entries `addon:<addonId>:<key>` to `addon/<addonId>/<route>` follow the core

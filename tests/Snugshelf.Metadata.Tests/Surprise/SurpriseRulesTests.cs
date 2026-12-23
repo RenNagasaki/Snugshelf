@@ -7,6 +7,13 @@ public sealed class SurpriseRulesTests
 {
     private static TimeSpan Min(int minutes) => TimeSpan.FromMinutes(minutes);
 
+    private static (string Message, string Key, string Arguments) Refusal(SurpriseFilter filter)
+    {
+        var error = filter.Validate();
+        Assert.NotNull(error);
+        return (error.Message, error.Text.Key, string.Join(";", (error.Text.Arguments ?? new Dictionary<string, object?>()).Select(a => $"{a.Key}={a.Value}")));
+    }
+
     [Fact]
     public void Lower_median_of_episode_runtimes()
     {
@@ -58,14 +65,16 @@ public sealed class SurpriseRulesTests
     [InlineData(-5)]
     [InlineData(1441)]
     public void Runtime_out_of_range_is_invalid(int minutes) =>
-        Assert.Equal("maxRuntime must be 1 to 1440 minutes.", new SurpriseFilter(MaxRuntimeMinutes: minutes).Validate());
+        Assert.Equal(("maxRuntime must be 1 to 1440 minutes.", "problems.item.field_invalid.surprise_max_runtime", "max=1440"),
+            Refusal(new SurpriseFilter(MaxRuntimeMinutes: minutes)));
 
     [Theory]
     [InlineData(-1)]
     [InlineData(5)]
     [InlineData(21)]
     public void Age_rating_must_be_a_stage(int age) =>
-        Assert.Equal("maxAgeRating must be one of 0, 6, 12, 16, 18.", new SurpriseFilter(MaxAgeRating: age).Validate());
+        Assert.Equal(("maxAgeRating must be one of 0, 6, 12, 16, 18.", "problems.item.field_invalid.surprise_max_age_rating", "allowed=0, 6, 12, 16, 18"),
+            Refusal(new SurpriseFilter(MaxAgeRating: age)));
 
     [Theory]
     [InlineData(-0.1)]
@@ -73,5 +82,6 @@ public sealed class SurpriseRulesTests
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
     public void Rating_out_of_range_is_invalid(double rating) =>
-        Assert.Equal("minRating must be 0 to 10.", new SurpriseFilter(MinRating: rating).Validate());
+        Assert.Equal(("minRating must be 0 to 10.", "problems.item.field_invalid.surprise_min_rating", "max=10"),
+            Refusal(new SurpriseFilter(MinRating: rating)));
 }

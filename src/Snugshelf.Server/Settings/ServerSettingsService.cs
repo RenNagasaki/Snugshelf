@@ -2,7 +2,9 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
+using Snugshelf.Server.Http;
 using Entity = Snugshelf.Core.Entities.ServerSettings;
 
 namespace Snugshelf.Server.Settings;
@@ -81,28 +83,34 @@ public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> 
     }
 
     /// <summary>
-    /// Ungültiger Wert → Fehlertext, sonst gespeichert. Ein Sprachwechsel stößt keinen Refresh an (die WebUI weist auf
+    /// Ungültiger Wert → Ablehnung (400 <c>request.invalid</c> mit Text), sonst gespeichert. Ein Sprachwechsel stößt keinen Refresh an (die WebUI weist auf
     /// „Metadaten aktualisieren“ hin). Gleichzeitiges Ersetzen: der letzte gewinnt.
     /// </summary>
-    public async Task<(ServerSettingsView? View, string? Error)> ReplaceAsync(ServerSettingsUpdate update, CancellationToken cancellationToken)
+    public async Task<(ServerSettingsView? View, SettingsError? Error)> ReplaceAsync(ServerSettingsUpdate update, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(update);
         if (!MetadataLanguages.IsValid(update.MetadataLanguage))
-            return (null, $"metadataLanguage '{update.MetadataLanguage}' is not a language tag like de or de-DE.");
+            return (null, Refused($"metadataLanguage '{update.MetadataLanguage}' is not a language tag like de or de-DE.",
+                ProblemText.Of("problems.request.invalid.server_settings_metadata_language", ("value", update.MetadataLanguage))));
         if (update.ThemeVolume is < 0 or > Entity.MaxThemeVolume)
-            return (null, $"themeVolume is 0 to {Entity.MaxThemeVolume}.");
+            return (null, Refused($"themeVolume is 0 to {Entity.MaxThemeVolume}.",
+                ProblemText.Of("problems.request.invalid.server_settings_theme_volume", ("max", Entity.MaxThemeVolume))));
         var featured = update.FeaturedLibraryIds?.Distinct().ToList();
         if (featured is { Count: > MaxFeaturedLibraries })
-            return (null, $"featuredLibraryIds has at most {MaxFeaturedLibraries} entries.");
+            return (null, Refused($"featuredLibraryIds has at most {MaxFeaturedLibraries} entries.",
+                ProblemText.Of("problems.request.invalid.server_settings_featured_count", ("max", MaxFeaturedLibraries))));
         LiveTvCreators? creators = null;
         if (update.LiveTvCreators is not null && (creators = Parse<LiveTvCreators>(update.LiveTvCreators)) is null)
-            return (null, $"liveTvCreators must be {Names<LiveTvCreators>()}.");
+            return (null, Refused($"liveTvCreators must be {Names<LiveTvCreators>()}.",
+                ProblemText.Of("problems.request.invalid.server_settings_live_tv_creators", ("choices", Choices<LiveTvCreators>()))));
         var contact = update.AdminContact?.Trim();
         if (contact is { Length: > Entity.MaxAdminContactLength })
-            return (null, $"adminContact has at most {Entity.MaxAdminContactLength} characters.");
+            return (null, Refused($"adminContact has at most {Entity.MaxAdminContactLength} characters.",
+                ProblemText.Of("problems.request.invalid.server_settings_admin_contact_length", ("max", Entity.MaxAdminContactLength))));
         LiveTvPlayback? playback = null;
         if (update.LiveTvDefaultPlayback is not null && (playback = Parse<LiveTvPlayback>(update.LiveTvDefaultPlayback)) is null)
-            return (null, $"liveTvDefaultPlayback must be {Names<LiveTvPlayback>()}.");
+            return (null, Refused($"liveTvDefaultPlayback must be {Names<LiveTvPlayback>()}.",
+                ProblemText.Of("problems.request.invalid.server_settings_live_tv_playback", ("choices", Choices<LiveTvPlayback>()))));
         for (var attempt = 0; ; attempt++)
         {
             await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -111,7 +119,8 @@ public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> 
                 var known = await db.Libraries.AsNoTracking().Where(l => featured.Contains(l.Id)).Select(l => l.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
                 var unknown = featured.Where(id => !known.Contains(id)).ToList();
                 if (unknown.Count > 0)
-                    return (null, $"featuredLibraryIds: library {unknown[0]} does not exist.");
+                    return (null, Refused($"featuredLibraryIds: library {unknown[0]} does not exist.",
+                        ProblemText.Of("problems.request.invalid.server_settings_featured_unknown")));
             }
             var row = await db.ServerSettings.SingleAsync(s => s.Id == Entity.SingletonId, cancellationToken).ConfigureAwait(false);
             row.MetadataLanguage = update.MetadataLanguage;
@@ -157,4 +166,8 @@ public sealed class ServerSettingsService(IDbContextFactory<SnugshelfDbContext> 
         Enum.GetValues<T>().Select(v => (T?)v).FirstOrDefault(v => Name(v!.Value) == text);
 
     private static string Names<T>() where T : struct, Enum => string.Join(" or ", Enum.GetValues<T>().Select(v => $"'{Name(v)}'"));
+
+    private static string Choices<T>() where T : struct, Enum => string.Join(", ", Enum.GetValues<T>().Select(v => Name(v)));
+
+    private static SettingsError Refused(string message, ProblemText text) => new(ProblemCodes.BadRequest, message, text);
 }

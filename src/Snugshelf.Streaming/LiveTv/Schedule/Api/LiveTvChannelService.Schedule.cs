@@ -5,6 +5,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Streaming.LiveTv.Schedule.Audience;
@@ -117,7 +118,8 @@ public sealed partial class LiveTvChannelService
         foreach (var (path, entry) in located)
         {
             if (entry.SourceKind == ScheduleSourceKind.Playlist && !stored.KeepsSource(entry) && !ownPlaylists.Contains(entry.SourcePlaylistId!.Value))
-                return ScheduleInvalid(new FieldError(path + ".sourcePlaylistId", "Only the owner's own playlists."));
+                return ScheduleInvalid(new FieldError(path + ".sourcePlaylistId", "Only the owner's own playlists.",
+                    ProblemText.Of("problems.schedule.invalid.playlist_not_own")));
         }
 
         var fillers = LocateFillers(schedule).ToList();
@@ -133,9 +135,11 @@ public sealed partial class LiveTvChannelService
         {
             if (!presets.TryGetValue(filler.FillerPresetId, out var preset)
                 || (preset.OwnerUserId != ownerUserId && !stored.KeepsFiller(blockId, filler)))
-                return ScheduleInvalid(new FieldError(path + ".fillerPresetId", "Only the owner's own filler presets."));
+                return ScheduleInvalid(new FieldError(path + ".fillerPresetId", "Only the owner's own filler presets.",
+                    ProblemText.Of("problems.schedule.invalid.filler_preset_not_own")));
             if (preset.Role != filler.Role)
-                return ScheduleInvalid(new FieldError(path + ".role", "The role must be the role of the filler preset."));
+                return ScheduleInvalid(new FieldError(path + ".role", "The role must be the role of the filler preset.",
+                    ProblemText.Of("problems.schedule.invalid.filler_role_mismatch")));
         }
 
         var checkedSources = located.Where(l => l.Entry.SourceKind != ScheduleSourceKind.Playlist && !stored.KeepsSource(l.Entry)).ToList();
@@ -149,8 +153,8 @@ public sealed partial class LiveTvChannelService
         {
             if (!visible.TryGetValue(entry.SourceItemId!.Value, out var kind) || !SourceFits(entry.SourceKind, kind))
             {
-                return LiveTvResult<ScheduleView>.Fail(StatusCodes.Status403Forbidden, LiveTvErrors.SourceForbidden,
-                    LiveTvFields.Message(path + ".sourceItemId", "The owner cannot see this source, or it is not of the source kind."));
+                return LiveTvFields.Fail<ScheduleView>(StatusCodes.Status403Forbidden, LiveTvErrors.SourceForbidden, path + ".sourceItemId",
+                    "The owner cannot see this source, or it is not of the source kind.", ProblemText.Of("problems.channel.source_forbidden"));
             }
         }
         return null;
@@ -344,6 +348,5 @@ public sealed partial class LiveTvChannelService
         }
     }
 
-    private static LiveTvResult<ScheduleView> ScheduleInvalid(FieldError error) =>
-        LiveTvResult<ScheduleView>.Fail(StatusCodes.Status400BadRequest, LiveTvErrors.ScheduleInvalid, error.Message);
+    private static LiveTvResult<ScheduleView> ScheduleInvalid(FieldError error) => error.Fail<ScheduleView>(LiveTvErrors.ScheduleInvalid);
 }

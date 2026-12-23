@@ -139,6 +139,6 @@ public static class DeviceCodeEndpoints
     {
         if (error.RetryAfter is { } wait)
             ApiProblem.SetRetryAfter(context.Response, wait);
-        return ApiProblem.Create(error.Status, error.Code, error.Title);
+        return ApiProblem.From(error);
     }
 }

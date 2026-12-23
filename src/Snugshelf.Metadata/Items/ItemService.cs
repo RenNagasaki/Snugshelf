@@ -14,6 +14,7 @@ using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Metadata.Providers;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Catalogue.Providers;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
@@ -221,9 +222,21 @@ public sealed record ItemMatchInput(string? Provider, string? Value);
 /// </summary>
 public sealed record MatchCandidate(string Provider, string Id, string Title, string? OriginalTitle, int? Year, string? Overview, string? PosterUrl = null);
 
-public sealed record ItemResult<T>(T? Value, int Status, string? Code = null, string? Message = null)
+/// <summary>An item answer: the value, or a failure with its status, code, English message (the <c>title</c>), server text and fields (D173).</summary>
+public sealed record ItemResult<T>(T? Value, int Status, string? Code = null, string? Message = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
     public static ItemResult<T> Fail(int status, string code, string message) => new(default, status, code, message);
+
+    public static ItemResult<T> Fail(int status, string code, string message, ProblemText? text, IReadOnlyList<ProblemField>? fields = null) =>
+        new(default, status, code, message, text, fields);
+
+    /// <summary>The same failure as <paramref name="failure"/> for another value type.</summary>
+    public static ItemResult<T> Fail(IProblemOutcome failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        return new(default, failure.Status, failure.Code, failure.Message, failure.Text, failure.Fields);
+    }
 }
 
 /// <summary>
@@ -287,7 +300,7 @@ public sealed partial class ItemService(
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(query);
         if (ItemQueries.Validate(query) is { } invalid)
-            return ItemResult<ItemCardPage>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, invalid);
+            return ItemResult<ItemCardPage>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, invalid.Message, invalid.Text);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         if (await ResetRequiredAsync(db, viewer, query.UpdatedSince, cancellationToken).ConfigureAwait(false))
             return ItemResult<ItemCardPage>.Fail(StatusCodes.Status410Gone, SyncResetRequiredCode, SyncResetRequiredMessage);
@@ -304,7 +317,7 @@ public sealed partial class ItemService(
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(query);
         if (ItemQueries.Validate(query with { StartAt = null }) is { } invalid)
-            return ItemResult<ItemFacets>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, invalid);
+            return ItemResult<ItemFacets>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, invalid.Message, invalid.Text);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var filtered = await ItemQueries.FilterAsync(db, kinds, viewer, Readable(db, viewer, viewer.IsAdmin && query.IncludeRemoved), query, cancellationToken)
             .ConfigureAwait(false);
@@ -333,7 +346,8 @@ public sealed partial class ItemService(
         var library = await db.Libraries.AsNoTracking().Where(l => l.Id == libraryId).Select(l => new { l.Type, l.Settings })
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (library is null)
-            return ItemResult<ItemPage>.Fail(StatusCodes.Status404NotFound, LibraryNotFoundCode, "Library not found.");
+            return ItemResult<ItemPage>.Fail(StatusCodes.Status404NotFound, LibraryNotFoundCode, "Library not found.",
+                ProblemText.Of("problems.library.not_found.items_unmatched"));
         var viewer = ItemViewer.Admin(userId);
         // Unmatched (D169 (4)): no external id of an identity key of a registered provider in the library's effective list.
         var identity = providerRegistry.IdentityKeys(library.Type, Parse(library.Settings));
@@ -428,11 +442,11 @@ public sealed partial class ItemService(
             return ItemResult<ItemView>.Fail(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
         var library = await db.Libraries.AsNoTracking().SingleAsync(l => l.Id == item.LibraryId, cancellationToken).ConfigureAwait(false);
         if (library.DeletingAt is not null)
-            return ItemResult<ItemView>.Fail(StatusCodes.Status409Conflict, LibraryDeletingCode, "The library is being deleted.");
+            return ItemResult<ItemView>.Fail(StatusCodes.Status409Conflict, LibraryDeletingCode, "The library is being deleted.", LibraryDeletingText);
         if (patch.Version is { } version && version != item.Version)
             return ItemResult<ItemView>.Fail(StatusCodes.Status409Conflict, ConflictCode, "The item was changed in the meantime.");
         if (Validate(patch) is { } invalid)
-            return ItemResult<ItemView>.Fail(StatusCodes.Status400BadRequest, invalid.Code, invalid.Message);
+            return invalid;
 
         var oldExtra = Parse(item.ExtraJson);
         JsonObject? newExtra = null;
@@ -444,11 +458,11 @@ public sealed partial class ItemService(
             else
                 newExtra[LibrarySettingKeys.EpisodeOrdering] = ordering;
             if (libraryTypes.Find(library.Type)?.ValidateItemSettings(item.Kind, newExtra) is { } refused)
-                return ItemResult<ItemView>.Fail(StatusCodes.Status400BadRequest, refused.Code, refused.Message);
+                return SettingsRefusal(refused);
             foreach (var validator in validators)
             {
                 if (validator.ValidateItemSettings(library, item.Kind, newExtra, oldExtra) is { } error)
-                    return ItemResult<ItemView>.Fail(StatusCodes.Status400BadRequest, error.Code, error.Message);
+                    return SettingsRefusal(error);
             }
             item.ExtraJson = newExtra.ToJsonString();
         }
@@ -542,7 +556,7 @@ public sealed partial class ItemService(
     public async Task<ItemResult<JobEnqueueResult>> RefreshAsync(Guid id, CancellationToken cancellationToken)
     {
         if (await WritableAsync(id, cancellationToken).ConfigureAwait(false) is { } error)
-            return ItemResult<JobEnqueueResult>.Fail(error.Status, error.Code!, error.Message!);
+            return ItemResult<JobEnqueueResult>.Fail(error);
         var job = await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.MetadataRefresh, JobTargetTypes.Item, id, new MetadataRefreshJobParameters()), cancellationToken)
             .ConfigureAwait(false);
         return new ItemResult<JobEnqueueResult>(job, StatusCodes.Status202Accepted);
@@ -561,17 +575,20 @@ public sealed partial class ItemService(
         var provider = input.Provider?.Trim().ToLowerInvariant();
         var value = input.Value?.Trim();
         if (string.IsNullOrEmpty(provider) || string.IsNullOrEmpty(value))
-            return MatchInvalid<JobEnqueueResult>("Name a provider and a value.");
+            return MatchInvalid<JobEnqueueResult>("Name a provider and a value.", ProblemText.Of("problems.item.match_invalid.value_required"));
         if (await WritableAsync(id, cancellationToken).ConfigureAwait(false) is { } error)
-            return ItemResult<JobEnqueueResult>.Fail(error.Status, error.Code!, error.Message!);
+            return ItemResult<JobEnqueueResult>.Fail(error);
         if (await MatchTargetAsync(id, cancellationToken).ConfigureAwait(false) is not { } target)
             return ItemResult<JobEnqueueResult>.Fail(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
         if (target.Refusal is { } refusal)
-            return ItemResult<JobEnqueueResult>.Fail(refusal.Status, refusal.Code!, refusal.Message!);
+            return ItemResult<JobEnqueueResult>.Fail(refusal);
         var owner = target.Serving.FirstOrDefault(p => p.Id == provider || p.IdentityKeys.Contains(provider, StringComparer.Ordinal));
         if (owner is null || providers.Find(owner.Id) is not { } contract || !ValidId(contract, provider, value))
-            return MatchInvalid<JobEnqueueResult>(
-                $"Provider must be one of {string.Join(", ", target.Serving.SelectMany(p => p.IdentityKeys.Prepend(p.Id)).Distinct(StringComparer.Ordinal))} with a valid id.");
+        {
+            var choices = string.Join(", ", target.Serving.SelectMany(p => p.IdentityKeys.Prepend(p.Id)).Distinct(StringComparer.Ordinal));
+            return MatchInvalid<JobEnqueueResult>($"Provider must be one of {choices} with a valid id.",
+                ProblemText.Of("problems.item.match_invalid.provider_choices", ("choices", choices)));
+        }
 
         Guid libraryId;
         bool changed;
@@ -621,11 +638,12 @@ public sealed partial class ItemService(
     {
         if (query is { Length: > MaxCandidateQueryLength } || year is < 1800 or > 2200)
             return ItemResult<IReadOnlyList<MatchCandidate>>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid,
-                $"query has at most {MaxCandidateQueryLength} characters, year is 1800 to 2200.");
+                $"query has at most {MaxCandidateQueryLength} characters, year is 1800 to 2200.",
+                ProblemText.Of("problems.item.field_invalid.candidate_search", ("max", MaxCandidateQueryLength), ("firstYear", 1800), ("lastYear", 2200)));
         if (await MatchTargetAsync(id, cancellationToken).ConfigureAwait(false) is not { } target)
             return ItemResult<IReadOnlyList<MatchCandidate>>.Fail(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
         if (target.Refusal is { } refusal)
-            return ItemResult<IReadOnlyList<MatchCandidate>>.Fail(refusal.Status, refusal.Code!, refusal.Message!);
+            return ItemResult<IReadOnlyList<MatchCandidate>>.Fail(refusal);
         MetadataProviderInfo? chosen;
         if (string.IsNullOrWhiteSpace(provider))
         {
@@ -637,7 +655,8 @@ public sealed partial class ItemService(
         {
             chosen = target.Serving.FirstOrDefault(p => p.Id == provider.Trim() && p.SupportsSearch);
             if (chosen is null)
-                return MatchInvalid<IReadOnlyList<MatchCandidate>>($"Provider '{provider.Trim()}' is no searching provider of the library.");
+                return MatchInvalid<IReadOnlyList<MatchCandidate>>($"Provider '{provider.Trim()}' is no searching provider of the library.",
+                    ProblemText.Of("problems.item.match_invalid.provider_not_searching", ("provider", provider.Trim())));
             if (!target.Snapshot.IsMetadataActive(chosen.Id))
                 return NoProvider<IReadOnlyList<MatchCandidate>>();
         }
@@ -667,7 +686,7 @@ public sealed partial class ItemService(
         catch (ProviderUnavailableException)
         {
             return ItemResult<IReadOnlyList<MatchCandidate>>.Fail(StatusCodes.Status503ServiceUnavailable, MetadataRefreshJobHandler.ProviderUnavailableNotice,
-                $"Metadata provider {chosen.Id} is not reachable.");
+                $"Metadata provider {chosen.Id} is not reachable.", ProblemText.Of("problems.metadata.provider_unavailable.named", ("provider", chosen.Id)));
         }
     }
 
@@ -693,7 +712,8 @@ public sealed partial class ItemService(
         var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
         ItemResult<object>? refusal = null;
         if (kinds.RoleOf(row.Kind) is not { } role || !role.IsTopLevel() || serving.Count == 0)
-            refusal = ItemResult<object>.Fail(StatusCodes.Status400BadRequest, ItemErrors.MatchInvalid, "No metadata provider of the library matches this item.");
+            refusal = ItemResult<object>.Fail(StatusCodes.Status400BadRequest, ItemErrors.MatchInvalid, "No metadata provider of the library matches this item.",
+                ProblemText.Of("problems.item.match_invalid.no_matching_provider"));
         else if (!serving.Any(p => snapshot.IsMetadataActive(p.Id)))
             refusal = ItemResult<object>.Fail(StatusCodes.Status409Conflict, ItemErrors.NoProvider, "No metadata provider of the library is active.");
         return new MatchTarget(row.Kind, row.Title, row.Year, settings, serving, snapshot, refusal);
@@ -704,11 +724,12 @@ public sealed partial class ItemService(
             ? provider.IsValidId(key, value)
             : ProviderRules.IsValidExternalId(value));
 
-    private static ItemResult<T> MatchInvalid<T>(string message) =>
-        ItemResult<T>.Fail(StatusCodes.Status400BadRequest, ItemErrors.MatchInvalid, message);
+    private static ItemResult<T> MatchInvalid<T>(string message, ProblemText text) =>
+        ItemResult<T>.Fail(StatusCodes.Status400BadRequest, ItemErrors.MatchInvalid, message, text);
 
     private static ItemResult<T> NoProvider<T>() =>
-        ItemResult<T>.Fail(StatusCodes.Status409Conflict, ItemErrors.NoProvider, "No searching metadata provider of the library is active.");
+        ItemResult<T>.Fail(StatusCodes.Status409Conflict, ItemErrors.NoProvider, "No searching metadata provider of the library is active.",
+            ProblemText.Of("problems.metadata.no_provider.searching"));
 
     /// <summary><c>DELETE /items/{id}?purge=true</c> (D53): synchron prüfen, dann Job <c>item-purge</c>.</summary>
     public async Task<ItemResult<JobEnqueueResult>> PurgeAsync(Guid id, bool purge, Guid actorId, CancellationToken cancellationToken)
@@ -717,10 +738,7 @@ public sealed partial class ItemService(
             return ItemResult<JobEnqueueResult>.Fail(StatusCodes.Status400BadRequest, ItemErrors.PurgeRequired,
                 "Items are never deleted, only purged with purge=true (removed items only).");
         if (await purger.CheckItemAsync(id, cancellationToken).ConfigureAwait(false) is { } refusal)
-        {
-            var status = refusal.Code == ItemErrors.NotFound ? StatusCodes.Status404NotFound : StatusCodes.Status409Conflict;
-            return ItemResult<JobEnqueueResult>.Fail(status, refusal.Code, refusal.Message);
-        }
+            return ItemResult<JobEnqueueResult>.Fail(refusal);
         var job = await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.ItemPurge, JobTargetTypes.Item, id, new ItemPurgeJobParameters(actorId)), cancellationToken)
             .ConfigureAwait(false);
         return new ItemResult<JobEnqueueResult>(job, StatusCodes.Status202Accepted);
@@ -734,29 +752,62 @@ public sealed partial class ItemService(
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (state is null)
             return ItemResult<object>.Fail(StatusCodes.Status404NotFound, ItemErrors.NotFound, "Item not found.");
-        return state.Deleting ? ItemResult<object>.Fail(StatusCodes.Status409Conflict, LibraryDeletingCode, "The library is being deleted.") : null;
+        return state.Deleting ? ItemResult<object>.Fail(StatusCodes.Status409Conflict, LibraryDeletingCode, "The library is being deleted.", LibraryDeletingText) : null;
     }
 
-    private static SettingsError? Validate(ItemPatch patch)
+    private static readonly ProblemText LibraryDeletingText = ProblemText.Of("problems.library.deleting.items_admin");
+
+    /// <summary>
+    /// A refused item setting answers its code and text; its field becomes the <see cref="ItemPatch"/> property the setting
+    /// comes from (D173 "Settings fields"), a key no property sets is left out.
+    /// </summary>
+    private static ItemResult<ItemView> SettingsRefusal(SettingsError error)
     {
-        if (patch.Title is { } title && title.Trim().Length is 0 or > Item.MaxTitleLength)
-            return new SettingsError(ItemErrors.FieldInvalid, $"The title needs 1 to {Item.MaxTitleLength} characters.");
-        if (patch.SortTitle is { } sort && sort.Trim().Length is 0 or > Item.MaxTitleLength)
-            return new SettingsError(ItemErrors.FieldInvalid, $"The sort title needs 1 to {Item.MaxTitleLength} characters.");
-        if (patch.OriginalTitle is { Length: > Item.MaxTitleLength })
-            return new SettingsError(ItemErrors.FieldInvalid, "The original title is too long.");
-        if (patch.Year is < 1800 or > 2200)
-            return new SettingsError(ItemErrors.FieldInvalid, "The year is out of range.");
-        if (patch.Rating is < 0 or > 100)
-            return new SettingsError(ItemErrors.FieldInvalid, "The rating is 0 to 100.");
-        if (patch.Summary is { Length: > 20000 })
-            return new SettingsError(ItemErrors.FieldInvalid, "The summary is too long.");
-        if (patch.ContentRating is { Length: > 64 })
-            return new SettingsError(ItemErrors.FieldInvalid, "The content rating is too long.");
-        if (patch.Unlock?.FirstOrDefault(f => !LockedFields.All.Contains(f)) is { } unknown)
-            return new SettingsError(ItemErrors.FieldInvalid, $"Unknown field '{unknown}', use one of: {string.Join(", ", LockedFields.All)}.");
-        return null;
+        IReadOnlyList<ProblemField>? fields = error.Field is { Name: LibrarySettingKeys.EpisodeOrdering } field
+            ? [field with { Name = EpisodeOrderingField }]
+            : null;
+        return ItemResult<ItemView>.Fail(StatusCodes.Status400BadRequest, error.Code, error.Message, error.Text, fields);
     }
+
+    private const string EpisodeOrderingField = "episodeOrdering";
+
+    /// <summary>Every invalid field of <paramref name="patch"/> as <c>errors[&lt;property&gt;]</c>, the first one as the message and text.</summary>
+    private static ItemResult<ItemView>? Validate(ItemPatch patch)
+    {
+        var failures = new List<(string Field, string Message, ProblemText Text)>();
+        if (patch.Title is { } title && title.Trim().Length is 0 or > Item.MaxTitleLength)
+            failures.Add(("title", $"The title needs 1 to {Item.MaxTitleLength} characters.",
+                ProblemText.Of("problems.item.field_invalid.title_length", ("max", Item.MaxTitleLength))));
+        if (patch.SortTitle is { } sort && sort.Trim().Length is 0 or > Item.MaxTitleLength)
+            failures.Add(("sortTitle", $"The sort title needs 1 to {Item.MaxTitleLength} characters.",
+                ProblemText.Of("problems.item.field_invalid.sort_title_length", ("max", Item.MaxTitleLength))));
+        if (patch.OriginalTitle is { Length: > Item.MaxTitleLength })
+            failures.Add(("originalTitle", "The original title is too long.",
+                ProblemText.Of("problems.item.field_invalid.original_title_length", ("max", Item.MaxTitleLength))));
+        if (patch.Year is < MinYear or > MaxYear)
+            failures.Add(("year", "The year is out of range.", ProblemText.Of("problems.item.field_invalid.year_range", ("min", MinYear), ("max", MaxYear))));
+        if (patch.Rating is < 0 or > MaxRating)
+            failures.Add(("rating", "The rating is 0 to 100.", ProblemText.Of("problems.item.field_invalid.rating_range", ("max", MaxRating))));
+        if (patch.Summary is { Length: > MaxSummaryLength })
+            failures.Add(("summary", "The summary is too long.", ProblemText.Of("problems.item.field_invalid.summary_length", ("max", MaxSummaryLength))));
+        if (patch.ContentRating is { Length: > MaxContentRatingLength })
+            failures.Add(("contentRating", "The content rating is too long.",
+                ProblemText.Of("problems.item.field_invalid.content_rating_length", ("max", MaxContentRatingLength))));
+        if (patch.Unlock?.FirstOrDefault(f => !LockedFields.All.Contains(f)) is { } unknown)
+            failures.Add(("unlock", $"Unknown field '{unknown}', use one of: {string.Join(", ", LockedFields.All)}.",
+                ProblemText.Of("problems.item.field_invalid.unlock_unknown", ("value", unknown), ("allowed", string.Join(", ", LockedFields.All)))));
+        if (failures.Count == 0)
+            return null;
+        var first = failures[0];
+        return ItemResult<ItemView>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, first.Message, first.Text,
+            [.. failures.Select(f => new ProblemField(f.Field, f.Text))]);
+    }
+
+    private const int MinYear = 1800;
+    private const int MaxYear = 2200;
+    private const int MaxRating = 100;
+    private const int MaxSummaryLength = 20000;
+    private const int MaxContentRatingLength = 64;
 
     private sealed record ParentRow(Guid Id, ItemKind Kind, string Title, Guid? ParentId);
 

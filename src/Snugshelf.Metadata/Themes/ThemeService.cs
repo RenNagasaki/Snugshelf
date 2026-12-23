@@ -8,15 +8,19 @@ using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
+using Snugshelf.Core.Problems;
 
 namespace Snugshelf.Metadata.Themes;
 
 /// <summary>Eine auszuliefernde Titelmusik.</summary>
 public sealed record ThemeFile(string Path, string ContentType, DateTimeOffset ExpiresAt);
 
-public sealed record ThemeResult(ThemeFile? File, int Status, string? Code = null, string? Message = null)
+public sealed record ThemeResult(ThemeFile? File, int Status, string? Code = null, string? Message = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
     public static ThemeResult Fail(int status, string code, string message) => new(null, status, code, message);
+
+    public static ThemeResult Fail(int status, string code, string message, ProblemText? text) => new(null, status, code, message, text);
 }
 
 /// <summary>

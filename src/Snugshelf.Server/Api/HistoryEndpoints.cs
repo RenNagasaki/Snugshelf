@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Problems;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
@@ -55,7 +56,8 @@ public static class HistoryEndpoints
             || await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         if (PlayHistory.ParseOrigins(origin) is not { } origins)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "origin is a comma list of session, import, manual.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "origin is a comma list of session, import, manual.",
+                text: ProblemText.Of("problems.request.invalid.history_origin"));
         return await PageAsync(viewer, items, history, origins, cursor, Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit), cancellationToken) is { } page
             ? ImageEtag.Cached(context, page)
             : ApiProblem.Create(StatusCodes.Status400BadRequest, ItemService.CursorInvalidCode, "The cursor is not valid.");

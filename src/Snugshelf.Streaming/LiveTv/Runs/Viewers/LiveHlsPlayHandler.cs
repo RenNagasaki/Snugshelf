@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
@@ -57,7 +58,7 @@ public sealed class LiveHlsPlayHandler(
     {
         ArgumentNullException.ThrowIfNull(context);
         if (_runs is null)
-            return LiveTvResult<LivePlay>.Fail(501, LiveStreamCodes.NotImplemented, "Live HLS channel runs are not available yet.");
+            return NotImplemented<LivePlay>();
         var userId = context.Viewer.UserId;
         var now = await channels.NowAsync(context.Viewer, context.ChannelId, null, cancellationToken).ConfigureAwait(false);
         if (now.Value is not { } current)
@@ -80,7 +81,8 @@ public sealed class LiveHlsPlayHandler(
             versionId = program is null ? null : await LivePrograms.VersionOfAsync(db, program, cancellationToken).ConfigureAwait(false);
         }
         if (program?.ItemId is not { } itemId || versionId is not { } version)
-            return LiveTvResult<LivePlay>.Fail(503, LiveTvErrors.SchedulePending, "No program with a playable item within the horizon yet.");
+            return LiveTvResult<LivePlay>.Fail(503, LiveTvErrors.SchedulePending, "No program with a playable item within the horizon yet.",
+                ProblemText.Of("problems.channel.schedule_pending.no_playable_program"));
 
         var (maxStreams, _, maxRemoteBitrate) = await sessions.LimitsAsync(userId, cancellationToken).ConfigureAwait(false);
         var limit = LiveProfiles.EffectiveLimit(context.Request.MaxBitrate, context.IsRemote, maxRemoteBitrate);
@@ -95,7 +97,7 @@ public sealed class LiveHlsPlayHandler(
             new LiveSessionStart(userId, context.DeviceId, context.ChannelId, itemId, version, position, context.IsRemote, maxStreams),
             profileKey, program, cancellationToken).ConfigureAwait(false);
         if (started.Value is not { } session)
-            return LiveTvResult<LivePlay>.Fail(started.Failure!.Status, started.Failure.Code, started.Failure.Message);
+            return LiveTvResult<LivePlay>.Fail(started.Failure!);
         if (steps is not null)
             await steps.OpenedAsync(session.ViewerId, profileKey, cancellationToken).ConfigureAwait(false);
 
@@ -112,7 +114,7 @@ public sealed class LiveHlsPlayHandler(
     internal async Task<LiveTvResult<ChannelRunInfo>> JoinAsync(Guid channelId, string profileKey, Guid viewerId, CancellationToken cancellationToken)
     {
         if (_runs is null)
-            return LiveTvResult<ChannelRunInfo>.Fail(501, LiveStreamCodes.NotImplemented, "Live HLS channel runs are not available yet.");
+            return NotImplemented<ChannelRunInfo>();
         if (_streams?.RunState(channelId, profileKey) == LiveRunState.Failed)
             await _runs.StopAsync(channelId, profileKey, cancellationToken).ConfigureAwait(false);
         return await _runs.JoinAsync(channelId, profileKey, viewerId, cancellationToken).ConfigureAwait(false);
@@ -122,8 +124,12 @@ public sealed class LiveHlsPlayHandler(
     internal LivePlay Answer(Guid channelId, Guid viewerId, Guid userId, string profileKey) =>
         new(viewerId, LivePaths.Playlist(channelId, signer.SignViewer(viewerId, userId), profileKey), profileKey, time.GetUtcNow());
 
-    internal static LiveTvResult<TResult> Fail<TResult, T>(LiveTvResult<T> failed) =>
-        LiveTvResult<TResult>.Fail(failed.Status, failed.Code!, failed.Message ?? failed.Code!);
+    internal static LiveTvResult<TResult> Fail<TResult, T>(LiveTvResult<T> failed) => LiveTvResult<TResult>.Fail(failed);
+
+    /// <summary>501 without a live runtime.</summary>
+    internal static LiveTvResult<T> NotImplemented<T>() =>
+        LiveTvResult<T>.Fail(501, LiveStreamCodes.NotImplemented, "Live HLS channel runs are not available yet.",
+            ProblemText.Of("problems.request.not_implemented.livetv_runs"));
 }
 
 /// <summary>Hooks of an IPTV tune-in into <see cref="LiveHlsPlayHandler.TuneAsync"/>.</summary>

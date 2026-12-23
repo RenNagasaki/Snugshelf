@@ -7,6 +7,17 @@ namespace Snugshelf.Streaming.Sessions;
 /// <summary>Eine aktive Session (oder ein laufender Start), wie sie für die Limits zählt (D30); <see cref="Role"/> nach D136.</summary>
 public readonly record struct SessionSlot(Guid UserId, PlaybackMode Mode, PlaybackSessionRole Role);
 
+/// <summary>Which limit refuses a session: the user's <c>MaxStreams</c> or <c>MaxTranscodes</c>, or <c>Playback:ServerMaxTranscodes</c>.</summary>
+public enum SessionLimitKind
+{
+    Streams,
+    Transcodes,
+    ServerTranscodes,
+}
+
+/// <summary>A refused slot (429 <c>playback.limit_reached</c>): the limit and its value.</summary>
+public readonly record struct SessionLimitRefusal(SessionLimitKind Kind, int Max);
+
 /// <summary>Grenzen eines Users (Stand des letzten <c>decide</c> oder <c>ApplyUserLimits</c>, B-1). Leer/0 = unbegrenzt (D39).</summary>
 public readonly record struct UserLimits(int? MaxStreams, int? MaxTranscodes);
 
@@ -50,19 +61,26 @@ public static class SessionRules
     /// <summary>
     /// Darf <paramref name="candidate"/> aktiv sein, wenn <paramref name="others"/> (ohne sie selbst) schon aktiv sind?
     /// </summary>
-    public static bool Allows(SessionSlot candidate, IReadOnlyCollection<SessionSlot> others, UserLimits limits, int? serverMaxTranscodes)
+    public static bool Allows(SessionSlot candidate, IReadOnlyCollection<SessionSlot> others, UserLimits limits, int? serverMaxTranscodes) =>
+        Refusal(candidate, others, limits, serverMaxTranscodes) is null;
+
+    /// <summary>The first limit that refuses <paramref name="candidate"/> (as <see cref="Allows"/>), or <c>null</c>.</summary>
+    public static SessionLimitRefusal? Refusal(SessionSlot candidate, IReadOnlyCollection<SessionSlot> others, UserLimits limits, int? serverMaxTranscodes)
     {
         ArgumentNullException.ThrowIfNull(others);
         if (candidate.Role == PlaybackSessionRole.Preloaded)
-            return true;
+            return null;
         var counted = others.Where(o => o.Role != PlaybackSessionRole.Preloaded).ToList();
         var own = counted.Where(o => o.UserId == candidate.UserId).ToList();
         if (Reached(limits.MaxStreams, own.Count))
-            return false;
+            return new SessionLimitRefusal(SessionLimitKind.Streams, limits.MaxStreams!.Value);
         if (!IsTranscode(candidate))
-            return true;
-        return !Reached(limits.MaxTranscodes, own.Count(IsTranscode))
-            && !Reached(serverMaxTranscodes, counted.Count(IsTranscode));
+            return null;
+        if (Reached(limits.MaxTranscodes, own.Count(IsTranscode)))
+            return new SessionLimitRefusal(SessionLimitKind.Transcodes, limits.MaxTranscodes!.Value);
+        return Reached(serverMaxTranscodes, counted.Count(IsTranscode))
+            ? new SessionLimitRefusal(SessionLimitKind.ServerTranscodes, serverMaxTranscodes!.Value)
+            : null;
     }
 
     /// <summary>

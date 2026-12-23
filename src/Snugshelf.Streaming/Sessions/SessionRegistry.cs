@@ -3,6 +3,7 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Data.Playback;
 
@@ -100,8 +101,8 @@ public sealed class SessionRegistry(
                 // Die eigene Session und jede offene desselben Devices (endet mit Replaced) zählen nicht mit (H-3).
                 var others = ActiveSlots(now, o => o.DeviceId != start.DeviceId);
                 var role = previous?.Role ?? PlaybackSessionRole.Normal;
-                if (!SessionRules.Allows(new SessionSlot(start.UserId, start.Decision.Mode, role), others, limits, Playback.ServerMaxTranscodes))
-                    return LimitReached<SessionStarted>();
+                if (SessionRules.Refusal(new SessionSlot(start.UserId, start.Decision.Mode, role), others, limits, Playback.ServerMaxTranscodes) is { } refusal)
+                    return LimitReached<SessionStarted>(refusal);
                 reservation = new Reservation(start.UserId, start.DeviceId, start.Decision.Mode, role);
                 _reserved.Add(reservation);
             }
@@ -370,8 +371,8 @@ public sealed class SessionRegistry(
                 if (open.AdvanceFrom is { } from && AdvanceRefusal(open, from) is { } refusal)
                     return refusal;
                 var others = ActiveSlots(now, o => !EndedBy(o, open));
-                if (!SessionRules.Allows(new SessionSlot(start.UserId, start.Decision.Mode, open.Role), others, limits, Playback.ServerMaxTranscodes))
-                    return LimitReached<SessionStarted>();
+                if (SessionRules.Refusal(new SessionSlot(start.UserId, start.Decision.Mode, open.Role), others, limits, Playback.ServerMaxTranscodes) is { } limit)
+                    return LimitReached<SessionStarted>(limit);
                 reservation = new Reservation(start.UserId, start.DeviceId, start.Decision.Mode, open.Role);
                 _reserved.Add(reservation);
             }
@@ -517,9 +518,9 @@ public sealed class SessionRegistry(
                 if (!_open.TryGetValue(sessionId, out open))
                     return SessionNotFound<SessionStarted>();
                 // Back to the shared stream never needs more than the session already holds.
-                if (mode != PlaybackMode.Live && !SessionRules.Allows(new SessionSlot(open.UserId, mode, open.Role),
-                        ActiveSlots(time.GetUtcNow(), o => o.SessionId != sessionId), limits, Playback.ServerMaxTranscodes))
-                    return LimitReached<SessionStarted>();
+                if (mode != PlaybackMode.Live && SessionRules.Refusal(new SessionSlot(open.UserId, mode, open.Role),
+                        ActiveSlots(time.GetUtcNow(), o => o.SessionId != sessionId), limits, Playback.ServerMaxTranscodes) is { } refusal)
+                    return LimitReached<SessionStarted>(refusal);
                 reservation = new Reservation(open.UserId, open.DeviceId, mode, open.Role);
                 _reserved.Add(reservation);
             }
@@ -721,8 +722,13 @@ public sealed class SessionRegistry(
     private static PlaybackResult<T> SessionNotFound<T>() =>
         PlaybackResult<T>.Fail(404, PlaybackErrors.SessionNotFound, "Session not found.");
 
-    private static PlaybackResult<T> LimitReached<T>() =>
-        PlaybackResult<T>.Fail(429, PlaybackErrors.LimitReached, "The playback limit is reached. Stop another playback first.");
+    private static PlaybackResult<T> LimitReached<T>(SessionLimitRefusal refusal) =>
+        PlaybackResult<T>.Fail(429, PlaybackErrors.LimitReached, "The playback limit is reached. Stop another playback first.", refusal.Kind switch
+        {
+            SessionLimitKind.Streams => ProblemText.Of("problems.playback.limit_reached.streams", ("max", refusal.Max)),
+            SessionLimitKind.Transcodes => ProblemText.Of("problems.playback.limit_reached.transcodes", ("max", refusal.Max)),
+            _ => ProblemText.Of("problems.playback.limit_reached.server"),
+        });
 
     /// <summary>Idle (<c>Playback:StreamIdleHours</c>) or an unpromoted preload past <c>LiveTv:PreloadTimeoutSeconds</c>: ends <c>Timeout</c>.</summary>
     private bool TimedOut(OpenSession open, DateTimeOffset now) =>

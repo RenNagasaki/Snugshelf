@@ -136,7 +136,7 @@ public static class PlaylistEndpoints
     private static Results<Ok<PlaylistView>, ProblemHttpResult> OkOrProblem(ItemResult<PlaylistView> result) =>
         result.Value is { } playlist ? TypedResults.Ok(playlist) : Problem(result);
 
-    private static ProblemHttpResult Problem<T>(ItemResult<T> result) => ApiProblem.Create(result.Status, result.Code!, result.Message!);
+    private static ProblemHttpResult Problem<T>(ItemResult<T> result) => ApiProblem.From(result);
 
     private static async ValueTask<ItemViewer?> ViewerAsync(ClaimsPrincipal user, ItemService items, CancellationToken cancellationToken) =>
         SnugshelfClaims.UserId(user) is { } userId ? await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) : null;

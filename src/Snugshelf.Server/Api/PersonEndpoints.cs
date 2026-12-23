@@ -59,7 +59,7 @@ public static class PersonEndpoints
             return ApiProblem.NotSignedIn();
         var result = await people.GetAsync(viewer, id, cancellationToken);
         if (result.Value is not { } person)
-            return ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            return ApiProblem.From(result);
         return ImageEtag.OkOrNotModified(context, person).Result switch
         {
             Ok<PersonView> ok => ok,
@@ -73,7 +73,7 @@ public static class PersonEndpoints
     {
         var result = await photos.GetAsync(id, st, w, format, cancellationToken);
         if (result.File is not { } file)
-            return ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            return ApiProblem.From(result);
         // Cached only while the token in the URL is valid (ARCHITECTURE section 7 "Caching").
         var seconds = Math.Max(0, (long)(file.ExpiresAt - time.GetUtcNow()).TotalSeconds);
         context.Response.Headers.CacheControl = $"private, max-age={seconds.ToString(CultureInfo.InvariantCulture)}";
@@ -88,7 +88,7 @@ public static class PersonEndpoints
             return ApiProblem.NotSignedIn();
         var result = await people.TitlesAsync(viewer, id, cancellationToken);
         if (result.Value is not { } titles)
-            return ApiProblem.Create(result.Status, result.Code!, result.Message!);
+            return ApiProblem.From(result);
         return ImageEtag.OkOrNotModified(context, titles).Result switch
         {
             Ok<IReadOnlyList<DiscoverEntry>> ok => ok,

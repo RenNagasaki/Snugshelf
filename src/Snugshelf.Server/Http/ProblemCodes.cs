@@ -1,3 +1,8 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
+using Snugshelf.Core.Problems;
+
 namespace Snugshelf.Server.Http;
 
 /// <summary>
@@ -100,39 +105,89 @@ public static class ProblemCodes
     }
 }
 
-/// <summary>Problem-Antwort mit fachlichem Code für Endpunkte.</summary>
+/// <summary>
+/// Problem-Antwort mit fachlichem Code für Endpunkte. The overloads with a <see cref="ProblemText"/> attach the server text
+/// and the failing fields through <see cref="ProblemPayloads"/>; <see cref="LocalizedProblemDetails"/> formats them (D173).
+/// </summary>
 public static class ApiProblem
 {
-    public static Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult Create(int status, string code, string title, string? detail = null) =>
+    public static ProblemHttpResult Create(int status, string code, string title) =>
         TypedResults.Problem(
             statusCode: status,
             title: title,
-            detail: detail,
             extensions: new Dictionary<string, object?> { [ProblemCodes.Extension] = code });
 
+    public static ProblemHttpResult Create(int status, string code, string title, ProblemText text,
+        IReadOnlyList<ProblemField>? fields = null, IReadOnlyDictionary<string, object?>? extensions = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return TypedResults.Problem(Build(status, code, title, text, fields, extensions));
+    }
+
+    /// <summary>The problem of a result type: its status and code (else the status code), its message as <c>title</c>, its text and fields.</summary>
+    public static ProblemHttpResult From(IProblemOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        return TypedResults.Problem(Build(
+            outcome.Status,
+            outcome.Code ?? ProblemCodes.ForStatus(outcome.Status),
+            outcome.Message ?? ReasonPhrases.GetReasonPhrase(outcome.Status),
+            outcome.Text,
+            outcome.Fields,
+            extensions: null));
+    }
+
     /// <summary>401 für Endpunkte, die den angemeldeten User brauchen, aber keine <c>sub</c>-Claim finden.</summary>
-    public static Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult NotSignedIn() =>
+    public static ProblemHttpResult NotSignedIn() =>
         Create(StatusCodes.Status401Unauthorized, ProblemCodes.Unauthorized, "Not signed in.");
 
     /// <summary>501 für Endpunkte, die Welle 0 anlegt und ein Plan füllt.</summary>
-    public static Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult NotImplemented() =>
+    public static ProblemHttpResult NotImplemented() =>
         Create(StatusCodes.Status501NotImplemented, ProblemCodes.NotImplemented, "Not available yet.");
 
     /// <summary><c>Retry-After</c> in ganzen Sekunden, mindestens 1 (429 aus Rate-Limit und Drosselung).</summary>
     public static void SetRetryAfter(HttpResponse response, TimeSpan wait)
     {
         ArgumentNullException.ThrowIfNull(response);
-        response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        response.Headers.RetryAfter = RetryAfterSeconds(wait).ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
+    /// <summary>The whole seconds <see cref="SetRetryAfter"/> writes, at least 1.</summary>
+    public static int RetryAfterSeconds(TimeSpan wait) => Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds));
+
     /// <summary>Schreibt die Problem-Antwort direkt, für Middleware ohne Endpunkt (Rate-Limit, Admin-Netze).</summary>
-    public static async Task WriteAsync(HttpContext context, int status, string code, string title, string? detail = null)
+    public static Task WriteAsync(HttpContext context, int status, string code, string title) =>
+        WriteAsync(context, new ProblemDetails { Status = status, Title = title, Extensions = { [ProblemCodes.Extension] = code } });
+
+    /// <summary>An addon's own problem (D168): its addon-prefixed code and the addon's own detail, which the server keeps.</summary>
+    public static Task WriteAddonAsync(HttpContext context, int status, string addonCode, string title, string? detail) =>
+        WriteAsync(context, new ProblemDetails { Status = status, Title = title, Detail = detail, Extensions = { [ProblemCodes.Extension] = addonCode } });
+
+    public static Task WriteAsync(HttpContext context, int status, string code, string title, ProblemText text, IReadOnlyList<ProblemField>? fields = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return WriteAsync(context, Build(status, code, title, text, fields, extensions: null));
+    }
+
+    private static async Task WriteAsync(HttpContext context, ProblemDetails problem)
     {
         ArgumentNullException.ThrowIfNull(context);
-        context.Response.StatusCode = status;
-        var problem = new Microsoft.AspNetCore.Mvc.ProblemDetails { Status = status, Title = title, Detail = detail };
-        problem.Extensions[ProblemCodes.Extension] = code;
+        context.Response.StatusCode = problem.Status!.Value;
         var writer = context.RequestServices.GetRequiredService<IProblemDetailsService>();
         await writer.WriteAsync(new ProblemDetailsContext { HttpContext = context, ProblemDetails = problem }).ConfigureAwait(false);
+    }
+
+    private static ProblemDetails Build(int status, string code, string title, ProblemText? text,
+        IReadOnlyList<ProblemField>? fields, IReadOnlyDictionary<string, object?>? extensions)
+    {
+        var problem = new ProblemDetails { Status = status, Title = title };
+        if (extensions is not null)
+        {
+            foreach (var (name, value) in extensions)
+                problem.Extensions[name] = value;
+        }
+        problem.Extensions[ProblemCodes.Extension] = code;
+        ProblemPayloads.Attach(problem, text, fields);
+        return problem;
     }
 }

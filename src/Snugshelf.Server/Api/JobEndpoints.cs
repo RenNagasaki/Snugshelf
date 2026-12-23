@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
@@ -79,12 +80,15 @@ public static class JobEndpoints
     {
         var kind = request.Kind?.Trim() ?? string.Empty;
         if (!JobKinds.StartableByAdmin.Contains(kind))
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, KindNotAllowedCode, $"Jobs of kind '{kind}' cannot be started by hand.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, KindNotAllowedCode, $"Jobs of kind '{kind}' cannot be started by hand.",
+                text: ProblemText.Of("problems.jobs.kind_not_allowed.named", ("kind", kind)));
         var perLibrary = JobKinds.PerLibrary.Contains(kind);
         if (request.LibraryId is not null && !perLibrary)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"Jobs of kind '{kind}' have no library.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, $"Jobs of kind '{kind}' have no library.",
+                text: ProblemText.Of("problems.request.invalid.jobs_no_library", ("kind", kind)));
         if (!scheduler.CanRun(kind))
-            return ApiProblem.Create(StatusCodes.Status409Conflict, KindUnavailableCode, $"This server cannot run jobs of kind '{kind}' yet.");
+            return ApiProblem.Create(StatusCodes.Status409Conflict, KindUnavailableCode, $"This server cannot run jobs of kind '{kind}' yet.",
+                text: ProblemText.Of("problems.jobs.kind_unavailable.named", ("kind", kind)));
 
         if (request.LibraryId is { } libraryId)
         {
@@ -94,7 +98,7 @@ public static class JobEndpoints
                 JobKinds.MetadataRefresh => await ScanRequests.RefreshAsync(libraryId, contexts, scheduler, libraryTypes, cancellationToken),
                 _ => await ScanRequests.TrickplayAsync(libraryId, contexts, scheduler, libraryTypes, cancellationToken),
             };
-            return single.JobId is { } id ? Accepted([id]) : ApiProblem.Create(single.Status, single.Code!, single.Message!);
+            return single.JobId is { } id ? Accepted([id]) : ApiProblem.From(single);
         }
 
         if (kind is JobKinds.Scan or JobKinds.MetadataRefresh)

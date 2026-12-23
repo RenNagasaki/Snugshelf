@@ -151,7 +151,7 @@ public sealed class LibraryTests(PostgresFixture postgres)
         Assert.Equal(LibraryService.NameInvalidCode, await CreateCodeAsync(new { name = " ", type = "movies", folders = new[] { root } }));
         Assert.Equal(LibraryService.FoldersRequiredCode, await CreateCodeAsync(new { name = "x", type = "movies", folders = Array.Empty<string>() }));
         Assert.Equal(LibraryService.FolderInvalidCode, await CreateCodeAsync(new { name = "x", type = "movies", folders = new[] { "relative/path" } }));
-        Assert.Equal(LibraryService.FolderNotFoundCode, await CreateCodeAsync(new { name = "x", type = "movies", folders = new[] { root + "/missing" } }));
+        Assert.Equal(LibraryService.FolderNotFoundCode, await CreateCodeAsync(new { name = "x", type = "movies", folders = new[] { Path.Combine(Path.GetPathRoot(root)!, "snugshelf-missing", "folder") } }));
         Assert.Equal(LibraryService.FolderOverlapCode, await CreateCodeAsync(new { name = "x", type = "movies", folders = new[] { root } }));
         Assert.Equal(LibraryService.FolderOverlapCode, await CreateCodeAsync(new { name = "x", type = "shows", folders = new[] { running.Folder("a"), running.Folder("a/b") } }));
         Assert.Equal(LibraryService.RatingCountryInvalidCode, await CreateCodeAsync(new { name = "x", type = "movies", folders = new[] { running.Folder("c") }, ratingCountry = "DEU" }));

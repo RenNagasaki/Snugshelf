@@ -1,7 +1,10 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Users;
+using Snugshelf.Server.Http;
 
 namespace Snugshelf.Server.Users;
 
@@ -35,25 +38,28 @@ public static partial class HomeShelfRules
     [GeneratedRegex(@"^[a-z0-9:-]{1,100}\z", RegexOptions.CultureInvariant)]
     private static partial Regex KeyPattern();
 
-    /// <summary>The error text for an invalid list, <c>null</c> when valid.</summary>
-    public static string? Validate(IReadOnlyList<HomeShelfInput?>? shelves)
+    /// <summary>The refusal of an invalid list (field <c>shelves</c>), <c>null</c> when valid.</summary>
+    public static SettingsError? Validate(IReadOnlyList<HomeShelfInput?>? shelves)
     {
         if (shelves is null)
-            return "shelves is required.";
+            return Refused("shelves is required.", ProblemText.Of("problems.request.invalid.users_shelves_required"));
         if (shelves.Count > MaxShelves)
-            return $"shelves holds at most {MaxShelves} entries.";
+            return Refused($"shelves holds at most {MaxShelves} entries.", ProblemText.Of("problems.request.invalid.users_shelves_count", ("max", MaxShelves)));
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var shelf in shelves)
         {
             if (shelf?.Key is not { } key || !KeyPattern().IsMatch(key))
-                return $"Every key has 1 to {MaxKeyLength} characters of a-z, 0-9, ':' and '-'.";
+                return Refused($"Every key has 1 to {MaxKeyLength} characters of a-z, 0-9, ':' and '-'.", ProblemText.Of("problems.request.invalid.users_shelves_key"));
             if (shelf.On is null)
-                return $"The entry '{key}' needs on.";
+                return Refused($"The entry '{key}' needs on.", ProblemText.Of("problems.request.invalid.users_shelves_on_missing"));
             if (!seen.Add(key))
-                return $"The key '{key}' occurs twice.";
+                return Refused($"The key '{key}' occurs twice.", ProblemText.Of("problems.request.invalid.users_shelves_twice"));
         }
         return null;
     }
+
+    private static SettingsError Refused(string message, ProblemText text) =>
+        new(ProblemCodes.BadRequest, message, text, new ProblemField("shelves", text));
 
     public static string Serialize(IReadOnlyList<HomeShelf> shelves) => JsonSerializer.Serialize(shelves, Json);
 

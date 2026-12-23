@@ -4,9 +4,11 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Streaming.LiveTv.Runs;
 using Snugshelf.Streaming.LiveTv.Stitch;
 using Snugshelf.Streaming.Sessions;
 
@@ -52,13 +54,13 @@ public sealed class DecideFlow(
         ArgumentNullException.ThrowIfNull(request);
         var (userId, deviceId, issuedAtMs, isAdmin) = caller;
         if (request.DeviceProfile is null)
-            return Fail(400, PlaybackErrors.ProfileInvalid, "deviceProfile is required.");
-        if (request.DeviceProfile.Validate() is { } profileError)
-            return Fail(400, PlaybackErrors.ProfileInvalid, profileError);
+            return Fail(400, PlaybackErrors.ProfileInvalid, "deviceProfile is required.", ProblemText.Of("problems.playback.profile_invalid.missing"));
+        if (request.DeviceProfile.Problem() is { } profileProblem)
+            return PlaybackResult<DecideResponse>.Fail(profileProblem);
         if (request.MaxBitrate is < 0 || request.PositionTicks is < 0)
-            return Fail(400, PlaybackErrors.ProfileInvalid, "maxBitrate and positionTicks must not be negative.");
+            return Fail(400, PlaybackErrors.ProfileInvalid, "maxBitrate and positionTicks must not be negative.", ProblemText.Of("problems.playback.profile_invalid.negative"));
         if (request.SubtitleOff && request.SubtitleStreamId is not null)
-            return Fail(400, PlaybackErrors.ProfileInvalid, "Send either subtitleStreamId or subtitleOff.");
+            return Fail(400, PlaybackErrors.ProfileInvalid, "Send either subtitleStreamId or subtitleOff.", ProblemText.Of("problems.playback.profile_invalid.subtitle_choice"));
         if (request.Fallback is { } fallback
             && (!Enum.IsDefined(fallback) || request.SessionId is null || request.ChannelId is not null || request.PreloadFor is not null))
             return Fail(400, PlaybackErrors.FallbackInvalid, "fallback requires sessionId and neither channelId nor preloadFor.");
@@ -90,7 +92,7 @@ public sealed class DecideFlow(
             return Fail(404, ItemErrors.NotFound, "Item not found.");
         var role = kinds.RoleOf(item.Kind);
         if (role?.IsPlayable() != true)
-            return Fail(409, PlaybackErrors.NotPlayable, "Only movies, episodes and clips can be played.");
+            return Fail(409, PlaybackErrors.NotPlayable, "Only movies, episodes and clips can be played.", ProblemText.Of("problems.playback.not_playable.kind"));
 
         var requestedVersionId = request.MediaVersionId;
         if (request is { Fallback: not null, SessionId: { } fallbackSession })
@@ -117,7 +119,7 @@ public sealed class DecideFlow(
             version = candidates.FirstOrDefault(v => v.Id == program?.MediaVersionId) ?? MediaParts.DefaultVersion(candidates);
         }
         if (version is null || !version.Files.Any(f => f.MissingSince is null))
-            return Fail(409, PlaybackErrors.NotPlayable, "The item has no playable file.");
+            return Fail(409, PlaybackErrors.NotPlayable, "The item has no playable file.", ProblemText.Of("problems.playback.not_playable.no_file"));
         if (MediaParts.Problem(version) is { } partsProblem)
         {
             return Fail(409, partsProblem, partsProblem == PlaybackErrors.PartsUnavailable
@@ -157,7 +159,7 @@ public sealed class DecideFlow(
         }
         var decision = decider.Decide(input);
         if (_factories.FirstOrDefault(f => f.Modes.Contains(decision.Mode)) is not { } factory)
-            return Fail(501, "request.not_implemented", $"Playback mode {decision.Mode} is not available yet.");
+            return Fail(501, LiveStreamCodes.NotImplemented, $"Playback mode {decision.Mode} is not available yet.", ProblemText.Of("problems.request.not_implemented.playback_mode"));
         // Platz unter /transcode vor jeder Remux- oder Transcode-Session (Welle 0b, B-6). Laufende Sessions bleiben (H-7).
         if (decision.Mode != PlaybackMode.DirectPlay && !await transcodeSpace.HasSpaceAsync(cancellationToken).ConfigureAwait(false))
             return Fail(429, PlaybackErrors.TranscodeSpace, "There is not enough space for a new transcode.");
@@ -289,6 +291,9 @@ public sealed class DecideFlow(
     }
 
     private static PlaybackResult<DecideResponse> Fail(int status, string code, string message) => PlaybackResult<DecideResponse>.Fail(status, code, message);
+
+    private static PlaybackResult<DecideResponse> Fail(int status, string code, string message, ProblemText text) =>
+        PlaybackResult<DecideResponse>.Fail(status, code, message, text);
 }
 
 /// <summary>Wer <c>decide</c> aufruft, aus dem Access-Token. <paramref name="IssuedAtMs"/> = <c>iatms</c> (D56).</summary>

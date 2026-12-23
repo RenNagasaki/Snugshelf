@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Notifications;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
@@ -268,7 +269,8 @@ public sealed class YouTubeAccountService(
                     reason = YouTubeErrors.ClientUnauthorized;
                     break;
                 default:
-                    return YouTubeResult<YouTubeAccess>.Fail(StatusCodes.Status502BadGateway, YouTubeErrors.Unreachable, "Google did not answer.");
+                    return YouTubeResult<YouTubeAccess>.Fail(StatusCodes.Status502BadGateway, YouTubeErrors.Unreachable, "Google did not answer.",
+                        ProblemText.Of("problems.youtube.unreachable.google"));
             }
         }
         await MarkNeedsRelinkAsync(link.Id, userId, reason, cancellationToken).ConfigureAwait(false);

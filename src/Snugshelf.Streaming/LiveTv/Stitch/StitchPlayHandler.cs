@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Streaming.Playback;
@@ -35,13 +36,16 @@ public sealed class StitchPlayHandler(ILiveTvChannels channels, DecideFlow decid
         ArgumentNullException.ThrowIfNull(context);
         var request = context.Request;
         if (request.DeviceProfile is null)
-            return Fail(StatusCodes.Status400BadRequest, PlaybackErrors.ProfileInvalid, "deviceProfile is required.");
-        if (request.DeviceProfile.Validate() is { } profileError)
-            return Fail(StatusCodes.Status400BadRequest, PlaybackErrors.ProfileInvalid, profileError);
+        {
+            return LiveTvResult<ChannelPlayResponse>.Fail(StatusCodes.Status400BadRequest, PlaybackErrors.ProfileInvalid, "deviceProfile is required.",
+                ProblemText.Of("problems.playback.profile_invalid.missing"));
+        }
+        if (request.DeviceProfile.Problem() is { } profileProblem)
+            return LiveTvResult<ChannelPlayResponse>.Fail(profileProblem);
 
         var now = await channels.NowAsync(context.Viewer, context.ChannelId, null, cancellationToken).ConfigureAwait(false);
         if (!now.Succeeded)
-            return Fail(now.Status, now.Code!, now.Message ?? "");
+            return LiveTvResult<ChannelPlayResponse>.Fail(now);
         var view = now.Value!;
         var lead = settings.LiveTv.PreloadLeadSeconds;
         if (view.Program.ItemId is not { } itemId)
@@ -55,12 +59,9 @@ public sealed class StitchPlayHandler(ILiveTvChannels channels, DecideFlow decid
         if (decided.Value is { } decision)
             return Answer(view, decision, lead);
         var failure = decided.Failure!;
-        return IsNullDecision(failure) ? Answer(view, null, lead) : Fail(failure.Status, failure.Code, failure.Message);
+        return IsNullDecision(failure) ? Answer(view, null, lead) : LiveTvResult<ChannelPlayResponse>.Fail(failure);
     }
 
     private static LiveTvResult<ChannelPlayResponse> Answer(NowView now, DecideResponse? decision, int lead) =>
         LiveTvResult<ChannelPlayResponse>.Ok(new ChannelPlayResponse(LiveTvPlayback.ClientStitching, Stitch: new StitchPlay(now, decision, lead)));
-
-    private static LiveTvResult<ChannelPlayResponse> Fail(int status, string code, string message) =>
-        LiveTvResult<ChannelPlayResponse>.Fail(status, code, message);
 }

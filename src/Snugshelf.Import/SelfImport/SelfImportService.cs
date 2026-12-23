@@ -5,6 +5,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
 using Snugshelf.Core.Import.Registry;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Import.Runs;
 using Snugshelf.Import.Sources;
@@ -44,10 +45,13 @@ public sealed record SelfImportStarted(Guid JobId);
 public sealed record SelfImportJobView(Guid JobId, JobState State, string? ErrorCode, IReadOnlyDictionary<string, long> Result, DateTimeOffset CreatedAt, DateTimeOffset? FinishedAt);
 
 /// <summary>Result of a self-import call: value or HTTP status with code.</summary>
-public sealed record SelfImportResult<T>(T? Value, int Status = StatusCodes.Status200OK, string? Code = null, string? Message = null)
+public sealed record SelfImportResult<T>(T? Value, int Status = StatusCodes.Status200OK, string? Code = null, string? Message = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
     where T : class
 {
     public static SelfImportResult<T> Fail(int status, string code, string message) => new(null, status, code, message);
+
+    public static SelfImportResult<T> Fail(int status, string code, string message, ProblemText text) => new(null, status, code, message, text);
 }
 
 /// <summary>
@@ -151,7 +155,8 @@ public sealed class SelfImportService(
         }
         var parts = (request.Parts ?? []).Distinct().ToList();
         if (parts.Count == 0 || parts.Any(p => !Enum.IsDefined(p)))
-            return SelfImportResult<SelfImportStarted>.Fail(StatusCodes.Status400BadRequest, ImportSourceService.BadRequestCode, "Choose at least one part.");
+            return SelfImportResult<SelfImportStarted>.Fail(StatusCodes.Status400BadRequest, ImportSourceService.BadRequestCode, "Choose at least one part.",
+                ProblemText.Of("problems.request.invalid.import_self_parts"));
         if (string.IsNullOrEmpty(request.Session) || sessions.Peek(userId, type, request.Session) is null)
             return TokenExpired<SelfImportStarted>();
         Guid? sourceId = null;

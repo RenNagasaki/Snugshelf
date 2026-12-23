@@ -8,6 +8,7 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Notifications;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Users;
 using Snugshelf.Data.Items;
 
@@ -116,11 +117,26 @@ public sealed class RecommendationService(
         ArgumentNullException.ThrowIfNull(sender);
         ArgumentNullException.ThrowIfNull(target);
         var trimmed = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
-        if (trimmed is { Length: > Recommendation.MaxNoteLength })
-            return SocialResult<RecommendationSendView>.Fail(400, SocialErrors.RecommendationNoteInvalid, $"The note holds at most {Recommendation.MaxNoteLength} characters.");
         var recipients = userIds?.Distinct().ToList() ?? [];
-        if (recipients.Count is 0 or > MaxRecipients)
-            return SocialResult<RecommendationSendView>.Fail(400, SocialErrors.RecommendationTargetsInvalid, $"Recommend to 1 to {MaxRecipients} users.");
+        var noteText = trimmed is { Length: > Recommendation.MaxNoteLength }
+            ? ProblemText.Of("problems.recommendation.note_invalid.length", ("max", Recommendation.MaxNoteLength))
+            : null;
+        var targetsText = recipients.Count is 0 or > MaxRecipients
+            ? ProblemText.Of("problems.recommendation.targets_invalid.count", ("max", MaxRecipients))
+            : null;
+        if (noteText is not null || targetsText is not null)
+        {
+            List<ProblemField> fields = [];
+            if (targetsText is not null)
+                fields.Add(new ProblemField("userIds", targetsText));
+            if (noteText is not null)
+                fields.Add(new ProblemField("note", noteText));
+            return noteText is not null
+                ? SocialResult<RecommendationSendView>.Fail(400, SocialErrors.RecommendationNoteInvalid, $"The note holds at most {Recommendation.MaxNoteLength} characters.",
+                    noteText, fields)
+                : SocialResult<RecommendationSendView>.Fail(400, SocialErrors.RecommendationTargetsInvalid, $"Recommend to 1 to {MaxRecipients} users.",
+                    targetsText!, fields);
+        }
 
         Dictionary<Guid, Candidate> eligible;
         string senderName;

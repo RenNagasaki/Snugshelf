@@ -4,6 +4,7 @@ using Snugshelf.Cleanup.Api;
 using Snugshelf.Cleanup.Candidates;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Problems;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
@@ -60,7 +61,7 @@ public static class KeepEndpoints
             || await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var result = await keeps.KeepAsync(viewer, id, request, cancellationToken);
-        return result.Outcome == KeepOutcome.Ok ? TypedResults.Ok(result.Mark!) : Problem(result.Outcome);
+        return result.Outcome == KeepOutcome.Ok ? TypedResults.Ok(result.Mark!) : Problem(result);
     }
 
     /// <summary>Plan <c>m4-candidates</c>: <see cref="KeepService.UnkeepAsync"/>.</summary>
@@ -71,17 +72,22 @@ public static class KeepEndpoints
             || await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var result = await keeps.UnkeepAsync(viewer, id, locked == true, cancellationToken);
-        return result.Outcome == KeepOutcome.Ok ? TypedResults.NoContent() : Problem(result.Outcome);
+        return result.Outcome == KeepOutcome.Ok ? TypedResults.NoContent() : Problem(result);
     }
 
-    private static ProblemHttpResult Problem(KeepOutcome outcome) => outcome switch
+    /// <summary>The problem of a failed keep call: status and code by outcome, the English title as before, the service's text when it has one.</summary>
+    private static ProblemHttpResult Problem(KeepResult result)
     {
-        KeepOutcome.ItemNotFound => ApiProblem.Create(StatusCodes.Status404NotFound, ItemErrors.NotFound, "The item does not exist."),
-        KeepOutcome.KeepNotFound => ApiProblem.Create(StatusCodes.Status404NotFound, CleanupErrors.KeepNotFound, "There is no such keep mark."),
-        KeepOutcome.AdminOnly => ApiProblem.Create(StatusCodes.Status403Forbidden, CleanupErrors.KeepAdminOnly, "Only admins set or remove the admin lock."),
-        KeepOutcome.QuotaExceeded => ApiProblem.Create(StatusCodes.Status409Conflict, CleanupErrors.KeepQuotaExceeded, "The keep quota is used up."),
-        _ => ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The note is too long or the expiry lies in the past."),
-    };
+        var (status, code, title) = result.Outcome switch
+        {
+            KeepOutcome.ItemNotFound => (StatusCodes.Status404NotFound, ItemErrors.NotFound, "The item does not exist."),
+            KeepOutcome.KeepNotFound => (StatusCodes.Status404NotFound, CleanupErrors.KeepNotFound, "There is no such keep mark."),
+            KeepOutcome.AdminOnly => (StatusCodes.Status403Forbidden, CleanupErrors.KeepAdminOnly, "Only admins set or remove the admin lock."),
+            KeepOutcome.QuotaExceeded => (StatusCodes.Status409Conflict, CleanupErrors.KeepQuotaExceeded, "The keep quota is used up."),
+            _ => (StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The note is too long or the expiry lies in the past."),
+        };
+        return result.Text is { } text ? ApiProblem.Create(status, code, title, text: text) : ApiProblem.Create(status, code, title);
+    }
 
     private static async Task<Results<Ok<KeepMarkPage>, ProblemHttpResult>> ListAllAsync(
         Guid? itemId, string? cursor, int? limit, CleanupQueries queries, CancellationToken cancellationToken) =>

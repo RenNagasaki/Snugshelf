@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Snugshelf.Addons.Abstractions.Views;
+using Snugshelf.Core.Problems;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Http;
@@ -86,7 +87,7 @@ public static class ViewEndpoints
         if (SnugshelfClaims.UserId(call.User) is null)
             return ApiProblem.NotSignedIn();
         if (QueryError(http.Request.Query, routeInQuery) is { } error)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The view request is invalid.", error);
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The view request is invalid.", text: error);
 
         var state = await call.Catalogue.GetAsync(cancellationToken);
         if (state.Status == ClientCatalogueStatus.None)
@@ -122,15 +123,15 @@ public static class ViewEndpoints
     }
 
     /// <summary>The refusal text for a query other than one <c>route</c> value (none at all on <c>getRootView</c>).</summary>
-    internal static string? QueryError(IQueryCollection query, bool routeAllowed)
+    internal static ProblemText? QueryError(IQueryCollection query, bool routeAllowed)
     {
         ArgumentNullException.ThrowIfNull(query);
-        if (query.Keys.FirstOrDefault(k => !routeAllowed || !string.Equals(k, RouteParameter, StringComparison.Ordinal)) is { } other)
-            return $"Unknown query parameter '{other}'; the route's own query belongs inside the route value.";
+        if (query.Keys.Any(k => !routeAllowed || !string.Equals(k, RouteParameter, StringComparison.Ordinal)))
+            return ProblemText.Of("problems.request.invalid.views_query_unknown");
         if (!routeAllowed)
             return null;
         return query.TryGetValue(RouteParameter, out var values) && values.Count == 1 && !string.IsNullOrEmpty(values[0])
             ? null
-            : "route is required, exactly once.";
+            : ProblemText.Of("problems.request.invalid.views_route_required");
     }
 }

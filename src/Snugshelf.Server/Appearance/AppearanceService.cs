@@ -2,8 +2,11 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Appearance;
 using Snugshelf.Core.Avatars;
+using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Server.Avatars;
+using Snugshelf.Server.Http;
 using Entity = Snugshelf.Core.Entities.Appearance;
 
 namespace Snugshelf.Server.Appearance;
@@ -38,8 +41,8 @@ public sealed class AppearanceService(IDbContextFactory<SnugshelfDbContext> cont
         return AppearanceView.From(row);
     }
 
-    /// <summary>Unbekannter Wert oder zu langer Name → Fehlertext, sonst gespeichert. Gleichzeitiges Ersetzen: der letzte gewinnt.</summary>
-    public async Task<(AppearanceView? View, string? Error)> ReplaceAsync(AppearanceUpdate update, CancellationToken cancellationToken)
+    /// <summary>Unbekannter Wert oder zu langer Name → Ablehnung (400 <c>request.invalid</c>), sonst gespeichert. Gleichzeitiges Ersetzen: der letzte gewinnt.</summary>
+    public async Task<(AppearanceView? View, SettingsError? Error)> ReplaceAsync(AppearanceUpdate update, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(update);
         if (Validate(update) is { } error)
@@ -119,18 +122,23 @@ public sealed class AppearanceService(IDbContextFactory<SnugshelfDbContext> cont
         }
     }
 
-    private static string? Validate(AppearanceUpdate update)
+    private static SettingsError? Validate(AppearanceUpdate update)
     {
         if (!AppearanceValues.Accents.Contains(update.Accent))
-            return $"Unknown accent '{update.Accent}'.";
+            return Refused($"Unknown accent '{update.Accent}'.", ProblemText.Of("problems.request.invalid.appearance_accent", ("value", update.Accent)));
         if (!AppearanceValues.Modes.Contains(update.Mode))
-            return $"Unknown mode '{update.Mode}'.";
+            return Refused($"Unknown mode '{update.Mode}'.", ProblemText.Of("problems.request.invalid.appearance_mode", ("value", update.Mode)));
         if (!AppearanceValues.Corners.Contains(update.Corners))
-            return $"Unknown corners '{update.Corners}'.";
+            return Refused($"Unknown corners '{update.Corners}'.", ProblemText.Of("problems.request.invalid.appearance_corners", ("value", update.Corners)));
         if (!AppearanceValues.Headings.Contains(update.Headings))
-            return $"Unknown headings '{update.Headings}'.";
+            return Refused($"Unknown headings '{update.Headings}'.", ProblemText.Of("problems.request.invalid.appearance_headings", ("value", update.Headings)));
         if (update.ServerName is { } name && name.Trim().Length > AppearanceValues.ServerNameMaxLength)
-            return $"serverName is longer than {AppearanceValues.ServerNameMaxLength} characters.";
+        {
+            return Refused($"serverName is longer than {AppearanceValues.ServerNameMaxLength} characters.",
+                ProblemText.Of("problems.request.invalid.appearance_server_name_length", ("max", AppearanceValues.ServerNameMaxLength)));
+        }
         return null;
     }
+
+    private static SettingsError Refused(string message, ProblemText text) => new(ProblemCodes.BadRequest, message, text);
 }

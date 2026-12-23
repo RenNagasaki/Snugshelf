@@ -2,15 +2,19 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import.Registry;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Import.Registries;
 
 namespace Snugshelf.Import.Runs;
 
 /// <summary>Ergebnis eines Aufrufs der Lauf-API: Wert oder Status mit Fehlercode (Abbildung auf HTTP im Endpunkt).</summary>
-public sealed record ImportRunResult<T>(T? Value, int Status = 200, string? Code = null, string? Message = null)
+public sealed record ImportRunResult<T>(T? Value, int Status = 200, string? Code = null, string? Message = null, ProblemText? Text = null,
+    IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
     public static ImportRunResult<T> Fail(int status, string code, string message) => new(default, status, code, message);
+
+    public static ImportRunResult<T> Fail(int status, string code, string message, ProblemText text) => new(default, status, code, message, text);
 }
 
 /// <summary>Wie <c>POST /libraries/{id}/history-baseline</c> ausging.</summary>
@@ -55,7 +59,8 @@ public sealed class ImportRunService(
             return ImportRunResult<Guid?>.Fail(409, ImportErrors.SourceArchived, "The import source is archived.");
         if (!sources.TryGet(source.Type, await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false), out _))
             return ImportRunResult<Guid?>.Fail(409, ImportErrors.SourceTypeUnavailable,
-                $"The import source type '{source.Type}' is not available: its addon is disabled or missing.");
+                $"The import source type '{source.Type}' is not available: its addon is disabled or missing.",
+                ProblemText.Of("problems.import.source_type_unavailable.admin"));
         if (await IsRunActiveAsync(db, request.ImportSourceId, cancellationToken).ConfigureAwait(false))
             return ImportRunResult<Guid?>.Fail(409, ImportErrors.RunActive, "A run of this import source is waiting or running.");
         var job = await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.ImportRun, JobTargetTypes.ImportSource, request.ImportSourceId,

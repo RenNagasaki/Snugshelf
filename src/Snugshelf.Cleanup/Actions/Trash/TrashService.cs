@@ -9,16 +9,20 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Notices;
 using Snugshelf.Core.Paths;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
 
 namespace Snugshelf.Cleanup.Actions.Trash;
 
-/// <summary>Ergebnis eines Papierkorb-Aufrufs: Wert oder Problem (Status, Code, Text) für den Endpunkt.</summary>
-public sealed record TrashResult<T>(T? Value, int Status, string? Code = null, string? Message = null)
+/// <summary>Ergebnis eines Papierkorb-Aufrufs: Wert oder Problem (Status, Code, englischer Text, server text D173) für den Endpunkt.</summary>
+public sealed record TrashResult<T>(T? Value, int Status, string? Code = null, string? Message = null, ProblemText? Text = null,
+    IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
     where T : class
 {
     public static TrashResult<T> Problem(int status, string code, string message) => new(null, status, code, message);
+
+    public static TrashResult<T> Problem(int status, string code, string message, ProblemText text) => new(null, status, code, message, text);
 }
 
 /// <summary>
@@ -46,9 +50,15 @@ public sealed class TrashService(
         var trash = LibraryPathGuard.Resolve([folder.Path], entry.TrashPath);
         var original = LibraryPathGuard.Resolve([folder.Path], entry.OriginalPath);
         if (root is null || trash is null || original is null || !TrashLayout.IsInTrash(trash, root) || LocalPaths.IsUnder(original, TrashLayout.Root(root)))
-            return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupErrors.PathOutside, "A path of the entry is outside its library folder.");
+        {
+            return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupErrors.PathOutside, "A path of the entry is outside its library folder.",
+                ProblemText.Of("problems.cleanup.path_outside.trash_entry", ("root", folder.Path)));
+        }
         if (!volumes.Exists(root))
-            return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupErrors.MountMissing, $"The library folder {root} is missing.");
+        {
+            return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupErrors.MountMissing, $"The library folder {root} is missing.",
+                ProblemText.Of("problems.cleanup.mount_missing.folder", ("root", root)));
+        }
         if (files.Exists(original))
             return await TargetExistsAsync(entry, original).ConfigureAwait(false);
         if (!files.Exists(trash))
@@ -56,16 +66,19 @@ public sealed class TrashService(
 
         var parent = files.CreateDirectory(LocalPaths.Parent(original)!);
         if (!parent.Ok)
-            return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupArmChecks.Code(parent.Result), parent.Message ?? original);
+            return RestoreFailed(parent.Result, parent.Message ?? original, original);
         if (LibraryPathGuard.Resolve([folder.Path], original) is null)
-            return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupErrors.PathOutside, $"{original} crosses a symlink.");
+        {
+            return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupErrors.PathOutside, $"{original} crosses a symlink.",
+                ProblemText.Of("problems.cleanup.path_outside.symlink", ("path", original)));
+        }
         var moved = files.RenameNoReplace(trash, original);
         if (moved.Result == LibraryFileResult.Exists)
             return await TargetExistsAsync(entry, original).ConfigureAwait(false);
         if (moved.Result == LibraryFileResult.NotFound)
             return NotFound();
         if (!moved.Ok)
-            return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupArmChecks.Code(moved.Result), moved.Message ?? original);
+            return RestoreFailed(moved.Result, moved.Message ?? original, original);
 
         // Ab hier ist die Datei zurück: Speichern ohne Abbruch (wie R-B1).
         var ct = CancellationToken.None;
@@ -98,7 +111,22 @@ public sealed class TrashService(
     {
         await notices.RaiseAsync(AdminNoticeSeverity.Warning, CleanupErrors.TrashTargetExists, entry.Id.ToString("D"),
             $"{original} exists, the trash entry {entry.TrashPath} was not restored.", CancellationToken.None).ConfigureAwait(false);
-        return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupErrors.TrashTargetExists, $"{original} exists, nothing was overwritten.");
+        return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, CleanupErrors.TrashTargetExists, $"{original} exists, nothing was overwritten.",
+            ProblemText.Of("problems.cleanup.trash_target_exists.path", ("path", original)));
+    }
+
+    /// <summary>A failed file operation of the restore: its code, the English message as before, a site key per code naming the original path.</summary>
+    private static TrashResult<TrashEntryView> RestoreFailed(LibraryFileResult result, string message, string original)
+    {
+        var code = CleanupArmChecks.Code(result);
+        var text = code switch
+        {
+            CleanupErrors.Exdev => ProblemText.Of("problems.cleanup.exdev.restore", ("path", original)),
+            CleanupErrors.FileAccessDenied => ProblemText.Of("problems.cleanup.file_access_denied.restore", ("path", original)),
+            CleanupErrors.TrashTargetExists => ProblemText.Of("problems.cleanup.trash_target_exists.path", ("path", original)),
+            _ => ProblemText.Of("problems.cleanup.candidate_failed.restore", ("path", original)),
+        };
+        return TrashResult<TrashEntryView>.Problem(StatusCodes.Status409Conflict, code, message, text);
     }
 
     private static TrashResult<TrashEntryView> NotFound() =>

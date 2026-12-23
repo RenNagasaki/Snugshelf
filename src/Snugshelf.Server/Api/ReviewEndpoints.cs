@@ -77,7 +77,7 @@ public static class ReviewEndpoints
         if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var result = await reviews.ReportAsync(viewer, id, cancellationToken);
-        return result.Code is null ? TypedResults.NoContent() : ApiProblem.Create(result.Status, result.Code, result.Message!);
+        return result.Code is null ? TypedResults.NoContent() : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<ItemReviewList>, StatusCodeHttpResult, ProblemHttpResult>> ListAsync(
@@ -86,7 +86,7 @@ public static class ReviewEndpoints
         if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var result = await reviews.ListAsync(viewer, id, cancellationToken);
-        return result.Value is { } list ? ImageEtag.Cached(context, list) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } list ? ImageEtag.Cached(context, list) : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<ItemReviewView>, ProblemHttpResult>> SaveAsync(
@@ -104,18 +104,18 @@ public static class ReviewEndpoints
         if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var result = await reviews.DeleteOwnAsync(viewer, id, cancellationToken);
-        return result.Code is null ? TypedResults.NoContent() : ApiProblem.Create(result.Status, result.Code, result.Message!);
+        return result.Code is null ? TypedResults.NoContent() : ApiProblem.From(result);
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(Guid id, ReviewService reviews, CancellationToken cancellationToken)
     {
         var result = await reviews.DeleteAsync(id, cancellationToken);
-        return result.Code is null ? TypedResults.NoContent() : ApiProblem.Create(result.Status, result.Code, result.Message!);
+        return result.Code is null ? TypedResults.NoContent() : ApiProblem.From(result);
     }
 
     internal static async Task<ItemViewer?> ViewerAsync(ClaimsPrincipal user, ItemService items, CancellationToken cancellationToken) =>
         SnugshelfClaims.UserId(user) is { } userId ? await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) : null;
 
     private static Results<Ok<T>, ProblemHttpResult> Answer<T>(SocialResult<T> result) =>
-        result.Value is { } value ? TypedResults.Ok(value) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        result.Value is { } value ? TypedResults.Ok(value) : ApiProblem.From(result);
 }

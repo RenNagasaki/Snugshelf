@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Snugshelf.Addons.Abstractions.Requests;
+using Snugshelf.Core.Problems;
+using Snugshelf.Integrations.Registries;
 using Snugshelf.Integrations.Requests;
 
 namespace Snugshelf.Integrations.Arr;
@@ -29,8 +31,11 @@ public sealed record ArrTargetFields(
     }
 }
 
-/// <summary>A refused target or override value: the problem code and the message for the caller.</summary>
-public sealed record ArrValidationError(string Code, string Message);
+/// <summary>
+/// A refused target or override value: the problem code, the English message, the server text (D173) and the body field
+/// it names, if any.
+/// </summary>
+public sealed record ArrValidationError(string Code, string Message, ProblemText Text, string? Field = null);
 
 /// <summary>
 /// The static rules of request target settings and request overrides (D145, D146): everything that needs no call to the
@@ -50,14 +55,17 @@ public static class ArrTargetValidation
                 || fields.AnimeRootFolderPath is not null || fields.AnimeTags is { Count: > 0 }
             : fields.MinimumAvailability is not null;
         if (foreign)
-            return new(ArrErrors.TargetFieldInvalid, radarr ? "Sonarr fields do not fit a Radarr instance." : "minimumAvailability is a Radarr field.");
+            return radarr
+                ? new(ArrErrors.TargetFieldInvalid, "Sonarr fields do not fit a Radarr instance.", ProblemText.Of("problems.arr.target_field_invalid.series_fields"))
+                : new(ArrErrors.TargetFieldInvalid, "minimumAvailability is a Radarr field.", ProblemText.Of("problems.arr.target_field_invalid.movie_fields"));
         if ((fields.MinimumAvailability is { } availability && !Enum.IsDefined(availability)) || (fields.SeriesType is { } type && !Enum.IsDefined(type)))
-            return new(ArrErrors.TargetFieldInvalid, "Unknown minimumAvailability or seriesType.");
+            return new(ArrErrors.TargetFieldInvalid, "Unknown minimumAvailability or seriesType.", ProblemText.Of("problems.arr.target_field_invalid.unknown_value"));
         if (fields.QualityProfileId is null)
-            return new(ArrErrors.TargetProfileInvalid, "qualityProfileId is required.");
+            return new(ArrErrors.TargetProfileInvalid, "qualityProfileId is required.", ProblemText.Of("problems.arr.target_profile_invalid.required"));
         if (string.IsNullOrWhiteSpace(fields.RootFolderPath) || fields.RootFolderPath.Length > ArrTargetSettings.MaxRootFolderLength
             || fields.AnimeRootFolderPath is { Length: > ArrTargetSettings.MaxRootFolderLength })
-            return new(ArrErrors.TargetRootInvalid, "rootFolderPath is required.");
+            return new(ArrErrors.TargetRootInvalid, "rootFolderPath is required.",
+                ProblemText.Of("problems.arr.target_root_invalid.required", ("max", ArrTargetSettings.MaxRootFolderLength)));
         return null;
     }
 
@@ -99,11 +107,17 @@ public static class ArrTargetValidation
     public static ArrValidationError? CheckOverrides(int? qualityProfileId, string? rootFolderPath, IReadOnlyList<int>? tags)
     {
         if (qualityProfileId is <= 0)
-            return new(RequestCodes.BadRequest, "qualityProfileId must be positive.");
+            return new(RequestCodes.BadRequest, "qualityProfileId must be positive.", ProblemText.Of("problems.request.invalid.requests_profile"), "qualityProfileId");
         if (rootFolderPath is not null && (string.IsNullOrWhiteSpace(rootFolderPath) || rootFolderPath.Length > ArrTargetSettings.MaxRootFolderLength))
-            return new(RequestCodes.BadRequest, $"rootFolderPath needs 1 to {ArrTargetSettings.MaxRootFolderLength} characters.");
+        {
+            return new(RequestCodes.BadRequest, $"rootFolderPath needs 1 to {ArrTargetSettings.MaxRootFolderLength} characters.",
+                ProblemText.Of("problems.request.invalid.requests_root_folder", ("max", ArrTargetSettings.MaxRootFolderLength)), "rootFolderPath");
+        }
         if (tags is not null && (tags.Count > MaxOverrideTags || tags.Any(t => t <= 0)))
-            return new(RequestCodes.BadRequest, $"tags lists at most {MaxOverrideTags} positive tag ids.");
+        {
+            return new(RequestCodes.BadRequest, $"tags lists at most {MaxOverrideTags} positive tag ids.",
+                ProblemText.Of("problems.request.invalid.requests_tags", ("max", MaxOverrideTags)), "tags");
+        }
         return null;
     }
 
@@ -123,6 +137,16 @@ public static class ArrTargetValidation
             RootFolderPath = overrides.RootFolderPath?.Trim(),
             Tags = overrides.Tags is null ? null : [.. overrides.Tags.Distinct().Order()],
         }.Write());
+    }
+
+    /// <summary>The text and field of the refusal <see cref="ValidateOverrides"/> gives for <paramref name="overridesJson"/>; <c>null</c> when it accepts it.</summary>
+    public static BuiltInRefusal? ExplainOverrides(string overridesJson)
+    {
+        if (Parse<ArrRequestOverrides>(overridesJson) is not { } overrides)
+            return new BuiltInRefusal(ProblemText.Of("problems.request.invalid.requests_overrides_json"));
+        return CheckOverrides(overrides.QualityProfileId, overrides.RootFolderPath, overrides.Tags) is { } error
+            ? new BuiltInRefusal(error.Text, error.Field is { } field ? new ProblemField(field, error.Text) : null)
+            : null;
     }
 
     // Unlike ArrSettingsJson.Parse a JSON value other than an object is refused too (e.g. "null" or an array).

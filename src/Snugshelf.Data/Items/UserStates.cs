@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
+using Snugshelf.Core.Problems;
 
 namespace Snugshelf.Data.Items;
 
@@ -29,8 +30,10 @@ public sealed record UserStateView(
 /// </summary>
 public sealed record StatePatch(bool? Watched, bool? Favorite, int? Rating, bool? ClearRating, bool? Watchlist = null);
 
-/// <summary>Ergebnis von <see cref="IUserItemStateService.SetAsync"/>: neuer Status oder Fehlercode samt HTTP-Status.</summary>
-public sealed record StateResult(UserStateView? State, int Status, string? Code = null, string? Message = null);
+/// <summary>Ergebnis von <see cref="IUserItemStateService.SetAsync"/>: neuer Status oder Fehlercode samt HTTP-Status, Text und Feldern (D173).</summary>
+public sealed record StateResult(
+    UserStateView? State, int Status, string? Code = null, string? Message = null, ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null)
+    : IProblemOutcome;
 
 /// <summary>
 /// Schreiben des Benutzerstatus (D28 „Manual“, D31): Gesehen/Ungesehen samt <c>PlayEvent</c>, Favorit, Bewertung, bei

@@ -1,5 +1,6 @@
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Playback;
 
 namespace Snugshelf.Streaming.LiveTv.Runs;
@@ -31,7 +32,7 @@ public sealed class LiveProfiles(SnugshelfSettings settings)
     {
         var chosen = Find(requested) ?? Find(channelProfile) ?? Configured.FirstOrDefault();
         if (chosen is null)
-            return LiveTvResult<string>.Fail(409, LiveTvErrors.BitrateLimit, "No live profile is configured.");
+            return LiveTvResult<string>.Fail(409, LiveTvErrors.BitrateLimit, "No live profile is configured.", ProblemText.Of("problems.livetv.bitrate_limit.no_profile"));
         if (Fits(chosen, maxBitrate))
             return LiveTvResult<string>.Ok(chosen.Key);
         if (Find(lowProfile) is { } low && Fits(low, maxBitrate))

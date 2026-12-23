@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Problems;
 
 namespace Snugshelf.Core.LiveTv;
 
@@ -77,14 +78,29 @@ public static class LiveTvNotices
     public static IReadOnlyList<string> All { get; } = [FillersUnavailable];
 }
 
-/// <summary>Value or error of a Live TV operation: <see cref="Status"/> with <see cref="Code"/> (<see cref="LiveTvErrors"/>).</summary>
-public sealed record LiveTvResult<T>(T? Value, int Status, string? Code = null, string? Message = null)
+/// <summary>
+/// Value or error of a Live TV operation: <see cref="Status"/> with <see cref="Code"/> (<see cref="LiveTvErrors"/>), the
+/// English <see cref="Message"/> (a field path first, see <c>LiveTvFields</c>), and the server text and fields (D173).
+/// </summary>
+public sealed record LiveTvResult<T>(T? Value, int Status, string? Code = null, string? Message = null, ProblemText? Text = null,
+    IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
     public bool Succeeded => Code is null;
 
     public static LiveTvResult<T> Ok(T value, int status = 200) => new(value, status);
 
     public static LiveTvResult<T> Fail(int status, string code, string message) => new(default, status, code, message);
+
+    public static LiveTvResult<T> Fail(int status, string code, string message, ProblemText text, IReadOnlyList<ProblemField>? fields = null) =>
+        new(default, status, code, message, text, fields);
+
+    /// <summary>The failure of another operation with its status, code, message, text and fields.</summary>
+    public static LiveTvResult<T> Fail(IProblemOutcome failed)
+    {
+        ArgumentNullException.ThrowIfNull(failed);
+        var code = failed.Code ?? throw new ArgumentException("Not a failure.", nameof(failed));
+        return new(default, failed.Status, code, failed.Message ?? code, failed.Text, failed.Fields);
+    }
 }
 
 /// <summary>

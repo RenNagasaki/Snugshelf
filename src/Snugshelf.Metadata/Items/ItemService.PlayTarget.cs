@@ -4,6 +4,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 
 namespace Snugshelf.Metadata.Items;
@@ -29,7 +30,8 @@ public sealed record PlayTargetView(
 /// The answer of <see cref="ItemService.PlayTargetAsync"/>: the target, or a failure whose 409 still carries the
 /// season a show opens.
 /// </summary>
-public sealed record PlayTargetResult(PlayTargetView? Target, int Status, string? Code = null, string? Message = null, Guid? OpenSeasonId = null);
+public sealed record PlayTargetResult(PlayTargetView? Target, int Status, string? Code = null, string? Message = null, Guid? OpenSeasonId = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome;
 
 /// <summary>Eine abspielbare Folge mit Nummern (Staffel aus dem Elternteil) und eigenem Gesehen-Stand.</summary>
 public sealed record PlayCandidate(Guid Id, int? Season, int? Number, bool Watched);

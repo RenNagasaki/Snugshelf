@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Problems;
 
 namespace Snugshelf.Core.Cleanup;
 
@@ -73,8 +74,11 @@ public static class CleanupConditionOps
     public static readonly IReadOnlySet<string> Resolutions = new HashSet<string>(StringComparer.Ordinal) { "2160p", "1080p", "720p", "480p", "sd" };
 }
 
-/// <summary>Ergebnis von <see cref="CleanupConditions.Validate"/>: <see cref="Path"/> zeigt auf den fehlerhaften Knoten (z. B. <c>children[1].value</c>).</summary>
-public sealed record CleanupConditionError(string Path, string Message);
+/// <summary>
+/// Ergebnis von <see cref="CleanupConditions.Validate"/>: <see cref="Path"/> zeigt auf den fehlerhaften Knoten (z. B. <c>children[1].value</c>);
+/// <see cref="Text"/> is the server text of the failed check (D173).
+/// </summary>
+public sealed record CleanupConditionError(string Path, string Message, ProblemText? Text = null);
 
 /// <summary>Ein Feld im Vokabular. <see cref="ValueKind"/>: <c>number</c>, <c>bool</c>, <c>watchedBy</c>, <c>resolution</c>, <c>stringList</c>.</summary>
 /// <param name="History">Wertet Historie aus, scharf erst nach <c>HistoryBaselineAt</c> (D19).</param>
@@ -207,7 +211,7 @@ public static class CleanupConditions
     public static CleanupConditionError? Validate(CleanupConditionNode? node)
     {
         if (node is null)
-            return new CleanupConditionError("", "The condition tree is missing.");
+            return new CleanupConditionError("", "The condition tree is missing.", ProblemText.Of("problems.cleanup.rule.condition_invalid.missing"));
         var count = 0;
         return Check(node, "", 1, ref count);
     }
@@ -215,15 +219,15 @@ public static class CleanupConditions
     private static CleanupConditionError? Check(CleanupConditionNode node, string path, int depth, ref int count)
     {
         if (++count > MaxNodes)
-            return new CleanupConditionError(path, $"At most {MaxNodes} nodes.");
+            return new CleanupConditionError(path, $"At most {MaxNodes} nodes.", ProblemText.Of("problems.cleanup.rule.condition_invalid.too_many_nodes", ("max", MaxNodes)));
         if (depth > MaxDepth)
-            return new CleanupConditionError(path, $"At most {MaxDepth} levels.");
+            return new CleanupConditionError(path, $"At most {MaxDepth} levels.", ProblemText.Of("problems.cleanup.rule.condition_invalid.too_deep", ("max", MaxDepth)));
         if (node.Group is { } group)
         {
             if (node.Field is not null || node.Op is not null || node.Value is not null)
-                return new CleanupConditionError(path, "A group has no field, operator or value.");
+                return new CleanupConditionError(path, "A group has no field, operator or value.", ProblemText.Of("problems.cleanup.rule.condition_invalid.group_with_condition"));
             if (group is not (CleanupConditionOps.And or CleanupConditionOps.Or))
-                return new CleanupConditionError(Join(path, "group"), "Use 'and' or 'or'.");
+                return new CleanupConditionError(Join(path, "group"), "Use 'and' or 'or'.", ProblemText.Of("problems.cleanup.rule.condition_invalid.group_operator"));
             var children = node.Children ?? [];
             for (var i = 0; i < children.Count; i++)
             {
@@ -233,13 +237,16 @@ public static class CleanupConditions
             return null;
         }
         if (node.Children is not null)
-            return new CleanupConditionError(path, "A condition has no children.");
+            return new CleanupConditionError(path, "A condition has no children.", ProblemText.Of("problems.cleanup.rule.condition_invalid.condition_with_children"));
         if (node.Field is null || !Specs.TryGetValue(node.Field, out var spec))
-            return new CleanupConditionError(Join(path, "field"), "Unknown field.");
+            return new CleanupConditionError(Join(path, "field"), "Unknown field.", ProblemText.Of("problems.cleanup.rule.condition_invalid.unknown_field"));
         if (node.Op is null || !spec.Ops.Contains(node.Op))
-            return new CleanupConditionError(Join(path, "op"), $"Operators for {node.Field}: {string.Join(", ", spec.Ops)}.");
+        {
+            return new CleanupConditionError(Join(path, "op"), $"Operators for {node.Field}: {string.Join(", ", spec.Ops)}.",
+                ProblemText.Of("problems.cleanup.rule.condition_invalid.operator", ("field", node.Field), ("operators", string.Join(", ", spec.Ops))));
+        }
         var kind = node.Op == CleanupConditionOps.Never ? ValueKind.None : spec.Kind;
-        return CheckValue(node.Value, kind) ? null : new CleanupConditionError(Join(path, "value"), "Invalid value for this field.");
+        return CheckValue(node.Value, kind) ? null : new CleanupConditionError(Join(path, "value"), "Invalid value for this field.", ValueText(kind, node.Field));
     }
 
     private static bool CheckValue(JsonElement? value, ValueKind kind)
@@ -259,6 +266,19 @@ public static class CleanupConditions
             _ => false,
         };
     }
+
+    private static ProblemText ValueText(ValueKind kind, string field) => kind switch
+    {
+        ValueKind.Number => ProblemText.Of("problems.cleanup.rule.condition_invalid.value_number", ("field", field), ("max", MaxNumber)),
+        ValueKind.Bool => ProblemText.Of("problems.cleanup.rule.condition_invalid.value_bool", ("field", field)),
+        ValueKind.WatchedBy => ProblemText.Of("problems.cleanup.rule.condition_invalid.value_choice", ("field", field),
+            ("choices", string.Join(", ", CleanupConditionOps.WatchedByValues))),
+        ValueKind.Resolution => ProblemText.Of("problems.cleanup.rule.condition_invalid.value_choice", ("field", field),
+            ("choices", string.Join(", ", CleanupConditionOps.Resolutions))),
+        ValueKind.StringList => ProblemText.Of("problems.cleanup.rule.condition_invalid.value_list", ("field", field), ("maxValues", MaxListValues),
+            ("maxLength", MaxStringLength)),
+        _ => ProblemText.Of("problems.cleanup.rule.condition_invalid.value_none", ("field", field)),
+    };
 
     private static string Join(string path, string segment) => path.Length == 0 ? segment : $"{path}.{segment}";
 }

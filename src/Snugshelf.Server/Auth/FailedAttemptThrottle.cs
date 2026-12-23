@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Problems;
 using Snugshelf.Server.Http;
 
 namespace Snugshelf.Server.Auth;
@@ -165,10 +166,16 @@ public sealed class FailedAttemptThrottle(TimeProvider time) : IFailedAttemptThr
 /// <summary>Antwort eines gedrosselten Versuchs: 429 <c>auth.too_many_attempts</c> mit <c>Retry-After</c>.</summary>
 public static class ThrottledProblem
 {
+    public const string Title = "Too many failed attempts. Try again later.";
+
     public static Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult Create(HttpContext context, TimeSpan retryAfter)
     {
         ArgumentNullException.ThrowIfNull(context);
         ApiProblem.SetRetryAfter(context.Response, retryAfter);
-        return ApiProblem.Create(StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyAttempts, "Too many failed attempts. Try again later.");
+        return ApiProblem.Create(StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyAttempts, Title, text: Text(retryAfter));
     }
+
+    /// <summary>The text naming the seconds of <c>Retry-After</c> (<see cref="ApiProblem.RetryAfterSeconds"/>).</summary>
+    public static ProblemText Text(TimeSpan retryAfter) =>
+        ProblemText.Of("problems.auth.too_many_attempts.retry_after", ("seconds", ApiProblem.RetryAfterSeconds(retryAfter)));
 }

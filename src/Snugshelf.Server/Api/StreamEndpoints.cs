@@ -1,4 +1,5 @@
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Problems;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Playback;
 using Snugshelf.Streaming.Transcoding;
@@ -53,12 +54,13 @@ public static class StreamEndpoints
             case HlsResponse.Files files:
                 return await FilesResult.OpenAsync(files.Paths, "private, max-age=3600") is { } result
                     ? result
-                    : ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "Segment not found.");
+                    : ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "Segment not found.", text: ProblemText.Of("problems.request.not_found.playback_segment"));
             case HlsResponse.NoSpace:
                 return ApiProblem.Create(StatusCodes.Status429TooManyRequests, PlaybackErrors.TranscodeSpace, "There is not enough space for a new transcode.");
             case HlsResponse.Unavailable:
                 ApiProblem.SetRetryAfter(context.Response, TimeSpan.FromSeconds(2));
-                return ApiProblem.Create(StatusCodes.Status503ServiceUnavailable, ProblemCodes.Unavailable, "The segment is not available yet.");
+                return ApiProblem.Create(StatusCodes.Status503ServiceUnavailable, ProblemCodes.Unavailable, "The segment is not available yet.",
+                    text: ProblemText.Of("problems.server.unavailable.playback_segment"));
             default:
                 return ApiProblem.Create(StatusCodes.Status404NotFound, ProblemCodes.NotFound, "Not found.");
         }

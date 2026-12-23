@@ -102,5 +102,5 @@ public sealed class DiscoverTitles(IDbContextFactory<SnugshelfDbContext> context
         cache[key] = value;
     }
 
-    private static RequestResult<DiscoverTitle> Fail(CatalogueRefusal refusal) => RequestResult<DiscoverTitle>.Fail(refusal.Status, refusal.Code, refusal.Message);
+    private static RequestResult<DiscoverTitle> Fail(CatalogueRefusal refusal) => RequestResult<DiscoverTitle>.Fail(refusal.Status, refusal.Code, refusal.Message, refusal.Text);
 }

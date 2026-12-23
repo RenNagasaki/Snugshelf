@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Avatars;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
@@ -15,11 +16,17 @@ namespace Snugshelf.Server.Auth;
 /// <summary><c>POST /auth/invite/preview</c>: only what the redeem form prefills (D155 (o)).</summary>
 public sealed record InvitePreview(string? PresetName, bool HasAvatar);
 
-public sealed record CodeResult(Guid? UserId, int Status = StatusCodes.Status200OK, string? Code = null, string? Title = null, TimeSpan? RetryAfter = null)
+public sealed record CodeResult(Guid? UserId, int Status = StatusCodes.Status200OK, string? Code = null, string? Title = null, TimeSpan? RetryAfter = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
+    string? IProblemOutcome.Message => Title;
+
     public static CodeResult Fail(int status, string code, string title) => new(null, status, code, title);
 
-    public static CodeResult Throttled(TimeSpan wait) => new(null, StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyAttempts, "Too many failed attempts. Try again later.", wait);
+    public static CodeResult Fail(int status, string code, string title, ProblemText text) => new(null, status, code, title, Text: text);
+
+    public static CodeResult Throttled(TimeSpan wait) =>
+        new(null, StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyAttempts, ThrottledProblem.Title, wait, ThrottledProblem.Text(wait));
 
     public static CodeResult Invalid() => Fail(StatusCodes.Status400BadRequest, ProblemCodes.CodeInvalid, "The code is unknown, expired or already used.");
 }
@@ -65,7 +72,7 @@ public sealed partial class AccountCodeService(
         if (throttle.RetryAfter(key) is { } wait)
             return CodeResult.Throttled(wait);
         if (AccountRules.CheckPassword(password) is { } passwordError)
-            return CodeResult.Fail(StatusCodes.Status400BadRequest, passwordError, AccountRules.PasswordRuleText);
+            return CodeResult.Fail(StatusCodes.Status400BadRequest, passwordError, AccountRules.PasswordRuleText, AccountRules.PasswordRule);
 
         await using var db = await CreateContextAsync(cancellationToken).ConfigureAwait(false);
         var now = time.GetUtcNow();
@@ -105,9 +112,9 @@ public sealed partial class AccountCodeService(
         if (throttle.RetryAfter(key) is { } wait)
             return CodeResult.Throttled(wait);
         if (AccountRules.CheckName(userName) is { } nameError)
-            return CodeResult.Fail(StatusCodes.Status400BadRequest, nameError, AccountRules.NameRuleText);
+            return CodeResult.Fail(StatusCodes.Status400BadRequest, nameError, AccountRules.NameRuleText, AccountRules.NameRule);
         if (AccountRules.CheckPassword(password) is { } passwordError)
-            return CodeResult.Fail(StatusCodes.Status400BadRequest, passwordError, AccountRules.PasswordRuleText);
+            return CodeResult.Fail(StatusCodes.Status400BadRequest, passwordError, AccountRules.PasswordRuleText, AccountRules.PasswordRule);
 
         // Eine Einladung als Admin ändert die Admin-Menge (D38).
         await using var adminSet = await locks.AcquireAsync(SetupService.AdminSetLock, cancellationToken).ConfigureAwait(false);

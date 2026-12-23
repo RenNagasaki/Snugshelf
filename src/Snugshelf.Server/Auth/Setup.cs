@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
@@ -166,7 +167,11 @@ public static partial class SetupBootstrap
 }
 
 /// <summary>Ergebnis des Anlegens: <see cref="UserId"/> oder ein Fehlercode mit Status.</summary>
-public sealed record SetupResult(Guid? UserId, int Status = StatusCodes.Status201Created, string? Code = null, string? Title = null, TimeSpan? RetryAfter = null);
+public sealed record SetupResult(Guid? UserId, int Status = StatusCodes.Status201Created, string? Code = null, string? Title = null, TimeSpan? RetryAfter = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
+{
+    string? IProblemOutcome.Message => Title;
+}
 
 /// <summary><c>POST /setup</c> und das Anlegen des ersten Admins (D18), serialisiert unter dem Lock <c>admin-set</c> (D38).</summary>
 public sealed class SetupService(
@@ -191,7 +196,7 @@ public sealed class SetupService(
     {
         var throttleKey = FailedAttemptKeys.Address(address);
         if (throttle.RetryAfter(throttleKey) is { } wait)
-            return new SetupResult(null, StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyAttempts, "Too many failed attempts. Try again later.", wait);
+            return new SetupResult(null, StatusCodes.Status429TooManyRequests, ProblemCodes.TooManyAttempts, ThrottledProblem.Title, wait, ThrottledProblem.Text(wait));
         if (!store.Matches(setupToken))
         {
             throttle.RecordFailure(throttleKey);
@@ -210,9 +215,9 @@ public sealed class SetupService(
     public async Task<SetupResult> CreateAdminAsync(string? userName, string? password, string source, string? ip, CancellationToken cancellationToken)
     {
         if (AccountRules.CheckName(userName) is { } nameError)
-            return new SetupResult(null, StatusCodes.Status400BadRequest, nameError, AccountRules.NameRuleText);
+            return new SetupResult(null, StatusCodes.Status400BadRequest, nameError, AccountRules.NameRuleText, Text: AccountRules.NameRule);
         if (AccountRules.CheckPassword(password) is { } passwordError)
-            return new SetupResult(null, StatusCodes.Status400BadRequest, passwordError, AccountRules.PasswordRuleText);
+            return new SetupResult(null, StatusCodes.Status400BadRequest, passwordError, AccountRules.PasswordRuleText, Text: AccountRules.PasswordRule);
 
         await using var adminSet = await locks.AcquireAsync(AdminSetLock, cancellationToken).ConfigureAwait(false);
         var contexts = services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>();

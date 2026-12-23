@@ -1,6 +1,6 @@
 ---
 title: "M8: server-localized problem details for every core problem code"
-status: active
+status: done
 roadmap: "Server-localized problem details for every core problem code (VIEWS.md 9.3): a German and English `detail` for every existing core problem code, including the field errors of existing operations that described forms submit to (D163 localized only the `view.*`, `catalogue.*` and `social.*` codes of the server views)"
 roadmap_reason: 
 claims: [src/**, tests/**, docs/features/VIEWS.md, docs/features/ADDONS.md, docs/ARCHITECTURE.md, docs/OPEN_QUESTIONS.md, docs/api/openapi.json, web/src/api/schema.gen.ts]

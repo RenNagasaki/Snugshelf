@@ -7,6 +7,7 @@ using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Notifications;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Social;
 
@@ -64,6 +65,8 @@ public sealed class NotificationService(
     public const int DefaultLimit = 30;
 
     public const int MaxLimit = 100;
+
+    public const string RequestInvalidCode = "request.invalid";
 
     private readonly Dictionary<string, INotificationDetailSource> _sources = sources.ToDictionary(s => s.Kind, StringComparer.Ordinal);
 
@@ -217,19 +220,26 @@ public sealed class NotificationService(
     /// <summary>The kinds registered now (<see cref="INotificationKinds"/>), to validate a new list with <see cref="Validate"/>.</summary>
     public Task<IReadOnlyList<string>> RegisteredKindsAsync(CancellationToken cancellationToken) => kinds.RegisteredAsync(cancellationToken);
 
-    /// <summary>The error text of an invalid list, else <c>null</c>: every entry one of <paramref name="registered"/>, no duplicates.</summary>
-    public static string? Validate(IReadOnlyList<string?>? off, IReadOnlyCollection<string> registered)
+    /// <summary>
+    /// The refusal of an invalid list (400 <c>request.invalid</c>, field <c>off</c>), else <c>null</c>: every entry one of
+    /// <paramref name="registered"/>, no duplicates.
+    /// </summary>
+    public static SettingsError? Validate(IReadOnlyList<string?>? off, IReadOnlyCollection<string> registered)
     {
         ArgumentNullException.ThrowIfNull(registered);
         if (off is null)
-            return "off is required.";
+            return Refused("off is required.", ProblemText.Of("problems.request.invalid.notifications_off_required"));
         foreach (var kind in off)
         {
             if (kind is null || !registered.Contains(kind))
-                return $"Unknown notification kind '{kind}'.";
+                return Refused($"Unknown notification kind '{kind}'.", ProblemText.Of("problems.request.invalid.notifications_kind_unknown"));
         }
-        return off.Distinct(StringComparer.Ordinal).Count() != off.Count ? "off holds a kind twice." : null;
+        return off.Distinct(StringComparer.Ordinal).Count() != off.Count
+            ? Refused("off holds a kind twice.", ProblemText.Of("problems.request.invalid.notifications_kind_twice"))
+            : null;
     }
+
+    private static SettingsError Refused(string message, ProblemText text) => new(RequestInvalidCode, message, text, new ProblemField("off", text));
 
     /// <summary>
     /// Replaces the own switches of the registered kinds (validate first with <see cref="Validate"/>); stored switches of

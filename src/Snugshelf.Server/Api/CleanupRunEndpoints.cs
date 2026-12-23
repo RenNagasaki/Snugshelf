@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Cleanup.Api;
 using Snugshelf.Cleanup.Runs;
 using Snugshelf.Core.Cleanup;
+using Snugshelf.Core.Problems;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 
@@ -46,7 +47,8 @@ public static class CleanupRunEndpoints
             CleanupDiscardOutcome.Discarded => TypedResults.Ok(run!),
             CleanupDiscardOutcome.NotFound => NotFound(),
             CleanupDiscardOutcome.NotPaused => ApiProblem.Create(StatusCodes.Status409Conflict, CleanupErrors.RunNotPaused, "The run is not paused."),
-            _ => ApiProblem.Create(StatusCodes.Status409Conflict, CleanupErrors.RunInProgress, "A cleanup run is in progress."),
+            _ => ApiProblem.Create(StatusCodes.Status409Conflict, CleanupErrors.RunInProgress, "A cleanup run is in progress.",
+                text: ProblemText.Of("problems.cleanup.run_in_progress.discard")),
         };
     }
 
@@ -59,7 +61,8 @@ public static class CleanupRunEndpoints
             CleanupApproveOutcome.Approved => TypedResults.Ok(result.Run!),
             CleanupApproveOutcome.NotFound => NotFound(),
             CleanupApproveOutcome.NotPaused => ApiProblem.Create(StatusCodes.Status409Conflict, CleanupErrors.RunNotPaused, "The run is not paused."),
-            _ => ApiProblem.Create(StatusCodes.Status409Conflict, CleanupErrors.RunInProgress, "A cleanup run is in progress."),
+            _ => ApiProblem.Create(StatusCodes.Status409Conflict, CleanupErrors.RunInProgress, "A cleanup run is in progress.",
+                text: ProblemText.Of("problems.cleanup.run_in_progress.approve")),
         };
     }
 

@@ -3981,7 +3981,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/CatalogueProblemDetails"
                 }
               }
             }
@@ -13675,7 +13675,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/ImportBatchProblemDetails"
                 }
               }
             }
@@ -20629,7 +20629,7 @@
           "Feeds"
         ],
         "summary": "Follow a feed by what the user typed (input: a URL, handle or id). source = an addon id asks only that source; without it the available sources serving the library's type are asked in registry order and the first that finds a feed wins. 201 with the new follow (a new feed is fetched right away by the job feed-fetch), 200 when the caller already follows it here.",
-        "description": "400 feed.input_invalid: input missing, longer than 2048 characters or with control characters, or a source refused it (detail = <addonId>.<code>). 404 feed.not_found: no source found a feed. 409 feature.unavailable: no available feed source serves the library's type (or not the given source). 429 request.rate_limited (policy search). 502 feed.source_failed: a source call failed and no other source found the feed. The library must be visible to the caller (admins: every library), never one being deleted: 404 library.not_found.",
+        "description": "400 feed.input_invalid: input missing, longer than 2048 characters or with control characters, or a source refused it (extension addonCode = <addonId>.<code>). 404 feed.not_found: no source found a feed. 409 feature.unavailable: no available feed source serves the library's type (or not the given source). 429 request.rate_limited (policy search). 502 feed.source_failed: a source call failed and no other source found the feed. The library must be visible to the caller (admins: every library), never one being deleted: 404 library.not_found.",
         "operationId": "followFeed",
         "parameters": [
           {
@@ -23541,6 +23541,69 @@
         "pattern": "^[a-z0-9][a-z0-9.-]{0,31}:[A-Za-z0-9._~:-]{1,200}$",
         "type": "string",
         "description": "A catalogue title: <provider>:<key>, the provider id (lower case) and its key."
+      },
+      "CatalogueProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "description": "The stable problem code for client logic (VIEWS.md 9.3); never shown to the user."
+          },
+          "addonId": {
+            "type": "string",
+            "description": "The id of the addon the problem concerns, when it concerns one."
+          },
+          "addonCode": {
+            "type": "string",
+            "description": "The addon-prefixed code (<addonId>.<code>) an addon answered, when the problem passes one on."
+          },
+          "errors": {
+            "type": "object",
+            "properties": {
+              "blocks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The primitive names every client must know that the catalogue lacks."
+              }
+            }
+          }
+        },
+        "description": "The 400 of registerCatalogue (catalogue.primitives_missing)."
       },
       "ChangePasswordRequest": {
         "required": [
@@ -28090,6 +28153,78 @@
           }
         }
       },
+      "ImportBatchProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "description": "The stable problem code for client logic (VIEWS.md 9.3); never shown to the user."
+          },
+          "addonId": {
+            "type": "string",
+            "description": "The id of the addon the problem concerns, when it concerns one."
+          },
+          "addonCode": {
+            "type": "string",
+            "description": "The addon-prefixed code (<addonId>.<code>) an addon answered, when the problem passes one on."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "required": [
+                "sourceItemId",
+                "code"
+              ],
+              "type": "object",
+              "properties": {
+                "sourceItemId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "code": {
+                  "type": "string",
+                  "description": "Why this entry was refused."
+                }
+              }
+            },
+            "description": "The refused entries of the batch."
+          }
+        },
+        "description": "The 400 of matchImportSourceItems (import.batch_invalid with errors per entry)."
+      },
       "ImportedSourceState": {
         "required": [
           "watched",
@@ -32113,8 +32248,28 @@
               "null",
               "string"
             ]
+          },
+          "code": {
+            "type": "string",
+            "description": "The stable problem code for client logic (VIEWS.md 9.3); never shown to the user."
+          },
+          "addonId": {
+            "type": "string",
+            "description": "The id of the addon the problem concerns, when it concerns one."
+          },
+          "addonCode": {
+            "type": "string",
+            "description": "The addon-prefixed code (<addonId>.<code>) an addon answered, when the problem passes one on."
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Semantic validation of a form target (VIEWS.md 4.5): the JSON body path of each failing field to its text in the request language."
           }
-        }
+        },
+        "description": "A problem answer (RFC 9457). title is the English developer text, detail the text for the user in the request language."
       },
       "ProgramRole": {
         "enum": [

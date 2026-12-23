@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
@@ -50,7 +51,7 @@ public sealed class LiveViewerActions(
             var current = state.Current;
             var entered = await EnterTranscodeAsync(state, session, at, cancellationToken).ConfigureAwait(false);
             if (!entered.Succeeded)
-                return LiveTvResult<LiveTimeshiftView>.Fail(entered.Status, entered.Code!, entered.Message!);
+                return LiveTvResult<LiveTimeshiftView>.Fail(entered);
             var started = await _streams.StartShiftAsync(channelId, viewerId, at, cancellationToken).ConfigureAwait(false);
             if (started.Value is not { } shift)
             {
@@ -58,7 +59,7 @@ public sealed class LiveViewerActions(
                     await RestoreLiveAsync(state, session, current, profile, cancellationToken).ConfigureAwait(false);
                 else
                     await sessions.SetModeAsync(new LiveSessionMode(viewerId, PlaybackMode.Live), cancellationToken).ConfigureAwait(false);
-                return LiveTvResult<LiveTimeshiftView>.Fail(started.Status, started.Code!, started.Message ?? "The timeshift stream could not start.");
+                return LiveTvResult<LiveTimeshiftView>.Fail(started);
             }
             _runs.Leave(channelId, profile, viewerId);
             var url = LivePaths.ShiftPlaylist(channelId, signer.SignViewer(viewerId, userId), shift.Rev);
@@ -90,7 +91,7 @@ public sealed class LiveViewerActions(
             {
                 var joined = await _runs.JoinAsync(channelId, profile, viewerId, cancellationToken).ConfigureAwait(false);
                 if (!joined.Succeeded)
-                    return LiveTvResult<bool>.Fail(joined.Status, joined.Code!, joined.Message ?? "The channel run cannot start.");
+                    return LiveTvResult<bool>.Fail(joined);
                 await _streams.StopShiftAsync(viewerId, cancellationToken).ConfigureAwait(false);
                 var live = await sessions.SetModeAsync(new LiveSessionMode(viewerId, PlaybackMode.Live), cancellationToken).ConfigureAwait(false);
                 return live.Value is null ? FromPlayback<bool>(live.Failure!) : LiveTvResult<bool>.Ok(true);
@@ -201,12 +202,12 @@ public sealed class LiveViewerActions(
             : null;
 
     private static LiveTvResult<bool> NotFound() =>
-        LiveTvResult<bool>.Fail(404, LiveStreamCodes.NotFound, "The time lies outside the current and the last content program.");
+        LiveTvResult<bool>.Fail(404, LiveStreamCodes.NotFound, "The time lies outside the current and the last content program.",
+            ProblemText.Of("problems.request.not_found.livetv_time_outside"));
 
     private static LiveTvResult<T> SessionNotFound<T>() => LiveTvResult<T>.Fail(404, PlaybackErrors.SessionNotFound, "Session not found.");
 
-    private static LiveTvResult<T> NotImplemented<T>() =>
-        LiveTvResult<T>.Fail(501, LiveStreamCodes.NotImplemented, "Live HLS channel runs are not available yet.");
+    private static LiveTvResult<T> NotImplemented<T>() => LiveHlsPlayHandler.NotImplemented<T>();
 
-    private static LiveTvResult<T> FromPlayback<T>(PlaybackFailure failure) => LiveTvResult<T>.Fail(failure.Status, failure.Code, failure.Message);
+    private static LiveTvResult<T> FromPlayback<T>(PlaybackFailure failure) => LiveTvResult<T>.Fail(failure);
 }

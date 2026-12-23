@@ -234,7 +234,8 @@ of their own, Live TV sources, metadata export.
     key 1..200 (`Invitation.SourceAccountKey`), item and play key 1..512, source instance key 1..256, external id
     provider `^[a-z0-9][a-z0-9.-]{0,31}$` and value 1..256, playlist import key 1..300, titles 0..500 (null refused).
   - `Feeds`: `IFeedSource` (required `LibraryTypes`, `ResolveAsync(FeedResolveQuery(Input, UserId, Language))` to
-    `FeedResolution` `Found(externalId, title, thumbnailUrl?)`/`NotFound()`/`Invalid(code)`,
+    `FeedResolution` `Found(externalId, title, thumbnailUrl?)`/`NotFound()`/`Invalid(code)` (the host answers 400
+    `feed.input_invalid` with the localized core `detail` and `<addonId>.<code>` in the extension `addonCode`, D173),
     `FetchAsync(FeedFetchContext(ExternalId, FetchState?, LastFetchedAt?))` to `FeedFetchResult(Title?, ThumbnailUrl?,
     Entries, FetchState?, Complete)` with `FeedEntryData(ExternalId, Title, PublishedAt, ThumbnailUrl?)` (no duration),
     `GetPlayTargetAsync(FeedPlayQuery(SourceExternalId, EntryExternalId, UserId))` to `FeedPlayTarget(Engine,
@@ -272,7 +273,7 @@ adapter each, so the first-party addon plans only move code into packages:
 | `ILibraryTypeHandler` (Core), reached only through the frozen `ILibraryTypeRegistry` | `ILibraryType` (built-in `MoviesType`, `ShowsType`, `ClipsType`, `YouTubeType` in `Snugshelf.LibraryTypes.Video`, and addon types) | `Server/Addons/Registries/ContractLibraryTypes` (built-ins first, then addon types by addon id; frozen after start step 8a) |
 | `ItemKindDescriptor`, `ItemKindRole`, `ItemKindFlags`, `ContentKind`; `IItemKinds` (`RegisteredItemKinds` over the registry) | `KindDescriptor`, `KindRole`, `KindFlags`, `KindContent` (same values) | the same adapter |
 | `ParsedMediaPath`/`ParsedItem`; `LibraryPathParseException` (a scan error of one file) | `ParsedPath`/`ParsedLevel` | the same adapter checks the chain |
-| type-owned settings checks (`ValidateLibrarySettings`, `ValidateItemSettings`; core `ISettingsValidator`s run after them) | `SettingsProblem` | the same adapter; an addon code answers 400 `<addonId>.<code>` |
+| type-owned settings checks (`ValidateLibrarySettings`, `ValidateItemSettings`; core `ISettingsValidator`s run after them) | `SettingsProblem` | the same adapter; an addon code answers 400 `<addonId>.<code>`, a named field adds `errors` (5.4, D173) |
 | view routes (`IViewRoute`) for `item/{id}`, `library/{id}`, `addon/{addonId}/{*path}`; built-in `ItemViewContributor`, `LibraryViewContributor`, `RouteViewContributor` | `IViewContributor`, `AddonViewRequest` | `Server/Addons/Registries/ContractViews` and `Server/Views/Engine/ViewDispatch` |
 | `INotificationKinds`, `INotificationPublisher`, `INotificationKindDetails` | `IAddonNotifications`, `IAddonNotificationDetails` | `Server/Addons/Registries/AddonNotificationKinds`, `Server/Addons/Hosting/AddonNotifications` |
 | server texts (`IServerTexts`), localized problem details | `IAddonTexts` | `Server/Addons/Hosting/AddonTexts`, `Server/Addons/Http/AddonProblemTexts` |
@@ -576,7 +577,8 @@ An addon contributes through `IViewContributor`:
   `view.not_found`.
 - **Limits and failures:** every addon call runs in `AddonFailureGuard` with 5 s. A slot section, tab label or
   navigation entry that throws, is late or is `null` is left out; an addon document (route, item, library or tab view)
-  that throws or is late answers 500 `server.internal_error` with the addon id in `detail`.
+  that throws or is late answers 500 `server.internal_error` with the addon id in the extension `addonId` and the
+  localized core `detail` (D173).
 - **URL guard:** a `call`, `submit` or `source` URL in addon content may name a documented host operation or a named
   endpoint of the addon that owns the section or toolbar block (`ViewAnnotation.AddonOwner`, set by the dispatch);
   anything else, also another addon's endpoint, is removed like an unknown host URL. Host content never names an addon
@@ -624,6 +626,10 @@ editor of the same clients. Secret fields are write-only and stored through the 
 the server's keys like today's API keys of external services). The library settings of an addon type are stored and handed
 to the type with their keys exactly as the client sent them; built-in types keep the upper-case first letter their
 handlers read (`episodeOrdering` -> `EpisodeOrdering`, DATA_MODEL `Library`).
+As built (D173): a refused library setting answers 400 with the addon-prefixed code (`<addonId>.<code>`); a
+`SettingsProblem` with a `Field` adds `errors["settings.<field>"]` (the key as the addon validated it) with the addon's
+`problems.<code>` translation in the request language, else the problem's literal `Detail` (VIEWS.md 4.5). A built-in
+type's field answers the `item.setting_invalid` default; an item setting's field is `errors["episodeOrdering"]`.
 
 ### 5.5 Translations
 
@@ -637,7 +643,9 @@ a pattern that does not format refuses the addon at load. `IAddonTexts.Format(la
 its primary subtag (`de` for `de-AT`), else `en`, else the key itself (CLDR plural rules of the language). Keys the host reads: `libraryTypes.<name>` (the
 type's label in `listLibraryTypes`, `en` required), `notificationKinds.<name>` (the switch label, else the kind) and
 `problems.<code>`: a problem of the addon without `detail` gets this translation in the request language (else `en`);
-without one `detail` stays absent.
+without one `detail` stays absent. Since D173 the same translation is the `errors` text of a `SettingsProblem.Field`
+(5.4); core problems about an addon carry the core text and name the addon in the extension `addonId`, never in
+`detail` (VIEWS.md 9.3).
 
 ## 6. Storage
 
@@ -677,7 +685,8 @@ Core table `AddonData`: addon id, scope (`global`, `library`, `item`, `user`, `u
   values, not UTF-8 bytes (no provider measures bytes without raw SQL), summed inside the write transaction; under
   concurrent writes one value of overshoot is possible. Secrets do not count.
 - **Results, not exceptions:** a write over a limit returns `addon.store_limit` (an endpoint passes it on with
-  `AddonResult.StoreLimit()`, 409 with the addon id in `detail`), a version mismatch `addon.store_conflict`.
+  `AddonResult.StoreLimit()`, 409 with the addon id in the extension `addonId`, D173), a version mismatch
+  `addon.store_conflict`.
   Optimistic writes: `expectedVersion` `null` writes unconditionally, a version writes only over a row with exactly
   that `Version`, `AddonStoreVersions.Absent` (-1) only creates. An invalid key or target is a programming error.
 - **Secrets:** `IAddonSecrets` keeps the ciphertext in a `global` row with key `$secret:<name>`; such rows are never
@@ -695,7 +704,7 @@ Core table `AddonData`: addon id, scope (`global`, `library`, `item`, `user`, `u
   the target keeps). A key only at the source moves to the target.
 - **Failures inside core transactions:** an exception of an addon callback, merge policy, export part or store upgrade
   rolls the core operation back. A synchronous request (for example a user deletion) answers 409 `addon.failed` with
-  the addon id in `detail`; the jobs `item-purge` and `library-delete` fail with code `addon.failed` (the addon is named in
+  the addon id in the extension `addonId` (D173); the jobs `item-purge` and `library-delete` fail with code `addon.failed` (the addon is named in
   the server log and the notice); the admin notice `addon.failed` is scoped to the addon id. `Job.Result` stays counters only.
 - **Schema versions as built:** stored equal = nothing; stored 0 without an upgrade = the manifest version is stored;
   stored lower with an upgrade = `IAddonStoreUpgrade` runs in one transaction, then the manifest version is stored;
@@ -862,9 +871,9 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
   reserved for the host (those host routes also take precedence in routing); two patterns that match the same
   requests refuse the addon. The handler gets an `AddonRequest` and returns an `AddonResult`: JSON with a status,
   a bare status, 204, a problem with a local code (answered as `<addonId>.<code>`, status 400 to 599),
-  `StoreLimit()` (409 `addon.store_limit`, `detail` = addon id) or an image whose ETag the host computes from the
+  `StoreLimit()` (409 `addon.store_limit`, extension `addonId`) or an image whose ETag the host computes from the
   given inputs (a hash over the addon id and the length-prefixed inputs; a matching `If-None-Match` answers 304). A
-  handler that throws answers 500 `server.internal_error` with the addon id in `detail`; an invalid JSON body answers
+  handler that throws answers 500 `server.internal_error` with the addon id in the extension `addonId` (D173); an invalid JSON body answers
   400 `request.invalid`. Endpoints exist only after the registries are sealed and are left out of the host's
   `openapi.json`; first-party addons keep their legacy paths in it with the video/youtube first-party addon plan
   (D168 (1)). Since contract 1.3.0 a named endpoint (`Map*` overload with a trailing `name`) carries the operation id
@@ -884,11 +893,11 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
   meters only for loaded addons.
 - **`PUT /api/v1/addons/{id}/enabled`** (`setAddonEnabled`, admin, body `{ enabled }`): 200 with the addon view;
   takes effect at the next start; audit `AddonEnabled` or `AddonDisabled`, the same value again writes no audit;
-  404 `addon.not_found` for an unknown id.
+  404 `addon.not_found` for an unknown id (the id in the extension `addonId`).
 - **`GET /api/v1/addons/{id}/openapi.json`** (`getAddonOpenApi`, admin): OpenAPI 3.1.1 built from the addon's endpoint
   descriptors with the host's JSON options, paths from the server root, `x-snugshelf-policy` and
   `x-snugshelf-rate-limit` per operation, `operationId` `<addonId>:<name>` only for named endpoints, a `default` response when the addon declared none; 404
-  `addon.not_found` for an unknown or not loaded addon.
+  `addon.not_found` for an unknown or not loaded addon (extension `addonId`).
 - **`POST /api/v1/admin/restart`** (`restartServer`, admin, rate limit `auth`, body `{ password }`): checks in this
   order: password present (400), `Server:AllowRestart` (409 `feature.unavailable`), the caller still an active admin
   (401 `auth.token_revoked`) and the password (403 `auth.invalid_credentials`, throttled with 429
@@ -922,9 +931,14 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
   section 3 names the colliding name and owner), `LibraryFixtureLoadTests` (`Fixtures.Library` next to
   `Fixtures.Old`), `LibraryTypeTests` (scan of the books fixture, invalid chain, `shelf_color_invalid`,
   `listLibraryTypes`), `LibraryTypeUnavailableTests` (the 9.2 rows), `AddonViewTests` (slots, tabs, routes, navigation,
-  settings, URL guard, runtime disable, 500 with the addon id, the 5 s limit), `AddonNotificationTests`,
+  settings, URL guard, runtime disable, 500 with the addon id in `addonId`, the 5 s limit), `AddonNotificationTests`,
   `AddonProblemTextTests`, `Kinds/RegistryStartTests` (exit code 79), `Core.Tests/Items/Kinds/LibraryTypeRegistryTests`
   (access before the freeze throws),
+  Problem texts (D173): `AddonProblemDetailTests` (default and site texts by locale and header, the id in `addonId`),
+  `AddonStoreHostTests` (`addonId` of `addon.store_limit` and `addon.failed`), `AddonViewTests` (`addonId` of an addon
+  document's 500),
+  `Libraries/LibrarySettingsFieldErrorTests` (an addon `SettingsProblem.Field` in `errors["settings.<key>"]` with the
+  addon's translation, a built-in field with the `item.setting_invalid` default), `FeedSourceTests` (`addonCode`),
   `Database/WiderAddonKeysTests`; golden views of every built-in route in all four catalogues
   (`Views/Golden/GoldenViewTests`); `ArchitectureTests/RegistrySourceScans` (no `IEnumerable<ILibraryTypeHandler>`,
   no `NotificationKinds.Core` outside the registries, each with a negative control).

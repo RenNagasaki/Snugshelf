@@ -122,7 +122,8 @@ GET: `getHome`, `listItems`, `getItem`, `getItemChildren`, `getSurprise`, `getSi
 ## Problem details
 
 `Http/LocalizedProblemDetails.cs` wraps the host's `CustomizeProblemDetails` via `PostConfigure` (never a second
-assignment) and sets `detail` from `ILocalizedProblems` in the request language when the code has a text.
+assignment) and sets `detail` (and `errors`) for every problem in the request language (D173; order, keys and
+language fallback in `docs/features/VIEWS.md` 9.3, the mechanism in `src/Snugshelf.Server/CLAUDE.md`).
 
 ## OpenAPI (`EnrichmentOpenApi`)
 

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Snugshelf.Core.Problems;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Devices;
 using Snugshelf.Server.Http;
@@ -79,7 +80,8 @@ public static class DeviceEndpoints
         await devices.ListAllAsync(userId, includeRevoked ?? false, cursor, limit, cancellationToken) is { } page
             ? TypedResults.Ok(page)
             : ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest,
-                $"The cursor is invalid or the limit is not between 1 and {DeviceService.MaxLimit}.");
+                $"The cursor is invalid or the limit is not between 1 and {DeviceService.MaxLimit}.",
+                text: ProblemText.Of("problems.request.invalid.auth_device_page", ("max", DeviceService.MaxLimit)));
 
     private static async Task<Results<NoContent, ProblemHttpResult>> Revoke(
         Guid id, ClaimsPrincipal user, HttpContext context, DeviceService devices, CancellationToken cancellationToken)

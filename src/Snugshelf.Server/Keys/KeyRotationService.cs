@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Notices;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
@@ -15,9 +16,14 @@ namespace Snugshelf.Server.Keys;
 public sealed record KeysRotatedView(DateTimeOffset RotatedAt, bool RevokedLogins, string AccessTokenKid, string MediaUrlKid);
 
 /// <summary>Ergebnis der Sofort-Rotation: Wert oder Fehler mit Status, Code und bei Drosselung <see cref="RetryAfter"/>.</summary>
-public sealed record KeyRotationOutcome(KeysRotatedView? Value, int Status = StatusCodes.Status200OK, string? Code = null, string? Title = null, TimeSpan? RetryAfter = null)
+public sealed record KeyRotationOutcome(KeysRotatedView? Value, int Status = StatusCodes.Status200OK, string? Code = null, string? Title = null, TimeSpan? RetryAfter = null,
+    ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
+    string? IProblemOutcome.Message => Title;
+
     public static KeyRotationOutcome Fail(int status, string code, string title) => new(null, status, code, title);
+
+    public static KeyRotationOutcome Fail(int status, string code, string title, ProblemText text) => new(null, status, code, title, Text: text);
 }
 
 /// <summary>
@@ -43,12 +49,13 @@ public sealed class KeyRotationService(
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(password) || password.Length > AccountRules.MaxPasswordLength)
-            return KeyRotationOutcome.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The password is required.");
+            return KeyRotationOutcome.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The password is required.",
+                ProblemText.Of("problems.request.invalid.auth_password_required"));
 
         var contexts = services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>();
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         if (await AdminConfirmation.ConfirmAsync(db, throttle, hasher, actorId, password, address, cancellationToken).ConfigureAwait(false) is { } refused)
-            return new KeyRotationOutcome(null, refused.Status, refused.Code, refused.Title, refused.RetryAfter);
+            return new KeyRotationOutcome(null, refused.Status, refused.Code, refused.Title, refused.RetryAfter, refused.Text, refused.Fields);
 
         var rotated = await keys.RotateAsync(KeyRotationMode.Immediate, cancellationToken).ConfigureAwait(false);
 

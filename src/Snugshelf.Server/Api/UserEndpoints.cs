@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Playback;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Requests;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Auth;
@@ -252,7 +253,8 @@ public static class UserEndpoints
         if (SnugshelfClaims.UserId(user) is not { } userId)
             return ApiProblem.NotSignedIn();
         if (request is null)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The body is missing.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The body is missing.",
+                text: ProblemText.Of("problems.request.invalid.users_body_missing"));
         var result = await users.SetOwnLanguageAsync(userId, request.Language, cancellationToken);
         return result.Value is { } view ? TypedResults.Ok(view) : Problem(result);
     }
@@ -264,7 +266,11 @@ public static class UserEndpoints
         if (SnugshelfClaims.UserId(user) is not { } userId)
             return ApiProblem.NotSignedIn();
         if (request?.OwnLanguage is not { } ownLanguage)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "ownLanguage is required.");
+        {
+            var required = ProblemText.Of("problems.request.invalid.users_own_language_required");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "ownLanguage is required.", text: required,
+                fields: [new ProblemField("ownLanguage", required)]);
+        }
         var result = await users.SetOwnThemeLanguageAsync(userId, ownLanguage, cancellationToken);
         return result.Value is { } view ? TypedResults.Ok(view) : Problem(result);
     }
@@ -356,7 +362,8 @@ public static class UserEndpoints
             return InvalidRole();
         UnratedPolicy? unrated = null;
         if (request.UnratedPolicy is not null && (unrated = ParsePolicy(request.UnratedPolicy)) is null)
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "unratedPolicy must be 'show' or 'hide'.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "unratedPolicy must be 'show' or 'hide'.",
+                text: ProblemText.Of("problems.request.invalid.users_unrated_policy"));
         var update = new UserUpdate(role, request.MaxAge, request.ClearMaxAge is true, unrated, request.MaxStreams, request.MaxTranscodes, request.MaxRemoteBitrate,
             request.MaxKeepMarks, request.CanCreateChannels, RequestRights(request));
         return await RunAsync(user, actorId => users.UpdateAsync(actorId, id, update, Ip(context), cancellationToken));
@@ -402,7 +409,8 @@ public static class UserEndpoints
     /// <summary>Antworten mit Code nie zwischenspeichern (Proxy, Browser).</summary>
     private static void NoStore(HttpContext context) => context.Response.Headers.CacheControl = "no-store";
 
-    private static ProblemHttpResult Problem<T>(UserResult<T> result) => ApiProblem.Create(result.Status, result.Code!, result.Title!);
+    private static ProblemHttpResult Problem<T>(UserResult<T> result) => ApiProblem.From(result);
 
-    private static ProblemHttpResult InvalidRole() => ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "role must be 'admin' or 'user'.");
+    private static ProblemHttpResult InvalidRole() => ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "role must be 'admin' or 'user'.",
+        text: ProblemText.Of("problems.request.invalid.users_role"));
 }

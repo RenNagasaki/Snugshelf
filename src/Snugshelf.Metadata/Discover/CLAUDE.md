@@ -51,3 +51,7 @@
   the date moves on.
 - Tests: `IntegrationTests/Catalogue/CatalogueProviderTests` (bookdb lists, titles, details, wish, person titles, similar,
   no request, provider groups in `discover`, Stoebern rule, the 9.2 row).
+
+## Problem texts (D173)
+- `CatalogueRefusal` carries a `ProblemText` (`FeatureOff` -> `problems.feature.unavailable.catalogue_off`, `NotFound` -> `problems.discover.not_found.not_served`, `Unavailable` -> `problems.metadata.provider_unavailable.discover_catalogue`; `Invalid` keeps the default); every `Fail` helper (Discover, `DiscoverTitles`, people, similar) forwards it, so `RequestService` gets it through `RequestResult.Text`. Endpoints answer `ApiProblem.From`.
+- Texts of this area (Discover, people, search, surprise, history) live in `Localization/Texts/<lang>/problems.discover.json`, which owns the defaults of `discover.*`, `feature.unavailable`, `person.not_found`, `search.query_invalid`; site keys of other owners' codes are prefixed `discover_`, `surprise_`, `history_`. `SurpriseFilter.Validate` returns a `SurpriseFilterError` (message + text). Search terms are never arguments.

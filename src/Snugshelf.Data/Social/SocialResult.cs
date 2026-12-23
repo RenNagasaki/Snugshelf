@@ -1,11 +1,23 @@
+using Snugshelf.Core.Problems;
+
 namespace Snugshelf.Data.Social;
 
-/// <summary>Outcome of a social operation: <see cref="Value"/> on success, else the HTTP status and the problem code.</summary>
-public sealed record SocialResult<T>(T? Value, int Status, string? Code = null, string? Message = null)
+/// <summary>
+/// Outcome of a social operation: <see cref="Value"/> on success, else the HTTP status, the problem code, the English
+/// message (the <c>title</c>) and the server text and failing form fields (D173).
+/// </summary>
+public sealed record SocialResult<T>(
+    T? Value, int Status, string? Code = null, string? Message = null, ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
     public static SocialResult<T> Ok(T value) => new(value, 200);
 
     public static SocialResult<T> Fail(int status, string code, string message) => new(default, status, code, message);
+
+    public static SocialResult<T> Fail(int status, string code, string message, ProblemText text, IReadOnlyList<ProblemField>? fields = null) =>
+        new(default, status, code, message, text, fields);
+
+    /// <summary>This failure as the result of another operation, with its text and fields.</summary>
+    public SocialResult<TOther> Failure<TOther>() => new(default, Status, Code, Message, Text, Fields);
 }
 
 /// <summary>

@@ -10,9 +10,11 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Notices;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Data.Requests;
+using Snugshelf.Integrations.Registries;
 
 namespace Snugshelf.Integrations.Requests;
 
@@ -59,33 +61,34 @@ internal sealed partial class RequestService(
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(input);
         if (!Enum.IsDefined(input.Kind) || string.IsNullOrWhiteSpace(input.CatalogueId))
-            return Invalid<RequestView>("kind is movie or show and catalogueId is required.");
+            return Invalid<RequestView>("kind is movie or show and catalogueId is required.", ProblemText.Of("problems.request.invalid.requests_title_required"));
         if (!CatalogueId.TryParse(input.CatalogueId.Trim(), out var catalogueId))
             return Fail<RequestView>(StatusCodes.Status400BadRequest, CatalogueErrors.IdInvalid, "catalogueId is <provider>:<key>.");
         if (input.Kind == DiscoverKind.Movie && input.Seasons is not null)
-            return Invalid<RequestView>("A movie request has no seasons.");
+            return MovieSeasons<RequestView>();
 
         var principal = await PrincipalAsync(actor, cancellationToken).ConfigureAwait(false);
         if (principal is null || !RequestRights.MayRequest(principal, input.Is4K))
-            return Fail<RequestView>(StatusCodes.Status403Forbidden, RequestErrors.Forbidden, input.Is4K ? "You may not request 4K." : "You may not request titles.");
+            return Forbidden<RequestView>(input.Is4K);
         var advanced = input.TargetId is not null || input.QualityProfileId is not null || input.RootFolderPath is not null || input.Tags is not null;
         if (advanced && !RequestRights.MayUseAdvanced(principal))
             return Fail<RequestView>(StatusCodes.Status403Forbidden, RequestErrors.AdvancedForbidden, "Choosing the request target, profile, root folder or tags needs the advanced right.");
 
         var found = await titles.GetTitleAsync(input.Kind, catalogueId, input.Kind == DiscoverKind.Show, cancellationToken).ConfigureAwait(false);
         if (found.Value is not { } title)
-            return Fail<RequestView>(found.Status, found.Code ?? RequestErrors.NotFound, found.Message ?? "The title cannot be read.");
+            return TitleFailed<RequestView>(found);
         var state = await backendStates.TakeStateAsync(cancellationToken).ConfigureAwait(false);
         if (!state.AnyActive)
             return NoBackend<RequestView>();
         if (!state.Requestable.IsRequestable(title.Kind, title.CatalogueId))
-            return Fail<RequestView>(StatusCodes.Status409Conflict, RequestErrors.NoTarget, "No request backend serves titles of this catalogue provider and kind.");
+            return Fail<RequestView>(StatusCodes.Status409Conflict, RequestErrors.NoTarget, "No request backend serves titles of this catalogue provider and kind.",
+                ProblemText.Of("problems.media_request.no_target.catalogue"));
         IReadOnlyList<int>? asked = null;
         if (title.Kind == DiscoverKind.Show)
         {
             asked = RequestSeasons.Normalize(input.Seasons, [.. title.Seasons.Select(s => s.Number)]);
             if (asked is null)
-                return Fail<RequestView>(StatusCodes.Status400BadRequest, RequestErrors.SeasonInvalid, "List at least one season that exists at TMDB.");
+                return SeasonInvalid<RequestView>();
         }
 
         var result = await UnderServiceLocksAsync(
@@ -95,7 +98,7 @@ internal sealed partial class RequestService(
             (service, ct) => CreateLockedAsync(actor, input, title, asked, state, service, ct),
             cancellationToken).ConfigureAwait(false);
         if (result.Value is not { } created)
-            return Fail<RequestView>(result.Status, result.Code!, result.Message!);
+            return RequestResult<RequestView>.FailFrom(result);
 
         if (created.Status == MediaRequestStatus.Pending)
             events.Publish(new RequestChangedClientEvent(actor.UserId, created.Id, RequestChangedClientEvent.StatusOf(MediaRequestStatus.Pending)));
@@ -124,7 +127,8 @@ internal sealed partial class RequestService(
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actor.UserId && !u.IsSystem, cancellationToken).ConfigureAwait(false);
         var principal = user is null ? null : RequestPrincipal.Of(user, actor.IsAdmin);
         if (principal is null || !RequestRights.MayRequest(principal, input.Is4K))
-            return Fail<Created>(StatusCodes.Status403Forbidden, RequestErrors.Forbidden, "You may not request titles.");
+            return Fail<Created>(StatusCodes.Status403Forbidden, RequestErrors.Forbidden, "You may not request titles.",
+                input.Is4K ? ProblemText.Of("problems.media_request.forbidden.uhd") : null);
 
         if (input.TargetId is not null && (target is null || !RequestTargetKeys.Fits(target, title.Kind, input.Is4K)))
             return TargetInvalid<Created>();
@@ -139,7 +143,7 @@ internal sealed partial class RequestService(
             return Fail<Created>(StatusCodes.Status409Conflict, RequestErrors.NoTvdb, $"The title has no {missing} id, the request backend cannot add it.");
         var packed = Overrides(backend, new RequestAdvancedFields { QualityProfileId = input.QualityProfileId, RootFolderPath = input.RootFolderPath, Tags = input.Tags });
         if (packed.Error is { } overridesError)
-            return Fail<Created>(overridesError.Status, overridesError.Code!, overridesError.Message!);
+            return RequestResult<Created>.FailFrom(overridesError);
         var held = await heldTitles.HeldForTitleAsync(db, state, title.Kind, title.CatalogueId, title.AlternateIds, cancellationToken).ConfigureAwait(false);
         if (!input.Is4K && await HeldIn4KAsync(db, title.Kind, title.CatalogueId, target.ServiceId, held, cancellationToken).ConfigureAwait(false))
             return AlreadyAvailable<Created>();
@@ -171,7 +175,8 @@ internal sealed partial class RequestService(
             if (selection.RefusalCode is { } code)
             {
                 return code == RequestErrors.Duplicate
-                    ? Fail<Created>(StatusCodes.Status409Conflict, code, "Every season is already requested in this quality.")
+                    ? Fail<Created>(StatusCodes.Status409Conflict, code, "Every season is already requested in this quality.",
+                        ProblemText.Of("problems.media_request.duplicate.seasons"))
                     : AlreadyAvailable<Created>();
             }
             seasons = [.. selection.Requested];
@@ -183,7 +188,10 @@ internal sealed partial class RequestService(
             && RequestRights.Units(title.Kind, seasons) > remaining)
         {
             return Fail<Created>(StatusCodes.Status409Conflict, RequestErrors.QuotaExceeded,
-                $"The {(title.Kind == DiscoverKind.Movie ? "movie" : "show")} quota leaves {remaining}.");
+                $"The {(title.Kind == DiscoverKind.Movie ? "movie" : "show")} quota leaves {remaining}.",
+                title.Kind == DiscoverKind.Movie
+                    ? ProblemText.Of("problems.media_request.quota_exceeded.movies")
+                    : ProblemText.Of("problems.media_request.quota_exceeded.seasons", ("count", Math.Max(0, remaining))));
         }
 
         await probe.BeforeInsertAsync(new RequestLockProbeContext(RequestLockOperation.Create, title.Kind, title.CatalogueId, null), cancellationToken)
@@ -221,12 +229,12 @@ internal sealed partial class RequestService(
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(input);
         if (!actor.IsAdmin)
-            return Fail<RequestView>(StatusCodes.Status403Forbidden, RequestErrors.Forbidden, "Only admins approve requests.");
+            return AdminOnly<RequestView>("Only admins approve requests.");
         var current = await ReadAsync(requestId, cancellationToken).ConfigureAwait(false);
         if (current is null)
             return NotFound<RequestView>();
         if (current.Kind == DiscoverKind.Movie && input.Seasons is not null)
-            return Invalid<RequestView>("A movie request has no seasons.");
+            return MovieSeasons<RequestView>();
 
         DiscoverTitle? title = null;
         if (current.Kind == DiscoverKind.Show)
@@ -234,7 +242,7 @@ internal sealed partial class RequestService(
             var found = await titles.GetTitleAsync(DiscoverKind.Show, RequestTitleIds.Of(current), input.Seasons is not null, cancellationToken).ConfigureAwait(false);
             // Without a catalogue provider an approval without a season change goes on from the stored request (D169 (5)).
             if (found.Value is null && !(found.Code == CatalogueErrors.FeatureUnavailable && input.Seasons is null))
-                return Fail<RequestView>(found.Status, found.Code ?? RequestErrors.NotFound, found.Message ?? "The title cannot be read.");
+                return TitleFailed<RequestView>(found);
             title = found.Value;
         }
         IReadOnlyList<int>? seasons = null;
@@ -242,7 +250,7 @@ internal sealed partial class RequestService(
         {
             seasons = RequestSeasons.Normalize(input.Seasons, [.. title!.Seasons.Select(s => s.Number)]);
             if (seasons is null)
-                return Fail<RequestView>(StatusCodes.Status400BadRequest, RequestErrors.SeasonInvalid, "List at least one season that exists at TMDB.");
+                return SeasonInvalid<RequestView>();
         }
 
         var catalogueId = RequestTitleIds.Of(current);
@@ -258,7 +266,7 @@ internal sealed partial class RequestService(
                 if (approved is null)
                     return null;
                 if (approved.Value is not { } version)
-                    return Fail<Decided>(approved.Status, approved.Code!, approved.Message!);
+                    return RequestResult<Decided>.FailFrom(approved);
                 var outcome = await SendLockedAsync(state, requestId, version, title?.IsAnime ?? false, service, ct).ConfigureAwait(false);
                 return RequestResult<Decided>.Ok(new Decided(outcome, await ViewAsync(actor, requestId, ct).ConfigureAwait(false)));
             },
@@ -282,7 +290,7 @@ internal sealed partial class RequestService(
         if (request.Version != input.Version)
             return Conflict<long?>();
         if (request.Status is not (MediaRequestStatus.Pending or MediaRequestStatus.Failed))
-            return InvalidState<long?>("Only pending or failed requests can be approved.");
+            return InvalidState<long?>("Only pending or failed requests can be approved.", ProblemText.Of("problems.media_request.invalid_state.approve"));
         var resolved = await DecisionTargetAsync(db, state, request, input.TargetId, cancellationToken).ConfigureAwait(false);
         if (resolved?.ServiceId != lockedService)
             return null;
@@ -315,7 +323,7 @@ internal sealed partial class RequestService(
             return NoTarget<long?>(request.Is4K);
         var packed = Overrides(state.ForService(resolved.ServiceId)!, overrides);
         if (packed.Error is { } overridesError)
-            return Fail<long?>(overridesError.Status, overridesError.Code!, overridesError.Message!);
+            return RequestResult<long?>.FailFrom(overridesError);
         request.TargetSettings = packed.Column;
         if (request.TargetId is null && adminOverrides)
             request.TargetId = resolved.Id;
@@ -329,7 +337,8 @@ internal sealed partial class RequestService(
                 .WhereTitle(request.Kind, RequestTitleIds.Of(request)).Where(r => r.Id != request.Id && r.Is4K == request.Is4K)
                 .Select(r => r.Seasons).ToListAsync(cancellationToken).ConfigureAwait(false);
             if (others.SelectMany(s => s ?? []).Intersect(seasons).Any())
-                return Fail<long?>(StatusCodes.Status409Conflict, RequestErrors.Duplicate, "Another open request already holds one of these seasons in this quality.");
+                return Fail<long?>(StatusCodes.Status409Conflict, RequestErrors.Duplicate, "Another open request already holds one of these seasons in this quality.",
+                    ProblemText.Of("problems.media_request.duplicate.other_request"));
             request.Seasons = [.. seasons];
             request.AiredEpisodes = AiredOf(title!, seasons);
             request.AiredEpisodesAt = now;
@@ -355,19 +364,19 @@ internal sealed partial class RequestService(
     {
         ArgumentNullException.ThrowIfNull(actor);
         if (!actor.IsAdmin)
-            return Fail<RequestView>(StatusCodes.Status403Forbidden, RequestErrors.Forbidden, "Only admins retry requests.");
+            return AdminOnly<RequestView>("Only admins retry requests.");
         var current = await ReadAsync(requestId, cancellationToken).ConfigureAwait(false);
         if (current is null)
             return NotFound<RequestView>();
         if (current.Status != MediaRequestStatus.Failed)
-            return InvalidState<RequestView>("Only failed requests can be retried.");
+            return InvalidState<RequestView>("Only failed requests can be retried.", ProblemText.Of("problems.media_request.invalid_state.retry"));
         var anime = false;
         if (current.Kind == DiscoverKind.Show)
         {
             var found = await titles.GetTitleAsync(DiscoverKind.Show, RequestTitleIds.Of(current), false, cancellationToken).ConfigureAwait(false);
             // Without a catalogue provider the retry goes on from the stored request, the anime rule unknown (D169 (5)).
             if (found.Value is null && found.Code != CatalogueErrors.FeatureUnavailable)
-                return Fail<RequestView>(found.Status, found.Code ?? RequestErrors.NotFound, found.Message ?? "The title cannot be read.");
+                return TitleFailed<RequestView>(found);
             anime = found.Value?.IsAnime ?? false;
         }
 
@@ -383,7 +392,7 @@ internal sealed partial class RequestService(
                 if (retried is null)
                     return null;
                 if (retried.Value is not { } version)
-                    return Fail<Decided>(retried.Status, retried.Code!, retried.Message!);
+                    return RequestResult<Decided>.FailFrom(retried);
                 var outcome = await SendLockedAsync(state, requestId, version, anime, service, ct).ConfigureAwait(false);
                 return RequestResult<Decided>.Ok(new Decided(outcome, await ViewAsync(actor, requestId, ct).ConfigureAwait(false)));
             },
@@ -404,7 +413,9 @@ internal sealed partial class RequestService(
         if (request is null)
             return NotFound<long?>();
         if (request.Status != MediaRequestStatus.Failed)
-            return request.Version == readVersion ? InvalidState<long?>("Only failed requests can be retried.") : Conflict<long?>();
+            return request.Version == readVersion
+                ? InvalidState<long?>("Only failed requests can be retried.", ProblemText.Of("problems.media_request.invalid_state.retry"))
+                : Conflict<long?>();
         var resolved = await ResolveTargetAsync(db, state, request, cancellationToken).ConfigureAwait(false);
         if (resolved?.ServiceId != lockedService)
             return null;
@@ -604,7 +615,7 @@ internal sealed partial class RequestService(
     private async Task<RequestResult<RequestView>> PublishAsync(RequestResult<Decided> result, CancellationToken cancellationToken)
     {
         if (result.Value is not { } decided)
-            return Fail<RequestView>(result.Status, result.Code!, result.Message!);
+            return RequestResult<RequestView>.FailFrom(result);
         await PublishAsync(decided.Outcome, cancellationToken).ConfigureAwait(false);
         return decided.View;
     }
@@ -614,10 +625,11 @@ internal sealed partial class RequestService(
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(input);
         if (!actor.IsAdmin)
-            return Fail<RequestView>(StatusCodes.Status403Forbidden, RequestErrors.Forbidden, "Only admins decline requests.");
+            return AdminOnly<RequestView>("Only admins decline requests.");
         var reason = string.IsNullOrWhiteSpace(input.Reason) ? null : input.Reason.Trim();
         if (reason is { Length: > MediaRequest.MaxDeclineReasonLength })
-            return Invalid<RequestView>($"The reason has at most {MediaRequest.MaxDeclineReasonLength} characters.");
+            return Invalid<RequestView>($"The reason has at most {MediaRequest.MaxDeclineReasonLength} characters.",
+                ProblemText.Of("problems.request.invalid.requests_decline_reason", ("max", MediaRequest.MaxDeclineReasonLength)));
         MediaRequest request;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -627,7 +639,7 @@ internal sealed partial class RequestService(
             if (found.Version != input.Version)
                 return Conflict<RequestView>();
             if (found.Status is not (MediaRequestStatus.Pending or MediaRequestStatus.Failed))
-                return InvalidState<RequestView>("Only pending or failed requests can be declined.");
+                return InvalidState<RequestView>("Only pending or failed requests can be declined.", ProblemText.Of("problems.media_request.invalid_state.decline"));
             found.Status = MediaRequestStatus.Declined;
             found.DecidedByUserId = actor.UserId;
             found.DecidedAt = Now();
@@ -667,7 +679,7 @@ internal sealed partial class RequestService(
                 if ((await ResolveTargetAsync(db, state, request, ct).ConfigureAwait(false))?.ServiceId != service)
                     return null;
                 if (!actor.IsAdmin && request.Status is not (MediaRequestStatus.Pending or MediaRequestStatus.Failed))
-                    return InvalidState<bool>("You can cancel only pending or failed requests.");
+                    return InvalidState<bool>("You can cancel only pending or failed requests.", ProblemText.Of("problems.media_request.invalid_state.withdraw"));
                 if (await db.MediaRequests.Where(r => r.Id == requestId && r.Version == request.Version).ExecuteDeleteAsync(ct).ConfigureAwait(false) == 0)
                     return Conflict<bool>();
                 return RequestResult<bool>.Ok(true);
@@ -683,9 +695,9 @@ internal sealed partial class RequestService(
     {
         ArgumentNullException.ThrowIfNull(actor);
         if (scope == RequestScope.All && !actor.IsAdmin)
-            return Fail<RequestPage>(StatusCodes.Status403Forbidden, RequestErrors.Forbidden, "Only admins list the requests of every user.");
+            return AdminOnly<RequestPage>("Only admins list the requests of every user.");
         if (page < 1 || !Enum.IsDefined(scope) || (status is { } s && !Enum.IsDefined(s)))
-            return Invalid<RequestPage>("Unknown scope or status, or page below 1.");
+            return Invalid<RequestPage>("Unknown scope or status, or page below 1.", ProblemText.Of("problems.request.invalid.requests_list"));
         List<MediaRequest> rows;
         int total;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
@@ -713,7 +725,7 @@ internal sealed partial class RequestService(
     {
         ArgumentNullException.ThrowIfNull(actor);
         if (!Enum.IsDefined(kind))
-            return Invalid<RequestOptions>("kind is movie or show.");
+            return Invalid<RequestOptions>("kind is movie or show.", ProblemText.Of("problems.request.invalid.requests_kind"));
         var principal = await PrincipalAsync(actor, cancellationToken).ConfigureAwait(false);
         if (principal is null || !RequestRights.MayUseAdvanced(principal))
             return Fail<RequestOptions>(StatusCodes.Status403Forbidden, RequestErrors.AdvancedForbidden, "The request options need the advanced right.");
@@ -784,7 +796,8 @@ internal sealed partial class RequestService(
             }
             LogStartOver(logger, context.Operation, context.CatalogueId.ToString());
         }
-        return Fail<T>(StatusCodes.Status409Conflict, RequestErrors.VersionConflict, "The request target moved to another service meanwhile. Try again.");
+        return Fail<T>(StatusCodes.Status409Conflict, RequestErrors.VersionConflict, "The request target moved to another service meanwhile. Try again.",
+            ProblemText.Of("problems.item.conflict.requests_target_moved"));
     }
 
     private static string[] SendKeys(Guid? service, CatalogueId catalogueId) =>
@@ -848,14 +861,18 @@ internal sealed partial class RequestService(
             return (null, null);
         if (!backend.Backend.SupportsAdvancedOptions)
         {
+            var text = ProblemText.Of("problems.media_request.advanced_unsupported");
             return (null, Fail<bool>(StatusCodes.Status400BadRequest, RequestErrors.AdvancedUnsupported,
-                "The request backend of this request target takes no quality profile, root folder or tags."));
+                "The request backend of this request target takes no quality profile, root folder or tags.", text,
+                [.. AdvancedFieldNames(overrides).Select(name => new ProblemField(name, text))]));
         }
         var validation = backend.Backend.ValidateOverrides(overrides.Write());
         if (!validation.IsValid)
         {
             var code = backend.Info.BuiltIn || validation.Code == GuardFailedCode ? validation.Code! : backend.Info.AddonId + "." + validation.Code;
-            return (null, Fail<bool>(StatusCodes.Status400BadRequest, code, validation.Message ?? "The request backend refused the overrides."));
+            var refusal = backend.Info.BuiltIn && backend.Backend is IBuiltInRequestBackend builtIn ? builtIn.ExplainOverrides(overrides.Write()) : null;
+            return (null, Fail<bool>(StatusCodes.Status400BadRequest, code, validation.Message ?? "The request backend refused the overrides.",
+                refusal?.Text, refusal?.Field is { } field ? [field] : null));
         }
         return (IsEmptyObject(validation.NormalizedJson!) ? null : validation.NormalizedJson, null);
     }
@@ -897,16 +914,59 @@ internal sealed partial class RequestService(
 
     private DateTimeOffset Now() => SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
 
+    private const string SeasonsField = "seasons";
+
     private static RequestResult<T> Fail<T>(int status, string code, string message) => RequestResult<T>.Fail(status, code, message);
 
-    private static RequestResult<T> Invalid<T>(string message) => Fail<T>(StatusCodes.Status400BadRequest, RequestCodes.BadRequest, message);
+    private static RequestResult<T> Fail<T>(int status, string code, string message, ProblemText? text, IReadOnlyList<ProblemField>? fields = null) =>
+        RequestResult<T>.Fail(status, code, message, text, fields);
+
+    private static RequestResult<T> Invalid<T>(string message, ProblemText text, IReadOnlyList<ProblemField>? fields = null) =>
+        Fail<T>(StatusCodes.Status400BadRequest, RequestCodes.BadRequest, message, text, fields);
+
+    private static RequestResult<T> MovieSeasons<T>()
+    {
+        var text = ProblemText.Of("problems.request.invalid.requests_movie_seasons");
+        return Invalid<T>("A movie request has no seasons.", text, [new ProblemField(SeasonsField, text)]);
+    }
+
+    private static RequestResult<T> SeasonInvalid<T>()
+    {
+        var text = ProblemText.Of("problems.media_request.season_invalid");
+        return Fail<T>(StatusCodes.Status400BadRequest, RequestErrors.SeasonInvalid, "List at least one season that exists at TMDB.", text,
+            [new ProblemField(SeasonsField, text)]);
+    }
+
+    private static RequestResult<T> Forbidden<T>(bool is4K) =>
+        is4K
+            ? Fail<T>(StatusCodes.Status403Forbidden, RequestErrors.Forbidden, "You may not request 4K.", ProblemText.Of("problems.media_request.forbidden.uhd"))
+            : Fail<T>(StatusCodes.Status403Forbidden, RequestErrors.Forbidden, "You may not request titles.");
+
+    private static RequestResult<T> AdminOnly<T>(string message) =>
+        Fail<T>(StatusCodes.Status403Forbidden, RequestErrors.Forbidden, message, ProblemText.Of("problems.media_request.forbidden.admin_only"));
+
+    /// <summary>The catalogue's refusal of the title with the catalogue's own text and fields.</summary>
+    private static RequestResult<T> TitleFailed<T>(RequestResult<DiscoverTitle> found) =>
+        Fail<T>(found.Status, found.Code ?? RequestErrors.NotFound, found.Message ?? "The title cannot be read.", found.Text, found.Fields);
+
+    /// <summary>The body paths of the advanced fields a request sets (<c>createRequest</c> and <c>approveRequest</c> use the same names).</summary>
+    private static IEnumerable<string> AdvancedFieldNames(RequestAdvancedFields overrides)
+    {
+        if (overrides.QualityProfileId is not null)
+            yield return "qualityProfileId";
+        if (overrides.RootFolderPath is not null)
+            yield return "rootFolderPath";
+        if (overrides.Tags is not null)
+            yield return "tags";
+    }
 
     private static RequestResult<T> NotFound<T>() => Fail<T>(StatusCodes.Status404NotFound, RequestErrors.NotFound, "Request not found.");
 
     private static RequestResult<T> Conflict<T>() =>
         Fail<T>(StatusCodes.Status409Conflict, RequestErrors.VersionConflict, "The request changed meanwhile. Reload it and try again.");
 
-    private static RequestResult<T> InvalidState<T>(string message) => Fail<T>(StatusCodes.Status409Conflict, RequestErrors.InvalidState, message);
+    private static RequestResult<T> InvalidState<T>(string message, ProblemText text) =>
+        Fail<T>(StatusCodes.Status409Conflict, RequestErrors.InvalidState, message, text);
 
     private static RequestResult<T> Duplicate<T>() =>
         Fail<T>(StatusCodes.Status409Conflict, RequestErrors.Duplicate, "This title is already requested in this quality.");
@@ -919,10 +979,12 @@ internal sealed partial class RequestService(
 
     /// <summary>Decision 10: no active request backend, or the request's service is not active (ADDONS.md 9.2).</summary>
     private static RequestResult<T> NoBackend<T>() =>
-        Fail<T>(StatusCodes.Status409Conflict, CatalogueErrors.FeatureUnavailable, "No request backend serves this request now.");
+        Fail<T>(StatusCodes.Status409Conflict, CatalogueErrors.FeatureUnavailable, "No request backend serves this request now.",
+            ProblemText.Of("problems.feature.unavailable.requests_no_backend"));
 
     private static RequestResult<T> NoTarget<T>(bool is4K) =>
-        Fail<T>(StatusCodes.Status409Conflict, RequestErrors.NoTarget, $"There is no default request target for {(is4K ? "4K" : "standard")} quality.");
+        Fail<T>(StatusCodes.Status409Conflict, RequestErrors.NoTarget, $"There is no default request target for {(is4K ? "4K" : "standard")} quality.",
+            is4K ? ProblemText.Of("problems.media_request.no_target.uhd") : ProblemText.Of("problems.media_request.no_target.standard"));
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Request {RequestId}: sending failed ({Code})")]
     private static partial void LogSendFailed(ILogger logger, Guid requestId, string code);

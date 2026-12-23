@@ -8,6 +8,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Metadata.Images;
@@ -70,12 +71,15 @@ public sealed class AdminContentService(
     {
         ArgumentNullException.ThrowIfNull(query);
         if (query.Page < 1)
-            return ItemResult<AdminContentPage>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, "page must be 1 or more.");
+            return ItemResult<AdminContentPage>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, "page must be 1 or more.",
+                ProblemText.Of("problems.item.field_invalid.admin_content_page"));
         if (query.PageSize is < 1 or > MaxPageSize)
-            return ItemResult<AdminContentPage>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"pageSize must be between 1 and {MaxPageSize}.");
+            return ItemResult<AdminContentPage>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"pageSize must be between 1 and {MaxPageSize}.",
+                ProblemText.Of("problems.item.field_invalid.admin_content_page_size", ("max", MaxPageSize)));
         var text = query.Query?.Trim();
         if (text is { Length: > MaxQueryLength })
-            return ItemResult<AdminContentPage>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"query must have at most {MaxQueryLength} characters.");
+            return ItemResult<AdminContentPage>.Fail(StatusCodes.Status400BadRequest, ItemErrors.FieldInvalid, $"query must have at most {MaxQueryLength} characters.",
+                ProblemText.Of("problems.item.field_invalid.admin_content_query_length", ("max", MaxQueryLength)));
 
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         if (query.LibraryId is { } libraryId && !await db.Libraries.AnyAsync(l => l.Id == libraryId, cancellationToken).ConfigureAwait(false))

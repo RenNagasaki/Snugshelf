@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
 using Microsoft.Net.Http.Headers;
 using Snugshelf.Addons.Abstractions.Http;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data.Addons;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Registries;
@@ -106,10 +107,10 @@ public sealed class AddonEndpointInvoker(IOptions<Microsoft.AspNetCore.Http.Json
         {
             result = await descriptor.Handler(request).ConfigureAwait(false);
         }
-        catch (JsonException e)
+        catch (JsonException)
         {
             await ApiProblem.WriteAsync(context, StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The body is no valid JSON for this endpoint.",
-                e.Message).ConfigureAwait(false);
+                text: ProblemText.Of("problems.request.invalid.addons_body_json")).ConfigureAwait(false);
             return;
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
@@ -125,8 +126,9 @@ public sealed class AddonEndpointInvoker(IOptions<Microsoft.AspNetCore.Http.Json
 #pragma warning restore CA1031
         {
             guard.Report(addon.Id, $"endpoint {descriptor}", e);
-            await ApiProblem.WriteAsync(context, StatusCodes.Status500InternalServerError, ProblemCodes.InternalError,
-                "The addon endpoint failed.", addon.Id).ConfigureAwait(false);
+            await ApiProblem.Create(StatusCodes.Status500InternalServerError, ProblemCodes.InternalError, "The addon endpoint failed.",
+                text: ProblemText.Of("problems.server.internal_error.addons_endpoint_failed"), extensions: AddonErrors.Concerning(addon.Id))
+                .ExecuteAsync(context).ConfigureAwait(false);
             return;
         }
         await WriteAsync(context, addon.Id, result).ConfigureAwait(false);
@@ -145,12 +147,12 @@ public sealed class AddonEndpointInvoker(IOptions<Microsoft.AspNetCore.Http.Json
                 context.Response.StatusCode = status.StatusCode;
                 break;
             case AddonProblemResult problem:
-                await ApiProblem.WriteAsync(context, problem.StatusCode, addonId + "." + problem.Code, ReasonPhrases.GetReasonPhrase(problem.StatusCode),
+                await ApiProblem.WriteAddonAsync(context, problem.StatusCode, addonId + "." + problem.Code, ReasonPhrases.GetReasonPhrase(problem.StatusCode),
                     problem.Detail).ConfigureAwait(false);
                 break;
             case AddonStoreLimitResult:
-                await ApiProblem.WriteAsync(context, StatusCodes.Status409Conflict, AddonStoreErrors.StoreLimit, "The addon's store limit is reached.",
-                    addonId).ConfigureAwait(false);
+                await ApiProblem.Create(StatusCodes.Status409Conflict, AddonStoreErrors.StoreLimit, "The addon's store limit is reached.",
+                    text: ProblemText.Of("problems.addon.store_limit"), extensions: AddonErrors.Concerning(addonId)).ExecuteAsync(context).ConfigureAwait(false);
                 break;
             case AddonImageResult image:
                 await WriteImageAsync(context, addonId, image).ConfigureAwait(false);

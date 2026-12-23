@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data.LiveTv;
 
 namespace Snugshelf.Streaming.LiveTv.Schedule.Api;
@@ -33,7 +34,7 @@ public sealed partial class LiveTvChannelService
         if (!allowed)
         {
             return LiveTvResult<IReadOnlyList<LiveTvUserView>>.Fail(StatusCodes.Status403Forbidden, LiveTvErrors.EditForbidden,
-                "Only admins, channel creators and channel owners read the user directory.");
+                "Only admins, channel creators and channel owners read the user directory.", ProblemText.Of("problems.channel.edit_forbidden.user_directory"));
         }
         var users = await db.Users.AsNoTracking().Where(IsActiveUser).OrderBy(u => u.NameKey)
             .Select(u => new LiveTvUserView(u.Id, u.Name)).ToListAsync(cancellationToken).ConfigureAwait(false);

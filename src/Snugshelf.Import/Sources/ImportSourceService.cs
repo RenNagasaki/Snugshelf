@@ -9,6 +9,7 @@ using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Paths;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Scheduling;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
@@ -19,10 +20,13 @@ using Snugshelf.Import.Sources.Jobs;
 namespace Snugshelf.Import.Sources;
 
 /// <summary>Ergebnis eines Aufrufs des Quellen-Dienstes: Wert und HTTP-Status oder ein Fehler mit Code aus <see cref="ImportErrors"/>.</summary>
-public sealed record ImportResult<T>(T? Value, int Status, string? Code = null, string? Message = null)
+public sealed record ImportResult<T>(T? Value, int Status, string? Code = null, string? Message = null, ProblemText? Text = null,
+    IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
     where T : class
 {
     public static ImportResult<T> Fail(int status, string code, string message) => new(null, status, code, message);
+
+    public static ImportResult<T> Fail(int status, string code, string message, ProblemText? text) => new(null, status, code, message, text);
 
     public static ImportResult<T> Ok(T value, int status = StatusCodes.Status200OK) => new(value, status);
 }
@@ -54,6 +58,8 @@ public sealed class ImportSourceService(
     public const string BadRequestCode = "request.invalid";
 
     public const int MaxPathMappings = 50;
+
+    public const int MaxNameLength = 200;
 
     public const int MinImportAgeHours = 1;
 
@@ -103,7 +109,8 @@ public sealed class ImportSourceService(
     {
         ArgumentNullException.ThrowIfNull(input);
         if (input.Type is null || registry.Find(input.Type) is null)
-            return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, ImportErrors.SourceTypeUnknown, $"No import source of type '{input.Type}'.");
+            return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, ImportErrors.SourceTypeUnknown, $"No import source of type '{input.Type}'.",
+                ProblemText.Of("problems.import.source_type_unknown.admin"));
         if (await HandleAsync(input.Type, cancellationToken).ConfigureAwait(false) is not { } handle)
             return Unavailable<ImportSourceView>(input.Type);
         if (Name(input.Name) is not { } name)
@@ -111,7 +118,7 @@ public sealed class ImportSourceService(
         if (ParseUrl(input.Url) is not { } url)
             return BadUrl<ImportSourceView>();
         if (CheckAgeHours(input.MaxImportAgeHours) is { } ageError)
-            return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, BadRequestCode, ageError);
+            return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, BadRequestCode, ageError, AgeHoursText);
         string? schedule = null;
         if (input.Schedule is not null)
         {
@@ -134,7 +141,7 @@ public sealed class ImportSourceService(
         var stored = new SourceConnection(url, Token(input.Token));
         var tested = await TestConnectionAsync(db, source, handle.Source, stored, cancellationToken).ConfigureAwait(false);
         if (tested.Error is { } testError)
-            return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, testError.Code, testError.Message);
+            return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, testError.Code, testError.Message, testError.Text);
         var info = tested.Info!;
 
         switch (await guard.CheckNewAsync(db, source.Type, info.SourceInstanceKey, cancellationToken).ConfigureAwait(false))
@@ -142,7 +149,8 @@ public sealed class ImportSourceService(
             case SourceInstanceCheck.Exists:
                 return Fail<ImportSourceView>(StatusCodes.Status409Conflict, ImportErrors.SourceExists, "A source for this server already exists.");
             case SourceInstanceCheck.Archived:
-                return Fail<ImportSourceView>(StatusCodes.Status409Conflict, ImportErrors.SourceArchived, "This server belongs to an archived source. Reactivate it instead.");
+                return Fail<ImportSourceView>(StatusCodes.Status409Conflict, ImportErrors.SourceArchived, "This server belongs to an archived source. Reactivate it instead.",
+                    ProblemText.Of("problems.import.source_archived.same_server"));
         }
         source.SourceInstanceKey = info.SourceInstanceKey;
         source.Platform = info.Platform;
@@ -153,7 +161,7 @@ public sealed class ImportSourceService(
 
         db.ImportSources.Add(source);
         if (await ReplaceLibrariesAsync(db, kinds, source.Id, input.Libraries ?? [], cancellationToken).ConfigureAwait(false) is { } libraryError)
-            return Fail<ImportSourceView>(libraryError.Status, libraryError.Code, libraryError.Message);
+            return Fail<ImportSourceView>(libraryError.Status, libraryError.Code, libraryError.Message, libraryError.Text);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return ImportResult<ImportSourceView>.Ok(await ViewAsync(db, source, true, cancellationToken).ConfigureAwait(false), StatusCodes.Status201Created);
     }
@@ -180,7 +188,8 @@ public sealed class ImportSourceService(
             source.Name = name;
         }
         if (input.Schedule is not null && input.ClearSchedule)
-            return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, BadRequestCode, "Give either schedule or clearSchedule.");
+            return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, BadRequestCode, "Give either schedule or clearSchedule.",
+                ProblemText.Of("problems.request.invalid.import_schedule_or_clear"));
         if (input.Schedule is not null)
         {
             if (!CronPlan.TryParse(input.Schedule, out var plan, out var cronError))
@@ -190,7 +199,7 @@ public sealed class ImportSourceService(
         if (input.ClearSchedule)
             source.Schedule = null;
         if (CheckAgeHours(input.MaxImportAgeHours) is { } ageError)
-            return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, BadRequestCode, ageError);
+            return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, BadRequestCode, ageError, AgeHoursText);
         if (input.MaxImportAgeHours is { } hours)
             source.MaxImportAgeHours = hours;
         if (input.ParallelMode is { } parallel)
@@ -203,11 +212,12 @@ public sealed class ImportSourceService(
             if (input.Url is not null && (url = ParseUrl(input.Url)) is null)
                 return BadUrl<ImportSourceView>();
             if (url is null)
-                return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, ImportErrors.SourceUnreachable, "The stored connection cannot be read, give the URL again.");
+                return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, ImportErrors.SourceUnreachable, "The stored connection cannot be read, give the URL again.",
+                    ProblemText.Of("problems.import.source_unreachable.stored_connection"));
             var stored = new SourceConnection(url, input.Token is not null ? Token(input.Token) : current?.Token);
             var tested = await TestConnectionAsync(db, source, handle.Source, stored, cancellationToken).ConfigureAwait(false);
             if (tested.Error is { } testError)
-                return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, testError.Code, testError.Message);
+                return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, testError.Code, testError.Message, testError.Text);
             if (InstanceProblem<ImportSourceView>(await guard.CheckExistingAsync(db, source, tested.Info!.SourceInstanceKey, input.AcceptNewInstance, cancellationToken)
                 .ConfigureAwait(false)) is { } instanceError)
                 return instanceError;
@@ -223,7 +233,7 @@ public sealed class ImportSourceService(
         }
         if (input.Libraries is not null
             && await ReplaceLibrariesAsync(db, kinds, source.Id, input.Libraries, cancellationToken).ConfigureAwait(false) is { } libraryError)
-            return Fail<ImportSourceView>(libraryError.Status, libraryError.Code, libraryError.Message);
+            return Fail<ImportSourceView>(libraryError.Status, libraryError.Code, libraryError.Message, libraryError.Text);
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return ImportResult<ImportSourceView>.Ok(await ViewAsync(db, source, true, cancellationToken).ConfigureAwait(false));
@@ -285,7 +295,7 @@ public sealed class ImportSourceService(
         }
         var tested = await TestConnectionAsync(db, source, handle.Source, stored, cancellationToken).ConfigureAwait(false);
         if (tested.Error is { } testError)
-            return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, testError.Code, testError.Message);
+            return Fail<ImportSourceView>(StatusCodes.Status400BadRequest, testError.Code, testError.Message, testError.Text);
         var check = await guard.CheckExistingAsync(db, source, tested.Info!.SourceInstanceKey, input.AcceptNewInstance, cancellationToken).ConfigureAwait(false);
         if (InstanceProblem<ImportSourceView>(check) is { } instanceError)
             return instanceError;
@@ -309,7 +319,7 @@ public sealed class ImportSourceService(
             return NotFound<ImportSourceTestView>();
         var reached = await ReachAsync(db, source, cancellationToken).ConfigureAwait(false);
         if (reached.Error is { } error)
-            return ImportResult<ImportSourceTestView>.Fail(error.Status, error.Code, error.Message);
+            return ImportResult<ImportSourceTestView>.Fail(error.Status, error.Code, error.Message, error.Text);
         SourceInfo info;
         try
         {
@@ -317,7 +327,7 @@ public sealed class ImportSourceService(
         }
         catch (SourceUnavailableException e)
         {
-            return ImportResult<ImportSourceTestView>.Fail(StatusCodes.Status400BadRequest, e.Code, e.Message);
+            return ImportResult<ImportSourceTestView>.Fail(StatusCodes.Status400BadRequest, e.Code, e.Message, AdminSourceText(e.Code));
         }
         var matches = await guard.CheckExistingAsync(db, source, info.SourceInstanceKey, acceptNewInstance: false, cancellationToken).ConfigureAwait(false)
             == SourceInstanceCheck.Ok;
@@ -337,7 +347,7 @@ public sealed class ImportSourceService(
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var read = await ReadAccountsAsync(db, id, cancellationToken).ConfigureAwait(false);
         if (read.Error is { } error)
-            return ImportResult<IReadOnlyList<ImportAccountView>>.Fail(error.Status, error.Code, error.Message);
+            return ImportResult<IReadOnlyList<ImportAccountView>>.Fail(error.Status, error.Code, error.Message, error.Text);
         return ImportResult<IReadOnlyList<ImportAccountView>>.Ok(await AccountViewsAsync(db, id, read.Accounts!, time.GetUtcNow(), cancellationToken).ConfigureAwait(false));
     }
 
@@ -351,19 +361,23 @@ public sealed class ImportSourceService(
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var read = await MappingAccountsAsync(db, id, cancellationToken).ConfigureAwait(false);
         if (read.Error is { } error)
-            return ImportResult<IReadOnlyList<ImportAccountView>>.Fail(error.Status, error.Code, error.Message);
+            return ImportResult<IReadOnlyList<ImportAccountView>>.Fail(error.Status, error.Code, error.Message, error.Text);
         var assignments = input.Accounts ?? [];
         var known = read.Accounts!.Select(a => a.Key).ToHashSet(StringComparer.Ordinal);
         if (assignments.Any(a => a?.SourceAccountKey is null))
-            return ImportResult<IReadOnlyList<ImportAccountView>>.Fail(StatusCodes.Status400BadRequest, BadRequestCode, "Every entry needs a sourceAccountKey.");
+            return ImportResult<IReadOnlyList<ImportAccountView>>.Fail(StatusCodes.Status400BadRequest, BadRequestCode, "Every entry needs a sourceAccountKey.",
+                ProblemText.Of("problems.request.invalid.import_account_key_missing"));
         if (assignments.GroupBy(a => a.SourceAccountKey, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } twice)
-            return ImportResult<IReadOnlyList<ImportAccountView>>.Fail(StatusCodes.Status400BadRequest, BadRequestCode, $"The account '{twice.Key}' is given twice.");
+            return ImportResult<IReadOnlyList<ImportAccountView>>.Fail(StatusCodes.Status400BadRequest, BadRequestCode, $"The account '{twice.Key}' is given twice.",
+                ProblemText.Of("problems.request.invalid.import_account_twice"));
         if (assignments.FirstOrDefault(a => !known.Contains(a.SourceAccountKey)) is { } unknown)
-            return ImportResult<IReadOnlyList<ImportAccountView>>.Fail(StatusCodes.Status400BadRequest, BadRequestCode, $"The source has no account '{unknown.SourceAccountKey}'.");
+            return ImportResult<IReadOnlyList<ImportAccountView>>.Fail(StatusCodes.Status400BadRequest, BadRequestCode, $"The source has no account '{unknown.SourceAccountKey}'.",
+                ProblemText.Of("problems.request.invalid.import_account_unknown"));
         var userIds = assignments.Where(a => a.UserId is not null).Select(a => a.UserId!.Value).Distinct().ToList();
         var existing = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id) && !u.IsSystem).CountAsync(cancellationToken).ConfigureAwait(false);
         if (existing != userIds.Count)
-            return ImportResult<IReadOnlyList<ImportAccountView>>.Fail(StatusCodes.Status400BadRequest, BadRequestCode, "Unknown user in the mapping.");
+            return ImportResult<IReadOnlyList<ImportAccountView>>.Fail(StatusCodes.Status400BadRequest, BadRequestCode, "Unknown user in the mapping.",
+                ProblemText.Of("problems.request.invalid.import_user_unknown"));
 
         var keys = assignments.Select(a => a.SourceAccountKey).ToList();
         var stored = await db.ImportAccountMaps.Where(m => m.ImportSourceId == id && keys.Contains(m.SourceAccountKey))
@@ -382,7 +396,7 @@ public sealed class ImportSourceService(
             await AccountViewsAsync(db, id, accounts, time.GetUtcNow(), cancellationToken, suggest: !fromMaps).ConfigureAwait(false));
     }
 
-    private sealed record Failure(int Status, string Code, string Message);
+    private sealed record Failure(int Status, string Code, string Message, ProblemText? Text = null);
 
     private sealed record Reached(ImportSourceHandle? Handle, SourceConnection? Connection, Failure? Error);
 
@@ -406,7 +420,8 @@ public sealed class ImportSourceService(
             return new(null, null, UnavailableFailure(source.Type));
         var connection = await connections.ResolveAsync(db, source, cancellationToken).ConfigureAwait(false);
         return connection is null
-            ? new(null, null, new(StatusCodes.Status400BadRequest, ImportErrors.SourceUnreachable, "The stored connection cannot be read."))
+            ? new(null, null, new(StatusCodes.Status400BadRequest, ImportErrors.SourceUnreachable, "The stored connection cannot be read.",
+                ProblemText.Of("problems.import.source_unreachable.stored_connection")))
             : new(handle, connection, null);
     }
 
@@ -447,7 +462,7 @@ public sealed class ImportSourceService(
         }
         catch (SourceUnavailableException e)
         {
-            return new(null, null, new(StatusCodes.Status400BadRequest, e.Code, e.Message));
+            return new(null, null, new(StatusCodes.Status400BadRequest, e.Code, e.Message, AdminSourceText(e.Code)));
         }
     }
 
@@ -461,7 +476,7 @@ public sealed class ImportSourceService(
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var read = await ReadAccountsAsync(db, id, cancellationToken).ConfigureAwait(false);
         if (read.Error is { } error)
-            return ImportResult<AccountInvitationDraft>.Fail(error.Status, error.Code, error.Message);
+            return ImportResult<AccountInvitationDraft>.Fail(error.Status, error.Code, error.Message, error.Text);
         if (read.Accounts!.FirstOrDefault(a => a.Key == accountKey) is not { } account)
             return ImportResult<AccountInvitationDraft>.Fail(StatusCodes.Status404NotFound, ImportErrors.AccountNotFound, $"The source has no account '{accountKey}'.");
         if (await db.ImportAccountMaps.AsNoTracking().AnyAsync(m => m.ImportSourceId == id && m.SourceAccountKey == accountKey && m.UserId != null, cancellationToken).ConfigureAwait(false))
@@ -530,7 +545,7 @@ public sealed class ImportSourceService(
         }
         catch (SourceUnavailableException e)
         {
-            return new(null, new(StatusCodes.Status400BadRequest, e.Code, e.Message));
+            return new(null, new(StatusCodes.Status400BadRequest, e.Code, e.Message, AdminSourceText(e.Code)));
         }
     }
 
@@ -570,19 +585,23 @@ public sealed class ImportSourceService(
     private static async Task<Failure?> ReplaceLibrariesAsync(SnugshelfDbContext db, IItemKinds kinds, Guid sourceId, IReadOnlyList<ImportSourceLibraryView> libraries, CancellationToken cancellationToken)
     {
         if (libraries.Any(l => l is null || string.IsNullOrWhiteSpace(l.SourceLibraryKey)))
-            return new(StatusCodes.Status400BadRequest, BadRequestCode, "Every library mapping needs a sourceLibraryKey and a libraryId.");
+            return new(StatusCodes.Status400BadRequest, BadRequestCode, "Every library mapping needs a sourceLibraryKey and a libraryId.",
+                ProblemText.Of("problems.request.invalid.import_library_key_missing"));
         if (libraries.GroupBy(l => l.SourceLibraryKey, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } twice)
             return new(StatusCodes.Status409Conflict, ImportErrors.SourceLibraryMapped, $"The source library '{twice.Key}' is mapped twice.");
         var ids = libraries.Select(l => l.LibraryId).Distinct().ToList();
         var types = await db.Libraries.AsNoTracking().Where(l => ids.Contains(l.Id) && l.DeletingAt == null).Select(l => l.Type)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         if (types.Count != ids.Count)
-            return new(StatusCodes.Status400BadRequest, BadRequestCode, "Unknown library in the mapping.");
+            return new(StatusCodes.Status400BadRequest, BadRequestCode, "Unknown library in the mapping.",
+                ProblemText.Of("problems.request.invalid.import_library_unknown"));
         var targets = kinds.LibraryTypesWith(ItemKindFlags.Listed);
         if (types.Any(t => t != LibraryTypeNames.YouTube && !targets.Contains(t, StringComparer.Ordinal)))
-            return new(StatusCodes.Status400BadRequest, BadRequestCode, "A clips library cannot receive imported history.");
+            return new(StatusCodes.Status400BadRequest, BadRequestCode, "A clips library cannot receive imported history.",
+                ProblemText.Of("problems.request.invalid.import_library_clips"));
         if (types.Contains(LibraryTypeNames.YouTube))
-            return new(StatusCodes.Status400BadRequest, BadRequestCode, "A YouTube library cannot receive imported history.");
+            return new(StatusCodes.Status400BadRequest, BadRequestCode, "A YouTube library cannot receive imported history.",
+                ProblemText.Of("problems.request.invalid.import_library_youtube"));
         var existing = await db.ImportSourceLibraries.Where(l => l.ImportSourceId == sourceId).ToListAsync(cancellationToken).ConfigureAwait(false);
         db.ImportSourceLibraries.RemoveRange(existing.Where(e => !libraries.Any(l => l.SourceLibraryKey == e.SourceLibraryKey)));
         foreach (var library in libraries)
@@ -624,14 +643,15 @@ public sealed class ImportSourceService(
             SourceInstanceCheck.Mismatch => Fail<T>(StatusCodes.Status409Conflict, ImportErrors.SourceInstanceMismatch,
                 "Another server answers at this URL. Confirm with acceptNewInstance after a move of the source server."),
             SourceInstanceCheck.Exists => Fail<T>(StatusCodes.Status409Conflict, ImportErrors.SourceExists, "Another source already belongs to this server."),
-            SourceInstanceCheck.Archived => Fail<T>(StatusCodes.Status409Conflict, ImportErrors.SourceArchived, "An archived source belongs to this server."),
+            SourceInstanceCheck.Archived => Fail<T>(StatusCodes.Status409Conflict, ImportErrors.SourceArchived, "An archived source belongs to this server.",
+                ProblemText.Of("problems.import.source_archived.same_server")),
             _ => null,
         };
 
     private static string? Name(string? name)
     {
         var trimmed = name?.Trim() ?? string.Empty;
-        return trimmed.Length is 0 or > 200 ? null : trimmed;
+        return trimmed.Length is 0 or > MaxNameLength ? null : trimmed;
     }
 
     private static Uri? ParseUrl(string? url)
@@ -646,29 +666,47 @@ public sealed class ImportSourceService(
     private static string? CheckAgeHours(int? hours) =>
         hours is { } h && (h < MinImportAgeHours || h > MaxImportAgeHours) ? $"maxImportAgeHours is {MinImportAgeHours} to {MaxImportAgeHours}." : null;
 
-    private static ImportResult<T> Fail<T>(int status, string code, string message)
-        where T : class => ImportResult<T>.Fail(status, code, message);
+    private static ProblemText AgeHoursText => ProblemText.Of("problems.request.invalid.import_age_hours", ("min", MinImportAgeHours), ("max", MaxImportAgeHours));
+
+    /// <summary>
+    /// The admin wording of a source outage the test, accounts and invitation calls answer; the defaults of these codes
+    /// carry the user wording of the self-import. An addon-coded outage keeps its addon text (D168).
+    /// </summary>
+    private static ProblemText? AdminSourceText(string code) => code switch
+    {
+        ImportErrors.SourceUnreachable => ProblemText.Of("problems.import.source_unreachable.admin"),
+        ImportErrors.SourceUnauthorized => ProblemText.Of("problems.import.source_unauthorized.admin"),
+        ImportErrors.SourceBadResponse => ProblemText.Of("problems.import.source_bad_response.admin"),
+        ImportErrors.SourceFailed => ProblemText.Of("problems.import.source_failed.admin"),
+        _ => null,
+    };
+
+    private static ImportResult<T> Fail<T>(int status, string code, string message, ProblemText? text = null)
+        where T : class => ImportResult<T>.Fail(status, code, message, text);
 
     private static Failure UnavailableFailure(string type) =>
-        new(StatusCodes.Status409Conflict, ImportErrors.SourceTypeUnavailable, $"The import source type '{type}' is not available: its addon is disabled or missing.");
+        new(StatusCodes.Status409Conflict, ImportErrors.SourceTypeUnavailable, $"The import source type '{type}' is not available: its addon is disabled or missing.",
+            ProblemText.Of("problems.import.source_type_unavailable.admin"));
 
     private static ImportResult<T> Unavailable<T>(string type)
         where T : class
     {
         var failure = UnavailableFailure(type);
-        return Fail<T>(failure.Status, failure.Code, failure.Message);
+        return Fail<T>(failure.Status, failure.Code, failure.Message, failure.Text);
     }
 
     private static ImportResult<T> NotFound<T>()
         where T : class => Fail<T>(StatusCodes.Status404NotFound, ImportErrors.SourceNotFound, "Import source not found.");
 
     private static ImportResult<T> BadName<T>()
-        where T : class => Fail<T>(StatusCodes.Status400BadRequest, ImportErrors.NameInvalid, "The name needs 1 to 200 characters.");
+        where T : class => Fail<T>(StatusCodes.Status400BadRequest, ImportErrors.NameInvalid, "The name needs 1 to 200 characters.",
+            ProblemText.Of("problems.import.name_invalid.length", ("max", MaxNameLength)));
 
     private static ImportResult<T> BadUrl<T>()
         where T : class => Fail<T>(StatusCodes.Status400BadRequest, ImportErrors.UrlInvalid, "url is an absolute http(s) URL without credentials.");
 
     private static ImportResult<T> BadMappings<T>()
         where T : class => Fail<T>(StatusCodes.Status400BadRequest, ImportErrors.PathMappingInvalid,
-            $"Each path mapping needs a source path (from) and an absolute Snugshelf path (to), every source path once, at most {MaxPathMappings}.");
+            $"Each path mapping needs a source path (from) and an absolute Snugshelf path (to), every source path once, at most {MaxPathMappings}.",
+            ProblemText.Of("problems.import.path_mapping_invalid.limit", ("max", MaxPathMappings)));
 }

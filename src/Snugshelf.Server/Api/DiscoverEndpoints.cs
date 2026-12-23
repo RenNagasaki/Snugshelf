@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Requests;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Items;
@@ -78,20 +79,22 @@ public static class DiscoverEndpoints
         if (provider is not null)
         {
             if (string.IsNullOrWhiteSpace(provider) || string.IsNullOrWhiteSpace(list))
-                return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "provider needs a list key.");
+                return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "provider needs a list key.",
+                    text: ProblemText.Of("problems.request.invalid.discover_list_required"));
             if (await ViewerAsync(user, items, cancellationToken) is not { } listViewer)
                 return ApiProblem.NotSignedIn();
             var found = await discover.ListAsync(listViewer, provider.Trim(), list.Trim(), page, cancellationToken);
-            return found.Value is { } listView ? ImageEtag.Cached(context, listView) : ApiProblem.Create(found.Status, found.Code!, found.Message!);
+            return found.Value is { } listView ? ImageEtag.Cached(context, listView) : ApiProblem.From(found);
         }
         if (!Enum.TryParse<DiscoverCategory>(category ?? nameof(DiscoverCategory.Movies), true, out var c) || !Enum.IsDefined(c)
             || !Enum.TryParse<DiscoverList>(list ?? nameof(DiscoverList.Trending), true, out var l) || !Enum.IsDefined(l)
             || !Enum.TryParse<DiscoverKind>(kind ?? nameof(DiscoverKind.Show), true, out var k) || !Enum.IsDefined(k))
-            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Unknown category, list or kind.");
+            return ApiProblem.Create(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "Unknown category, list or kind.",
+                text: ProblemText.Of("problems.request.invalid.discover_list_unknown"));
         if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var result = await discover.ListAsync(viewer, c, l, k, page, cancellationToken);
-        return result.Value is { } view ? ImageEtag.Cached(context, view) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } view ? ImageEtag.Cached(context, view) : ApiProblem.From(result);
     }
 
     private static async Task<Ok<DiscoverListsView>> ListsAsync(DiscoverService discover, CatalogueLabels labels, IRequestLanguage language, CancellationToken cancellationToken)
@@ -121,7 +124,7 @@ public static class DiscoverEndpoints
         if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var result = await discover.TitleAsync(viewer, SnugshelfClaims.IsAdmin(user), k, id, cancellationToken);
-        return result.Value is { } view ? ImageEtag.Cached(context, view) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } view ? ImageEtag.Cached(context, view) : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<DiscoverDetailsView>, StatusCodeHttpResult, ProblemHttpResult>> DetailsAsync(
@@ -133,7 +136,7 @@ public static class DiscoverEndpoints
         if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var result = await discover.DetailsAsync(viewer, k, id, cancellationToken);
-        return result.Value is { } view ? ImageEtag.Cached(context, view) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } view ? ImageEtag.Cached(context, view) : ApiProblem.From(result);
     }
 
     private static async Task<Results<Ok<IReadOnlyList<DiscoverEntry>>, StatusCodeHttpResult, ProblemHttpResult>> WishesAsync(
@@ -150,7 +153,7 @@ public static class DiscoverEndpoints
         if (await ViewerAsync(user, items, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var result = await discover.AddAsync(viewer, request, cancellationToken);
-        return result.Value is { } entry ? TypedResults.Ok(entry) : ApiProblem.Create(result.Status, result.Code!, result.Message!);
+        return result.Value is { } entry ? TypedResults.Ok(entry) : ApiProblem.From(result);
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> RemoveAsync(
@@ -165,7 +168,8 @@ public static class DiscoverEndpoints
     }
 
     private static ProblemHttpResult InvalidTitle() =>
-        ApiProblem.Create(StatusCodes.Status400BadRequest, DiscoverService.IdInvalidCode, "kind is movie or show, catalogueId <provider>:<key> with a key its provider accepts.");
+        ApiProblem.Create(StatusCodes.Status400BadRequest, DiscoverService.IdInvalidCode, "kind is movie or show, catalogueId <provider>:<key> with a key its provider accepts.",
+            text: ProblemText.Of("problems.discover.id_invalid.title"));
 
     private static async ValueTask<ItemViewer?> ViewerAsync(ClaimsPrincipal user, ItemService items, CancellationToken cancellationToken) =>
         SnugshelfClaims.UserId(user) is { } userId ? await items.ViewerAsync(userId, SnugshelfClaims.IsAdmin(user), cancellationToken) : null;

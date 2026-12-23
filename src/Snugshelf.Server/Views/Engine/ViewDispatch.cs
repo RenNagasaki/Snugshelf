@@ -6,6 +6,8 @@ using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Addons.Abstractions.ViewContributions;
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Events;
+using Snugshelf.Core.Problems;
+using Snugshelf.Server.Addons;
 using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Views.Resolution;
@@ -182,7 +184,7 @@ public sealed class AddonViewFailedException(string addonId) : Exception($"The v
     public string AddonId { get; } = addonId;
 }
 
-/// <summary>Answers <see cref="AddonViewFailedException"/> with 500 <c>server.internal_error</c> and the addon id in <c>detail</c> (D168 (5)).</summary>
+/// <summary>Answers <see cref="AddonViewFailedException"/> with 500 <c>server.internal_error</c> and the addon id in <c>addonId</c> (D168 (5)).</summary>
 public sealed class AddonViewFailedExceptionHandler : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
@@ -190,8 +192,9 @@ public sealed class AddonViewFailedExceptionHandler : IExceptionHandler
         ArgumentNullException.ThrowIfNull(httpContext);
         if (exception is not AddonViewFailedException failure)
             return false;
-        await ApiProblem.WriteAsync(httpContext, StatusCodes.Status500InternalServerError, ProblemCodes.InternalError, "An addon view failed.",
-            failure.AddonId).ConfigureAwait(false);
+        await ApiProblem.Create(StatusCodes.Status500InternalServerError, ProblemCodes.InternalError, "An addon view failed.",
+            text: ProblemText.Of("problems.server.internal_error.addons_view_failed"), extensions: AddonErrors.Concerning(failure.AddonId))
+            .ExecuteAsync(httpContext).ConfigureAwait(false);
         return true;
     }
 }

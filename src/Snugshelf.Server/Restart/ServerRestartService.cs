@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
+using Snugshelf.Core.Problems;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
@@ -17,11 +18,19 @@ namespace Snugshelf.Server.Restart;
 /// <summary>Body of <c>POST /admin/restart</c>: the caller's password confirms the restart.</summary>
 public sealed record RestartRequest(string? Password);
 
-/// <summary>Result of a restart request: accepted, or the problem with status, code and, when throttled, the wait.</summary>
+/// <summary>
+/// Result of a restart request: accepted, or the problem with status, code, English <see cref="Title"/>, server text (D173)
+/// and, when throttled, the wait.
+/// </summary>
 public sealed record RestartOutcome(bool Accepted, int Status = StatusCodes.Status202Accepted, string? Code = null, string? Title = null,
-    TimeSpan? RetryAfter = null)
+    TimeSpan? RetryAfter = null, ProblemText? Text = null, IReadOnlyList<ProblemField>? Fields = null) : IProblemOutcome
 {
+    string? IProblemOutcome.Message => Title;
+
     public static RestartOutcome Fail(int status, string code, string title) => new(false, status, code, title);
+
+    public static RestartOutcome Fail(int status, string code, string title, ProblemText text, IReadOnlyList<ProblemField>? fields = null) =>
+        new(false, status, code, title, Text: text, Fields: fields);
 }
 
 /// <summary>The server restart of ADDONS.md 10 (work package scope item 8).</summary>
@@ -52,16 +61,19 @@ public sealed class ServerRestartService(
     public async Task<RestartOutcome> RequestAsync(Guid actorId, string? password, IPAddress? address, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(password) || password.Length > AccountRules.MaxPasswordLength)
-            return RestartOutcome.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The password is required.");
+            return RestartOutcome.Fail(StatusCodes.Status400BadRequest, ProblemCodes.BadRequest, "The password is required.",
+                ProblemText.Of("problems.request.invalid.restart_password_required"));
         if (!settings.Server.AllowRestart)
-            return RestartOutcome.Fail(StatusCodes.Status409Conflict, AddonErrors.FeatureUnavailable, "Restarting the server is switched off (Server:AllowRestart).");
+            return RestartOutcome.Fail(StatusCodes.Status409Conflict, AddonErrors.FeatureUnavailable, "Restarting the server is switched off (Server:AllowRestart).",
+                ProblemText.Of("problems.feature.unavailable.restart_switched_off"));
 
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         if (await AdminConfirmation.ConfirmAsync(db, throttle, hasher, actorId, password, address, cancellationToken).ConfigureAwait(false) is { } refused)
-            return new RestartOutcome(false, refused.Status, refused.Code, refused.Title, refused.RetryAfter);
+            return new RestartOutcome(false, refused.Status, refused.Code, refused.Title, refused.RetryAfter, refused.Text, refused.Fields);
 
         if (await db.Jobs.AsNoTracking().AnyAsync(j => j.Kind == JobKinds.Backup && j.State == JobState.Running, cancellationToken).ConfigureAwait(false))
-            return RestartOutcome.Fail(StatusCodes.Status409Conflict, AddonErrors.ServerBusy, "A backup is running; restart after it finished.");
+            return RestartOutcome.Fail(StatusCodes.Status409Conflict, AddonErrors.ServerBusy, "A backup is running; restart after it finished.",
+                ProblemText.Of("problems.server.busy.restart_backup_running"));
 
         SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.ServerRestarted, new JsonObject { ["source"] = "api" },
             ActorId: actorId, Ip: address?.ToString()), time.GetUtcNow());

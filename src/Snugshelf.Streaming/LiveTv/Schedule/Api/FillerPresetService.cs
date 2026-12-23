@@ -6,6 +6,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Data.LiveTv;
 using Snugshelf.Streaming.LiveTv.Schedule.Audience;
@@ -73,7 +74,8 @@ public sealed partial class FillerPresetService(
         ArgumentNullException.ThrowIfNull(input);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         if (!await CreatorRights.CanCreateAsync(db, viewer.UserId, viewer.IsAdmin, cancellationToken).ConfigureAwait(false))
-            return LiveTvResult<FillerPresetView>.Fail(StatusCodes.Status403Forbidden, LiveTvErrors.CreateForbidden, "You may not create filler presets.");
+            return LiveTvResult<FillerPresetView>.Fail(StatusCodes.Status403Forbidden, LiveTvErrors.CreateForbidden, "You may not create filler presets.",
+                ProblemText.Of("problems.channel.create_forbidden.filler_preset"));
         var now = time.GetUtcNow();
         var preset = new FillerPreset { OwnerUserId = viewer.UserId, CreatedAt = now, UpdatedAt = now };
         if (await ApplyAsync(db, preset, input, viewer, isNew: true, cancellationToken).ConfigureAwait(false) is { } invalid)
@@ -103,11 +105,12 @@ public sealed partial class FillerPresetService(
                 return NotFound<FillerPresetView>();
             preset = found;
             if (input.Version is not { } version)
-                return Invalid<FillerPresetView>(new FieldError("version", "The version last read is required."));
+                return Invalid<FillerPresetView>(new FieldError("version", "The version last read is required.", ProblemText.Of("problems.request.invalid.livetv_version_required")));
             if (version != preset.Version)
                 return VersionConflict<FillerPresetView>();
             if (input.Role != preset.Role && channels.Count > 0)
-                return Invalid<FillerPresetView>(new FieldError("role", "The role cannot change while a channel uses this preset."));
+                return Invalid<FillerPresetView>(new FieldError("role", "The role cannot change while a channel uses this preset.",
+                    ProblemText.Of("problems.request.invalid.livetv_filler_role_locked")));
             var owner = await visibility.GetViewerAsync(preset.OwnerUserId, cancellationToken).ConfigureAwait(false)
                 ?? new ItemViewer(preset.OwnerUserId, false, new HashSet<Guid>(), null, UnratedPolicy.Hide);
             if (await ApplyAsync(db, preset, input, owner, isNew: false, cancellationToken).ConfigureAwait(false) is { } invalid)
@@ -251,46 +254,47 @@ public sealed partial class FillerPresetService(
     {
         var name = input.Name?.Trim() ?? "";
         if (name.Length is 0 or > FillerPreset.MaxNameLength)
-            return new("name", $"1 to {FillerPreset.MaxNameLength} characters.");
+            return new("name", $"1 to {FillerPreset.MaxNameLength} characters.", LiveTvChannelService.NameLength(FillerPreset.MaxNameLength));
         if (!Enum.IsDefined(input.Role))
-            return new("role", "Unknown role.");
+            return new("role", "Unknown role.", LiveTvChannelService.UnknownChoice);
         if (!Enum.IsDefined(input.Condition))
-            return new("condition", "Unknown condition.");
+            return new("condition", "Unknown condition.", LiveTvChannelService.UnknownChoice);
         if (input.Role is FillerRole.MidRoll or FillerRole.Tail or FillerRole.Fallback && input.Condition != FillerCondition.Always)
-            return new("condition", "Mid-roll, tail and fallback presets only take the condition 'always'.");
+            return new("condition", "Mid-roll, tail and fallback presets only take the condition 'always'.", ProblemText.Of("problems.request.invalid.livetv_condition_always"));
         if (!Enum.IsDefined(input.Order))
-            return new("order", "Unknown order.");
+            return new("order", "Unknown order.", LiveTvChannelService.UnknownChoice);
         if (input.ClipCount is < MinClipCount or > MaxClipCount)
-            return new("clipCount", $"{MinClipCount} to {MaxClipCount}.");
+            return new("clipCount", $"{MinClipCount} to {MaxClipCount}.", Range(MinClipCount, MaxClipCount));
         if (input.Role == FillerRole.MidRoll)
         {
             if (input.MidRollMode is not { } mode || !Enum.IsDefined(mode))
-                return new("midRollMode", "A mid-roll preset needs midRollMode.");
+                return new("midRollMode", "A mid-roll preset needs midRollMode.", ProblemText.Of("problems.request.invalid.livetv_mid_roll_mode_required"));
             if (input.IntervalMinutes is not (>= MinIntervalMinutes and <= MaxIntervalMinutes))
-                return new("intervalMinutes", $"A mid-roll preset needs intervalMinutes {MinIntervalMinutes} to {MaxIntervalMinutes}.");
+                return new("intervalMinutes", $"A mid-roll preset needs intervalMinutes {MinIntervalMinutes} to {MaxIntervalMinutes}.",
+                    ProblemText.Of("problems.request.invalid.livetv_interval_range", ("min", MinIntervalMinutes), ("max", MaxIntervalMinutes)));
         }
         else
         {
             if (input.MidRollMode is not null)
-                return new("midRollMode", "Only a mid-roll preset has midRollMode.");
+                return new("midRollMode", "Only a mid-roll preset has midRollMode.", MidRollOnly);
             if (input.IntervalMinutes is not null)
-                return new("intervalMinutes", "Only a mid-roll preset has intervalMinutes.");
+                return new("intervalMinutes", "Only a mid-roll preset has intervalMinutes.", MidRollOnly);
         }
         var spacing = input.MinSpacingMinutes ?? DefaultSpacingMinutes;
         if (spacing is < 0 or > MaxSpacingMinutes)
-            return new("minSpacingMinutes", $"0 to {MaxSpacingMinutes}.");
+            return new("minSpacingMinutes", $"0 to {MaxSpacingMinutes}.", Range(0, MaxSpacingMinutes));
         string? tag = null;
         if (!string.IsNullOrWhiteSpace(input.ClipTag) && (tag = ClipTags.Normalize(input.ClipTag)) is null)
-            return new("clipTag", $"At most {ClipTags.MaxLength} characters after normalizing.");
+            return new("clipTag", $"At most {ClipTags.MaxLength} characters after normalizing.", ProblemText.Of("problems.request.invalid.livetv_clip_tag_length", ("max", ClipTags.MaxLength)));
         if (input.ClipLibraryId is null && tag is null)
-            return new("clipLibraryId", "A clip library, a clip tag or both.");
+            return new("clipLibraryId", "A clip library, a clip tag or both.", ProblemText.Of("problems.request.invalid.livetv_clip_source"));
         if (input.ClipLibraryId is { } libraryId && (isNew || libraryId != preset.ClipLibraryId))
         {
             var fillerTypes = kinds.LibraryTypesWith(ItemKindFlags.FillerCapable);
             var clips = await db.Libraries.AsNoTracking().AnyAsync(l => l.Id == libraryId && fillerTypes.Contains(l.Type) && l.DeletingAt == null,
                 cancellationToken).ConfigureAwait(false);
             if (!clips || !(owner.IsAdmin || owner.LibraryIds.Contains(libraryId)))
-                return new("clipLibraryId", "Must be a clips library the owner can access.");
+                return new("clipLibraryId", "Must be a clips library the owner can access.", ProblemText.Of("problems.request.invalid.livetv_clip_library"));
         }
 
         preset.Name = name;
@@ -320,10 +324,13 @@ public sealed partial class FillerPresetService(
 
     private static LiveTvResult<T> Busy<T>() =>
         LiveTvResult<T>.Fail(StatusCodes.Status409Conflict, LiveTvErrors.FillerPresetVersionConflict,
-            "Channels kept starting to use the filler preset meanwhile, try again.");
+            "Channels kept starting to use the filler preset meanwhile, try again.", ProblemText.Of("problems.filler_preset.version_conflict.busy"));
 
-    private static LiveTvResult<T> Invalid<T>(FieldError error) =>
-        LiveTvResult<T>.Fail(StatusCodes.Status400BadRequest, LiveTvFields.RequestInvalid, error.Message);
+    private static LiveTvResult<T> Invalid<T>(FieldError error) => error.Fail<T>(LiveTvFields.RequestInvalid);
+
+    private static ProblemText Range(int min, int max) => ProblemText.Of("problems.request.invalid.livetv_range", ("min", min), ("max", max));
+
+    private static ProblemText MidRollOnly => ProblemText.Of("problems.request.invalid.livetv_mid_roll_only");
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Requesting rebuilds for {Channels} channels after a filler preset write failed")]
     private static partial void LogRequestFailed(ILogger logger, Exception exception, int channels);

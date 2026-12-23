@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.LiveTv;
+using Snugshelf.Core.Problems;
 using Snugshelf.Data;
 using Snugshelf.Streaming.LiveTv.Schedule.Audience;
 
@@ -110,8 +111,9 @@ public sealed partial class LiveTvChannelService
         ArgumentNullException.ThrowIfNull(viewer);
         if (to <= from || to - from > MaxGuideWindow)
         {
-            return LiveTvResult<IReadOnlyList<GuideChannel>>.Fail(StatusCodes.Status400BadRequest, LiveTvFields.RequestInvalid,
-                LiveTvFields.Message("to", "The window must end after it starts and span at most 24 hours."));
+            return LiveTvFields.Fail<IReadOnlyList<GuideChannel>>(StatusCodes.Status400BadRequest, LiveTvFields.RequestInvalid, "to",
+                "The window must end after it starts and span at most 24 hours.",
+                ProblemText.Of("problems.request.invalid.livetv_guide_window", ("hours", (int)MaxGuideWindow.TotalHours)));
         }
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var channels = await VisibleAsync(db, viewer, channelIds, cancellationToken).ConfigureAwait(false);

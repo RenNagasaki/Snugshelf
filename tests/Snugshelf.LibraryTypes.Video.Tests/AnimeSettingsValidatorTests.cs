@@ -31,6 +31,10 @@ public class AnimeSettingsValidatorTests
     [InlineData(LibraryTypeNames.Shows, "{}")]
     [InlineData(LibraryTypeNames.Clips, "true")]
     [InlineData(LibraryTypeNames.Clips, "false")]
-    public void Other_values_and_other_types_are_refused(string type, string value) =>
-        Assert.Equal(ItemErrors.SettingInvalid, validator.ValidateLibrarySettings(type, Settings($$"""{"Anime":{{value}}}"""))?.Code);
+    public void Other_values_and_other_types_are_refused_naming_the_key(string type, string value)
+    {
+        var error = validator.ValidateLibrarySettings(type, Settings($$"""{"Anime":{{value}}}"""));
+
+        Assert.Equal((ItemErrors.SettingInvalid, "Anime"), (error?.Code, error?.Field));
+    }
 }
