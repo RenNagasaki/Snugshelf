@@ -32,6 +32,8 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private Guid? _lastInstanceId;
+
     private ArrDeleteHost(ItemHost host, FakeArrHandler arr) => (Host, Arr) = (host, arr);
 
     public ItemHost Host { get; private set; }
@@ -124,9 +126,27 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
 
     private async Task<Guid> CreateInstanceAsync(ArrKind kind, string url, string from, string to, string? name = null)
     {
+        // Guid.CreateVersion7 is random within one millisecond: the next instance id is only
+        // greater than the last one once the clock has left that id's millisecond.
+        if (_lastInstanceId is { } last)
+        {
+            var lastMs = UnixMillisecondsOf(last);
+            if (!SpinWait.SpinUntil(() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() > lastMs, TimeSpan.FromSeconds(5)))
+                throw new InvalidOperationException($"The clock did not pass the millisecond of instance {last}.");
+        }
         var response = await Host.SendAsync(HttpMethod.Post, "/integrations/arr",
             new { kind = kind.ToString().ToLowerInvariant(), name = name ?? kind.ToString(), baseUrl = url, apiKey = FakeArrHandler.ApiKey, pathMappings = new[] { new { from, to } } });
-        return (await Host.ReadAsync<ArrInstanceCreated>(response, HttpStatusCode.Created)).Instance.Id;
+        var id = (await Host.ReadAsync<ArrInstanceCreated>(response, HttpStatusCode.Created)).Instance.Id;
+        if (_lastInstanceId is { } previous && id.CompareTo(previous) <= 0)
+            throw new InvalidOperationException($"Instance {id} ({name ?? kind.ToString()}) does not sort after {previous}: the tests rely on creation order = id order.");
+        _lastInstanceId = id;
+        return id;
+    }
+
+    private static long UnixMillisecondsOf(Guid version7)
+    {
+        var bytes = version7.ToByteArray(bigEndian: true);
+        return ((long)bytes[0] << 40) | ((long)bytes[1] << 32) | ((long)bytes[2] << 24) | ((long)bytes[3] << 16) | ((long)bytes[4] << 8) | bytes[5];
     }
 
     private async Task<Guid> CreateLibraryAsync(string type, string folder)
