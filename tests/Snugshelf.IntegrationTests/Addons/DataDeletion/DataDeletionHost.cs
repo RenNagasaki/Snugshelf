@@ -10,6 +10,7 @@ using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Addons.DataDeletion;
+using Snugshelf.Server.Jobs;
 using static Snugshelf.IntegrationTests.Cleanup.Rules.RuleHostExtensions;
 
 namespace Snugshelf.IntegrationTests.Addons.DataDeletion;
@@ -43,7 +44,10 @@ internal sealed class DataDeletionHost : IAsyncDisposable
     public static async Task<DataDeletionHost> StartAsync(DatabaseKind kind, PostgresFixture postgres)
     {
         var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
-        return new DataDeletionHost(await AddonFixtures.StartAsync(db, s => s.AddAddonDataDeletion()));
+        var host = await AddonFixtures.StartAsync(db, s => s.AddAddonDataDeletion());
+        // The seeded queued jobs have no handler: read by the scheduler's start load they would run and fail.
+        await host.Host.Services.GetRequiredService<JobScheduler>().Accepting.WaitAsync(Ct);
+        return new DataDeletionHost(host);
     }
 
     public Task<SnugshelfDbContext> ContextAsync() => Host.ContextAsync();

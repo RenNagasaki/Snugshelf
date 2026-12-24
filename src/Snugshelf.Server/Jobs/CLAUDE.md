@@ -18,3 +18,4 @@ Moved from `src/Snugshelf.Server/CLAUDE.md` (M2 follow-up). Scheduler basics (D6
 Moved verbatim from the root `CLAUDE.md` (2026-11-30, baseline rollout).
 
 - Scheduler (`Server/Jobs/JobScheduler`) waits for `StartupCompletion` (OpenAPI export without DB).
+- **Start load (2026-12-24):** after `StartupCompletion` and the recoveries the scheduler reads every `Queued` row into its queue, then completes the internal `JobScheduler.Accepting`. A test that seeds `Queued` rows after the host start awaits `Accepting` first (`DataDeletionHost.StartAsync`), otherwise the start load may pick them up and run them (a CI flake of 2026-12-24).

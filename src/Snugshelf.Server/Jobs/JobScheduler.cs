@@ -42,6 +42,10 @@ public sealed partial class JobScheduler : BackgroundService, IJobScheduler
     private readonly Channel<Guid> _queue = System.Threading.Channels.Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true });
     private readonly SemaphoreSlim _enqueueLock = new(1, 1);
     private bool _accepting;
+    private readonly TaskCompletionSource _acceptingSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Completes after the start read of the queued rows; a row written later reaches the queue only through an enqueue.</summary>
+    internal Task Accepting => _acceptingSignal.Task;
 
     // Je Ziel einer Art aus MergeWhileQueued läuft höchstens ein Job, weitere bleiben Queued (dort wird zusammengeführt)
     // und kommen erst nach dessen Ende in die Queue. Sonst belegten sie Slots, nur um auf den Lock des Handlers zu warten.
@@ -210,6 +214,7 @@ public sealed partial class JobScheduler : BackgroundService, IJobScheduler
             foreach (var id in queued)
                 _queue.Writer.TryWrite(id);
             _accepting = true;
+            _acceptingSignal.TrySetResult();
         }
         finally
         {
