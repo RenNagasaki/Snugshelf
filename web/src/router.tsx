@@ -2,6 +2,7 @@ import { createRouter } from '@tanstack/react-router';
 import type { LoaderContext } from './app/preload';
 import * as about from './routes/about';
 import * as account from './routes/account';
+import * as addons from './routes/addons';
 import * as activity from './routes/activity';
 import * as appearance from './routes/appearance';
 import { collectSlots } from './item/slots';
@@ -42,6 +43,7 @@ const areas = [
   about,
   account,
   activity,
+  addons,
   appearance,
   auth,
   browse,
@@ -74,6 +76,7 @@ const areas = [
 const routeTree = rootRoute.addChildren([
   ...about.routes,
   ...account.routes,
+  ...addons.routes,
   ...activity.routes,
   ...appearance.routes,
   ...auth.routes,

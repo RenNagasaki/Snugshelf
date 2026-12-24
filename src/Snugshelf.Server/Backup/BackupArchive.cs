@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Konscious.Security.Cryptography;
+using Snugshelf.Server.Addons.Loading;
 
 namespace Snugshelf.Server.Backup;
 
@@ -16,6 +17,7 @@ namespace Snugshelf.Server.Backup;
 /// <param name="Kind"><see cref="BackupArchiveKind"/> als Text (<c>backup</c>, <c>pre-restore</c>).</param>
 /// <param name="Migrations">Angewandte Migrationen der gesicherten DB, aufsteigend. Der Restore vergleicht sie nach dem Einspielen.</param>
 /// <param name="DataAsOf">E-7: Datenstand, wenn die DB beim Backup eine Restore-Marke <c>Ready</c> trug (älter als <paramref name="CreatedAt"/>).</param>
+/// <param name="Addons">The archive carries <c>/config/addons</c> (M8, entries <c>addons/&lt;path&gt;</c>, possibly none). Absent in archives written before M8.</param>
 public sealed record BackupManifest(
     int FormatVersion,
     string Kind,
@@ -26,7 +28,8 @@ public sealed record BackupManifest(
     DateTimeOffset CreatedAt,
     DateTimeOffset? DataAsOf,
     bool Encrypted,
-    string DumpFile)
+    string DumpFile,
+    bool Addons = false)
 {
     /// <summary>Datenstand des Archivs: <see cref="DataAsOf"/>, sonst der Zeitpunkt des Backups. Wird <c>ArchivedAt</c> der Marke.</summary>
     public DateTimeOffset DataTimestamp => DataAsOf ?? CreatedAt;
@@ -68,7 +71,8 @@ public sealed record BackupKdfParameters(int MemoryKib, int Iterations, int Para
 
 /// <summary>
 /// Archivformat (Format-Version 1): Magic, Manifest (Länge + JSON), dann der Inhalt als gzip-komprimiertes tar mit der
-/// Dump-Datei, <c>keys/…</c> und <c>avatars/…</c> (D155, flat files of <c>/config/avatars</c>). Mit Passphrase folgt nach dem Manifest ein Header (Format-Version, KDF-Parameter, Salt)
+/// Dump-Datei, <c>keys/…</c>, <c>avatars/…</c> (D155, flat files of <c>/config/avatars</c>) und, with the manifest flag
+/// <c>addons</c>, <c>addons/…</c> (nested paths below <c>/config/addons</c>, M8). Mit Passphrase folgt nach dem Manifest ein Header (Format-Version, KDF-Parameter, Salt)
 /// und der Inhalt in AES-256-GCM-Blöcken: Schlüssel per Argon2id aus Passphrase und Salt, Nonce aus Blocknummer und
 /// Schluss-Kennung (ein abgeschnittenes Archiv fällt auf), Associated Data = SHA-256 über Magic, Manifest und Header.
 /// </summary>
@@ -79,6 +83,8 @@ public static class BackupArchive
     public const string KeysFolder = "keys";
 
     public const string AvatarsFolder = "avatars";
+
+    public const string AddonsFolder = "addons";
 
     public const string FileExtension = ".snugshelf-backup";
 
@@ -94,11 +100,12 @@ public static class BackupArchive
 
     /// <summary>
     /// Schreibt ein Archiv aus <paramref name="dumpFile"/> und den Dateien in <paramref name="keysDirectory"/> und
-    /// <paramref name="avatarsDirectory"/> (beide dürfen fehlen).
+    /// <paramref name="avatarsDirectory"/> (beide dürfen fehlen). With <see cref="BackupManifest.Addons"/> also the tree of
+    /// <paramref name="addonsDirectory"/>, streamed from the folder, without <c>packages/</c> and top-level <c>.</c>-folders.
     /// </summary>
     public static async Task WriteAsync(
-        Stream destination, BackupManifest manifest, string dumpFile, string? keysDirectory, string? avatarsDirectory, string? passphrase,
-        BackupKdfParameters? kdf, CancellationToken cancellationToken)
+        Stream destination, BackupManifest manifest, string dumpFile, string? keysDirectory, string? avatarsDirectory, string? addonsDirectory,
+        string? passphrase, BackupKdfParameters? kdf, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentNullException.ThrowIfNull(manifest);
@@ -128,6 +135,8 @@ public static class BackupArchive
                 await tar.WriteEntryAsync(dumpFile, manifest.DumpFile, cancellationToken).ConfigureAwait(false);
                 await WriteFolderAsync(tar, keysDirectory, KeysFolder, cancellationToken).ConfigureAwait(false);
                 await WriteFolderAsync(tar, avatarsDirectory, AvatarsFolder, cancellationToken).ConfigureAwait(false);
+                if (manifest.Addons)
+                    await WriteAddonsAsync(tar, addonsDirectory, cancellationToken).ConfigureAwait(false);
             }
         }
         finally
@@ -144,6 +153,33 @@ public static class BackupArchive
             return;
         foreach (var file in Directory.EnumerateFiles(directory).Order(StringComparer.Ordinal))
             await tar.WriteEntryAsync(file, folder + "/" + Path.GetFileName(file), cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task WriteAddonsAsync(TarWriter tar, string? directory, CancellationToken cancellationToken)
+    {
+        if (directory is null || !Directory.Exists(directory))
+            return;
+        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false };
+        var files = Directory.EnumerateFiles(directory, "*", options)
+            .Select(file => Path.GetRelativePath(directory, file).Replace(Path.DirectorySeparatorChar, '/'))
+            .Where(IsArchivedAddonPath)
+            .Order(StringComparer.Ordinal);
+        foreach (var relative in files)
+            await tar.WriteEntryAsync(Path.Combine(directory, relative), AddonsFolder + "/" + relative, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A path below <c>/config/addons</c> the archive may hold: relative, <c>/</c>-separated, no empty, <c>.</c> or <c>..</c>
+    /// segment, no backslash or colon, and not inside <c>packages/</c> or a top-level <c>.</c>-folder (staging).
+    /// </summary>
+    internal static bool IsArchivedAddonPath(string relative)
+    {
+        if (relative.Length == 0 || relative.Contains('\\', StringComparison.Ordinal) || relative.Contains(':', StringComparison.Ordinal))
+            return false;
+        var segments = relative.Split('/');
+        if (segments.Length < 2 || segments[0] == AddonLoader.PackagesFolder || segments[0].StartsWith('.'))
+            return false;
+        return segments.All(segment => segment.Length > 0 && segment is not ("." or ".."));
     }
 
     /// <summary>Liest nur das Manifest (unverschlüsselt, auch ohne Passphrase).</summary>
@@ -177,6 +213,8 @@ public static class BackupArchive
         Directory.CreateDirectory(targetDirectory);
         Directory.CreateDirectory(Path.Combine(targetDirectory, KeysFolder));
         Directory.CreateDirectory(Path.Combine(targetDirectory, AvatarsFolder));
+        if (manifest.Addons)
+            Directory.CreateDirectory(Path.Combine(targetDirectory, AddonsFolder));
         try
         {
             await using var gzip = new GZipStream(payload, CompressionMode.Decompress, leaveOpen: true);
@@ -187,6 +225,7 @@ public static class BackupArchive
                 if (entry.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile))
                     throw new BackupArchiveException($"Unexpected entry '{entry.Name}' in the archive.");
                 var target = SafeTarget(targetDirectory, entry.Name, manifest.DumpFile);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 await entry.ExtractToFileAsync(target, overwrite: false, cancellationToken).ConfigureAwait(false);
                 sawDump |= entry.Name == manifest.DumpFile;
             }
@@ -241,11 +280,26 @@ public static class BackupArchive
         return (manifest, bytes);
     }
 
-    /// <summary>Nur die erwarteten Namen: die Dump-Datei und flache Dateien unter <c>keys/</c> und <c>avatars/</c>, nie Pfade aus dem Archiv.</summary>
+    /// <summary>
+    /// Nur die erwarteten Namen: die Dump-Datei, flache Dateien unter <c>keys/</c> und <c>avatars/</c> und nested paths under
+    /// <c>addons/</c> that pass <see cref="IsArchivedAddonPath"/>; never a path leaving the target.
+    /// </summary>
     private static string SafeTarget(string root, string name, string dumpFile)
     {
         if (name == dumpFile && dumpFile == Path.GetFileName(dumpFile))
             return Path.Combine(root, dumpFile);
+        const string addonsPrefix = AddonsFolder + "/";
+        if (name.StartsWith(addonsPrefix, StringComparison.Ordinal))
+        {
+            var relative = name[addonsPrefix.Length..];
+            if (!IsArchivedAddonPath(relative) || Path.IsPathRooted(relative))
+                throw new BackupArchiveException($"Unexpected entry '{name}' in the archive.");
+            var folder = Path.GetFullPath(Path.Combine(root, AddonsFolder));
+            var target = Path.GetFullPath(Path.Combine(folder, Path.Combine(relative.Split('/'))));
+            if (!target.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                throw new BackupArchiveException($"Unexpected entry '{name}' in the archive.");
+            return target;
+        }
         foreach (var folder in (ReadOnlySpan<string>)[KeysFolder, AvatarsFolder])
         {
             var prefix = folder + "/";

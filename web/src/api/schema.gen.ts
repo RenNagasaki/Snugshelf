@@ -1761,7 +1761,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every installed addon with its load status, manifest data and whether a restart is allowed or pending. */
+        /**
+         * Every installed addon with its load status, manifest data, trust, pending version, pending removal, found update and whether a restart is allowed or pending.
+         * @description Status values: loaded, failed, disabled, missing, installed (loads at the next start), awaitingConfirmation (unsigned or its key lost trust; loads only after POST /addons/{id}/confirm). restartPending (per addon and overall): an enabled value changed since this start, the status is installed, a confirmed pending version of an enabled addon waits, or the removal is pending. pendingAwaitingConfirmation: the pending version waits for POST /addons/{id}/confirm (unsigned and not confirmed, or its key is no longer trusted).
+         */
         get: operations["listAddons"];
         put?: never;
         post?: never;
@@ -1781,7 +1784,7 @@ export interface paths {
         get?: never;
         /**
          * Enable or disable an addon. Takes effect at the next start (restartPending); writes the audit entry AddonEnabled or AddonDisabled.
-         * @description 400 request.invalid: enabled is missing. 404 addon.not_found: no addon with this id is installed.
+         * @description 400 request.invalid: enabled is missing. 404 addon.not_found: no addon with this id is installed. 409 addon.busy: another change to this addon is running.
          */
         put: operations["setAddonEnabled"];
         post?: never;
@@ -1806,6 +1809,265 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons/install/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch an addon package from an https URL (with its SHA-256) or from a repository entry, check it and stage it for 30 minutes. Nothing is installed: the answer shows id, version, publisher, license, source, trust and contributions and carries the token POST /addons/install commits. Large packages are fetched within this request.
+         * @description 400 request.invalid: neither or both forms, or sha256 is not 64 hexadecimal characters. 404 addon.repository_not_found: no repository has this id. 404 addon.not_found: the repository does not list this entry. 400 addon.repository_invalid: the repository index is no longer valid. 400 addon.hash_mismatch, addon.package_invalid (reason in detail; for a repository entry also when the package names another id or version), addon.incompatible (reason in detail), addon.signature_invalid, addon.id_reserved, addon.url_not_allowed. 409 addon.version_not_newer, addon.remove_pending. 413 addon.package_too_large. 502 addon.download_failed.
+         */
+        post: operations["inspectAddonPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install the inspected package, confirmed by the caller's password. A new or reinstalled addon gets the status installed, a newer version becomes the pending version; both take effect at the next start. An unsigned package needs confirmUnsigned. Writes the audit entry AddonInstalled or AddonUpdated.
+         * @description 400 request.invalid: the token is missing. 400 addon.unsigned_needs_confirmation: unsigned without confirmUnsigned. 400 addon.hash_mismatch: the staged files changed. 400 addon.signature_invalid. 404 addon.inspection_not_found: the token is unknown or expired. 409 addon.version_not_newer, addon.remove_pending. 409 addon.busy: another change to this addon is running. 409 server.busy: a backup is running. 400 request.invalid: the password is missing. 401 auth.token_revoked: the caller is no longer an active admin. 403 auth.invalid_credentials: the password is wrong. 429 auth.too_many_attempts: too many wrong passwords.
+         */
+        post: operations["installAddon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons/update-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue the job addon-update-check, which reads every repository and records the newest compatible version per addon. A job queued already is returned instead of a second one. */
+        post: operations["checkAddonUpdates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons/{id}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch and inspect the update the update check found for this addon (its update field), like POST /addons/install/inspect. Commit the answer with POST /addons/install.
+         * @description 404 addon.not_found: no addon with this id is installed. 409 addon.no_update: no update was found or the repository no longer lists it. 400 addon.repository_invalid: the repository index is no longer valid. 400 addon.hash_mismatch, addon.package_invalid (reason in detail; for a repository entry also when the package names another id or version), addon.incompatible (reason in detail), addon.signature_invalid, addon.id_reserved, addon.url_not_allowed. 409 addon.version_not_newer, addon.remove_pending. 413 addon.package_too_large. 502 addon.download_failed.
+         */
+        post: operations["inspectAddonUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the waiting installed and/or pending version of an addon as unsigned, with the caller's password. The installed version (status awaitingConfirmation) loads at the next start. Writes the audit entry AddonUnsignedConfirmed.
+         * @description 404 addon.not_found: no addon with this id is installed. 409 addon.not_awaiting_confirmation: nothing waits. 409 addon.busy: another change to this addon is running. 400 request.invalid: the password is missing. 401 auth.token_revoked: the caller is no longer an active admin. 403 auth.invalid_credentials: the password is wrong. 429 auth.too_many_attempts: too many wrong passwords.
+         */
+        post: operations["confirmAddon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an addon at the next start; a pending version is dropped. Its data stays until POST /addons/{id}/delete-data. Writes the audit entry AddonRemoved.
+         * @description 404 addon.not_found: no addon with this id is installed. 409 addon.remove_pending: the removal is pending already. 409 addon.busy: another change to this addon is running.
+         */
+        delete: operations["removeAddon"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons/{id}/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Undo a pending removal before the restart.
+         * @description 404 addon.not_found: no addon with this id is installed. 409 addon.not_remove_pending: no removal is pending. 409 addon.busy: another change to this addon is running.
+         */
+        delete: operations["undoAddonRemoval"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons/{id}/delete-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue the job addon-delete-data for a removed addon, confirmed by the caller's password: it deletes the addon's services, feeds, notifications, themes, notices, store rows and its state row; archived import sources and the security audit stay. Writes the audit entry AddonDataDeleted when the job runs. A job queued already for this addon is returned.
+         * @description 404 addon.not_found: no addon with this id is installed. 409 addon.not_removed: the status is not missing or the folder exists. 409 addon.data_in_use: libraries of its library types or import sources of it exist (counts in detail). 409 addon.busy: another change to this addon is running. 400 request.invalid: the password is missing. 401 auth.token_revoked: the caller is no longer an active admin. 403 auth.invalid_credentials: the password is wrong. 429 auth.too_many_attempts: too many wrong passwords.
+         */
+        post: operations["deleteAddonData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The addon repositories the admins added, ordered by name. */
+        get: operations["listAddonRepositories"];
+        put?: never;
+        /**
+         * Add a repository by the https URL of its index file. The index is read live and validated; the answer offers its publisher keys with fingerprints and whether each is trusted (adding never trusts a key). Writes the audit entry AddonRepositoryAdded.
+         * @description 400 addon.url_not_allowed: not an https URL or a blocked address. 400 addon.repository_invalid: the index is not valid. 409 addon.repository_exists: the URL is added already. 502 addon.download_failed: the index could not be fetched.
+         */
+        post: operations["addAddonRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons/repositories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a repository. Update offers pointing to it and its notices are cleared; installed addons stay. Writes the audit entry AddonRepositoryRemoved.
+         * @description 404 addon.repository_not_found: no repository has this id.
+         */
+        delete: operations["removeAddonRepository"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons/repositories/{id}/addons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The live entries of a repository's index with compatibility, the installed and pending version and the trust of the signing key.
+         * @description 404 addon.repository_not_found: no repository has this id. 400 addon.repository_invalid: the index is no longer valid. 400 addon.url_not_allowed: the index address is blocked now. 502 addon.download_failed: the index could not be fetched.
+         */
+        get: operations["listAddonRepositoryEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The trusted publisher keys with fingerprint, name and when and by whom each was trusted. */
+        get: operations["listAddonKeys"];
+        put?: never;
+        /**
+         * Trust a publisher key (base64 Ed25519 SubjectPublicKeyInfo), confirmed by the caller's password. Packages signed by it install as signed. Writes the audit entry AddonPublisherTrusted.
+         * @description 400 request.invalid: the password is missing. 400 addon.key_invalid: not an Ed25519 key, or the name is longer than 200 characters. 401 auth.token_revoked: the caller is no longer an active admin. 403 auth.invalid_credentials: the password is wrong. 409 addon.key_exists: the key is trusted already. 429 auth.too_many_attempts: too many wrong passwords.
+         */
+        post: operations["trustAddonKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/addons/keys/{fingerprint}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End the trust in a publisher key. An installed addon signed by it waits for a confirmation at the next start. Writes the audit entry AddonPublisherUntrusted.
+         * @description 404 addon.key_not_found: no trusted key has this fingerprint.
+         */
+        delete: operations["untrustAddonKey"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4921,15 +5183,126 @@ export interface components {
             /** Format: int32 */
             episodeNumber?: null | number | string;
         };
+        AddAddonRepositoryRequest: {
+            url: null | string;
+        };
         /** @enum {unknown} */
         AddedAtSource: "import" | "provider" | "mTime" | "scan" | null;
+        AddonCommitted: {
+            addonId: string;
+            version: string;
+            kind: components["schemas"]["AddonInstallKind"];
+            trust: components["schemas"]["AddonTrust"];
+            keyFingerprint: null | string;
+            awaitingConfirmation: boolean;
+        };
+        AddonConfirmed: {
+            addonId: string;
+            installedVersion: null | string;
+            pendingVersion: null | string;
+            lostFingerprint: null | string;
+        };
+        AddonIndexKeyView: {
+            id: string;
+            publicKey: string;
+            fingerprint: string;
+            trusted: boolean;
+        };
+        AddonInspection: {
+            token: string;
+            addonId: string;
+            version: string;
+            names: {
+                [key: string]: string;
+            };
+            descriptions: {
+                [key: string]: string;
+            };
+            publisher: null | string;
+            license: null | string;
+            source: null | string;
+            contributes: {
+                [key: string]: string[];
+            };
+            trust: components["schemas"]["AddonTrust"];
+            keyFingerprint: null | string;
+            keyName: null | string;
+            installedVersion: null | string;
+            pendingVersion: null | string;
+            kind: components["schemas"]["AddonInstallKind"];
+            packageSource: components["schemas"]["AddonPackageSource"];
+            sourceLabel: string;
+            contentDigest: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        /** @enum {unknown} */
+        AddonInstallKind: "new" | "reinstall" | "repair" | "pending";
         AddonListView: {
             restartAllowed: boolean;
             restartPending: boolean;
             addons: components["schemas"]["AddonView"][];
         };
         /** @enum {unknown} */
-        AddonStatus: "loaded" | "failed" | "disabled" | "missing";
+        AddonPackageSource: "volume" | "url" | "repository";
+        AddonPasswordRequest: {
+            password: null | string;
+        };
+        AddonPublisherKeyView: {
+            fingerprint: string;
+            publicKey: string;
+            name: null | string;
+            /** Format: date-time */
+            trustedAt: string;
+            /** Format: uuid */
+            trustedByUserId: null | string;
+        };
+        AddonRepositoryAdded: {
+            repository: components["schemas"]["AddonRepositoryView"];
+            keys: components["schemas"]["AddonIndexKeyView"][];
+        };
+        AddonRepositoryEntries: {
+            repository: components["schemas"]["AddonRepositoryView"];
+            keys: components["schemas"]["AddonIndexKeyView"][];
+            addons: components["schemas"]["AddonRepositoryEntryView"][];
+        };
+        AddonRepositoryEntryView: {
+            id: string;
+            version: string;
+            contract: string;
+            minServerVersion: null | string;
+            url: string;
+            sha256: string;
+            /** Format: int64 */
+            size: number | string;
+            signatureKey: null | string;
+            keyFingerprint: null | string;
+            keyTrusted: boolean;
+            compatible: boolean;
+            incompatibleReason: null | string;
+            installedVersion: null | string;
+            pendingVersion: null | string;
+        };
+        AddonRepositoryView: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            name: string;
+            /** Format: date-time */
+            lastCheckedAt: null | string;
+            lastError: null | string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {unknown} */
+        AddonStatus: "loaded" | "failed" | "disabled" | "missing" | "installed" | "awaitingConfirmation";
+        /** @enum {unknown} */
+        AddonTrust: "signed" | "unsigned";
+        AddonUpdateView: {
+            version: string;
+            /** Format: uuid */
+            repositoryId: string;
+        };
         AddonView: {
             id: string;
             version: string;
@@ -4950,6 +5323,13 @@ export interface components {
             cspSources: string[];
             engines: string[];
             meters: string[];
+            trust: components["schemas"]["AddonTrust"];
+            keyFingerprint: null | string;
+            pendingVersion: null | string;
+            pendingTrust: null | components["schemas"]["AddonTrust"];
+            pendingAwaitingConfirmation: boolean;
+            removePending: boolean;
+            update: null | components["schemas"]["AddonUpdateView"];
         };
         AdminContentPage: {
             items: components["schemas"]["AdminContentRow"][];
@@ -6627,6 +7007,19 @@ export interface components {
             createdAt: string;
             typeAvailable: boolean;
         };
+        InspectAddonRequest: {
+            url: null | string;
+            sha256: null | string;
+            /** Format: uuid */
+            repositoryId: null | string;
+            addonId: null | string;
+            version: null | string;
+        };
+        InstallAddonRequest: {
+            token: null | string;
+            confirmUnsigned: null | boolean;
+            password: null | string;
+        };
         InvitationCreated: {
             /** Format: uuid */
             id: string;
@@ -7940,6 +8333,11 @@ export interface components {
             restoredAt: null | string;
             /** Format: date-time */
             purgedAt: null | string;
+        };
+        TrustAddonKeyRequest: {
+            publicKey: null | string;
+            name: null | string;
+            password: null | string;
         };
         UserBrief: {
             /** Format: uuid */
@@ -13333,6 +13731,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     getAddonOpenApi: {
@@ -13354,6 +13761,945 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JsonObject"];
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    inspectAddonPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InspectAddonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddonInspection"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    installAddon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallAddonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddonCommitted"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    checkAddonUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAccepted"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    inspectAddonUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddonInspection"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    confirmAddon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddonPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddonConfirmed"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    removeAddon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddonView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    undoAddonRemoval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddonView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    deleteAddonData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddonPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAccepted"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listAddonRepositories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddonRepositoryView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    addAddonRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddAddonRepositoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddonRepositoryAdded"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    removeAddonRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listAddonRepositoryEntries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddonRepositoryEntries"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listAddonKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddonPublisherKeyView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    trustAddonKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustAddonKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddonPublisherKeyView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    untrustAddonKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fingerprint: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {

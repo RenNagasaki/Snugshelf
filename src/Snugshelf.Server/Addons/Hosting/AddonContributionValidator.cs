@@ -62,7 +62,7 @@ public static partial class AddonContributionValidator
     public const int MaxHubOrder = 199;
 
     /// <summary>First segments of <c>/api/v1/addons/&lt;id&gt;/</c> the host serves itself.</summary>
-    public static IReadOnlySet<string> ReservedSegments { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "openapi.json", "enabled" };
+    public static IReadOnlySet<string> ReservedSegments { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "openapi.json", "enabled", "update", "confirm", "removal", "delete-data" };
 
     public static IReadOnlySet<Type> SettingTypes { get; } = new HashSet<Type>
     {

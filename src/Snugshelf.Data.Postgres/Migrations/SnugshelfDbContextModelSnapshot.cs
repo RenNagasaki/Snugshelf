@@ -99,6 +99,87 @@ namespace Snugshelf.Data.Postgres.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.AddonPublisherKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("PublicKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("TrustedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("TrustedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrustedByUserId");
+
+                    b.HasIndex(new[] { "Fingerprint" }, "IX_AddonPublisherKey_Fingerprint")
+                        .IsUnique();
+
+                    b.ToTable("AddonPublisherKey", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.AddonRepository", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("LastCheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex(new[] { "Url" }, "IX_AddonRepository_Url")
+                        .IsUnique();
+
+                    b.ToTable("AddonRepository", (string)null);
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.AddonState", b =>
                 {
                     b.Property<Guid>("Id")
@@ -108,6 +189,14 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ContentDigest")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Contributes")
+                        .HasMaxLength(16000)
+                        .HasColumnType("character varying(16000)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -131,6 +220,22 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<int>("PendingAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("PendingContentDigest")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("PendingPublisherKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("PendingUnsignedConfirmed")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("PendingVersion")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
@@ -143,13 +248,16 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<bool>("RemovePending")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("RestorePending")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)");
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<int>("StoreSchemaVersion")
                         .HasColumnType("integer");
@@ -157,6 +265,19 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.Property<string>("TrustedPublisherKey")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("UnsignedConfirmed")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("UpdateCheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdateRepositoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UpdateVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -168,6 +289,8 @@ namespace Snugshelf.Data.Postgres.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("InstalledByUserId");
+
+                    b.HasIndex("UpdateRepositoryId");
 
                     b.HasIndex(new[] { "AddonId" }, "IX_AddonState_AddonId")
                         .IsUnique();
@@ -4237,11 +4360,32 @@ namespace Snugshelf.Data.Postgres.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.AddonPublisherKey", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("TrustedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.AddonRepository", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.AddonState", b =>
                 {
                     b.HasOne("Snugshelf.Core.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("InstalledByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Snugshelf.Core.Entities.AddonRepository", null)
+                        .WithMany()
+                        .HasForeignKey("UpdateRepositoryId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 

@@ -123,6 +123,7 @@ public static class SettingsValidator
 
         // Addons
         v.Range("Addons:StoreLimitMiB", s.Addons.StoreLimitMiB, AddonsSettings.MinStoreLimitMiB, AddonsSettings.MaxStoreLimitMiB);
+        v.Range("Addons:MaxPackageMiB", s.Addons.MaxPackageMiB, AddonsSettings.MinPackageLimitMiB, AddonsSettings.MaxPackageLimitMiB);
 
         // Metrics, Smtp
         v.Networks("Metrics:AllowedNetworks", s.Metrics.AllowedNetworks);

@@ -1,4 +1,5 @@
 {
+  "problems.addon.data_deleted": "Der Dienst dieser Anfrage wurde mit den Daten seines Addons gelöscht. Frag den Titel neu an.",
   "problems.arr.api_key_required": "Der API-Schlüssel fehlt. Gib den API-Schlüssel der Instanz ein.",
   "problems.arr.api_key_required.too_long": "Der API-Schlüssel ist länger als {max} Zeichen. Prüf, ob du ihn richtig kopiert hast.",
   "problems.arr.api_key_unreadable": "Der gespeicherte API-Schlüssel lässt sich nicht mehr lesen. Gib ihn neu ein.",

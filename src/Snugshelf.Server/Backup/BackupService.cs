@@ -3,6 +3,7 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Data;
 using Snugshelf.Data.Backup;
+using Snugshelf.Server.Addons.Loading;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Avatars;
 using Snugshelf.Server.Keys;
@@ -15,7 +16,8 @@ public sealed record BackupResult(string Path, BackupManifest Manifest, string? 
 /// <summary>
 /// Erzeugt Archive (DATABASE.md „Backup und Restore“, D55): Backup-Job, <c>db backup</c>, Backup vor jeder Migration
 /// und das <c>pre-restore</c>-Archiv nutzen dieselbe Logik. DB-Dump über <see cref="IDatabaseBackup"/>, dazu
-/// <c>/config/keys</c> unter dem Lock <c>keys</c> (Rang 70) und <c>/config/avatars</c> (D155), in ein Archiv mit Manifest, verschlüsselt mit
+/// <c>/config/keys</c> unter dem Lock <c>keys</c> (Rang 70), <c>/config/avatars</c> (D155) und <c>/config/addons</c> (M8, streamed:
+/// the install commit takes <c>backup</c> first, which the job holds), in ein Archiv mit Manifest, verschlüsselt mit
 /// <c>Backup:Passphrase_FILE</c>. Prüft den Schema-Stand nicht (das tun Start und CLI vorher, beim <c>pre-restore</c>
 /// gerade nicht). Erst in eine temporäre Datei, dann <c>rename</c>, danach Rotation.
 /// </summary>
@@ -42,6 +44,18 @@ public sealed class BackupService(
 
     /// <summary>The avatar folder (D155): user avatars, invitation presets and the server logo.</summary>
     public string AvatarsDirectory => Path.Combine(settings.Paths.Config, AvatarStore.FolderName);
+
+    /// <summary>The installed addons (M8): archived only once the database has applied <see cref="AddonInstallationMigration"/>.</summary>
+    public string AddonsDirectory => AddonLoader.AddonsRoot(settings);
+
+    /// <summary>
+    /// Suffix of the migration id that introduced addon installation. A backup of a database before it (the backup before
+    /// that migration) leaves <c>addons/</c> out, so the previous image can still restore it.
+    /// </summary>
+    public const string AddonInstallationMigration = "_AddonInstallation";
+
+    internal static bool HasAddonInstallation(IReadOnlyList<string> appliedMigrations) =>
+        appliedMigrations.Any(id => id.EndsWith(AddonInstallationMigration, StringComparison.Ordinal));
 
     public async Task<BackupResult> CreateAsync(BackupArchiveKind kind, CancellationToken cancellationToken)
     {
@@ -82,14 +96,15 @@ public sealed class BackupService(
                 now,
                 dataAsOf,
                 passphrase is not null,
-                backup.DumpFileName);
+                backup.DumpFileName,
+                HasAddonInstallation(state.Applied));
 
             var target = UniqueName(directory, (kind == BackupArchiveKind.PreRestore ? PreRestorePrefix : BackupPrefix)
                 + now.UtcDateTime.ToString("yyyyMMdd'T'HHmmssfff'Z'", CultureInfo.InvariantCulture));
             var partial = Path.Combine(work, "archive.partial");
             await using (var stream = CreatePrivateFile(partial))
             {
-                await BackupArchive.WriteAsync(stream, manifest, dumpFile, keysCopy, avatarsCopy, passphrase, null, cancellationToken).ConfigureAwait(false);
+                await BackupArchive.WriteAsync(stream, manifest, dumpFile, keysCopy, avatarsCopy, AddonsDirectory, passphrase, null, cancellationToken).ConfigureAwait(false);
                 stream.Flush(flushToDisk: true);
             }
             File.Move(partial, target);

@@ -15,6 +15,21 @@ public static class AddonErrors
     /// <summary>Notice: an addon's event handler, rule, timer or step threw (at most one per addon and hour); scope = addon id.</summary>
     public const string HandlerFailed = "addon.handler_failed";
 
+    /// <summary>Notice (Info): the update check found a newer compatible version; scope = addon id.</summary>
+    public const string UpdateAvailable = "addon.update_available";
+
+    /// <summary>Notice: a pending version failed or did not complete the start and was discarded; scope = addon id.</summary>
+    public const string UpdateFailed = "addon.update_failed";
+
+    /// <summary>Notice: an unsigned addon or pending version waits for an admin confirmation; scope = addon id.</summary>
+    public const string AwaitingConfirmation = "addon.awaiting_confirmation";
+
+    /// <summary>Notice: a volume package in <c>/config/addons/packages</c> was refused; scope = file name.</summary>
+    public const string PackageRefused = "addon.package_refused";
+
+    /// <summary>Notice (Warning): an addon repository could not be read; scope = repository id.</summary>
+    public const string RepositoryUnreachable = "addon.repository_unreachable";
+
     /// <summary>409 and notice: an addon threw inside a core operation, which was rolled back; the addon id is in <see cref="AddonIdExtension"/>.</summary>
     public const string Failed = Snugshelf.Data.Addons.AddonStoreErrors.Failed;
 

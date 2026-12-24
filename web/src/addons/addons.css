@@ -1,0 +1,66 @@
+/* Area addons (WP 16). No inline styles (CSP style-src 'self'). */
+.addons-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.addon-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.addon-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.addon-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.addon-card-head h3,
+.addon-card p {
+  margin: 0;
+}
+
+.addon-reason {
+  color: var(--danger);
+}
+
+.addon-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.addon-facts dt {
+  font-size: var(--fs-small);
+  color: var(--muted);
+}
+
+.addon-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.addon-restart {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.addon-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: min(28rem, 80vw);
+}

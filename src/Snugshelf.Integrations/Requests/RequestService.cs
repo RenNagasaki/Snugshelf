@@ -233,6 +233,8 @@ internal sealed partial class RequestService(
         var current = await ReadAsync(requestId, cancellationToken).ConfigureAwait(false);
         if (current is null)
             return NotFound<RequestView>();
+        if (IsDataDeleted(current))
+            return DataDeleted<RequestView>();
         if (current.Kind == DiscoverKind.Movie && input.Seasons is not null)
             return MovieSeasons<RequestView>();
 
@@ -287,6 +289,8 @@ internal sealed partial class RequestService(
         var request = await db.MediaRequests.SingleOrDefaultAsync(r => r.Id == requestId, cancellationToken).ConfigureAwait(false);
         if (request is null)
             return NotFound<long?>();
+        if (IsDataDeleted(request))
+            return DataDeleted<long?>();
         if (request.Version != input.Version)
             return Conflict<long?>();
         if (request.Status is not (MediaRequestStatus.Pending or MediaRequestStatus.Failed))
@@ -368,6 +372,8 @@ internal sealed partial class RequestService(
         var current = await ReadAsync(requestId, cancellationToken).ConfigureAwait(false);
         if (current is null)
             return NotFound<RequestView>();
+        if (IsDataDeleted(current))
+            return DataDeleted<RequestView>();
         if (current.Status != MediaRequestStatus.Failed)
             return InvalidState<RequestView>("Only failed requests can be retried.", ProblemText.Of("problems.media_request.invalid_state.retry"));
         var anime = false;
@@ -412,6 +418,8 @@ internal sealed partial class RequestService(
         var request = await db.MediaRequests.SingleOrDefaultAsync(r => r.Id == requestId, cancellationToken).ConfigureAwait(false);
         if (request is null)
             return NotFound<long?>();
+        if (IsDataDeleted(request))
+            return DataDeleted<long?>();
         if (request.Status != MediaRequestStatus.Failed)
             return request.Version == readVersion
                 ? InvalidState<long?>("Only failed requests can be retried.", ProblemText.Of("problems.media_request.invalid_state.retry"))
@@ -967,6 +975,12 @@ internal sealed partial class RequestService(
 
     private static RequestResult<T> InvalidState<T>(string message, ProblemText text) =>
         Fail<T>(StatusCodes.Status409Conflict, RequestErrors.InvalidState, message, text);
+
+    private static bool IsDataDeleted(MediaRequest request) =>
+        request.Status == MediaRequestStatus.Failed && request.FailureCode == RequestErrors.DataDeleted;
+
+    private static RequestResult<T> DataDeleted<T>() =>
+        Fail<T>(StatusCodes.Status409Conflict, RequestErrors.DataDeleted, "The service of this request was deleted with its addon data. Request the title again.");
 
     private static RequestResult<T> Duplicate<T>() =>
         Fail<T>(StatusCodes.Status409Conflict, RequestErrors.Duplicate, "This title is already requested in this quality.");

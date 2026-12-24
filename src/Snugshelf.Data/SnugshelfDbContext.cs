@@ -201,6 +201,10 @@ public sealed class SnugshelfDbContext(DbContextOptions<SnugshelfDbContext> opti
 
     public DbSet<AddonData> AddonData => Set<AddonData>();
 
+    public DbSet<AddonRepository> AddonRepositories => Set<AddonRepository>();
+
+    public DbSet<AddonPublisherKey> AddonPublisherKeys => Set<AddonPublisherKey>();
+
     public DbSet<ClientCatalogue> ClientCatalogues => Set<ClientCatalogue>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

@@ -26,6 +26,33 @@ public class JobLockKeysTests
     }
 
     [Fact]
+    public void The_addon_install_key_ranks_15_between_backup_and_scan()
+    {
+        var install = JobLockKeys.AddonInstall("org.example.x");
+        var scan = JobLockKeys.Scan(Guid.Parse("00000000-0000-7000-8000-000000000001"));
+
+        Assert.Equal("addon-install:org.example.x", install);
+        Assert.Equal(15, JobLockKeys.Rank(install));
+        Assert.True(JobLockKeys.Compare(JobLockKeys.Backup, install) < 0);
+        Assert.True(JobLockKeys.Compare(install, scan) < 0);
+        Assert.True(JobLockKeys.Compare(JobLockKeys.AddonInstall("org.example.a"), JobLockKeys.AddonInstall("org.example.b")) < 0);
+        Assert.Throws<ArgumentException>(() => JobLockKeys.AddonInstall(""));
+    }
+
+    [Fact]
+    public async Task The_addon_install_key_is_in_the_catalog_and_taken_once()
+    {
+        var locks = new InProcessJobLock();
+        var key = JobLockKeys.AddonInstall("org.example.x");
+
+        await using var held = await locks.TryAcquireAsync(key, Ct);
+        var second = await locks.TryAcquireAsync(key, Ct);
+
+        Assert.NotNull(held);
+        Assert.Null(second);
+    }
+
+    [Fact]
     public void Same_rank_sorts_by_the_text_of_the_id()
     {
         var a = Guid.Parse("0a000000-0000-7000-8000-000000000000");

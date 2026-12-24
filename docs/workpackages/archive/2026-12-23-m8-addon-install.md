@@ -236,46 +236,46 @@ D174 in `docs/OPEN_QUESTIONS.md` and the "as built" text of ADDONS.md 4.2, 4.3, 
 
 ## Acceptance criteria
 
-- [ ] Migration `AddonInstallation` (both providers) adds `AddonRepository`, `AddonPublisherKey` and the `AddonState`
+- [x] Migration `AddonInstallation` (both providers) adds `AddonRepository`, `AddonPublisherKey` and the `AddonState`
       columns of scope item 4; `tools/check-migrations.sh` green; an existing row reads `UnsignedConfirmed` true and a
       new row inserted through EF with `false` reads back `false`; `awaiting-confirmation` round trips (tests on both
       providers).
-- [ ] Inspection refuses, each with its code and its reason key, leaving nothing below `/config/addons` except a staging
+- [x] Inspection refuses, each with its code and its reason key, leaving nothing below `/config/addons` except a staging
       folder removed at the next start: a hash mismatch, an invalid signature, an absolute path, a `..` entry, a link
       entry, a duplicate name, an oversize package file, an oversize extracted total, a manifest failing 4.1, an
       incompatible contract, a `snugshelf.*` id, a downgrade, a pending removal (tests).
-- [ ] Inspect then commit: the inspection answers publisher, license, source, trust and contributions before anything
+- [x] Inspect then commit: the inspection answers publisher, license, source, trust and contributions before anything
       is installed; an unsigned package commits only with `confirmUnsigned`; an expired token answers
       `addon.inspection_not_found`; a commit without or with a wrong password answers 400 and 403 (tests).
-- [ ] A signed package by a trusted key installs and loads at the next start with `TrustedPublisherKey` = its
+- [x] A signed package by a trusted key installs and loads at the next start with `TrustedPublisherKey` = its
       fingerprint; one changed or added file after the install refuses it at load with the "files changed" reason;
       after its key is untrusted it becomes `awaiting-confirmation` at the next start (tests).
-- [ ] An interrupted install (stop between extraction and switch through a test seam) never loads and its staging
+- [x] An interrupted install (stop between extraction and switch through a test seam) never loads and its staging
       folder is gone after the next start (test).
-- [ ] Rollback: a pending version that fails its load check leaves the previous version loaded in the same start with
+- [x] Rollback: a pending version that fails its load check leaves the previous version loaded in the same start with
       `PendingVersion` null and notice `addon.update_failed`; a pending version whose start ends before
       the host started is discarded at the next start with the previous version loaded (and promoted instead when
       its store upgrade committed); a pending version whose folder is missing is discarded; a pending version that loads and completes the
       start replaces the previous one and its old folder is gone after the next start; an unconfirmed pending version
       leaves the installed version loading (tests).
-- [ ] Volume packages (the combined test of pre-load and loader is owned by T8a): a signed package is installed and its file deleted; an unsigned one shows
+- [x] Volume packages (the combined test of pre-load and loader is owned by T8a): a signed package is installed and its file deleted; an unsigned one shows
       `awaiting-confirmation`, loads only after `POST {id}/confirm` and a restart, and its file is deleted then; a
       refused one keeps its file with notice `addon.package_refused` (tests).
-- [ ] Reinstall: a removed addon reinstalled with the same version loads with its `AddonData` rows; a `failed` row
+- [x] Reinstall: a removed addon reinstalled with the same version loads with its `AddonData` rows; a `failed` row
       accepts the same version as a repair (tests).
-- [ ] Downloads: `http` and a redirect to `http` refused, loopback and link-local refused, a private address allowed
+- [x] Downloads: `http` and a redirect to `http` refused, loopback and link-local refused, a private address allowed
       for an admin-entered URL and for a package URL on the index host, refused for a package URL on another host
       (tests with an injected connect check).
-- [ ] Concurrency: a taken `addon-install:{id}` lock answers `addon.busy` for commit, confirm, remove, enable and
+- [x] Concurrency: a taken `addon-install:{id}` lock answers `addon.busy` for commit, confirm, remove, enable and
       delete data; a held `backup` lock answers `server.busy` for the commit; `JobLockKeys.Rank(AddonInstall(...))` is 15 (tests).
-- [ ] Repositories and keys: adding a repository returns its keys with fingerprints untrusted; trust, untrust, remove
+- [x] Repositories and keys: adding a repository returns its keys with fingerprints untrusted; trust, untrust, remove
       and their audit kinds; an invalid index is refused; removing a repository clears update columns pointing to it
       (tests).
-- [ ] Update check: a newer compatible entry sets `UpdateVersion` and raises `addon.update_available`; an incompatible
+- [x] Update check: a newer compatible entry sets `UpdateVersion` and raises `addon.update_available`; an incompatible
       contract or `minServerVersion`, an entry not newer than a pending version and a row with `RemovePending` do
       not; an unreachable repository raises `addon.repository_unreachable`; `POST {id}/update` answers the inspection
       of `UpdateVersion`; the timer enqueues nothing without repositories (tests).
-- [ ] Remove and delete data: remove takes effect at the next start and keeps the data; delete data is refused while
+- [x] Remove and delete data: remove takes effect at the next start and keeps the data; delete data is refused while
       the addon is installed and while a library of its type or a non-archived import source of it exists; the job
       fails with `addon.data_in_use` (`deletion_running`) and deletes nothing of a service an executing
       `DeleteViaManager` candidate names; otherwise it deletes exactly the rows of scope item 13 including open pending
@@ -284,21 +284,21 @@ D174 in `docs/OPEN_QUESTIONS.md` and the "as built" text of ADDONS.md 4.2, 4.3, 
       after a request sync run, no longer block a new request of the title and cannot be approved or retried, an
       unsent request uses the default target; a rerun after a failure in step 1 completes the deletion; audit
       `AddonDataDeleted` (tests on both providers).
-- [ ] Backup and restore: a backup contains `addons/<id>/<version>/` and not `packages/` or `.staging`; a restore
+- [x] Backup and restore: a backup contains `addons/<id>/<version>/` and not `packages/` or `.staging`; a restore
       brings back the addon set of its time and keeps `packages/`; an archive with `addons: true` and no addons empties
       the folder; an archive without the flag keeps it; a restored row without its folder is `missing`; the backup
       before the migration on a database before `AddonInstallation` holds no `addons/` entry (tests).
-- [ ] Every new problem code has its inventory line and de/en texts, every addon notice code its web contract entry
+- [x] Every new problem code has its inventory line and de/en texts, every addon notice code its web contract entry
       and WebUI text; `docs/api/openapi.json` and `web/src/api/schema.gen.ts` regenerated, `npm run api:check` green.
-- [ ] WebUI `/admin/addons` with every action of scope item 16, de and en texts, unit tests per component, Playwright specs against `page.route` stubs of the addon API (a loaded and a failed addon in the list, remove and
+- [x] WebUI `/admin/addons` with every action of scope item 16, de and en texts, unit tests per component, Playwright specs against `page.route` stubs of the addon API (a loaded and a failed addon in the list, remove and
       undo, inspect and commit, a hash mismatch refusal; the real install path is covered by the host tests); design
       canvas screen synced.
-- [ ] Docs: ADDONS.md 2.1 (folder read-only), 4.2, 4.3, 6.2, 7 (golden digest), 8 "as built", D174 in OPEN_QUESTIONS,
+- [x] Docs: ADDONS.md 2.1 (folder read-only), 4.2, 4.3, 6.2, 7 (golden digest), 8 "as built", D174 in OPEN_QUESTIONS,
       DATA_MODEL rows, DATABASE archive format, ARCHITECTURE section 9 (settings: `Addons:Repositories` removed,
       `Addons:MaxPackageMiB` range and extraction limit; lock catalog row; step 8a
       order), DEPLOYMENT (volume packages, repositories in the admin page, backup size, older images), README routing
       rows of both job kinds, TESTPLAN section "Addon installation", unit CLAUDE files; roadmap task ticked.
-- [ ] Green `VERIFY_LEVEL=quick node .claude/verify.js` on the plan branch for exactly the merged tree.
+- [x] Green `VERIFY_LEVEL=quick node .claude/verify.js` on the plan branch for exactly the merged tree.
 
 ## Post-merge checks
 

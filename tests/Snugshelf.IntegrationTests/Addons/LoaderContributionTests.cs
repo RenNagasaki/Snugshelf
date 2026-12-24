@@ -45,6 +45,7 @@ public sealed class LoaderContributionTests(PostgresFixture postgres)
             (typeof(LongTimerAddon), "timer 'tick': interval 1.01:00:00 is outside 00:01:00..1.00:00:00."),
             (typeof(OpenApiSegmentAddon), "endpoint 'GET openapi.json': the first segment 'openapi.json' is reserved for the host."),
             (typeof(EnabledSegmentAddon), "endpoint 'PUT enabled/{value}': the first segment 'enabled' is reserved for the host."),
+            (typeof(DeleteDataSegmentAddon), "endpoint 'POST delete-data': the first segment 'delete-data' is reserved for the host."),
             (typeof(UnlistedThemeSourceAddon), "'tunes' is registered but not listed in contributes.themeSources."),
             (typeof(OffPatternThemeSourceAddon), "theme source 'Tunes': the name does not match"),
         };
@@ -630,6 +631,11 @@ public sealed class OpenApiSegmentAddon : IAddon
 public sealed class EnabledSegmentAddon : IAddon
 {
     public void Configure(IAddonBuilder builder) => builder.MapPut("enabled/{value}", AddonEndpointPolicy.Admin, AddonRateLimit.Api, NoEndpoint.Handle);
+}
+
+public sealed class DeleteDataSegmentAddon : IAddon
+{
+    public void Configure(IAddonBuilder builder) => builder.MapPost("delete-data", AddonEndpointPolicy.Admin, AddonRateLimit.Api, NoEndpoint.Handle);
 }
 
 public sealed class UnlistedThemeSourceAddon : IAddon

@@ -6343,7 +6343,8 @@
         "tags": [
           "Addons"
         ],
-        "summary": "Every installed addon with its load status, manifest data and whether a restart is allowed or pending.",
+        "summary": "Every installed addon with its load status, manifest data, trust, pending version, pending removal, found update and whether a restart is allowed or pending.",
+        "description": "Status values: loaded, failed, disabled, missing, installed (loads at the next start), awaitingConfirmation (unsigned or its key lost trust; loads only after POST /addons/{id}/confirm). restartPending (per addon and overall): an enabled value changed since this start, the status is installed, a confirmed pending version of an enabled addon waits, or the removal is pending. pendingAwaitingConfirmation: the pending version waits for POST /addons/{id}/confirm (unsigned and not confirmed, or its key is no longer trusted).",
         "operationId": "listAddons",
         "responses": {
           "200": {
@@ -6385,7 +6386,7 @@
           "Addons"
         ],
         "summary": "Enable or disable an addon. Takes effect at the next start (restartPending); writes the audit entry AddonEnabled or AddonDisabled.",
-        "description": "400 request.invalid: enabled is missing. 404 addon.not_found: no addon with this id is installed.",
+        "description": "400 request.invalid: enabled is missing. 404 addon.not_found: no addon with this id is installed. 409 addon.busy: another change to this addon is running.",
         "operationId": "setAddonEnabled",
         "parameters": [
           {
@@ -6457,6 +6458,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -6489,6 +6500,1133 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons/install/inspect": {
+      "post": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "Fetch an addon package from an https URL (with its SHA-256) or from a repository entry, check it and stage it for 30 minutes. Nothing is installed: the answer shows id, version, publisher, license, source, trust and contributions and carries the token POST /addons/install commits. Large packages are fetched within this request.",
+        "description": "400 request.invalid: neither or both forms, or sha256 is not 64 hexadecimal characters. 404 addon.repository_not_found: no repository has this id. 404 addon.not_found: the repository does not list this entry. 400 addon.repository_invalid: the repository index is no longer valid. 400 addon.hash_mismatch, addon.package_invalid (reason in detail; for a repository entry also when the package names another id or version), addon.incompatible (reason in detail), addon.signature_invalid, addon.id_reserved, addon.url_not_allowed. 409 addon.version_not_newer, addon.remove_pending. 413 addon.package_too_large. 502 addon.download_failed.",
+        "operationId": "inspectAddonPackage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectAddonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddonInspection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons/install": {
+      "post": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "Install the inspected package, confirmed by the caller's password. A new or reinstalled addon gets the status installed, a newer version becomes the pending version; both take effect at the next start. An unsigned package needs confirmUnsigned. Writes the audit entry AddonInstalled or AddonUpdated.",
+        "description": "400 request.invalid: the token is missing. 400 addon.unsigned_needs_confirmation: unsigned without confirmUnsigned. 400 addon.hash_mismatch: the staged files changed. 400 addon.signature_invalid. 404 addon.inspection_not_found: the token is unknown or expired. 409 addon.version_not_newer, addon.remove_pending. 409 addon.busy: another change to this addon is running. 409 server.busy: a backup is running. 400 request.invalid: the password is missing. 401 auth.token_revoked: the caller is no longer an active admin. 403 auth.invalid_credentials: the password is wrong. 429 auth.too_many_attempts: too many wrong passwords.",
+        "operationId": "installAddon",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstallAddonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddonCommitted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons/update-check": {
+      "post": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "Queue the job addon-update-check, which reads every repository and records the newest compatible version per addon. A job queued already is returned instead of a second one.",
+        "operationId": "checkAddonUpdates",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAccepted"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons/{id}/update": {
+      "post": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "Fetch and inspect the update the update check found for this addon (its update field), like POST /addons/install/inspect. Commit the answer with POST /addons/install.",
+        "description": "404 addon.not_found: no addon with this id is installed. 409 addon.no_update: no update was found or the repository no longer lists it. 400 addon.repository_invalid: the repository index is no longer valid. 400 addon.hash_mismatch, addon.package_invalid (reason in detail; for a repository entry also when the package names another id or version), addon.incompatible (reason in detail), addon.signature_invalid, addon.id_reserved, addon.url_not_allowed. 409 addon.version_not_newer, addon.remove_pending. 413 addon.package_too_large. 502 addon.download_failed.",
+        "operationId": "inspectAddonUpdate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddonInspection"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons/{id}/confirm": {
+      "post": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "Confirm the waiting installed and/or pending version of an addon as unsigned, with the caller's password. The installed version (status awaitingConfirmation) loads at the next start. Writes the audit entry AddonUnsignedConfirmed.",
+        "description": "404 addon.not_found: no addon with this id is installed. 409 addon.not_awaiting_confirmation: nothing waits. 409 addon.busy: another change to this addon is running. 400 request.invalid: the password is missing. 401 auth.token_revoked: the caller is no longer an active admin. 403 auth.invalid_credentials: the password is wrong. 429 auth.too_many_attempts: too many wrong passwords.",
+        "operationId": "confirmAddon",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddonPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddonConfirmed"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons/{id}": {
+      "delete": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "Remove an addon at the next start; a pending version is dropped. Its data stays until POST /addons/{id}/delete-data. Writes the audit entry AddonRemoved.",
+        "description": "404 addon.not_found: no addon with this id is installed. 409 addon.remove_pending: the removal is pending already. 409 addon.busy: another change to this addon is running.",
+        "operationId": "removeAddon",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddonView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons/{id}/removal": {
+      "delete": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "Undo a pending removal before the restart.",
+        "description": "404 addon.not_found: no addon with this id is installed. 409 addon.not_remove_pending: no removal is pending. 409 addon.busy: another change to this addon is running.",
+        "operationId": "undoAddonRemoval",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddonView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons/{id}/delete-data": {
+      "post": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "Queue the job addon-delete-data for a removed addon, confirmed by the caller's password: it deletes the addon's services, feeds, notifications, themes, notices, store rows and its state row; archived import sources and the security audit stay. Writes the audit entry AddonDataDeleted when the job runs. A job queued already for this addon is returned.",
+        "description": "404 addon.not_found: no addon with this id is installed. 409 addon.not_removed: the status is not missing or the folder exists. 409 addon.data_in_use: libraries of its library types or import sources of it exist (counts in detail). 409 addon.busy: another change to this addon is running. 400 request.invalid: the password is missing. 401 auth.token_revoked: the caller is no longer an active admin. 403 auth.invalid_credentials: the password is wrong. 429 auth.too_many_attempts: too many wrong passwords.",
+        "operationId": "deleteAddonData",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddonPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons/repositories": {
+      "get": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "The addon repositories the admins added, ordered by name.",
+        "operationId": "listAddonRepositories",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AddonRepositoryView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "Add a repository by the https URL of its index file. The index is read live and validated; the answer offers its publisher keys with fingerprints and whether each is trusted (adding never trusts a key). Writes the audit entry AddonRepositoryAdded.",
+        "description": "400 addon.url_not_allowed: not an https URL or a blocked address. 400 addon.repository_invalid: the index is not valid. 409 addon.repository_exists: the URL is added already. 502 addon.download_failed: the index could not be fetched.",
+        "operationId": "addAddonRepository",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddAddonRepositoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddonRepositoryAdded"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons/repositories/{id}": {
+      "delete": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "Remove a repository. Update offers pointing to it and its notices are cleared; installed addons stay. Writes the audit entry AddonRepositoryRemoved.",
+        "description": "404 addon.repository_not_found: no repository has this id.",
+        "operationId": "removeAddonRepository",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons/repositories/{id}/addons": {
+      "get": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "The live entries of a repository's index with compatibility, the installed and pending version and the trust of the signing key.",
+        "description": "404 addon.repository_not_found: no repository has this id. 400 addon.repository_invalid: the index is no longer valid. 400 addon.url_not_allowed: the index address is blocked now. 502 addon.download_failed: the index could not be fetched.",
+        "operationId": "listAddonRepositoryEntries",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddonRepositoryEntries"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons/keys": {
+      "get": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "The trusted publisher keys with fingerprint, name and when and by whom each was trusted.",
+        "operationId": "listAddonKeys",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AddonPublisherKeyView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "Trust a publisher key (base64 Ed25519 SubjectPublicKeyInfo), confirmed by the caller's password. Packages signed by it install as signed. Writes the audit entry AddonPublisherTrusted.",
+        "description": "400 request.invalid: the password is missing. 400 addon.key_invalid: not an Ed25519 key, or the name is longer than 200 characters. 401 auth.token_revoked: the caller is no longer an active admin. 403 auth.invalid_credentials: the password is wrong. 409 addon.key_exists: the key is trusted already. 429 auth.too_many_attempts: too many wrong passwords.",
+        "operationId": "trustAddonKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrustAddonKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddonPublisherKeyView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/addons/keys/{fingerprint}": {
+      "delete": {
+        "tags": [
+          "Addons"
+        ],
+        "summary": "End the trust in a publisher key. An installed addon signed by it waits for a confirmation at the next start. Writes the audit entry AddonPublisherUntrusted.",
+        "description": "404 addon.key_not_found: no trusted key has this fingerprint.",
+        "operationId": "untrustAddonKey",
+        "parameters": [
+          {
+            "name": "fingerprint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           },
           "401": {
             "description": "Unauthorized",
@@ -21889,6 +23027,20 @@
           }
         }
       },
+      "AddAddonRepositoryRequest": {
+        "required": [
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "AddedAtSource": {
         "enum": [
           "import",
@@ -21896,6 +23048,220 @@
           "mTime",
           "scan",
           null
+        ]
+      },
+      "AddonCommitted": {
+        "required": [
+          "addonId",
+          "version",
+          "kind",
+          "trust",
+          "keyFingerprint",
+          "awaitingConfirmation"
+        ],
+        "type": "object",
+        "properties": {
+          "addonId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AddonInstallKind"
+          },
+          "trust": {
+            "$ref": "#/components/schemas/AddonTrust"
+          },
+          "keyFingerprint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "awaitingConfirmation": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AddonConfirmed": {
+        "required": [
+          "addonId",
+          "installedVersion",
+          "pendingVersion",
+          "lostFingerprint"
+        ],
+        "type": "object",
+        "properties": {
+          "addonId": {
+            "type": "string"
+          },
+          "installedVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pendingVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lostFingerprint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AddonIndexKeyView": {
+        "required": [
+          "id",
+          "publicKey",
+          "fingerprint",
+          "trusted"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "publicKey": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "trusted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AddonInspection": {
+        "required": [
+          "token",
+          "addonId",
+          "version",
+          "names",
+          "descriptions",
+          "publisher",
+          "license",
+          "source",
+          "contributes",
+          "trust",
+          "keyFingerprint",
+          "keyName",
+          "installedVersion",
+          "pendingVersion",
+          "kind",
+          "packageSource",
+          "sourceLabel",
+          "contentDigest",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "addonId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "names": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "descriptions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "publisher": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "license": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "trust": {
+            "$ref": "#/components/schemas/AddonTrust"
+          },
+          "keyFingerprint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "installedVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pendingVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AddonInstallKind"
+          },
+          "packageSource": {
+            "$ref": "#/components/schemas/AddonPackageSource"
+          },
+          "sourceLabel": {
+            "type": "string"
+          },
+          "contentDigest": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AddonInstallKind": {
+        "enum": [
+          "new",
+          "reinstall",
+          "repair",
+          "pending"
         ]
       },
       "AddonListView": {
@@ -21920,13 +23286,262 @@
           }
         }
       },
+      "AddonPackageSource": {
+        "enum": [
+          "volume",
+          "url",
+          "repository"
+        ]
+      },
+      "AddonPasswordRequest": {
+        "required": [
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AddonPublisherKeyView": {
+        "required": [
+          "fingerprint",
+          "publicKey",
+          "name",
+          "trustedAt",
+          "trustedByUserId"
+        ],
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          },
+          "publicKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "trustedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "trustedByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "AddonRepositoryAdded": {
+        "required": [
+          "repository",
+          "keys"
+        ],
+        "type": "object",
+        "properties": {
+          "repository": {
+            "$ref": "#/components/schemas/AddonRepositoryView"
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddonIndexKeyView"
+            }
+          }
+        }
+      },
+      "AddonRepositoryEntries": {
+        "required": [
+          "repository",
+          "keys",
+          "addons"
+        ],
+        "type": "object",
+        "properties": {
+          "repository": {
+            "$ref": "#/components/schemas/AddonRepositoryView"
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddonIndexKeyView"
+            }
+          },
+          "addons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddonRepositoryEntryView"
+            }
+          }
+        }
+      },
+      "AddonRepositoryEntryView": {
+        "required": [
+          "id",
+          "version",
+          "contract",
+          "minServerVersion",
+          "url",
+          "sha256",
+          "size",
+          "signatureKey",
+          "keyFingerprint",
+          "keyTrusted",
+          "compatible",
+          "incompatibleReason",
+          "installedVersion",
+          "pendingVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "contract": {
+            "type": "string"
+          },
+          "minServerVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "signatureKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyFingerprint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyTrusted": {
+            "type": "boolean"
+          },
+          "compatible": {
+            "type": "boolean"
+          },
+          "incompatibleReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "installedVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pendingVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AddonRepositoryView": {
+        "required": [
+          "id",
+          "url",
+          "name",
+          "lastCheckedAt",
+          "lastError",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "lastCheckedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "AddonStatus": {
         "enum": [
           "loaded",
           "failed",
           "disabled",
-          "missing"
+          "missing",
+          "installed",
+          "awaitingConfirmation"
         ]
+      },
+      "AddonTrust": {
+        "enum": [
+          "signed",
+          "unsigned"
+        ]
+      },
+      "AddonUpdateView": {
+        "required": [
+          "version",
+          "repositoryId"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "repositoryId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "AddonView": {
         "required": [
@@ -21944,7 +23559,14 @@
           "contract",
           "cspSources",
           "engines",
-          "meters"
+          "meters",
+          "trust",
+          "keyFingerprint",
+          "pendingVersion",
+          "pendingTrust",
+          "pendingAwaitingConfirmation",
+          "removePending",
+          "update"
         ],
         "type": "object",
         "properties": {
@@ -22025,6 +23647,47 @@
             "items": {
               "type": "string"
             }
+          },
+          "trust": {
+            "$ref": "#/components/schemas/AddonTrust"
+          },
+          "keyFingerprint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pendingVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pendingTrust": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AddonTrust"
+              }
+            ]
+          },
+          "pendingAwaitingConfirmation": {
+            "type": "boolean"
+          },
+          "removePending": {
+            "type": "boolean"
+          },
+          "update": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AddonUpdateView"
+              }
+            ]
           }
         }
       },
@@ -29218,6 +30881,77 @@
           }
         }
       },
+      "InspectAddonRequest": {
+        "required": [
+          "url",
+          "sha256",
+          "repositoryId",
+          "addonId",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sha256": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "repositoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "addonId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "InstallAddonRequest": {
+        "required": [
+          "token",
+          "confirmUnsigned",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmUnsigned": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "InvitationCreated": {
         "required": [
           "id",
@@ -34895,6 +36629,34 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "TrustAddonKeyRequest": {
+        "required": [
+          "publicKey",
+          "name",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "publicKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

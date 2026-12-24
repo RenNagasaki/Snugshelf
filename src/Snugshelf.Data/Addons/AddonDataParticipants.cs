@@ -140,11 +140,12 @@ public sealed class AddonDataMergeParticipant(IAddonMergePolicies policies, IAdd
 
 /// <summary>
 /// Deletion table (ARCHITECTURE section 7, D160): the user's <c>user</c> and <c>user-item</c> store rows go with the
-/// user; <c>AddonState.InstalledByUserId</c> is nulled, the addon stays.
+/// user; <c>AddonState.InstalledByUserId</c>, <c>AddonRepository.CreatedByUserId</c> and
+/// <c>AddonPublisherKey.TrustedByUserId</c> are nulled, the addon, repository and key stay.
 /// </summary>
 internal sealed class AddonUserDeletionStep : IUserDeletionStep
 {
-    public IReadOnlyList<string> Tables { get; } = ["AddonData", "AddonState"];
+    public IReadOnlyList<string> Tables { get; } = ["AddonData", "AddonState", "AddonRepository", "AddonPublisherKey"];
 
     public int Order => 40;
 
@@ -156,6 +157,10 @@ internal sealed class AddonUserDeletionStep : IUserDeletionStep
         await db.AddonData.Where(d => d.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await db.AddonStates.Where(a => a.InstalledByUserId == userId)
             .ExecuteUpdateAsync(u => u.SetProperty(a => a.InstalledByUserId, (Guid?)null), cancellationToken).ConfigureAwait(false);
+        await db.AddonRepositories.Where(r => r.CreatedByUserId == userId)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.CreatedByUserId, (Guid?)null), cancellationToken).ConfigureAwait(false);
+        await db.AddonPublisherKeys.Where(k => k.TrustedByUserId == userId)
+            .ExecuteUpdateAsync(u => u.SetProperty(k => k.TrustedByUserId, (Guid?)null), cancellationToken).ConfigureAwait(false);
     }
 }
 

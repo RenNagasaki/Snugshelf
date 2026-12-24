@@ -37,11 +37,6 @@
           "xunit.v3.mtp-v2": "[4.0.3]"
         }
       },
-      "BouncyCastle.Cryptography": {
-        "type": "Transitive",
-        "resolved": "2.7.0",
-        "contentHash": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
-      },
       "Docker.DotNet.Enhanced": {
         "type": "Transitive",
         "resolved": "4.3.3",
@@ -809,6 +804,7 @@
       "snugshelf.server": {
         "type": "Project",
         "dependencies": {
+          "BouncyCastle.Cryptography": "[2.7.0, )",
           "Konscious.Security.Cryptography.Argon2": "[1.3.1, )",
           "MessageFormat": "[8.0.0, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",
@@ -831,6 +827,12 @@
         "dependencies": {
           "Snugshelf.Data": "[0.1.0-dev, )"
         }
+      },
+      "BouncyCastle.Cryptography": {
+        "type": "CentralTransitive",
+        "requested": "[2.7.0, )",
+        "resolved": "2.7.0",
+        "contentHash": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
       },
       "Cronos": {
         "type": "CentralTransitive",

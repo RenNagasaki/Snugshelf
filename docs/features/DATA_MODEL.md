@@ -212,7 +212,7 @@ Job (Id, Kind, State=Queued|WaitingForApproval|Running|Succeeded|Failed|Interrup
              `Kind` (complete, new ones come here): `scan` (`POST /libraries/{id}/scan`, schedule), `metadata-refresh` (`POST /items/{id}/refresh`),
              `cleanup-run` (schedule), `import-run` (`POST /import/runs`, schedule), `import-rematch` (`ItemIdentityChanged`, `PUT`/`DELETE .../match`, bulk route `POST .../items/match`),
              `rebuild-playcounts`, `cleanup-import-orphans` (nightly), `backup` (nightly, before every migration), `db-maintenance` (`IDatabaseMaintenance`),
-             `trash-purge` (nightly after `Cleanup:TrashRetentionDays` or for one entry via `DELETE /cleanup/trash/{id}`, `IJobLock` `trash`), `import-purge` (`DELETE /import/sources/{id}?purge=true`, rebuilds `PlayCount`), `item-purge` (`DELETE /items/{id}?purge=true`, D53), `library-delete` (`DELETE /libraries/{id}`, D53), `channel-schedule` (target `Channel`, parameters `Operation=Extend|RebuildFrom|Reset|Recompute` and `At?`, `MergeWhileQueued` with the merge rule of LIVE_TV, not startable via `POST /jobs`; enqueued after a purge through the rebuild collector, handler from `m6-schedule`, M6 D136), `stream-details` (start, as long as video tracks without `Profile`/`Level`/`BitDepth` remain: analyzes the existing data from before `AddStreamVideoDetails` afterwards, `Level = 0` = checked without values, M3 follow-up; plus video tracks of multi-part versions without `Width`, D88 follow-up, and their audio tracks without `SampleRate`, D88 follow-up 2, as well as video tracks without `FrameRate` in files with an external MicroDVD track, D89; plus files without `ChaptersProbedAt` (chapters, M6 `m6-chapters`, phase 2 under `scan:{libraryId}`)), `trickplay` (D126, target library or without target = all: after `ItemsScanned` with the items, as the last link of the nightly chain for missing ones, `POST /libraries/{id}/trickplay` with `Force`; counters `trickplay.created`, `trickplay.failed`, `trickplay.skipped`),
+             `trash-purge` (nightly after `Cleanup:TrashRetentionDays` or for one entry via `DELETE /cleanup/trash/{id}`, `IJobLock` `trash`), `import-purge` (`DELETE /import/sources/{id}?purge=true`, rebuilds `PlayCount`), `item-purge` (`DELETE /items/{id}?purge=true`, D53), `library-delete` (`DELETE /libraries/{id}`, D53), `channel-schedule` (target `Channel`, parameters `Operation=Extend|RebuildFrom|Reset|Recompute` and `At?`, `MergeWhileQueued` with the merge rule of LIVE_TV, not startable via `POST /jobs`; enqueued after a purge through the rebuild collector, handler from `m6-schedule`, M6 D136), `stream-details` (start, as long as video tracks without `Profile`/`Level`/`BitDepth` remain: analyzes the existing data from before `AddStreamVideoDetails` afterwards, `Level = 0` = checked without values, M3 follow-up; plus video tracks of multi-part versions without `Width`, D88 follow-up, and their audio tracks without `SampleRate`, D88 follow-up 2, as well as video tracks without `FrameRate` in files with an external MicroDVD track, D89; plus files without `ChaptersProbedAt` (chapters, M6 `m6-chapters`, phase 2 under `scan:{libraryId}`)), `trickplay` (D126, target library or without target = all: after `ItemsScanned` with the items, as the last link of the nightly chain for missing ones, `POST /libraries/{id}/trickplay` with `Force`; counters `trickplay.created`, `trickplay.failed`, `trickplay.skipped`), `addon-update-check` (`POST /addons/update-check`, daily timer while a repository exists) and `addon-delete-data` (`POST /addons/{id}/delete-data`, target `Addon`) (D174, section "Addons and neutral tables"),
              `housekeeping` (nightly, job in the host `Snugshelf.Server`, ARCHITECTURE section 3, **retention, complete**): finished sessions after `Playback:SessionRetentionDays`, `SecurityAudit` after `Audit:RetentionDays`, IP truncation after `Audit:IpTruncateDays`, `CleanupAuditEntry`, finished `CleanupRun`s and `TrashEntry` with `PurgedAt` or `RestoredAt` after `Cleanup:AuditRetentionDays`, `RefreshToken` only after its `ExpiresAt` (also replaced and revoked ones: the reuse detection needs the row of an older token to revoke the family, D29; with 20 devices that is around 170,000 rows, the number grows linearly with the devices. This is bearable only with the indexes `RefreshToken(Hash)` unique and `RefreshToken(FamilyId)`, the refresh path is measured in the M1 benchmark with 1 million rows), expired or redeemed `PasswordResetCode` and `Invitation` after 30 days (fixed), `DeviceCode` 30 days after its `ExpiresAt` (fixed, step `device-codes`, M5), finished `Job` rows and `ImportRun`s including report after `Jobs:RetentionDays` (per source the latest run and the latest executed run, D95, as well as the latest `library-delete` per library with `DeletingAt` stay (D66, otherwise `LibraryDeleteRecovery` would resume by itself after a failed batch or restore, D53), `CleanupRun.JobId` and `ImportRun.JobId` -> `SET NULL`), acknowledged `AdminNotice`s after 90 days (fixed), `MediaVersion` with `RemovedAt` that no session and no candidate points to any more, `Device` rows without a valid `RefreshToken` whose `LastSeenAt` is older than `Auth:RefreshDays` and that no session points to any more (their access tokens expired long ago); a device with a not deleted `ApiKey` stays while it is not revoked, a revoked one goes by this rule together with its key (D138), `CleanupCandidate` in final states (`DELETED`, `RELEASED`, `KEPT`, `FAILED`) including `CleanupCandidateRule` after `Cleanup:AuditRetentionDays`, `KeepMark` with `ExpiresAt` older than 30 days (fixed), cache files without a row (`subtitle-cache`, `trickplay-cache` for folders of deleted or removed versions and `theme-cache` for downloaded theme music no `ItemTheme` row points to, D126, D162; `person-photos`, order 91, for person photos no `Person.PhotoPath` references, older than one day, D162), Live TV programs that ended more than 8 days ago and orphaned channel logo files (`channel-programs`, `channel-logos`, M6 `m6-schedule`, section Live TV). **Implementation M1 (plan `m1-nightly`):** steps for the tables from M0/M1 `admin-notices`, `security-audit`, `security-audit-ips` (IPv4 truncated to `/24`, IPv6 to `/48`, notation with prefix), `refresh-tokens`, `devices`, `password-reset-codes`, `invitations`, `jobs`, `media-version-tombstones` (until M3/M4 every `MediaVersion` with `RemovedAt`) and `metadata-orphans` (orphaned `Genre`/`Tag`/`Person`/`Collection`), counters per step in `Job.Result`, a step suspended under `scan:{lib}` as `<step>-skipped`, a failed one as `<step>-failed`. A change of the episode ordering runs as
              `metadata-refresh`, then `import-rematch` (D48). **Timers without a job row (D54)**, not on the jobs page, without `IJobLock` and without
              `Interrupted`: `session-timeout` (every 30 s, reports active <-> idle and closes idle sessions), `key-rotation` (JWT/HMAC every 90 days), `certificate-check` (own TLS), `activity-flush` (every minute, writes `LastActivityAt`/`LastSeenAt` from the buffer, M0 T10).
@@ -359,16 +359,35 @@ ClipTag (ItemId, Tag, Source=Folder|Manual)   key (ItemId, Tag), index Tag, `Ite
 The core tables below exist since the M8 wave 1 schema step (D160, migration `AddM8Wave1Schema`, both providers);
 the neutral service tables (`ExternalService`, `ExternalServiceTarget`, `ExternalHolding`, `ExternalHoldingCatalogueId`,
 `ExternalPendingAction`, rows in the sections above) and the feed tables below exist since D167 (migration
-`NeutralCoreTables`, both providers); the remaining neutral tables are the target of the later M8 plans. Binding text:
-[ADDONS.md](ADDONS.md) section 6.
+`NeutralCoreTables`, both providers); `AddonRepository`, `AddonPublisherKey` and the installation columns of
+`AddonState` exist since D174 (migration `AddonInstallation`, both providers); the remaining neutral tables are the
+target of the later M8 plans. Binding text: [ADDONS.md](ADDONS.md) sections 6 and 7.
 
 ```
-AddonState (Id, AddonId (unique, at most 100, CHECK lowercase), InstalledVersion, PendingVersion?, Enabled, Status=loaded|failed|disabled|missing,
-            Reason?, TrustedPublisherKey?, InstalledByUserId? (FK SET NULL), StoreSchemaVersion, Names? (JSON of the manifest's `names`), Publisher?, License?,
-            RestorePending, CreatedAt, UpdatedAt, Version)
+AddonState (Id, AddonId (unique, at most 100, CHECK lowercase), InstalledVersion, PendingVersion?, Enabled,
+            Status=loaded|failed|disabled|missing|installed|awaiting-confirmation, Reason?, TrustedPublisherKey?, InstalledByUserId? (FK SET NULL),
+            StoreSchemaVersion, Names? (JSON of the manifest's `names`), Publisher?, License?, RestorePending, ContentDigest?, UnsignedConfirmed,
+            PendingContentDigest?, PendingPublisherKey?, PendingUnsignedConfirmed, PendingAttempts, RemovePending, Contributes?, UpdateVersion?,
+            UpdateRepositoryId? (FK SET NULL), UpdateCheckedAt?, CreatedAt, UpdatedAt, Version)
             `RestorePending` (D161, migration `AddAddonLoaderColumns`): a restore follow-up ran while the addon was not loaded; the loader runs its
             restore follow-up steps after its next load and clears the flag (ADDONS section 6.2). `StoreSchemaVersion` is written only by the store upgrade runner
             `InstalledVersion` names the folder `/config/addons/<id>/<version>/` that loads; display data of the last loaded manifest stays for a missing addon
+            D174 (migration `AddonInstallation`): `Status` also `installed` (committed, loads at the next start) and `awaiting-confirmation`
+            (unsigned or its key lost trust, not confirmed), column 32 characters (10 before); `TrustedPublisherKey?` (at most 200) = fingerprint of the key
+            that signed the installed version, null = unsigned; `ContentDigest?` (64 hex, null = not computed yet, the next load stores it);
+            `UnsignedConfirmed` (no model default: the bool sentinel would turn `false` into the default; the migration's `AddColumn` sets
+            `true` for existing rows only, D160 counted them as confirmed); `PendingContentDigest?` (64), `PendingPublisherKey?` (at most 200),
+            `PendingUnsignedConfirmed`, `PendingAttempts` (default 0; 1 = a start tried the pending version, ADDONS.md 7.4); `RemovePending`;
+            `Contributes?` (JSON of the manifest's `contributes` of the last installed or loaded version, at most 16000 characters, so a
+            missing addon's library types stay known for "Delete data"); `UpdateVersion?` (64), `UpdateRepositoryId?` (FK `AddonRepository`
+            SET NULL), `UpdateCheckedAt?`. Written by the installer, the start steps before the loader, the loader, the promotion, the
+            admin API and the update check (ADDONS.md 7); "Delete data" deletes the row (ADDONS.md 4.3)
+AddonRepository (Id, Url (unique `IX_AddonRepository_Url`, https, at most 2000), Name (the index's `name`, at most 200), LastCheckedAt?,
+            LastError? (at most 2000, null after a successful read), CreatedAt, CreatedByUserId? (FK SET NULL), Version)   D174; an index
+            URL an admin added, the index itself is read live (ADDONS.md 7.2)
+AddonPublisherKey (Id, Fingerprint (unique `IX_AddonPublisherKey_Fingerprint`, 64 lowercase hex of the SPKI DER), PublicKey (base64 SPKI,
+            at most 200), Name? (at most 200), TrustedAt, TrustedByUserId? (FK SET NULL), Version)   D174; only trusted keys have a row,
+            deleting it ends the trust (ADDONS.md 7.3)
 AddonData (Id, AddonId, Scope=global|library|item|user|user-item, LibraryId?, ItemId?, UserId?, Key (at most 200), Value (JSON text), UpdatedAt, Version)
             CHECK `CK_AddonData_ScopeIds` (exactly the ids of the scope); one filtered unique index per scope on (AddonId, scope ids, Key)
             (`IX_AddonData_Global`, `_Library`, `_Item`, `_User`, `_UserItem`); `ItemId`, `LibraryId` CASCADE (a store write racing a purge or merge never
@@ -402,8 +421,8 @@ FeedEntryState (Id, UserId, SourceKind, ExternalId, WatchedAt?, PositionSeconds?
   the `library` rows in the final `library-delete` batch, then every addon's purge callback runs in the batch
   transaction; merge decides a source row whose addon, scope, user and key exist at the target by the addon's merge
   policy for the key (`keep-target` by default, `keep-newer`, `custom`), the other source rows move, then the addons'
-  merge callbacks run; user deletion removes `user` and `user-item` rows and nulls `InstalledByUserId`
-  (`AddonUserDeletionStep`, order 40), then the addons' callbacks run (`AddonCallbackUserDeletionStep`, order 41).
+  merge callbacks run; user deletion removes `user` and `user-item` rows and nulls `InstalledByUserId`,
+  `AddonRepository.CreatedByUserId` and `AddonPublisherKey.TrustedByUserId` (`AddonUserDeletionStep`, order 40), then the addons' callbacks run (`AddonCallbackUserDeletionStep`, order 41).
   An addon exception rolls the operation back (`addon.failed`). `UserBlock` rows go in both directions with
   `SocialUserDeletionStep`. The export part `addons` (scope `full`) holds the user's `user` and `user-item` rows; the
   `UserBlock` rows of the user as blocker go into the export part `blocks` (scope `full`, `otherUserId` and
@@ -420,3 +439,13 @@ FeedEntryState (Id, UserId, SourceKind, ExternalId, WatchedAt?, PositionSeconds?
   `WatchlistWish` and `Recommendation` -> catalogue ids; built (D165): `ItemKind` -> kind strings registered by library
   types; open: module columns of `ServerSettings` move into the addon store. The import tables stay as they are (only `ImportSource.Type` widened to 200 characters, D171).
 - New tables of addons never exist: addons store only in core structures and `AddonData` (no addon migrations).
+- **Installation (D174):** jobs `addon-update-check` (no target, `RunExclusive`, a second request returns the queued
+  job; `Result` `repositories`, `failed`, `updates`) and `addon-delete-data` (target type `Addon`, target id =
+  `AddonState.Id`, `OnePerTarget`, parameters `{ userId }` for the audit actor; `Result` counters per table, ADDONS.md
+  4.3); queued jobs of kinds `<addonId>:*` of a deleted addon end `Interrupted` with `Error` `addon.job_data_deleted`.
+  `MediaRequest.FailureCode` `addon.data_deleted` (REQUESTS "Errors"). Core audit kinds `AddonInstalled`,
+  `AddonUpdated`, `AddonRemoved`, `AddonDataDeleted`, `AddonPublisherTrusted`, `AddonPublisherUntrusted`,
+  `AddonRepositoryAdded`, `AddonRepositoryRemoved`, `AddonUnsignedConfirmed` (details in ADDONS.md 8). Admin notices
+  `addon.update_available` (Info) and `addon.update_failed`, `addon.awaiting_confirmation`, `addon.repository_unreachable`
+  (Warning) are scoped to the addon id (the last one to the repository id), `addon.package_refused` (Warning) to the
+  package file name.

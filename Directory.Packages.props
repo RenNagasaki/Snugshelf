@@ -30,6 +30,8 @@
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
+    <!-- Ed25519 verification of addon package signatures (D174), MIT; used by Snugshelf.Server only. -->
+    <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
   </ItemGroup>
   <ItemGroup Label="Metadaten">
     <!-- Bilder-Cache (M1, ARCHITECTURE §5): Größen, WebP/JPEG, BlurHash. SkiaSharp (MIT) mit Skia ohne Systemabhängigkeiten

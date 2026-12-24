@@ -14,8 +14,11 @@
 > 6.3, 9.1, 9.2, 10, 11). **Built (M8 wave 2, D171, contract 1.6.0):** import sources (with watchlists, account
 > profiles and self-import) and feed sources, user-scoped addon secrets, the built-in Plex source on the contract, the
 > host-owned feed flow (follows, entries, states, fetch job, notification kind `feed-entry`, retention, export part,
-> core feed view) and their 9.2 rows (1.1, 2.1, 3, 4.1, 6.2, 6.3, 9.1, 9.2, 11). Installation (7) and settings forms
-> (5.4) follow in the later plans.
+> core feed view) and their 9.2 rows (1.1, 2.1, 3, 4.1, 6.2, 6.3, 9.1, 9.2, 11). **Built (M8, D174, plan
+> `2026-12-23-m8-addon-install`):** installation and updates from the volume, a URL or a repository (inspect, then
+> commit), Ed25519 publisher signatures and trusted keys, the content digest checked at every load, pending versions
+> with rollback, the update check, remove and "Delete data", `/config/addons` in backup and restore, and the addon
+> admin page (2.1, 4.2, 4.3, 6.1, 6.2, 7, 8, 10, 11). Settings forms (5.4) follow in a later plan.
 
 An **addon** is a .NET package that the server loads in-process and that contributes functions through one public
 contract. First-party addons ship in the image and use only that contract; third-party addons are installed by the
@@ -73,6 +76,10 @@ of their own, Live TV sources, metadata export.
   helper with the addon's code prefix, the image result helper that applies the ETag rule.
 - Never exposed: `SnugshelfDbContext` and any EF Core type, raw SQL, host internals (auth services, key material,
   session registry, the backup), other addons' services.
+- **The addon folder is read-only for addons (as built, D174):** `AddonContext.Folder` (`/config/addons/<id>/<version>/`)
+  holds exactly the installed package. Every load recomputes its content digest (7.3), so a file an addon writes,
+  changes or deletes there refuses the addon at the next start ("The files changed since the install."). Addon data
+  belongs in the addon store and the neutral tables (section 6), temporary files in the system temp folder.
 - **As built (contract 1.0.0, D161 (2)):** `IAddon.Configure(IAddonBuilder)` on a public class with a public
   parameterless constructor; `AddonContext` (id, version, folder, logger factory, `TimeProvider`). The addon's own
   service provider resolves these host services: `IAddonStore`, `IAddonSecrets` (encrypted with the server's Data
@@ -476,11 +483,13 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
   enabled, status (`loaded`, `failed`, `disabled`, `missing`), reason, trusted publisher key, installed by, the schema
   version of the stored `AddonData` (`StoreSchemaVersion`, section 6.2), display data of the last loaded manifest
   (`names`, publisher, license, so a missing addon still shows its name), timestamps. Both providers, part of the
-  backup.
+  backup. D174 (migration `AddonInstallation`) adds the statuses `installed` (committed, loads at the next start) and
+  `awaiting-confirmation` (unsigned or its key lost trust, not confirmed; never loads), the content digests, trust and
+  pending columns, `RemovePending`, `Contributes` and the update columns (DATA_MODEL "Addons").
 - **Load source in M8 wave 1 (D160):** an addon with an `AddonState` row loads from `/config/addons/<id>/<version>/`
   (the extracted layout of section 7.3, `<version>` = `InstalledVersion`); a folder without a row is ignored and raises
   an admin notice. The signature state check is an interface the installation plan fills; until then a row counts as
-  confirmed.
+  confirmed. **Since D174** the check is `ContentSignatureCheck` (7.3) and the rows come from the installer (7).
 - **Loading as built (start step 8a, D161 (1)):** after the keys are loaded (secrets need them) and before the restore
   follow-up of step 9. The loader reads every `AddonState` row in id order: a disabled row becomes `disabled` (not
   loaded), a row without its folder `missing` (no notice), and every enabled row runs these checks in this order,
@@ -516,6 +525,19 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
   `License`. A folder below `/config/addons` without a row raises `addon.folder_without_state` (Warning, scope = folder
   name); `packages` and folders starting with `.` are skipped. At shutdown (after the jobs) timers and event
   deliveries stop, then every addon's service provider is disposed and its load context unloaded.
+- **Start step 8a as built since D174 (order):** (a) the start steps before the loader (`Addons/Startup/AddonPreLoad`):
+  forget every inspection and empty `/config/addons/.staging/`; apply `RemovePending` (delete `/config/addons/<id>/`,
+  status `missing`, reason "The addon was removed.", pending values cleared, data kept); delete the version folders of
+  a row that are neither its installed nor its pending version; then inspect and commit every `*.snugaddon` in
+  `/config/addons/packages/` in ordinal name order as a volume package (7.1). (b) The loader, per row in id order: a
+  disabled row becomes `disabled` and keeps its pending version; an enabled row with a pending version runs the
+  pending branch of 7.4 first (the pending version loads first and falls back to the installed one in the same
+  start); then the installed version: no folder = `missing` (a row already `missing` keeps its reason), otherwise the
+  checks of the list above. Check 1 refuses a changed folder (`failed`, "The files changed since the install.") and
+  makes an unsigned unconfirmed version or one whose key lost trust `awaiting-confirmation` with the notice
+  `addon.awaiting_confirmation` (Warning, scope = addon id) instead of `addon.load_failed`. A successful load stores
+  `Contributes` of the manifest next to the display data and clears `addon.update_failed` of that addon (except in the
+  start that raised it). A folder of an id without a row stays and keeps raising `addon.folder_without_state`.
 - **Known limit:** a load context is not collected while `System.Text.Json` caches hold addon types (the type info
   cache of `JsonSerializerOptions.Default`). Without unloading at runtime this has no effect in operation; addons
   should use their own `JsonSerializerOptions` instance.
@@ -542,6 +564,43 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
   `FeedSource` rows (the source key of a follow is NO ACTION, D172). "Delete data" includes the addon's
   `ExternalService` rows: a media-manager row of a disabled or missing addon keeps its stored points and keeps
   halting manager-dependent deletion rules (9.2, D12) until the addon is back or its data is deleted (D170 (14)).
+- **Remove as built (D174):** `DELETE /api/v1/addons/{id}` (`removeAddon`, admin) sets `RemovePending` under the lock
+  `addon-install:{id}` and drops a pending version (its pending columns cleared, audit `AddonRemoved`); 409
+  `addon.remove_pending` when marked already. `DELETE /api/v1/addons/{id}/removal` (`undoAddonRemoval`) clears the mark
+  before the restart (409 `addon.not_remove_pending` without one). The start steps of the next start delete
+  `/config/addons/<id>/` and leave the row `missing` with the reason "The addon was removed."; every `AddonData` row and
+  every neutral table row stays. Enable and disable take the same lock (409 `addon.busy`). Reinstalling the id (7.3,
+  version rule) finds the row with its data and `RestorePending` again.
+- **Delete data as built (D174):** `POST /api/v1/addons/{id}/delete-data` (`deleteAddonData`, admin, body
+  `{ password }`, rate limit `auth`) checks the password (section 8), then the preconditions, probes the lock
+  `addon-install:{id}` (taken = 409 `addon.busy`) and enqueues the job `addon-delete-data` (target type `Addon`, target
+  id = the `AddonState` row, one job per target), 202 with the job id. Refusals: 404 `addon.not_found`; 409
+  `addon.not_removed` unless the status is `missing` and `/config/addons/<id>/` is gone; 409 `addon.data_in_use` while
+  libraries of the addon's library types exist (the `libraryTypes` of the stored `Contributes` that no loaded addon or
+  built-in registers at this start; a row without `Contributes` counts every library whose type is not registered at
+  this start) or import sources of type `<addonId>:*` that are not archived; its site text names the library count,
+  the types and the source count. The job holds only `addon-install:{id}` (taken = it fails with `addon.busy`,
+  retryable), checks again, and never touches files:
+  - **Step 1, services:** each `ExternalService` row of the addon, oldest first, through `ExternalServiceChanges`
+    (change kind deleted, the stored points, every content kind) in its own transaction on a fresh context; inside it
+    the addon's `ExternalPendingAction` rows and the service row are deleted, and its `Sent` requests become `Failed`
+    with `FailureCode` `addon.data_deleted` (event `request-changed` after the commit). The protocol's participants
+    move armed manager-dependent deletion rules to DryRun (D145). A refusal (an `Executing` `DeleteViaManager`
+    candidate names the service) or a held `cleanup-run` fails the job with `addon.deletion_running` (retryable; the
+    remaining rows stay, a rerun continues). Targets, holdings and their catalogue ids cascade; requests not sent yet
+    lose their target by the foreign key and use the default target.
+  - **Step 2, the rest:** first the switched-off kinds `<addonId>:*` in `User.NotificationPrefs` per user (stale
+    `Version` reads again, event `notification-prefs`), then in one transaction `FeedFollow` and `FeedSource` rows of
+    the addon (entries cascade), `FeedEntryState` with `SourceKind` = id, `UserNotification` of kinds `<addonId>:*`,
+    `ItemTheme` of sources `<addonId>:*`, admin notices scoped to the id or with codes `<addonId>.*`, queued jobs of
+    kinds `<addonId>:*` set to `Interrupted` with `Error` `addon.job_data_deleted` (there is no cancelled job state; own
+    code since the developer decision of 2026-12-24, the request text of `addon.data_deleted` does not fit a job), every
+    `AddonData` row (secrets included) and the `AddonState` row, with the audit `AddonDataDeleted` (`Detail.addonId`,
+    `complete`, `counts`). A run that fails after step 1 deleted a service audits `complete: false` in its own context.
+  - `Job.Result`: `services`, `pending-actions`, `requests-failed`, `notification-prefs`, `feed-follows`,
+    `feed-sources`, `feed-entry-states`, `user-notifications`, `item-themes`, `admin-notices`, `jobs-cancelled`,
+    `addon-data`, `addon-state`. Kept: archived import sources with their history (D44), security audit rows, provider
+    ids in library settings and item external ids. A later install of the id starts fresh.
 
 ## 5. Views, forms and translations
 
@@ -653,7 +712,8 @@ without one `detail` stays absent. Since D173 the same translation is the `error
 
 Addons store data only in core structures (decision 9): items, versions, files, streams, `Item.ExtraJson`,
 `Library.Settings`, the neutral tables of section 6.3 for their extension point, and the addon store. No addon ships
-an EF model or a migration; the core's migrations (both providers) are the only schema changes.
+an EF model or a migration; the core's migrations (both providers) are the only schema changes. The addon's own
+folder below `/config/addons` is read-only for it (2.1, D174): the load check compares its content digest.
 
 ### 6.2 Addon store
 
@@ -714,7 +774,20 @@ Core table `AddonData`: addon id, scope (`global`, `library`, `item`, `user`, `u
   its transaction and sets `AddonState.RestorePending` on every row not loaded (audit detail `restorePendingAddons`).
   At a later start the loader runs a pending addon's steps right after its load, in one transaction with clearing the
   flag, with the context of the latest `DatabaseRestored` audit entry; a failing step fails that addon's load.
-  Archiving `/config/addons` in the backup comes with the installation plan.
+- **Backup and restore of `/config/addons` as built (D174):** the archive manifest carries the flag `addons` (absent in
+  archives written before D174 = `false`) and the entries `addons/<id>/<version>/<path>` (nested paths, streamed from
+  the folder) for every file below `/config/addons` except `packages/`, top-level `.`-folders (`.staging`) and stray
+  top-level files; extraction accepts an `addons/` entry only when it is relative, `/`-separated, without an empty,
+  `.` or `..` segment, a backslash or a colon. The flag is set only when the database has applied the migration
+  `AddonInstallation`: the backup before that migration (start step 7, old schema) leaves `addons/` out, so the
+  previous image can still restore it for a rollback; every later archive needs this image or a newer one (D50).
+  `db restore` of an archive with the flag swaps `/config/addons` like the avatars (an archive with the flag and no
+  entries restores an empty folder) and moves the current `packages/` into the restored tree (an interrupted swap
+  leaves the old tree in `addons.restore-old`, whose `packages/` the next swap picks up); an archive without the flag
+  keeps the current folder. `FormatVersion` stays 1. The backup job holds the lock `backup` for its whole run and the
+  install commit takes `backup` first, so dump and folder copy never see a half-done switch. An addon of the restored
+  state without its folder loads as `missing`; its restore follow-up steps run when it is installed again (7.3,
+  reinstall). Backup size: up to 4 x `Addons:MaxPackageMiB` per installed or pending version folder.
 
 ### 6.3 Neutral core tables (target of the refactor plan; rows marked built exist)
 
@@ -748,17 +821,38 @@ missing addon stay and are ignored by the core until it is back.
 
 ## 7. Installation and updates
 
+**As built (D174, plan `2026-12-23-m8-addon-install`).** Every install, from any source, is an **inspection** followed
+by a **commit** (`Addons/Install/AddonInstaller`): the inspection stages and checks the package and answers what it
+is, the commit switches it in. Nothing loads before the next start (4.2).
+
 ### 7.1 From the volume
 
-The operator puts a package into `/config/addons/packages/`. At the next start the server verifies it like a
-download (section 7.3) and installs it. An unsigned package from the volume installs only when the admin confirmed it
-in the admin UI once (the addon shows as `waiting for confirmation` until then).
+The operator puts a `*.snugaddon` file into `/config/addons/packages/`; placing it there is the operator's consent to
+install it. The start steps of the next start (4.2, step 8a order) run inspect and commit for each file in ordinal name
+order (no expected hash, no password, user null):
 
-### 7.2 From the WebUI
+- installed or staged as a pending version, signed by a trusted key = the file is deleted;
+- refused = the file stays with the notice `addon.package_refused` (Warning, scope = the file name, a name longer than
+  200 characters is cut and gets a hash suffix), cleared at the first start where the file is gone;
+- unsigned (no `signature.json`, or a key that is not trusted) = committed without confirmation: a new id gets status
+  `awaiting-confirmation`, an installed id a pending version that waits; notice `addon.awaiting_confirmation`
+  (Warning, scope = addon id). The file stays until the confirmation; a file whose content digest is already installed
+  or pending and still waits is skipped, one that no longer waits is deleted. A `failed` row or a missing version
+  folder takes the file again (repair, reinstall).
 
-Admins install from a package URL or from a **repository** the admin added (server setting `Addons:Repositories`, a
-list of `https` URLs; there is no built-in repository and no repository URL in the code). A repository is a static
-`index.json`:
+The admin confirms with `POST /api/v1/addons/{id}/confirm` (section 8 password): the installed version becomes
+`installed` with `UnsignedConfirmed` (a fingerprint it carried is cleared and named in the audit
+`AddonUnsignedConfirmed`), and/or the pending version gets `PendingUnsignedConfirmed`; the notice
+`addon.awaiting_confirmation` of the addon is deleted. 409 `addon.not_awaiting_confirmation` when nothing waits. The
+term in the API is `awaitingConfirmation` (status `AddonStatus.AwaitingConfirmation`), stored as
+`awaiting-confirmation`.
+
+### 7.2 From the WebUI: URL and repositories
+
+Admins install from a package URL with its SHA-256, or from a **repository** an admin added in the admin page
+(`/admin/addons`); there is no built-in repository and no repository URL in the code. Repositories and trusted keys
+are core tables (`AddonRepository`, `AddonPublisherKey`, DATA_MODEL "Addons"), part of the database dump; the setting
+`Addons:Repositories` of the original design does not exist. A repository is a static `index.json`:
 
 ```json
 {
@@ -772,26 +866,144 @@ list of `https` URLs; there is no built-in repository and no repository URL in t
 }
 ```
 
-- The admin trusts publisher keys explicitly (shown with their fingerprint); a repository's keys are offered for
-  trust when it is added, never trusted silently.
-- **Updates:** the job `addon-update-check` runs daily while a repository is configured and raises an admin notice for
-  newer compatible versions; the admin applies an update in the WebUI, it is staged and takes effect at the next start.
-  No update installs without the admin.
+- **Index schema (validated at every read):** `name` 1 to 200 characters; `publisherKeys` optional, unique `id` (at
+  most 200 characters), `ed25519` = the key's SubjectPublicKeyInfo DER in base64; `addons` entries with a lowercase
+  reverse-DNS `id`, a `version` (semantic version, at most 64 characters), a `contract` range, an optional
+  `minServerVersion`, an `https` `url`, a 64-hex `sha256` (stored lowercase), a positive `size` and an optional
+  `signatureKey` naming a listed key; an id and version appear once. An index is read live at every use (no cache), at
+  most 1 MiB within 30 s. A key's `id` and an entry's `signatureKey` are only labels inside the index; what counts is
+  the key's **fingerprint** (7.3).
+- **Add** (`POST /addons/repositories`, `{ url }`): reads the index first; 201 with the row and the index's keys, each
+  with its fingerprint and whether it is trusted. Keys are offered for trust one by one, never trusted silently
+  (`POST /addons/keys` with the password). 400 `addon.url_not_allowed` or `addon.repository_invalid`, 409
+  `addon.repository_exists`, 502 `addon.download_failed`; audit `AddonRepositoryAdded`. **Remove**
+  (`DELETE /addons/repositories/{id}`) clears `UpdateVersion` and `UpdateRepositoryId` of the rows pointing to it
+  (foreign key SET NULL as well) and their `addon.update_available` and `addon.repository_unreachable` notices; audit
+  `AddonRepositoryRemoved`. **Entries** (`GET /addons/repositories/{id}/addons`) lists the live entries with
+  compatibility (`incompatibleReason` `contract` or `server_version`), installed and pending version, the key's
+  fingerprint and trust.
+- **Inspect from a repository** (`POST /addons/install/inspect`, `{ repositoryId, addonId, version }`): the live
+  index must list the entry (404 `addon.not_found` with the site key `repository_entry`), the package is fetched from
+  the entry's URL and checked against the entry's `sha256`; a manifest whose id or version differs from the entry is
+  refused (400 `addon.package_invalid`, reason `repository_entry`, developer decision 2026-12-24).
+- **Inspect from a URL** (`{ url, sha256 }`): both are required (400 `request.invalid`, site keys
+  `addon_inspect_source`, `addon_sha256`).
+- **Downloads (SSRF rule):** only `https`, also after redirects (followed by the server, at most 5), 5 minutes for a
+  package, the system proxy is used, each request closes its connection. The address of every hop is resolved and
+  checked before the request, and the address actually connected to is checked again in the `ConnectCallback`:
+  loopback, link-local, cloud metadata, unspecified and multicast are always refused (`AddressPolicy`). Private and
+  shared ranges (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7, IPv4-mapped forms) are allowed for a URL the admin
+  entered (URL install, repository index) and for a package URL listed in an index only when its host equals the index
+  host; any other target is public only. A refused address = 400 `addon.url_not_allowed` (site key `address`), a failed
+  or oversize transfer = 502 `addon.download_failed` or 413 `addon.package_too_large`. The admin network policy
+  `Admin:AllowedNetworks` applies to the endpoints.
 
 ### 7.3 Verification and atomic install
 
-1. Download only over `https`, at most `Addons:MaxPackageMiB` (default 100), from the request policy `admin`
-   (`Admin:AllowedNetworks` applies); loopback and link-local targets are refused, private addresses only for a
-   repository or URL the admin entered explicitly (SSRF rule).
-2. SHA-256 must match the repository entry (or the hash the admin entered for a URL install).
-3. Signature: `signature.json` holds an Ed25519 signature over the package hash and the manifest by a key the admin
-   trusts. Unsigned or untrusted-key packages need the explicit admin confirmation of 7.1.
-4. Extraction into a staging folder with a path check for every entry (no absolute paths, no `..`, no links), total
-   size limit, then the manifest checks of 4.2.
-5. Atomic switch: the staged folder is renamed to `/config/addons/<id>/<version>/` and `AddonState.PendingVersion` is
-   set in one step; the next start loads it. The previous version stays until that start succeeded with the new one
-   (rollback when it fails). An interrupted download or extraction leaves only a staging folder, removed by the next
-   start.
+1. **Package file:** at most `Addons:MaxPackageMiB` (default 100, 1 to 2048), counted while it streams into
+   `/config/addons/.staging/<token>/package.snugaddon` (else 413 `addon.package_too_large`); its SHA-256 must equal the
+   expected hash (the repository entry's or the admin's; none for a volume package), else 400 `addon.hash_mismatch`.
+2. **Extraction** into `.staging/<token>/content/`, refusing with 400 `addon.package_invalid` and a reason (a site text
+   key per reason, D173): `archive` (not a zip or a damaged zip, developer decision 2026-12-23), `path` (an absolute
+   path, a `..` segment, a backslash, a drive letter), `link` (a link entry by its zip external attributes, also a
+   Windows reparse point), `duplicate` (two names equal ignoring case), `entries` (more than 10000), `extracted_size`
+   (more than 4 x `Addons:MaxPackageMiB`, counted while streaming), `manifest_missing`, `manifest` (the rules of 4.1;
+   `AddonManifestParser` also refuses a publisher above 200, a license above 64 and `names` above 4000 characters as
+   stored JSON, developer decision 2026-12-23), `contributes_size` (`contributes` above 16000 characters as stored
+   JSON; the parser refuses it for install and load alike, so a loaded addon never fails on the column), `repository_entry` (7.2). An id `snugshelf.*` = 400 `addon.id_reserved` (until the first-party plan lifts
+   it); the compatibility checks of 4.2 = 400 `addon.incompatible` with the reason `contract`, `server_version` or
+   `license`. For an install the manifest's `version` must also be a semantic version of `[0-9A-Za-z.+-]` with at most
+   64 characters (it names the folder; else reason `manifest`). A refusal deletes the staging folder.
+3. **Signature format and content digest:** `signature.json` at the package root is
+   `{ "key": "<fingerprint>", "signature": "<base64 of 64 bytes>" }` (exactly these two members). The **signed text**
+   (UTF-8, every line ending with `\n`) is `snugshelf-addon-v1`, then `manifest <sha256 hex of addon.json>`, then one
+   line `<sha256 hex> <path>` per file in ordinal path order with `/` separators; every file counts (`addon.json` too,
+   and a nested `x/signature.json`) except the root `signature.json`. The **content digest** is the lowercase SHA-256
+   hex of the signed text; the signature is Ed25519 over the signed text's bytes. A key **fingerprint** is the
+   lowercase SHA-256 hex of the key's SubjectPublicKeyInfo DER. Golden values (test
+   `Server.Tests/Addons/Packages/AddonContentDigestTests`, `AddonSignatureTests`): the package with `addon.json` =
+   `{"id":"org.example.golden","version":"1.0.0"}` and `lib/Golden.dll` = `golden` has the signed text
+
+   ```
+   snugshelf-addon-v1
+   manifest eaeae63172595dae67292cb517a525e7a27c14fc8f14c8b93e48bb0530c65e66
+   eaeae63172595dae67292cb517a525e7a27c14fc8f14c8b93e48bb0530c65e66 addon.json
+   dd56de4137951d9c92681b03416ec15f886b4482a27e3a517d32f085244cbe5d lib/Golden.dll
+   ```
+
+   and the content digest `677090a19de4cfde7f6379a927388a86f5a5f8ec42cda63adb38019a777c5b56`; RFC 8032 test key 1 has
+   the SPKI `MCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=` and the fingerprint
+   `06e3fd8fda29bb60ab59557de61edb0aecdb231134be30e75b455f8e1b792fa9`. Verification uses `BouncyCastle.Cryptography`
+   (.NET 10 has no Ed25519), referenced by `Snugshelf.Server` only.
+4. **Trust states:** `signed` = the signature verifies with a trusted key; `unsigned` = no `signature.json`, or a
+   `key` that is not trusted (not verified; shown as "signed by an unknown key <fingerprint>", the inspection names
+   the fingerprint). A malformed `signature.json`, or a signature that fails with the trusted key it names, refuses
+   the package (400 `addon.signature_invalid`) and can never be confirmed. An `unsigned` package from a URL or a
+   repository commits only with `confirmUnsigned: true` (else 400 `addon.unsigned_needs_confirmation`); from the
+   volume it commits and waits (7.1). A key that loses trust makes its addon `awaiting-confirmation` at the next start
+   with a reason naming the fingerprint; the admin confirms it as unsigned (7.1) or trusts the key again.
+5. **Version rule** (against the row of now, at inspect and again at commit): no row = new install (`installed`,
+   enabled); a row with `RemovePending` = 409 `addon.remove_pending`; a row whose installed folder is missing
+   (`missing` after a removal or a restore) = **reinstall**: any version becomes the installed version, the row keeps
+   its data and `RestorePending` (the loader's store schema check still refuses a version older than its stored
+   data); a `failed` row whose folder exists accepts the same version as a **repair** (folder replaced, digest
+   recomputed); otherwise the version must be newer than the installed one by semantic version precedence and becomes
+   the **pending** version (a second one replaces the first, its folder goes at the next start); anything else = 409
+   `addon.version_not_newer`.
+6. **Inspection answer** (`AddonInspection`): `token` (32 lowercase hex), `addonId`, `version`, `names`,
+   `descriptions`, `publisher`, `license`, `source`, `contributes`, `trust`, `keyFingerprint`, `keyName` (the trusted
+   key's name), `installedVersion`, `pendingVersion`, `kind` (`new`, `reinstall`, `repair`, `pending`),
+   `packageSource` (`volume`, `url`, `repository`), `sourceLabel`, `contentDigest`, `expiresAt`. Inspections live in
+   memory, at most 3 (a fourth evicts the oldest), 30 minutes; every start forgets them and empties `.staging`.
+   Inspect takes no lock (its download may take minutes).
+7. **Commit** (`POST /addons/install`, `{ token, confirmUnsigned, password }`): an unknown, malformed or expired
+   token = 404 `addon.inspection_not_found`. Then the lock `backup` without waiting (taken = 409 `server.busy`; two
+   commits within milliseconds can refuse each other, retry), the lock `addon-install:{id}` (taken = 409
+   `addon.busy`), the staged folder's digest against the inspection's (changed = 400 `addon.hash_mismatch`), the
+   signature against the keys trusted now and the version rule again. **Atomic switch:** the staged folder is renamed
+   to `/config/addons/<id>/<version>/` (a folder there already, for a repair, moves aside first) and the row with the
+   audit is written in one transaction; a failed write moves the folders back (a stale row `Version` = 409
+   `addon.busy`). Audit `AddonInstalled` (new, reinstall, repair) or `AddonUpdated` (pending, with
+   `previousVersion`), `Detail` with `addonId`, `version`, `source`, `sourceLabel`, `trust`, `fingerprint`, `kind`.
+   Answer `AddonCommitted` (`addonId`, `version`, `kind`, `trust`, `keyFingerprint`, `awaitingConfirmation`).
+8. **At every load** (check 1 of 4.2, `ContentSignatureCheck`): the folder's content digest is recomputed (new,
+   removed and changed files all count) and compared with the stored one; `signed` needs its key still trusted,
+   `unsigned` needs the confirmation. A row from before D174 (`ContentDigest` null, `UnsignedConfirmed` true from the
+   migration) gets its digest computed and stored at its next load.
+9. An interrupted download or extraction leaves only a staging folder, removed at the next start; a commit stopped
+   before the switch leaves no version folder.
+
+### 7.4 Updates and rollback
+
+- **Update check:** job `addon-update-check` (`RunExclusive`: a second request returns the queued job; `Job.Result`
+  `repositories`, `failed`, `updates`), started by the timer `addon-update-check` daily at 05:00 in `Server:TimeZone`
+  while at least one repository exists, and by `POST /addons/update-check` (202 with the job id). It reads every
+  repository live; an unreachable or invalid one records `LastCheckedAt` and `LastError` and raises
+  `addon.repository_unreachable` (Warning, scope = repository id), cleared by its next successful read. Per row with
+  an installed folder, without `RemovePending` and not `snugshelf.*`, the newest entry of all read repositories with a
+  version above the pending (else the installed) version and a matching contract range and `minServerVersion` sets
+  `UpdateVersion`, `UpdateRepositoryId`, `UpdateCheckedAt` and raises `addon.update_available` (Info, scope = addon
+  id) when the found version changed; none clears both columns and the notice; a row whose update came from a
+  repository that failed this run keeps its values.
+- **Apply:** `POST /addons/{id}/update` resolves `UpdateVersion` in its repository's live index (404
+  `addon.not_found`, 409 `addon.no_update` without an update or when the index no longer lists it) and answers the
+  inspection of that entry (7.2 rules, including `repository_entry`); the admin commits it like any install. Nothing
+  installs without the admin.
+- **Pending version at the next start (rollback):** a pending version of a disabled addon stays pending and is not
+  counted by `restartPending`. A pending version whose folder is missing (for example after a restore) is discarded
+  with `addon.update_failed`. An unconfirmed pending version (unsigned, or its key no longer trusted) is skipped: the
+  installed version loads and `addon.awaiting_confirmation` names the pending version. Otherwise the loader sets
+  `PendingAttempts` to 1 and loads the pending version first. A failure before its store upgrade committed discards
+  the pending folder and values, loads the installed version in the same start and raises `addon.update_failed`
+  (Warning, scope = addon id, with the reason); a failure after the store upgrade committed keeps the new version as
+  installed with status `failed` (the old version would refuse the higher store schema). After a successful load the
+  promotion (pending values become the installed ones, `PendingAttempts` 0; the old folder goes at the next start)
+  commits once the host started (`IHostedLifecycleService.StartedAsync`: every start step done and the port open; a
+  failed write is only logged). A start that ends earlier counts as a failed attempt: the next start finds
+  `PendingAttempts` 1 and discards that version with "The new version did not complete the start.", unless its
+  store upgrade already committed (the stored store schema is higher than the installed manifest's
+  `storeSchemaVersion`): then the pending values are promoted and the new version loads. `addon.update_failed`
+  clears on the next successful load of that addon in a later start.
 
 ## 8. Trust, security and license
 
@@ -800,6 +1012,22 @@ list of `https` URLs; there is no built-in repository and no repository URL in t
   signature state and contributions.
 - Security audit kinds: `AddonInstalled`, `AddonUpdated`, `AddonEnabled`, `AddonDisabled`, `AddonRemoved`,
   `AddonDataDeleted`, `AddonPublisherTrusted`.
+- **As built (D174):** the admin page shows the inspection (7.3 (6)) with the full-rights warning, publisher, license,
+  source, trust ("signed by <key name>", "signed by an unknown key <fingerprint>", "unsigned") and contributions before
+  every commit from a URL or a repository; an unsigned package needs the explicit checkbox (`confirmUnsigned`). A
+  signed volume package by a trusted key installs without an inspection screen: placing the file in `packages/` is the
+  operator's consent (7.1). **Password:** the install commit, `confirm`, trusting a key (`POST /addons/keys`) and
+  `delete-data` take the caller's `password` (an update is an inspection and needs it at its commit), checked through
+  the shared `AdminConfirmation.ConfirmAsync` of `POST /admin/restart` in this order: missing = 400 `request.invalid`
+  (site key `problems.request.invalid.addon_password_required`), the caller no longer an active admin = 401
+  `auth.token_revoked`, wrong = 403 `auth.invalid_credentials` (throttled, then 429 `auth.too_many_attempts`); rate
+  limit `auth`. **Audit kinds as built** (core kinds, `ActorId` = the admin): `AddonInstalled`, `AddonUpdated` (7.3
+  (7)), `AddonRemoved` (`addonId`, `version`, the dropped `pendingVersion`), `AddonDataDeleted` (`addonId`, `complete`, `counts`; the actor only while
+  the user exists), `AddonPublisherTrusted` and `AddonPublisherUntrusted` (`fingerprint`, `name`),
+  `AddonRepositoryAdded` and `AddonRepositoryRemoved` (`repositoryId`, `url`, `name`), `AddonUnsignedConfirmed` (`addonId`,
+  `version`, `pendingVersion`, `fingerprint` and `pendingFingerprint` the confirmation cleared), next to the existing
+  `AddonEnabled` and `AddonDisabled`. Untrusting a key (`DELETE /addons/keys/{fingerprint}`, no password) takes effect
+  at the next start: its addons wait for a confirmation (7.3 (4)).
 - **License:** the server and the abstractions are AGPL-3.0; addons must be under an AGPL-3.0-compatible license:
   `AGPL-3.0-only`, `AGPL-3.0-or-later`, `GPL-3.0-only`, `GPL-3.0-or-later`, `LGPL-3.0-*`, `LGPL-2.1-or-later`,
   `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `MPL-2.0`, `ISC`, `Zlib`. The manifest's `source` is shown on
@@ -905,6 +1133,41 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
   `server.busy`); then audit `ServerRestarted`, 202, and after the response an ordered stop with exit code 0. The
   container's restart policy starts the server again (DEPLOYMENT.md "Restart policy").
 
+**As built (D174, plan `2026-12-23-m8-addon-install`; all admin, under `/api/v1/addons`, tag `Addons`):**
+
+- **Reserved first segments** of addon endpoint patterns: `openapi.json`, `enabled`, `update`, `confirm`, `removal`,
+  `delete-data` (the host routes below an addon id run ahead of the addon endpoints). The host routes `install`,
+  `update-check`, `repositories` and `keys` sit directly under `/addons`, beside the addon ids (an addon id always
+  contains a dot).
+- **`GET /addons`** (`listAddons`) adds per addon `trust` (`signed`/`unsigned`), `keyFingerprint`, `pendingVersion`,
+  `pendingTrust`, `pendingAwaitingConfirmation` (the pending version waits for `confirm`: unsigned and not confirmed,
+  or its key is no longer trusted; developer decision 2026-12-24, so a client offers "confirm" only then),
+  `removePending` and `update` (`{ version, repositoryId }` or null); `status` also `installed` and
+  `awaitingConfirmation`. `restartPending` per addon: `Enabled` differs from this start, status `installed`, a pending
+  removal, or a confirmed pending version of an enabled addon; the list's `restartPending` is any of them.
+- **`POST install/inspect`** (`inspectAddonPackage`): `{ url, sha256 }` or `{ repositoryId, addonId, version }`, 200
+  with the inspection (7.3 (6)); refusals of 7.2 and 7.3.
+- **`POST install`** (`installAddon`, rate limit `auth`): `{ token, confirmUnsigned, password }`, 200 `AddonCommitted`;
+  400 without `token` (site key `addon_token_required`), the password answers of section 8, then 7.3 (7).
+- **`POST {id}/update`** (`inspectAddonUpdate`): the inspection of the found update (7.4).
+- **`POST {id}/confirm`** (`confirmAddon`, rate limit `auth`, `{ password }`): 200 `AddonConfirmed` (`addonId`,
+  `installedVersion`, `pendingVersion`, `lostFingerprint`); 404 `addon.not_found`, 409 `addon.not_awaiting_confirmation`,
+  409 `addon.busy`.
+- **`DELETE {id}`** (`removeAddon`) and **`DELETE {id}/removal`** (`undoAddonRemoval`): 200 with the addon view (4.3).
+- **`POST {id}/delete-data`** (`deleteAddonData`, rate limit `auth`, `{ password }`): 202 with the job id (4.3).
+- **`POST update-check`** (`checkAddonUpdates`): 202 with the job id of `addon-update-check` (the queued one when it
+  exists).
+- **Repositories:** `GET repositories` (`listAddonRepositories`), `POST repositories` (`addAddonRepository`, 201),
+  `DELETE repositories/{id}` (`removeAddonRepository`, 204), `GET repositories/{id}/addons`
+  (`listAddonRepositoryEntries`); 7.2.
+- **Keys:** `GET keys` (`listAddonKeys`), `POST keys` (`trustAddonKey`, rate limit `auth`,
+  `{ publicKey, name, password }`, 201; 400 `addon.key_invalid` also for a name above 200 characters, 409
+  `addon.key_exists`), `DELETE keys/{fingerprint}` (`untrustAddonKey`, 204, any case of the hex; 404
+  `addon.key_not_found`).
+- Every refusal names the addon id in the extension `addonId` where an id is in the route (D173); problem texts of the
+  `addon.*` codes and their site keys are in `Localization/Texts/<lang>/problems.addons.json`, `addon.data_deleted` in
+  `problems.requests.json`.
+
 ## 11. Required tests (for the M8 plans)
 
 - Loader: contract range, server version, license, signature states, store schema higher and lower, `Configure`
@@ -998,3 +1261,19 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
   `FeedFetchTests`, `FeedUserDataTests`; `Views/FeedViewTests` (golden files in all four catalogues);
   `Migrations/ImportSourceTypeMigrationTests` (both providers); the existing Plex and import suites unchanged in
   behaviour (expectations changed on purpose: D171).
+- Installation and updates (D174, as built): `Server.Tests/Addons/Packages` (`AddonPackageReaderTests`: every
+  extraction refusal, limits counted while streaming; `AddonContentDigestTests`: the golden digest of 7.3, zip, staged
+  and folder digest equal, root versus nested `signature.json`; `AddonSignatureTests`: the RFC 8032 key 1 fingerprint,
+  signed, untrusted key, none, flipped byte and bit, malformed), `Addons/Downloads` (the SSRF matrix with the index host
+  rule, scheme, redirects, size limits through a fake address check and HTTP handler), `Addons/Settings/MaxPackageSettingTests`,
+  `Data.Tests/JobLockKeysTests` (rank 15), `Core.Tests/Addons/AddonInstallContractsTests`;
+  `IntegrationTests/Migrations/AddonInstallationMigrationTests` (both providers: existing rows confirmed, a new row
+  keeps `false`, `awaiting-confirmation` round trip); `Addons/Install` (`InspectRefusalTests` with code and reason key
+  per refusal and no folder left, `InstallCommitTests` for every version rule branch, unsigned confirmation, expiry,
+  eviction, both locks, failed writes and the interrupted install, `ConfirmTests`); `Addons/Startup/PreLoadTests`
+  (volume packages, staging, removals, stale folders); `Addons/Loading` (`SignatureCheckTests`, `PendingVersionTests`
+  for every rollback branch, `MissingStateTests`); `Addons/Repositories` (index schema, repository and key services,
+  update check and timer); `Addons/DataDeletion` (checks and the job's exact rows on both providers);
+  `Requests/AddonDataDeletedTests`; `Backup/AddonBackupTests`, `Backup/BackupArchiveTests`; `Addons/Api` (every
+  endpoint with its refusals, password order, audits, the non-admin 403); WebUI `web/e2e/addons.spec.ts` and
+  `addons-install.spec.ts` against `page.route` stubs (the real install path is covered by the host tests).

@@ -145,6 +145,9 @@
     "adminRequestsPending_other": "Anfragen, {{count}} warten"
   },
   "errors": {
+    "addon": {
+      "data_deleted": "Der Dienst dieser Anfrage wurde mit den Daten seines Addons gelöscht. Frag den Titel neu an."
+    },
     "media_request": {
       "not_found": "Diese Anfrage gibt es nicht.",
       "forbidden": "Das darfst du nicht anfragen.",

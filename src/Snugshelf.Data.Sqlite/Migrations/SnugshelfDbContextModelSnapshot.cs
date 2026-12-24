@@ -91,6 +91,87 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.AddonPublisherKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PublicKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("TrustedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("TrustedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrustedByUserId");
+
+                    b.HasIndex(new[] { "Fingerprint" }, "IX_AddonPublisherKey_Fingerprint")
+                        .IsUnique();
+
+                    b.ToTable("AddonPublisherKey", (string)null);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.AddonRepository", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("LastCheckedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex(new[] { "Url" }, "IX_AddonRepository_Url")
+                        .IsUnique();
+
+                    b.ToTable("AddonRepository", (string)null);
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.AddonState", b =>
                 {
                     b.Property<Guid>("Id")
@@ -99,6 +180,14 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.Property<string>("AddonId")
                         .IsRequired()
                         .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContentDigest")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Contributes")
+                        .HasMaxLength(16000)
                         .HasColumnType("TEXT");
 
                     b.Property<long>("CreatedAt")
@@ -123,6 +212,22 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("PendingAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("PendingContentDigest")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PendingPublisherKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("PendingUnsignedConfirmed")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("PendingVersion")
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
@@ -135,12 +240,15 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("RemovePending")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("RestorePending")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasMaxLength(10)
+                        .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("StoreSchemaVersion")
@@ -148,6 +256,19 @@ namespace Snugshelf.Data.Sqlite.Migrations
 
                     b.Property<string>("TrustedPublisherKey")
                         .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("UnsignedConfirmed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("UpdateCheckedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("UpdateRepositoryId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UpdateVersion")
+                        .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
                     b.Property<long>("UpdatedAt")
@@ -160,6 +281,8 @@ namespace Snugshelf.Data.Sqlite.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("InstalledByUserId");
+
+                    b.HasIndex("UpdateRepositoryId");
 
                     b.HasIndex(new[] { "AddonId" }, "IX_AddonState_AddonId")
                         .IsUnique();
@@ -4210,11 +4333,32 @@ namespace Snugshelf.Data.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Snugshelf.Core.Entities.AddonPublisherKey", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("TrustedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Snugshelf.Core.Entities.AddonRepository", b =>
+                {
+                    b.HasOne("Snugshelf.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Snugshelf.Core.Entities.AddonState", b =>
                 {
                     b.HasOne("Snugshelf.Core.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("InstalledByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Snugshelf.Core.Entities.AddonRepository", null)
+                        .WithMany()
+                        .HasForeignKey("UpdateRepositoryId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 

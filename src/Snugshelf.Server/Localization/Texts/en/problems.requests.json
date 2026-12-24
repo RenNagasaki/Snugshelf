@@ -1,4 +1,5 @@
 {
+  "problems.addon.data_deleted": "The service of this request was deleted with the data of its addon. Request the title again.",
   "problems.arr.api_key_required": "The API key is missing. Enter the API key of the instance.",
   "problems.arr.api_key_required.too_long": "The API key is longer than {max} characters. Check that you copied it correctly.",
   "problems.arr.api_key_unreadable": "The stored API key can no longer be read. Enter it again.",

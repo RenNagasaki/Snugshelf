@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Server.Addons.Loading;
 
@@ -23,6 +24,9 @@ public sealed record AddonManifest(
 
     /// <summary>The entries of <paramref name="key"/> in <c>contributes</c>, empty when absent.</summary>
     public IReadOnlyList<string> Contributed(string key) => Contributes.TryGetValue(key, out var values) ? values : [];
+
+    /// <summary><c>contributes</c> as compact JSON, the form <c>AddonState.Contributes</c> stores (at most 16000 characters).</summary>
+    public string ContributesJson() => JsonSerializer.Serialize(Contributes);
 }
 
 /// <summary>The keys of <c>contributes</c> (work package scope item 3).</summary>
@@ -69,9 +73,12 @@ public static class AddonContributes
 }
 
 /// <summary>A manifest that failed a rule; <see cref="Reason"/> is the text for <c>AddonState.Reason</c>.</summary>
-public sealed class AddonManifestException(string reason) : Exception(reason)
+/// <param name="contributesTooLong">The refusal is the <c>contributes</c> size (install reason <c>contributes_size</c>).</param>
+public sealed class AddonManifestException(string reason, bool contributesTooLong = false) : Exception(reason)
 {
     public string Reason { get; } = reason;
+
+    public bool ContributesTooLong { get; } = contributesTooLong;
 }
 
 /// <summary>
@@ -90,10 +97,29 @@ public static partial class AddonManifestParser
     [GeneratedRegex("^[a-z0-9]+(\\.[a-z0-9-]+)+$", RegexOptions.CultureInvariant)]
     public static partial Regex IdPattern();
 
+    public const int MaxVersionLength = 64;
+
+    [GeneratedRegex("^[0-9A-Za-z.+-]+$", RegexOptions.CultureInvariant)]
+    private static partial Regex VersionCharacters();
+
     public static bool IsValidId(string? id) => id is { Length: > 0 and <= MaxIdLength } && IdPattern().IsMatch(id);
 
     /// <summary>Reads and checks <c>addon.json</c> in <paramref name="folder"/>; throws <see cref="AddonManifestException"/>.</summary>
     public static AddonManifest Read(string folder, string expectedId, string expectedVersion)
+    {
+        ArgumentNullException.ThrowIfNull(expectedId);
+        ArgumentNullException.ThrowIfNull(expectedVersion);
+        return Parse(ReadText(folder), new Expected(expectedId, expectedVersion), folder);
+    }
+
+    /// <summary>
+    /// Reads and checks <c>addon.json</c> of a staged package (ADDONS.md 7.3): the rules of <see cref="Read"/> without the
+    /// expected id, version and folder name, and without the <see cref="ReservedIdPrefix"/> rule, which the installer
+    /// answers with its own code. Throws <see cref="AddonManifestException"/>.
+    /// </summary>
+    public static AddonManifest ReadForInstall(string folder) => Parse(ReadText(folder), null, folder);
+
+    private static string ReadText(string folder)
     {
         ArgumentNullException.ThrowIfNull(folder);
         var path = Path.Combine(folder, AddonManifest.FileName);
@@ -108,10 +134,19 @@ public static partial class AddonManifestParser
         {
             throw new AddonManifestException($"{AddonManifest.FileName} cannot be read: {e.Message}");
         }
-        return Parse(json, expectedId, expectedVersion, folder);
+        return json;
     }
 
     public static AddonManifest Parse(string json, string expectedId, string expectedVersion, string folder)
+    {
+        ArgumentNullException.ThrowIfNull(expectedId);
+        ArgumentNullException.ThrowIfNull(expectedVersion);
+        return Parse(json, new Expected(expectedId, expectedVersion), folder);
+    }
+
+    private sealed record Expected(string Id, string Version);
+
+    private static AddonManifest Parse(string json, Expected? expected, string folder)
     {
         ArgumentNullException.ThrowIfNull(json);
         JsonDocument document;
@@ -132,17 +167,23 @@ public static partial class AddonManifestParser
             var id = RequiredString(root, "id");
             if (!IsValidId(id))
                 throw new AddonManifestException($"id '{id}' is not a lowercase reverse-DNS id ({IdPattern()}) of at most {MaxIdLength} characters.");
-            if (!string.Equals(id, expectedId, StringComparison.Ordinal))
-                throw new AddonManifestException($"id '{id}' differs from the installed addon '{expectedId}'.");
-            var folderName = Path.GetFileName(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)));
-            if (!string.Equals(id, folderName, StringComparison.Ordinal))
-                throw new AddonManifestException($"id '{id}' differs from its folder name '{folderName}'.");
-            if (id.StartsWith(ReservedIdPrefix, StringComparison.Ordinal))
-                throw new AddonManifestException($"id '{id}' uses the prefix '{ReservedIdPrefix}', which is reserved for first-party addons.");
+            if (expected is not null)
+            {
+                if (!string.Equals(id, expected.Id, StringComparison.Ordinal))
+                    throw new AddonManifestException($"id '{id}' differs from the installed addon '{expected.Id}'.");
+                var folderName = Path.GetFileName(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)));
+                if (!string.Equals(id, folderName, StringComparison.Ordinal))
+                    throw new AddonManifestException($"id '{id}' differs from its folder name '{folderName}'.");
+                if (id.StartsWith(ReservedIdPrefix, StringComparison.Ordinal))
+                    throw new AddonManifestException($"id '{id}' uses the prefix '{ReservedIdPrefix}', which is reserved for first-party addons.");
+            }
 
             var version = RequiredString(root, "version");
-            if (!string.Equals(version, expectedVersion, StringComparison.Ordinal))
-                throw new AddonManifestException($"version '{version}' differs from the installed version '{expectedVersion}'.");
+            if (expected is not null && !string.Equals(version, expected.Version, StringComparison.Ordinal))
+                throw new AddonManifestException($"version '{version}' differs from the installed version '{expected.Version}'.");
+            // The version becomes a folder name at the install, so only SemVer characters pass.
+            if (expected is null && (version.Length > MaxVersionLength || !VersionCharacters().IsMatch(version) || !SemanticVersion.TryParse(version, out _)))
+                throw new AddonManifestException($"version '{version}' is not a semantic version of at most {MaxVersionLength} characters.");
 
             var contract = RequiredString(root, "contract");
             var minServerVersion = OptionalString(root, "minServerVersion");
@@ -170,9 +211,22 @@ public static partial class AddonManifestParser
                     throw new AddonManifestException($"storeSchemaVersion '{schema.GetRawText()}' is not an integer of at least 0.");
             }
 
+            var publisher = OptionalString(root, "publisher");
+            if (publisher is { Length: > AddonState.MaxPublisherLength })
+                throw new AddonManifestException($"publisher is longer than {AddonState.MaxPublisherLength} characters.");
+            var license = OptionalString(root, "license");
+            if (license is { Length: > AddonState.MaxLicenseLength })
+                throw new AddonManifestException($"license is longer than {AddonState.MaxLicenseLength} characters.");
+            // The row stores names as serialized JSON, so the limit applies to that form.
+            if (JsonSerializer.Serialize(names).Length > AddonState.MaxNamesLength)
+                throw new AddonManifestException($"names is longer than {AddonState.MaxNamesLength} characters as stored JSON.");
+            var contributes = Contributes(root);
+            if (JsonSerializer.Serialize(contributes).Length > AddonState.MaxContributesLength)
+                throw new AddonManifestException($"contributes is longer than {AddonState.MaxContributesLength} characters.", contributesTooLong: true);
+
             return new AddonManifest(id, version, contract, minServerVersion, assembly, type,
-                OptionalString(root, "publisher"), OptionalString(root, "license"), OptionalString(root, "source"),
-                names, StringMap(root, "descriptions"), Contributes(root), storeSchemaVersion);
+                publisher, license, OptionalString(root, "source"),
+                names, StringMap(root, "descriptions"), contributes, storeSchemaVersion);
         }
     }
 

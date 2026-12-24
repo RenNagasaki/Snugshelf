@@ -77,7 +77,8 @@
     },
     "server": {
       "internal_error": "Auf dem Server ist ein Fehler aufgetreten.",
-      "unavailable": "Der Server ist gerade nicht verfügbar. Versuch es später noch einmal."
+      "unavailable": "Der Server ist gerade nicht verfügbar. Versuch es später noch einmal.",
+      "busy": "Gerade läuft ein Backup. Versuch es noch einmal, wenn es fertig ist."
     }
   },
   "cards": {

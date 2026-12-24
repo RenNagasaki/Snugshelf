@@ -215,6 +215,13 @@ should go.
   checked at most once an hour.
 - `Gone`: `Failed` `media_request.arr_entry_gone`; a deleted service: `Failed` `media_request.arr_instance_gone` (codes
   kept, D170 (6)).
+- **Addon data deleted (D174):** "Delete data" of a removed addon ([ADDONS.md](ADDONS.md) 4.3) deletes its services; in
+  the same transaction as each service row, the service's `Sent` requests become `Failed` with `FailureCode`
+  `addon.data_deleted` (event `request-changed` after the commit). They no longer count as open, so the user can request
+  the title again. The sync does not touch `Failed` rows, so it never resends or revives them; approve and retry answer
+  409 `addon.data_deleted` before any other check (also in the re-read under the locks), the sync's resend leaves them
+  unchanged. Finished requests stay as they are; requests not sent yet only lose their target (`TargetId` null by the
+  foreign key) and use the default target like after any target deletion.
 - The view of a request carries `visibleToYou`: whether the requester can see the title in a library, so an
   available request in a library the user lacks access to explains itself.
 
@@ -271,7 +278,9 @@ request tool or an operator added them directly in Sonarr or Radarr.
 
 `media_request.*`: `not_found`, `forbidden`, `advanced_forbidden`, `advanced_unsupported`, `quota_exceeded`,
 `season_invalid`, `no_tvdb`, `no_target`, `target_invalid`, `duplicate`, `already_available`, `invalid_state`,
-`arr_unreachable`, `arr_refused`, `season_unknown`, `arr_entry_gone`, `arr_instance_gone`, notice `send_failed`. An
+`arr_unreachable`, `arr_refused`, `season_unknown`, `arr_entry_gone`, `arr_instance_gone`, notice `send_failed`; the
+failure code `addon.data_deleted` (409 on approve and retry; text in `problems.requests.json`, WebUI text in the
+`requests` area, D174). An
 addon backend's send failure is stored as `<addonId>.<code>`; a failing addon backend gives `addon.handler_failed`.
 `no_target` also answers a title of a catalogue provider no active request backend serves (D169 (5), D170). Without
 any active catalogue provider or without any active request backend `createRequest` of a Discover title answers 409

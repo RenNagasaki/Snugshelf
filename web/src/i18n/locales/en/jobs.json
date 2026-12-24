@@ -20,7 +20,9 @@
       "housekeeping": "Housekeeping",
       "stream-details": "Read missing stream details and chapters",
       "trickplay": "Build previews",
-      "channel-schedule": "Build channel schedule"
+      "channel-schedule": "Build channel schedule",
+      "addon-update-check": "Check addon updates",
+      "addon-delete-data": "Delete addon data"
     },
     "result": {
       "reactivate-ambiguous": "Not merged (ambiguous)",
@@ -71,7 +73,20 @@
         "imported": "Imported",
         "unchanged": "Unchanged",
         "unmatched": "Unmatched"
-      }
+      },
+      "services": "Services",
+      "pending-actions": "Pending actions",
+      "requests-failed": "Requests set to failed",
+      "notification-prefs": "Notification settings",
+      "feed-follows": "Feed follows",
+      "feed-sources": "Feeds",
+      "feed-entry-states": "Entry states",
+      "user-notifications": "Notifications",
+      "item-themes": "Theme music",
+      "admin-notices": "Notices",
+      "jobs-cancelled": "Interrupted jobs",
+      "addon-data": "Stored data",
+      "addon-state": "Addon row"
     }
   },
   "admin": {

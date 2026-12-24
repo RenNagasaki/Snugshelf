@@ -22,8 +22,41 @@ internal sealed class AddonStateConfiguration : IEntityTypeConfiguration<AddonSt
         builder.Property(a => a.Names).HasMaxLength(AddonState.MaxNamesLength);
         builder.Property(a => a.Publisher).HasMaxLength(AddonState.MaxPublisherLength);
         builder.Property(a => a.License).HasMaxLength(AddonState.MaxLicenseLength);
+        builder.Property(a => a.ContentDigest).HasMaxLength(AddonState.DigestLength);
+        builder.Property(a => a.PendingContentDigest).HasMaxLength(AddonState.DigestLength);
+        builder.Property(a => a.PendingPublisherKey).HasMaxLength(AddonState.MaxPublisherKeyLength);
+        builder.Property(a => a.PendingAttempts).HasDefaultValue(0);
+        builder.Property(a => a.Contributes).HasMaxLength(AddonState.MaxContributesLength);
+        builder.Property(a => a.UpdateVersion).HasMaxLength(AddonState.MaxVersionLength);
         builder.HasIndex(a => a.AddonId, "IX_AddonState_AddonId").IsUnique();
         builder.HasOne<User>().WithMany().HasForeignKey(a => a.InstalledByUserId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<AddonRepository>().WithMany().HasForeignKey(a => a.UpdateRepositoryId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+internal sealed class AddonRepositoryConfiguration : IEntityTypeConfiguration<AddonRepository>
+{
+    public void Configure(EntityTypeBuilder<AddonRepository> builder)
+    {
+        builder.ToTable("AddonRepository");
+        builder.Property(r => r.Url).HasMaxLength(AddonRepository.MaxUrlLength);
+        builder.Property(r => r.Name).HasMaxLength(AddonRepository.MaxNameLength);
+        builder.Property(r => r.LastError).HasMaxLength(AddonRepository.MaxErrorLength);
+        builder.HasIndex(r => r.Url, "IX_AddonRepository_Url").IsUnique();
+        builder.HasOne<User>().WithMany().HasForeignKey(r => r.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+internal sealed class AddonPublisherKeyConfiguration : IEntityTypeConfiguration<AddonPublisherKey>
+{
+    public void Configure(EntityTypeBuilder<AddonPublisherKey> builder)
+    {
+        builder.ToTable("AddonPublisherKey");
+        builder.Property(k => k.Fingerprint).HasMaxLength(AddonPublisherKey.FingerprintLength);
+        builder.Property(k => k.PublicKey).HasMaxLength(AddonPublisherKey.MaxPublicKeyLength);
+        builder.Property(k => k.Name).HasMaxLength(AddonPublisherKey.MaxNameLength);
+        builder.HasIndex(k => k.Fingerprint, "IX_AddonPublisherKey_Fingerprint").IsUnique();
+        builder.HasOne<User>().WithMany().HasForeignKey(k => k.TrustedByUserId).OnDelete(DeleteBehavior.SetNull);
     }
 }
 

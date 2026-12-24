@@ -24,6 +24,12 @@ public static class RequestErrors
     public const string ArrInstanceGone = "media_request.arr_instance_gone";
 
     /// <summary>
+    /// Final failure of a sent request whose service an addon data deletion removed: the sync skips it, approve and retry
+    /// answer it as a 409 before any other check.
+    /// </summary>
+    public const string DataDeleted = "addon.data_deleted";
+
+    /// <summary>
     /// Stale <c>version</c> of a request or a moved request target, 409. The same code as <c>ItemService.ConflictCode</c>
     /// (Metadata), which Integrations may not reference.
     /// </summary>
@@ -39,9 +45,9 @@ public static class RequestErrors
     public static IReadOnlyList<string> All { get; } =
     [
         NotFound, Forbidden, AdvancedForbidden, AdvancedUnsupported, QuotaExceeded, SeasonInvalid, NoTvdb, NoTarget, TargetInvalid, Duplicate,
-        AlreadyAvailable, InvalidState, ArrUnreachable, ArrRefused, SeasonUnknown, ArrEntryGone, ArrInstanceGone,
+        AlreadyAvailable, InvalidState, ArrUnreachable, ArrRefused, SeasonUnknown, ArrEntryGone, ArrInstanceGone, DataDeleted,
     ];
 
     /// <summary>Codes a request can carry as <see cref="Entities.MediaRequest.FailureCode"/>.</summary>
-    public static IReadOnlyList<string> Failures { get; } = [ArrUnreachable, ArrRefused, SeasonUnknown, ArrEntryGone, ArrInstanceGone];
+    public static IReadOnlyList<string> Failures { get; } = [ArrUnreachable, ArrRefused, SeasonUnknown, ArrEntryGone, ArrInstanceGone, DataDeleted];
 }

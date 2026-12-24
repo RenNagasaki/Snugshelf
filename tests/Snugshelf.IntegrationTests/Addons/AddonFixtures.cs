@@ -74,7 +74,7 @@ internal static class AddonFixtures
         context.AddonStates.Add(new AddonState
         {
             AddonId = addonId, InstalledVersion = version, Enabled = enabled, Status = AddonStatus.Loaded,
-            StoreSchemaVersion = storeSchemaVersion, RestorePending = restorePending, CreatedAt = now, UpdatedAt = now,
+            StoreSchemaVersion = storeSchemaVersion, RestorePending = restorePending, UnsignedConfirmed = true, CreatedAt = now, UpdatedAt = now,
         });
         await context.SaveChangesAsync(Ct);
     }
@@ -86,6 +86,10 @@ internal static class AddonFixtures
         var manifest = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
         change(manifest);
         File.WriteAllText(path, manifest.ToJsonString());
+        // The variant stands for a package installed this way: the next load computes its digest instead of
+        // refusing the changed file.
+        using var context = db.CreateContexts().CreateDbContext();
+        context.AddonStates.Where(a => a.AddonId == fixture.Id).ExecuteUpdate(u => u.SetProperty(a => a.ContentDigest, (string?)null));
     }
 
     public static async Task<AddonState> StateAsync(TestDatabase db, string addonId)

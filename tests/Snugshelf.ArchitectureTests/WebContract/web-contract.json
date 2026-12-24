@@ -141,6 +141,7 @@
   },
   "requests": {
     "errors": [
+      "addon.data_deleted",
       "media_request.advanced_forbidden",
       "media_request.advanced_unsupported",
       "media_request.already_available",
@@ -167,6 +168,48 @@
     "errors": [
       "user.guest_no_requests",
       "user.quota_invalid"
+    ]
+  },
+  "addons": {
+    "errors": [
+      "addon.busy",
+      "addon.data_in_use",
+      "addon.deletion_running",
+      "addon.download_failed",
+      "addon.failed",
+      "addon.hash_mismatch",
+      "addon.id_reserved",
+      "addon.incompatible",
+      "addon.inspection_not_found",
+      "addon.job_data_deleted",
+      "addon.key_exists",
+      "addon.key_invalid",
+      "addon.key_not_found",
+      "addon.no_update",
+      "addon.not_awaiting_confirmation",
+      "addon.not_found",
+      "addon.not_remove_pending",
+      "addon.not_removed",
+      "addon.package_invalid",
+      "addon.package_too_large",
+      "addon.remove_pending",
+      "addon.repository_exists",
+      "addon.repository_invalid",
+      "addon.repository_not_found",
+      "addon.signature_invalid",
+      "addon.unsigned_needs_confirmation",
+      "addon.url_not_allowed",
+      "addon.version_not_newer"
+    ],
+    "notices": [
+      "addon.awaiting_confirmation",
+      "addon.folder_without_state",
+      "addon.handler_failed",
+      "addon.load_failed",
+      "addon.package_refused",
+      "addon.repository_unreachable",
+      "addon.update_available",
+      "addon.update_failed"
     ]
   },
   "cleanupVocabulary": {

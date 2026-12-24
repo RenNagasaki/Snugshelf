@@ -31,6 +31,19 @@ public static class JobLockKeys
     /// <summary>Rang 80: alles, was die Menge der Admins ändert (D38).</summary>
     public const string AdminSet = "admin-set";
 
+    /// <summary>Prefix of <see cref="AddonInstall"/>.</summary>
+    public const string AddonInstallPrefix = "addon-install:";
+
+    /// <summary>
+    /// Rank 15: install, update, confirm, removal and data deletion of one addon (ADDONS.md 7). The installer takes it
+    /// after <see cref="Backup"/>, because both change <c>/config/addons</c>.
+    /// </summary>
+    public static string AddonInstall(string addonId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(addonId);
+        return AddonInstallPrefix + addonId;
+    }
+
     private const string ScanPrefix = "scan:";
     private const string ChannelPrefix = "channel:";
     private const string ImportSourcePrefix = "import-source:";
@@ -137,6 +150,7 @@ public static class JobLockKeys
             Trash => 60,
             Keys => 70,
             AdminSet => 80,
+            _ when key.StartsWith(AddonInstallPrefix, StringComparison.Ordinal) => 15,
             _ when key.StartsWith(ScanPrefix, StringComparison.Ordinal) => 20,
             _ when key.StartsWith(ChannelPrefix, StringComparison.Ordinal) => 25,
             _ when key.StartsWith(MediaRequestUserPrefix, StringComparison.Ordinal) => 32,

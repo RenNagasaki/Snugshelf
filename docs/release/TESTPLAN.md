@@ -1003,3 +1003,67 @@ Items per acceptance criterion of the work package:
 - [x] `test:server:pg18` and the migrations check green in the origin/main pipeline after the push: both green in the pipeline of 848892db (2026-12-22), whose only red job was a flaky `test:web` focus assertion; the whole chain including `e2e`, `publish:edge` and `deploy:trigger` green in the pipeline of the fix 8c7dff6c (2026-12-22)
 
 No manual check beyond the automated tests: the race needs two transactions interleaved at a lock, which only the tests can arrange.
+
+## 38. Addon installation and updates (plan `2026-12-23-m8-addon-install`, D174)
+
+Goes live with `:edge`: addon installation from `/config/addons/packages/`, a package URL or an admin-added repository
+(inspect, then commit with the admin password), Ed25519 publisher signatures against trusted keys, the content digest
+checked at every load, pending versions with rollback, the daily update check, remove and "Delete data", `/config/addons`
+in backup and restore, and the WebUI page `/admin/addons` (nav admin 72). Migration `AddonInstallation` (both
+providers): tables `AddonRepository` and `AddonPublisherKey`, new `AddonState` columns, `Status` widened from 10 to 32
+characters, existing rows `UnsignedConfirmed = true`; after going live only reversible by a restore (the Postgres
+`Down` fails while a row is `awaiting-confirmation`). New operations under `/api/v1/addons` (`inspectAddonPackage`,
+`installAddon`, `inspectAddonUpdate`, `confirmAddon`, `removeAddon`, `undoAddonRemoval`, `deleteAddonData`,
+`checkAddonUpdates`, repositories and keys), new fields of `listAddons`, problem codes `addon.*` with de/en texts,
+notices `addon.update_available`, `addon.update_failed`, `addon.awaiting_confirmation`, `addon.package_refused`,
+`addon.repository_unreachable`, job kinds `addon-update-check` (timer 05:00 while a repository exists) and
+`addon-delete-data`, lock `addon-install:{addonId}` (rank 15), setting `Addons:MaxPackageMiB` (1 to 2048), new
+dependency `BouncyCastle.Cryptography`. **Behaviour changes:** the signature check at load is real, so a file changed
+in an addon folder refuses that addon; the install commit refuses with 409 `server.busy` while a backup runs; backups
+grow by the installed addon folders.
+
+Tick state: "plan branch" = the per-folder runs of the plan's IntegrationTests on both providers and
+`VERIFY_LEVEL=quick node .claude/verify.js` on the plan tree. Items that need the full `Snugshelf.IntegrationTests`
+run, the origin/main pipeline or `:edge` stay open until then.
+
+Mixed states (image x database and archive):
+
+| Image | Database or archive | Result | Evidence |
+|---|---|---|---|
+| new | data of the old image (addon rows from the D161 loader) | the start applies `AddonInstallation`; existing rows read `UnsignedConfirmed = true` and keep loading, their content digest is computed and stored at the first load | `Migrations/AddonInstallationMigrationTests.Up_confirms_existing_rows_and_new_rows_keep_their_values` (both providers), `Addons/Loading/SignatureCheckTests.A_row_without_a_digest_gets_the_folder_digest_and_its_contributes_stored` |
+| new | an archive written by the old image (no `addons` flag) | `db restore` keeps the current `/config/addons` | `Backup/AddonBackupTests.An_archive_without_the_flag_keeps_the_current_folder` |
+| new | the backup before the migration (start step 7) | holds no `addons/` entry, so the old image can restore it | `Backup/AddonBackupTests.The_backup_before_the_addon_installation_migration_has_no_addons` |
+| old (rollback) | migrated by the new image | refused by D50 (newer schema); the way back is the pre-migration backup | by reasoning (D50 rule, `StartupTests` schema checks); the rollback itself by hand (below) |
+| new | an archive of a state with addons, restored | the addon set of that time comes back, the current `packages/` stays, a row without its folder is `missing` | `Backup/AddonBackupTests.Backup_holds_the_version_folders_and_restore_swaps_them_keeping_the_current_packages`, `A_restored_row_without_its_folder_loads_as_missing` |
+
+Mixed states (clients x new image):
+
+| Client | Result | Evidence |
+|---|---|---|
+| An open WebUI tab of the old image, or an app generated from the old `openapi.json` | additions only (new operations and fields, new status values `installed` and `awaitingConfirmation` in `listAddons`); the old WebUI has no addon page | `npm run api:check`, `openapi:breaking` in the pipeline, `web/tests/backend-contract.test.ts` |
+
+Items per acceptance criterion of the work package:
+
+- [ ] Migration: `Migrations/AddonInstallationMigrationTests` (all four cases) green on both providers on the plan branch; `tools/check-migrations.sh` green
+- [ ] Inspection refusals with code, reason key and no folder left: `Addons/Install/InspectRefusalTests.An_inspection_refuses_with_its_code_and_reason_and_leaves_no_folder`, `Server.Tests/Addons/Packages/AddonPackageReaderTests`, `Addons/Api/AddonInstallApiTests.Inspect_refuses_a_bad_body_a_blocked_or_unreachable_url_a_wrong_hash_a_damaged_file_and_an_older_version`, `Inspect_answers_413_for_a_package_above_the_limit` green on the plan branch
+- [ ] Digest and signature: `Server.Tests/Addons/Packages/AddonContentDigestTests` (golden digest), `AddonSignatureTests` (RFC 8032 key 1 fingerprint) green on the plan branch
+- [ ] Inspect then commit: `Addons/Install/InstallCommitTests.A_signed_package_inspects_with_its_details_and_commits_a_new_installed_row`, `An_unsigned_package_commits_only_with_the_confirmation`, `A_package_signed_by_an_unknown_key_counts_as_unsigned_and_names_the_fingerprint`, `An_expired_token_answers_not_found_and_the_next_inspect_deletes_its_staging_folder`, `Addons/Api/AddonInstallApiTests.A_signed_url_package_is_inspected_without_installing_then_committed_with_the_password_and_audited`, `Install_refuses_without_token_or_password_a_wrong_password_an_unknown_token_and_unsigned_without_confirmation`, `Install_answers_429_after_too_many_wrong_passwords` green on both providers on the plan branch
+- [ ] Signed install loads, changed or added file refused, untrusted key waits: `Addons/Loading/SignatureCheckTests` (all cases) green on both providers on the plan branch
+- [ ] Interrupted install: `Addons/Install/InstallCommitTests.An_install_stopped_between_extraction_and_switch_leaves_no_version_folder`, `Addons/Startup/PreLoadTests.The_staging_folder_is_emptied_and_open_inspections_expire` green on both providers on the plan branch
+- [ ] Rollback: `Addons/Loading/PendingVersionTests` (all nine cases) green on both providers on the plan branch
+- [ ] Volume packages: `Addons/Startup/PreLoadTests` (signed, unsigned, unsigned newer, refused, long name), `Addons/Api/AddonListApiTests.An_unsigned_volume_package_waits_loads_after_confirm_and_restart_and_its_file_is_gone_then` green on both providers on the plan branch
+- [ ] Reinstall and repair: `Addons/Install/InstallCommitTests.A_row_without_its_folder_takes_any_version_as_reinstall_and_keeps_its_data`, `A_failed_row_accepts_the_same_version_as_a_repair_and_replaces_the_folder`, `Addons/Startup/PreLoadTests.A_removal_deletes_the_folder_keeps_the_data_and_the_same_package_installs_again` green on both providers on the plan branch
+- [ ] Downloads (SSRF): `Server.Tests/Addons/Downloads/AddonDownloaderTests`, `AddonAddressCheckTests` green on the plan branch
+- [ ] Concurrency: `Addons/Install/InstallCommitTests.A_taken_addon_lock_answers_busy_and_the_token_stays_valid`, `A_held_backup_lock_answers_server_busy`, `Addons/Api/AddonInstallApiTests.Install_answers_409_while_the_addon_lock_or_the_backup_lock_is_held_and_404_after_the_inspection_expired`, `AddonLifecycleApiTests.Enabling_takes_the_addon_lock`, the lock cases of confirm, remove and delete data, `Data.Tests/JobLockKeysTests.The_addon_install_key_ranks_15_between_backup_and_scan` green on the plan branch
+- [ ] Repositories and keys: `Addons/Repositories/RepositoryServiceTests`, `PublisherKeyServiceTests`, `RepositoryIndexTests`, `Addons/Api/RepositoryEndpointTests` green on both providers on the plan branch
+- [ ] Update check: `Addons/Repositories/UpdateCheckTests` (all cases incl. the timer), `Addons/Api/AddonInstallApiTests.Update_inspects_the_found_version_and_refuses_an_unknown_addon_and_an_addon_without_update`, `Update_refuses_a_package_with_another_id_or_version_than_the_found_entry`, `Update_check_answers_202_and_returns_the_queued_job_instead_of_a_second` green on both providers on the plan branch
+- [ ] Remove and delete data: `Addons/Api/AddonLifecycleApiTests` (remove, undo, delete data), `Addons/DataDeletion/AddonDataDeletionCheckTests`, `AddonDeleteDataJobTests` (exact rows, busy, held `cleanup-run`, executing candidate, rerun), `Requests/AddonDataDeletedTests` green on both providers on the plan branch
+- [ ] Backup and restore: `Backup/AddonBackupTests` (all cases), `Backup/BackupArchiveTests.Round_trip_with_addons_keeps_nested_paths_without_packages_and_dot_folders`, `Addons_are_left_out_without_the_manifest_flag`, `Entries_outside_dump_keys_avatars_and_addon_paths_are_rejected` green on both providers on the plan branch
+- [ ] Codes, texts, contract: `ArchitectureTests` (problem code inventory and texts), `ArchitectureTests/WebContractTests`, `Server.Tests/Localization/ServerTextCatalogueTests`, `npm run api:check`, `web/tests/backend-contract.test.ts` green on the plan branch
+- [ ] WebUI: unit tests of `web/src/addons/**`, `web/e2e/addons.spec.ts` ("lists a loaded and a failed addon, removes one and undoes it") and `web/e2e/addons-install.spec.ts` (inspect and commit of a signed package, an unsigned one needing the checkbox, a hash mismatch refusal) green in `e2e`
+- [ ] The whole chain (`test:server:pg18`, `test:web`, `e2e`, `openapi:breaking`, `license:check` with `BouncyCastle.Cryptography`) green in the origin/main pipeline after the push
+- [ ] By hand on the first `:edge` with this migration: the start applies `AddonInstallation`; `GET /api/v1/addons` answers with the new fields; `/admin/addons` lists no addon and offers install, repositories and keys
+- [ ] By hand on `:edge`: install a signed package from a URL (with its SHA-256) after trusting its key: the inspection shows publisher, license, source, "signed by <key name>" and contributions, the commit needs the password, the addon is `installed` and loads after the restart with `trust: signed`; an unsigned package needs the checkbox
+- [ ] By hand on `:edge`: put a package into `/config/addons/packages/` and restart: a signed one is installed and its file gone; an unsigned one shows "waits for confirmation", loads only after "confirm" and a restart; a damaged file stays with the notice `addon.package_refused`
+- [ ] By hand on `:edge`: a backup with an installed addon holds `addons/<id>/<version>/`; restoring an older archive into a test instance brings back the addon set of its time and keeps `packages/`; an addon removed since then is `missing` and installs again with its data
+- [ ] By hand (rollback, test instance): restoring the backup taken before `AddonInstallation` with the previous image works and its addon rows load as before

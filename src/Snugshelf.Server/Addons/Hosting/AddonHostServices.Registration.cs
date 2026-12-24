@@ -16,10 +16,14 @@ using Snugshelf.Integrations.Managers;
 using Snugshelf.Integrations.Registries;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Providers;
+using Snugshelf.Server.Addons.DataDeletion;
 using Snugshelf.Server.Addons.Http;
+using Snugshelf.Server.Addons.Install;
 using Snugshelf.Server.Addons.Loading;
 using Snugshelf.Server.Addons.Registries;
+using Snugshelf.Server.Addons.Repositories;
 using Snugshelf.Server.Addons.Services;
+using Snugshelf.Server.Addons.Startup;
 using Snugshelf.Server.Health;
 
 namespace Snugshelf.Server.Addons.Hosting;
@@ -38,8 +42,7 @@ public static class AddonHostRegistration
         services.AddSingleton<AddonFailureGuard>();
         services.AddSingleton<AddonEventDispatcher>();
         services.AddSingleton<IAddonServiceProviderFactory, AddonServiceProviderFactory>();
-        services.AddSingleton<IAddonSignatureCheck, ConfirmedSignatureCheck>();
-        services.AddSingleton<IAddonLoader, AddonLoader>();
+        services.AddAddonLoading();
         services.AddSingleton<IAddonAvailability, AddonAvailability>();
         services.AddSingleton<IBuiltInLibraryTypes, ServiceLibraryTypes>();
         services.AddSingleton<ContractLibraryTypes>();
@@ -81,6 +84,10 @@ public static class AddonHostRegistration
         services.AddSingleton<IHomeHub, AddonHomeHubs>();
         services.AddSingleton<IThemeSourceProvider, AddonThemeSources>();
         services.AddAddonNotificationKinds();
+        services.AddAddonInstall();
+        services.AddAddonRepositories();
+        services.AddAddonStartup();
+        services.AddAddonDataDeletion();
         services.AddHealthChecks().AddCheck<AddonsHealthCheck>(AddonsHealthCheck.Name, tags: [HealthEndpoints.ReadyTag]);
 
         services.AddSingleton<AddonTimers>();

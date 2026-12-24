@@ -145,6 +145,9 @@
     "adminRequestsPending_other": "Requests, {{count}} pending"
   },
   "errors": {
+    "addon": {
+      "data_deleted": "The service of this request was deleted with the data of its addon. Request the title again."
+    },
     "media_request": {
       "not_found": "This request does not exist.",
       "forbidden": "You may not request this.",

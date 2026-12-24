@@ -1,0 +1,255 @@
+{
+  "nav": {
+    "addons": "Addons"
+  },
+  "admin": {
+    "addons": {
+      "title": "Addons",
+      "lead": "Addons run with the full rights of the server. Every change takes effect at the next start.",
+      "loading": "Loading …",
+      "empty": "No addons are installed.",
+      "checkUpdates": "Check for updates",
+      "none": "–",
+      "close": "Close",
+      "password": "Your password",
+      "status": {
+        "loaded": "Loaded",
+        "failed": "Failed",
+        "disabled": "Disabled",
+        "missing": "Missing",
+        "installed": "Installed",
+        "awaitingConfirmation": "Waiting for confirmation"
+      },
+      "trust": {
+        "signed": "Signed",
+        "unsigned": "Unsigned",
+        "signedBy": "Signed by key {{fingerprint}}"
+      },
+      "facts": {
+        "id": "ID",
+        "version": "Version",
+        "publisher": "Publisher",
+        "license": "License",
+        "source": "Source",
+        "trust": "Signature",
+        "contract": "Contract"
+      },
+      "contributes": {
+        "title": "Contributions",
+        "none": "Contributes nothing.",
+        "keys": {
+          "jobs": "Jobs",
+          "timers": "Timers",
+          "locks": "Locks",
+          "clientEvents": "Client events",
+          "auditKinds": "Audit kinds",
+          "settings": "Settings",
+          "csp": "CSP sources",
+          "hubs": "Hubs",
+          "endpoints": "Endpoints",
+          "steps": "Start steps",
+          "healthChecks": "Health checks",
+          "themeSources": "Theme music sources",
+          "libraryTypes": "Library types",
+          "engines": "Engines",
+          "routes": "Views",
+          "slots": "Slot sections",
+          "navigation": "Navigation entries",
+          "settingsTabs": "Settings tabs",
+          "notificationKinds": "Notification kinds",
+          "metadataProviders": "Metadata providers",
+          "catalogueProviders": "Catalogue providers",
+          "requestBackends": "Request backends",
+          "mediaManagers": "Media managers",
+          "importSources": "Import sources",
+          "feedSources": "Feed sources"
+        }
+      },
+      "reason": "Reason: {{reason}}",
+      "pending": "Version {{version}} ({{trust}}) loads at the next start.",
+      "pendingAwaiting": "Version {{version}} ({{trust}}) waits for your confirmation.",
+      "updateAvailable": "Update to version {{version}} available.",
+      "applyUpdate": "Update to {{version}}",
+      "removePending": "Removed at the next start. Its data stays until you delete it.",
+      "removePendingTag": "Removal pending",
+      "restartPendingTag": "Restart pending",
+      "enabled": "Enabled",
+      "remove": "Remove",
+      "removeFor": "Remove {{name}}",
+      "removeQuestion": "The addon is removed at the next start. Its data stays.",
+      "removeConfirm": "Yes, remove",
+      "undoRemovalFor": "Keep {{name}}",
+      "confirm": {
+        "button": "Confirm as unsigned",
+        "title": "Confirm {{name}} as unsigned",
+        "warning": "An addon runs with the full rights of the server. No trusted key vouches for this one. Confirm only if you trust its publisher.",
+        "versions": "Waiting version: {{versions}}",
+        "submit": "Confirm and load at the next start"
+      },
+      "deleteData": {
+        "button": "Delete data",
+        "title": "Delete the data of {{name}}",
+        "warning": "This deletes the addon's services, feeds, notifications, theme music, notices and stored data for good. Archived import sources and the security log stay.",
+        "typeId": "Type {{id}} to confirm",
+        "submit": "Delete data for good"
+      },
+      "restart": {
+        "pending": "Changes wait for a restart of the server.",
+        "pendingManual": "Changes wait for a restart. Restart the server or its container to apply them.",
+        "button": "Restart server",
+        "title": "Restart server",
+        "question": "The server stops and starts again. Playback and running jobs are interrupted.",
+        "submit": "Restart now",
+        "started": "The server is restarting. Reload this page in a moment."
+      },
+      "install": {
+        "button": "Install addon",
+        "dialogTitle": "Install addon",
+        "mode": "Package",
+        "modes": {
+          "url": "From a URL",
+          "repository": "From a repository"
+        },
+        "url": "Package URL (https)",
+        "sha256": "SHA-256 of the package",
+        "sha256Hint": "The publisher gives the hash next to the package. The server installs only a package that matches it.",
+        "repository": "Repository",
+        "noRepositories": "No repository is added yet. Add one below or install from a URL.",
+        "entries": "Addons of the repository",
+        "entriesLoading": "Reading the repository …",
+        "entriesEmpty": "This repository lists no addons.",
+        "entryState": {
+          "update": "Update from {{installed}}",
+          "installed": "Installed",
+          "pending": "Waits for the next start",
+          "older": "Older than {{installed}}"
+        },
+        "incompatible": {
+          "contract": "Does not fit this server's addon contract",
+          "server_version": "Needs a newer server",
+          "license": "License not allowed",
+          "other": "Does not fit this server"
+        },
+        "entryKey": {
+          "trusted": "Signed by a trusted key",
+          "unknown": "Signed by an unknown key {{fingerprint}}",
+          "unsigned": "Unsigned"
+        },
+        "inspect": "Check package",
+        "checking": "Fetching and checking the package …",
+        "title": "Install {{name}} {{version}}",
+        "updateTitle": "Update {{name}} to {{version}}",
+        "updateChecking": "Update {{name}}",
+        "warning": "An addon runs with the full rights of the server. Snugshelf checks its integrity, signature, license and contract, but does not review its code. Install it only if you trust its publisher.",
+        "kind": {
+          "new": "New addon. It loads at the next start.",
+          "reinstall": "Installs version {{version}} again. The addon keeps its data and loads at the next start.",
+          "repair": "Replaces the files of the failed version {{version}}.",
+          "pending": "Updates version {{installed}} to {{version}} at the next start."
+        },
+        "replacesPending": "Replaces the waiting version {{version}}.",
+        "facts": "Package",
+        "from": "Fetched from",
+        "packageSource": {
+          "url": "URL {{label}}",
+          "repository": "Repository {{label}}",
+          "volume": "Packages folder"
+        },
+        "trust": {
+          "signedBy": "Signed by {{key}}",
+          "unknownKey": "Signed by an unknown key {{fingerprint}}",
+          "unsigned": "Unsigned"
+        },
+        "confirmUnsigned": "No trusted key vouches for this package. I trust its publisher and install it unsigned.",
+        "submit": "Install",
+        "submitUpdate": "Install update",
+        "doneTitle": "{{name}} installed",
+        "done": {
+          "new": "{{name}} {{version}} loads at the next start.",
+          "reinstall": "{{name}} {{version}} loads at the next start.",
+          "repair": "{{name}} {{version}} loads again at the next start.",
+          "pending": "Version {{version}} of {{name}} loads at the next start."
+        },
+        "doneAwaiting": "{{name}} {{version}} waits for your confirmation."
+      },
+      "repositories": {
+        "title": "Repositories",
+        "lead": "A repository lists addons with their packages. Adding one trusts none of its keys.",
+        "url": "Index URL (https)",
+        "add": "Add repository",
+        "adding": "Reading the index …",
+        "empty": "No repository is added.",
+        "notChecked": "Not checked yet",
+        "lastChecked": "Last check: {{date}}",
+        "lastError": "Last error: {{error}}",
+        "remove": "Remove",
+        "removeFor": "Remove repository {{name}}",
+        "removeQuestion": "The repository is removed. Installed addons stay.",
+        "removeConfirm": "Yes, remove",
+        "offeredTitle": "Keys of {{name}}",
+        "offeredLead": "Trust a key only if you trust its publisher. Packages signed by it install as signed.",
+        "noKeys": "This repository offers no keys. Its packages install as unsigned.",
+        "keyTrusted": "Trusted",
+        "trustKey": "Trust key {{id}}"
+      },
+      "keys": {
+        "title": "Trusted keys",
+        "lead": "Packages signed by one of these keys install as signed.",
+        "add": "Add key",
+        "empty": "No key is trusted.",
+        "unnamed": "Unnamed key",
+        "trustedAt": "Trusted on {{date}}",
+        "remove": "Remove",
+        "removeFor": "Remove key {{name}}",
+        "removeQuestion": "Addons signed by this key wait for your confirmation at the next start.",
+        "removeConfirm": "Yes, remove",
+        "trustTitle": "Trust publisher key",
+        "trustWarning": "Packages signed by this key install as signed, without a further question. Trust it only if you trust its publisher.",
+        "publicKey": "Public key (Ed25519, base64)",
+        "fingerprint": "Fingerprint",
+        "name": "Name (optional)",
+        "trustSubmit": "Trust key"
+      }
+    }
+  },
+  "errors": {
+    "addon": {
+      "package_too_large": "The package is larger than the server allows.",
+      "package_invalid": "The package is not valid.",
+      "incompatible": "The addon does not fit this server.",
+      "hash_mismatch": "The package does not match its SHA-256 hash.",
+      "signature_invalid": "The signature of the package is not valid. It cannot be installed.",
+      "unsigned_needs_confirmation": "The package is unsigned. Confirm it explicitly to install it.",
+      "id_reserved": "This addon ID is reserved for Snugshelf's own addons.",
+      "version_not_newer": "This version is not newer than the installed one.",
+      "remove_pending": "The addon is waiting for its removal. Keep it first.",
+      "busy": "Another change to this addon is running. Try again in a moment.",
+      "inspection_not_found": "The checked package has expired. Check it again.",
+      "download_failed": "The package could not be fetched. Check the address and try again.",
+      "url_not_allowed": "This address is not allowed. Use an https address the server may reach.",
+      "not_removed": "Only the data of a removed addon can be deleted, after the restart.",
+      "data_in_use": "Libraries or import sources of this addon still exist. Delete them first.",
+      "deletion_running": "A cleanup run is using the addon's services. Try again when it is done.",
+      "job_data_deleted": "Stopped because the addon's data was deleted.",
+      "no_update": "No update was found for this addon.",
+      "not_awaiting_confirmation": "Nothing of this addon waits for a confirmation.",
+      "not_remove_pending": "This addon is not waiting for its removal.",
+      "repository_invalid": "The repository or its index is not valid.",
+      "repository_exists": "This repository has been added already.",
+      "repository_not_found": "This repository does not exist.",
+      "key_invalid": "This is not a valid Ed25519 public key.",
+      "key_exists": "This key is trusted already.",
+      "key_not_found": "No trusted key has this fingerprint.",
+      "not_found": "This addon is not installed.",
+      "failed": "An addon failed, so the change was undone. Disable the addon to let it run.",
+      "load_failed": "An addon could not be loaded.",
+      "folder_without_state": "A folder in the addon directory belongs to no installed addon.",
+      "handler_failed": "An addon failed while handling an event, a job or a request.",
+      "update_available": "An update is available for an addon.",
+      "update_failed": "An addon update failed. The previous version is loaded again.",
+      "awaiting_confirmation": "An unsigned addon waits for your confirmation.",
+      "package_refused": "A package in the packages folder was refused.",
+      "repository_unreachable": "An addon repository could not be read."
+    }
+  }
+}

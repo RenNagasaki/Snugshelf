@@ -12,7 +12,7 @@ Moved from the root `CLAUDE.md` (M1 wave 2.0). Rules: `src/CLAUDE.md`; check com
 | Jobs: `housekeeping`, nightly chain, `db-maintenance`, `Job.Result`, `LibraryAccessService` | `Jobs/CLAUDE.md` |
 | Backup/restore | `Backup/CLAUDE.md` |
 | Appearance (D116): `AppearanceService`, single row, theme | `Appearance/CLAUDE.md` |
-| Addons (M8, D161, D162, D168): loader, staging, registries, `AddonFailureGuard`, theme sources, library types, view contributions, notification kinds, translations, named endpoints, metadata and catalogue providers (D169); registries of providers, service points, import and feed sources (D169 to D171), user secrets | `Addons/CLAUDE.md`, `Addons/Registries/CLAUDE.md` |
+| Addons (M8, D161, D162, D168): loader, staging, registries, `AddonFailureGuard`, theme sources, library types, view contributions, notification kinds, translations, named endpoints, metadata and catalogue providers (D169); registries of providers, service points, import and feed sources (D169 to D171), user secrets; installation and updates (D174: packages, installer, start steps, downloads, repositories, keys, update check, data deletion, admin API) | `Addons/CLAUDE.md`, `Addons/Registries/CLAUDE.md` |
 | Library types in the host, start step 8a freeze order (D168 to D171), `LibraryService`, `AvailableTypeVisibility` | `Libraries/CLAUDE.md` |
 | Server settings (D120, D125): `ServerSettingsService`, endpoint | `Settings/CLAUDE.md` |
 | Admin dashboard (D118): `Monitoring/`, `ResourceMonitor` | `Monitoring/CLAUDE.md` |

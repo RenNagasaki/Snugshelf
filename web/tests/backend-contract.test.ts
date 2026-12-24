@@ -12,6 +12,7 @@ interface Contract {
   playback: { errors: string[]; notices: string[]; reasons: string[] };
   requests: { errors: string[]; notices: string[] };
   users: { errors: string[] };
+  addons: { errors: string[]; notices: string[] };
   cleanupVocabulary: { fields: { field: string; valueKind: string }[] };
 }
 
@@ -116,10 +117,18 @@ describe.each(languages)('locale %s against the backend contract', (language) =>
     expect(exactKeys(child(child(player, 'playback'), 'reasons'), contract.playback.reasons)).toEqual([]);
   });
 
-  it('requests.json holds exactly the media_request codes and the send notice', () => {
+  it('requests.json holds exactly the media_request codes, the send notice and addon.data_deleted', () => {
     const codes = [...contract.requests.errors, ...contract.requests.notices];
-    expect(codes.every((code) => code.startsWith('media_request.'))).toBe(true);
+    expect(codes.every((code) => code.startsWith('media_request.') || code === 'addon.data_deleted')).toBe(true);
     expect(exactCodes(child(locale(language, 'requests.json'), 'errors'), codes)).toEqual([]);
+  });
+
+  it('addons.json holds exactly the addon codes and notices, addon.data_deleted stays with requests.json', () => {
+    const codes = [...contract.addons.errors, ...contract.addons.notices];
+    expect(codes.every((code) => code.startsWith('addon.'))).toBe(true);
+    expect(codes).not.toContain('addon.data_deleted');
+    expect(contract.addons.notices).toEqual(expect.arrayContaining(['addon.load_failed', 'addon.awaiting_confirmation', 'addon.package_refused']));
+    expect(exactCodes(child(locale(language, 'addons.json'), 'errors'), codes)).toEqual([]);
   });
 
   it('users.json has the user codes of the request rights', () => {

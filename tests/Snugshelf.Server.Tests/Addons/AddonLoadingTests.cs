@@ -124,6 +124,65 @@ public sealed class AddonLoadingTests : IDisposable
     }
 
     [Theory]
+    [InlineData("publisher", 200, true)]
+    [InlineData("publisher", 201, false)]
+    [InlineData("license", 64, true)]
+    [InlineData("license", 65, false)]
+    public void Publisher_and_license_fit_their_columns(string field, int length, bool valid)
+    {
+        var folder = Folder("org.example.addon", "1.0.0");
+        var json = Manifest("org.example.addon").Replace("\"license\": \"MIT\"", $"\"{field}\": \"{new string('a', length)}\"", StringComparison.Ordinal);
+
+        var refused = Record.Exception(() => AddonManifestParser.Parse(json, "org.example.addon", "1.0.0", folder));
+
+        if (valid)
+            Assert.Null(refused);
+        else
+            Assert.Equal($"{field} is longer than {length - 1} characters.", Assert.IsType<AddonManifestException>(refused).Reason);
+    }
+
+    [Theory]
+    [InlineData(3991, true)]
+    [InlineData(3992, false)]
+    public void Names_fit_their_column_as_stored_json(int englishLength, bool valid)
+    {
+        var folder = Folder("org.example.addon", "1.0.0");
+        // {"en":"<text>"} adds 9 characters to the text.
+        var json = Manifest("org.example.addon").Replace("\"en\": \"Example\"", $"\"en\": \"{new string('a', englishLength)}\"", StringComparison.Ordinal);
+
+        var refused = Record.Exception(() => AddonManifestParser.Parse(json, "org.example.addon", "1.0.0", folder));
+
+        if (valid)
+            Assert.Null(refused);
+        else
+            Assert.Equal("names is longer than 4000 characters as stored JSON.", Assert.IsType<AddonManifestException>(refused).Reason);
+    }
+
+    [Theory]
+    [InlineData(15987, false, true)]
+    [InlineData(15988, false, false)]
+    [InlineData(15987, true, true)]
+    [InlineData(15988, true, false)]
+    public void Contributes_fit_their_column_as_stored_json(int entryLength, bool forInstall, bool valid)
+    {
+        var folder = Folder("org.example.addon", "1.0.0");
+        // {"jobs":["<text>"]} adds 13 characters to the text: 15987 stores 16000 characters.
+        var json = Manifest("org.example.addon").Replace("\"license\": \"MIT\"",
+            $"\"license\": \"MIT\", \"contributes\": {{ \"jobs\": [\"{new string('a', entryLength)}\"] }}", StringComparison.Ordinal);
+        File.WriteAllText(Path.Combine(folder, AddonManifest.FileName), json);
+
+        var refused = Record.Exception(() => forInstall
+            ? AddonManifestParser.ReadForInstall(folder)
+            : AddonManifestParser.Read(folder, "org.example.addon", "1.0.0"));
+
+        if (valid)
+            Assert.Null(refused);
+        else
+            Assert.Equal(("contributes is longer than 16000 characters.", true),
+                (Assert.IsType<AddonManifestException>(refused).Reason, ((AddonManifestException)refused).ContributesTooLong));
+    }
+
+    [Theory]
     [InlineData("org.example.addon", true)]
     [InlineData("org.example-2.addon_x", false)]
     [InlineData("org.example2.addon", true)]

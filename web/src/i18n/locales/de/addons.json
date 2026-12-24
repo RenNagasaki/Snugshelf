@@ -1,0 +1,255 @@
+{
+  "nav": {
+    "addons": "Addons"
+  },
+  "admin": {
+    "addons": {
+      "title": "Addons",
+      "lead": "Addons laufen mit allen Rechten des Servers. Jede Änderung wirkt beim nächsten Start.",
+      "loading": "Wird geladen …",
+      "empty": "Es sind keine Addons installiert.",
+      "checkUpdates": "Nach Updates suchen",
+      "none": "–",
+      "close": "Schließen",
+      "password": "Dein Passwort",
+      "status": {
+        "loaded": "Geladen",
+        "failed": "Fehlgeschlagen",
+        "disabled": "Deaktiviert",
+        "missing": "Fehlt",
+        "installed": "Installiert",
+        "awaitingConfirmation": "Wartet auf Bestätigung"
+      },
+      "trust": {
+        "signed": "Signiert",
+        "unsigned": "Unsigniert",
+        "signedBy": "Signiert mit Schlüssel {{fingerprint}}"
+      },
+      "facts": {
+        "id": "ID",
+        "version": "Version",
+        "publisher": "Herausgeber",
+        "license": "Lizenz",
+        "source": "Quellcode",
+        "trust": "Signatur",
+        "contract": "Vertrag"
+      },
+      "contributes": {
+        "title": "Beiträge",
+        "none": "Trägt nichts bei.",
+        "keys": {
+          "jobs": "Aufgaben",
+          "timers": "Zeitgeber",
+          "locks": "Sperren",
+          "clientEvents": "Client-Events",
+          "auditKinds": "Audit-Arten",
+          "settings": "Einstellungen",
+          "csp": "CSP-Quellen",
+          "hubs": "Hubs",
+          "endpoints": "Endpunkte",
+          "steps": "Startschritte",
+          "healthChecks": "Health-Checks",
+          "themeSources": "Quellen für Titelmusik",
+          "libraryTypes": "Bibliothekstypen",
+          "engines": "Engines",
+          "routes": "Ansichten",
+          "slots": "Slot-Abschnitte",
+          "navigation": "Navigationseinträge",
+          "settingsTabs": "Einstellungs-Tabs",
+          "notificationKinds": "Benachrichtigungsarten",
+          "metadataProviders": "Metadaten-Anbieter",
+          "catalogueProviders": "Katalog-Anbieter",
+          "requestBackends": "Anfrage-Backends",
+          "mediaManagers": "Medien-Manager",
+          "importSources": "Import-Quellen",
+          "feedSources": "Feed-Quellen"
+        }
+      },
+      "reason": "Grund: {{reason}}",
+      "pending": "Version {{version}} ({{trust}}) lädt beim nächsten Start.",
+      "pendingAwaiting": "Version {{version}} ({{trust}}) wartet auf deine Bestätigung.",
+      "updateAvailable": "Update auf Version {{version}} verfügbar.",
+      "applyUpdate": "Auf {{version}} aktualisieren",
+      "removePending": "Wird beim nächsten Start entfernt. Die Daten bleiben, bis du sie löschst.",
+      "removePendingTag": "Entfernen vorgemerkt",
+      "restartPendingTag": "Neustart nötig",
+      "enabled": "Aktiviert",
+      "remove": "Entfernen",
+      "removeFor": "{{name}} entfernen",
+      "removeQuestion": "Das Addon wird beim nächsten Start entfernt. Die Daten bleiben.",
+      "removeConfirm": "Ja, entfernen",
+      "undoRemovalFor": "{{name}} behalten",
+      "confirm": {
+        "button": "Als unsigniert bestätigen",
+        "title": "{{name}} als unsigniert bestätigen",
+        "warning": "Ein Addon läuft mit allen Rechten des Servers. Für dieses bürgt kein vertrauenswürdiger Schlüssel. Bestätige es nur, wenn du dem Herausgeber vertraust.",
+        "versions": "Wartende Version: {{versions}}",
+        "submit": "Bestätigen und beim nächsten Start laden"
+      },
+      "deleteData": {
+        "button": "Daten löschen",
+        "title": "Daten von {{name}} löschen",
+        "warning": "Das löscht die Dienste, Feeds, Benachrichtigungen, Titelmusik, Hinweise und gespeicherten Daten des Addons endgültig. Archivierte Import-Quellen und das Sicherheitsprotokoll bleiben.",
+        "typeId": "Gib {{id}} zur Bestätigung ein",
+        "submit": "Daten endgültig löschen"
+      },
+      "restart": {
+        "pending": "Änderungen warten auf einen Neustart des Servers.",
+        "pendingManual": "Änderungen warten auf einen Neustart. Starte den Server oder seinen Container neu, damit sie wirken.",
+        "button": "Server neu starten",
+        "title": "Server neu starten",
+        "question": "Der Server hält an und startet wieder. Wiedergaben und laufende Aufgaben werden unterbrochen.",
+        "submit": "Jetzt neu starten",
+        "started": "Der Server startet neu. Lade diese Seite gleich neu."
+      },
+      "install": {
+        "button": "Addon installieren",
+        "dialogTitle": "Addon installieren",
+        "mode": "Paket",
+        "modes": {
+          "url": "Von einer URL",
+          "repository": "Aus einem Repository"
+        },
+        "url": "Paket-URL (https)",
+        "sha256": "SHA-256 des Pakets",
+        "sha256Hint": "Der Herausgeber nennt den Hash neben dem Paket. Der Server installiert nur ein Paket, das dazu passt.",
+        "repository": "Repository",
+        "noRepositories": "Es ist noch kein Repository hinzugefügt. Füge unten eins hinzu oder installiere von einer URL.",
+        "entries": "Addons des Repositorys",
+        "entriesLoading": "Repository wird gelesen …",
+        "entriesEmpty": "Dieses Repository listet keine Addons.",
+        "entryState": {
+          "update": "Update von {{installed}}",
+          "installed": "Installiert",
+          "pending": "Wartet auf den nächsten Start",
+          "older": "Älter als {{installed}}"
+        },
+        "incompatible": {
+          "contract": "Passt nicht zum Addon-Vertrag dieses Servers",
+          "server_version": "Braucht einen neueren Server",
+          "license": "Lizenz nicht erlaubt",
+          "other": "Passt nicht zu diesem Server"
+        },
+        "entryKey": {
+          "trusted": "Signiert mit einem vertrauenswürdigen Schlüssel",
+          "unknown": "Signiert mit einem unbekannten Schlüssel {{fingerprint}}",
+          "unsigned": "Unsigniert"
+        },
+        "inspect": "Paket prüfen",
+        "checking": "Paket wird abgerufen und geprüft …",
+        "title": "{{name}} {{version}} installieren",
+        "updateTitle": "{{name}} auf {{version}} aktualisieren",
+        "updateChecking": "{{name}} aktualisieren",
+        "warning": "Ein Addon läuft mit allen Rechten des Servers. Snugshelf prüft Integrität, Signatur, Lizenz und Vertrag, aber nicht den Code. Installiere es nur, wenn du dem Herausgeber vertraust.",
+        "kind": {
+          "new": "Neues Addon. Es lädt beim nächsten Start.",
+          "reinstall": "Installiert Version {{version}} erneut. Das Addon behält seine Daten und lädt beim nächsten Start.",
+          "repair": "Ersetzt die Dateien der fehlgeschlagenen Version {{version}}.",
+          "pending": "Aktualisiert Version {{installed}} beim nächsten Start auf {{version}}."
+        },
+        "replacesPending": "Ersetzt die wartende Version {{version}}.",
+        "facts": "Paket",
+        "from": "Abgerufen von",
+        "packageSource": {
+          "url": "URL {{label}}",
+          "repository": "Repository {{label}}",
+          "volume": "Paketordner"
+        },
+        "trust": {
+          "signedBy": "Signiert von {{key}}",
+          "unknownKey": "Signiert mit einem unbekannten Schlüssel {{fingerprint}}",
+          "unsigned": "Unsigniert"
+        },
+        "confirmUnsigned": "Für dieses Paket bürgt kein vertrauenswürdiger Schlüssel. Ich vertraue dem Herausgeber und installiere es unsigniert.",
+        "submit": "Installieren",
+        "submitUpdate": "Update installieren",
+        "doneTitle": "{{name}} installiert",
+        "done": {
+          "new": "{{name}} {{version}} lädt beim nächsten Start.",
+          "reinstall": "{{name}} {{version}} lädt beim nächsten Start.",
+          "repair": "{{name}} {{version}} lädt beim nächsten Start wieder.",
+          "pending": "Version {{version}} von {{name}} lädt beim nächsten Start."
+        },
+        "doneAwaiting": "{{name}} {{version}} wartet auf deine Bestätigung."
+      },
+      "repositories": {
+        "title": "Repositorys",
+        "lead": "Ein Repository listet Addons mit ihren Paketen. Beim Hinzufügen wird keinem seiner Schlüssel vertraut.",
+        "url": "Index-URL (https)",
+        "add": "Repository hinzufügen",
+        "adding": "Index wird gelesen …",
+        "empty": "Es ist kein Repository hinzugefügt.",
+        "notChecked": "Noch nicht geprüft",
+        "lastChecked": "Zuletzt geprüft: {{date}}",
+        "lastError": "Letzter Fehler: {{error}}",
+        "remove": "Entfernen",
+        "removeFor": "Repository {{name}} entfernen",
+        "removeQuestion": "Das Repository wird entfernt. Installierte Addons bleiben.",
+        "removeConfirm": "Ja, entfernen",
+        "offeredTitle": "Schlüssel von {{name}}",
+        "offeredLead": "Vertraue einem Schlüssel nur, wenn du seinem Herausgeber vertraust. Damit signierte Pakete werden als signiert installiert.",
+        "noKeys": "Dieses Repository bietet keine Schlüssel an. Seine Pakete werden als unsigniert installiert.",
+        "keyTrusted": "Vertraut",
+        "trustKey": "Schlüssel {{id}} vertrauen"
+      },
+      "keys": {
+        "title": "Vertrauenswürdige Schlüssel",
+        "lead": "Pakete, die mit einem dieser Schlüssel signiert sind, werden als signiert installiert.",
+        "add": "Schlüssel hinzufügen",
+        "empty": "Keinem Schlüssel wird vertraut.",
+        "unnamed": "Schlüssel ohne Namen",
+        "trustedAt": "Vertraut seit {{date}}",
+        "remove": "Entfernen",
+        "removeFor": "Schlüssel {{name}} entfernen",
+        "removeQuestion": "Addons, die mit diesem Schlüssel signiert sind, warten beim nächsten Start auf deine Bestätigung.",
+        "removeConfirm": "Ja, entfernen",
+        "trustTitle": "Schlüssel eines Herausgebers vertrauen",
+        "trustWarning": "Mit diesem Schlüssel signierte Pakete werden ohne weitere Frage als signiert installiert. Vertraue ihm nur, wenn du dem Herausgeber vertraust.",
+        "publicKey": "Öffentlicher Schlüssel (Ed25519, base64)",
+        "fingerprint": "Fingerabdruck",
+        "name": "Name (optional)",
+        "trustSubmit": "Schlüssel vertrauen"
+      }
+    }
+  },
+  "errors": {
+    "addon": {
+      "package_too_large": "Das Paket ist größer, als der Server erlaubt.",
+      "package_invalid": "Das Paket ist ungültig.",
+      "incompatible": "Das Addon passt nicht zu diesem Server.",
+      "hash_mismatch": "Das Paket passt nicht zu seinem SHA-256-Hash.",
+      "signature_invalid": "Die Signatur des Pakets ist ungültig. Es lässt sich nicht installieren.",
+      "unsigned_needs_confirmation": "Das Paket ist unsigniert. Bestätige es ausdrücklich, um es zu installieren.",
+      "id_reserved": "Diese Addon-ID ist für die eigenen Addons von Snugshelf reserviert.",
+      "version_not_newer": "Diese Version ist nicht neuer als die installierte.",
+      "remove_pending": "Das Addon wartet auf das Entfernen. Behalte es zuerst.",
+      "busy": "Eine andere Änderung an diesem Addon läuft gerade. Versuch es gleich noch einmal.",
+      "inspection_not_found": "Das geprüfte Paket ist abgelaufen. Prüfe es noch einmal.",
+      "download_failed": "Das Paket ließ sich nicht abrufen. Prüfe die Adresse und versuch es noch einmal.",
+      "url_not_allowed": "Diese Adresse ist nicht erlaubt. Nimm eine https-Adresse, die der Server erreichen darf.",
+      "not_removed": "Nur die Daten eines entfernten Addons lassen sich löschen, nach dem Neustart.",
+      "data_in_use": "Es gibt noch Bibliotheken oder Import-Quellen dieses Addons. Lösche sie zuerst.",
+      "deletion_running": "Ein Löschlauf nutzt die Dienste des Addons. Versuch es noch einmal, wenn er fertig ist.",
+      "job_data_deleted": "Unterbrochen, weil die Daten des Addons gelöscht wurden.",
+      "no_update": "Für dieses Addon wurde kein Update gefunden.",
+      "not_awaiting_confirmation": "Bei diesem Addon wartet nichts auf eine Bestätigung.",
+      "not_remove_pending": "Dieses Addon wartet nicht auf das Entfernen.",
+      "repository_invalid": "Das Repository oder sein Index ist ungültig.",
+      "repository_exists": "Dieses Repository ist schon hinzugefügt.",
+      "repository_not_found": "Dieses Repository gibt es nicht.",
+      "key_invalid": "Das ist kein gültiger öffentlicher Ed25519-Schlüssel.",
+      "key_exists": "Diesem Schlüssel wird schon vertraut.",
+      "key_not_found": "Kein vertrauenswürdiger Schlüssel hat diesen Fingerabdruck.",
+      "not_found": "Dieses Addon ist nicht installiert.",
+      "failed": "Ein Addon ist fehlgeschlagen, deshalb wurde die Änderung zurückgenommen. Deaktiviere das Addon, damit sie durchläuft.",
+      "load_failed": "Ein Addon ließ sich nicht laden.",
+      "folder_without_state": "Ein Ordner im Addon-Verzeichnis gehört zu keinem installierten Addon.",
+      "handler_failed": "Ein Addon ist bei einem Event, einer Aufgabe oder einer Anfrage fehlgeschlagen.",
+      "update_available": "Für ein Addon ist ein Update verfügbar.",
+      "update_failed": "Ein Addon-Update ist fehlgeschlagen. Die vorige Version ist wieder geladen.",
+      "awaiting_confirmation": "Ein unsigniertes Addon wartet auf deine Bestätigung.",
+      "package_refused": "Ein Paket im Paketordner wurde abgelehnt.",
+      "repository_unreachable": "Ein Addon-Repository ließ sich nicht lesen."
+    }
+  }
+}

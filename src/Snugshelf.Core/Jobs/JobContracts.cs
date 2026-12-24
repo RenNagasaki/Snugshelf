@@ -44,6 +44,15 @@ public static class JobKinds
     /// </summary>
     public const string FeedFetch = "feed-fetch";
 
+    /// <summary>
+    /// Reads every addon repository and records the newest compatible version per installed addon (ADDONS.md 7.2);
+    /// no target, no parameters, a second request returns the queued job.
+    /// </summary>
+    public const string AddonUpdateCheck = "addon-update-check";
+
+    /// <summary>Deletes everything a removed addon left behind (ADDONS.md 6.2); target = the <c>AddonState</c> row.</summary>
+    public const string AddonDeleteData = "addon-delete-data";
+
     /// <summary>Column length of <see cref="Job.Kind"/>: room for addon kinds <c>&lt;addonId&gt;:&lt;name&gt;</c> (ADDONS.md 3).</summary>
     public const int MaxLength = 200;
 
@@ -52,7 +61,7 @@ public static class JobKinds
     {
         Scan, MetadataRefresh, CleanupRun, ImportRun, ImportRematch, RebuildPlayCounts, CleanupImportOrphans, Backup,
         DbMaintenance, TrashPurge, ImportPurge, ItemPurge, LibraryDelete, Housekeeping, StreamDetails, Trickplay,
-        ChannelSchedule, EpisodeAirCheck, YouTubeFeeds, AnimeMapping, FeedFetch,
+        ChannelSchedule, EpisodeAirCheck, YouTubeFeeds, AnimeMapping, FeedFetch, AddonUpdateCheck, AddonDeleteData,
     };
 
     /// <summary>Was <c>POST /jobs</c> annimmt, sonst 400 <c>jobs.kind_not_allowed</c> (DATA_MODEL, D127).</summary>
@@ -74,7 +83,7 @@ public static class JobKinds
     /// </summary>
     public static IReadOnlySet<string> OnePerTarget { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        CleanupRun, ItemPurge, LibraryDelete,
+        CleanupRun, ItemPurge, LibraryDelete, AddonDeleteData,
     };
 
     /// <summary>
@@ -83,7 +92,7 @@ public static class JobKinds
     /// </summary>
     public static IReadOnlySet<string> RunExclusive { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        CleanupRun, FeedFetch,
+        CleanupRun, FeedFetch, AddonUpdateCheck,
     };
 
     /// <summary>
@@ -99,6 +108,7 @@ public static class JobKinds
             [Trickplay] = Playback.TrickplayJobParameters.MergeJson,
             [ChannelSchedule] = LiveTv.ChannelScheduleJobParameters.MergeJson,
             [FeedFetch] = Feeds.FeedFetchJobParameters.MergeJson,
+            [AddonUpdateCheck] = static (_, _) => "{}",
         };
 }
 
@@ -145,6 +155,9 @@ public static class JobTargetTypes
 
     /// <summary>A feed source row (<c>feed-fetch</c> of one source).</summary>
     public const string FeedSource = "FeedSource";
+
+    /// <summary>An <c>AddonState</c> row (<c>addon-delete-data</c>).</summary>
+    public const string Addon = "Addon";
 }
 
 /// <summary>

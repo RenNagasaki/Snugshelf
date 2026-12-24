@@ -102,7 +102,9 @@ const backdropSpec = /(^|\/)backdrop\.spec\.ts$/;
 const homeRandomSpec = /(^|\/)home-random\.spec\.ts$/;
 // YouTube library (Feedback I T12): its own youtube library (the served CSP is the real one), stubbed frames; only needs the admin.
 const youtubeSpec = /(^|\/)youtube\.spec\.ts$/;
-const otherSpecs = [youtubeSpec, adminSpec, browseSpec, libraryTabsSpec, itemSpec, playbackSpec, mediaSpec, importSpec, cleanupSpec, livetvSetup, livetvSpec, devicesSpec, integrationsSpec, backdropSpec, homeRandomSpec];
+// Addons (m8-addon-install): stubbed addon API, needs only the admin of the initial setup.
+const addonsSpec = /(^|\/)addons(-install)?\.spec\.ts$/;
+const otherSpecs = [addonsSpec, youtubeSpec, adminSpec, browseSpec, libraryTabsSpec, itemSpec, playbackSpec, mediaSpec, importSpec, cleanupSpec, livetvSetup, livetvSpec, devicesSpec, integrationsSpec, backdropSpec, homeRandomSpec];
 const prefixUse = { ...devices['Desktop Chrome'], baseURL: prefixUrl, permissions: ['clipboard-read', 'clipboard-write'] };
 const lanUse = { ...devices['Desktop Chrome'], baseURL: lanUrl, ...(lanChannel ? { channel: lanChannel } : {}) };
 // The media spec again in WebKit (plan player-playback-fixes, Safari stalls): after `<lauf>-media` on the same server, and
@@ -123,6 +125,8 @@ export default defineConfig({
   projects: [
     { name: 'prefix', testIgnore: otherSpecs, use: prefixUse },
     { name: 'lan', testIgnore: otherSpecs, use: lanUse },
+    { name: 'prefix-addons', testMatch: addonsSpec, dependencies: ['prefix'], use: prefixUse },
+    { name: 'lan-addons', testMatch: addonsSpec, dependencies: ['lan'], use: lanUse },
     { name: 'prefix-admin', testMatch: adminSpec, dependencies: ['prefix'], use: prefixUse },
     { name: 'lan-admin', testMatch: adminSpec, dependencies: ['lan'], use: lanUse },
     { name: 'prefix-items', testMatch: itemSpec, dependencies: ['prefix-admin'], use: prefixUse },

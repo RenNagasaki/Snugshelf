@@ -20,7 +20,9 @@
       "housekeeping": "Aufräumen",
       "stream-details": "Fehlende Stream-Details und Kapitel lesen",
       "trickplay": "Vorschaubilder erzeugen",
-      "channel-schedule": "Sendeplan berechnen"
+      "channel-schedule": "Sendeplan berechnen",
+      "addon-update-check": "Addon-Updates suchen",
+      "addon-delete-data": "Addon-Daten löschen"
     },
     "result": {
       "reactivate-ambiguous": "Nicht eindeutig zusammenführbar",
@@ -71,7 +73,20 @@
         "imported": "Übernommen",
         "unchanged": "Unverändert",
         "unmatched": "Nicht zugeordnet"
-      }
+      },
+      "services": "Dienste",
+      "pending-actions": "Offene Aktionen",
+      "requests-failed": "Anfragen auf fehlgeschlagen gesetzt",
+      "notification-prefs": "Benachrichtigungs-Einstellungen",
+      "feed-follows": "Gefolgte Feeds",
+      "feed-sources": "Feeds",
+      "feed-entry-states": "Eintrags-Stände",
+      "user-notifications": "Benachrichtigungen",
+      "item-themes": "Titelmusik",
+      "admin-notices": "Hinweise",
+      "jobs-cancelled": "Unterbrochene Aufgaben",
+      "addon-data": "Gespeicherte Daten",
+      "addon-state": "Addon-Eintrag"
     }
   },
   "admin": {

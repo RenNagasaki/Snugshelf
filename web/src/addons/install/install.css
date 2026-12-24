@@ -1,0 +1,95 @@
+/* Install, inspection, repositories and keys of the area addons (WP 16). No inline styles (CSP style-src 'self'). */
+.addon-detail {
+  margin: 0;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.addon-warning {
+  margin: 0;
+  padding: var(--space-3);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius-input);
+  background: var(--warn-surface);
+  color: var(--text);
+}
+
+.addon-inspection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.addon-inspection p {
+  margin: 0;
+}
+
+.addon-entries,
+.addon-install-mode {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.addon-entry {
+  flex-wrap: wrap;
+}
+
+.addon-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.addon-section p {
+  margin: 0;
+}
+
+.addon-add {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.addon-add .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.addon-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.addon-row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.addon-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.addon-fingerprint {
+  overflow-wrap: anywhere;
+  font-size: var(--fs-small);
+}
+
+.addon-offered {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-tile);
+}

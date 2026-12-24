@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Data;
 using Snugshelf.Data.Backup;
+using Snugshelf.Server.Addons.Loading;
 using Snugshelf.Server.Database;
 using Snugshelf.Server.Startup;
 
@@ -144,6 +145,9 @@ public sealed class RestoreService(
             var avatars = Path.Combine(work, BackupArchive.AvatarsFolder);
             if (Directory.Exists(avatars) && Directory.EnumerateFiles(avatars).Any())
                 DirectorySwap.Replace(backups.AvatarsDirectory, avatars);
+            // Without the flag (an archive written before M8) the installed addons stay as they are.
+            if (manifest.Addons)
+                DirectorySwap.ReplaceTree(backups.AddonsDirectory, Path.Combine(work, BackupArchive.AddonsFolder), AddonLoader.PackagesFolder);
             await backup.SetMarkerReadyAsync(cancellationToken).ConfigureAwait(false);
             if (lockFile.Read() is null)
                 lockFile.Write(provider.Kind);
@@ -167,19 +171,54 @@ public sealed class RestoreService(
 /// </summary>
 public static class DirectorySwap
 {
-    public static void Replace(string directory, string source)
+    public static void Replace(string directory, string source) => Swap(directory, incoming => BackupService.CopyKeys(source, incoming), kept: null);
+
+    /// <summary>
+    /// Like <see cref="Replace"/> for a nested tree (<c>/config/addons</c>, M8). The current subfolder <paramref name="kept"/>
+    /// moves into the new tree; an interrupted swap leaves it in the old tree, where the next swap picks it up again.
+    /// </summary>
+    public static void ReplaceTree(string directory, string source, string kept) =>
+        Swap(directory, incoming => CopyTree(source, incoming, kept), kept);
+
+    private static void Swap(string directory, Action<string> fill, string? kept)
     {
         var full = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar);
         var incoming = full + ".restore-new";
         var outgoing = full + ".restore-old";
+        if (kept is not null)
+            MoveKept(outgoing, full, kept);
         BackupService.TryDeleteDirectory(incoming);
-        BackupService.CopyKeys(source, incoming);
+        fill(incoming);
         if (Directory.Exists(full))
         {
             BackupService.TryDeleteDirectory(outgoing);
             Directory.Move(full, outgoing);
         }
         Directory.Move(incoming, full);
+        if (kept is not null)
+            MoveKept(outgoing, full, kept);
         BackupService.TryDeleteDirectory(outgoing);
+    }
+
+    private static void MoveKept(string from, string to, string kept)
+    {
+        var source = Path.Combine(from, kept);
+        var target = Path.Combine(to, kept);
+        if (!Directory.Exists(source) || Directory.Exists(target))
+            return;
+        Directory.CreateDirectory(to);
+        Directory.Move(source, target);
+    }
+
+    private static void CopyTree(string source, string target, string skipped)
+    {
+        BackupService.EnsureDirectory(target);
+        if (!Directory.Exists(source))
+            return;
+        foreach (var folder in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(target, Path.GetRelativePath(source, folder)));
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+            File.Copy(file, Path.Combine(target, Path.GetRelativePath(source, file)));
+        BackupService.TryDeleteDirectory(Path.Combine(target, skipped));
     }
 }

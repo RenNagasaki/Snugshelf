@@ -528,6 +528,7 @@
       "snugshelf.server": {
         "type": "Project",
         "dependencies": {
+          "BouncyCastle.Cryptography": "[2.7.0, )",
           "Konscious.Security.Cryptography.Argon2": "[1.3.1, )",
           "MessageFormat": "[8.0.0, )",
           "Microsoft.AspNetCore.OpenApi": "[10.0.15, )",
@@ -550,6 +551,12 @@
         "dependencies": {
           "Snugshelf.Data": "[0.1.0-dev, )"
         }
+      },
+      "BouncyCastle.Cryptography": {
+        "type": "CentralTransitive",
+        "requested": "[2.7.0, )",
+        "resolved": "2.7.0",
+        "contentHash": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
       },
       "Cronos": {
         "type": "CentralTransitive",

@@ -260,8 +260,14 @@ public sealed class AddonsSettings
     public const int MinStoreLimitMiB = 1;
     public const int MaxStoreLimitMiB = 1_048_576;
 
+    public const int MinPackageLimitMiB = 1;
+    public const int MaxPackageLimitMiB = 2048;
+
     /// <summary>Total size of one addon's store values in MiB (characters of the stored JSON).</summary>
     public int StoreLimitMiB { get; set; } = 512;
+
+    /// <summary>Largest addon package file in MiB; the extracted content may be 4 times as large (ADDONS.md 7.3).</summary>
+    public int MaxPackageMiB { get; set; } = 100;
 }
 
 public sealed class MetricsSettings

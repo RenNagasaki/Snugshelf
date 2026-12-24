@@ -8,6 +8,8 @@ using Snugshelf.Core.Playback;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.Integrations.Arr;
+using Snugshelf.Server.Addons;
+using Snugshelf.Server.Addons.Install;
 using Snugshelf.Server.Libraries;
 
 namespace Snugshelf.ArchitectureTests;
@@ -72,6 +74,15 @@ public sealed class WebContractTests
             Notices = Sorted([RequestErrors.SendFailedNotice]),
         },
         Users = new { Errors = Sorted([RequestErrors.QuotaInvalid, RequestErrors.GuestNoRequests]) },
+        // addons.json owns every addon.* text but addon.data_deleted (requests.json) and the store codes addons only see.
+        Addons = new
+        {
+            Errors = Sorted([.. AddonInstallErrors.All, AddonErrors.NotFound, AddonErrors.Failed]),
+            Notices = Sorted([
+                AddonErrors.LoadFailed, AddonErrors.FolderWithoutState, AddonErrors.HandlerFailed, AddonErrors.UpdateAvailable,
+                AddonErrors.UpdateFailed, AddonErrors.AwaitingConfirmation, AddonErrors.PackageRefused, AddonErrors.RepositoryUnreachable,
+            ]),
+        },
         CleanupVocabulary = CleanupConditions.Vocabulary,
     };
 

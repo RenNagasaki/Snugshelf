@@ -14,6 +14,7 @@ using Snugshelf.Data;
 using Snugshelf.Data.Addons;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.Server.Addons.Hosting;
+using Snugshelf.Server.Addons.Install;
 using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Configuration;
@@ -27,19 +28,26 @@ public interface IAddonLoader
 }
 
 /// <summary>A load check failed; <see cref="Exception.Message"/> is the readable reason stored in <c>AddonState.Reason</c>.</summary>
-public sealed class AddonLoadException(string reason, Exception? inner = null) : Exception(reason, inner);
+public class AddonLoadException(string reason, Exception? inner = null) : Exception(reason, inner);
+
+/// <summary>The version waits for an admin's confirmation (unsigned, or its key lost trust): no failure, no notice <c>addon.load_failed</c>.</summary>
+public sealed class AddonAwaitingConfirmationException(string reason) : AddonLoadException(reason);
 
 /// <summary>
 /// Start step 8a (ADDONS.md 4.2, work package scope item 3), after the keys and before the restore follow-up: every
 /// <c>AddonState</c> row in id order becomes <c>disabled</c>, <c>missing</c>, <c>failed</c> (with reason and notice
 /// <c>addon.load_failed</c>) or <c>loaded</c>. The checks run in a fixed order; an addon is committed to the registries
 /// only after all of them passed, so a failed addon leaves nothing registered. A folder without a row raises
-/// <c>addon.folder_without_state</c>.
+/// <c>addon.folder_without_state</c>. A pending version loads first and falls back to the installed one (scope item 10,
+/// <c>AddonLoader.Pending.cs</c>).
 /// </summary>
 public sealed partial class AddonLoader(
     AddonRegistry registry,
     IAddonServiceProviderFactory providers,
     IAddonSignatureCheck signatures,
+    IAddonPreLoad preLoad,
+    AddonPendingPromotions promotions,
+    IAddonLoaderSeam seam,
     AddonStoreUpgradeRunner upgrades,
     AddonEventDispatcher events,
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -68,6 +76,7 @@ public sealed partial class AddonLoader(
 
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
+        await preLoad.RunAsync(cancellationToken).ConfigureAwait(false);
         List<AddonState> rows;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
             rows = await db.AddonStates.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -86,26 +95,12 @@ public sealed partial class AddonLoader(
                 await StoreAsync(row.AddonId, AddonStatus.Disabled, null, null, cancellationToken).ConfigureAwait(false);
                 continue;
             }
-            var folder = Path.Combine(root, row.AddonId, row.InstalledVersion);
-            if (!Directory.Exists(folder))
-            {
-                await StoreAsync(row.AddonId, AddonStatus.Missing, $"The folder of version {row.InstalledVersion} is not installed.", null, cancellationToken)
-                    .ConfigureAwait(false);
-                continue;
-            }
-            LoadedAddon loaded;
-            try
-            {
-                loaded = await LoadOneAsync(row, folder, resolved, new AddonTakenNames(builtIns, registry.Addons), cancellationToken).ConfigureAwait(false);
-            }
-            catch (AddonLoadException e)
-            {
-                await FailAsync(row.AddonId, e, cancellationToken).ConfigureAwait(false);
-                continue;
-            }
-            registry.Commit(loaded);
-            LogLoaded(logger, row.AddonId, row.InstalledVersion);
-            await StoreAsync(row.AddonId, AddonStatus.Loaded, null, loaded.Manifest, cancellationToken).ConfigureAwait(false);
+            var installed = row;
+            var updateFailed = false;
+            if (row.PendingVersion is not null)
+                (installed, updateFailed) = await LoadPendingAsync(row, root, resolved, builtIns, cancellationToken).ConfigureAwait(false);
+            if (installed is not null)
+                await LoadInstalledAsync(installed, root, resolved, builtIns, updateFailed, cancellationToken).ConfigureAwait(false);
         }
         await RefuseUnknownKeyOwnersAsync(builtIns, cancellationToken).ConfigureAwait(false);
         events.Start();
@@ -126,17 +121,75 @@ public sealed partial class AddonLoader(
         }
     }
 
-    private async Task<LoadedAddon> LoadOneAsync(AddonState row, string folder, IConfiguration resolved, AddonTakenNames taken,
+    private async Task LoadInstalledAsync(AddonState row, string root, IConfiguration resolved, BuiltInContributionNames builtIns, bool updateFailed,
         CancellationToken cancellationToken)
     {
-        var signature = await signatures.CheckAsync(row.AddonId, folder, cancellationToken).ConfigureAwait(false);
-        if (!signature.Confirmed)
-            throw new AddonLoadException(signature.Reason ?? "The signature is not confirmed.");
+        var folder = Path.Combine(root, row.AddonId, row.InstalledVersion);
+        if (!Directory.Exists(folder))
+        {
+            // A row already missing keeps its reason, such as the removal the start steps applied before the loader.
+            var reason = row.Status == AddonStatus.Missing ? row.Reason : $"The folder of version {row.InstalledVersion} is not installed.";
+            await StoreAsync(row.AddonId, AddonStatus.Missing, reason, null, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+        var subject = new AddonSignatureSubject(row.AddonId, folder, row.ContentDigest, row.TrustedPublisherKey, row.UnsignedConfirmed, Pending: false);
+        LoadedAddon loaded;
+        try
+        {
+            loaded = await LoadOneAsync(row, row.InstalledVersion, subject, new LoadAttempt(), resolved, new AddonTakenNames(builtIns, registry.Addons),
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (AddonAwaitingConfirmationException e)
+        {
+            LogAwaitingConfirmation(logger, row.AddonId, e.Message);
+            await StoreAsync(row.AddonId, AddonStatus.AwaitingConfirmation, e.Message, null, cancellationToken).ConfigureAwait(false);
+            await RaiseAwaitingConfirmationAsync(row.AddonId, $"Addon {row.AddonId} {row.InstalledVersion} waits for a confirmation: {e.Message}",
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+        catch (AddonLoadException e)
+        {
+            await FailAsync(row.AddonId, e, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+        await CommitLoadedAsync(loaded, clearUpdateFailed: !updateFailed, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Registers the addon and stores <c>loaded</c>; <c>addon.update_failed</c> clears on a successful load of a later start.</summary>
+    private async Task CommitLoadedAsync(LoadedAddon loaded, bool clearUpdateFailed, CancellationToken cancellationToken)
+    {
+        registry.Commit(loaded);
+        LogLoaded(logger, loaded.Id, loaded.Manifest.Version);
+        await StoreAsync(loaded.Id, AddonStatus.Loaded, null, loaded.Manifest, cancellationToken).ConfigureAwait(false);
+        if (!clearUpdateFailed)
+            return;
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        await db.AdminNotices.Where(n => n.Code == AddonErrors.UpdateFailed && n.Scope == loaded.Id).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Whether the store upgrade of a load attempt committed: a later failure cannot fall back to the previous version.</summary>
+    private sealed class LoadAttempt
+    {
+        public bool StoreUpgraded { get; set; }
+    }
+
+    private async Task<LoadedAddon> LoadOneAsync(AddonState row, string version, AddonSignatureSubject subject, LoadAttempt attempt, IConfiguration resolved,
+        AddonTakenNames taken, CancellationToken cancellationToken)
+    {
+        var folder = subject.Folder;
+        var signature = await signatures.CheckAsync(subject, cancellationToken).ConfigureAwait(false);
+        switch (signature.Outcome)
+        {
+            case AddonSignatureOutcome.Refused:
+                throw new AddonLoadException(signature.Reason ?? ContentSignatureCheck.FilesChanged);
+            case AddonSignatureOutcome.AwaitingConfirmation:
+                throw new AddonAwaitingConfirmationException(signature.Reason ?? "The addon waits for an admin's confirmation.");
+        }
 
         AddonManifest manifest;
         try
         {
-            manifest = AddonManifestParser.Read(folder, row.AddonId, row.InstalledVersion);
+            manifest = AddonManifestParser.Read(folder, row.AddonId, version);
         }
         catch (AddonManifestException e)
         {
@@ -189,7 +242,12 @@ public sealed partial class AddonLoader(
             services = providers.Build(builder, store, values);
             var named = AddonContributionValidator.Validate(manifest, builder.Contributions, services, texts, taken);
             var loaded = new LoadedAddon(manifest, folder, loadContext, services, builder.Contributions, named, values, store, texts);
-            await UpgradeStoreAsync(loaded, row.StoreSchemaVersion, cancellationToken).ConfigureAwait(false);
+            var upgrade = await UpgradeStoreAsync(loaded, row.StoreSchemaVersion, cancellationToken).ConfigureAwait(false);
+            if (upgrade is AddonStoreUpgradeOutcome.Upgraded or AddonStoreUpgradeOutcome.Stored)
+            {
+                attempt.StoreUpgraded = true;
+                await seam.AfterStoreUpgradeAsync(manifest.Id, cancellationToken).ConfigureAwait(false);
+            }
             if (row.RestorePending)
                 await RunPendingRestoreAsync(loaded, cancellationToken).ConfigureAwait(false);
             return loaded;
@@ -260,7 +318,7 @@ public sealed partial class AddonLoader(
         }
     }
 
-    private async Task UpgradeStoreAsync(LoadedAddon addon, int stored, CancellationToken cancellationToken)
+    private async Task<AddonStoreUpgradeOutcome> UpgradeStoreAsync(LoadedAddon addon, int stored, CancellationToken cancellationToken)
     {
         var target = addon.Manifest.StoreSchemaVersion;
         AddonStoreUpgrade? upgrade = addon.Contributions.StoreUpgrades.SingleOrDefault() is { } type
@@ -290,6 +348,7 @@ public sealed partial class AddonLoader(
                 LogUpgraded(logger, addon.Id, stored, target);
                 break;
         }
+        return outcome;
     }
 
     /// <summary>The restore follow-up steps a restore left pending for this addon (ADDONS.md 6.2), in one transaction with clearing the flag.</summary>
@@ -390,6 +449,7 @@ public sealed partial class AddonLoader(
             row.Names = JsonSerializer.Serialize(manifest.Names);
             row.Publisher = manifest.Publisher;
             row.License = manifest.License;
+            row.Contributes = manifest.ContributesJson();
         }
         if (db.Entry(row).State == EntityState.Modified)
             row.UpdatedAt = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
@@ -407,6 +467,9 @@ public sealed partial class AddonLoader(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Addons folder {Name} has no state row and is ignored")]
     private static partial void LogFolderWithoutState(ILogger logger, string name);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Addon {AddonId} waits for a confirmation: {Reason}")]
+    private static partial void LogAwaitingConfirmation(ILogger logger, string addonId, string reason);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Addon {AddonId}: store upgraded from schema version {From} to {To}")]
     private static partial void LogUpgraded(ILogger logger, string addonId, int from, int to);

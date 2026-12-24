@@ -115,6 +115,33 @@ public readonly partial record struct SecurityAuditKind
     /// <summary>A user removed the YouTube account link (the token is revoked at Google after the commit).</summary>
     public static SecurityAuditKind YouTubeAccountUnlinked { get; } = new(nameof(YouTubeAccountUnlinked));
 
+    /// <summary>An admin installed a new addon or reinstalled a missing or failed one, <c>Detail.addonId</c>, version and trust.</summary>
+    public static SecurityAuditKind AddonInstalled { get; } = new(nameof(AddonInstalled));
+
+    /// <summary>An admin staged a newer version of an installed addon, <c>Detail.addonId</c> with old and new version.</summary>
+    public static SecurityAuditKind AddonUpdated { get; } = new(nameof(AddonUpdated));
+
+    /// <summary>An admin asked to remove an addon at the next start (<c>DELETE /addons/{id}</c>), <c>Detail.addonId</c>.</summary>
+    public static SecurityAuditKind AddonRemoved { get; } = new(nameof(AddonRemoved));
+
+    /// <summary>The data a removed addon left behind was deleted (job <c>addon-delete-data</c>), counts in <c>Detail</c>.</summary>
+    public static SecurityAuditKind AddonDataDeleted { get; } = new(nameof(AddonDataDeleted));
+
+    /// <summary>An admin trusted a publisher key, <c>Detail.fingerprint</c>.</summary>
+    public static SecurityAuditKind AddonPublisherTrusted { get; } = new(nameof(AddonPublisherTrusted));
+
+    /// <summary>An admin removed the trust of a publisher key, <c>Detail.fingerprint</c>.</summary>
+    public static SecurityAuditKind AddonPublisherUntrusted { get; } = new(nameof(AddonPublisherUntrusted));
+
+    /// <summary>An admin added an addon repository, <c>Detail.repositoryId</c> and URL.</summary>
+    public static SecurityAuditKind AddonRepositoryAdded { get; } = new(nameof(AddonRepositoryAdded));
+
+    /// <summary>An admin removed an addon repository, <c>Detail.repositoryId</c> and URL.</summary>
+    public static SecurityAuditKind AddonRepositoryRemoved { get; } = new(nameof(AddonRepositoryRemoved));
+
+    /// <summary>An admin confirmed an unsigned addon version, <c>Detail.addonId</c>, version and the fingerprint it lost, if any.</summary>
+    public static SecurityAuditKind AddonUnsignedConfirmed { get; } = new(nameof(AddonUnsignedConfirmed));
+
     private static readonly HashSet<string> CoreNames = new(StringComparer.Ordinal)
     {
         nameof(Login),
@@ -156,6 +183,15 @@ public readonly partial record struct SecurityAuditKind
         nameof(YouTubeAccountLinked),
         nameof(YouTubeAccountRelinked),
         nameof(YouTubeAccountUnlinked),
+        nameof(AddonInstalled),
+        nameof(AddonUpdated),
+        nameof(AddonRemoved),
+        nameof(AddonDataDeleted),
+        nameof(AddonPublisherTrusted),
+        nameof(AddonPublisherUntrusted),
+        nameof(AddonRepositoryAdded),
+        nameof(AddonRepositoryRemoved),
+        nameof(AddonUnsignedConfirmed),
     };
 
     /// <summary>The core kinds, for tests and documentation.</summary>
