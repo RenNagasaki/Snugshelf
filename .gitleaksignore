@@ -8,3 +8,10 @@ b7cf274dae6378648a8de5d37b962eb40caf657b:tests/Snugshelf.IntegrationTests/Arr/Ar
 0e0229a05da5a6fc381d595830843b378dda266a:tests/Snugshelf.Server.Tests/Addons/Packages/AddonSignatureTests.cs:generic-api-key:119
 0e0229a05da5a6fc381d595830843b378dda266a:tests/Snugshelf.Server.Tests/Addons/Packages/AddonSignatureTests.cs:generic-api-key:120
 0e0229a05da5a6fc381d595830843b378dda266a:tests/Snugshelf.Server.Tests/Addons/Packages/AddonSignatureTests.cs:generic-api-key:121
+# The public fingerprint of the first-party signing key in the CI variables and the RFC 8032 test key 1 (seed and
+# fingerprint) in the signer and command tests (D175).
+a8aa544b36195840f6a607ab521c66418287fa6b:.gitlab-ci.yml:generic-api-key:59
+a8aa544b36195840f6a607ab521c66418287fa6b:tests/Snugshelf.Server.Tests/Addons/Packages/AddonPackageSignerTests.cs:generic-api-key:11
+a8aa544b36195840f6a607ab521c66418287fa6b:tests/Snugshelf.Server.Tests/Addons/Packages/AddonPackageSignerTests.cs:generic-api-key:12
+a8aa544b36195840f6a607ab521c66418287fa6b:tests/Snugshelf.Server.Tests/Addons/Packages/AddonsCommandTests.cs:generic-api-key:10
+a8aa544b36195840f6a607ab521c66418287fa6b:tests/Snugshelf.Server.Tests/Addons/Packages/AddonsCommandTests.cs:generic-api-key:12
