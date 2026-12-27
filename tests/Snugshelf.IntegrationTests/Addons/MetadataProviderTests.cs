@@ -304,8 +304,9 @@ public sealed class MetadataProviderTests(PostgresFixture postgres)
     /// </summary>
     private static async Task<Job> RefreshPastTheLimitAsync(ItemHost host, FakeTimeProvider clock, Guid itemId)
     {
-        var accepted = await host.ReadAsync<JobAccepted>(await host.SendAsync(HttpMethod.Post, $"/items/{itemId}/refresh"), HttpStatusCode.Accepted);
+        // Read before the refresh starts: a call counted here already would never move the clock.
         var seen = (await MetaCallsAsync(host)).Calls;
+        var accepted = await host.ReadAsync<JobAccepted>(await host.SendAsync(HttpMethod.Post, $"/items/{itemId}/refresh"), HttpStatusCode.Accepted);
         var deadline = DateTime.UtcNow + ItemHost.Wait;
         while (DateTime.UtcNow < deadline)
         {
