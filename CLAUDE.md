@@ -1,7 +1,7 @@
 # CLAUDE.md: Snugshelf
 <!-- developer-index: v1 -->
 
-As of: 2026-12-16
+As of: 2026-12-25
 
 - Product: self-hosted media server with WebUI (alternative to Plex), one type per library, phase 1 movies and series; API-first, deletion rules with exceptions, built-in import of the watch history; license AGPL-3.0 (`LICENSE.md`).
 - Users: operators who run the Docker image and the people they invite (admins, users, guests); later native apps via `/api/v1`.
@@ -42,6 +42,7 @@ As of: 2026-12-16
 | `tests/Snugshelf.Addons.Abstractions.Tests` | Baseline tests of the addon contract (lock file, version, references) | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Server.Tests` | Unit tests of the host | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Addons.Fixtures.Full` | Fixture addon (contract >=1.6): one contribution of every registry, metadata providers `fullmeta` with switchable failure modes and `fullfiles` (reads sidecar files, decision 17), request backend `bookshop` (`bookdb` titles, store-backed entries `b-<n>`, queue, holdings, switch `shop-down`) and media manager `vault` (ownership by store file list and settings roots, action `forget`/`Entry`, webhook folders), import source `fullimport` with every capability (states, sessions and PINs via `PUT import/states`, `POST import/pins/{pinId}/confirm`, switch `fullimport-down`), library type `casts` without items, feed source `fullfeed` serving `casts` (feeds and entries via `PUT feeds/{feed}...`, engine `audio-player`; contract `>=1.6 <2`, 34 endpoints), per-member modes `throw`/`slow`/`badKey` via `PUT state`, endpoints the addon tests drive (services, targets, webhook secret through `IAddonServices`) | `tests/CLAUDE.md` |
+| `tests/Snugshelf.Addons.Fixtures.FirstParty` | Fixture addon `snugshelf.fixture` (first-party bundle, D175): endpoint `GET ping` answering `AddonContext.Version`, `storeSchemaVersion` 1, a file `fail-configure` in the addon folder makes `Configure` throw | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Addons.Fixtures.Library` | Fixture addon `org.example.books` (contract 1.4.0): library type `books`, metadata and catalogue provider `bookdb`, views in every slot, navigation, settings tab, notification kind, translations, named endpoints; Humanizer.Core 2.14.1 | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Addons.Fixtures.Old` | Fixture addon: conflict library Humanizer.Core 2.8.26 (load-context test) | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Addons.Fixtures.New` | Fixture addon: conflict library Humanizer.Core 2.14.1 (load-context test) | `tests/CLAUDE.md` |

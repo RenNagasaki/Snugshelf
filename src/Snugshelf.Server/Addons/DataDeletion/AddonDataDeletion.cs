@@ -5,6 +5,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
+using Snugshelf.Server.Addons.FirstParty;
 using Snugshelf.Server.Addons.Install;
 using Snugshelf.Server.Addons.Loading;
 
@@ -26,8 +27,9 @@ public interface IAddonDataDeletion
 {
     /// <summary>
     /// The row of <paramref name="addonId"/> when its data may be deleted now: 404 <c>addon.not_found</c> without a row,
-    /// 409 <c>addon.not_removed</c> unless its status is <c>missing</c> and its folder is gone, 409 <c>addon.data_in_use</c>
-    /// while libraries of its library types or non-archived import sources of it exist. Takes no lock.
+    /// 409 <c>addon.not_removed</c> unless its status is <c>missing</c> and its folder is gone or the row is a retired
+    /// first-party addon (its folder goes with the data), 409 <c>addon.data_in_use</c> while libraries of its library
+    /// types or non-archived import sources of it exist. Takes no lock.
     /// </summary>
     Task<AddonOutcome<AddonDataDeletionTarget>> CheckAsync(string addonId, CancellationToken cancellationToken);
 }
@@ -36,11 +38,13 @@ public interface IAddonDataDeletion
 /// The checks of scope item 13. The addon's library types are the <c>libraryTypes</c> of its stored <c>Contributes</c>
 /// that no loaded addon or built-in registers at this start; a row without <c>Contributes</c> counts every library whose
 /// type is not registered at this start. Import sources count when their type is <c>&lt;addonId&gt;:*</c> and they are
-/// not archived (archived ones keep their history, D44).
+/// not archived (archived ones keep their history, D44). A retired first-party row (<c>snugshelf.*</c>, <c>missing</c>,
+/// no bundled file of this start names it) keeps its folder by design, so its folder does not refuse the deletion.
 /// </summary>
 public sealed class AddonDataDeletion(
     IDbContextFactory<SnugshelfDbContext> contexts,
     ILibraryTypeRegistry libraryTypes,
+    IFirstPartyBundle bundle,
     SnugshelfSettings settings) : IAddonDataDeletion
 {
     public async Task<AddonOutcome<AddonDataDeletionTarget>> CheckAsync(string addonId, CancellationToken cancellationToken)
@@ -58,7 +62,8 @@ public sealed class AddonDataDeletion(
     /// <summary>The refusal of <paramref name="row"/>, <c>null</c> when its data may be deleted now.</summary>
     internal async Task<AddonProblem?> RefusalAsync(SnugshelfDbContext db, AddonState row, CancellationToken cancellationToken)
     {
-        if (row.Status != AddonStatus.Missing || Directory.Exists(Path.Combine(AddonLoader.AddonsRoot(settings), row.AddonId)))
+        if (row.Status != AddonStatus.Missing
+            || (Directory.Exists(Folder(row.AddonId)) && !(await bundle.ReadAsync(cancellationToken).ConfigureAwait(false)).Retires(row.AddonId, row.Status)))
         {
             return new AddonProblem(StatusCodes.Status409Conflict, AddonInstallErrors.NotRemoved,
                 $"The addon {row.AddonId} must be removed (status missing, folder gone) before its data can be deleted.");
@@ -77,6 +82,9 @@ public sealed class AddonDataDeletion(
             $"The addon {row.AddonId} still has {libraries.Count} libraries ({string.Join(", ", types)}) and {sources} import sources.",
             AddonInstallErrors.DataInUseText(libraries.Count, sources, types));
     }
+
+    /// <summary><c>/config/addons/&lt;id&gt;/</c> of <paramref name="addonId"/>.</summary>
+    internal string Folder(string addonId) => Path.Combine(AddonLoader.AddonsRoot(settings), addonId);
 
     internal static AddonProblem NotFound(string addonId) =>
         new(StatusCodes.Status404NotFound, AddonErrors.NotFound, $"The addon {addonId} is not installed.");

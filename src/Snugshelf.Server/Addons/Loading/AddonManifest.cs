@@ -104,12 +104,16 @@ public static partial class AddonManifestParser
 
     public static bool IsValidId(string? id) => id is { Length: > 0 and <= MaxIdLength } && IdPattern().IsMatch(id);
 
-    /// <summary>Reads and checks <c>addon.json</c> in <paramref name="folder"/>; throws <see cref="AddonManifestException"/>.</summary>
-    public static AddonManifest Read(string folder, string expectedId, string expectedVersion)
+    /// <summary>
+    /// Reads and checks <c>addon.json</c> in <paramref name="folder"/>; throws <see cref="AddonManifestException"/>.
+    /// <paramref name="firstParty"/> lifts the <see cref="ReservedIdPrefix"/> rule for a version the loader matched
+    /// with the first-party bundle (work package scope item 5).
+    /// </summary>
+    public static AddonManifest Read(string folder, string expectedId, string expectedVersion, bool firstParty = false)
     {
         ArgumentNullException.ThrowIfNull(expectedId);
         ArgumentNullException.ThrowIfNull(expectedVersion);
-        return Parse(ReadText(folder), new Expected(expectedId, expectedVersion), folder);
+        return Parse(ReadText(folder), new Expected(expectedId, expectedVersion, firstParty), folder, InFolder(folder));
     }
 
     /// <summary>
@@ -117,7 +121,20 @@ public static partial class AddonManifestParser
     /// expected id, version and folder name, and without the <see cref="ReservedIdPrefix"/> rule, which the installer
     /// answers with its own code. Throws <see cref="AddonManifestException"/>.
     /// </summary>
-    public static AddonManifest ReadForInstall(string folder) => Parse(ReadText(folder), null, folder);
+    public static AddonManifest ReadForInstall(string folder) => Parse(ReadText(folder), null, folder, InFolder(folder));
+
+    /// <summary>
+    /// Checks <c>addon.json</c> read from a package that is not extracted (the first-party bundle, work package scope
+    /// item 3): the rules of <see cref="ReadForInstall"/>, with <paramref name="hasFile"/> answering whether the package
+    /// holds a file at its root. Throws <see cref="AddonManifestException"/>.
+    /// </summary>
+    public static AddonManifest ParsePackage(string json, Func<string, bool> hasFile)
+    {
+        ArgumentNullException.ThrowIfNull(hasFile);
+        return Parse(json, null, null, hasFile);
+    }
+
+    private static Func<string, bool> InFolder(string folder) => file => File.Exists(Path.Combine(folder, file));
 
     private static string ReadText(string folder)
     {
@@ -141,12 +158,12 @@ public static partial class AddonManifestParser
     {
         ArgumentNullException.ThrowIfNull(expectedId);
         ArgumentNullException.ThrowIfNull(expectedVersion);
-        return Parse(json, new Expected(expectedId, expectedVersion), folder);
+        return Parse(json, new Expected(expectedId, expectedVersion, FirstParty: false), folder, InFolder(folder));
     }
 
-    private sealed record Expected(string Id, string Version);
+    private sealed record Expected(string Id, string Version, bool FirstParty);
 
-    private static AddonManifest Parse(string json, Expected? expected, string folder)
+    private static AddonManifest Parse(string json, Expected? expected, string? folder, Func<string, bool> hasFile)
     {
         ArgumentNullException.ThrowIfNull(json);
         JsonDocument document;
@@ -171,10 +188,10 @@ public static partial class AddonManifestParser
             {
                 if (!string.Equals(id, expected.Id, StringComparison.Ordinal))
                     throw new AddonManifestException($"id '{id}' differs from the installed addon '{expected.Id}'.");
-                var folderName = Path.GetFileName(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder)));
+                var folderName = Path.GetFileName(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(folder!)));
                 if (!string.Equals(id, folderName, StringComparison.Ordinal))
                     throw new AddonManifestException($"id '{id}' differs from its folder name '{folderName}'.");
-                if (id.StartsWith(ReservedIdPrefix, StringComparison.Ordinal))
+                if (!expected.FirstParty && id.StartsWith(ReservedIdPrefix, StringComparison.Ordinal))
                     throw new AddonManifestException($"id '{id}' uses the prefix '{ReservedIdPrefix}', which is reserved for first-party addons.");
             }
 
@@ -196,7 +213,7 @@ public static partial class AddonManifestParser
             if (assembly != Path.GetFileName(assembly) || assembly is "." or ".." || assembly.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
                 || assembly.Contains('/', StringComparison.Ordinal) || assembly.Contains('\\', StringComparison.Ordinal))
                 throw new AddonManifestException($"entry.assembly '{assembly}' is not a plain file name.");
-            if (!File.Exists(Path.Combine(folder, assembly)))
+            if (!hasFile(assembly))
                 throw new AddonManifestException($"entry.assembly '{assembly}' is not in the addon folder.");
             var type = RequiredString(entry, "type", "entry.type");
 

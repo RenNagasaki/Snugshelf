@@ -73,6 +73,8 @@
       "removePending": "Removed at the next start. Its data stays until you delete it.",
       "removePendingTag": "Removal pending",
       "restartPendingTag": "Restart pending",
+      "firstPartyTag": "Built-in",
+      "firstPartyHint": "Comes with Snugshelf. You can disable it, but not remove it.",
       "enabled": "Enabled",
       "remove": "Remove",
       "removeFor": "Remove {{name}}",
@@ -240,6 +242,7 @@
       "key_invalid": "This is not a valid Ed25519 public key.",
       "key_exists": "This key is trusted already.",
       "key_not_found": "No trusted key has this fingerprint.",
+      "first_party": "This addon is built into Snugshelf. You can only disable it.",
       "not_found": "This addon is not installed.",
       "failed": "An addon failed, so the change was undone. Disable the addon to let it run.",
       "load_failed": "An addon could not be loaded.",
@@ -249,6 +252,7 @@
       "update_failed": "An addon update failed. The previous version is loaded again.",
       "awaiting_confirmation": "An unsigned addon waits for your confirmation.",
       "package_refused": "A package in the packages folder was refused.",
+      "first_party_invalid": "A built-in addon package is invalid and was skipped.",
       "repository_unreachable": "An addon repository could not be read."
     }
   }

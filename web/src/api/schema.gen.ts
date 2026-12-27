@@ -1902,7 +1902,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm the waiting installed and/or pending version of an addon as unsigned, with the caller's password. The installed version (status awaitingConfirmation) loads at the next start. Writes the audit entry AddonUnsignedConfirmed.
-         * @description 404 addon.not_found: no addon with this id is installed. 409 addon.not_awaiting_confirmation: nothing waits. 409 addon.busy: another change to this addon is running. 400 request.invalid: the password is missing. 401 auth.token_revoked: the caller is no longer an active admin. 403 auth.invalid_credentials: the password is wrong. 429 auth.too_many_attempts: too many wrong passwords.
+         * @description 404 addon.not_found: no addon with this id is installed. 409 addon.first_party: a first-party addon (snugshelf.*) is never confirmed (checked before the password). 409 addon.not_awaiting_confirmation: nothing waits. 409 addon.busy: another change to this addon is running. 400 request.invalid: the password is missing. 401 auth.token_revoked: the caller is no longer an active admin. 403 auth.invalid_credentials: the password is wrong. 429 auth.too_many_attempts: too many wrong passwords.
          */
         post: operations["confirmAddon"];
         delete?: never;
@@ -1923,7 +1923,7 @@ export interface paths {
         post?: never;
         /**
          * Remove an addon at the next start; a pending version is dropped. Its data stays until POST /addons/{id}/delete-data. Writes the audit entry AddonRemoved.
-         * @description 404 addon.not_found: no addon with this id is installed. 409 addon.remove_pending: the removal is pending already. 409 addon.busy: another change to this addon is running.
+         * @description 404 addon.not_found: no addon with this id is installed. 409 addon.first_party: a first-party addon (snugshelf.*) can be disabled but not removed. 409 addon.remove_pending: the removal is pending already. 409 addon.busy: another change to this addon is running.
          */
         delete: operations["removeAddon"];
         options?: never;
@@ -1943,7 +1943,7 @@ export interface paths {
         post?: never;
         /**
          * Undo a pending removal before the restart.
-         * @description 404 addon.not_found: no addon with this id is installed. 409 addon.not_remove_pending: no removal is pending. 409 addon.busy: another change to this addon is running.
+         * @description 404 addon.not_found: no addon with this id is installed. 409 addon.first_party: a first-party addon (snugshelf.*) is never removed. 409 addon.not_remove_pending: no removal is pending. 409 addon.busy: another change to this addon is running.
          */
         delete: operations["undoAddonRemoval"];
         options?: never;
@@ -1962,7 +1962,7 @@ export interface paths {
         put?: never;
         /**
          * Queue the job addon-delete-data for a removed addon, confirmed by the caller's password: it deletes the addon's services, feeds, notifications, themes, notices, store rows and its state row; archived import sources and the security audit stay. Writes the audit entry AddonDataDeleted when the job runs. A job queued already for this addon is returned.
-         * @description 404 addon.not_found: no addon with this id is installed. 409 addon.not_removed: the status is not missing or the folder exists. 409 addon.data_in_use: libraries of its library types or import sources of it exist (counts in detail). 409 addon.busy: another change to this addon is running. 400 request.invalid: the password is missing. 401 auth.token_revoked: the caller is no longer an active admin. 403 auth.invalid_credentials: the password is wrong. 429 auth.too_many_attempts: too many wrong passwords.
+         * @description 404 addon.not_found: no addon with this id is installed. 409 addon.first_party: a first-party addon (snugshelf.*) the server image still ships, or names in an invalid bundled package (checked before the password). 409 addon.not_removed: the status is not missing or the folder exists (a retired first-party addon, which the image no longer ships, passes with its folder). 409 addon.data_in_use: libraries of its library types or import sources of it exist (counts in detail). 409 addon.busy: another change to this addon is running. 400 request.invalid: the password is missing. 401 auth.token_revoked: the caller is no longer an active admin. 403 auth.invalid_credentials: the password is wrong. 429 auth.too_many_attempts: too many wrong passwords.
          */
         post: operations["deleteAddonData"];
         delete?: never;
@@ -5329,6 +5329,7 @@ export interface components {
             pendingTrust: null | components["schemas"]["AddonTrust"];
             pendingAwaitingConfirmation: boolean;
             removePending: boolean;
+            firstParty: boolean;
             update: null | components["schemas"]["AddonUpdateView"];
         };
         AdminContentPage: {

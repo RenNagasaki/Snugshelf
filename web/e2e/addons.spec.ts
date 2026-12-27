@@ -5,8 +5,8 @@ import { admin, expectNoAxeViolations, openAdmin, signIn } from './helpers';
 
 /**
  * Admin page Addons (WP 16) against `page.route` stubs of the addon API: the CI e2e job runs the image without fixture
- * addons. A loaded and a failed addon, then remove and undo. Runs in the projects `<run>-addons` after the base
- * projects and changes nothing on the server.
+ * addons. A loaded and a failed addon, then remove and undo; a first-party addon with its marker and only the switch.
+ * Runs in the projects `<run>-addons` after the base projects and changes nothing on the server.
  */
 type AddonView = components['schemas']['AddonView'];
 
@@ -19,9 +19,10 @@ const failed = addonView({
   trust: 'unsigned',
   keyFingerprint: null,
 });
+const builtIn = addonView({ id: 'snugshelf.fixture', names: { en: 'Fixture' }, firstParty: true, version: '1.0.0' });
 
-async function stubAddons(page: Page) {
-  const state = new Map<string, AddonView>([loaded, failed].map((a) => [a.id, a]));
+async function stubAddons(page: Page, addons: AddonView[] = [loaded, failed]) {
+  const state = new Map<string, AddonView>(addons.map((a) => [a.id, a]));
   const writes: string[] = [];
   const answer = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   const change = (id: string, removePending: boolean): AddonView => {
@@ -83,4 +84,18 @@ test('lists a loaded and a failed addon, removes one and undoes it', async ({ pa
   await expect(books.getByRole('button', { name: 'Remove Books' })).toBeVisible();
   await expect(page.getByText(/Changes wait for a restart/)).toHaveCount(0);
   expect(writes).toEqual(['DELETE org.example.books', 'DELETE org.example.books/removal']);
+});
+
+test('marks a first-party addon as built-in without remove, confirm or delete data', async ({ page }) => {
+  const writes = await stubAddons(page, [loaded, builtIn]);
+  await signIn(page, admin.name, admin.password);
+  await openAdmin(page, 'Addons');
+
+  const fixture = page.getByRole('article', { name: 'Fixture' });
+  await expect(fixture.getByText('Built-in', { exact: true })).toHaveAttribute('title', 'Comes with Snugshelf. You can disable it, but not remove it.');
+  await expect(fixture.getByRole('switch', { name: 'Enabled' })).toBeVisible();
+  await expect(fixture.getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('article', { name: 'Books' }).getByRole('button', { name: 'Remove Books' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  expect(writes).toEqual([]);
 });

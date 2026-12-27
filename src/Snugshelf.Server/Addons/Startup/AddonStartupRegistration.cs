@@ -9,6 +9,7 @@ public static class AddonStartupRegistration
     public static IServiceCollection AddAddonStartup(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
+        services.TryAddSingleton<FirstPartyPreLoad>();
         services.Replace(ServiceDescriptor.Singleton<IAddonPreLoad, AddonPreLoad>());
         return services;
     }

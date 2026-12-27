@@ -62,6 +62,7 @@
   "problems.addon.no_update": "No update was found for this addon. Check for updates again later.",
   "problems.addon.not_awaiting_confirmation": "This addon does not wait for a confirmation. Reload the page.",
   "problems.addon.not_remove_pending": "This addon is not marked for removal. Reload the page.",
+  "problems.addon.first_party": "This addon is built into Snugshelf. You can only disable it.",
   "problems.addon.repository_invalid": "This is not a valid addon repository. Check the address of the index file.",
   "problems.addon.repository_exists": "This repository has been added already. Use the existing entry.",
   "problems.addon.repository_not_found": "This repository does not exist. Reload the page.",

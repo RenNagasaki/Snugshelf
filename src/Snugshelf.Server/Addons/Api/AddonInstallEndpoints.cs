@@ -99,7 +99,8 @@ public static class AddonInstallEndpoints
             .WithName("confirmAddon")
             .WithSummary("Confirm the waiting installed and/or pending version of an addon as unsigned, with the caller's password. The installed " +
                 "version (status awaitingConfirmation) loads at the next start. Writes the audit entry AddonUnsignedConfirmed.")
-            .WithDescription("404 addon.not_found: no addon with this id is installed. 409 addon.not_awaiting_confirmation: nothing waits. " +
+            .WithDescription("404 addon.not_found: no addon with this id is installed. 409 addon.first_party: a first-party addon " +
+                "(snugshelf.*) is never confirmed (checked before the password). 409 addon.not_awaiting_confirmation: nothing waits. " +
                 "409 addon.busy: another change to this addon is running. " + PasswordProblems)
             .WithOrder(AddonAdminEndpoints.BeforeAddonEndpoints)
             .RequireRateLimiting(RateLimitPolicies.Auth)
@@ -113,7 +114,8 @@ public static class AddonInstallEndpoints
             .WithName("removeAddon")
             .WithSummary("Remove an addon at the next start; a pending version is dropped. Its data stays until POST /addons/{id}/delete-data. " +
                 "Writes the audit entry AddonRemoved.")
-            .WithDescription("404 addon.not_found: no addon with this id is installed. 409 addon.remove_pending: the removal is pending already. " +
+            .WithDescription("404 addon.not_found: no addon with this id is installed. 409 addon.first_party: a first-party addon " +
+                "(snugshelf.*) can be disabled but not removed. 409 addon.remove_pending: the removal is pending already. " +
                 "409 addon.busy: another change to this addon is running.")
             .WithOrder(AddonAdminEndpoints.BeforeAddonEndpoints)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -123,7 +125,8 @@ public static class AddonInstallEndpoints
         addons.MapDelete("/{id}/removal", UndoRemovalAsync)
             .WithName("undoAddonRemoval")
             .WithSummary("Undo a pending removal before the restart.")
-            .WithDescription("404 addon.not_found: no addon with this id is installed. 409 addon.not_remove_pending: no removal is pending. " +
+            .WithDescription("404 addon.not_found: no addon with this id is installed. 409 addon.first_party: a first-party addon " +
+                "(snugshelf.*) is never removed. 409 addon.not_remove_pending: no removal is pending. " +
                 "409 addon.busy: another change to this addon is running.")
             .WithOrder(AddonAdminEndpoints.BeforeAddonEndpoints)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -135,8 +138,10 @@ public static class AddonInstallEndpoints
             .WithSummary("Queue the job addon-delete-data for a removed addon, confirmed by the caller's password: it deletes the addon's services, " +
                 "feeds, notifications, themes, notices, store rows and its state row; archived import sources and the security audit stay. " +
                 "Writes the audit entry AddonDataDeleted when the job runs. A job queued already for this addon is returned.")
-            .WithDescription("404 addon.not_found: no addon with this id is installed. 409 addon.not_removed: the status is not missing or the " +
-                "folder exists. 409 addon.data_in_use: libraries of its library types or import sources of it exist (counts in detail). " +
+            .WithDescription("404 addon.not_found: no addon with this id is installed. 409 addon.first_party: a first-party addon " +
+                "(snugshelf.*) the server image still ships, or names in an invalid bundled package (checked before the password). " +
+                "409 addon.not_removed: the status is not missing or the " +
+                "folder exists (a retired first-party addon, which the image no longer ships, passes with its folder). 409 addon.data_in_use: libraries of its library types or import sources of it exist (counts in detail). " +
                 "409 addon.busy: another change to this addon is running. " + PasswordProblems)
             .WithOrder(AddonAdminEndpoints.BeforeAddonEndpoints)
             .RequireRateLimiting(RateLimitPolicies.Auth)
@@ -230,11 +235,13 @@ public static class AddonInstallEndpoints
     }
 
     private static async Task<Results<Ok<AddonConfirmed>, ProblemHttpResult>> ConfirmAsync(
-        string id, AddonPasswordRequest request, ClaimsPrincipal user, HttpContext context, IAddonInstaller installer,
+        string id, AddonPasswordRequest request, ClaimsPrincipal user, HttpContext context, IAddonInstaller installer, IAddonAdminService admin,
         IDbContextFactory<SnugshelfDbContext> contexts, IFailedAttemptThrottle throttle, IPasswordHasher hasher, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } actorId)
             return ApiProblem.NotSignedIn();
+        if (await admin.FirstPartyRefusalAsync(id, FirstPartyAction.Confirm, cancellationToken) is { } firstParty)
+            return Problem(firstParty, id);
         if (await ConfirmPasswordAsync(request.Password, actorId, context, contexts, throttle, hasher, cancellationToken) is { } refused)
             return refused;
         var confirmed = await installer.ConfirmAsync(id, actorId, cancellationToken);
@@ -258,12 +265,14 @@ public static class AddonInstallEndpoints
     }
 
     private static async Task<Results<Accepted<JobAccepted>, ProblemHttpResult>> DeleteDataAsync(
-        string id, AddonPasswordRequest request, ClaimsPrincipal user, HttpContext context, IAddonDataDeletion deletion, IJobLock locks,
-        IJobScheduler scheduler, IDbContextFactory<SnugshelfDbContext> contexts, IFailedAttemptThrottle throttle, IPasswordHasher hasher,
-        CancellationToken cancellationToken)
+        string id, AddonPasswordRequest request, ClaimsPrincipal user, HttpContext context, IAddonDataDeletion deletion, IAddonAdminService admin,
+        IJobLock locks, IJobScheduler scheduler, IDbContextFactory<SnugshelfDbContext> contexts, IFailedAttemptThrottle throttle,
+        IPasswordHasher hasher, CancellationToken cancellationToken)
     {
         if (SnugshelfClaims.UserId(user) is not { } actorId)
             return ApiProblem.NotSignedIn();
+        if (await admin.FirstPartyRefusalAsync(id, FirstPartyAction.DeleteData, cancellationToken) is { } firstParty)
+            return Problem(firstParty, id);
         if (await ConfirmPasswordAsync(request.Password, actorId, context, contexts, throttle, hasher, cancellationToken) is { } refused)
             return refused;
         var checkedTarget = await deletion.CheckAsync(id, cancellationToken);

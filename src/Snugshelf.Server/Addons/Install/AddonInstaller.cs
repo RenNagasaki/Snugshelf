@@ -9,6 +9,7 @@ using Snugshelf.Core.Problems;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
+using Snugshelf.Server.Addons.FirstParty;
 using Snugshelf.Server.Addons.Loading;
 using Snugshelf.Server.Addons.Packages;
 using Snugshelf.Server.Api;
@@ -19,13 +20,15 @@ namespace Snugshelf.Server.Addons.Install;
 /// The installer of ADDONS.md 7 (work package scope items 5 and 7). Inspect stages the package file and the extracted
 /// folder under <c>/config/addons/.staging/&lt;token&gt;/</c> and runs every check; commit runs the digest, signature
 /// and version rule checks again under <c>backup</c> and <c>addon-install:{id}</c> and switches the folder in with the
-/// row write (a failed write moves the folders back).
+/// row write (a failed write moves the folders back). A first-party package (<see cref="AddonInspectRequest.IsFirstParty"/>)
+/// follows the first-party version rule of work package scope item 6 instead of 7.3 (5).
 /// </summary>
 public sealed partial class AddonInstaller(
     IDbContextFactory<SnugshelfDbContext> contexts,
     IJobLock locks,
     SnugshelfSettings settings,
     ISystemInfo system,
+    IAddonTrust addonTrust,
     IAddonInstallSeam seam,
     TimeProvider time,
     ILogger<AddonInstaller> logger) : IAddonInstaller
@@ -50,9 +53,10 @@ public sealed partial class AddonInstaller(
         Directory.CreateDirectory(folder);
         try
         {
-            var outcome = await StageAsync(package, request, token, folder, cancellationToken).ConfigureAwait(false);
+            var folderChecks = new FolderChecks();
+            var outcome = await StageAsync(package, request, token, folder, folderChecks, cancellationToken).ConfigureAwait(false);
             if (outcome.Value is { } inspection)
-                DeleteFolders(_inspections.Add(inspection, folder));
+                DeleteFolders(_inspections.Add(inspection, folder, request.IsFirstParty, folderChecks));
             else
                 DeleteFolder(folder);
             return outcome;
@@ -65,27 +69,28 @@ public sealed partial class AddonInstaller(
     }
 
     private async Task<AddonOutcome<AddonInspection>> StageAsync(Stream package, AddonInspectRequest request, string token, string folder,
-        CancellationToken cancellationToken)
+        FolderChecks folderChecks, CancellationToken cancellationToken)
     {
-        var maxBytes = (long)settings.Addons.MaxPackageMiB * 1024 * 1024;
+        var packageMiB = request.IsFirstParty ? AddonPackageLimits.DefaultMaxPackageMiB : settings.Addons.MaxPackageMiB;
+        var maxBytes = (long)packageMiB * 1024 * 1024;
         var packagePath = Path.Combine(folder, PackageFile);
         var sha256 = await CopyAsync(package, packagePath, maxBytes, cancellationToken).ConfigureAwait(false);
         if (sha256 is null)
             return Problem(StatusCodes.Status413PayloadTooLarge, AddonInstallErrors.PackageTooLarge,
-                $"The package is larger than {settings.Addons.MaxPackageMiB} MiB.");
+                $"The package is larger than {packageMiB} MiB.");
         if (request.ExpectedSha256 is { } expected && !string.Equals(expected.Trim(), sha256, StringComparison.OrdinalIgnoreCase))
             return Problem(StatusCodes.Status400BadRequest, AddonInstallErrors.HashMismatch, "The SHA-256 of the package differs from the expected hash.");
 
         var content = Path.Combine(folder, ContentFolder);
         AddonPackageResult extracted;
         await using (var file = new FileStream(packagePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true))
-            extracted = await AddonPackageReader.ExtractAsync(file, content, AddonPackageLimits.ForMaxPackageMiB(settings.Addons.MaxPackageMiB), cancellationToken)
+            extracted = await AddonPackageReader.ExtractAsync(file, content, AddonPackageLimits.ForMaxPackageMiB(packageMiB), cancellationToken)
                 .ConfigureAwait(false);
         if (extracted is AddonPackageRefused refused)
             return PackageInvalid(refused.Reason, $"The package breaks the rule '{refused.Reason}'.");
         var staged = (AddonPackageExtracted)extracted;
 
-        var checkedPackage = CheckManifest(content);
+        var checkedPackage = CheckManifest(content, request.IsFirstParty);
         if (checkedPackage.Problem is { } manifestProblem)
             return manifestProblem;
         var manifest = checkedPackage.Value!;
@@ -93,16 +98,21 @@ public sealed partial class AddonInstaller(
             return PackageInvalid(AddonInstallErrors.PackageInvalidReasons.RepositoryEntry,
                 $"The package is {manifest.Id} {manifest.Version}, the repository lists {entry.AddonId} {entry.Version}.");
 
-        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var trust = await VerifyAsync(db, staged.SignatureJson, staged.Content.SignedText, cancellationToken).ConfigureAwait(false);
-        if (trust.Problem is { } signatureProblem)
+        var keys = await addonTrust.ReadAsync(cancellationToken).ConfigureAwait(false);
+        var verified = Verify(keys, manifest.Id, staged.SignatureJson, staged.Content.SignedText);
+        if (verified.Problem is { } signatureProblem)
             return signatureProblem;
+        var signature = verified.Value!;
+        if (FirstPartyRefusal(manifest.Id, request.IsFirstParty, signature) is { } firstPartyProblem)
+            return firstPartyProblem;
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var row = await db.AddonStates.AsNoTracking().SingleOrDefaultAsync(a => a.AddonId == manifest.Id, cancellationToken).ConfigureAwait(false);
-        var rule = VersionRule(row, manifest.Version);
+        var rule = request.IsFirstParty
+            ? await FirstPartyVersionRuleAsync(row, manifest.Version, staged.Content.Digest, signature.Fingerprint!, folderChecks, cancellationToken).ConfigureAwait(false)
+            : VersionRule(row, manifest.Version);
         if (rule.Problem is { } versionProblem)
             return versionProblem;
 
-        var signature = trust.Value!;
         return new AddonInspection(token, manifest.Id, manifest.Version, manifest.Names, manifest.Descriptions, manifest.Publisher, manifest.License,
             manifest.Source, manifest.Contributes, signature.Trust, signature.Fingerprint, signature.KeyName, row?.InstalledVersion, row?.PendingVersion,
             rule.Value!.Kind, request.Source, request.SourceLabel, staged.Content.Digest, time.GetUtcNow() + InspectionLifetime);
@@ -127,8 +137,11 @@ public sealed partial class AddonInstaller(
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
-    /// <summary>The manifest rules of 4.1, the reserved prefix, the <c>contributes</c> size and the compatibility of 4.2.</summary>
-    private AddonOutcome<AddonManifest> CheckManifest(string content)
+    /// <summary>
+    /// The manifest rules of 4.1, the reserved prefix (a first-party package is checked against the bundle key later),
+    /// the <c>contributes</c> size and the compatibility of 4.2.
+    /// </summary>
+    private AddonOutcome<AddonManifest> CheckManifest(string content, bool isFirstParty)
     {
         AddonManifest manifest;
         try
@@ -143,7 +156,7 @@ public sealed partial class AddonInstaller(
         {
             return PackageInvalid(AddonInstallErrors.PackageInvalidReasons.Manifest, "Invalid manifest: " + e.Reason);
         }
-        if (manifest.Id.StartsWith(AddonManifestParser.ReservedIdPrefix, StringComparison.Ordinal))
+        if (!isFirstParty && FirstPartyBundleContents.IsFirstPartyId(manifest.Id))
             return Problem(StatusCodes.Status400BadRequest, AddonInstallErrors.IdReserved,
                 $"The id '{manifest.Id}' uses the prefix '{AddonManifestParser.ReservedIdPrefix}', which is reserved for first-party addons.");
         if (IncompatibleReason(manifest, system.Get().Version) is { } incompatible)
@@ -189,16 +202,12 @@ public sealed partial class AddonInstaller(
 
     private sealed record SignatureState(AddonTrust Trust, string? Fingerprint, string? KeyName);
 
-    /// <summary>Verifies <c>signature.json</c> against the trusted keys of now (D174).</summary>
-    private static async Task<AddonOutcome<SignatureState>> VerifyAsync(SnugshelfDbContext db, byte[]? signatureJson, string signedText,
-        CancellationToken cancellationToken)
+    /// <summary>Verifies <c>signature.json</c> against the keys trusted now for <paramref name="addonId"/> (D174, work package scope item 4).</summary>
+    private static AddonOutcome<SignatureState> Verify(AddonTrustedKeys keys, string addonId, byte[]? signatureJson, string signedText)
     {
-        var rows = await db.AddonPublisherKeys.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
-        var keys = rows.Select(r => PublisherKey.TryParse(r.PublicKey, out var key) ? key : null).OfType<PublisherKey>().ToList();
-        return AddonSignature.Verify(signatureJson, signedText, keys) switch
+        return AddonSignature.Verify(signatureJson, signedText, keys.For(addonId)) switch
         {
-            AddonSignatureSigned signed => new SignatureState(AddonTrust.Signed, signed.Fingerprint,
-                rows.FirstOrDefault(r => r.Fingerprint == signed.Fingerprint)?.Name),
+            AddonSignatureSigned signed => new SignatureState(AddonTrust.Signed, signed.Fingerprint, keys.NameOf(addonId, signed.Fingerprint)),
             AddonSignatureUntrustedKey untrusted => new SignatureState(AddonTrust.Unsigned, untrusted.Fingerprint, null),
             AddonSignatureNone => new SignatureState(AddonTrust.Unsigned, null, null),
             AddonSignatureInvalid invalid => Problem(StatusCodes.Status400BadRequest, AddonInstallErrors.SignatureInvalid,
@@ -207,7 +216,25 @@ public sealed partial class AddonInstaller(
         };
     }
 
-    private sealed record VersionDecision(AddonInstallKind Kind);
+    /// <summary>
+    /// A first-party package needs a <c>snugshelf.*</c> id and the bundle key's signature (the only key trusted for such
+    /// an id); every other source refused the reserved prefix in <see cref="CheckManifest"/> already.
+    /// </summary>
+    private static AddonProblem? FirstPartyRefusal(string addonId, bool isFirstParty, SignatureState signature)
+    {
+        if (!isFirstParty)
+            return null;
+        if (!FirstPartyBundleContents.IsFirstPartyId(addonId))
+            return PackageInvalid(AddonInstallErrors.PackageInvalidReasons.Manifest,
+                $"The id '{addonId}' does not use the prefix '{AddonManifestParser.ReservedIdPrefix}' of first-party addons.");
+        if (signature.Trust != AddonTrust.Signed)
+            return Problem(StatusCodes.Status400BadRequest, AddonInstallErrors.IdReserved,
+                $"The package of '{addonId}' is not signed by the first-party bundle key.");
+        return null;
+    }
+
+    /// <param name="DropPending">The first-party bundle is back at the installed version: only the pending version goes.</param>
+    private sealed record VersionDecision(AddonInstallKind Kind, bool DropPending = false);
 
     /// <summary>The version rule of ADDONS.md 7.3 (work package scope item 5) against the row of now.</summary>
     private AddonOutcome<VersionDecision> VersionRule(AddonState? row, string version)
@@ -225,6 +252,51 @@ public sealed partial class AddonInstaller(
         return Problem(StatusCodes.Status409Conflict, AddonInstallErrors.VersionNotNewer,
             $"Version {version} is not newer than the installed version {row.InstalledVersion}.");
     }
+
+    /// <summary>
+    /// The first-party version rule (work package scope item 6): no row = new; a <c>missing</c> row or an absent installed
+    /// folder = reinstall (repair for the same version); the installed version with another digest or key, or a changed
+    /// folder = repair in place; the installed version again while a pending one exists = the pending one is dropped;
+    /// the pending version with another digest or key, or an absent or changed pending folder = it is replaced; any other
+    /// version, higher or lower = pending. A <c>RemovePending</c> row is cleared and takes the package. Nothing to change
+    /// = 409 <c>addon.version_not_newer</c>, which the start step reads as "up to date".
+    /// </summary>
+    private async Task<AddonOutcome<VersionDecision>> FirstPartyVersionRuleAsync(AddonState? row, string version, string digest, string fingerprint,
+        FolderChecks folderChecks, CancellationToken cancellationToken)
+    {
+        if (row is null)
+            return new VersionDecision(AddonInstallKind.New);
+        var sameAsInstalled = string.Equals(version, row.InstalledVersion, StringComparison.Ordinal);
+        if (row.Status == AddonStatus.Missing)
+            return new VersionDecision(AddonInstallKind.Reinstall);
+        var installedFolder = VersionFolder(row.AddonId, row.InstalledVersion);
+        if (!Directory.Exists(installedFolder))
+            return new VersionDecision(sameAsInstalled ? AddonInstallKind.Repair : AddonInstallKind.Reinstall);
+        if (sameAsInstalled)
+        {
+            if (!string.Equals(digest, row.ContentDigest, StringComparison.Ordinal)
+                || !string.Equals(fingerprint, row.TrustedPublisherKey, StringComparison.Ordinal)
+                || !await folderChecks.MatchesAsync(installedFolder, row.ContentDigest, cancellationToken).ConfigureAwait(false))
+                return new VersionDecision(AddonInstallKind.Repair);
+            if (row.PendingVersion is not null)
+                return new VersionDecision(AddonInstallKind.Pending, DropPending: true);
+            return row.RemovePending ? new VersionDecision(AddonInstallKind.Repair) : UpToDate(row.AddonId, version);
+        }
+        if (row.PendingVersion is { } pending && string.Equals(version, pending, StringComparison.Ordinal))
+        {
+            var pendingFolder = VersionFolder(row.AddonId, pending);
+            var unchanged = string.Equals(digest, row.PendingContentDigest, StringComparison.Ordinal)
+                && string.Equals(fingerprint, row.PendingPublisherKey, StringComparison.Ordinal)
+                && !row.RemovePending
+                && Directory.Exists(pendingFolder)
+                && await folderChecks.MatchesAsync(pendingFolder, row.PendingContentDigest, cancellationToken).ConfigureAwait(false);
+            return unchanged ? UpToDate(row.AddonId, version) : new VersionDecision(AddonInstallKind.Pending);
+        }
+        return new VersionDecision(AddonInstallKind.Pending);
+    }
+
+    private static AddonProblem UpToDate(string addonId, string version) =>
+        new(StatusCodes.Status409Conflict, AddonInstallErrors.VersionNotNewer, $"The bundled version {version} of {addonId} is installed already.");
 
     public async Task<AddonOutcome<AddonCommitted>> CommitAsync(string token, bool confirmUnsigned, Guid? userId, CancellationToken cancellationToken)
     {
@@ -279,19 +351,25 @@ public sealed partial class AddonInstaller(
             return StagedChanged();
         var manifest = AddonManifestParser.ReadForInstall(content);
 
-        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var signaturePath = Path.Combine(content, AddonContentDigest.SignatureFile);
         var signatureJson = File.Exists(signaturePath) ? await File.ReadAllBytesAsync(signaturePath, cancellationToken).ConfigureAwait(false) : null;
-        var verified = await VerifyAsync(db, signatureJson, digest.SignedText, cancellationToken).ConfigureAwait(false);
+        var keys = await addonTrust.ReadAsync(cancellationToken).ConfigureAwait(false);
+        var verified = Verify(keys, inspection.AddonId, signatureJson, digest.SignedText);
         if (verified.Problem is { } signatureProblem)
             return signatureProblem;
         var trust = verified.Value!;
+        if (FirstPartyRefusal(inspection.AddonId, staged.IsFirstParty, trust) is { } firstPartyProblem)
+            return firstPartyProblem;
 
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var row = await db.AddonStates.SingleOrDefaultAsync(a => a.AddonId == inspection.AddonId, cancellationToken).ConfigureAwait(false);
-        var rule = VersionRule(row, inspection.Version);
+        var rule = staged.IsFirstParty
+            ? await FirstPartyVersionRuleAsync(row, inspection.Version, digest.Digest, trust.Fingerprint!, staged.FolderChecks, cancellationToken).ConfigureAwait(false)
+            : VersionRule(row, inspection.Version);
         if (rule.Problem is { } versionProblem)
             return versionProblem;
         var kind = rule.Value!.Kind;
+        var dropPending = rule.Value.DropPending;
 
         var unsigned = trust.Trust == AddonTrust.Unsigned;
         if (unsigned && !confirmUnsigned && inspection.PackageSource != AddonPackageSource.Volume)
@@ -301,13 +379,13 @@ public sealed partial class AddonInstaller(
         var fingerprint = unsigned ? null : trust.Fingerprint;
         var now = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
 
-        var previousVersion = row?.InstalledVersion;
-        row = Apply(db, row, manifest, kind, digest.Digest, fingerprint, unsigned, confirmed, userId, now);
+        var previousVersion = dropPending ? row!.PendingVersion : row?.InstalledVersion;
+        row = dropPending ? DropPending(row!, now) : Apply(db, row, manifest, kind, digest.Digest, fingerprint, unsigned, confirmed, userId, now);
         var audit = new JsonObject
         {
             ["addonId"] = inspection.AddonId,
             ["version"] = inspection.Version,
-            ["source"] = JsonNamingPolicy.CamelCase.ConvertName(inspection.PackageSource.ToString()),
+            ["source"] = staged.IsFirstParty ? FirstPartySource : JsonNamingPolicy.CamelCase.ConvertName(inspection.PackageSource.ToString()),
             ["sourceLabel"] = inspection.SourceLabel,
             ["trust"] = JsonNamingPolicy.CamelCase.ConvertName(trust.Trust.ToString()),
             ["fingerprint"] = trust.Fingerprint,
@@ -319,24 +397,33 @@ public sealed partial class AddonInstaller(
             audit, ActorId: userId), now);
 
         await seam.BeforeSwitchAsync(inspection.AddonId, cancellationToken).ConfigureAwait(false);
-        var switched = Switch(staged, content, inspection.AddonId, inspection.Version);
+        var switched = dropPending ? null : Switch(staged, content, inspection.AddonId, inspection.Version);
         try
         {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception e)
         {
-            switched.Undo();
+            switched?.Undo();
             if (e is DbUpdateConcurrencyException)
                 return Busy(inspection.AddonId);
             throw;
         }
-        switched.Done();
-        LogCommitted(logger, inspection.AddonId, inspection.Version, kind);
+        switched?.Done();
+        if (dropPending)
+            LogPendingDropped(logger, inspection.AddonId, previousVersion, inspection.Version);
+        else
+            LogCommitted(logger, inspection.AddonId, inspection.Version, kind);
         return new AddonCommitted(inspection.AddonId, inspection.Version, kind, trust.Trust, trust.Fingerprint, !confirmed);
     }
 
-    /// <summary>Writes the row for the branch of the version rule.</summary>
+    /// <summary>The audit <c>source</c> of a first-party package.</summary>
+    public const string FirstPartySource = "firstParty";
+
+    /// <summary>
+    /// Writes the row for the branch of the version rule. <c>RemovePending</c> is cleared on every branch: the 7.3 (5)
+    /// rule never commits such a row, and a first-party row found with it takes the bundled package (scope item 6).
+    /// </summary>
     private static AddonState Apply(SnugshelfDbContext db, AddonState? row, AddonManifest manifest, AddonInstallKind kind, string digest,
         string? fingerprint, bool unsigned, bool confirmed, Guid? userId, DateTimeOffset now)
     {
@@ -347,6 +434,7 @@ public sealed partial class AddonInstaller(
             row.PendingPublisherKey = fingerprint;
             row.PendingUnsignedConfirmed = unsigned && confirmed;
             row.PendingAttempts = 0;
+            row.RemovePending = false;
             row.UpdatedAt = now;
             return row;
         }
@@ -371,6 +459,20 @@ public sealed partial class AddonInstaller(
         row.Publisher = manifest.Publisher;
         row.License = manifest.License;
         row.InstalledByUserId = userId;
+        row.RemovePending = false;
+        row.UpdatedAt = now;
+        return row;
+    }
+
+    /// <summary>Clears the pending version; its folder goes with the stale folders at the next start.</summary>
+    private static AddonState DropPending(AddonState row, DateTimeOffset now)
+    {
+        row.PendingVersion = null;
+        row.PendingContentDigest = null;
+        row.PendingPublisherKey = null;
+        row.PendingUnsignedConfirmed = false;
+        row.PendingAttempts = 0;
+        row.RemovePending = false;
         row.UpdatedAt = now;
         return row;
     }
@@ -435,7 +537,7 @@ public sealed partial class AddonInstaller(
         var row = await db.AddonStates.SingleOrDefaultAsync(a => a.AddonId == addonId, cancellationToken).ConfigureAwait(false);
         if (row is null)
             return NotFound(addonId);
-        var trusted = await db.AddonPublisherKeys.AsNoTracking().Select(k => k.Fingerprint).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var trusted = await addonTrust.ReadAsync(cancellationToken).ConfigureAwait(false);
         var installedWaits = row.Status == AddonStatus.AwaitingConfirmation;
         var pendingWaits = AddonPendingConfirmation.Waits(row, trusted);
         if (!installedWaits && !pendingWaits)
@@ -529,4 +631,7 @@ public sealed partial class AddonInstaller(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Addon {AddonId} {Version} committed ({Kind})")]
     private static partial void LogCommitted(ILogger logger, string addonId, string version, AddonInstallKind kind);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Addon {AddonId}: pending version {Pending} dropped, the first-party bundle is back at {Version}")]
+    private static partial void LogPendingDropped(ILogger logger, string addonId, string? pending, string version);
 }

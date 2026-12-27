@@ -1,10 +1,7 @@
 using System.IO.Compression;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Org.BouncyCastle.Crypto.Parameters;
-using Org.BouncyCastle.Crypto.Signers;
-using Org.BouncyCastle.X509;
 using Snugshelf.Server.Addons.Packages;
 
 namespace Snugshelf.Server.Tests.Addons.Packages;
@@ -88,24 +85,13 @@ public static class TestPackages
     public static Ed25519PrivateKeyParameters Key(byte seed) => new(Enumerable.Repeat(seed, 32).ToArray());
 
     /// <summary>The base64 SubjectPublicKeyInfo of the key, as a repository's <c>publisherKeys[].ed25519</c>.</summary>
-    public static string PublicKey(Ed25519PrivateKeyParameters key) =>
-        Convert.ToBase64String(SubjectPublicKeyInfoFactory.CreateSubjectPublicKeyInfo(key.GeneratePublicKey()).GetDerEncoded());
+    public static string PublicKey(Ed25519PrivateKeyParameters key) => TrustedKey(key).PublicKey;
 
-    public static PublisherKey TrustedKey(Ed25519PrivateKeyParameters key) => PublisherKey.Parse(PublicKey(key));
+    public static PublisherKey TrustedKey(Ed25519PrivateKeyParameters key) => new AddonSigningKey(key).PublicKey;
 
-    /// <summary>The <c>signature.json</c> text signing <paramref name="signedText"/>.</summary>
-    public static string SignatureJsonFor(string signedText, Ed25519PrivateKeyParameters key)
-    {
-        var signer = new Ed25519Signer();
-        signer.Init(true, key);
-        var message = Encoding.UTF8.GetBytes(signedText);
-        signer.BlockUpdate(message, 0, message.Length);
-        return JsonSerializer.Serialize(new
-        {
-            key = TrustedKey(key).Fingerprint,
-            signature = Convert.ToBase64String(signer.GenerateSignature()),
-        });
-    }
+    /// <summary>The <c>signature.json</c> text signing <paramref name="signedText"/>, from <see cref="AddonPackageSigner"/>.</summary>
+    public static string SignatureJsonFor(string signedText, Ed25519PrivateKeyParameters key) =>
+        AddonPackageSigner.SignatureJson(signedText, new AddonSigningKey(key));
 
     private static List<TestPackageEntry> ReadFolder(string folder, TestPackageOptions options)
     {

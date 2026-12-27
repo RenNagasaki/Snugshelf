@@ -40,12 +40,12 @@ public enum AddonInstallKind
 /// </summary>
 public static class AddonPendingConfirmation
 {
-    public static bool Waits(AddonState row, IEnumerable<string> trustedFingerprints)
+    public static bool Waits(AddonState row, AddonTrustedKeys trust)
     {
         ArgumentNullException.ThrowIfNull(row);
-        ArgumentNullException.ThrowIfNull(trustedFingerprints);
+        ArgumentNullException.ThrowIfNull(trust);
         return row.PendingVersion is not null && !row.PendingUnsignedConfirmed
-            && (row.PendingPublisherKey is not { } key || !trustedFingerprints.Contains(key, StringComparer.Ordinal));
+            && (row.PendingPublisherKey is not { } key || !trust.IsTrusted(row.AddonId, key));
     }
 }
 
@@ -54,7 +54,15 @@ public static class AddonPendingConfirmation
 /// <param name="SourceLabel">What the source was (URL, repository name or file name), for the audit and the answer.</param>
 /// <param name="ExpectedEntry">The id and version a repository entry lists; a manifest naming others is refused.</param>
 public sealed record AddonInspectRequest(string? ExpectedSha256, AddonPackageSource Source, string SourceLabel,
-    (string AddonId, string Version)? ExpectedEntry = null);
+    (string AddonId, string Version)? ExpectedEntry = null)
+{
+    /// <summary>
+    /// A package of the first-party bundle (work package scope items 5 and 6): a <c>snugshelf.*</c> id passes only when
+    /// signed by the bundle key, the default package limits apply and the first-party version rule decides; the audit
+    /// says <c>source: "firstParty"</c>. Never set from an API request.
+    /// </summary>
+    internal bool IsFirstParty { get; init; }
+}
 
 /// <summary>A staged package and what committing it would do (work package scope item 5).</summary>
 /// <param name="Token">32 lowercase hex characters; <see cref="IAddonInstaller.CommitAsync"/> takes it.</param>

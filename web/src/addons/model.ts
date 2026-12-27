@@ -32,12 +32,23 @@ export function addonName(addon: Pick<AddonView, 'id' | 'names'>, language: stri
   return addon.names[language] ?? addon.names[base] ?? addon.names.en ?? addon.id;
 }
 
-/** The installed version (status `awaitingConfirmation`) or the pending version waits for `POST /addons/{id}/confirm`. */
+/**
+ * The installed version (status `awaitingConfirmation`) or the pending version waits for `POST /addons/{id}/confirm`;
+ * a first-party addon is never confirmed.
+ */
 export function canConfirm(addon: AddonView): boolean {
-  return addon.status === 'awaitingConfirmation' || addon.pendingAwaitingConfirmation;
+  return !addon.firstParty && (addon.status === 'awaitingConfirmation' || addon.pendingAwaitingConfirmation);
 }
 
-/** Data deletion needs a removed addon (status `missing`); the server also checks that its folder is gone. */
+/** Remove and undo removal: a present third-party addon; a first-party addon can only be disabled. */
+export function canRemove(addon: AddonView): boolean {
+  return !addon.firstParty && addon.status !== 'missing';
+}
+
+/**
+ * Data deletion needs a removed addon (status `missing`); the server also checks that its folder is gone. A first-party
+ * addon is `missing` only once the image no longer ships it (retired), the one case where its data may go.
+ */
 export function canDeleteData(addon: AddonView): boolean {
   return addon.status === 'missing' && !addon.removePending;
 }

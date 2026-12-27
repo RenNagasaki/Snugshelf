@@ -1,12 +1,19 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using Snugshelf.Server.Addons.Packages;
 
 namespace Snugshelf.Server.Addons.Install;
 
 /// <summary>A live inspection: what was staged in <see cref="Folder"/> and what the commit needs again.</summary>
-internal sealed class StagedInspection(AddonInspection inspection, string folder, long sequence)
+internal sealed class StagedInspection(AddonInspection inspection, string folder, long sequence, bool isFirstParty, FolderChecks folderChecks)
 {
     public AddonInspection Inspection { get; } = inspection;
+
+    /// <summary>Staged from the first-party bundle (<see cref="AddonInspectRequest.IsFirstParty"/>).</summary>
+    public bool IsFirstParty { get; } = isFirstParty;
+
+    /// <summary>The folder digests the inspection computed, reused by the commit.</summary>
+    public FolderChecks FolderChecks { get; } = folderChecks;
 
     /// <summary><c>/config/addons/.staging/&lt;token&gt;</c>.</summary>
     public string Folder { get; } = folder;
@@ -50,11 +57,11 @@ internal sealed partial class AddonInspections
     }
 
     /// <summary>Adds an inspection; returns the folders of the oldest ones beyond <see cref="MaxLive"/> to delete.</summary>
-    public IReadOnlyList<string> Add(AddonInspection inspection, string folder)
+    public IReadOnlyList<string> Add(AddonInspection inspection, string folder, bool isFirstParty, FolderChecks folderChecks)
     {
         lock (_gate)
         {
-            _live[inspection.Token] = new StagedInspection(inspection, folder, ++_sequence);
+            _live[inspection.Token] = new StagedInspection(inspection, folder, ++_sequence, isFirstParty, folderChecks);
             var evicted = new List<string>();
             while (_live.Count > MaxLive && _live.Values.Where(s => !s.Committing).MinBy(s => s.Sequence) is { } oldest)
             {
@@ -102,5 +109,34 @@ internal sealed partial class AddonInspections
     {
         lock (_gate)
             _live.Clear();
+    }
+}
+
+/// <summary>
+/// Whether an installed version folder still has its stored content digest, computed at most once per folder and
+/// stored digest for one inspection and its commit (work package scope item 6: one folder digest per addon per start).
+/// </summary>
+internal sealed class FolderChecks
+{
+    private readonly Dictionary<(string Folder, string Digest), bool> _results = [];
+
+    public async Task<bool> MatchesAsync(string folder, string? storedDigest, CancellationToken cancellationToken)
+    {
+        if (storedDigest is null)
+            return false;
+        if (_results.TryGetValue((folder, storedDigest), out var known))
+            return known;
+        bool matches;
+        try
+        {
+            var content = await AddonContentDigest.FromFolderAsync(folder, cancellationToken).ConfigureAwait(false);
+            matches = string.Equals(content.Digest, storedDigest, StringComparison.Ordinal);
+        }
+        catch (Exception e) when (e is InvalidDataException or DirectoryNotFoundException)
+        {
+            matches = false;
+        }
+        _results[(folder, storedDigest)] = matches;
+        return matches;
     }
 }

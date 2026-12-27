@@ -44,7 +44,7 @@ public sealed class UpdateCheckTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Incompatible_entries_versions_not_above_the_pending_one_and_skipped_rows_get_no_update(DatabaseKind kind)
+    public async Task Incompatible_entries_versions_not_above_the_pending_one_skipped_rows_and_first_party_rows_updated_only_by_the_bundle_get_no_update(DatabaseKind kind)
     {
         await using var h = await RepositoryHost.StartAsync(kind, postgres);
         h.Web.Serve(RepositoryHost.IndexUrl, Index("R", [],

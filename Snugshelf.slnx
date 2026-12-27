@@ -16,6 +16,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Snugshelf.Addons.Abstractions.Tests/Snugshelf.Addons.Abstractions.Tests.csproj" />
+    <Project Path="tests/Snugshelf.Addons.Fixtures.FirstParty/Snugshelf.Addons.Fixtures.FirstParty.csproj" />
     <Project Path="tests/Snugshelf.Addons.Fixtures.Full/Snugshelf.Addons.Fixtures.Full.csproj" />
     <Project Path="tests/Snugshelf.Addons.Fixtures.Future/Snugshelf.Addons.Fixtures.Future.csproj" />
     <Project Path="tests/Snugshelf.Addons.Fixtures.Leaky/Snugshelf.Addons.Fixtures.Leaky.csproj" />

@@ -255,6 +255,52 @@ describe('addon actions', () => {
     expect(await within(dialog).findByText('Libraries or import sources of this addon still exist. Delete them first.')).toBeDefined();
   });
 
+  it('marks a first-party addon as built-in and offers only the switch', async () => {
+    const builtIn = addonView({
+      id: 'snugshelf.fixture',
+      names: { en: 'Fixture' },
+      firstParty: true,
+      status: 'awaitingConfirmation',
+      pendingVersion: '1.1.0',
+      pendingTrust: 'signed',
+      pendingAwaitingConfirmation: true,
+    });
+    const marked = addonView({ id: 'snugshelf.marked', names: { en: 'Marked' }, firstParty: true, removePending: true });
+    const { calls } = render(addonList([builtIn, marked, addonView()]), (call) => (call.method === 'PUT' ? json(builtIn) : undefined));
+    const fixture = await cardOf('Fixture');
+    const tag = within(fixture).getByText('Built-in');
+    expect(tag.className).toBe('tag');
+    expect(tag.getAttribute('title')).toBe('Comes with Snugshelf. You can disable it, but not remove it.');
+    expect(within(fixture).queryByRole('button', { name: 'Remove Fixture' })).toBeNull();
+    expect(within(fixture).queryByRole('button', { name: 'Keep Fixture' })).toBeNull();
+    expect(within(fixture).queryByRole('button', { name: 'Confirm as unsigned' })).toBeNull();
+    expect(within(fixture).queryByRole('button', { name: 'Delete data' })).toBeNull();
+    expect(within(await cardOf('Marked')).queryByRole('button', { name: 'Keep Marked' })).toBeNull();
+    expect(within(await cardOf('Books')).queryByText('Built-in')).toBeNull();
+    fireEvent.click(within(fixture).getByRole('switch', { name: 'Enabled' }));
+    await waitFor(() => {
+      expect(writes(calls)).toEqual([{ method: 'PUT', path: '/api/v1/addons/snugshelf.fixture/enabled', body: { enabled: false } }]);
+    });
+  });
+
+  it('offers only data deletion for a first-party addon the image no longer ships', async () => {
+    render(addonList([addonView({ id: 'snugshelf.fixture', names: { en: 'Fixture' }, firstParty: true, status: 'missing', reason: 'The image no longer ships this addon.' })]));
+    const fixture = await cardOf('Fixture');
+    expect(within(fixture).getByText('Built-in')).toBeDefined();
+    expect(within(fixture).getByText('Reason: The image no longer ships this addon.')).toBeDefined();
+    expect(within(fixture).queryByRole('switch')).toBeNull();
+    expect(within(fixture).queryByRole('button', { name: 'Remove Fixture' })).toBeNull();
+    expect(within(fixture).getByRole('button', { name: 'Delete data' })).toBeDefined();
+  });
+
+  it('shows the first-party refusal in the card', async () => {
+    render(addonList([addonView()]), (call) => (call.method === 'DELETE' ? problem(409, 'addon.first_party') : undefined));
+    const books = await cardOf('Books');
+    fireEvent.click(within(books).getByRole('button', { name: 'Remove Books' }));
+    fireEvent.click(within(books).getByRole('button', { name: 'Yes, remove' }));
+    expect(await within(books).findByText('This addon is built into Snugshelf. You can only disable it.')).toBeDefined();
+  });
+
   it('queues the update check and reloads the list when it finished', async () => {
     const { calls, emit } = render(addonList([addonView()]), (call) => {
       if (call.method === 'POST' && call.path === '/api/v1/addons/update-check') return json({ jobId: 'u1' }, 202);

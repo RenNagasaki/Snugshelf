@@ -174,67 +174,67 @@ these addons (built-in stays the term for non-addon host code); only the WebUI m
 
 ## Acceptance criteria
 
-- [ ] CLI (tests): `addons keygen` writes a pair `PublisherKey.Parse` accepts, prints its fingerprint and refuses an
+- [x] CLI (tests): `addons keygen` writes a pair `PublisherKey.Parse` accepts, prints its fingerprint and refuses an
   existing file with 73; `addons public-key` of that private key writes the same public key; `addons pack` writes a
   package that `AddonPackageReader.ExtractAsync` accepts, whose `AddonSignature.Verify` is `signed` and whose content
   digest equals `AddonContentDigest.FromFolderAsync` of the source; an invalid `addon.json` exits 65 without writing;
   `addons fingerprint` prints `06e3fd8f...2fa9` for the RFC 8032 key 1 SPKI of 7.3.
-- [ ] `TestPackages` signs through the `src` signing code; the golden digest and signature tests of D174 stay green.
-- [ ] Bundle reading (tests of `FirstPartyBundle`): empty folder = empty bundle; key only = valid bundle without
+- [x] `TestPackages` signs through the `src` signing code; the golden digest and signature tests of D174 stay green.
+- [x] Bundle reading (tests of `FirstPartyBundle`): empty folder = empty bundle; key only = valid bundle without
   packages; packages without key and an unparsable key (with and without packages) end the start with 78 before
   migrations; a duplicate id and a non-`snugshelf.*` package raise
   `addon.first_party_invalid` and the start continues.
-- [ ] Install (host tests, both providers): a bundled `snugshelf.fixture` installs, is enabled and loads in the same
+- [x] Install (host tests, both providers): a bundled `snugshelf.fixture` installs, is enabled and loads in the same
   start with audit `AddonInstalled` (source `firstParty`, user null); a second start with the same bundle writes no
   audit row and leaves `AddonState.UpdatedAt` unchanged; an operator `Addons:MaxPackageMiB` of 1 does not refuse a
   larger bundled package.
-- [ ] Versions (host tests): a higher and a lower bundled version each become pending and load in the same start; a
+- [x] Versions (host tests): a higher and a lower bundled version each become pending and load in the same start; a
   bundle equal to the pending version with another digest replaces it; a first-party pending version is never
   `awaitingConfirmation` (list, loader, pre-load); a bundle back at the installed version drops
   the pending one; a disabled first-party addon keeps its pending version until enabled.
-- [ ] Repair and key change (host tests): the same files re-signed with a second bundle key load at the next start; a
+- [x] Repair and key change (host tests): the same files re-signed with a second bundle key load at the next start; a
   changed file, a deleted version folder and a deleted pending folder are repaired at the next start; a row without a bundled package becomes
   `missing` with the item 9 reason (also when disabled), a row named only by a duplicate file is `failed` with the
   invalid reason; after a restore without first-party folders the bundled version loads with its data kept and its
   restore steps run.
-- [ ] Failure (host tests): a pending version with `fail-configure` rolls back to the installed one with
+- [x] Failure (host tests): a pending version with `fail-configure` rolls back to the installed one with
   `addon.update_failed` naming its digest, and the next start with the same bundle does not commit it again (no
   audit row), and neither does the third start (the notice survives the installed version's successful load); after
   acknowledging the notice the next start retries it; a pending version whose start did not complete
   is discarded and not retried; a lower version below the stored store schema leaves the installed version running.
-- [ ] Separation (host tests): `snugshelf.*` is refused with `addon.id_reserved` from a volume package, a URL and a
+- [x] Separation (host tests): `snugshelf.*` is refused with `addon.id_reserved` from a volume package, a URL and a
   repository even when signed by the bundle key; a key in `AddonPublisherKeys` does not make a `snugshelf.*` row load;
   the bundle key does not make a third-party id load; the existing `LoaderTests` reserved-id case and `UpdateCheckTests`
   are updated to the new rules.
-- [ ] API (host tests): remove, undo removal and confirm of a `snugshelf.*` addon answer 409 `addon.first_party` with
+- [x] API (host tests): remove, undo removal and confirm of a `snugshelf.*` addon answer 409 `addon.first_party` with
   de/en texts, no audit row, no state change and no counted password attempt; delete data answers 409 except for a
   retired row, where it runs, and stays 409 when a duplicate bundled file names the id; enable and disable work; `GET /addons` returns `firstParty`;
   `docs/api/openapi.json` and `web/src/api/schema.gen.ts` regenerated and `openapi:breaking` passes without an
   allowlist entry; inventory line and `web-contract.json` updated (`ProblemTextsTests`, `WebContractTests` green).
-- [ ] WebUI: the "Built-in" marker and no remove, undo or confirm action for a first-party addon, delete data only when
-  retired (vitest and `web/e2e/addons.spec.ts` against stubs); `notices.first_party_invalid` and every new string in de
+- [x] WebUI: the "Built-in" marker and no remove, undo or confirm action for a first-party addon, delete data only when
+  retired (vitest and `web/e2e/addons.spec.ts` against stubs); `errors.addon.first_party_invalid` (amended after the audit, developer 2026-12-26) and every new string in de
   and en.
-- [ ] Backup (host test): a backup archive leaves out `/config/addons/snugshelf.*/` and keeps third-party folders,
+- [x] Backup (host test): a backup archive leaves out `/config/addons/snugshelf.*/` and keeps third-party folders,
   rows and store data.
-- [ ] Build (`tools/verify/first-party-pack.test.mjs`, own temp `obj`/`bin`): a server build with `FirstPartyAddonExtra`
+- [x] Build (`tools/verify/first-party-pack.test.mjs`, own temp `obj`/`bin`): a server build with `FirstPartyAddonExtra`
   = the fixture writes a signed package and `first-party-key.pub` into `addons/first-party/` of the build and the
   publish output with the same key; a second keyless build in the same `obj` keeps the key, a clean one creates a new
   one; the test runs in full verify and CI and is skipped with a printed reason under `VERIFY_LEVEL=quick`; with
   `SnugshelfAddonSigningKeyFile` the bundle key is that key's public half; no file under `obj/` or the outputs
   contains the private key bytes of the given key; two projects with one id fail the build; a Debug build leaves
   `docs/api/openapi.json` unchanged.
-- [ ] Image and CI: `Dockerfile` mounts the secret only in the publish `RUN` and checks `FIRST_PARTY_KEY_FINGERPRINT`;
+- [x] Image and CI: `Dockerfile` mounts the secret only in the publish `RUN` and checks `FIRST_PARTY_KEY_FINGERPRINT`;
   `build:image` passes the secret in every build call and requires key and fingerprint on the default branch and on
   tags; `tools/verify/ci-rules.test.mjs` and `dockerfile-cache.test.mjs` cover both and stay green; `glab ci lint`
   passes; the CI job that runs the node test has a timeout above its measured duration (T4 reports the measured
   time of a local run and of a branch pipeline run).
-- [ ] The developer created the production key with `addons keygen`, stored the private half as protected CI file
+- [x] The developer created the production key with `addons keygen`, stored the private half as protected CI file
   variable `SNUGSHELF_ADDON_SIGNING_KEY`, protected the release tag pattern `v*`, and the fingerprint is committed as
   `SNUGSHELF_FIRST_PARTY_KEY_FINGERPRINT` (manual, before the merge).
-- [ ] D175 in `docs/OPEN_QUESTIONS.md`; ADDONS.md 4.1, 4.2, 4.3, 6.2 (backup), 7 (new 7.5), 8, 9, 10 and 11 as built;
+- [x] D175 in `docs/OPEN_QUESTIONS.md`; ADDONS.md 4.1, 4.2, 4.3, 6.2 (backup), 7 (new 7.5), 8, 9, 10 and 11 as built;
   `docs/DEPLOYMENT.md` (bundle, key, CI variable, protected tags, image check); new `docs/release/TESTPLAN.md`
   section; CLAUDE.md files updated.
-- [ ] `VERIFY_LEVEL=quick node .claude/verify.js` green on the plan branch.
+- [x] `VERIFY_LEVEL=quick node .claude/verify.js` green on the plan branch.
 
 ## Post-merge checks
 

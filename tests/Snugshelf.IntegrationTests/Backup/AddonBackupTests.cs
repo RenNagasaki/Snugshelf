@@ -1,3 +1,6 @@
+using System.Buffers.Binary;
+using System.Formats.Tar;
+using System.IO.Compression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -50,6 +53,27 @@ public sealed class AddonBackupTests(PostgresFixture postgres) : IDisposable
             .Order(StringComparer.Ordinal)
             .ToList();
 
+    /// <summary>Appends a tar entry to an unencrypted archive, standing for one written before first-party folders were left out.</summary>
+    private static async Task AddEntryAsync(string archive, string name, byte[] content)
+    {
+        var bytes = await File.ReadAllBytesAsync(archive, Ct);
+        const int magicLength = 17;
+        var payloadStart = magicLength + 4 + BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(magicLength, 4));
+        using var result = new MemoryStream();
+        result.Write(bytes.AsSpan(0, payloadStart));
+        await using (var gzip = new GZipStream(result, CompressionLevel.Fastest, leaveOpen: true))
+        await using (var writer = new TarWriter(gzip, TarEntryFormat.Pax, leaveOpen: true))
+        {
+            await using (var reader = new TarReader(new GZipStream(new MemoryStream(bytes, payloadStart, bytes.Length - payloadStart), CompressionMode.Decompress)))
+            {
+                while (await reader.GetNextEntryAsync(copyData: true, Ct) is { } entry)
+                    await writer.WriteEntryAsync(entry, Ct);
+            }
+            await writer.WriteEntryAsync(new PaxTarEntry(TarEntryType.RegularFile, name) { DataStream = new MemoryStream(content) }, Ct);
+        }
+        await File.WriteAllBytesAsync(archive, result.ToArray(), Ct);
+    }
+
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Backup_holds_the_version_folders_and_restore_swaps_them_keeping_the_current_packages(DatabaseKind kind)
@@ -79,6 +103,60 @@ public sealed class AddonBackupTests(PostgresFixture postgres) : IDisposable
         Assert.Equal([7], await File.ReadAllBytesAsync(Path.Combine(AddonsDirectory(db), "packages", "org.example.q-2.0.0.zip"), Ct));
         Assert.False(Directory.Exists(AddonsDirectory(db) + ".restore-old"));
         Assert.False(Directory.Exists(AddonsDirectory(db) + ".restore-new"));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Backup_leaves_out_first_party_folders_and_keeps_their_rows_and_store_data(DatabaseKind kind)
+    {
+        var db = await StartedDatabaseAsync(kind);
+        await WriteAsync(db, "snugshelf.video/1.0.0/addon.json", [1]);
+        await WriteAsync(db, "snugshelf.video/1.0.0/lib/Video.dll", [2]);
+        await WriteAsync(db, "org.example.a/1.0.0/addon.json", [3]);
+        await WriteAsync(db, "org.example.a/1.0.0/lib/A.dll", [4]);
+        await AddonFixtures.AddStateAsync(db, "snugshelf.video", "1.0.0");
+        await AddonFixtures.AddStateAsync(db, "org.example.a", "1.0.0");
+        await AddonFixtures.WriteGlobalAsync(db, "snugshelf.video", "watched", "\"video\"");
+        await AddonFixtures.WriteGlobalAsync(db, "org.example.a", "count", "7");
+
+        var archive = await BackupAsync(db);
+
+        var extracted = Path.Combine(db.Root, "extracted");
+        await BackupArchive.ExtractAsync(archive, extracted, null, Ct);
+        Assert.Equal(["org.example.a/1.0.0/addon.json", "org.example.a/1.0.0/lib/A.dll"], Files(Path.Combine(extracted, BackupArchive.AddonsFolder)));
+
+        await using (var context = db.CreateContexts().CreateDbContext())
+        {
+            await context.AddonData.ExecuteDeleteAsync(Ct);
+            await context.AddonStates.ExecuteDeleteAsync(Ct);
+        }
+        await RestoreOkAsync(db, archive);
+
+        Assert.Equal(["org.example.a/1.0.0/addon.json", "org.example.a/1.0.0/lib/A.dll"], Files(AddonsDirectory(db)));
+        await using (var context = db.CreateContexts().CreateDbContext())
+        {
+            var states = await context.AddonStates.AsNoTracking().OrderBy(a => a.AddonId)
+                .Select(a => new { a.AddonId, a.InstalledVersion }).ToListAsync(Ct);
+            Assert.Equal([new { AddonId = "org.example.a", InstalledVersion = "1.0.0" }, new { AddonId = "snugshelf.video", InstalledVersion = "1.0.0" }], states);
+            var data = await context.AddonData.AsNoTracking().OrderBy(d => d.AddonId)
+                .Select(d => new { d.AddonId, d.Key, d.Value }).ToListAsync(Ct);
+            Assert.Equal([new { AddonId = "org.example.a", Key = "count", Value = "7" }, new { AddonId = "snugshelf.video", Key = "watched", Value = "\"video\"" }], data);
+        }
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task An_archive_with_first_party_folders_restores_them(DatabaseKind kind)
+    {
+        var db = await StartedDatabaseAsync(kind);
+        await WriteAsync(db, "org.example.a/1.0.0/addon.json", [3]);
+        var archive = await BackupAsync(db);
+        await AddEntryAsync(archive, BackupArchive.AddonsFolder + "/snugshelf.video/1.0.0/addon.json", [1]);
+
+        await RestoreOkAsync(db, archive);
+
+        Assert.Equal(["org.example.a/1.0.0/addon.json", "snugshelf.video/1.0.0/addon.json"], Files(AddonsDirectory(db)));
+        Assert.Equal([1], await File.ReadAllBytesAsync(Path.Combine(AddonsDirectory(db), "snugshelf.video", "1.0.0", "addon.json"), Ct));
     }
 
     [Theory]

@@ -18,6 +18,7 @@
     <ProjectReference Include="../Snugshelf.Addons.Fixtures.Throws/Snugshelf.Addons.Fixtures.Throws.csproj" AddonFixture="Throws" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="../Snugshelf.Addons.Fixtures.Future/Snugshelf.Addons.Fixtures.Future.csproj" AddonFixture="Future" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="../Snugshelf.Addons.Fixtures.Library/Snugshelf.Addons.Fixtures.Library.csproj" AddonFixture="Library" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../Snugshelf.Addons.Fixtures.FirstParty/Snugshelf.Addons.Fixtures.FirstParty.csproj" AddonFixture="FirstParty" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <ItemGroup>

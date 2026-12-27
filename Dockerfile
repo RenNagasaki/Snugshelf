@@ -30,8 +30,22 @@ ARG SOURCE_REVISION=
 # Quellcode-Link für „Über“ und /system/info (AGPL §13). Leer = Standard aus Snugshelf.Server.csproj. Nur gesetzt
 # übergeben, denn eine leere globale Eigenschaft ließe sich im csproj nicht mehr überschreiben).
 ARG SOURCE_URL=
-RUN dotnet publish src/Snugshelf.Server/Snugshelf.Server.csproj -c Release --no-restore -o /app \
-      /p:UseAppHost=false /p:Version=$VERSION /p:SourceRevisionId=$SOURCE_REVISION ${SOURCE_URL:+/p:SnugshelfSourceUrl=$SOURCE_URL}
+# First-party bundle (D175): the signing key arrives only as a BuildKit secret of this RUN, so it never lands in a
+# layer or the exported cache; without it the build signs with an ephemeral key. A set FIRST_PARTY_KEY_FINGERPRINT
+# fails this RUN when the bundle key differs, before anything is pushed.
+ARG FIRST_PARTY_KEY_FINGERPRINT=
+RUN --mount=type=secret,id=addon_signing_key \
+    signing_key=/run/secrets/addon_signing_key; \
+    if [ -f "$signing_key" ]; then signing_property="/p:SnugshelfAddonSigningKeyFile=$signing_key"; else signing_property=; fi; \
+    dotnet publish src/Snugshelf.Server/Snugshelf.Server.csproj -c Release --no-restore -o /app \
+      /p:UseAppHost=false /p:Version=$VERSION /p:SourceRevisionId=$SOURCE_REVISION ${SOURCE_URL:+/p:SnugshelfSourceUrl=$SOURCE_URL} \
+      $signing_property \
+ && if [ -n "$FIRST_PARTY_KEY_FINGERPRINT" ]; then \
+      actual="$(dotnet /app/Snugshelf.Server.dll addons fingerprint /app/addons/first-party/first-party-key.pub)" \
+      && if [ "$actual" != "$FIRST_PARTY_KEY_FINGERPRINT" ]; then \
+           echo "ERROR: the first-party bundle key is $actual, expected FIRST_PARTY_KEY_FINGERPRINT $FIRST_PARTY_KEY_FINGERPRINT" >&2; exit 1; \
+         fi; \
+    fi
 # Lizenztexte für „Über“ (GET /api/v1/system/licenses): THIRD-PARTY-NOTICES.md und third-party-programs.json erzeugt
 # license:check (tools/check-licenses.sh) in den Build-Kontext. Lokal ohne die Dateien fehlen sie nur (Muster in []
 # passen auf null Dateien, LICENSE.md ist immer da).

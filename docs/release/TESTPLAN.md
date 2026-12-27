@@ -1067,3 +1067,31 @@ Items per acceptance criterion of the work package:
 - [ ] By hand on `:edge`: put a package into `/config/addons/packages/` and restart: a signed one is installed and its file gone; an unsigned one shows "waits for confirmation", loads only after "confirm" and a restart; a damaged file stays with the notice `addon.package_refused`
 - [ ] By hand on `:edge`: a backup with an installed addon holds `addons/<id>/<version>/`; restoring an older archive into a test instance brings back the addon set of its time and keeps `packages/`; an addon removed since then is `missing` and installs again with its data
 - [ ] By hand (rollback, test instance): restoring the backup taken before `AddonInstallation` with the previous image works and its addon rows load as before
+
+## 39. First-party addon packaging (plan `2026-12-25-m8-first-party-packaging`, D175)
+
+Goes live with `:edge`: the image carries `/app/addons/first-party/` with `first-party-key.pub` (the production key
+of the pipeline) and no package yet; the start reads the bundle after the configuration preflight (a broken bundle =
+exit code 78 before migrations), the pre-load step installs bundled `snugshelf.*` packages (none yet), the backup leaves
+`/config/addons/snugshelf.*/` out, the server CLI gets `addons keygen`, `public-key`, `pack` and `fingerprint`, and
+`listAddons` gets the required field `firstParty` (additive). New problem code `addon.first_party` (409, de/en),
+notice `addon.first_party_invalid`, WebUI marker "Built-in" / "Eingebaut". No migration. `build:image` on `main` and
+tags fails without the protected CI variable `SNUGSHELF_ADDON_SIGNING_KEY` or with a fingerprint other than the pinned
+`SNUGSHELF_FIRST_PARTY_KEY_FINGERPRINT`.
+
+| Client | Result | Evidence |
+|---|---|---|
+| An open WebUI tab of the old image, or an app generated from the old `openapi.json` | additions only (`firstParty` in `listAddons`, the 409 `addon.first_party` on endpoints of `snugshelf.*` rows, of which none exist yet); old clients ignore the field | `openapi:breaking` without an allowlist entry |
+| A `/config` of the previous image | no first-party rows exist and the bundle has no package, so the start changes no row and raises no notice | post-merge check on `:edge` |
+| A backup of the previous image restored by this image | unchanged (no `snugshelf.*` folders existed) | `Backup/AddonBackupTests` |
+
+Items per acceptance criterion of the work package:
+
+- [ ] CLI and signing: `Server.Tests/Addons/Packages/AddonPackageSignerTests`, `AddonsCommandTests` and the D174 golden digest and signature tests green in `test:server:pg18` of the origin/main pipeline after the merge
+- [ ] Bundle reading and exit code 78: `Server.Tests/Addons/FirstParty/FirstPartyBundleTests`, `FirstPartyBundleStartupTests` green in the origin/main pipeline
+- [ ] Install, versions, repair and key change, failure, separation: `IntegrationTests/Addons/Install/FirstPartyInstallTests`, `IntegrationTests/Addons/FirstParty/FirstPartyVersionTests`, `FirstPartyRepairTests`, `FirstPartyFailureTests`, `FirstPartySeparationTests` green on both providers in the origin/main pipeline
+- [ ] API and delete data: `Addons/Api/FirstPartyApiTests`, `Addons/DataDeletion/FirstPartyDataDeletionTests` green on both providers (the unremovable-folder case runs only outside root containers, so locally)
+- [ ] Backup: `Backup/AddonBackupTests` (first-party folder left out) green on both providers
+- [ ] WebUI: unit tests of `web/src/addons/**` and `web/e2e/addons.spec.ts` (first-party stub case) green in `test:web` and `e2e`
+- [ ] Build and CI: `tools/verify/first-party-pack.test.mjs`, `ci-rules.test.mjs`, `dockerfile-cache.test.mjs` green in `license:check`, with its measured duration recorded here; `build:image` on `main` passes the fingerprint check
+- [ ] By hand on the first `:edge` with this change: `/app/addons/first-party/` holds only `first-party-key.pub`, `snugshelf addons fingerprint /app/addons/first-party/first-party-key.pub` prints the pinned fingerprint; the start logs the empty bundle, `/admin/addons` shows no new addon and no new notice

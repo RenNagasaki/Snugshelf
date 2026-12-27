@@ -10,6 +10,7 @@ using Snugshelf.Core.Problems;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
+using Snugshelf.Server.Addons.FirstParty;
 using Snugshelf.Server.Addons.Install;
 using Snugshelf.Server.Addons.Loading;
 using Snugshelf.Server.Addons.Registries;
@@ -46,6 +47,10 @@ public sealed record AddonListView(bool RestartAllowed, bool RestartPending, IRe
 /// The pending version waits for <c>POST /addons/{id}/confirm</c>: unsigned and not confirmed, or its key is no longer trusted.
 /// </param>
 /// <param name="RemovePending">The addon is removed at the next start (undo with <c>DELETE /addons/{id}/removal</c>).</param>
+/// <param name="FirstParty">
+/// A first-party addon (<c>snugshelf.*</c>) that ships with the server image: it can be enabled and disabled, never
+/// removed or confirmed; its data can be deleted only once the image no longer ships it (status <c>missing</c>).
+/// </param>
 /// <param name="Update">The newer version the update check found, if any.</param>
 public sealed record AddonView(
     string Id,
@@ -69,6 +74,7 @@ public sealed record AddonView(
     AddonTrust? PendingTrust,
     bool PendingAwaitingConfirmation,
     bool RemovePending,
+    bool FirstParty,
     AddonUpdateView? Update);
 
 /// <summary>A newer version of an addon in a repository (<c>POST /addons/{id}/update</c> inspects it).</summary>
@@ -96,6 +102,20 @@ public interface IAddonAdminService
 
     /// <summary>Undoes a pending removal: 404 <c>addon.not_found</c>, 409 <c>addon.not_remove_pending</c>, 409 <c>addon.busy</c>.</summary>
     Task<AddonOutcome<AddonView>> UndoRemovalAsync(string addonId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The refusal of confirm or delete data for a first-party addon (work package scope item 8), checked before the
+    /// password: null for any other id; 404 <c>addon.not_found</c> without a row; 409 <c>addon.first_party</c> for confirm,
+    /// and for delete data unless the row is retired (status <c>missing</c> and no bundled file of this start names it).
+    /// </summary>
+    Task<AddonProblem?> FirstPartyRefusalAsync(string addonId, FirstPartyAction action, CancellationToken cancellationToken);
+}
+
+/// <summary>The password-confirmed addon actions <see cref="IAddonAdminService.FirstPartyRefusalAsync"/> checks.</summary>
+public enum FirstPartyAction
+{
+    Confirm,
+    DeleteData,
 }
 
 /// <summary>
@@ -103,11 +123,14 @@ public interface IAddonAdminService
 /// <c>RemovePending</c>, each under the lock <c>addon-install:{id}</c> (work package scope item 7). A change takes effect
 /// at the next start (<c>restartPending</c>). A switch of <c>Enabled</c> writes the audit entry <c>AddonEnabled</c> or
 /// <c>AddonDisabled</c> in the same transaction (an unchanged value writes nothing) and publishes <c>addons-changed</c>
-/// after the commit: the view contributions of a loaded addon follow at once (D168 (5)).
+/// after the commit: the view contributions of a loaded addon follow at once (D168 (5)). A first-party addon refuses
+/// removal and undo with 409 <c>addon.first_party</c> after the 404 of an unknown id.
 /// </summary>
 public sealed class AddonAdminService(
     AddonRegistry registry,
     IDbContextFactory<SnugshelfDbContext> contexts,
+    IAddonTrust trust,
+    IFirstPartyBundle bundle,
     IJobLock locks,
     SnugshelfSettings settings,
     IEventBus events,
@@ -117,7 +140,7 @@ public sealed class AddonAdminService(
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var rows = await db.AddonStates.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
-        var trusted = await TrustedAsync(db, cancellationToken).ConfigureAwait(false);
+        var trusted = await trust.ReadAsync(cancellationToken).ConfigureAwait(false);
         var views = rows.OrderBy(r => r.AddonId, StringComparer.Ordinal).Select(r => View(r, trusted)).ToList();
         return new AddonListView(settings.Server.AllowRestart, views.Any(v => v.RestartPending), views);
     }
@@ -137,6 +160,8 @@ public sealed class AddonAdminService(
     public Task<AddonOutcome<AddonView>> RemoveAsync(string addonId, Guid actorId, IPAddress? address, CancellationToken cancellationToken) =>
         ChangeAsync(addonId, (db, row, now) =>
         {
+            if (FirstPartyBundleContents.IsFirstPartyId(row.AddonId))
+                return Change.Refused(FirstPartyProblem(addonId, "removed"));
             if (row.RemovePending)
                 return Change.Refused(new AddonProblem(StatusCodes.Status409Conflict, AddonInstallErrors.RemovePending,
                     $"The addon {addonId} is removed at the next start already."));
@@ -154,12 +179,37 @@ public sealed class AddonAdminService(
     public Task<AddonOutcome<AddonView>> UndoRemovalAsync(string addonId, CancellationToken cancellationToken) =>
         ChangeAsync(addonId, (_, row, _) =>
         {
+            if (FirstPartyBundleContents.IsFirstPartyId(row.AddonId))
+                return Change.Refused(FirstPartyProblem(addonId, "removed"));
             if (!row.RemovePending)
                 return Change.Refused(new AddonProblem(StatusCodes.Status409Conflict, AddonInstallErrors.NotRemovePending,
                     $"The addon {addonId} is not marked for removal."));
             row.RemovePending = false;
             return Change.Then(() => { });
         }, cancellationToken);
+
+    public async Task<AddonProblem?> FirstPartyRefusalAsync(string addonId, FirstPartyAction action, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(addonId);
+        if (!AddonManifestParser.IsValidId(addonId) || !FirstPartyBundleContents.IsFirstPartyId(addonId))
+            return null;
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var status = await db.AddonStates.AsNoTracking().Where(a => a.AddonId == addonId).Select(a => (AddonStatus?)a.Status)
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (status is null)
+            return NotFound(addonId);
+        if (action == FirstPartyAction.Confirm)
+            return FirstPartyProblem(addonId, "confirmed");
+        var contents = await bundle.ReadAsync(cancellationToken).ConfigureAwait(false);
+        if (contents.Retires(addonId, status.Value))
+            return null;
+        return new AddonProblem(StatusCodes.Status409Conflict, AddonInstallErrors.FirstParty,
+            $"The data of the first-party addon {addonId} can be deleted only once the server image no longer ships it.");
+    }
+
+    private static AddonProblem FirstPartyProblem(string addonId, string action) =>
+        new(StatusCodes.Status409Conflict, AddonInstallErrors.FirstParty,
+            $"The first-party addon {addonId} ships with the server image: it can be disabled but not {action}.");
 
     /// <summary>A row change: refused, nothing to save, or saved with <see cref="After"/> run after the commit.</summary>
     private sealed record Change(AddonProblem? Problem, Action? After)
@@ -203,7 +253,7 @@ public sealed class AddonAdminService(
             }
             after();
         }
-        return View(row, await TrustedAsync(db, cancellationToken).ConfigureAwait(false));
+        return View(row, await trust.ReadAsync(cancellationToken).ConfigureAwait(false));
     }
 
     private static AddonProblem NotFound(string addonId) =>
@@ -212,11 +262,7 @@ public sealed class AddonAdminService(
     private static AddonProblem Busy(string addonId) =>
         new(StatusCodes.Status409Conflict, AddonInstallErrors.Busy, $"Another change to the addon {addonId} is running.");
 
-    private static async Task<HashSet<string>> TrustedAsync(SnugshelfDbContext db, CancellationToken cancellationToken) =>
-        (await db.AddonPublisherKeys.AsNoTracking().Select(k => k.Fingerprint).ToListAsync(cancellationToken).ConfigureAwait(false))
-        .ToHashSet(StringComparer.Ordinal);
-
-    private AddonView View(AddonState row, IReadOnlySet<string> trusted)
+    private AddonView View(AddonState row, AddonTrustedKeys trusted)
     {
         var loaded = registry.Find(row.AddonId);
         var manifest = loaded?.Manifest ?? InstalledManifest(row);
@@ -246,6 +292,7 @@ public sealed class AddonAdminService(
             row.PendingVersion is null ? null : row.PendingPublisherKey is null ? AddonTrust.Unsigned : AddonTrust.Signed,
             pendingWaits,
             row.RemovePending,
+            FirstPartyBundleContents.IsFirstPartyId(row.AddonId),
             row.UpdateVersion is { } update && row.UpdateRepositoryId is { } repository ? new AddonUpdateView(update, repository) : null);
     }
     private AddonManifest? InstalledManifest(AddonState row)
@@ -255,7 +302,7 @@ public sealed class AddonAdminService(
             return null;
         try
         {
-            return AddonManifestParser.Read(folder, row.AddonId, row.InstalledVersion);
+            return AddonManifestParser.Read(folder, row.AddonId, row.InstalledVersion, firstParty: FirstPartyBundleContents.IsFirstPartyId(row.AddonId));
         }
         catch (Exception e) when (e is AddonManifestException or UnauthorizedAccessException)
         {

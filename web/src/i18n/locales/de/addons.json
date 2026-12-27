@@ -73,6 +73,8 @@
       "removePending": "Wird beim nächsten Start entfernt. Die Daten bleiben, bis du sie löschst.",
       "removePendingTag": "Entfernen vorgemerkt",
       "restartPendingTag": "Neustart nötig",
+      "firstPartyTag": "Eingebaut",
+      "firstPartyHint": "Kommt mit Snugshelf. Du kannst es deaktivieren, aber nicht entfernen.",
       "enabled": "Aktiviert",
       "remove": "Entfernen",
       "removeFor": "{{name}} entfernen",
@@ -240,6 +242,7 @@
       "key_invalid": "Das ist kein gültiger öffentlicher Ed25519-Schlüssel.",
       "key_exists": "Diesem Schlüssel wird schon vertraut.",
       "key_not_found": "Kein vertrauenswürdiger Schlüssel hat diesen Fingerabdruck.",
+      "first_party": "Dieses Addon ist in Snugshelf eingebaut. Du kannst es nur deaktivieren.",
       "not_found": "Dieses Addon ist nicht installiert.",
       "failed": "Ein Addon ist fehlgeschlagen, deshalb wurde die Änderung zurückgenommen. Deaktiviere das Addon, damit sie durchläuft.",
       "load_failed": "Ein Addon ließ sich nicht laden.",
@@ -249,6 +252,7 @@
       "update_failed": "Ein Addon-Update ist fehlgeschlagen. Die vorige Version ist wieder geladen.",
       "awaiting_confirmation": "Ein unsigniertes Addon wartet auf deine Bestätigung.",
       "package_refused": "Ein Paket im Paketordner wurde abgelehnt.",
+      "first_party_invalid": "Ein eingebautes Addon-Paket ist ungültig und wurde übersprungen.",
       "repository_unreachable": "Ein Addon-Repository ließ sich nicht lesen."
     }
   }

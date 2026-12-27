@@ -57,4 +57,113 @@
     <ProjectReference Include="../Snugshelf.Data.Sqlite/Snugshelf.Data.Sqlite.csproj" />
   </ItemGroup>
 
+  <!-- First-party bundle (D175): FirstPartyAddon items are packed into addons/first-party/ of the build and publish
+       output; empty until the snugshelf.video and snugshelf.youtube plans add their projects. -->
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup Condition="'$(FirstPartyAddonExtra)' != ''">
+    <FirstPartyAddon Include="$(FirstPartyAddonExtra)" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <_FirstPartyBundleFolder>addons/first-party/</_FirstPartyBundleFolder>
+    <_FirstPartyKeyName>first-party-key.pub</_FirstPartyKeyName>
+    <!-- Global properties of the outer build that must not reach the nested addon builds. -->
+    <_FirstPartyRemovedProperties>FirstPartyAddonExtra;SnugshelfAddonSigningKeyFile;UseArtifactsOutput;BaseOutputPath;BaseIntermediateOutputPath;OutputPath;OutDir;IntermediateOutputPath;_CommandLineDefinedOutputPath;NoBuild</_FirstPartyRemovedProperties>
+  </PropertyGroup>
+
+  <Target Name="_SnugshelfFirstPartyPaths">
+    <PropertyGroup>
+      <_FirstPartyObj>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'first-party'))</_FirstPartyObj>
+      <_FirstPartyEphemeralKeyDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'first-party-key'))</_FirstPartyEphemeralKeyDir>
+      <_FirstPartyOut>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(OutDir)', '$(_FirstPartyBundleFolder)'))</_FirstPartyOut>
+      <_FirstPartyDotnet>$(DOTNET_HOST_PATH)</_FirstPartyDotnet>
+      <_FirstPartyDotnet Condition="'$(_FirstPartyDotnet)' == ''">dotnet</_FirstPartyDotnet>
+      <_FirstPartyCli>&quot;$(_FirstPartyDotnet)&quot; &quot;$(TargetPath)&quot; addons</_FirstPartyCli>
+      <_FirstPartySigningKey Condition="'$(SnugshelfAddonSigningKeyFile)' != ''">$([System.IO.Path]::GetFullPath('$(SnugshelfAddonSigningKeyFile)', '$(MSBuildProjectDirectory)'))</_FirstPartySigningKey>
+      <_FirstPartySigningKey Condition="'$(SnugshelfAddonSigningKeyFile)' == ''">$(_FirstPartyEphemeralKeyDir)signing-key</_FirstPartySigningKey>
+    </PropertyGroup>
+  </Target>
+
+  <!-- The key: SnugshelfAddonSigningKeyFile is read where it is and never copied; without it an ephemeral key in
+       obj/first-party-key/ is created once and stays until obj/ is deleted. -->
+  <Target Name="_SnugshelfFirstPartyKey" DependsOnTargets="_SnugshelfFirstPartyPaths">
+    <Error Condition="'$(SnugshelfAddonSigningKeyFile)' != '' and !Exists('$(_FirstPartySigningKey)')"
+           Text="SnugshelfAddonSigningKeyFile names $(_FirstPartySigningKey), which does not exist." />
+    <Delete Condition="'$(SnugshelfAddonSigningKeyFile)' == '' and !Exists('$(_FirstPartySigningKey)')" Files="$(_FirstPartySigningKey).pub" />
+    <MakeDir Condition="'$(SnugshelfAddonSigningKeyFile)' == '' and !Exists('$(_FirstPartySigningKey)')" Directories="$(_FirstPartyEphemeralKeyDir)" />
+    <Exec Condition="'$(SnugshelfAddonSigningKeyFile)' == '' and !Exists('$(_FirstPartySigningKey)')"
+          Command="$(_FirstPartyCli) keygen --private &quot;$(_FirstPartySigningKey)&quot; --public &quot;$(_FirstPartySigningKey).pub&quot;"
+          StandardOutputImportance="low" />
+  </Target>
+
+  <Target Name="_SnugshelfFirstPartyProjects" DependsOnTargets="_SnugshelfFirstPartyPaths">
+    <ItemGroup>
+      <_FirstPartyProject Include="@(FirstPartyAddon->'%(FullPath)')" />
+      <_FirstPartyProject Update="@(_FirstPartyProject)" ArtifactsRoot="$(_FirstPartyObj)%(Filename)/" />
+    </ItemGroup>
+  </Target>
+
+  <!-- One batch per project. Own ArtifactsPath (and with it own obj/ and bin/ for every project of the nested build),
+       so it never races the solution build of the same project. -->
+  <Target Name="_SnugshelfPackFirstPartyAddon" Condition="'@(_FirstPartyProject)' != ''" Outputs="%(_FirstPartyProject.Identity)">
+    <PropertyGroup>
+      <_FirstPartyArtifacts>%(_FirstPartyProject.ArtifactsRoot)</_FirstPartyArtifacts>
+      <_FirstPartyNestedProperties>Configuration=$(Configuration);ArtifactsPath=$(_FirstPartyArtifacts);SnugshelfSkipFirstParty=true</_FirstPartyNestedProperties>
+      <_FirstPartyPackage>$(_FirstPartyArtifacts)package.snugaddon</_FirstPartyPackage>
+    </PropertyGroup>
+    <MSBuild Projects="@(_FirstPartyProject)" Targets="Restore"
+             Properties="$(_FirstPartyNestedProperties);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())"
+             RemoveProperties="$(_FirstPartyRemovedProperties)" />
+    <RemoveDir Directories="$(_FirstPartyArtifacts)publish" />
+    <MSBuild Projects="@(_FirstPartyProject)" Targets="Publish"
+             Properties="$(_FirstPartyNestedProperties);PublishDir=$(_FirstPartyArtifacts)publish/"
+             RemoveProperties="$(_FirstPartyRemovedProperties)" />
+    <Delete Files="$(_FirstPartyPackage)" />
+    <Exec Command="$(_FirstPartyCli) pack &quot;$(_FirstPartyArtifacts)publish&quot; --key &quot;$(_FirstPartySigningKey)&quot; --out &quot;$(_FirstPartyPackage)&quot;"
+          ConsoleToMSBuild="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_FirstPartyPackOutput" />
+    </Exec>
+    <PropertyGroup>
+      <_FirstPartyPackedId>$([System.Text.RegularExpressions.Regex]::Match('$(_FirstPartyPackOutput)', '(?:^|;)id: ([^;]+)').Groups[1].Value)</_FirstPartyPackedId>
+    </PropertyGroup>
+    <Error Condition="'$(_FirstPartyPackedId)' == ''" Text="addons pack printed no addon id for %(_FirstPartyProject.Identity)." />
+    <ItemGroup>
+      <_FirstPartyPacked Include="$(_FirstPartyPackage)" AddonId="$(_FirstPartyPackedId)" Project="%(_FirstPartyProject.Identity)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="_SnugshelfFirstPartyDuplicates" Condition="'@(_FirstPartyPacked)' != ''">
+    <Error Condition="'@(_FirstPartyPacked->Count())' != '1'"
+           Text="The first-party addon projects @(_FirstPartyPacked->'%(Project)', ' and ') have the same addon id %(_FirstPartyPacked.AddonId)." />
+  </Target>
+
+  <!-- After Build and so after the OpenAPI export (BeforeTargets="Build"). Written straight into the output folder,
+       never as content items, so the bundle never flows into projects that reference the server. -->
+  <Target Name="SnugshelfFirstPartyBundle" AfterTargets="Build" Condition="'$(SnugshelfSkipFirstParty)' != 'true'"
+          DependsOnTargets="_SnugshelfFirstPartyKey;_SnugshelfFirstPartyProjects;_SnugshelfPackFirstPartyAddon;_SnugshelfFirstPartyDuplicates">
+    <RemoveDir Directories="$(_FirstPartyOut)" />
+    <MakeDir Directories="$(_FirstPartyOut)" />
+    <Exec Command="$(_FirstPartyCli) public-key &quot;$(_FirstPartySigningKey)&quot; --out &quot;$(_FirstPartyOut)$(_FirstPartyKeyName)&quot;"
+          StandardOutputImportance="low" />
+    <Copy SourceFiles="@(_FirstPartyPacked)" DestinationFiles="@(_FirstPartyPacked->'$(_FirstPartyOut)%(AddonId).snugaddon')" />
+    <ItemGroup>
+      <FileWrites Include="$(_FirstPartyOut)$(_FirstPartyKeyName);@(_FirstPartyPacked->'$(_FirstPartyOut)%(AddonId).snugaddon')" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Publish copies the files of the build output, so both carry the same key and packages. -->
+  <Target Name="SnugshelfPublishFirstPartyBundle" AfterTargets="Publish" Condition="'$(SnugshelfSkipFirstParty)' != 'true'"
+          DependsOnTargets="_SnugshelfFirstPartyPaths">
+    <PropertyGroup>
+      <_FirstPartyPublishOut>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(PublishDir)', '$(_FirstPartyBundleFolder)'))</_FirstPartyPublishOut>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_FirstPartyOut)$(_FirstPartyKeyName)')" Text="The build output has no first-party bundle ($(_FirstPartyOut)$(_FirstPartyKeyName))." />
+    <ItemGroup>
+      <_FirstPartyBundleFile Include="$(_FirstPartyOut)*" />
+    </ItemGroup>
+    <RemoveDir Directories="$(_FirstPartyPublishOut)" />
+    <Copy SourceFiles="@(_FirstPartyBundleFile)" DestinationFolder="$(_FirstPartyPublishOut)" />
+  </Target>
+
 </Project>

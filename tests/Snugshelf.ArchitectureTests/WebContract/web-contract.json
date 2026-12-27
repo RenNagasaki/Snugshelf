@@ -177,6 +177,7 @@
       "addon.deletion_running",
       "addon.download_failed",
       "addon.failed",
+      "addon.first_party",
       "addon.hash_mismatch",
       "addon.id_reserved",
       "addon.incompatible",
@@ -203,6 +204,7 @@
     ],
     "notices": [
       "addon.awaiting_confirmation",
+      "addon.first_party_invalid",
       "addon.folder_without_state",
       "addon.handler_failed",
       "addon.load_failed",

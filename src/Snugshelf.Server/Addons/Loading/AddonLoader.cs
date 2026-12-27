@@ -13,6 +13,7 @@ using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Addons;
 using Snugshelf.Data.Lifecycle;
+using Snugshelf.Server.Addons.FirstParty;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Install;
 using Snugshelf.Server.Addons.Registries;
@@ -39,12 +40,15 @@ public sealed class AddonAwaitingConfirmationException(string reason) : AddonLoa
 /// <c>addon.load_failed</c>) or <c>loaded</c>. The checks run in a fixed order; an addon is committed to the registries
 /// only after all of them passed, so a failed addon leaves nothing registered. A folder without a row raises
 /// <c>addon.folder_without_state</c>. A pending version loads first and falls back to the installed one (scope item 10,
-/// <c>AddonLoader.Pending.cs</c>).
+/// <c>AddonLoader.Pending.cs</c>). A <c>snugshelf.*</c> row follows the first-party bundle of this start: <c>missing</c>
+/// when no bundled file names it, <c>failed</c> when only skipped files do, otherwise it loads only as the bundled package.
 /// </summary>
 public sealed partial class AddonLoader(
     AddonRegistry registry,
     IAddonServiceProviderFactory providers,
     IAddonSignatureCheck signatures,
+    IAddonTrust trust,
+    IFirstPartyBundle firstPartyBundle,
     IAddonPreLoad preLoad,
     AddonPendingPromotions promotions,
     IAddonLoaderSeam seam,
@@ -68,6 +72,14 @@ public sealed partial class AddonLoader(
     /// <summary>Folders below the addons folder that are no addon: staged packages of the installation.</summary>
     public const string PackagesFolder = "packages";
 
+    /// <summary>The <c>AddonState.Reason</c> of a <c>snugshelf.*</c> row no bundled file names (work package scope item 9).</summary>
+    public const string NotShippedReason = "The image no longer ships this addon.";
+
+    /// <summary>The <c>AddonState.Reason</c> of a <c>snugshelf.*</c> row only skipped bundled files name (work package scope item 9).</summary>
+    public const string InvalidBundledReason = "The bundled package of this addon is invalid.";
+
+    private FirstPartyBundleContents _bundle = FirstPartyBundleContents.Empty;
+
     public static string AddonsRoot(SnugshelfSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -77,6 +89,7 @@ public sealed partial class AddonLoader(
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
         await preLoad.RunAsync(cancellationToken).ConfigureAwait(false);
+        _bundle = await firstPartyBundle.ReadAsync(cancellationToken).ConfigureAwait(false);
         List<AddonState> rows;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
             rows = await db.AddonStates.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -90,6 +103,16 @@ public sealed partial class AddonLoader(
         var builtIns = new BuiltInContributionNames(builtInLibraryTypes, builtInViewKeys, builtInProviderIds, builtInLibraryViews);
         foreach (var row in rows)
         {
+            if (FirstPartyBundleContents.IsFirstPartyId(row.AddonId) && !_bundle.Names(row.AddonId))
+            {
+                await StoreAsync(row.AddonId, AddonStatus.Missing, NotShippedReason, null, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+            if (FirstPartyBundleContents.IsFirstPartyId(row.AddonId) && _bundle.Find(row.AddonId) is null)
+            {
+                await StoreAsync(row.AddonId, AddonStatus.Failed, InvalidBundledReason, null, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
             if (!row.Enabled)
             {
                 await StoreAsync(row.AddonId, AddonStatus.Disabled, null, null, cancellationToken).ConfigureAwait(false);
@@ -152,11 +175,15 @@ public sealed partial class AddonLoader(
             await FailAsync(row.AddonId, e, cancellationToken).ConfigureAwait(false);
             return;
         }
-        await CommitLoadedAsync(loaded, clearUpdateFailed: !updateFailed, cancellationToken).ConfigureAwait(false);
+        await CommitLoadedAsync(loaded, row.ContentDigest, clearUpdateFailed: !updateFailed, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Registers the addon and stores <c>loaded</c>; <c>addon.update_failed</c> clears on a successful load of a later start.</summary>
-    private async Task CommitLoadedAsync(LoadedAddon loaded, bool clearUpdateFailed, CancellationToken cancellationToken)
+    /// <summary>
+    /// Registers the addon and stores <c>loaded</c>; <c>addon.update_failed</c> clears on a successful load of a later
+    /// start, except a <c>snugshelf.*</c> notice that holds back the current bundled package while another version
+    /// loaded (work package scope item 7).
+    /// </summary>
+    private async Task CommitLoadedAsync(LoadedAddon loaded, string? loadedDigest, bool clearUpdateFailed, CancellationToken cancellationToken)
     {
         registry.Commit(loaded);
         LogLoaded(logger, loaded.Id, loaded.Manifest.Version);
@@ -164,7 +191,31 @@ public sealed partial class AddonLoader(
         if (!clearUpdateFailed)
             return;
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        if (_bundle.Find(loaded.Id) is { } package && !string.Equals(package.ContentDigest, loadedDigest, StringComparison.Ordinal)
+            && await FirstPartyUpdateFailures.HoldsBackAsync(db, loaded.Id, package.ContentDigest, cancellationToken).ConfigureAwait(false))
+            return;
         await db.AdminNotices.Where(n => n.Code == AddonErrors.UpdateFailed && n.Scope == loaded.Id).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The loader rule of a <c>snugshelf.*</c> version (work package scope item 5): it loads only as the bundled package
+    /// of this start (same content digest, stored key = the bundle key); the installed version also loads while the
+    /// bundled package is held back after it failed (scope item 7). Throws <see cref="AddonLoadException"/> otherwise.
+    /// </summary>
+    private async Task CheckFirstPartyAsync(AddonSignatureSubject subject, string version, CancellationToken cancellationToken)
+    {
+        var package = _bundle.Find(subject.AddonId)
+            ?? throw new AddonLoadException(InvalidBundledReason);
+        if (string.Equals(subject.ContentDigest, package.ContentDigest, StringComparison.Ordinal)
+            && string.Equals(subject.PublisherKey, _bundle.Key?.Fingerprint, StringComparison.Ordinal))
+            return;
+        if (!subject.Pending)
+        {
+            await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            if (await FirstPartyUpdateFailures.HoldsBackAsync(db, subject.AddonId, package.ContentDigest, cancellationToken).ConfigureAwait(false))
+                return;
+        }
+        throw new AddonLoadException($"Version {version} is not the bundled package {package.FileName} of this image.");
     }
 
     /// <summary>Whether the store upgrade of a load attempt committed: a later failure cannot fall back to the previous version.</summary>
@@ -177,6 +228,9 @@ public sealed partial class AddonLoader(
         AddonTakenNames taken, CancellationToken cancellationToken)
     {
         var folder = subject.Folder;
+        var firstParty = FirstPartyBundleContents.IsFirstPartyId(row.AddonId);
+        if (firstParty)
+            await CheckFirstPartyAsync(subject, version, cancellationToken).ConfigureAwait(false);
         var signature = await signatures.CheckAsync(subject, cancellationToken).ConfigureAwait(false);
         switch (signature.Outcome)
         {
@@ -189,7 +243,7 @@ public sealed partial class AddonLoader(
         AddonManifest manifest;
         try
         {
-            manifest = AddonManifestParser.Read(folder, row.AddonId, version);
+            manifest = AddonManifestParser.Read(folder, row.AddonId, version, firstParty);
         }
         catch (AddonManifestException e)
         {

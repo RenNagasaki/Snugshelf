@@ -5,6 +5,7 @@ addon.data_in_use	T2	src/Snugshelf.Server/Addons/Install/AddonInstallErrors.cs
 addon.deletion_running	T2	src/Snugshelf.Server/Addons/Install/AddonInstallErrors.cs
 addon.download_failed	T2	src/Snugshelf.Server/Addons/Install/AddonInstallErrors.cs
 addon.failed	T2	src/Snugshelf.Data/Addons/AddonStoreErrors.cs
+addon.first_party	T2	src/Snugshelf.Server/Addons/Install/AddonInstallErrors.cs
 addon.handler_failed	T2	src/Snugshelf.Server/Addons/AddonErrors.cs
 addon.hash_mismatch	T2	src/Snugshelf.Server/Addons/Install/AddonInstallErrors.cs
 addon.id_reserved	T2	src/Snugshelf.Server/Addons/Install/AddonInstallErrors.cs

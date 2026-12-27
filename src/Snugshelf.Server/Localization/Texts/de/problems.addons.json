@@ -62,6 +62,7 @@
   "problems.addon.no_update": "Für dieses Addon wurde kein Update gefunden. Such später noch einmal nach Updates.",
   "problems.addon.not_awaiting_confirmation": "Dieses Addon wartet auf keine Bestätigung. Lade die Seite neu.",
   "problems.addon.not_remove_pending": "Dieses Addon ist nicht zum Entfernen vorgemerkt. Lade die Seite neu.",
+  "problems.addon.first_party": "Dieses Addon ist in Snugshelf eingebaut. Du kannst es nur deaktivieren.",
   "problems.addon.repository_invalid": "Das ist kein gültiges Addon-Repository. Prüf die Adresse der Indexdatei.",
   "problems.addon.repository_exists": "Dieses Repository ist schon hinzugefügt. Nimm den vorhandenen Eintrag.",
   "problems.addon.repository_not_found": "Dieses Repository gibt es nicht. Lade die Seite neu.",

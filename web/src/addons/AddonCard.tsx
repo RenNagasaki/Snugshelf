@@ -7,7 +7,7 @@ import { IconButton } from '../ui/IconButton';
 import { useAddonCommand } from './api';
 import { Contributions } from './Contributions';
 import { DeleteDataDialog } from './DeleteDataDialog';
-import { addonName, canConfirm, canDeleteData, sourceHref, statusTone, type AddonStatus, type AddonView } from './model';
+import { addonName, canConfirm, canDeleteData, canRemove, sourceHref, statusTone, type AddonStatus, type AddonView } from './model';
 import { PasswordDialog } from './PasswordDialog';
 
 /** The versions a confirmation covers: the installed one while its status waits, the pending one while it waits. */
@@ -76,7 +76,8 @@ function Facts({ addon }: { readonly addon: AddonView }) {
 
 /**
  * One installed addon (`GET /addons` row): status, trust, facts, contributions, reason, pending version, found update
- * and removal, with the actions the row allows. `onApplyUpdate` opens the update inspection.
+ * and removal, with the actions the row allows. A first-party addon carries the "Built-in" tag and only the switch
+ * (and "Delete data" once retired). `onApplyUpdate` opens the update inspection.
  */
 export function AddonCard({ addon, onApplyUpdate }: { readonly addon: AddonView; readonly onApplyUpdate: (addon: AddonView) => void }) {
   const { t, i18n } = useTranslation();
@@ -94,6 +95,7 @@ export function AddonCard({ addon, onApplyUpdate }: { readonly addon: AddonView;
       <div className="addon-card-head">
         <h3 id={headingId}>{name}</h3>
         <StatusTag status={addon.status} />
+        {addon.firstParty && <Tag title={t('admin.addons.firstPartyHint')}>{t('admin.addons.firstPartyTag')}</Tag>}
         <Tag tone={addon.trust === 'signed' ? 'ok' : 'warn'}>{t(`admin.addons.trust.${addon.trust}`)}</Tag>
         {addon.removePending && <Tag tone="warn">{t('admin.addons.removePendingTag')}</Tag>}
         {addon.restartPending && <Tag tone="info">{t('admin.addons.restartPendingTag')}</Tag>}
@@ -144,7 +146,7 @@ export function AddonCard({ addon, onApplyUpdate }: { readonly addon: AddonView;
             {t('admin.addons.applyUpdate', { version: addon.update.version })}
           </button>
         )}
-        {addon.removePending ? (
+        {addon.removePending && !addon.firstParty ? (
           <IconButton
             icon="restore"
             label={t('admin.addons.undoRemovalFor', { name })}
@@ -154,7 +156,7 @@ export function AddonCard({ addon, onApplyUpdate }: { readonly addon: AddonView;
             }}
           />
         ) : (
-          present && (
+          canRemove(addon) && (
             <ConfirmButton
               icon="trash"
               text={t('admin.addons.remove')}

@@ -18,7 +18,10 @@
 > `2026-12-23-m8-addon-install`):** installation and updates from the volume, a URL or a repository (inspect, then
 > commit), Ed25519 publisher signatures and trusted keys, the content digest checked at every load, pending versions
 > with rollback, the update check, remove and "Delete data", `/config/addons` in backup and restore, and the addon
-> admin page (2.1, 4.2, 4.3, 6.1, 6.2, 7, 8, 10, 11). Settings forms (5.4) follow in a later plan.
+> admin page (2.1, 4.2, 4.3, 6.1, 6.2, 7, 8, 10, 11). **Built (M8, D175, plan `2026-12-25-m8-first-party-packaging`):**
+> the first-party bundle in the image, the signing CLI, the bundle key, install at every start, disable only, the
+> backup without first-party folders and the build and CI signing (4.1, 4.2, 4.3, 6.2, 7.3, 7.4, 7.5, 8, 9, 10, 11);
+> no first-party addon ships yet. Settings forms (5.4) follow in a later plan.
 
 An **addon** is a .NET package that the server loads in-process and that contributes functions through one public
 contract. First-party addons ship in the image and use only that contract; third-party addons are installed by the
@@ -411,7 +414,8 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
 }
 ```
 
-- `id`: reverse-DNS, lowercase, at most 100 characters; `snugshelf.*` is reserved for first-party addons.
+- `id`: reverse-DNS, lowercase, at most 100 characters; `snugshelf.*` is reserved for first-party addons, which reach
+  a server only through the first-party bundle of its image (7.5, D175).
 - `license`: an SPDX id from the AGPL-compatible list (section 8); others are refused.
 - `source`: where the source of exactly this version is available (AGPL-3.0 section 13; shown on About).
 - `contributes` is informative for the admin UI and the repository; what counts is what `Configure` registers. A
@@ -419,7 +423,8 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
 - `engines`: native engines the addon's views need; the admin UI shows which clients can use them.
 - **Rules as built (check "manifest valid", D161):** a JSON object; `id` matches `^[a-z0-9]+(\.[a-z0-9-]+)+$`, at most
   100 characters, equal to the `AddonState` row and the folder name, and not `snugshelf.*` for an addon loaded from
-  `/config/addons`; `version` equal to `InstalledVersion`; `contract` present (range syntax in 4.2);
+  `/config/addons` unless the row is first-party (`AddonManifestParser.Read(..., firstParty)`, D175; the loader rule of
+  4.2 then requires the bundled package); `version` equal to `InstalledVersion`; `contract` present (range syntax in 4.2);
   `minServerVersion` a version when present; `entry.assembly` a plain file name present in the folder, `entry.type` a
   public `IAddon` with a public parameterless constructor; `names.en` present; `storeSchemaVersion` an integer of at
   least 0, default 0; `names`, `descriptions` objects of texts by language.
@@ -538,6 +543,16 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
   `addon.awaiting_confirmation` (Warning, scope = addon id) instead of `addon.load_failed`. A successful load stores
   `Contributes` of the manifest next to the display data and clears `addon.update_failed` of that addon (except in the
   start that raised it). A folder of an id without a row stays and keeps raising `addon.folder_without_state`.
+- **First-party rows as built (D175):** the first-party bundle (7.5) is read and validated once after the
+  configuration preflight and before the database step (a broken bundle = exit code 78 before migrations) and cached
+  for step 8a. Pre-load step (a) commits the bundle between deleting stale version folders and the volume packages
+  (`FirstPartyPreLoad`). In (b), a `snugshelf.*` row runs before the checks: no bundled file names its id = `missing`
+  with the reason "The image no longer ships this addon." (also when disabled; folders and data stay); only a skipped
+  bundled file names it = `failed` with "The bundled package of this addon is invalid.". Otherwise check 1 also
+  requires that the version is the bundled package of this start (same content digest, signature by the bundle key),
+  else "Version <v> is not the bundled package <file> of this image."; the installed version may load while the
+  bundled package is held back after it failed (7.4). A successful load clears `addon.update_failed` of a
+  `snugshelf.*` addon only when the notice names another digest than the current bundled package.
 - **Known limit:** a load context is not collected while `System.Text.Json` caches hold addon types (the type info
   cache of `JsonSerializerOptions.Default`). Without unloading at runtime this has no effect in operation; addons
   should use their own `JsonSerializerOptions` instance.
@@ -546,6 +561,13 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
 
 - Every addon, first-party included, can be disabled by an admin (decision 11). Disabled addons are not loaded; their
   data stays.
+- **First-party addons are disable-only (D175, as built):** for a `snugshelf.*` row, remove, undo removal and confirm
+  answer 409 `addon.first_party` (checked before the password, so no counted attempt, no audit, no state change);
+  "Delete data" answers it too, except for a **retired** row: status `missing` and no bundled file of this start names
+  its id (valid or skipped). For a retired row the precondition `addon.not_removed` accepts the existing
+  `/config/addons/<id>/` folder, and the job deletes that folder after step 1 and before the row transaction of
+  step 2 (only for a `snugshelf.*` id); a failure there ends the job with `jobs.unexpected_error` and leaves every
+  row, so a rerun continues. An image that ships the addon again reinstalls it (7.5).
 - What a disabled addon means for the core is fixed per extension point in section 9.2.
 - **As built:** `PUT /api/v1/addons/{id}/enabled` sets `AddonState.Enabled` for the next start (section 10); the addon
   keeps running until then, but `IAddonAvailability` no longer counts it. `GET /api/v1/addons` reports
@@ -572,15 +594,18 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
   every neutral table row stays. Enable and disable take the same lock (409 `addon.busy`). Reinstalling the id (7.3,
   version rule) finds the row with its data and `RestorePending` again.
 - **Delete data as built (D174):** `POST /api/v1/addons/{id}/delete-data` (`deleteAddonData`, admin, body
-  `{ password }`, rate limit `auth`) checks the password (section 8), then the preconditions, probes the lock
+  `{ password }`, rate limit `auth`) refuses a non-retired `snugshelf.*` row with 409 `addon.first_party` first (D175),
+  then checks the password (section 8), then the preconditions, probes the lock
   `addon-install:{id}` (taken = 409 `addon.busy`) and enqueues the job `addon-delete-data` (target type `Addon`, target
   id = the `AddonState` row, one job per target), 202 with the job id. Refusals: 404 `addon.not_found`; 409
-  `addon.not_removed` unless the status is `missing` and `/config/addons/<id>/` is gone; 409 `addon.data_in_use` while
+  `addon.not_removed` unless the status is `missing` and `/config/addons/<id>/` is gone (a retired first-party row
+  passes with its folder, D175); 409 `addon.data_in_use` while
   libraries of the addon's library types exist (the `libraryTypes` of the stored `Contributes` that no loaded addon or
   built-in registers at this start; a row without `Contributes` counts every library whose type is not registered at
   this start) or import sources of type `<addonId>:*` that are not archived; its site text names the library count,
   the types and the source count. The job holds only `addon-install:{id}` (taken = it fails with `addon.busy`,
-  retryable), checks again, and never touches files:
+  retryable), checks again, and never touches files except the folder of a retired first-party row (4.3 above,
+  D175):
   - **Step 1, services:** each `ExternalService` row of the addon, oldest first, through `ExternalServiceChanges`
     (change kind deleted, the stored points, every content kind) in its own transaction on a fresh context; inside it
     the addon's `ExternalPendingAction` rows and the service row are deleted, and its `Sent` requests become `Failed`
@@ -788,6 +813,10 @@ Core table `AddonData`: addon id, scope (`global`, `library`, `item`, `user`, `u
   install commit takes `backup` first, so dump and folder copy never see a half-done switch. An addon of the restored
   state without its folder loads as `missing`; its restore follow-up steps run when it is installed again (7.3,
   reinstall). Backup size: up to 4 x `Addons:MaxPackageMiB` per installed or pending version folder.
+- **First-party folders (D175, as built):** the archive leaves out `/config/addons/snugshelf.*/` (write side only);
+  rows and addon store data stay in the dump. After a restore the rows point at absent folders and the start
+  reinstalls them from the image (7.5); an archive that still contains such folders restores them, and the start
+  replaces them when they differ from the bundle.
 
 ### 6.3 Neutral core tables (target of the refactor plan; rows marked built exist)
 
@@ -910,8 +939,8 @@ are core tables (`AddonRepository`, `AddonPublisherKey`, DATA_MODEL "Addons"), p
    (more than 4 x `Addons:MaxPackageMiB`, counted while streaming), `manifest_missing`, `manifest` (the rules of 4.1;
    `AddonManifestParser` also refuses a publisher above 200, a license above 64 and `names` above 4000 characters as
    stored JSON, developer decision 2026-12-23), `contributes_size` (`contributes` above 16000 characters as stored
-   JSON; the parser refuses it for install and load alike, so a loaded addon never fails on the column), `repository_entry` (7.2). An id `snugshelf.*` = 400 `addon.id_reserved` (until the first-party plan lifts
-   it); the compatibility checks of 4.2 = 400 `addon.incompatible` with the reason `contract`, `server_version` or
+   JSON; the parser refuses it for install and load alike, so a loaded addon never fails on the column), `repository_entry` (7.2). An id `snugshelf.*` = 400 `addon.id_reserved` from a volume package, a URL or a
+   repository, also when signed by the bundle key; only the first-party bundle installs it (7.5, D175); the compatibility checks of 4.2 = 400 `addon.incompatible` with the reason `contract`, `server_version` or
    `license`. For an install the manifest's `version` must also be a semantic version of `[0-9A-Za-z.+-]` with at most
    64 characters (it names the folder; else reason `manifest`). A refusal deletes the staging folder.
 3. **Signature format and content digest:** `signature.json` at the package root is
@@ -980,7 +1009,8 @@ are core tables (`AddonRepository`, `AddonPublisherKey`, DATA_MODEL "Addons"), p
   while at least one repository exists, and by `POST /addons/update-check` (202 with the job id). It reads every
   repository live; an unreachable or invalid one records `LastCheckedAt` and `LastError` and raises
   `addon.repository_unreachable` (Warning, scope = repository id), cleared by its next successful read. Per row with
-  an installed folder, without `RemovePending` and not `snugshelf.*`, the newest entry of all read repositories with a
+  an installed folder, without `RemovePending` and not `snugshelf.*` (first-party versions come only from the image,
+  7.5), the newest entry of all read repositories with a
   version above the pending (else the installed) version and a matching contract range and `minServerVersion` sets
   `UpdateVersion`, `UpdateRepositoryId`, `UpdateCheckedAt` and raises `addon.update_available` (Info, scope = addon
   id) when the found version changed; none clears both columns and the notice; a row whose update came from a
@@ -1004,6 +1034,49 @@ are core tables (`AddonRepository`, `AddonPublisherKey`, DATA_MODEL "Addons"), p
   store upgrade already committed (the stored store schema is higher than the installed manifest's
   `storeSchemaVersion`): then the pending values are promoted and the new version loads. `addon.update_failed`
   clears on the next successful load of that addon in a later start.
+- **First-party pending versions (D175):** never wait for a confirmation. A failed one is not retried: its
+  `addon.update_failed` message ends with `; content digest <hex>`, and the start does not commit a bundled package
+  whose digest an unacknowledged notice of that addon names (a new image or acknowledging the notice retries it).
+  A lower bundled version below the stored store schema is refused before its store upgrade; the installed newer
+  version keeps running, and an image rollback across a store upgrade needs a restore (D50).
+
+### 7.5 First-party bundle (D175, as built)
+
+- **Bundle:** `addons/first-party/` next to the server assembly (`/app/addons/first-party/` in the image) holds every
+  `*.snugaddon` of the image plus `first-party-key.pub` (the **bundle key**, `PublisherKey` format). Read once per
+  start through `IFirstPartyBundle` (`Addons/FirstParty`), no setting. No folder, or no packages and no key = empty
+  bundle; a key and no packages = a valid bundle without packages (the image today); packages without a key or an
+  unparsable key = exit code 78 before migrations. A package that is not a valid zip with an `addon.json` that passes the manifest rules of 4.1, is
+  not `snugshelf.*`, or shares its id with another bundled package is skipped with the admin notice
+  `addon.first_party_invalid` (Error, scope = file name, cleared at the first start where the file is fine or gone);
+  the start continues. An installer refusal of a bundled package raises the same notice.
+- **Trust:** the bundle key counts only for `snugshelf.*` rows and packages; keys in `AddonPublisherKeys` never count
+  for `snugshelf.*`; the bundle key is never such a row. One source `IAddonTrust` answers for installer, signature
+  check, pending confirmation and admin list.
+- **Install at every start (the image version always wins):** `FirstPartyPreLoad` commits each valid bundled package
+  in ordinal file name order through `AddonInstaller` (internal `AddonInspectRequest.IsFirstParty`; audit source
+  `firstParty`, user null; default package limits, independent of `Addons:MaxPackageMiB`). The installer's
+  first-party version rule: no row = install (enabled, `AddonInstalled`); another version than installed and pending
+  = pending with the rollback of 7.4, higher or lower (`AddonUpdated`); the pending version with another digest or key
+  = replaces it; back at the installed version = drops the pending one; the installed version with another digest or
+  key, an absent folder or a changed folder digest = repair in place; the pending version with an absent or changed
+  pending folder = replaces it; a `missing` row, or an absent installed folder with another bundled version, = reinstall
+  (no rollback: there is no folder to return to); a stray `RemovePending` is cleared (the start's removal step skips
+  `snugshelf.*` rows). Nothing to change =
+  409 `addon.version_not_newer`, which the step reads as "up to date" (no audit, `UpdatedAt` unchanged). A disabled
+  first-party addon still gets its pending version.
+- **Signing:** the server CLI `snugshelf addons keygen --private <file> --public <file>`, `addons public-key <private>
+  --out <file>`, `addons pack <folder> --key <private> --out <file>` (writes the root `signature.json` of 7.3 (3) and
+  re-reads the package with the extraction rules) and `addons fingerprint <public file>`; private key = PKCS#8 DER in
+  base64 (mode 0600), exit codes 64 (usage), 65 (invalid manifest, key or folder), 73 (output exists). Signing lives
+  in `Addons/Packages` next to verification.
+- **Build:** `Snugshelf.Server.csproj` lists first-party addon projects as `FirstPartyAddon` items (none yet; projects
+  live under `src/`). The target `SnugshelfFirstPartyBundle` (after `Build`) publishes each into
+  `obj/first-party/<project>/`, packs it with the freshly built server and writes `addons/first-party/` into the
+  server's own output; `SnugshelfPublishFirstPartyBundle` copies it into the publish folder. The private key comes
+  from `SnugshelfAddonSigningKeyFile` (read in place), else from `obj/first-party-key/`, created when missing (an
+  ephemeral key, kept by `dotnet clean`). Two projects with the same addon id fail the build. Image and CI signing:
+  DEPLOYMENT.md.
 
 ## 8. Trust, security and license
 
@@ -1026,7 +1099,9 @@ are core tables (`AddonRepository`, `AddonPublisherKey`, DATA_MODEL "Addons"), p
   the user exists), `AddonPublisherTrusted` and `AddonPublisherUntrusted` (`fingerprint`, `name`),
   `AddonRepositoryAdded` and `AddonRepositoryRemoved` (`repositoryId`, `url`, `name`), `AddonUnsignedConfirmed` (`addonId`,
   `version`, `pendingVersion`, `fingerprint` and `pendingFingerprint` the confirmation cleared), next to the existing
-  `AddonEnabled` and `AddonDisabled`. Untrusting a key (`DELETE /addons/keys/{fingerprint}`, no password) takes effect
+  `AddonEnabled` and `AddonDisabled`. First-party addons (D175, 7.5) are trusted through the bundle key of the image,
+  installed without an inspection screen (the image is the operator's consent) and disable-only (4.3, 409
+  `addon.first_party`). Untrusting a key (`DELETE /addons/keys/{fingerprint}`, no password) takes effect
   at the next start: its addons wait for a confirmation (7.3 (4)).
 - **License:** the server and the abstractions are AGPL-3.0; addons must be under an AGPL-3.0-compatible license:
   `AGPL-3.0-only`, `AGPL-3.0-or-later`, `GPL-3.0-only`, `GPL-3.0-or-later`, `LGPL-3.0-*`, `LGPL-2.1-or-later`,
@@ -1041,6 +1116,9 @@ are core tables (`AddonRepository`, `AddonPublisherKey`, DATA_MODEL "Addons"), p
 - CSP sources of an addon apply only to its own WebUI pages; the security headers of the API are unchanged.
 
 ## 9. First-party addons and the core
+
+First-party addons ship in the image as signed packages of the first-party bundle and reach the server through the
+install path of section 7 (7.5, D175); the plans of the table below add their projects to the bundle list.
 
 ### 9.1 The cut
 
@@ -1144,7 +1222,11 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
   or its key is no longer trusted; developer decision 2026-12-24, so a client offers "confirm" only then),
   `removePending` and `update` (`{ version, repositoryId }` or null); `status` also `installed` and
   `awaitingConfirmation`. `restartPending` per addon: `Enabled` differs from this start, status `installed`, a pending
-  removal, or a confirmed pending version of an enabled addon; the list's `restartPending` is any of them.
+  removal, or a confirmed pending version of an enabled addon; the list's `restartPending` is any of them. Since D175
+  also `firstParty` (required bool, true for `snugshelf.*`); the WebUI shows such an addon with the marker "Built-in"
+  / "Eingebaut" and without remove, undo and confirm, "Delete data" only when retired (4.3). For a `snugshelf.*`
+  row `removeAddon`, `undoAddonRemoval`, `confirmAddon` and `deleteAddonData` (except retired) answer 409
+  `addon.first_party`.
 - **`POST install/inspect`** (`inspectAddonPackage`): `{ url, sha256 }` or `{ repositoryId, addonId, version }`, 200
   with the inspection (7.3 (6)); refusals of 7.2 and 7.3.
 - **`POST install`** (`installAddon`, rate limit `auth`): `{ token, confirmUnsigned, password }`, 200 `AddonCommitted`;
@@ -1277,3 +1359,12 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
   `Requests/AddonDataDeletedTests`; `Backup/AddonBackupTests`, `Backup/BackupArchiveTests`; `Addons/Api` (every
   endpoint with its refusals, password order, audits, the non-admin 403); WebUI `web/e2e/addons.spec.ts` and
   `addons-install.spec.ts` against `page.route` stubs (the real install path is covered by the host tests).
+- **First-party bundle as built (D175):** `Server.Tests/Addons/Packages` (`AddonPackageSignerTests`,
+  `AddonsCommandTests`); `Server.Tests/Addons/FirstParty` (`FirstPartyBundleTests`, `FirstPartyBundleStartupTests`:
+  bundle states, exit code 78, skipped files); `IntegrationTests/Addons/Install/FirstPartyInstallTests` (version rule,
+  trust split, refusals from volume, URL and repository); `IntegrationTests/Addons/FirstParty` (both providers,
+  `FirstPartyHost`: `FirstPartyVersionTests`, `FirstPartyRepairTests`, `FirstPartyFailureTests`,
+  `FirstPartySeparationTests`); `Addons/Api/FirstPartyApiTests`; `Addons/DataDeletion/FirstPartyDataDeletionTests`;
+  `Backup/AddonBackupTests`; fixture `tests/Snugshelf.Addons.Fixtures.FirstParty`; WebUI vitest and
+  `web/e2e/addons.spec.ts`; build `tools/verify/first-party-pack.test.mjs`, `ci-rules.test.mjs`,
+  `dockerfile-cache.test.mjs`.

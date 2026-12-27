@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Data;
+using Snugshelf.Server.Addons.Install;
 using Snugshelf.Server.Addons.Packages;
 
 namespace Snugshelf.Server.Addons.Loading;
@@ -33,9 +34,10 @@ public interface IAddonSignatureCheck
 /// <summary>
 /// Recomputes the content digest of the folder (new, removed and changed files all count) and compares it with the
 /// stored one; a signed version needs its key still trusted, an unsigned one the admin's confirmation. A row from
-/// before the installer has no digest: it is computed and stored, so later changes are caught.
+/// before the installer has no digest: it is computed and stored, so later changes are caught. Trust comes from
+/// <see cref="IAddonTrust"/>: a <c>snugshelf.*</c> version trusts exactly the bundle key, every other exactly the trusted rows.
 /// </summary>
-public sealed class ContentSignatureCheck(IDbContextFactory<SnugshelfDbContext> contexts) : IAddonSignatureCheck
+public sealed class ContentSignatureCheck(IDbContextFactory<SnugshelfDbContext> contexts, IAddonTrust trust) : IAddonSignatureCheck
 {
     public const string FilesChanged = "The files changed since the install.";
 
@@ -68,7 +70,7 @@ public sealed class ContentSignatureCheck(IDbContextFactory<SnugshelfDbContext> 
 
         if (subject.PublisherKey is { } fingerprint)
         {
-            var trusted = await db.AddonPublisherKeys.AnyAsync(k => k.Fingerprint == fingerprint, cancellationToken).ConfigureAwait(false);
+            var trusted = (await trust.ReadAsync(cancellationToken).ConfigureAwait(false)).IsTrusted(subject.AddonId, fingerprint);
             return trusted
                 ? AddonSignatureState.Ok
                 : new AddonSignatureState(AddonSignatureOutcome.AwaitingConfirmation,

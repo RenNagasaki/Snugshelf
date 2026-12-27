@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
+using Snugshelf.Core.Configuration;
 
 namespace Snugshelf.Server.Addons.Packages;
 
@@ -10,6 +11,12 @@ public sealed record AddonPackageLimits(long MaxExtractedBytes, int MaxEntries =
 
     /// <summary>The limits for a package size limit of <paramref name="maxPackageMiB"/>: extracted total 4 x that.</summary>
     public static AddonPackageLimits ForMaxPackageMiB(int maxPackageMiB) => new(4L * maxPackageMiB * 1024 * 1024);
+
+    /// <summary>The default package size limit of ADDONS.md 7.3 in MiB (the default of <c>Addons:MaxPackageMiB</c>).</summary>
+    public static int DefaultMaxPackageMiB { get; } = new AddonsSettings().MaxPackageMiB;
+
+    /// <summary>The extraction limits for <see cref="DefaultMaxPackageMiB"/>, independent of the configured setting.</summary>
+    public static AddonPackageLimits Default { get; } = ForMaxPackageMiB(DefaultMaxPackageMiB);
 }
 
 /// <summary>Site text keys of <c>addon.package_invalid</c> the reader can return.</summary>

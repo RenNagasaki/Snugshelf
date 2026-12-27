@@ -28,6 +28,7 @@ export function addonView(over: Partial<AddonView> = {}): AddonView {
     pendingTrust: null,
     pendingAwaitingConfirmation: false,
     removePending: false,
+    firstParty: false,
     update: null,
     ...over,
   };

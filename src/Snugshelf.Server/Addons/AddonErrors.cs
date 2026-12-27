@@ -27,6 +27,12 @@ public static class AddonErrors
     /// <summary>Notice: a volume package in <c>/config/addons/packages</c> was refused; scope = file name.</summary>
     public const string PackageRefused = "addon.package_refused";
 
+    /// <summary>
+    /// Notice (Error): a package of the first-party bundle is skipped (no zip with a readable <c>addon.json</c>, not
+    /// <c>snugshelf.*</c>, or its id in two packages); scope = file name, cleared once the file is fine or gone.
+    /// </summary>
+    public const string FirstPartyInvalid = "addon.first_party_invalid";
+
     /// <summary>Notice (Warning): an addon repository could not be read; scope = repository id.</summary>
     public const string RepositoryUnreachable = "addon.repository_unreachable";
 

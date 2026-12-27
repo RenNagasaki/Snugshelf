@@ -23,6 +23,12 @@ public static partial class StartupSequence
         if (code != ExitCodes.Ok)
             return code;
 
+        // After 3) and before the database step: the first-party bundle the image ships (work package scope item 3). An
+        // image built wrong stops here, before migrations and the pre-migration backup; the result is cached for 8a.
+        code = await ReadFirstPartyBundleAsync(services, cancellationToken).ConfigureAwait(false);
+        if (code != ExitCodes.Ok)
+            return code;
+
         // 4) bis 8): Datenbank, vor einer Migration ein Backup. Den Start-Lock hält der Host danach bis zum Ende,
         // InstanceLockMonitor prüft ihn.
         var settings = services.GetRequiredService<Snugshelf.Core.Configuration.SnugshelfSettings>();
@@ -105,6 +111,20 @@ public static partial class StartupSequence
         return ExitCodes.Ok;
     }
 
+    private static async Task<int> ReadFirstPartyBundleAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await services.GetRequiredService<Addons.FirstParty.IFirstPartyBundle>().ReadAsync(cancellationToken).ConfigureAwait(false);
+            return ExitCodes.Ok;
+        }
+        catch (Addons.FirstParty.FirstPartyBundleException e)
+        {
+            LogFirstPartyBundleInvalid(services.GetRequiredService<ILoggerFactory>().CreateLogger("Snugshelf.Startup"), e.File, e.Message);
+            return ExitCodes.Config;
+        }
+    }
+
     private static bool FreezeLibraryTypes(IServiceProvider services, ILogger logger)
     {
         try
@@ -180,6 +200,9 @@ public static partial class StartupSequence
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "Startup aborted: {Error}")]
     private static partial void LogFolderError(ILogger logger, string error);
+
+    [LoggerMessage(Level = LogLevel.Critical, Message = "Startup aborted: first-party bundle file {File}: {Error}")]
+    private static partial void LogFirstPartyBundleInvalid(ILogger logger, string file, string error);
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "Startup aborted: {Error}")]
     private static partial void LogKeysUnusable(ILogger logger, Exception exception, string error);

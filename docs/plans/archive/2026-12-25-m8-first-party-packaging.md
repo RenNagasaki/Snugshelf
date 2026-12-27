@@ -1,9 +1,9 @@
 ---
 title: First-party addon packaging (M8)
-status: active
+status: done
 roadmap: "First-party addon packaging: first-party addon projects packed into signed `.snugaddon` packages (the production key in CI, an ephemeral build key without it), shipped in the image and installed at every start through the install path whenever the bundled content differs (also a downgrade), `snugshelf.*` accepted only from the bundled folder with the first-party key, first-party addons can be disabled but not removed, no data deletion and no update check for them; proven by a first-party fixture addon (split from the video/youtube item 2026-12-25)"
 roadmap_reason: 
-claims: [src/Snugshelf.Server/Addons/**, src/Snugshelf.Server/Cli/**, src/Snugshelf.Server/Startup/ExitCodes.cs, src/Snugshelf.Server/Startup/StartupSequence.cs, src/Snugshelf.Server/Backup/**, src/Snugshelf.Server/Snugshelf.Server.csproj, src/Snugshelf.Server/Localization/Texts/**, web/src/addons/**, web/src/i18n/locales/*/addons.json, web/e2e/addons.spec.ts, web/src/api/schema.gen.ts, docs/api/**, tests/Snugshelf.Server.Tests/Addons/**, tests/Snugshelf.IntegrationTests/Addons/**, tests/Snugshelf.IntegrationTests/Backup/**, tests/Snugshelf.IntegrationTests/Snugshelf.IntegrationTests.csproj, tests/Snugshelf.ArchitectureTests/ProblemCodes.inventory.txt, tests/Snugshelf.ArchitectureTests/WebContract/web-contract.json, tests/Snugshelf.ArchitectureTests/WebContractTests.cs, tests/Snugshelf.Addons.Fixtures.FirstParty/**, tests/Snugshelf.Addons.Fixtures.Shared/**, Snugshelf.slnx, Dockerfile, .gitlab-ci.yml, .gitleaksignore, tools/addons/**, tools/ci/**, tools/verify/**, docs/features/ADDONS.md, docs/DEPLOYMENT.md, docs/OPEN_QUESTIONS.md, docs/release/TESTPLAN.md]
+claims: [src/Snugshelf.Server/Addons/**, src/Snugshelf.Server/Cli/**, src/Snugshelf.Server/Startup/ExitCodes.cs, src/Snugshelf.Server/Startup/StartupSequence.cs, src/Snugshelf.Server/Backup/**, src/Snugshelf.Server/Snugshelf.Server.csproj, src/Snugshelf.Server/Localization/Texts/**, web/src/addons/**, web/src/i18n/locales/*/addons.json, web/e2e/addons.spec.ts, web/src/api/schema.gen.ts, docs/api/**, tests/Snugshelf.Server.Tests/Addons/**, tests/Snugshelf.IntegrationTests/Addons/**, tests/Snugshelf.IntegrationTests/Backup/**, tests/Snugshelf.IntegrationTests/Snugshelf.IntegrationTests.csproj, tests/Snugshelf.ArchitectureTests/ProblemCodes.inventory.txt, tests/Snugshelf.ArchitectureTests/WebContract/web-contract.json, tests/Snugshelf.ArchitectureTests/WebContractTests.cs, tests/Snugshelf.Addons.Fixtures.FirstParty/**, tests/Snugshelf.Addons.Fixtures.Shared/**, Snugshelf.slnx, Dockerfile, .gitlab-ci.yml, .gitleaksignore, tools/addons/**, tools/ci/**, tools/verify/**, docs/features/ADDONS.md, docs/DEPLOYMENT.md, docs/OPEN_QUESTIONS.md, docs/release/TESTPLAN.md, tests/Snugshelf.ArchitectureTests/Snugshelf.ArchitectureTests.csproj, docs/ARCHITECTURE.md, docs/features/DATABASE.md]
 shared: [docs/ROADMAP.md, CLAUDE.md, src/Snugshelf.Server/Addons/CLAUDE.md, src/Snugshelf.Server/CLAUDE.md, tests/CLAUDE.md, tests/fixtures.CLAUDE.md, tools/CLAUDE.md, web/src/routes/admin.CLAUDE.md, docs/README.md]
 depends_on: []
 migrations: false
@@ -53,6 +53,9 @@ Work package: [2026-12-25-m8-first-party-packaging](../workpackages/2026-12-25-m
 - `docs/DEPLOYMENT.md`
 - `docs/OPEN_QUESTIONS.md`
 - `docs/release/TESTPLAN.md`
+- `tests/Snugshelf.ArchitectureTests/Snugshelf.ArchitectureTests.csproj`
+- `docs/ARCHITECTURE.md`
+- `docs/features/DATABASE.md`
 
 Shared (bottleneck) files, change sparingly:
 - `docs/ROADMAP.md`
@@ -209,6 +212,18 @@ through the `docker-host` context (verify does this itself). Terms: "first-party
   per the API criterion; seed `snugshelf.*` rows after the host start (a seeded row without a bundled package becomes
   `missing` at start) or replace `IFirstPartyBundle` with one listing the id.
 
+### T2d: Delete data of a retired first-party addon (follow-up of wave 2)
+- Goal: scope item 8's retired case works end to end, and `GET /addons` shows the manifest data of `snugshelf.*` rows.
+- Owns: `src/Snugshelf.Server/Addons/DataDeletion/**`, `src/Snugshelf.Server/Addons/Api/AddonAdminService.cs`,
+  `tests/Snugshelf.IntegrationTests/Addons/DataDeletion/**`, `tests/Snugshelf.IntegrationTests/Addons/Api/FirstPartyApiTests.cs`.
+- Depends on: T2b, T3
+- Verify: IntegrationTests namespaces `*Addons.DataDeletion*` and `*Addons.Api*` on both providers, then quick verify.
+- Brief: found by T3: `AddonDataDeletion` refuses with `addon.not_removed` while `/config/addons/<id>/` exists, and
+  item 9 keeps the folders of a retired first-party addon, so the retired case never reached the job. For a retired
+  `snugshelf.*` row (missing, no bundled file names it) the precondition accepts the existing folder and the job
+  deletes `/config/addons/<id>/` together with the data (decided 2026-12-26; rejected: the start deleting retired
+  folders by itself). `AddonAdminService.InstalledManifest` passes `firstParty` for `snugshelf.*` rows (found by T2b).
+
 ### T4: Build target, image and CI
 - Goal: scope items 12 and 13.
 - Owns: `src/Snugshelf.Server/Snugshelf.Server.csproj`, `Dockerfile`, `.gitlab-ci.yml`, `tools/addons/**` (new),
@@ -251,7 +266,7 @@ through the `docker-host` context (verify does this itself). Terms: "first-party
 
 - Wave 1: T1, T2f, T2a, T2c (disjoint files; `TestPackages` read-only outside T1).
 - Wave 2: T2b, T3 (T2b needs T2a and T2f, T3 needs T2a; disjoint files).
-- Wave 3: T4 (needs T1 and T2f; kept after wave 2 so only one Docker and CI change runs at a time and wave 2's
+- Wave 3: T4 and T2d (disjoint files) (needs T1 and T2f; kept after wave 2 so only one Docker and CI change runs at a time and wave 2's
   quick verifies do not compete with its server builds).
 - Wave 4: T5 in the main session, with the developer's key step.
 

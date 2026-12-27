@@ -5,6 +5,7 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Notices;
 using Snugshelf.Data;
+using Snugshelf.Server.Addons.FirstParty;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Install;
 using Snugshelf.Server.Addons.Loading;
@@ -15,12 +16,15 @@ namespace Snugshelf.Server.Addons.Startup;
 
 /// <summary>
 /// The start work before the loader (ADDONS.md 4.2 step 8a, work package scope item 8), in this order: expire the
-/// staging folder, apply <c>RemovePending</c>, delete version folders that are neither installed nor pending, then
-/// inspect and commit every <c>*.snugaddon</c> in <c>/config/addons/packages/</c> as a volume package. Takes no lock of
-/// its own; the commit takes <c>backup</c> and <c>addon-install:{id}</c>, both free at start.
+/// staging folder, apply <c>RemovePending</c> (never to <c>snugshelf.*</c> rows), delete version folders that are neither installed nor pending, commit
+/// the first-party bundle (<see cref="FirstPartyPreLoad"/>), then inspect and commit every <c>*.snugaddon</c> in
+/// <c>/config/addons/packages/</c> as a volume package. Takes no lock of its own; the commit takes <c>backup</c> and
+/// <c>addon-install:{id}</c>, both free at start.
 /// </summary>
 public sealed partial class AddonPreLoad(
     IAddonInstaller installer,
+    FirstPartyPreLoad firstParty,
+    IAddonTrust trust,
     IDbContextFactory<SnugshelfDbContext> contexts,
     IAdminNotices notices,
     SnugshelfSettings settings,
@@ -44,13 +48,16 @@ public sealed partial class AddonPreLoad(
         installer.ExpireStaging();
         await ApplyRemovalsAsync(cancellationToken).ConfigureAwait(false);
         await DeleteStaleVersionFoldersAsync(cancellationToken).ConfigureAwait(false);
+        await firstParty.RunAsync(cancellationToken).ConfigureAwait(false);
         await ProcessPackagesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task ApplyRemovalsAsync(CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var rows = await db.AddonStates.Where(a => a.RemovePending).ToListAsync(cancellationToken).ConfigureAwait(false);
+        // A first-party row cannot be removed (scope item 8); the first-party step clears a stray flag without the folder going.
+        var rows = (await db.AddonStates.Where(a => a.RemovePending).ToListAsync(cancellationToken).ConfigureAwait(false))
+            .Where(a => !FirstPartyBundleContents.IsFirstPartyId(a.AddonId)).ToList();
         if (rows.Count == 0)
             return;
         var now = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
@@ -175,7 +182,7 @@ public sealed partial class AddonPreLoad(
         var rows = await db.AddonStates.AsNoTracking()
             .Where(a => a.ContentDigest == digest || a.PendingContentDigest == digest)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var trusted = await db.AddonPublisherKeys.AsNoTracking().Select(k => k.Fingerprint).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var trusted = await trust.ReadAsync(cancellationToken).ConfigureAwait(false);
         foreach (var row in rows.Where(r => r.Status != AddonStatus.Failed && !r.RemovePending))
         {
             if (row.ContentDigest == digest && Directory.Exists(VersionFolder(row.AddonId, row.InstalledVersion)))

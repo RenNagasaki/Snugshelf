@@ -41,10 +41,14 @@ internal sealed class DataDeletionHost : IAsyncDisposable
 
     public string AddonsRoot => AddonFixtures.AddonsRoot(Db);
 
-    public static async Task<DataDeletionHost> StartAsync(DatabaseKind kind, PostgresFixture postgres)
+    public static async Task<DataDeletionHost> StartAsync(DatabaseKind kind, PostgresFixture postgres, Action<IServiceCollection>? services = null)
     {
         var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
-        var host = await AddonFixtures.StartAsync(db, s => s.AddAddonDataDeletion());
+        var host = await AddonFixtures.StartAsync(db, s =>
+        {
+            s.AddAddonDataDeletion();
+            services?.Invoke(s);
+        });
         // The seeded queued jobs have no handler: read by the scheduler's start load they would run and fail.
         await host.Host.Services.GetRequiredService<JobScheduler>().Accepting.WaitAsync(Ct);
         return new DataDeletionHost(host);

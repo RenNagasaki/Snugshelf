@@ -11,6 +11,7 @@
     <ProjectReference Include="../Snugshelf.Addons.Fixtures.Old/Snugshelf.Addons.Fixtures.Old.csproj" AddonFixture="Old" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="../Snugshelf.Addons.Fixtures.New/Snugshelf.Addons.Fixtures.New.csproj" AddonFixture="New" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="../Snugshelf.Addons.Fixtures.Full/Snugshelf.Addons.Fixtures.Full.csproj" AddonFixture="Full" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../Snugshelf.Addons.Fixtures.FirstParty/Snugshelf.Addons.Fixtures.FirstParty.csproj" AddonFixture="FirstParty" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="../Snugshelf.Addons.Fixtures.Throws/Snugshelf.Addons.Fixtures.Throws.csproj" AddonFixture="Throws" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="../Snugshelf.Addons.Fixtures.Future/Snugshelf.Addons.Fixtures.Future.csproj" AddonFixture="Future" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="../Snugshelf.Addons.Fixtures.Leaky/Snugshelf.Addons.Fixtures.Leaky.csproj" AddonFixture="Leaky" ReferenceOutputAssembly="false" Private="false" />

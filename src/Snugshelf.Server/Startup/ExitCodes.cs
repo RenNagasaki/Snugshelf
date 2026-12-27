@@ -10,6 +10,8 @@ public static class ExitCodes
     public const int Usage = 64;
     /// <summary>Schema-Stand passt nicht: ausstehende Migrationen bei <c>AutoMigrate=false</c> oder in der CLI, neueres Schema als das Image (D50).</summary>
     public const int SchemaMismatch = 65;
+    /// <summary>CLI <c>addons</c>: invalid manifest, key or folder (EX_DATAERR, the value of <see cref="SchemaMismatch"/>).</summary>
+    public const int DataError = 65;
     /// <summary>Eigenes TLS-Zertifikat nicht lesbar oder ohne privaten Schlüssel (Startschritt 14, M0 T9).</summary>
     public const int CertificateUnusable = 66;
     /// <summary>Datenbank nicht erreichbar (Startschritt 4).</summary>

@@ -48,6 +48,11 @@ public static class CliDispatcher
             return await KeysCommand.RunAsync([.. args.Skip(1)], configuration, output, error, cancellationToken).ConfigureAwait(false);
         }
 
+        if (command == "addons")
+        {
+            return await AddonsCommand.RunAsync([.. args.Skip(1)], output, error, cancellationToken).ConfigureAwait(false);
+        }
+
         if (command is "help")
         {
             await output.WriteLineAsync(Usage).ConfigureAwait(false);
@@ -78,6 +83,14 @@ public static class CliDispatcher
           keys rotate --now [--keep-logins]
                         Replace the signing keys immediately while the server is stopped (ends all sign-ins
                         unless --keep-logins).
+          addons keygen --private <file> --public <file>
+                        Write a new Ed25519 key pair for signing addon packages.
+          addons public-key <private file> --out <file>
+                        Write the public half of a private signing key.
+          addons pack <folder> --key <private file> --out <file>
+                        Sign an addon folder into a .snugaddon package.
+          addons fingerprint <public file>
+                        Print the fingerprint of a public key.
           help          Show this text.
         """;
 }

@@ -54,6 +54,9 @@ variables:
   DOTNET_NOLOGO: "1"
   NUGET_PACKAGES: $CI_PROJECT_DIR/.nuget/packages
   npm_config_cache: $CI_PROJECT_DIR/.npm
+  # Public fingerprint of the production first-party signing key (D175): build:image on the default branch and on tags
+  # fails unless the image's bundle key has it.
+  SNUGSHELF_FIRST_PARTY_KEY_FINGERPRINT: "5300d744e8f94fda0914187b169ead5942cb83cdc6cd5c335853aac9d9831571"
 
 .nuget-cache:
   cache:
@@ -313,6 +316,9 @@ license:check:
   extends: .nuget-cache
   image: mcr.microsoft.com/dotnet/sdk:10.0
   needs: []
+  # tools/verify/first-party-pack.test.mjs builds the server three times in its own temp folder (24 s locally on
+  # 2026-12-26 with a warm NuGet cache; a cold runner builds several times slower).
+  timeout: 30m
   before_script:
     - ./tools/ci/install-node.sh
   script:
@@ -401,6 +407,27 @@ build:image:
         SOURCE_URL="${SNUGSHELF_SOURCE_URL:-}"
       fi
       echo "VERSION=$VERSION SOURCE_URL=${SOURCE_URL:-<csproj>}"
+    - |
+      # First-party signing key (D175): the protected file variable SNUGSHELF_ADDON_SIGNING_KEY reaches only protected
+      # refs. The default branch and tags must sign with it and pin its fingerprint; other branches without it sign
+      # with an ephemeral key (such an image never runs as production).
+      KEY_FINGERPRINT=
+      SIGNING_SECRET=
+      if [ -n "$SNUGSHELF_ADDON_SIGNING_KEY" ]; then
+        SIGNING_SECRET="id=addon_signing_key,src=$SNUGSHELF_ADDON_SIGNING_KEY"
+      fi
+      if [ -n "$CI_COMMIT_TAG" ] || [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        if [ -z "$SNUGSHELF_ADDON_SIGNING_KEY" ] || [ ! -s "$SNUGSHELF_ADDON_SIGNING_KEY" ]; then
+          echo "ERROR: SNUGSHELF_ADDON_SIGNING_KEY (protected file variable) is missing on ${CI_COMMIT_TAG:-$CI_COMMIT_BRANCH}"
+          exit 1
+        fi
+        case "$SNUGSHELF_FIRST_PARTY_KEY_FINGERPRINT" in
+          ''|TBD) echo "ERROR: SNUGSHELF_FIRST_PARTY_KEY_FINGERPRINT is not pinned in .gitlab-ci.yml"; exit 1 ;;
+        esac
+        KEY_FINGERPRINT="$SNUGSHELF_FIRST_PARTY_KEY_FINGERPRINT"
+      fi
+      if [ -n "$SIGNING_SECRET" ]; then KEY_SOURCE="SNUGSHELF_ADDON_SIGNING_KEY"; else KEY_SOURCE="ephemeral"; fi
+      echo "first-party signing key: $KEY_SOURCE, expected fingerprint: ${KEY_FINGERPRINT:-<none>}"
     # Cache-Export und Image-Push nacheinander, nicht in einem Aufruf: Gleichzeitig ließ buildkit am 2026-11-18
     # zweimal das amd64-Manifest aus (kein PUT im Registry-Log), die Registry wies dann das Attestation-Manifest
     # mit MANIFEST_BLOB_UNKNOWN ab (#488, #489). Der zweite Aufruf nimmt alles aus dem Cache des Builders.
@@ -410,6 +437,8 @@ build:image:
         docker buildx build --platform linux/amd64,linux/arm64 \
           --build-arg VERSION="$VERSION" --build-arg SOURCE_REVISION="$CI_COMMIT_SHA" \
           --build-arg SOURCE_URL="$SOURCE_URL" \
+          --build-arg FIRST_PARTY_KEY_FINGERPRINT="$KEY_FINGERPRINT" \
+          ${SIGNING_SECRET:+--secret "$SIGNING_SECRET"} \
           --label org.opencontainers.image.source="$CI_PROJECT_URL" \
           --cache-from type=registry,ref="$IMAGE:buildcache" "$@" .
       }

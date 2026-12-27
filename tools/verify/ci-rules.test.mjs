@@ -2,7 +2,9 @@
 // Rules the CI must keep so that the repo may carry `ci-verify: full` (rules/verify.md > CI modes): every job that
 // publishes, mirrors or deploys needs the whole test chain, and the backend jobs skip only on a green record.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -248,4 +250,72 @@ test('openapi:breaking blocks the chain in every pipeline and checks the pinned 
   assert.deepEqual(main.script, ['node tools/ci/openapi-breaking.mjs parent']);
   const dependents = Object.entries(jobs).filter(([, job]) => needNames(job).includes('openapi:breaking:main')).map(([name]) => name);
   assert.deepEqual(dependents, [], 'no job may wait for the non-blocking openapi:breaking:main');
+});
+
+const scriptText = (job) => (job.script ?? []).map(String);
+
+test('build:image builds only through build(), which passes the signing secret and the expected key fingerprint', () => {
+  const script = scriptText(jobs['build:image']);
+  const builds = script.join('\n').match(/docker buildx build/g) ?? [];
+  assert.equal(builds.length, 1, 'every docker buildx build call must go through build()');
+  const fn = script.find((entry) => entry.includes('build() {'));
+  assert.ok(fn, 'build:image has no build() function');
+  assert.match(fn, /docker buildx build [^}]*\$\{SIGNING_SECRET:\+--secret "\$SIGNING_SECRET"\}/);
+  assert.match(fn, /docker buildx build [^}]*--build-arg FIRST_PARTY_KEY_FINGERPRINT="\$KEY_FINGERPRINT"/);
+  const calls = fn.split('\n').filter((line) => /^\s*(build |.*\bbuild --)/.test(line) && !line.includes('docker buildx build'));
+  assert.ok(calls.length >= 2, `expected the cache and the push call of build(), found ${calls.length}`);
+});
+
+test('the pinned first-party key fingerprint is TBD or a SHA-256 hex', () => {
+  assert.match(String(config.variables.SNUGSHELF_FIRST_PARTY_KEY_FINGERPRINT), /^(TBD|[0-9a-f]{64})$/);
+});
+
+/** Runs the signing-key entry of build:image in sh and returns its exit code and the values it hands to build(). */
+function signingRule(env) {
+  const entry = scriptText(jobs['build:image']).find((e) => e.includes('SIGNING_SECRET=') && e.includes('KEY_FINGERPRINT='));
+  assert.ok(entry, 'build:image has no signing-key entry');
+  const r = spawnSync('sh', ['-c', `${entry}\nprintf '%s|%s' "$KEY_FINGERPRINT" "$SIGNING_SECRET"`], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, CI_DEFAULT_BRANCH: 'main', ...env },
+  });
+  return { status: r.status, values: r.status === 0 ? r.stdout.split('\n').at(-1) : null, output: r.stdout + r.stderr };
+}
+
+test('build:image requires the signing key and a pinned fingerprint on the default branch and on tags, other branches may go without', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ci-rules-key-'));
+  try {
+    const key = join(dir, 'key');
+    writeFileSync(key, 'not a real key\n');
+    const empty = join(dir, 'empty');
+    writeFileSync(empty, '');
+    const fp = 'a'.repeat(64);
+    const cases = [
+      [{ CI_COMMIT_BRANCH: 'feature' }, 0, '|'],
+      [{ CI_COMMIT_BRANCH: 'feature', SNUGSHELF_ADDON_SIGNING_KEY: key, SNUGSHELF_FIRST_PARTY_KEY_FINGERPRINT: fp }, 0, `|id=addon_signing_key,src=${key}`],
+      [{ CI_COMMIT_BRANCH: 'main', SNUGSHELF_FIRST_PARTY_KEY_FINGERPRINT: fp }, 1, null],
+      [{ CI_COMMIT_BRANCH: 'main', SNUGSHELF_ADDON_SIGNING_KEY: empty, SNUGSHELF_FIRST_PARTY_KEY_FINGERPRINT: fp }, 1, null],
+      [{ CI_COMMIT_BRANCH: 'main', SNUGSHELF_ADDON_SIGNING_KEY: key, SNUGSHELF_FIRST_PARTY_KEY_FINGERPRINT: 'TBD' }, 1, null],
+      [{ CI_COMMIT_BRANCH: 'main', SNUGSHELF_ADDON_SIGNING_KEY: key }, 1, null],
+      [{ CI_COMMIT_BRANCH: 'main', SNUGSHELF_ADDON_SIGNING_KEY: key, SNUGSHELF_FIRST_PARTY_KEY_FINGERPRINT: fp }, 0, `${fp}|id=addon_signing_key,src=${key}`],
+      [{ CI_COMMIT_TAG: 'v1.0.0', SNUGSHELF_FIRST_PARTY_KEY_FINGERPRINT: fp }, 1, null],
+      [{ CI_COMMIT_TAG: 'v1.0.0', SNUGSHELF_ADDON_SIGNING_KEY: key, SNUGSHELF_FIRST_PARTY_KEY_FINGERPRINT: 'TBD' }, 1, null],
+      [{ CI_COMMIT_TAG: 'v1.0.0', SNUGSHELF_ADDON_SIGNING_KEY: key, SNUGSHELF_FIRST_PARTY_KEY_FINGERPRINT: fp }, 0, `${fp}|id=addon_signing_key,src=${key}`],
+    ];
+    for (const [env, status, values] of cases) {
+      const result = signingRule(env);
+      assert.equal(result.status, status, `${JSON.stringify(env)}: ${result.output}`);
+      assert.equal(result.values, values, JSON.stringify(env));
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('license:check runs the tools tests in full with dotnet, so first-party-pack.test.mjs is not skipped in CI, under its own timeout', () => {
+  const job = jobs['license:check'];
+  assert.match(job.image, /^mcr\.microsoft\.com\/dotnet\/sdk:/);
+  assert.ok(scriptText(job).some((line) => line.includes('node --test') && line.includes('"tools/verify/*.test.mjs"')));
+  assert.ok(!JSON.stringify(job).includes('VERIFY_LEVEL'), 'license:check must not set VERIFY_LEVEL');
+  assert.match(String(job.timeout), /^\d+m$/);
+  assert.ok(Number.parseInt(job.timeout, 10) > 15, 'license:check keeps the default 15m timeout');
 });

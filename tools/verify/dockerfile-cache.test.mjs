@@ -40,7 +40,7 @@ export function runsInvalidatedByArgs(dockerfile, perBuildArgs) {
 
 test('build args of the CI are found', () => {
   const ci = readFileSync(join(root, '.gitlab-ci.yml'), 'utf8');
-  assert.deepEqual(buildArgNames(ci).sort(), ['SOURCE_REVISION', 'SOURCE_URL', 'VERSION']);
+  assert.deepEqual(buildArgNames(ci).sort(), ['FIRST_PARTY_KEY_FINGERPRINT', 'SOURCE_REVISION', 'SOURCE_URL', 'VERSION']);
 });
 
 test('no RUN in the Dockerfile follows a per-build ARG it does not use', () => {
@@ -57,4 +57,53 @@ test('the check flags an unused ARG, accepts a used one and resets at FROM', () 
   assert.deepEqual(runsInvalidatedByArgs('FROM a\nARG VERSION\nFROM b\nRUN apt-get install x', args), []);
   assert.deepEqual(runsInvalidatedByArgs('FROM a\nRUN apt-get install x\nARG VERSION\nLABEL v=$VERSION', args), []);
   assert.deepEqual(runsInvalidatedByArgs('FROM a\nARG OTHER\nRUN x', args), []);
+});
+
+/** Instructions with continuation lines joined and comments dropped, each with the name of its stage. */
+export function instructions(dockerfile) {
+  let stage = '';
+  return dockerfile.replace(/\\\r?\n/g, ' ').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((line) => {
+    const from = /^FROM\s+.*\sAS\s+(\S+)\s*$/i.exec(line);
+    if (/^FROM\s/i.test(line)) stage = from ? from[1] : '';
+    return { stage, line };
+  });
+}
+
+const SECRET_MOUNT = 'RUN --mount=type=secret,id=addon_signing_key ';
+
+test('the signing key secret is mounted only by the publish RUN of the build stage, never copied or kept', () => {
+  const all = instructions(readFileSync(join(root, 'Dockerfile'), 'utf8'));
+  const mentions = all.filter((i) => /addon_signing_key|\/run\/secrets/.test(i.line));
+  assert.equal(mentions.length, 1, mentions.map((i) => i.line.slice(0, 80)).join('\n'));
+  const [run] = mentions;
+  assert.equal(run.stage, 'build');
+  assert.ok(run.line.startsWith(SECRET_MOUNT), run.line.slice(0, 80));
+  assert.match(run.line, /dotnet publish src\/Snugshelf\.Server\/Snugshelf\.Server\.csproj /);
+  assert.match(run.line, /if \[ -f "\$signing_key" \]; then signing_property="\/p:SnugshelfAddonSigningKeyFile=\$signing_key"/);
+  assert.doesNotMatch(run.line, /\b(cp|mv|cat|install)\b[^;&]*\$signing_key/);
+});
+
+test('FIRST_PARTY_KEY_FINGERPRINT is declared only in the build stage and fails the publish RUN on another bundle key', () => {
+  const all = instructions(readFileSync(join(root, 'Dockerfile'), 'utf8'));
+  const declared = all.filter((i) => /^ARG\s+FIRST_PARTY_KEY_FINGERPRINT\b/.test(i.line));
+  assert.deepEqual(declared.map((i) => i.stage), ['build']);
+  const used = all.filter((i) => i.line.includes('FIRST_PARTY_KEY_FINGERPRINT') && !i.line.startsWith('ARG'));
+  assert.equal(used.length, 1);
+  const [run] = used;
+  assert.ok(run.line.startsWith(SECRET_MOUNT), 'the check is not part of the publish RUN');
+  const publish = run.line.indexOf('dotnet publish');
+  const check = run.line.indexOf('addons fingerprint /app/addons/first-party/first-party-key.pub');
+  assert.ok(publish >= 0 && check > publish, 'the fingerprint check does not follow the publish');
+  assert.match(run.line, /if \[ -n "\$FIRST_PARTY_KEY_FINGERPRINT" \]; then/);
+  assert.match(run.line, /if \[ "\$actual" != "\$FIRST_PARTY_KEY_FINGERPRINT" \]; then [^;]*; exit 1;/);
+});
+
+test('instructions() names the stage of every instruction', () => {
+  const all = instructions('FROM a AS one\nRUN x \\\n  y\n# c\nFROM b\nARG Z');
+  assert.deepEqual(all, [
+    { stage: 'one', line: 'FROM a AS one' },
+    { stage: 'one', line: 'RUN x    y' },
+    { stage: '', line: 'FROM b' },
+    { stage: '', line: 'ARG Z' },
+  ]);
 });

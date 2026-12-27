@@ -9,6 +9,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Addons;
+using Snugshelf.Server.Addons.Loading;
 using Snugshelf.Server.Addons.Registries;
 
 namespace Snugshelf.IntegrationTests.Addons;
@@ -114,7 +115,7 @@ public sealed class LoaderTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task A_reserved_first_party_id_fails_the_addon(DatabaseKind kind)
+    public async Task A_first_party_row_from_the_config_folder_is_missing_because_only_the_bundle_ships_first_party_addons(DatabaseKind kind)
     {
         var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
         var reserved = AddonFixture.Full with { Id = "snugshelf.fixture" };
@@ -124,7 +125,12 @@ public sealed class LoaderTests(PostgresFixture postgres)
 
         await using var host = await AddonFixtures.StartAsync(db);
 
-        await AssertFailedAsync(host, reserved, "uses the prefix 'snugshelf.', which is reserved", AddonFixture.Old);
+        var state = await AddonFixtures.StateAsync(db, reserved.Id);
+        Assert.Equal((AddonStatus.Missing, AddonLoader.NotShippedReason), (state.Status, state.Reason));
+        Assert.Empty(await host.NoticesAsync(AddonErrors.LoadFailed));
+        Assert.Equal([AddonFixture.Old.Id], host.Host.Services.GetRequiredService<AddonRegistry>().Addons.Select(a => a.Id));
+        Assert.Equal(HttpStatusCode.NotFound, (await host.AddonAsync(HttpMethod.Get, reserved.Id, "info")).StatusCode);
+        Assert.True(Directory.Exists(AddonFixtures.Folder(db, reserved)));
     }
 
     [Theory]

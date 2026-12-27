@@ -11,6 +11,7 @@ using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Integrations;
 using Snugshelf.Data.Security;
+using Snugshelf.Server.Addons.FirstParty;
 using Snugshelf.Server.Addons.Install;
 using Snugshelf.Server.Jobs;
 
@@ -23,7 +24,9 @@ namespace Snugshelf.Server.Addons.DataDeletion;
 /// it): its pending actions, the row, and its <c>Sent</c> requests become <c>Failed</c> with <c>addon.data_deleted</c>;
 /// a refusal or a held participant lock fails the job with <c>addon.deletion_running</c> and leaves the rest for a rerun.
 /// Step 2 rewrites the notification switches per user, then deletes the remaining rows in one transaction (queued jobs
-/// of the addon end <c>Interrupted</c> with <c>addon.job_data_deleted</c>) and audits <c>AddonDataDeleted</c>. Files are never touched.
+/// of the addon end <c>Interrupted</c> with <c>addon.job_data_deleted</c>) and audits <c>AddonDataDeleted</c>. Files are
+/// touched only for a retired first-party addon: its <c>/config/addons/&lt;id&gt;/</c> is deleted before step 2's
+/// transaction, so a failed folder deletion leaves every row of step 2 for a rerun.
 /// </summary>
 public sealed partial class AddonDeleteDataJob(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -58,6 +61,7 @@ public sealed partial class AddonDeleteDataJob(
         {
             await DeleteServicesAsync(addonId, counts, cancellationToken).ConfigureAwait(false);
             await RewritePrefsAsync(addonId, counts, cancellationToken).ConfigureAwait(false);
+            DeleteFirstPartyFolder(addonId);
             await DeleteRestAsync(stateId, addonId, userId, counts, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception) when (counts.Services > 0 && !counts.Complete)
@@ -86,6 +90,14 @@ public sealed partial class AddonDeleteDataJob(
         var problem = row is null ? AddonDataDeletion.NotFound(addonId) : await checks.RefusalAsync(db, row, cancellationToken).ConfigureAwait(false);
         if (problem is not null)
             throw new JobFailedException(problem.Code, problem.Message);
+    }
+
+    /// <summary>The checks under the held lock let only a retired first-party row keep its folder; the id test is a second guard.</summary>
+    private void DeleteFirstPartyFolder(string addonId)
+    {
+        var folder = checks.Folder(addonId);
+        if (FirstPartyBundleContents.IsFirstPartyId(addonId) && Directory.Exists(folder))
+            Directory.Delete(folder, recursive: true);
     }
 
     /// <summary>Step 1: one service per protocol call, each on a fresh context, oldest first.</summary>

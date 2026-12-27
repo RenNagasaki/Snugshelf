@@ -101,7 +101,8 @@ public static class BackupArchive
     /// <summary>
     /// Schreibt ein Archiv aus <paramref name="dumpFile"/> und den Dateien in <paramref name="keysDirectory"/> und
     /// <paramref name="avatarsDirectory"/> (beide dürfen fehlen). With <see cref="BackupManifest.Addons"/> also the tree of
-    /// <paramref name="addonsDirectory"/>, streamed from the folder, without <c>packages/</c> and top-level <c>.</c>-folders.
+    /// <paramref name="addonsDirectory"/>, streamed from the folder, without <c>packages/</c>, top-level <c>.</c>-folders and first-party folders
+    /// (<c>snugshelf.*</c>, reinstalled from the image after a restore, D175).
     /// </summary>
     public static async Task WriteAsync(
         Stream destination, BackupManifest manifest, string dumpFile, string? keysDirectory, string? avatarsDirectory, string? addonsDirectory,
@@ -162,7 +163,7 @@ public static class BackupArchive
         var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false };
         var files = Directory.EnumerateFiles(directory, "*", options)
             .Select(file => Path.GetRelativePath(directory, file).Replace(Path.DirectorySeparatorChar, '/'))
-            .Where(IsArchivedAddonPath)
+            .Where(relative => IsArchivedAddonPath(relative) && !relative.StartsWith(AddonManifestParser.ReservedIdPrefix, StringComparison.Ordinal))
             .Order(StringComparer.Ordinal);
         foreach (var relative in files)
             await tar.WriteEntryAsync(Path.Combine(directory, relative), AddonsFolder + "/" + relative, cancellationToken).ConfigureAwait(false);

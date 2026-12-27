@@ -81,6 +81,7 @@ public sealed class WebContractTests
             Notices = Sorted([
                 AddonErrors.LoadFailed, AddonErrors.FolderWithoutState, AddonErrors.HandlerFailed, AddonErrors.UpdateAvailable,
                 AddonErrors.UpdateFailed, AddonErrors.AwaitingConfirmation, AddonErrors.PackageRefused, AddonErrors.RepositoryUnreachable,
+                AddonErrors.FirstPartyInvalid,
             ]),
         },
         CleanupVocabulary = CleanupConditions.Vocabulary,

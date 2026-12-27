@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addonName, addonStatuses, canConfirm, canDeleteData, contributionEntries, sourceHref, statusTone } from './model';
+import { addonName, addonStatuses, canConfirm, canDeleteData, canRemove, contributionEntries, sourceHref, statusTone } from './model';
 import { addonView } from './testAddons';
 
 describe('addon model', () => {
@@ -22,12 +22,22 @@ describe('addon model', () => {
     expect(canConfirm(addonView({ pendingVersion: '1.5.0', pendingTrust: 'unsigned', pendingAwaitingConfirmation: true }))).toBe(true);
     expect(canConfirm(addonView({ pendingVersion: '1.5.0', pendingTrust: 'unsigned', pendingAwaitingConfirmation: false }))).toBe(false);
     expect(canConfirm(addonView())).toBe(false);
+    expect(canConfirm(addonView({ firstParty: true, status: 'awaitingConfirmation', pendingVersion: '1.5.0', pendingAwaitingConfirmation: true }))).toBe(false);
+  });
+
+  it('offers removal for a present third-party addon only', () => {
+    expect(canRemove(addonView())).toBe(true);
+    expect(canRemove(addonView({ status: 'failed' }))).toBe(true);
+    expect(canRemove(addonView({ status: 'missing' }))).toBe(false);
+    expect(canRemove(addonView({ id: 'snugshelf.fixture', firstParty: true }))).toBe(false);
   });
 
   it('offers data deletion for a missing addon that is not waiting for its removal', () => {
     expect(canDeleteData(addonView({ status: 'missing' }))).toBe(true);
     expect(canDeleteData(addonView({ status: 'missing', removePending: true }))).toBe(false);
     expect(canDeleteData(addonView({ status: 'disabled' }))).toBe(false);
+    expect(canDeleteData(addonView({ firstParty: true, status: 'missing' }))).toBe(true);
+    expect(canDeleteData(addonView({ firstParty: true, status: 'disabled' }))).toBe(false);
   });
 
   it('lists contributions with values, sorted by key', () => {

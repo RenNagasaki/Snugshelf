@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Notices;
 using Snugshelf.Data;
+using Snugshelf.Server.Addons.FirstParty;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Install;
 using Snugshelf.Server.Addons.Registries;
@@ -78,30 +79,22 @@ public sealed partial class AddonLoader
             await FailAsync(row.AddonId, e, cancellationToken).ConfigureAwait(false);
             return (null, false);
         }
-        await CommitLoadedAsync(loaded, clearUpdateFailed: true, cancellationToken).ConfigureAwait(false);
+        await CommitLoadedAsync(loaded, row.PendingContentDigest, clearUpdateFailed: true, cancellationToken).ConfigureAwait(false);
         promotions.Add(row.AddonId, pending);
         return (null, false);
     }
 
     /// <summary>The rule of the installer's confirmation (<see cref="AddonPendingConfirmation"/>) against the keys trusted now.</summary>
-    private async Task<bool> PendingConfirmedAsync(AddonState row, CancellationToken cancellationToken)
-    {
-        string[] trusted = [];
-        if (row.PendingPublisherKey is { } fingerprint && !row.PendingUnsignedConfirmed)
-        {
-            await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-            if (await db.AddonPublisherKeys.AnyAsync(k => k.Fingerprint == fingerprint, cancellationToken).ConfigureAwait(false))
-                trusted = [fingerprint];
-        }
-        return !AddonPendingConfirmation.Waits(row, trusted);
-    }
+    private async Task<bool> PendingConfirmedAsync(AddonState row, CancellationToken cancellationToken) =>
+        !AddonPendingConfirmation.Waits(row, await trust.ReadAsync(cancellationToken).ConfigureAwait(false));
 
     /// <summary>The installed version's <c>storeSchemaVersion</c>; <see cref="int.MaxValue"/> when its manifest cannot be read.</summary>
     private static int InstalledStoreSchema(AddonState row, string root)
     {
         try
         {
-            return AddonManifestParser.Read(Path.Combine(root, row.AddonId, row.InstalledVersion), row.AddonId, row.InstalledVersion).StoreSchemaVersion;
+            return AddonManifestParser.Read(Path.Combine(root, row.AddonId, row.InstalledVersion), row.AddonId, row.InstalledVersion,
+                FirstPartyBundleContents.IsFirstPartyId(row.AddonId)).StoreSchemaVersion;
         }
         catch (AddonManifestException)
         {
@@ -121,10 +114,14 @@ public sealed partial class AddonLoader
         ClearPending(row);
     }
 
-    /// <summary>Clears the pending values, deletes the pending folder when asked and raises <c>addon.update_failed</c>.</summary>
+    /// <summary>
+    /// Clears the pending values, deletes the pending folder when asked and raises <c>addon.update_failed</c>; for a
+    /// <c>snugshelf.*</c> version the message ends with its content digest (work package scope item 7).
+    /// </summary>
     private async Task DiscardPendingAsync(AddonState row, string reason, bool deleteFolder, CancellationToken cancellationToken)
     {
         var pending = row.PendingVersion!;
+        var pendingDigest = row.PendingContentDigest;
         var now = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -144,9 +141,11 @@ public sealed partial class AddonLoader
             DeletePendingFolder(row.AddonId, Path.Combine(AddonsRoot(settings), row.AddonId, pending));
         var text = reason.Length <= AddonState.MaxReasonLength ? reason : reason[..AddonState.MaxReasonLength];
         LogPendingDiscarded(logger, row.AddonId, pending, text);
-        await notices.RaiseAsync(AdminNoticeSeverity.Warning, AddonErrors.UpdateFailed, row.AddonId,
-            AddonNoticeText.Truncate($"Addon {row.AddonId}: the new version {pending} was not installed, version {row.InstalledVersion} stays: {text}"),
-            cancellationToken).ConfigureAwait(false);
+        var message = $"Addon {row.AddonId}: the new version {pending} was not installed, version {row.InstalledVersion} stays: {text}";
+        message = FirstPartyBundleContents.IsFirstPartyId(row.AddonId) && pendingDigest is not null
+            ? FirstPartyUpdateFailures.Message(message, pendingDigest)
+            : AddonNoticeText.Truncate(message);
+        await notices.RaiseAsync(AdminNoticeSeverity.Warning, AddonErrors.UpdateFailed, row.AddonId, message, cancellationToken).ConfigureAwait(false);
     }
 
     private void DeletePendingFolder(string addonId, string folder)

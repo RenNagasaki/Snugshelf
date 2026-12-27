@@ -87,13 +87,19 @@ public static class AddonInstallErrors
     /// <summary>404: no trusted key has this fingerprint.</summary>
     public const string KeyNotFound = "addon.key_not_found";
 
+    /// <summary>
+    /// 409: a first-party addon (<c>snugshelf.*</c>) can only be enabled and disabled: remove, undo removal and confirm
+    /// refuse it, and delete data unless the image no longer ships it (status <c>missing</c>, no bundled file names it).
+    /// </summary>
+    public const string FirstParty = "addon.first_party";
+
     /// <summary>Every code of this class, for the web contract.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
         PackageTooLarge, PackageInvalid, Incompatible, HashMismatch, SignatureInvalid, UnsignedNeedsConfirmation, IdReserved,
         VersionNotNewer, RemovePending, Busy, InspectionNotFound, DownloadFailed, UrlNotAllowed, NotRemoved, DataInUse, DeletionRunning, JobDataDeleted, NoUpdate,
         NotAwaitingConfirmation, NotRemovePending, RepositoryInvalid, RepositoryExists, RepositoryNotFound, KeyInvalid, KeyExists,
-        KeyNotFound,
+        KeyNotFound, FirstParty,
     ];
 
     /// <summary>Reason keys of <see cref="PackageInvalid"/>.</summary>
