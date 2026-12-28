@@ -1141,3 +1141,32 @@ Items per acceptance criterion of the work package. The named tests ran green lo
 - [x] By hand before the push, on a copy of an existing `/config`: the new image shows every library and no open notice, also on the first detail page after the start; the previous image on the same copy afterwards does too; neither start downloads a cached theme again
 - [x] By hand before the push, on the same copy: with the previous image and existing video libraries run "Delete data" on the `missing` row, then start the new image: the addon is installed again, every library and item is visible, theme rows return at the next refresh. Both items ran on 2026-12-28 on a copy of a real library (about 46,000 items, Postgres, no clips, no deletion rules) in a network without internet access, so provider answers and downloads were not part of it
 - [x] By hand on the first `:edge`: `/admin/addons` shows `snugshelf.video` as loaded and built in, no open notice, every library visible for a non-admin, no rule newly in DryRun, a detail page and a library page open
+
+## 41. Addon contract 1.8.0: host services for `snugshelf.youtube` (plan `2026-12-28-m8-addon-host-services`, D177)
+
+Goes live with `:edge` without a visible change: YouTube stays built in, no addon in the image uses the new members, no
+migration, no new problem code, `openapi.json` unchanged. What runs differently at once: audit entries of addons carry the
+client address of the request; the CSP header comes from a new snapshot (same strings); a failed read of it keeps the last
+policy; the notice about a failing addon housekeeping step is written after the transaction; a problem of an addon endpoint
+keeps its status when the client accepts no JSON.
+
+| Who meets whom | Result | Evidence |
+|---|---|---|
+| New image, `/config` of the previous image | no migration, no new rows; `snugshelf.video` arrives as a new version by the image version | `VideoUpgradeTests`, `migrations:check` |
+| Rollback to the previous image | nothing of this change is stored except audit addresses, which it reads already | no migration in the diff, `VideoUpgradeTests` |
+| Third-party addon built for contract 1.7 or earlier | loads and answers as before; its new audit entries carry the client address | `BaselineTests` (1.7 signatures pinned), fixtures `Library` (1.4) and `Full` (1.6) |
+| Addon that needs `>=1.8` on the previous image | refused with the contract reason | the loader tests of the contract range (`Addons/LoaderTests`, `Server.Tests/Addons/AddonLoadingTests`) |
+| An open WebUI tab or app of the old image | no change | `openapi:check`, `openapi:breaking`, `e2e` |
+
+Items per acceptance criterion of the work package; the named tests ran green locally on the plan branch before the merge
+(both providers where they use a database). An item is ticked when they are green in the origin/main pipeline of the merge:
+
+- [ ] Contract: `Addons.Abstractions.Tests/BaselineTests` (1.8.0), `ArchitectureTests`
+- [ ] Operations of the host's API: `Addons/Legacy/LegacyOpenApiTests`, `LegacyOperationTests`, `LegacyLoaderTests`, `ServerUrlsTests`; `Addons.Abstractions.Tests/AddonResultTests`, `AddonLegacyRequestTests`
+- [ ] One transaction: `Addons/Transactions/AddonTransactionTests`, `BoundConflictTests`, `Addons/UserDeletion/CombinedTransactionTests`, `Addons/HostWiring`
+- [ ] Audit address, store across users: `Addons/Transactions/AuditAddressTests`, `StoreAcrossUsersTests`
+- [ ] Feed entry states, own notifications, housekeeping, small services: `Addons/HostServices`
+- [ ] User deletion: `Addons/UserDeletion/UserDeletingTests`, `Addons/AddonStoreLifecycleTests`
+- [ ] CSP: `Addons/Csp/LibraryCspTests`, `Server.Tests/SecurityHeaderTests`
+- [ ] Web page hand-off: `Views/Sections/AddonWebPageTests`, `Server.Tests/Views/Engine/HostBuiltSectionTests`, `AddonViewLinksTests`
+- [ ] By hand on the first `:edge` with this change: `/admin/addons` shows `snugshelf.video` as loaded, no open notice; a YouTube library shows its videos and thumbnails, plays one and lists the account link

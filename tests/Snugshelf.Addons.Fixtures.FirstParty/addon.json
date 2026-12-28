@@ -1,13 +1,18 @@
 {
   "id": "snugshelf.fixture",
   "version": "1.0.0",
-  "contract": ">=1.6 <2",
+  "contract": ">=1.8 <2",
   "minServerVersion": "0.0.1",
   "entry": { "assembly": "Snugshelf.Addons.Fixtures.FirstParty.dll", "type": "Snugshelf.Addons.Fixtures.FirstParty.FirstPartyAddon" },
   "publisher": "Example",
   "license": "AGPL-3.0-or-later",
   "source": "https://example.org/fixtures/first-party",
   "names": { "en": "First-party fixture" },
-  "contributes": { "endpoints": ["GET ping"] },
+  "contributes": {
+    "endpoints": ["GET ping", "GET problem"],
+    "libraryTypes": ["shelves"],
+    "csp": ["img-src covers.example.org", "frame-src reader.example.org"],
+    "legacyOperations": ["getFixtureShelf", "setFixtureShelf", "clearFixtureShelf", "getFixtureProblem", "fixtureCallback"]
+  },
   "storeSchemaVersion": 1
 }

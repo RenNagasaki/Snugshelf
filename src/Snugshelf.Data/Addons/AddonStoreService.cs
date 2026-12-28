@@ -63,6 +63,12 @@ public sealed record AddonStoreResult(AddonStoreStatus Status, AddonStoreEntry? 
 /// <summary>A page of a prefix listing; <see cref="NextAfterKey"/> continues it, <c>null</c> = last page.</summary>
 public sealed record AddonStorePage(IReadOnlyList<AddonStoreEntry> Entries, string? NextAfterKey);
 
+/// <summary>One user's entry of a key listed over all users.</summary>
+public sealed record AddonStoreUserEntry(Guid UserId, AddonStoreEntry Entry);
+
+/// <summary>A page of <see cref="AddonStoreService.ListUsersAsync"/>; <see cref="NextAfterUserId"/> continues it, <c>null</c> = last page.</summary>
+public sealed record AddonStoreUserPage(IReadOnlyList<AddonStoreUserEntry> Entries, Guid? NextAfterUserId);
+
 /// <summary>
 /// The addon store over <c>AddonData</c> (ADDONS.md 6.2). Every call works on the context it is given, so an addon
 /// callback inside a core operation reads and writes in the core transaction. Keys starting with <c>$</c> are reserved
@@ -118,6 +124,27 @@ public sealed class AddonStoreService(TimeProvider time)
             .Select(d => new AddonStoreEntry(d.Key, d.Value, d.Version, d.UpdatedAt))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return rows.Count > limit ? new AddonStorePage(rows[..limit], rows[limit - 1].Key) : new AddonStorePage(rows, null);
+    }
+
+    /// <summary>
+    /// The <c>user</c> rows of exactly <paramref name="key"/> over all users, ordered by user id, at most
+    /// <paramref name="limit"/> (1 to <see cref="MaxPageSize"/>) after <paramref name="afterUserId"/>.
+    /// </summary>
+    public async Task<AddonStoreUserPage> ListUsersAsync(SnugshelfDbContext db, string addonId, string key, Guid? afterUserId, int limit,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ValidateAddonId(addonId);
+        ValidateKey(key);
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, MaxPageSize);
+        var query = db.AddonData.AsNoTracking().Where(d => d.AddonId == addonId && d.Scope == AddonDataScope.User && d.Key == key);
+        if (afterUserId is { } after)
+            query = query.Where(d => d.UserId!.Value.CompareTo(after) > 0);
+        var rows = await query.OrderBy(d => d.UserId).Take(limit + 1)
+            .Select(d => new AddonStoreUserEntry(d.UserId!.Value, new AddonStoreEntry(d.Key, d.Value, d.Version, d.UpdatedAt)))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.Count > limit ? new AddonStoreUserPage(rows[..limit], rows[limit - 1].UserId) : new AddonStoreUserPage(rows, null);
     }
 
     /// <summary>
@@ -183,10 +210,13 @@ public sealed class AddonStoreService(TimeProvider time)
         catch (DbUpdateException)
         {
             // A concurrent writer created the key first (unique index); EF rolled back to its savepoint.
-            db.Entry(row).State = EntityState.Detached;
             return new AddonStoreResult(AddonStoreStatus.Conflict);
         }
-        db.Entry(row).State = EntityState.Detached;
+        finally
+        {
+            // Also after a cancellation: a row left behind would go in with the next save of a shared context.
+            db.Entry(row).State = EntityState.Detached;
+        }
         return new AddonStoreResult(AddonStoreStatus.Ok, new AddonStoreEntry(key, value, row.Version, row.UpdatedAt));
     }
 

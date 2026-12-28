@@ -22,6 +22,7 @@ public static class AddonDataServices
         services.AddSingleton<AddonStoreUpgradeRunner>();
         services.AddSingleton<IItemPurgeParticipant, AddonDataPurgeParticipant>();
         services.AddSingleton<IItemMergeParticipant, AddonDataMergeParticipant>();
+        services.AddSingleton<IUserDeletionStep, AddonUserDeletingStep>();
         services.AddSingleton<IUserDeletionStep, AddonCallbackUserDeletionStep>();
         services.AddSingleton<IUserExportPart, AddonStoreExportPart>();
         return services;

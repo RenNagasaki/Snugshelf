@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.Users;
 
 namespace Snugshelf.Data.Addons;
 
@@ -64,6 +65,7 @@ public sealed class NoAddonMergePolicies : IAddonMergePolicies
 /// <summary>
 /// One addon's reactions inside core operations, called after the core deleted or moved the addon's scoped rows, on the
 /// operation's context and in its transaction. An exception rolls the operation back as <see cref="AddonFailureException"/>.
+/// <see cref="OnUserDeletingAsync"/> alone runs before the core and contains the addon's failures.
 /// </summary>
 public interface IAddonLifecycleCallback
 {
@@ -73,6 +75,12 @@ public interface IAddonLifecycleCallback
     Task OnItemsPurgedAsync(SnugshelfDbContext db, PurgeBatch batch, CancellationToken cancellationToken);
 
     Task OnItemsMergedAsync(SnugshelfDbContext db, ItemMerge merge, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Before any row of the user goes. A failure of the addon is undone to a savepoint and reported by the implementation, so
+    /// an exception means the transaction itself is unusable. Work after the commit goes to <see cref="UserDeletionContext.AfterCommit"/>.
+    /// </summary>
+    Task OnUserDeletingAsync(SnugshelfDbContext db, UserDeletionContext context, CancellationToken cancellationToken);
 
     Task OnUserDeletedAsync(SnugshelfDbContext db, Guid userId, CancellationToken cancellationToken);
 }

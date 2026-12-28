@@ -1,3 +1,4 @@
+using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Settings;
 
@@ -40,9 +41,32 @@ public static class SnugshelfSecurity
         + "connect-src 'self'; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; "
         + "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com";
 
-    /// <summary>The policy for the two flags of <see cref="ServerSettingsSnapshot"/>.</summary>
+    /// <summary>The policy without addon sources, for embedded trailers and an existing YouTube library.</summary>
     public static string ContentSecurityPolicyFor(bool trailers, bool youTubeLibrary) =>
         youTubeLibrary ? ContentSecurityPolicyWithYouTube : trailers ? ContentSecurityPolicyWithTrailers : ContentSecurityPolicy;
+
+    /// <summary>
+    /// <paramref name="policy"/> with <c>https://&lt;host&gt;</c> of every source at the end of its directive, in the given
+    /// order and each host once per directive; a directive the policy lacks is appended. No source leaves it unchanged.
+    /// </summary>
+    public static string WithSources(string policy, IReadOnlyList<AddonCspSource> sources)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(sources);
+        if (sources.Count == 0)
+            return policy;
+        var directives = policy.Split("; ").Select(d => d.Split(' ').ToList()).ToList();
+        foreach (var source in sources)
+        {
+            var directive = directives.Find(d => d[0] == source.DirectiveName);
+            if (directive is null)
+                directives.Add(directive = [source.DirectiveName]);
+            var origin = "https://" + source.Host;
+            if (!directive.Contains(origin))
+                directive.Add(origin);
+        }
+        return string.Join("; ", directives.Select(d => string.Join(' ', d)));
+    }
 
     public static IServiceCollection AddSnugshelfSecurity(this IServiceCollection services)
     {
@@ -67,10 +91,9 @@ public static class SnugshelfSecurity
         app.Use(static async (context, next) =>
         {
             var snapshot = context.RequestServices.GetRequiredService<ServerSettingsSnapshot>();
-            var trailers = await snapshot.TrailerEmbedEnabledAsync(context.RequestAborted).ConfigureAwait(false);
-            var youTube = await snapshot.YouTubeLibraryExistsAsync(context.RequestAborted).ConfigureAwait(false);
+            var policy = await snapshot.ContentSecurityPolicyAsync(context.RequestAborted).ConfigureAwait(false);
             var headers = context.Response.Headers;
-            headers.ContentSecurityPolicy = ContentSecurityPolicyFor(trailers, youTube);
+            headers.ContentSecurityPolicy = policy;
             headers.XContentTypeOptions = "nosniff";
             headers.XFrameOptions = "DENY";
             headers["Referrer-Policy"] = "no-referrer";

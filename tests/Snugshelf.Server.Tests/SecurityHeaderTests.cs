@@ -1,5 +1,7 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Addons.Abstractions.Security;
+using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Settings;
 
@@ -141,6 +143,56 @@ public sealed class SecurityHeaderTests
         Assert.Equal(["'self'"], directives["connect-src"]);
         Assert.Equal(["'none'"], directives["frame-ancestors"]);
     }
+
+    /// <summary>The whole policy per combination, written out: a server without addon sources sends exactly these bytes.</summary>
+    [Theory]
+    [InlineData(false, false,
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")]
+    [InlineData(true, false,
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com")]
+    [InlineData(false, true, YouTubePolicy)]
+    [InlineData(true, true, YouTubePolicy)]
+    public void The_policy_is_pinned_for_every_combination_of_trailers_and_youtube_library(bool trailers, bool youTubeLibrary, string expected) =>
+        Assert.Equal(expected, SnugshelfSecurity.ContentSecurityPolicyFor(trailers, youTubeLibrary));
+
+    private const string YouTubePolicy =
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; media-src 'self' blob:; connect-src 'self'; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com";
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void Without_a_source_the_policy_stays_the_same(bool trailers, bool youTubeLibrary)
+    {
+        var policy = SnugshelfSecurity.ContentSecurityPolicyFor(trailers, youTubeLibrary);
+
+        Assert.Equal(policy, SnugshelfSecurity.WithSources(policy, []));
+    }
+
+    [Fact]
+    public void Sources_follow_the_hosts_of_their_directive_in_order_and_each_host_once()
+    {
+        AddonCspSource[] sources =
+        [
+            new(AddonCspDirective.ImgSrc, "b.example.org"), new(AddonCspDirective.FrameSrc, "www.youtube-nocookie.com"),
+            new(AddonCspDirective.ImgSrc, "i.ytimg.com"), new(AddonCspDirective.ImgSrc, "*.a.example.org:8443"),
+            new(AddonCspDirective.ImgSrc, "b.example.org"), new(AddonCspDirective.ConnectSrc, "b.example.org"), new(AddonCspDirective.MediaSrc, "b.example.org"),
+        ];
+
+        Assert.Equal(
+            YouTubePolicy
+                .Replace("https://yt3.googleusercontent.com;", "https://yt3.googleusercontent.com https://b.example.org https://*.a.example.org:8443;", StringComparison.Ordinal)
+                .Replace("connect-src 'self';", "connect-src 'self' https://b.example.org;", StringComparison.Ordinal)
+                .Replace("media-src 'self' blob:;", "media-src 'self' blob: https://b.example.org;", StringComparison.Ordinal),
+            SnugshelfSecurity.WithSources(YouTubePolicy, sources));
+    }
+
+    [Fact]
+    public void Frame_sources_open_one_frame_directive_when_the_policy_has_none() =>
+        Assert.Equal(SnugshelfSecurity.ContentSecurityPolicy + "; frame-src https://a.example.org https://b.example.org",
+            SnugshelfSecurity.WithSources(SnugshelfSecurity.ContentSecurityPolicy,
+                [new(AddonCspDirective.FrameSrc, "a.example.org"), new(AddonCspDirective.FrameSrc, "b.example.org")]));
 
     private static Dictionary<string, string[]> Directives(string csp) =>
         csp.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

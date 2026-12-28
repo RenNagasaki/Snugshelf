@@ -445,6 +445,10 @@ block, item template, children, `empty`, toolbar, form fields), in this order:
   `handoff` when the node is marked `WebUrl`, else the action is removed; inside an item template `WebUrl` may be a
   binding (`view.webUrl`), which the `handoff` carries as its bound `url` (4.3); a bound `WebUrl` outside a template
   removes the action;
+- an addon sets the web page of its own `engine` action with `IViewLinks.WithWebPage` (contract 1.8.0, D177): the separate
+  mark `AddonWebPage` is used like `WebUrl` and is not stripped from addon content, while marks copied from a host-built
+  section still are. A literal must be an absolute `https` URL; a bound value comes from the addon's own entries and is not
+  checked. `trailer-embed` without a web engine is removed even when marked;
 - `webEngine: false`: `openUrl` becomes `handoff` (same URL, the a11y label as label), `RequiresBrowser` nodes become a
   `handoff` to their WebUI URL, trailer buttons are removed, YouTube play becomes a `handoff` to the video page;
 - icons outside `catalogue.icons`: an `icon` primitive becomes `text` with its label, an `icon` prop is dropped and

@@ -8,6 +8,7 @@ using Snugshelf.Addons.Abstractions.LibraryTypes;
 using Snugshelf.Addons.Abstractions.Lifecycle;
 using Snugshelf.Addons.Abstractions.Store;
 using Snugshelf.Addons.Abstractions.ViewContributions;
+using Snugshelf.Server.Addons.Legacy;
 using Snugshelf.Server.Addons.Loading;
 using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Views.Engine;
@@ -36,10 +37,13 @@ public sealed record AddonNamedTypes(
 /// <summary>A library type of an addon as read at load: the singleton instance and its kinds.</summary>
 public sealed record AddonLibraryType(string Name, ILibraryType Type, IReadOnlyList<KindDescriptor> Kinds);
 
-/// <summary>What an addon's contributions may not take: the built-in names and the addons committed before it (<see cref="AddonLoadOrder"/>).</summary>
-public sealed record AddonTakenNames(BuiltInContributionNames BuiltIns, IReadOnlyList<LoadedAddon> Earlier)
+/// <summary>
+/// What an addon's contributions may not take: the built-in names and the addons committed before it (<see cref="AddonLoadOrder"/>);
+/// with the operations the host declares per addon, the only ones it may answer.
+/// </summary>
+public sealed record AddonTakenNames(BuiltInContributionNames BuiltIns, IReadOnlyList<LoadedAddon> Earlier, ILegacyOperations LegacyOperations)
 {
-    public static AddonTakenNames None { get; } = new(new BuiltInContributionNames([], [], [], []), []);
+    public static AddonTakenNames None { get; } = new(new BuiltInContributionNames([], [], [], []), [], new NoLegacyOperations());
 }
 
 /// <summary>
@@ -52,7 +56,8 @@ public sealed record AddonTakenNames(BuiltInContributionNames BuiltIns, IReadOnl
 /// navigation and settings tab keys, notification kinds and endpoint names. Contract 1.4.0 adds the metadata and
 /// catalogue providers (D169, partial <c>AddonContributionValidator.Providers.cs</c>), contract 1.5.0 the request backends
 /// and media managers (partial <c>AddonContributionValidator.Services.cs</c>), contract 1.6.0 the import sources and the feed
-/// source (partials <c>AddonContributionValidator.Imports.cs</c> and <c>.Feeds.cs</c>).
+/// source (partials <c>AddonContributionValidator.Imports.cs</c> and <c>.Feeds.cs</c>), contract 1.8.0 the first-party
+/// registrations (partial <c>AddonContributionValidator.FirstParty.cs</c>) and the delay of a timer's first run.
 /// </summary>
 public static partial class AddonContributionValidator
 {
@@ -69,7 +74,7 @@ public static partial class AddonContributionValidator
         typeof(string), typeof(bool), typeof(int), typeof(long), typeof(double), typeof(TimeSpan),
     };
 
-    [GeneratedRegex("^(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(:[0-9]{1,5})?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(:[0-9]{1,5})?\\z", RegexOptions.CultureInvariant)]
     private static partial Regex CspHostPattern();
 
     /// <summary>Host syntax of a CSP source: a host name, optionally <c>*.</c> in front and a port, no scheme or path.</summary>
@@ -97,6 +102,7 @@ public static partial class AddonContributionValidator
         ArgumentNullException.ThrowIfNull(texts);
         ArgumentNullException.ThrowIfNull(taken);
 
+        CheckFirstPartyOnly(manifest, contributions);
         Names("job", contributions.Jobs.Select(j => j.Name));
         Names("timer", contributions.Timers.Select(t => t.Name));
         Names("lock", contributions.Locks.Select(l => l.Name));
@@ -117,16 +123,13 @@ public static partial class AddonContributionValidator
         {
             if (timer.Interval < MinTimerInterval || timer.Interval > MaxTimerInterval)
                 Fail($"timer '{timer.Name}': interval {timer.Interval} is outside {MinTimerInterval}..{MaxTimerInterval}.");
+            if (timer.FirstRunAfter < TimeSpan.Zero || timer.FirstRunAfter > timer.Interval)
+                Fail($"timer '{timer.Name}': the first run after {timer.FirstRunAfter} is outside {TimeSpan.Zero}..{timer.Interval}.");
         }
         foreach (var clientEvent in contributions.ClientEvents)
             CheckRule(clientEvent);
         foreach (var source in contributions.CspSources)
-        {
-            if (!Enum.IsDefined(source.Directive))
-                Fail($"CSP source '{source.Host}': directive {source.Directive} is unknown.");
-            if (!IsCspHost(source.Host))
-                Fail($"CSP source '{source.Host}' is not a host (lowercase host name, optional '*.' and port, no scheme or path).");
-        }
+            CheckCspSource("CSP source", source);
         Unique("CSP source", contributions.CspSources.Select(c => c.ToString()));
         foreach (var setting in contributions.Settings)
         {
@@ -148,7 +151,9 @@ public static partial class AddonContributionValidator
         if (contributions.StoreUpgrades.Count > 1)
             Fail("more than one store upgrade is registered.");
         CheckEndpoints(contributions.Endpoints);
+        CheckLegacyOperations(manifest.Id, contributions.LegacyOperations, taken.LegacyOperations);
         var libraryTypes = CheckLibraryTypes(contributions.LibraryTypes, services, texts, taken);
+        CheckLibraryCspSources(contributions.LibraryCspSources, libraryTypes);
         CheckViews(manifest.Id, contributions, libraryTypes, taken.BuiltIns);
         var (metadataProviders, catalogueProviders) = CheckProviders(contributions, services, texts, taken);
         var (requestBackends, mediaManagers) = CheckServices(contributions, services, texts);
@@ -178,7 +183,8 @@ public static partial class AddonContributionValidator
         Listed(manifest, AddonContributes.ClientEvents, contributions.ClientEvents.Select(e => e.Name));
         Listed(manifest, AddonContributes.AuditKinds, contributions.AuditKinds);
         Listed(manifest, AddonContributes.Settings, contributions.Settings.Select(s => s.Name));
-        Listed(manifest, AddonContributes.Csp, contributions.CspSources.Select(c => c.ToString()));
+        Listed(manifest, AddonContributes.Csp, contributions.CspSources.Concat(contributions.LibraryCspSources.Select(s => s.Source)).Select(c => c.ToString()));
+        Listed(manifest, AddonContributes.LegacyOperations, contributions.LegacyOperations.Select(o => o.OperationId));
         Listed(manifest, AddonContributes.Hubs, contributions.Hubs.Select(h => h.Name));
         Listed(manifest, AddonContributes.Endpoints, contributions.Endpoints.Select(e => e.ToString()));
         Listed(manifest, AddonContributes.Steps,

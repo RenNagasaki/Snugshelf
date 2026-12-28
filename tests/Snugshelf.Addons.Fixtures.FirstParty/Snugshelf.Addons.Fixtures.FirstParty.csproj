@@ -3,4 +3,8 @@
   <!-- First-party fixture: id in the reserved snugshelf.* range, packed by the first-party host tests. -->
   <Import Project="../Snugshelf.Addons.Fixtures.Shared/AddonFixture.props" />
 
+  <ItemGroup>
+    <None Include="translations/*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

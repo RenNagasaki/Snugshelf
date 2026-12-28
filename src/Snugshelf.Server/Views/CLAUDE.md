@@ -94,7 +94,7 @@ language, `ResolveContext`, format, route values, query, `Addons`: one lazy `IAd
   Give icon-only buttons a label yourself when there is no text prop. Server marks: `.AdminOnly()`,
   `.StoreHidden()`, `.WebUrl(url)` (literal, or `PropValue.Bind("view.webUrl")` inside an item template: the hand-off
   carries the binding; outside a template the resolver drops it), `.RequiresBrowser(webUiPath)`
-  (`Resolution/ViewAnnotations`); a `with` copy loses them. External pages: `ExternalLinks.YouTubeWatch(key)`.
+  (`Resolution/ViewAnnotations`); a `with` copy loses them. `AddonWebPage` is the addon's own mark, set only through `IViewLinks.WithWebPage` (D177), read like `WebUrl` and not stripped. External pages: `ExternalLinks.YouTubeWatch(key)`.
 - `ViewFeatures`: `CatalogueAsync` (any catalogue provider active, ADDONS.md 9.2, D169 (5)), `LiveTvAsync(viewer)` (a
   visible channel or may create one).
 - Catalogue lists (D169 (6), `Routes/Browse/DiscoverRows`): `ForDiscoverAsync` (every `discover` list; the library

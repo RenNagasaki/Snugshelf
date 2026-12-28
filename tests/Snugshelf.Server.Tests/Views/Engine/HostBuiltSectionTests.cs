@@ -67,4 +67,47 @@ public sealed class HostBuiltSectionTests
         Assert.Equal((Addon, Addon), (Owner(document.Sections[0]), Owner(document.Toolbar[0])));
         Assert.Equal((null, null), (WebPage(document.Sections[0].Block), WebPage(document.Toolbar[0])));
     }
+
+    [Fact]
+    public void The_web_page_an_addon_set_survives_and_a_host_mark_beside_it_goes()
+    {
+        const string Own = "https://example.org/own";
+        var marked = new EngineAction { Engine = ViewEngines.AudioPlayer }.AddonWebPage(Own);
+        var both = new EngineAction { Engine = ViewEngines.TrailerEmbed }.WebUrl(Page).StoreHidden().AddonWebPage(Own);
+        Block Button(ViewAction action) => new() { Type = "button", V = 1, Action = action };
+
+        var bar = new Block { Type = "actionBar", V = 1, Children = [Button(marked), Button(both)] };
+        var document = Owned([new ViewSection { Id = "mine", Block = bar, Empty = Button(both) }], Button(both));
+
+        var children = document.Sections[0].Block.Children!;
+        Assert.Same(marked, children[0].Action);
+        foreach (var action in (ViewAction[])[children[1].Action!, document.Sections[0].Empty!.Action!, document.Toolbar[0].Action!])
+        {
+            var marks = ViewAnnotations.Of(action)!;
+            Assert.Equal((null, Own, false), (marks.WebUrl, marks.AddonWebPage!.AsString(), marks.StoreHidden));
+        }
+        Assert.Equal((Page, true), (ViewAnnotations.Of(both)!.WebUrl!.AsString(), ViewAnnotations.Of(both)!.StoreHidden));
+    }
+
+    [Fact]
+    public void Inside_a_toggle_host_marks_go_and_the_web_page_of_the_addon_stays()
+    {
+        const string Own = "https://example.org/own";
+        static CallAction Call(string method) => new() { Operation = "setWatched", Method = method, Url = "/api/v1/items/1/watched" };
+        var toggle = new ToggleAction
+        {
+            Bind = "watched",
+            On = Call("PUT").WebUrl(Page).AdminOnly(),
+            Off = Call("DELETE").WebUrl(Page).AddonWebPage(Own),
+        }.AddonWebPage(Own);
+        var button = new Block { Type = "button", V = 1, Action = toggle };
+
+        var owned = Assert.IsType<ToggleAction>(Owned([new ViewSection { Id = "mine", Block = button }]).Sections[0].Block.Action);
+
+        Assert.Equal(toggle, owned);
+        Assert.Null(ViewAnnotations.Of(owned.On));
+        Assert.Equal((null, Own), (ViewAnnotations.Of(owned.Off)!.WebUrl, ViewAnnotations.Of(owned.Off)!.AddonWebPage!.AsString()));
+        Assert.Equal(Own, ViewAnnotations.Of(owned)!.AddonWebPage!.AsString());
+        Assert.True(ViewAnnotations.Of(toggle.On)!.AdminOnly);
+    }
 }

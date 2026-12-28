@@ -11,9 +11,11 @@ using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Security;
 using Snugshelf.Server.Addons.FirstParty;
+using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Install;
 using Snugshelf.Server.Addons.Loading;
 using Snugshelf.Server.Addons.Registries;
+using Snugshelf.Server.Settings;
 
 namespace Snugshelf.Server.Addons.Api;
 
@@ -36,7 +38,7 @@ public sealed record AddonListView(bool RestartAllowed, bool RestartPending, IRe
 /// <param name="Names">Display name by language (<c>en</c> always present once the addon loaded).</param>
 /// <param name="Contributes">The manifest's <c>contributes</c> by key.</param>
 /// <param name="Contract">The manifest's contract range, for example <c>&gt;=1.0 &lt;2</c>.</param>
-/// <param name="CspSources">The manifest's CSP sources (<c>"img-src images.example.org"</c>); shown, not applied.</param>
+/// <param name="CspSources">The manifest's CSP sources (<c>"img-src images.example.org"</c>); <c>AddCspSource</c> is shown, not applied, <c>AddLibraryCspSource</c> applies while a library of its type exists.</param>
 /// <param name="Engines">The manifest's <c>contributes.engines</c>.</param>
 /// <param name="Meters">Registered meter names (<c>&lt;addonId&gt;.&lt;name&gt;</c>) of a loaded addon.</param>
 /// <param name="Trust">Trust of the installed version: <c>signed</c> by the key <see cref="KeyFingerprint"/>, else <c>unsigned</c>.</param>
@@ -123,7 +125,7 @@ public enum FirstPartyAction
 /// <c>RemovePending</c>, each under the lock <c>addon-install:{id}</c> (work package scope item 7). A change takes effect
 /// at the next start (<c>restartPending</c>). A switch of <c>Enabled</c> writes the audit entry <c>AddonEnabled</c> or
 /// <c>AddonDisabled</c> in the same transaction (an unchanged value writes nothing) and publishes <c>addons-changed</c>
-/// after the commit: the view contributions of a loaded addon follow at once (D168 (5)). A first-party addon refuses
+/// after the commit: the view contributions (D168 (5)) and library CSP sources of a loaded addon follow at once. A first-party addon refuses
 /// removal and undo with 409 <c>addon.first_party</c> after the 404 of an unknown id.
 /// </summary>
 public sealed class AddonAdminService(
@@ -134,6 +136,7 @@ public sealed class AddonAdminService(
     IJobLock locks,
     SnugshelfSettings settings,
     IEventBus events,
+    ServerSettingsSnapshot settingsSnapshot,
     TimeProvider time) : IAddonAdminService
 {
     public async Task<AddonListView> ListAsync(CancellationToken cancellationToken)
@@ -154,7 +157,12 @@ public sealed class AddonAdminService(
             row.Enabled = enabled;
             var kind = enabled ? SecurityAuditKind.AddonEnabled : SecurityAuditKind.AddonDisabled;
             SecurityAuditService.Add(db, new SecurityAuditEntry(kind, new JsonObject { ["addonId"] = addonId }, ActorId: actorId, Ip: address?.ToString()), now);
-            return Change.Then(() => events.Publish(new AddonsChangedEvent(addonId, enabled)));
+            return Change.Then(async () =>
+            {
+                // Before the event: a client that reloads on it must get the new policy.
+                await settingsSnapshot.RefreshLibrarySourcesAsync(cancellationToken).ConfigureAwait(false);
+                events.Publish(new AddonsChangedEvent(addonId, enabled));
+            });
         }, cancellationToken);
 
     public Task<AddonOutcome<AddonView>> RemoveAsync(string addonId, Guid actorId, IPAddress? address, CancellationToken cancellationToken) =>
@@ -173,7 +181,7 @@ public sealed class AddonAdminService(
             row.PendingUnsignedConfirmed = false;
             row.PendingAttempts = 0;
             SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.AddonRemoved, audit, ActorId: actorId, Ip: address?.ToString()), now);
-            return Change.Then(() => { });
+            return Change.Then(() => Task.CompletedTask);
         }, cancellationToken);
 
     public Task<AddonOutcome<AddonView>> UndoRemovalAsync(string addonId, CancellationToken cancellationToken) =>
@@ -185,7 +193,7 @@ public sealed class AddonAdminService(
                 return Change.Refused(new AddonProblem(StatusCodes.Status409Conflict, AddonInstallErrors.NotRemovePending,
                     $"The addon {addonId} is not marked for removal."));
             row.RemovePending = false;
-            return Change.Then(() => { });
+            return Change.Then(() => Task.CompletedTask);
         }, cancellationToken);
 
     public async Task<AddonProblem?> FirstPartyRefusalAsync(string addonId, FirstPartyAction action, CancellationToken cancellationToken)
@@ -212,13 +220,13 @@ public sealed class AddonAdminService(
             $"The first-party addon {addonId} ships with the server image: it can be disabled but not {action}.");
 
     /// <summary>A row change: refused, nothing to save, or saved with <see cref="After"/> run after the commit.</summary>
-    private sealed record Change(AddonProblem? Problem, Action? After)
+    private sealed record Change(AddonProblem? Problem, Func<Task>? After)
     {
         public static Change None { get; } = new(null, null);
 
         public static Change Refused(AddonProblem problem) => new(problem, null);
 
-        public static Change Then(Action after) => new(null, after);
+        public static Change Then(Func<Task> after) => new(null, after);
     }
 
     /// <summary>Runs <paramref name="change"/> on the row under <c>addon-install:{id}</c> and saves it.</summary>
@@ -251,7 +259,7 @@ public sealed class AddonAdminService(
                 // The loader, the update check or the pre-load changed the row since it was read (WP 7: a stale row is busy).
                 return Busy(addonId);
             }
-            after();
+            await after().ConfigureAwait(false);
         }
         return View(row, await trust.ReadAsync(cancellationToken).ConfigureAwait(false));
     }
@@ -283,7 +291,7 @@ public sealed class AddonAdminService(
             manifest?.Source,
             manifest?.Contributes ?? new Dictionary<string, IReadOnlyList<string>>(),
             manifest?.Contract,
-            loaded is null ? manifest?.Contributed(AddonContributes.Csp) ?? [] : [.. loaded.Contributions.CspSources.Select(c => c.ToString())],
+            loaded is null ? manifest?.Contributed(AddonContributes.Csp) ?? [] : CspSources(loaded.Contributions),
             manifest?.Contributed(AddonContributes.Engines) ?? [],
             loaded?.MeterNames ?? [],
             row.TrustedPublisherKey is null ? AddonTrust.Unsigned : AddonTrust.Signed,
@@ -295,6 +303,10 @@ public sealed class AddonAdminService(
             FirstPartyBundleContents.IsFirstPartyId(row.AddonId),
             row.UpdateVersion is { } update && row.UpdateRepositoryId is { } repository ? new AddonUpdateView(update, repository) : null);
     }
+
+    private static IReadOnlyList<string> CspSources(AddonContributions contributions) =>
+        [.. contributions.CspSources.Concat(contributions.LibraryCspSources.Select(s => s.Source)).Select(c => c.ToString()).Distinct(StringComparer.Ordinal)];
+
     private AddonManifest? InstalledManifest(AddonState row)
     {
         var folder = Path.Combine(AddonLoader.AddonsRoot(settings), row.AddonId, row.InstalledVersion);

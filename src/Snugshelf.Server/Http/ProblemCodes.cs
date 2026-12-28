@@ -124,6 +124,14 @@ public static class ApiProblem
         return TypedResults.Problem(Build(status, code, title, text, fields, extensions));
     }
 
+    /// <summary>An addon's own problem (D168): its addon-prefixed code and the addon's own detail, which the server keeps.</summary>
+    public static ProblemHttpResult CreateAddon(int status, string addonCode, string title, string? detail) =>
+        TypedResults.Problem(
+            detail: detail,
+            statusCode: status,
+            title: title,
+            extensions: new Dictionary<string, object?> { [ProblemCodes.Extension] = addonCode });
+
     /// <summary>The problem of a result type: its status and code (else the status code), its message as <c>title</c>, its text and fields.</summary>
     public static ProblemHttpResult From(IProblemOutcome outcome)
     {
@@ -158,10 +166,6 @@ public static class ApiProblem
     /// <summary>Schreibt die Problem-Antwort direkt, für Middleware ohne Endpunkt (Rate-Limit, Admin-Netze).</summary>
     public static Task WriteAsync(HttpContext context, int status, string code, string title) =>
         WriteAsync(context, new ProblemDetails { Status = status, Title = title, Extensions = { [ProblemCodes.Extension] = code } });
-
-    /// <summary>An addon's own problem (D168): its addon-prefixed code and the addon's own detail, which the server keeps.</summary>
-    public static Task WriteAddonAsync(HttpContext context, int status, string addonCode, string title, string? detail) =>
-        WriteAsync(context, new ProblemDetails { Status = status, Title = title, Detail = detail, Extensions = { [ProblemCodes.Extension] = addonCode } });
 
     public static Task WriteAsync(HttpContext context, int status, string code, string title, ProblemText text, IReadOnlyList<ProblemField>? fields = null)
     {

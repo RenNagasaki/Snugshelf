@@ -71,6 +71,7 @@ Points marked (developer) were decided on 2026-12-28, the rest are plan determin
    (store, secrets, audit, feed entry states, notifications, jobs, notices, services, a nested transaction) throws
    `InvalidOperationException` instead of deadlocking on SQLite. The bound services close when the callback ends or runs out of time: a
    later call throws, and the host waits for a running database call before it rolls back.
+   `PublishAsync` of bound notifications throws, so an addon publishes after the commit (developer, 2026-12-28).
 5. **Audit address (plan):** the host writes the client address of the current request into addon audit entries, as core
    entries have it. The contract never shows the address to an addon. This is the only visible change for existing addons.
 6. **Store across users (plan):** `IAddonStore.ListUsersAsync(key, afterUserId, limit)` pages the user-scoped rows of one
@@ -84,8 +85,9 @@ Points marked (developer) were decided on 2026-12-28, the rest are plan determin
 9. **User deletion with a side effect (plan):** `OnUserDeleting(callback)` runs in the deletion transaction as its first step,
    before any row of the user goes, with bound store and secrets and 10 seconds, and may return an action that runs in the background after the commit (30 seconds at
    most). A failing callback is rolled back to a savepoint, reported and does not stop the deletion; a rolled-back
-   deletion never runs the action. The guard of item 4 applies inside the callback. While the addon is disabled or failed, its rows go without the callback, so a token is
-   not revoked at the provider.
+   deletion never runs the action. The guard of item 4 applies inside the callback. While the addon is not loaded (disabled at the start, failed), its rows go
+   without the callback, so a token is not revoked at the provider; after a disable at runtime it is called until the restart, like
+   `OnStoreUserDeleted` (developer, 2026-12-28).
 10. **Small services (plan):** `IAddonUsers.GetViewerAsync(userId)` (null for an unknown or system user),
     `IAddonClientEvents.PublishLibraryChangedAsync(libraryId, userId)` only for libraries of the addon's own types,
     `IAddonJobScheduler.EnqueueIfIdleAsync(name)` (null while a job of that kind is queued or running; two calls at the same moment may queue
@@ -100,6 +102,9 @@ Points marked (developer) were decided on 2026-12-28, the rest are plan determin
     copied host marks are still stripped.
 13. **Proof (plan):** the first-party fixture and small test addons use every new member on both providers. An OpenAPI test
     maps four real YouTube operations a second time through `ILegacyEndpoints` and compares the operation objects.
+14. **Failure notices (developer, added on 2026-12-28 during the implementation):** the notice about a failing addon step
+    inside an open transaction (housekeeping, user deletion) is written after that transaction. On SQLite it waited about 30
+    seconds for the lock and was lost. Further callers found by reading are in the roadmap backlog.
 
 ### Old and new
 
@@ -121,40 +126,40 @@ Points marked (developer) were decided on 2026-12-28, the rest are plan determin
 
 ## Acceptance criteria
 
-- [ ] `ContractInfo.Version` and the assembly are 1.8.0, `BaselineTests` is green, and the `Full` and `Library` fixtures load
+- [x] `ContractInfo.Version` and the assembly are 1.8.0, `BaselineTests` is green, and the `Full` and `Library` fixtures load
   without a change to their contract range (the `FirstParty` fixture moves to `>=1.8 <2` on purpose).
-- [ ] `docs/api/openapi.json` and `web/src/api/schema.gen.ts` are unchanged against `main`, and no golden view file changed.
-- [ ] `getYouTubeVideo`, `setYouTubeChannelBell`, `getNextYouTubeVideo` and `youTubeOAuthCallback`, mapped a second time through
+- [x] `docs/api/openapi.json` and `web/src/api/schema.gen.ts` are unchanged against `main`, and no golden view file changed.
+- [x] `getYouTubeVideo`, `setYouTubeChannelBell`, `getNextYouTubeVideo` and `youTubeOAuthCallback`, mapped a second time through
   `ILegacyEndpoints` with their enriched model, give OpenAPI operation objects equal to the originals except path and operation id.
-- [ ] A legacy operation of the first-party fixture answers 200 with the enriched body when a catalogue header is sent, 204, 302
+- [x] A legacy operation of the first-party fixture answers 200 with the enriched body when a catalogue header is sent, 204, 302
   with the base path, a problem with an unprefixed core code and its de and en text, and a prefixed one for its own code;
   the anonymous one works without a sign-in, the others answer 401. With the fixture disabled at the start each answers 404
   `addon.not_found`, and one with its own answer redirects. A loaded fixture without one handler logs the warning.
-- [ ] A legacy PUT reads its JSON body in the handler; an empty body arrives as null; invalid JSON gives the same status and code as
+- [x] A legacy PUT reads its JSON body in the handler; an empty body arrives as null; invalid JSON gives the same status and code as
   `setYouTubeChannelBell` today.
-- [ ] An anonymous legacy call has `CallerId` null and `UserId` throws; the absolute URL and the base path equal today's `RedirectUri` and
+- [x] An anonymous legacy call has `CallerId` null and `UserId` throws; the absolute URL and the base path equal today's `RedirectUri` and
   `BasePath` with and without `Http:BaseUrl`. A problem with a text variant and arguments shows them in de and en.
-- [ ] The loader refuses every case of scope 2 and an `org.*` addon that uses `IFirstPartyBuilder`, each with its reason.
-- [ ] `Redirect` refuses `//host`, `https://host`, `/\\host` and a path with a line break.
-- [ ] A transaction that writes store, secret, audit, feed state and deletes a notification leaves none of it after `false`, an
+- [x] The loader refuses every case of scope 2 and an `org.*` addon that uses `IFirstPartyBuilder`, each with its reason.
+- [x] `Redirect` refuses `//host`, `https://host`, `/\\host` and a path with a line break.
+- [x] A transaction that writes store, secret, audit, feed state and deletes a notification leaves none of it after `false`, an
   exception or the time limit, and all of it after `true`; inside it an unbound store write, a job, a notice and a nested transaction throw at once,
   and so does a bound call after the time limit (both providers).
-- [ ] An addon audit entry written in a request has the client address, one written in a job has none.
-- [ ] `ListUsersAsync` returns every user of the key exactly once over several pages and no other addon's rows. Feed states and
+- [x] An addon audit entry written in a request has the client address, one written in a job has none.
+- [x] `ListUsersAsync` returns every user of the key exactly once over several pages and no other addon's rows. Feed states and
   notifications of another addon are neither read nor deleted. A housekeeping step of a test addon deletes old states and a
   notification through its context (both providers).
-- [ ] Deleting a user hands the callback the still readable secret; the returned action runs once after the commit, never
+- [x] Deleting a user hands the callback the still readable secret; the returned action runs once after the commit, never
   after a rollback. A callback that writes and then throws, fails in a database statement, calls an unbound service or runs out of time does not stop the
   deletion: devices and reset codes are gone and a locked keep mark belongs to the system user (both providers).
-- [ ] `library-changed` for one user reaches only that user; a library of another type is refused. `EnqueueIfIdleAsync` queues one job for
+- [x] `library-changed` for one user reaches only that user; a library of another type is refused. `EnqueueIfIdleAsync` queues one job for
   two calls in a row. `GetViewerAsync` is null for an unknown and the system user. A timer with a first-run delay runs then and afterwards at its interval (fake clock).
-- [ ] The CSP header contains a fixture source only while a library of the fixture's type exists and the addon is enabled,
+- [x] The CSP header contains a fixture source only while a library of the fixture's type exists and the addon is enabled,
   loses it with the next response after disabling, and equals
   today's strings for the combinations of trailers and YouTube library without it.
-- [ ] An addon view with a marked `engine` action becomes a `handoff` to the web page for a catalogue without that engine; a mark
+- [x] An addon view with a marked `engine` action becomes a `handoff` to the web page for a catalogue without that engine; a mark
   copied from a host-built section is still removed, also inside a toggle.
-- [ ] D177, ADDONS.md, VIEWS.md, DATA_MODEL.md, ARCHITECTURE.md, a TESTPLAN section and the CLAUDE.md files are updated.
-- [ ] `VERIFY_LEVEL=quick node .claude/verify.js` and the full `Snugshelf.IntegrationTests` are green on the plan branch.
+- [x] D177, ADDONS.md, VIEWS.md, DATA_MODEL.md, ARCHITECTURE.md, a TESTPLAN section and the CLAUDE.md files are updated.
+- [x] `VERIFY_LEVEL=quick node .claude/verify.js` and the full `Snugshelf.IntegrationTests` are green on the plan branch.
 
 ## Post-merge checks
 

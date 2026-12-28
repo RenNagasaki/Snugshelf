@@ -161,7 +161,7 @@ public sealed partial class LibraryService(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         // The non-admin view of an admin's API key lists every library (D138).
         visibility.InvalidateAll();
-        await settingsSnapshot.RefreshYouTubeLibraryAsync(cancellationToken).ConfigureAwait(false);
+        await settingsSnapshot.RefreshLibrarySourcesAsync(cancellationToken).ConfigureAwait(false);
         return new LibraryResult(View(library, isAdmin: true, new Dictionary<Guid, Guid>()), StatusCodes.Status201Created);
     }
 
@@ -293,7 +293,7 @@ public sealed partial class LibraryService(
                 // Nach dem Commit: Die Items der Bibliothek sind ab jetzt für niemanden sichtbar (Item-Teil des Caches).
                 visibility.InvalidateAll();
                 events.Publish(new LibraryAvailabilityChanged(id));
-                await settingsSnapshot.RefreshYouTubeLibraryAsync(cancellationToken).ConfigureAwait(false);
+                await settingsSnapshot.RefreshLibrarySourcesAsync(cancellationToken).ConfigureAwait(false);
             }
         }
         var job = await scheduler.EnqueueAsync(new JobRequest(JobKinds.LibraryDelete, JobTargetTypes.Library, id), cancellationToken).ConfigureAwait(false);
@@ -328,7 +328,7 @@ public sealed partial class LibraryService(
         }
         visibility.InvalidateAll();
         events.Publish(new LibraryAvailabilityChanged(id));
-        await settingsSnapshot.RefreshYouTubeLibraryAsync(cancellationToken).ConfigureAwait(false);
+        await settingsSnapshot.RefreshLibrarySourcesAsync(cancellationToken).ConfigureAwait(false);
         if (libraryTypes.Find(library.Type) is { HasItems: true })
         {
             await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.Scan, JobTargetTypes.Library, id,

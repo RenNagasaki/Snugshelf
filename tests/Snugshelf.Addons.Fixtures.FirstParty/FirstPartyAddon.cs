@@ -1,12 +1,14 @@
 using Snugshelf.Addons.Abstractions;
 using Snugshelf.Addons.Abstractions.Building;
 using Snugshelf.Addons.Abstractions.Http;
+using Snugshelf.Addons.Abstractions.Security;
 
 namespace Snugshelf.Addons.Fixtures.FirstParty;
 
 /// <summary>
-/// Answers <c>GET ping</c> with the loaded version; refuses to configure while a file <see cref="FailMarker"/> lies in
-/// the addon folder, so tests can make one packed version fail.
+/// Answers <c>GET ping</c> with the loaded version and <c>GET problem</c> with the asked problem; refuses to configure while a file <see cref="FailMarker"/> lies in
+/// the addon folder, so tests can make one packed version fail. Operations of the server: <see cref="FixtureOperations"/>.
+/// Two CSP sources apply while a library of <see cref="ShelvesLibraryType"/> exists.
 /// </summary>
 public sealed class FirstPartyAddon : IAddon
 {
@@ -21,6 +23,13 @@ public sealed class FirstPartyAddon : IAddon
         var version = builder.Context.Version;
         builder.MapGet("ping", AddonEndpointPolicy.Api, AddonRateLimit.Api, _ => Task.FromResult(AddonResult.Json(new Ping(version))))
             .Produces<Ping>();
+        builder.MapGet("problem", AddonEndpointPolicy.Api, AddonRateLimit.Api, FixtureOperations.GetProblemAsync);
+        FixtureOperations.Register(builder);
+
+        builder.AddLibraryType<ShelvesLibraryType>(ShelvesLibraryType.Name);
+        var firstParty = (IFirstPartyBuilder)builder;
+        firstParty.AddLibraryCspSource(ShelvesLibraryType.Name, AddonCspDirective.ImgSrc, "covers.example.org");
+        firstParty.AddLibraryCspSource(ShelvesLibraryType.Name, AddonCspDirective.FrameSrc, "reader.example.org");
     }
 }
 

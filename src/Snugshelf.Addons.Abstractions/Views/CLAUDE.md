@@ -1,0 +1,7 @@
+# CLAUDE.md: `Snugshelf.Addons.Abstractions.Views`
+
+Moved verbatim from `src/Snugshelf.Addons.Abstractions/CLAUDE.md` (2026-12-28, size budget). Parent: that file.
+
+| Folder | Holds |
+|---|---|
+| `Views/` | View document model of VIEWS.md 4 and 5 (contract 1.2.0), immutable records with `required`/`init` checks: `ViewDocument` (`ViewKind`, `ViewAppearance`, `ViewImage`), `ViewSection` (`SectionA11y`, `SectionFocus`), `SectionData` (`Items` JsonArray or `Item` JsonObject, never both; nodes shared, clone before changing) with `DataSource`, `Block` (`BlockA11y` incl. `Decorative`), `ValueMap` (ordered props/params/body, unknown members kept), `PropValue` = `LiteralValue` or `Binding` (`{ "$bind": path }`; a literal object with `$bind` is refused), `BindingPath` (1..8 segments `[A-Za-z0-9_]+`, else `ArgumentException`), sealed `ViewAction` set with discriminator `type` (toggle `on`/`off` written with `type`; `call`/`submit`/source URLs must start with `/api/v1/`, method an upper-case HTTP verb) and `CallThen` (`refresh`/`navigate`/`replace`/`back`/`toast`), `FieldProps`/`FormBlocks` (a `form` holds fields as `children`, values as prop `values`, submit as `action`). `ViewJson.Options` (read-only, camelCase, nulls omitted except `redirect`, `appearance.backdrop`, `source.next`, `source.etag`); `ViewJson.Deserialize<T>` turns every refusal into `JsonException`. The resolver and binding-position rules live in the host (`Server/Views/Resolution`) |

@@ -28,7 +28,10 @@ public interface IUserDeletionStep
     /// <summary>Tabellen (Entity-Namen), deren Regel dieser Schritt umsetzt.</summary>
     IReadOnlyList<string> Tables { get; }
 
-    /// <summary>Reihenfolge, kleinere zuerst. Sessions beenden kommt vor allem anderen (M3).</summary>
+    /// <summary>
+    /// Smaller first. The addons' callbacks before the deletion come first (0), while every row of the user is readable; then
+    /// ending the sessions (10), before everything else of the core.
+    /// </summary>
     int Order { get; }
 
     Task ApplyAsync(SnugshelfDbContext db, UserDeletionContext context, CancellationToken cancellationToken);

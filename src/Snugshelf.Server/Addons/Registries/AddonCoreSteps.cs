@@ -38,8 +38,8 @@ public sealed class AddonStartupSteps(AddonRegistry registry, AddonFailureGuard 
 
 /// <summary>
 /// Housekeeping steps of the addons as one step <c>addons</c> after the core steps. Every call runs one batch of one addon
-/// step inside a savepoint of the host's transaction: a failing step is rolled back to the savepoint, reported and
-/// skipped, and the run fails at its end like a failing core step.
+/// step inside a savepoint of the host's transaction: a failing step is rolled back to the savepoint, reported (the notice
+/// after the commit) and skipped, and the run fails at its end like a failing core step.
 /// </summary>
 public sealed class AddonHousekeepingSteps(AddonRegistry registry, AddonFailureGuard guard) : IHousekeepingStep
 {
@@ -79,12 +79,26 @@ public sealed class AddonHousekeepingSteps(AddonRegistry registry, AddonFailureG
             ?? throw new InvalidOperationException("Housekeeping steps run inside the host's transaction.");
         await transaction.CreateSavepointAsync(Savepoint, cancellationToken).ConfigureAwait(false);
         AddonHousekeepingResult? result = null;
-        var ok = await guard.RunAsync(addon.Id, $"housekeeping step {name}", async () =>
+        var failure = await guard.RunInTransactionAsync(addon.Id, $"housekeeping step {name}", async () =>
         {
             await using var scope = addon.Services.CreateAsyncScope();
             var step = (IAddonHousekeepingStep)scope.ServiceProvider.GetRequiredService(type);
-            result = await step.RunAsync(new AddonHousekeepingContext(context.Now, addon.Store.Bind(db)), cancellationToken).ConfigureAwait(false);
+            var gate = new AddonBoundGate();
+            var bound = addon.Transactions.Bind(db, gate);
+            try
+            {
+                result = await step.RunAsync(new AddonHousekeepingContext(context.Now, bound.Store)
+                {
+                    FeedStates = bound.FeedStates,
+                    Notifications = bound.Notifications,
+                }, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                await gate.CloseAsync().ConfigureAwait(false);
+            }
         }, cancellationToken).ConfigureAwait(false);
+        var ok = failure is null;
         if (!ok)
         {
             await transaction.RollbackToSavepointAsync(Savepoint, cancellationToken).ConfigureAwait(false);
@@ -100,7 +114,7 @@ public sealed class AddonHousekeepingSteps(AddonRegistry registry, AddonFailureG
                 _failed.Add(addon.Prefixed(name));
             if (!ok || result is not { More: true })
                 _index++;
-            return new HousekeepingStepResult(result?.Deleted ?? 0, More: true);
+            return new HousekeepingStepResult(result?.Deleted ?? 0, More: true, AfterCommit: failure);
         }
     }
 

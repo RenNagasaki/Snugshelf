@@ -11,6 +11,7 @@ public sealed record AddonSecretCipher(Func<string, string> Protect, Func<string
 /// Addon secrets (work package scope item 1): the ciphertext as a JSON string in a <c>global</c> <c>AddonData</c> row,
 /// or a <c>user</c> row for a user secret, under <see cref="KeyPrefix"/>. <see cref="AddonStoreService"/> never lists,
 /// exports or counts these rows; the user deletion removes a user's rows with every other <c>AddonData</c> row of the user.
+/// The overloads on a given context work in its open transaction and leave it usable when a concurrent writer was first.
 /// </summary>
 public sealed class AddonSecretStore(IDbContextFactory<SnugshelfDbContext> contexts, TimeProvider time)
 {
@@ -19,49 +20,66 @@ public sealed class AddonSecretStore(IDbContextFactory<SnugshelfDbContext> conte
     public static int MaxNameLength => AddonData.MaxKeyLength - KeyPrefix.Length;
 
     public Task<string?> GetAsync(string addonId, string name, AddonSecretCipher cipher, CancellationToken cancellationToken) =>
-        ReadAsync(addonId, null, name, cipher, cancellationToken);
+        OwnAsync(db => GetAsync(db, addonId, name, cipher, cancellationToken), cancellationToken);
+
+    public Task<string?> GetAsync(SnugshelfDbContext db, string addonId, string name, AddonSecretCipher cipher, CancellationToken cancellationToken) =>
+        ReadAsync(db, addonId, null, name, cipher, cancellationToken);
 
     public Task<string?> GetForUserAsync(string addonId, Guid userId, string name, AddonSecretCipher cipher, CancellationToken cancellationToken) =>
-        ReadAsync(addonId, userId, name, cipher, cancellationToken);
+        OwnAsync(db => GetForUserAsync(db, addonId, userId, name, cipher, cancellationToken), cancellationToken);
 
-    public async Task SetAsync(string addonId, string name, string value, AddonSecretCipher cipher, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-        ArgumentNullException.ThrowIfNull(cipher);
-        var key = Key(addonId, name);
-        var stored = JsonSerializer.Serialize(cipher.Protect(value));
-        var now = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
-        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        if (await UpdateAsync(db, addonId, null, key, stored, now, cancellationToken).ConfigureAwait(false))
-            return;
-        db.AddonData.Add(AddonData.Create(addonId, AddonDataScope.Global, key, stored, now));
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (DbUpdateException)
-        {
-            // A concurrent writer created the row first: overwrite it.
-            await using var retry = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-            if (!await UpdateAsync(retry, addonId, null, key, stored, now, cancellationToken).ConfigureAwait(false))
-                throw;
-        }
-    }
+    public Task<string?> GetForUserAsync(SnugshelfDbContext db, string addonId, Guid userId, string name, AddonSecretCipher cipher,
+        CancellationToken cancellationToken) =>
+        ReadAsync(db, addonId, userId, name, cipher, cancellationToken);
+
+    public Task SetAsync(string addonId, string name, string value, AddonSecretCipher cipher, CancellationToken cancellationToken) =>
+        OwnAsync(db => WriteAsync(db, addonId, null, name, value, cipher, cancellationToken), cancellationToken);
+
+    public Task SetAsync(SnugshelfDbContext db, string addonId, string name, string value, AddonSecretCipher cipher, CancellationToken cancellationToken) =>
+        WriteAsync(db, addonId, null, name, value, cipher, cancellationToken);
 
     /// <summary>Stores the user's secret; false, and nothing written, when the user does not exist (also when deleted meanwhile).</summary>
-    public async Task<bool> SetForUserAsync(string addonId, Guid userId, string name, string value, AddonSecretCipher cipher, CancellationToken cancellationToken)
+    public Task<bool> SetForUserAsync(string addonId, Guid userId, string name, string value, AddonSecretCipher cipher, CancellationToken cancellationToken) =>
+        OwnAsync(db => SetForUserAsync(db, addonId, userId, name, value, cipher, cancellationToken), cancellationToken);
+
+    /// <inheritdoc cref="SetForUserAsync(string, Guid, string, string, AddonSecretCipher, CancellationToken)"/>
+    public Task<bool> SetForUserAsync(SnugshelfDbContext db, string addonId, Guid userId, string name, string value, AddonSecretCipher cipher,
+        CancellationToken cancellationToken) =>
+        WriteAsync(db, addonId, userId, name, value, cipher, cancellationToken);
+
+    public Task<bool> DeleteAsync(string addonId, string name, CancellationToken cancellationToken) =>
+        OwnAsync(db => DeleteAsync(db, addonId, name, cancellationToken), cancellationToken);
+
+    public Task<bool> DeleteAsync(SnugshelfDbContext db, string addonId, string name, CancellationToken cancellationToken) =>
+        RemoveAsync(db, addonId, null, name, cancellationToken);
+
+    public Task<bool> DeleteForUserAsync(string addonId, Guid userId, string name, CancellationToken cancellationToken) =>
+        OwnAsync(db => DeleteForUserAsync(db, addonId, userId, name, cancellationToken), cancellationToken);
+
+    public Task<bool> DeleteForUserAsync(SnugshelfDbContext db, string addonId, Guid userId, string name, CancellationToken cancellationToken) =>
+        RemoveAsync(db, addonId, userId, name, cancellationToken);
+
+    private async Task<T> OwnAsync<T>(Func<SnugshelfDbContext, Task<T>> call, CancellationToken cancellationToken)
     {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        return await call(db).ConfigureAwait(false);
+    }
+
+    private async Task<bool> WriteAsync(SnugshelfDbContext db, string addonId, Guid? userId, string name, string value, AddonSecretCipher cipher,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(cipher);
         var key = Key(addonId, name);
-        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        if (!await UserExistsAsync(db, userId, cancellationToken).ConfigureAwait(false))
+        if (!await OwnerExistsAsync(db, userId, cancellationToken).ConfigureAwait(false))
             return false;
         var stored = JsonSerializer.Serialize(cipher.Protect(value));
         var now = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow());
         if (await UpdateAsync(db, addonId, userId, key, stored, now, cancellationToken).ConfigureAwait(false))
             return true;
-        db.AddonData.Add(AddonData.Create(addonId, AddonDataScope.User, key, stored, now, userId: userId));
+        var row = AddonData.Create(addonId, userId is null ? AddonDataScope.Global : AddonDataScope.User, key, stored, now, userId: userId);
+        db.AddonData.Add(row);
         try
         {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -71,39 +89,36 @@ public sealed class AddonSecretStore(IDbContextFactory<SnugshelfDbContext> conte
         {
             // Either the user was deleted after the check (foreign key) or a concurrent writer created the row first
             // (unique index); only the second may become an update.
-            await using var retry = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-            if (!await UserExistsAsync(retry, userId, cancellationToken).ConfigureAwait(false))
+            if (!await OwnerExistsAsync(db, userId, cancellationToken).ConfigureAwait(false))
                 return false;
-            if (!await UpdateAsync(retry, addonId, userId, key, stored, now, cancellationToken).ConfigureAwait(false))
+            if (!await UpdateAsync(db, addonId, userId, key, stored, now, cancellationToken).ConfigureAwait(false))
                 throw;
             return true;
         }
+        finally
+        {
+            db.Entry(row).State = EntityState.Detached;
+        }
     }
 
-    public Task<bool> DeleteAsync(string addonId, string name, CancellationToken cancellationToken) =>
-        RemoveAsync(addonId, null, name, cancellationToken);
-
-    public Task<bool> DeleteForUserAsync(string addonId, Guid userId, string name, CancellationToken cancellationToken) =>
-        RemoveAsync(addonId, userId, name, cancellationToken);
-
-    private async Task<string?> ReadAsync(string addonId, Guid? userId, string name, AddonSecretCipher cipher, CancellationToken cancellationToken)
+    private static async Task<string?> ReadAsync(SnugshelfDbContext db, string addonId, Guid? userId, string name, AddonSecretCipher cipher,
+        CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(cipher);
         var key = Key(addonId, name);
-        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var stored = await Row(db, addonId, userId, key).Select(d => d.Value).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         return stored is null ? null : cipher.Unprotect(JsonSerializer.Deserialize<string>(stored)!);
     }
 
-    private async Task<bool> RemoveAsync(string addonId, Guid? userId, string name, CancellationToken cancellationToken)
+    private static async Task<bool> RemoveAsync(SnugshelfDbContext db, string addonId, Guid? userId, string name, CancellationToken cancellationToken)
     {
-        var key = Key(addonId, name);
-        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        return await Row(db, addonId, userId, key).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false) > 0;
+        ArgumentNullException.ThrowIfNull(db);
+        return await Row(db, addonId, userId, Key(addonId, name)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false) > 0;
     }
 
-    private static Task<bool> UserExistsAsync(SnugshelfDbContext db, Guid userId, CancellationToken cancellationToken) =>
-        db.Users.AnyAsync(u => u.Id == userId, cancellationToken);
+    private static async Task<bool> OwnerExistsAsync(SnugshelfDbContext db, Guid? userId, CancellationToken cancellationToken) =>
+        userId is not { } user || await db.Users.AnyAsync(u => u.Id == user, cancellationToken).ConfigureAwait(false);
 
     private static async Task<bool> UpdateAsync(SnugshelfDbContext db, string addonId, Guid? userId, string key, string stored, DateTimeOffset now,
         CancellationToken cancellationToken) =>

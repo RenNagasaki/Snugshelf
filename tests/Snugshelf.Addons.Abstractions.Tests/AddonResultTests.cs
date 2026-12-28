@@ -46,6 +46,63 @@ public sealed class AddonResultTests
         Assert.Throws<ArgumentException>(() => AddonResult.Problem(code, 400));
 
     [Fact]
+    public void Problem_with_a_text_keeps_variant_and_a_copy_of_the_arguments()
+    {
+        var arguments = new Dictionary<string, object?> { ["max"] = 604800 };
+
+        var result = Assert.IsType<AddonProblemResult>(AddonResult.Problem("state_invalid", 400, "position", arguments));
+        arguments["max"] = 1;
+
+        Assert.Equal(("state_invalid", 400, (string?)null, "position"), (result.Code, result.StatusCode, result.Detail, result.Variant));
+        Assert.Equal([KeyValuePair.Create("max", (object?)604800)], result.Arguments!);
+    }
+
+    [Fact]
+    public void Problem_with_a_detail_has_no_variant_and_no_arguments()
+    {
+        var result = Assert.IsType<AddonProblemResult>(AddonResult.Problem("feed_unknown", 404, "No such feed."));
+
+        Assert.Equal(((string?)null, (IReadOnlyDictionary<string, object?>?)null), (result.Variant, result.Arguments));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("two words")]
+    public void Problem_refuses_an_empty_or_spaced_variant(string variant) =>
+        Assert.Equal("variant", Assert.Throws<ArgumentException>(() => AddonResult.Problem("bad", 400, variant, null)).ParamName);
+
+    [Fact]
+    public void Problem_with_a_text_refuses_a_status_that_is_no_error() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => AddonResult.Problem("bad", 302, "position", null));
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/account/youtube")]
+    [InlineData("/account/youtube?linkError=youtube.oauth_state_invalid&u=https%3A%2F%2Fexample.org")]
+    public void Redirect_keeps_a_path_of_this_server(string path) =>
+        Assert.Equal(path, Assert.IsType<AddonRedirectResult>(AddonResult.Redirect(path)).Path);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("account")]
+    [InlineData("//host")]
+    [InlineData("https://host")]
+    [InlineData("/\\host")]
+    [InlineData("\\host")]
+    [InlineData("/a//b")]
+    [InlineData("/a\r\nSet-Cookie: x=1")]
+    [InlineData("/a\nb")]
+    [InlineData("/\t/host")]
+    [InlineData("/a\u0000")]
+    [InlineData("/a\u007f")]
+    [InlineData("/a\u0085")]
+    public void Redirect_refuses_anything_but_a_path_of_this_server(string path) =>
+        Assert.Equal("path", Assert.Throws<ArgumentException>(() => AddonResult.Redirect(path)).ParamName);
+
+    [Fact]
+    public void Redirect_refuses_null() => Assert.Throws<ArgumentNullException>(() => AddonResult.Redirect(null!));
+
+    [Fact]
     public void Store_limit_is_its_own_result() => Assert.IsType<AddonStoreLimitResult>(AddonResult.StoreLimit());
 
     [Fact]

@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Snugshelf.Addons.Abstractions.Events;
 using Snugshelf.Addons.Abstractions.Lifecycle;
 using Snugshelf.Addons.Abstractions.Store;
@@ -10,6 +12,7 @@ using Snugshelf.Data;
 using Snugshelf.Data.Addons;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Lifecycle;
+using Snugshelf.Data.Users;
 using Snugshelf.Server.Addons.Hosting;
 using ContractConflict = Snugshelf.Addons.Abstractions.Store.AddonMergeConflict;
 using ContractExportPart = Snugshelf.Addons.Abstractions.Store.IAddonExportPart;
@@ -76,16 +79,96 @@ public sealed class AddonMergePolicies(AddonRegistry registry) : IAddonMergePoli
     };
 }
 
-/// <summary>The store callbacks of every loaded addon that registered one, with a store bound to the core transaction.</summary>
-public sealed class AddonLifecycleCallbacks(AddonRegistry registry) : IAddonLifecycleCallbacks
+/// <summary>
+/// The store callbacks of every loaded addon that registered one, with a store bound to the core transaction, and the
+/// callbacks before a user deletion (contract 1.8.0) with the work they leave for after the commit.
+/// </summary>
+public sealed class AddonLifecycleCallbacks(AddonRegistry registry, AddonFailureGuard guard, TimeProvider time) : IAddonLifecycleCallbacks
 {
-    public IReadOnlyList<IAddonLifecycleCallback> Callbacks =>
-        [.. registry.Addons.Where(a => a.Contributions.UserDeletedCallbacks.Count + a.Contributions.ItemPurgeCallbacks.Count
-            + a.Contributions.ItemMergeCallbacks.Count > 0).Select(a => new Callback(a))];
+    public static readonly TimeSpan AfterCommitLimit = TimeSpan.FromSeconds(AddonUserDeleting.MaxAfterCommitSeconds);
 
-    private sealed class Callback(LoadedAddon addon) : IAddonLifecycleCallback
+    public IReadOnlyList<IAddonLifecycleCallback> Callbacks =>
+        [.. registry.Addons.Where(a => a.Contributions.UserDeletingCallbacks.Count + a.Contributions.UserDeletedCallbacks.Count
+            + a.Contributions.ItemPurgeCallbacks.Count + a.Contributions.ItemMergeCallbacks.Count > 0).Select(a => new Callback(this, a))];
+
+    private AddonFailureGuard Guard => guard;
+
+    /// <summary>The last action started after the commit of a user deletion (tests wait for it).</summary>
+    public Task LastAfterCommit { get; private set; } = Task.CompletedTask;
+
+    private void StartAfterCommit(LoadedAddon addon, AddonAfterCommitAction action)
     {
+        // The action is no part of the request: without its context an audit entry has no client address.
+        using (ExecutionContext.SuppressFlow())
+        {
+            LastAfterCommit = Task.Run(() => guard.RunAsync(addon.Id, "work after a user deletion", () => RunAfterCommitAsync(addon, action),
+                CancellationToken.None));
+        }
+    }
+
+    private async Task RunAfterCommitAsync(LoadedAddon addon, AddonAfterCommitAction action)
+    {
+        using var limit = new CancellationTokenSource(AfterCommitLimit, time);
+        // On the pool, so an action that blocks before its first await cannot outlast the limit either.
+        var running = Task.Run(async () =>
+        {
+            await using var scope = addon.Services.CreateAsyncScope();
+            await action(scope.ServiceProvider, limit.Token).ConfigureAwait(false);
+        }, CancellationToken.None);
+        try
+        {
+            await running.WaitAsync(limit.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (limit.IsCancellationRequested)
+        {
+            // Observes the late exception of an action that ignored its token.
+            _ = running.ContinueWith(t => t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            throw new TimeoutException($"The work after a user deletion took longer than {AddonUserDeleting.MaxAfterCommitSeconds} seconds.");
+        }
+    }
+
+    private sealed class Callback(AddonLifecycleCallbacks owner, LoadedAddon addon) : IAddonLifecycleCallback
+    {
+        private const string Savepoint = "addon_user_deleting";
+
         public string AddonId => addon.Id;
+
+        public async Task OnUserDeletingAsync(SnugshelfDbContext db, UserDeletionContext context, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(db);
+            ArgumentNullException.ThrowIfNull(context);
+            var transaction = db.Database.CurrentTransaction
+                ?? throw new InvalidOperationException("User deletion steps run inside the caller's transaction.");
+            foreach (var callback in addon.Contributions.UserDeletingCallbacks)
+            {
+                // Changes of earlier steps belong before the savepoint, otherwise a rollback to it loses them.
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                await transaction.CreateSavepointAsync(Savepoint, cancellationToken).ConfigureAwait(false);
+                using var touched = new TouchedEntities(db.ChangeTracker);
+                AddonAfterCommitAction? action = null;
+                var failure = await owner.Guard.RunInTransactionAsync(addon.Id, "the callback before a user deletion", async () =>
+                {
+                    action = await addon.Transactions.RunBoundAsync(db, async (bound, token) =>
+                    {
+                        await using var scope = addon.Services.CreateAsyncScope();
+                        return await callback(new AddonUserDeleting(context.UserId, bound.Store, bound.Secrets, scope.ServiceProvider), token)
+                            .ConfigureAwait(false);
+                    }, cancellationToken).ConfigureAwait(false);
+                    // Fails on Postgres when the callback hid a failed statement, which aborted the transaction.
+                    await transaction.ReleaseSavepointAsync(Savepoint, cancellationToken).ConfigureAwait(false);
+                }, cancellationToken).ConfigureAwait(false);
+                if (failure is not null)
+                {
+                    await transaction.RollbackToSavepointAsync(Savepoint, cancellationToken).ConfigureAwait(false);
+                    touched.Detach();
+                    context.AfterCommit.Add(failure);
+                }
+                else if (action is { } work)
+                {
+                    context.AfterCommit.Add(new AfterCommit(() => owner.StartAfterCommit(addon, work)));
+                }
+            }
+        }
 
         public async Task OnItemsPurgedAsync(SnugshelfDbContext db, PurgeBatch batch, CancellationToken cancellationToken)
         {
@@ -113,6 +196,36 @@ public sealed class AddonLifecycleCallbacks(AddonRegistry registry) : IAddonLife
             foreach (var callback in addon.Contributions.UserDeletedCallbacks)
                 await callback(deletion, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>What the context started to track or changed since the creation; the core's own entities stay out.</summary>
+    private sealed class TouchedEntities : IDisposable
+    {
+        private readonly ChangeTracker _tracker;
+        private readonly HashSet<object> _entities = new(ReferenceEqualityComparer.Instance);
+
+        public TouchedEntities(ChangeTracker tracker)
+        {
+            _tracker = tracker;
+            tracker.Tracked += Add;
+            tracker.StateChanged += Add;
+        }
+
+        public void Detach()
+        {
+            _tracker.DetectChanges();
+            Dispose();
+            foreach (var entity in _entities)
+                _tracker.Context.Entry(entity).State = EntityState.Detached;
+        }
+
+        public void Dispose()
+        {
+            _tracker.Tracked -= Add;
+            _tracker.StateChanged -= Add;
+        }
+
+        private void Add(object? sender, EntityEntryEventArgs e) => _entities.Add(e.Entry.Entity);
     }
 }
 

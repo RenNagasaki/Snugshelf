@@ -27,11 +27,11 @@ namespace Snugshelf.Server.Addons.Hosting;
 public sealed class AddonContributionException(string message) : Exception(message);
 
 /// <summary>
-/// The host's <see cref="IAddonBuilder"/>: records every registration into <see cref="Contributions"/> (the staging
+/// The host's <see cref="IFirstPartyBuilder"/> and so its <see cref="IAddonBuilder"/>: records every registration into <see cref="Contributions"/> (the staging
 /// registry) and adds handler types to the addon's own <see cref="Services"/>. Checks happen afterwards in
 /// <see cref="AddonContributionValidator"/>, so one failing registration never leaves a partial addon behind.
 /// </summary>
-public sealed class AddonBuilder(AddonContext context) : IAddonBuilder
+public sealed class AddonBuilder(AddonContext context) : IFirstPartyBuilder
 {
     public AddonContext Context { get; } = context;
 
@@ -45,9 +45,11 @@ public sealed class AddonBuilder(AddonContext context) : IAddonBuilder
         Services.TryAddTransient<THandler>();
     }
 
-    public void AddTimer<THandler>(string name, TimeSpan interval) where THandler : class, IAddonTimer
+    public void AddTimer<THandler>(string name, TimeSpan interval) where THandler : class, IAddonTimer => AddTimer<THandler>(name, interval, interval);
+
+    public void AddTimer<THandler>(string name, TimeSpan interval, TimeSpan firstRunAfter) where THandler : class, IAddonTimer
     {
-        Contributions.Timers.Add(new AddonTimerRegistration(name, typeof(THandler), interval));
+        Contributions.Timers.Add(new AddonTimerRegistration(name, typeof(THandler), interval, firstRunAfter));
         Services.TryAddTransient<THandler>();
     }
 
@@ -85,6 +87,19 @@ public sealed class AddonBuilder(AddonContext context) : IAddonBuilder
 
     public void AddCspSource(AddonCspDirective directive, string host) => Contributions.CspSources.Add(new AddonCspSource(directive, host));
 
+    public void AddLibraryCspSource(string libraryType, AddonCspDirective directive, string host)
+    {
+        ArgumentNullException.ThrowIfNull(libraryType);
+        Contributions.LibraryCspSources.Add(new AddonLibraryCspSource(libraryType, new AddonCspSource(directive, host)));
+    }
+
+    public void HandleLegacy(string operationId, Func<AddonLegacyRequest, Task<AddonResult>> handler)
+    {
+        ArgumentNullException.ThrowIfNull(operationId);
+        ArgumentNullException.ThrowIfNull(handler);
+        Contributions.LegacyOperations.Add(new AddonLegacyOperationRegistration(operationId, handler));
+    }
+
     public void AddSetting<T>(string name, T defaultValue, Func<T, string?>? validate = null) =>
         Contributions.Settings.Add(new AddonSettingRegistration(name, typeof(T), defaultValue,
             validate is null ? null : value => validate((T)value!)));
@@ -105,6 +120,12 @@ public sealed class AddonBuilder(AddonContext context) : IAddonBuilder
     {
         ArgumentNullException.ThrowIfNull(callback);
         Contributions.UserDeletedCallbacks.Add(callback);
+    }
+
+    public void OnUserDeleting(Func<AddonUserDeleting, CancellationToken, Task<AddonAfterCommitAction?>> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        Contributions.UserDeletingCallbacks.Add(callback);
     }
 
     public void OnStoreItemPurge(Func<AddonItemPurge, CancellationToken, Task> callback)

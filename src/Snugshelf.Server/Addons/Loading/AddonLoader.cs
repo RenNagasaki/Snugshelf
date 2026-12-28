@@ -16,6 +16,7 @@ using Snugshelf.Data.Lifecycle;
 using Snugshelf.Server.Addons.FirstParty;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Install;
+using Snugshelf.Server.Addons.Legacy;
 using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Configuration;
@@ -65,6 +66,7 @@ public sealed partial class AddonLoader(
     IEnumerable<IBuiltInViewKeys> builtInViewKeys,
     IEnumerable<IBuiltInProviderIds> builtInProviderIds,
     IEnumerable<BuiltInLibraryView> builtInLibraryViews,
+    ILegacyOperations legacyOperations,
     ILogger<AddonLoader> logger) : IAddonLoader
 {
     public const string FolderName = "addons";
@@ -126,7 +128,19 @@ public sealed partial class AddonLoader(
                 await LoadInstalledAsync(installed, root, resolved, builtIns, updateFailed, cancellationToken).ConfigureAwait(false);
         }
         await RefuseUnknownKeyOwnersAsync(builtIns, cancellationToken).ConfigureAwait(false);
+        WarnUnansweredOperations();
         events.Start();
+    }
+
+    /// <summary>An operation the host declares for a loaded addon but the addon leaves out answers 404 until an update brings it.</summary>
+    private void WarnUnansweredOperations()
+    {
+        foreach (var addon in registry.Addons)
+        {
+            var answered = addon.Contributions.LegacyOperations.Select(o => o.OperationId);
+            foreach (var operation in legacyOperations.For(addon.Id).Except(answered, StringComparer.Ordinal).Order(StringComparer.Ordinal))
+                LogOperationUnanswered(logger, addon.Id, addon.Manifest.Version, operation);
+        }
     }
 
     private async Task ReportFoldersWithoutStateAsync(string root, List<AddonState> rows, CancellationToken cancellationToken)
@@ -159,7 +173,7 @@ public sealed partial class AddonLoader(
         LoadedAddon loaded;
         try
         {
-            loaded = await LoadOneAsync(row, row.InstalledVersion, subject, new LoadAttempt(), resolved, new AddonTakenNames(builtIns, registry.Addons),
+            loaded = await LoadOneAsync(row, row.InstalledVersion, subject, new LoadAttempt(), resolved, new AddonTakenNames(builtIns, registry.Addons, legacyOperations),
                 cancellationToken).ConfigureAwait(false);
         }
         catch (AddonAwaitingConfirmationException e)
@@ -524,6 +538,9 @@ public sealed partial class AddonLoader(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Addon {AddonId} waits for a confirmation: {Reason}")]
     private static partial void LogAwaitingConfirmation(ILogger logger, string addonId, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Addon {AddonId} {Version} does not answer the operation {OperationId} the server declares for it")]
+    private static partial void LogOperationUnanswered(ILogger logger, string addonId, string version, string operationId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Addon {AddonId}: store upgraded from schema version {From} to {To}")]
     private static partial void LogUpgraded(ILogger logger, string addonId, int from, int to);

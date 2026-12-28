@@ -1,3 +1,4 @@
+using Snugshelf.Addons.Abstractions.Store;
 using Snugshelf.Server.Addons.Loading;
 
 namespace Snugshelf.Server.Addons.Hosting;
@@ -36,8 +37,11 @@ public sealed class LoadedAddon(
 
     public IReadOnlyDictionary<string, object?> Settings { get; } = settings;
 
-    /// <summary>The addon's standalone store; <see cref="AddonStore.Bind"/> gives the one for a core transaction.</summary>
+    /// <summary>The addon's standalone store; its <c>Bind</c> gives the one for a core transaction.</summary>
     public AddonStore Store { get; } = store;
+
+    /// <summary>The host side of the addon's transactions; <see cref="AddonTransactions.Bind"/> gives its services for a core transaction.</summary>
+    public AddonTransactions Transactions => (AddonTransactions)Services.GetRequiredService<IAddonTransactions>();
 
     /// <summary>The addon's translations, read and checked at load.</summary>
     public AddonTexts Texts { get; } = texts;

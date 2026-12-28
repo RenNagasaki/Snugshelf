@@ -104,6 +104,24 @@ public sealed class ViewResolverRuleTests
         AssertJson(expected, Json(resolved.Sections[0].Block)["children"]);
     }
 
+    [Fact]
+    public void The_web_page_of_an_addon_counts_like_a_web_url_and_a_bound_one_only_inside_an_item_template()
+    {
+        const string button = """{ "type": "button", "v": 1, "props": { "label": "Los" }, "action": { "type": "engine", "engine": "audio-player", "params": {} }, "a11y": { "label": "Los" } }""";
+        var literal = Document($$"""{ "id": "s", "block": {{button}} }""");
+        literal.Sections[0].Block.Action!.AddonWebPage("https://example.org/listen");
+        var outside = Document($$"""{ "id": "s", "block": {{button}} }""");
+        outside.Sections[0].Block.Action!.AddonWebPage(PropValue.Bind("page"));
+        var inside = Document($$"""{ "id": "s", "block": { "type": "list", "v": 1, "item": {{button}} }, "data": { "model": "Track", "items": [ { "page": "https://example.org/1" } ] } }""");
+        inside.Sections[0].Block.Item!.Action!.AddonWebPage(PropValue.Bind("page"));
+
+        var context = Context(PrimitiveOnly());
+
+        AssertJson("""{ "type": "handoff", "url": "https://example.org/listen", "label": "Los" }""", Json(Resolve(literal, context).Sections[0].Block)["action"]);
+        Assert.Empty(Resolve(outside, context).Sections);
+        AssertJson("""{ "type": "handoff", "url": { "$bind": "page" }, "label": "Los" }""", Json(Resolve(inside, context).Sections[0].Block)["item"]!["action"]);
+    }
+
     [Theory]
     [MemberData(nameof(EveryEngine))]
     public void A_section_left_without_content_by_a_missing_engine_is_dropped(string engine, bool withWebUrl)

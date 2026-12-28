@@ -1,6 +1,10 @@
 using System.Reflection;
 using System.Text.Json.Nodes;
 using Snugshelf.Addons.Abstractions;
+using Snugshelf.Addons.Abstractions.Building;
+using Snugshelf.Addons.Abstractions.Http;
+using Snugshelf.Addons.Abstractions.Lifecycle;
+using Snugshelf.Addons.Abstractions.Store;
 
 namespace Snugshelf.Addons.Abstractions.Tests;
 
@@ -37,12 +41,12 @@ public sealed class BaselineTests
     }
 
     [Fact]
-    public void Contract_version_is_1_7_0_independent_of_the_server()
+    public void Contract_version_is_1_8_0_independent_of_the_server()
     {
         var assembly = typeof(ContractInfo).Assembly;
 
         Assert.Equal(
-            (new Version(1, 7, 0, 0), "1.7.0"),
+            (new Version(1, 8, 0, 0), "1.8.0"),
             (assembly.GetName().Version, assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]));
     }
 
@@ -51,7 +55,17 @@ public sealed class BaselineTests
     {
         var informational = typeof(ContractInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
 
-        Assert.Equal(("1.7.0", "1.7.0"), (ContractInfo.Version, informational));
+        Assert.Equal(("1.8.0", "1.8.0"), (ContractInfo.Version, informational));
+    }
+
+    [Fact]
+    public void Members_an_addon_built_for_1_7_calls_keep_their_signature()
+    {
+        var problem = typeof(AddonResult).GetMethod(nameof(AddonResult.Problem), [typeof(string), typeof(int), typeof(string)]);
+        var timer = typeof(IAddonBuilder).GetMethod(nameof(IAddonBuilder.AddTimer), 1, [typeof(string), typeof(TimeSpan)]);
+        var housekeeping = typeof(AddonHousekeepingContext).GetConstructor([typeof(DateTimeOffset), typeof(IAddonStore)]);
+
+        Assert.Equal((typeof(AddonResult), typeof(void), true), (problem?.ReturnType, timer?.ReturnType, housekeeping?.IsPublic));
     }
 
     [Fact]

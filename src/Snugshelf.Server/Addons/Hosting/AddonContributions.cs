@@ -8,7 +8,8 @@ namespace Snugshelf.Server.Addons.Hosting;
 
 public sealed record AddonJobRegistration(string Name, Type HandlerType);
 
-public sealed record AddonTimerRegistration(string Name, Type HandlerType, TimeSpan Interval);
+/// <summary><see cref="FirstRunAfter"/> is the delay of the first run after the start, one interval unless the addon chose another (contract 1.8.0).</summary>
+public sealed record AddonTimerRegistration(string Name, Type HandlerType, TimeSpan Interval, TimeSpan FirstRunAfter);
 
 public sealed record AddonLockRegistration(string Name, int Rank);
 
@@ -32,6 +33,15 @@ public sealed record AddonCspSource(AddonCspDirective Directive, string Host)
     /// <summary>The entry as the manifest's <c>contributes.csp</c> names it: <c>"&lt;directive&gt; &lt;host&gt;"</c>.</summary>
     public override string ToString() => DirectiveName + " " + Host;
 }
+
+/// <summary>
+/// A source for every response while a library of the own type <see cref="LibraryType"/> exists (contract 1.8.0, first-party
+/// only); <see cref="Source"/> is listed in <c>contributes.csp</c> like the others.
+/// </summary>
+public sealed record AddonLibraryCspSource(string LibraryType, AddonCspSource Source);
+
+/// <summary>The handler of an operation the host declares for the addon in its own API (contract 1.8.0, first-party only).</summary>
+public sealed record AddonLegacyOperationRegistration(string OperationId, Func<AddonLegacyRequest, Task<AddonResult>> Handler);
 
 public sealed record AddonSettingRegistration(string Name, Type ValueType, object? DefaultValue, Func<object?, string?>? Validate);
 
@@ -168,11 +178,17 @@ public sealed class AddonContributions
 
     public List<AddonCspSource> CspSources { get; } = [];
 
+    public List<AddonLibraryCspSource> LibraryCspSources { get; } = [];
+
+    public List<AddonLegacyOperationRegistration> LegacyOperations { get; } = [];
+
     public List<AddonSettingRegistration> Settings { get; } = [];
 
     public List<Type> StoreUpgrades { get; } = [];
 
     public List<Type> ExportParts { get; } = [];
+
+    public List<Func<AddonUserDeleting, CancellationToken, Task<AddonAfterCommitAction?>>> UserDeletingCallbacks { get; } = [];
 
     public List<Func<AddonUserDeletion, CancellationToken, Task>> UserDeletedCallbacks { get; } = [];
 

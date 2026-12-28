@@ -8,41 +8,41 @@ namespace Snugshelf.Server.Addons.Hosting;
 
 /// <summary>
 /// <see cref="IAddonStore"/> of one addon over <see cref="DataStore.AddonStoreService"/> (work package scope item 5).
-/// Standalone (the addon's services) every call opens its own context; bound (<see cref="Bind"/>) it works on the context
+/// Standalone (the addon's services) every call opens its own context; bound (<c>Bind</c>) it works on the context
 /// and transaction of a core operation (purge, merge, user deletion, housekeeping, restore follow-up, store upgrade).
 /// </summary>
 public sealed class AddonStore : IAddonStore
 {
     private readonly string _addonId;
     private readonly DataStore.AddonStoreService _service;
-    private readonly IDbContextFactory<SnugshelfDbContext>? _contexts;
-    private readonly SnugshelfDbContext? _bound;
+    private readonly AddonDbAccess _access;
     private readonly long _limitChars;
 
-    private AddonStore(string addonId, DataStore.AddonStoreService service, IDbContextFactory<SnugshelfDbContext>? contexts, SnugshelfDbContext? bound,
-        long limitChars)
+    private AddonStore(string addonId, DataStore.AddonStoreService service, AddonDbAccess access, long limitChars)
     {
         _addonId = addonId;
         _service = service;
-        _contexts = contexts;
-        _bound = bound;
+        _access = access;
         _limitChars = limitChars;
     }
 
     public static AddonStore Standalone(string addonId, DataStore.AddonStoreService service, IDbContextFactory<SnugshelfDbContext> contexts, long limitChars) =>
-        new(addonId, service, contexts, null, limitChars);
+        new(addonId, service, AddonDbAccess.Own(contexts), limitChars);
 
     /// <summary>A store of the same addon on <paramref name="db"/>, for callbacks inside a core transaction.</summary>
-    public AddonStore Bind(SnugshelfDbContext db)
+    public AddonStore Bind(SnugshelfDbContext db) => new(_addonId, _service, AddonDbAccess.Bound(db, null), _limitChars);
+
+    /// <summary>A store of the same addon on <paramref name="db"/> and its transaction, until <paramref name="gate"/> closes.</summary>
+    public AddonStore Bind(SnugshelfDbContext db, AddonBoundGate gate)
     {
-        ArgumentNullException.ThrowIfNull(db);
-        return new AddonStore(_addonId, _service, null, db, _limitChars);
+        ArgumentNullException.ThrowIfNull(gate);
+        return new AddonStore(_addonId, _service, AddonDbAccess.Bound(db, gate), _limitChars);
     }
 
     public async Task<AddonStoreEntry?> GetAsync(AddonStoreTarget target, string key, CancellationToken cancellationToken = default)
     {
         Check(key);
-        var result = await RunAsync(db => _service.GetAsync(db, _addonId, Scope(target), key, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var result = await _access.ReadAsync(db => _service.GetAsync(db, _addonId, Scope(target), key, cancellationToken), cancellationToken).ConfigureAwait(false);
         return result.Entry is { } entry ? ToEntry(target, entry) : null;
     }
 
@@ -50,9 +50,17 @@ public sealed class AddonStore : IAddonStore
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(keyPrefix);
-        var page = await RunAsync(db => _service.ListAsync(db, _addonId, Scope(target), keyPrefix, afterKey, limit, cancellationToken), cancellationToken)
+        var page = await _access.ReadAsync(db => _service.ListAsync(db, _addonId, Scope(target), keyPrefix, afterKey, limit, cancellationToken), cancellationToken)
             .ConfigureAwait(false);
         return new AddonStorePage([.. page.Entries.Select(e => ToEntry(target, e))], page.NextAfterKey);
+    }
+
+    public async Task<AddonStoreUserPage> ListUsersAsync(string key, Guid? afterUserId = null, int limit = 100, CancellationToken cancellationToken = default)
+    {
+        Check(key);
+        var page = await _access.ReadAsync(db => _service.ListUsersAsync(db, _addonId, key, afterUserId, limit, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+        return new AddonStoreUserPage([.. page.Entries.Select(e => ToEntry(AddonStoreTarget.User(e.UserId), e.Entry))], page.NextAfterUserId);
     }
 
     public async Task<AddonStoreWriteResult> SetAsync(AddonStoreTarget target, string key, JsonElement value, long? expectedVersion = null,
@@ -61,7 +69,7 @@ public sealed class AddonStore : IAddonStore
         Check(key);
         if (value.ValueKind == JsonValueKind.Undefined)
             throw new ArgumentException("The value is undefined; pass a JSON value.", nameof(value));
-        var result = await RunAsync(db => _service.SetAsync(db, _addonId, Scope(target), key, value.GetRawText(), Expected(expectedVersion), _limitChars,
+        var result = await _access.WriteAsync(db => _service.SetAsync(db, _addonId, Scope(target), key, value.GetRawText(), Expected(expectedVersion), _limitChars,
             cancellationToken), cancellationToken).ConfigureAwait(false);
         return new AddonStoreWriteResult(Status(result.Status), result.Entry?.Version);
     }
@@ -69,17 +77,9 @@ public sealed class AddonStore : IAddonStore
     public async Task<AddonStoreStatus> DeleteAsync(AddonStoreTarget target, string key, long? expectedVersion = null, CancellationToken cancellationToken = default)
     {
         Check(key);
-        var result = await RunAsync(db => _service.DeleteAsync(db, _addonId, Scope(target), key, Expected(expectedVersion), cancellationToken), cancellationToken)
+        var result = await _access.WriteAsync(db => _service.DeleteAsync(db, _addonId, Scope(target), key, Expected(expectedVersion), cancellationToken), cancellationToken)
             .ConfigureAwait(false);
         return Status(result.Status);
-    }
-
-    private async Task<T> RunAsync<T>(Func<SnugshelfDbContext, Task<T>> call, CancellationToken cancellationToken)
-    {
-        if (_bound is not null)
-            return await call(_bound).ConfigureAwait(false);
-        await using var db = await _contexts!.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        return await call(db).ConfigureAwait(false);
     }
 
     private static void Check(string key)

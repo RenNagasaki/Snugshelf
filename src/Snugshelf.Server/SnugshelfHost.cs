@@ -36,6 +36,7 @@ using Snugshelf.Scanning;
 using Snugshelf.Server.Addons.Api;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Http;
+using Snugshelf.Server.Addons.Legacy;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Appearance;
 using Snugshelf.Server.Auth;
@@ -307,6 +308,8 @@ public static class SnugshelfHost
         api.MapSelfImportEndpoints();
         api.MapClientCatalogueEndpoints();
         api.MapViewEndpoints();
+        // Operations of the core API a first-party addon answers (contract 1.8.0).
+        api.MapLegacyEndpoints();
         // Addon endpoints below /api/v1/addons/<id>/, present once the registries are sealed (start step 15).
         app.MapSnugshelfAddons();
         app.MapOpenApi(ApiPrefix + "/openapi.json").AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Api);

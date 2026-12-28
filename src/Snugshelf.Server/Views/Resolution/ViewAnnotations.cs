@@ -15,6 +15,15 @@ public sealed record ViewAnnotation
     /// </summary>
     public PropValue? WebUrl { get; init; }
 
+    /// <summary>
+    /// The web page an addon set on its own <c>engine</c> action (<c>IViewLinks.WithWebPage</c>, contract 1.8.0), used like
+    /// <see cref="WebUrl"/>. No host mark: it stays when the dispatch strips those from addon content.
+    /// </summary>
+    public PropValue? AddonWebPage { get; init; }
+
+    /// <summary>The web page of an engine action, whoever set it.</summary>
+    public PropValue? WebPage => WebUrl ?? AddonWebPage;
+
     /// <summary>The WebUI page that runs a browser-only flow; without a web engine the node becomes a <c>handoff</c> to it.</summary>
     public string? RequiresBrowser { get; init; }
 
@@ -57,6 +66,14 @@ public static class ViewAnnotations
         return Set(node, a => a with { WebUrl = url });
     }
 
+    /// <summary>The web page an addon set on <paramref name="action"/>: a literal <c>https</c> URL or a binding.</summary>
+    public static T AddonWebPage<T>(this T action, PropValue url)
+        where T : ViewAction
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        return Set(action, a => a with { AddonWebPage = url });
+    }
+
     public static T RequiresBrowser<T>(this T node, string webUiPath)
         where T : class =>
         Set(node, a => a with { RequiresBrowser = NonEmpty(webUiPath, nameof(webUiPath)) });
@@ -90,7 +107,8 @@ public static class ViewAnnotations
 
     /// <summary>
     /// <paramref name="block"/> without a host mark on it or below: only a block taken from a host-built section has one.
-    /// The marked nodes are copied, because the section they come from may be in the same document.
+    /// The marked nodes are copied, because the section they come from may be in the same document. The web page an addon
+    /// set on an action stays.
     /// </summary>
     internal static Block WithoutHostMarks(Block block)
     {
@@ -108,11 +126,16 @@ public static class ViewAnnotations
     private static ViewAction WithoutHostMarks(ViewAction action)
     {
         if (action is ToggleAction toggle && (HasHostMark(toggle.On) || HasHostMark(toggle.Off)))
-            return toggle with { On = toggle.On with { }, Off = toggle.Off with { } };
-        return HasHostMark(action) ? action with { } : action;
+            return KeepAddonWebPage(toggle with { On = KeepAddonWebPage(toggle.On with { }, toggle.On), Off = KeepAddonWebPage(toggle.Off with { }, toggle.Off) }, toggle);
+        return HasHostMark(action) ? KeepAddonWebPage(action with { }, action) : action;
     }
 
-    private static bool HasHostMark(object node) => Of(node) is { } marks && marks with { AddonOwner = null } != new ViewAnnotation();
+    private static T KeepAddonWebPage<T>(T copy, T source)
+        where T : ViewAction =>
+        Of(source)?.AddonWebPage is { } page ? copy.AddonWebPage(page) : copy;
+
+    private static bool HasHostMark(object node) =>
+        Of(node) is { } marks && marks with { AddonOwner = null, AddonWebPage = null } != new ViewAnnotation();
 
     private static T Set<T>(T node, Func<ViewAnnotation, ViewAnnotation> change)
         where T : class

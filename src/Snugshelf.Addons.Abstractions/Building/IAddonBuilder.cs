@@ -33,7 +33,7 @@ namespace Snugshelf.Addons.Abstractions.Building;
 /// none of its registrations takes effect.</para>
 /// <para>Handler types (<c>THandler</c>, <c>T</c>) are added to <see cref="Services"/> by the host and resolved from the
 /// addon's own service provider in a scope per call; that provider also resolves the host services of the contract
-/// (<see cref="IAddonStore"/>, <see cref="IAddonJobScheduler"/>, <see cref="IAddonLocks"/>, <see cref="IAddonClientEvents"/>,
+/// (<see cref="IAddonStore"/>, <see cref="IAddonTransactions"/>, <see cref="IAddonFeedStates"/>, <see cref="IAddonUsers"/>, <see cref="IViewLinks"/>, <see cref="IAddonJobScheduler"/>, <see cref="IAddonLocks"/>, <see cref="IAddonClientEvents"/>,
 /// <see cref="IAddonAudit"/>, <see cref="IAddonNotices"/>, <see cref="Settings.IAddonSettings"/>, <see cref="IAddonSecrets"/>,
 /// <see cref="IAddonHttpClients"/>, <see cref="IItemQuery"/>, <see cref="ILibraryQuery"/>, <see cref="IItemSections"/>, <see cref="IAddonTexts"/>,
 /// <see cref="IAddonNotifications"/>, <see cref="IAddonServices"/>, <see cref="IRequestBackendEvents"/>, <see cref="IMediaManagerEvents"/>,
@@ -52,6 +52,13 @@ public interface IAddonBuilder
 
     /// <summary>A timer run once per <paramref name="interval"/> (1 minute to 24 hours) on the host's clock.</summary>
     void AddTimer<THandler>(string name, TimeSpan interval)
+        where THandler : class, IAddonTimer;
+
+    /// <summary>
+    /// A timer like <see cref="AddTimer{THandler}(string, TimeSpan)"/> whose first run comes <paramref name="firstRunAfter"/>
+    /// after the start instead of one interval (contract 1.8.0; zero to <paramref name="interval"/>, else the addon is refused).
+    /// </summary>
+    void AddTimer<THandler>(string name, TimeSpan interval, TimeSpan firstRunAfter)
         where THandler : class, IAddonTimer;
 
     /// <summary>A lock with a <paramref name="rank"/> from the addon band <see cref="AddonLockKey.MinRank"/>..<see cref="AddonLockKey.MaxRank"/>.</summary>
@@ -98,6 +105,18 @@ public interface IAddonBuilder
 
     /// <summary>Runs inside the user deletion transaction, after the user-scoped rows are deleted.</summary>
     void OnStoreUserDeleted(Func<AddonUserDeletion, CancellationToken, Task> callback);
+
+    /// <summary>
+    /// Runs as the first step of the user deletion transaction, before any row of the user goes (contract 1.8.0), so stored
+    /// data and secrets are still readable. The callback has <see cref="AddonUserDeleting.MaxSeconds"/> seconds and may
+    /// return an action that runs in the background once after the commit, never after a rollback; <c>null</c> for none.
+    /// <para>Inside the callback write only through the bound services of <see cref="AddonUserDeleting"/>; every other host
+    /// service that writes throws as in <see cref="IAddonTransactions"/>. Unlike <see cref="OnStoreUserDeleted"/> a failing
+    /// callback does not stop the deletion: its writes are rolled back, the failure is reported and no action runs. While the
+    /// addon is not loaded (disabled at the start, failed) the user's rows go without the callback; after a disable at
+    /// runtime it is called until the restart.</para>
+    /// </summary>
+    void OnUserDeleting(Func<AddonUserDeleting, CancellationToken, Task<AddonAfterCommitAction?>> callback);
 
     /// <summary>Runs inside each purge batch transaction, after the item-scoped rows are deleted.</summary>
     void OnStoreItemPurge(Func<AddonItemPurge, CancellationToken, Task> callback);

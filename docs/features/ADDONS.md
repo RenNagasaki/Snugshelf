@@ -24,7 +24,12 @@
 > **Built (M8, D176, plan `2026-12-27-m8-video-addon`, contract 1.7.0):** the first first-party addon
 > `snugshelf.video` (library types movies, shows and clips, their item views, theme source `tvthemes`), item sections
 > for addons, the shelf as the default library view of every type, first-party addons first in the load order and the
-> package version from the server build (1.1, 2.1, 3, 4.2, 5.1, 5.2, 7.5, 9). Settings forms (5.4) follow in a later plan.
+> package version from the server build (1.1, 2.1, 3, 4.2, 5.1, 5.2, 7.5, 9). **Built (M8, D177, plan
+> `2026-12-28-m8-addon-host-services`, contract 1.8.0):** the host services `snugshelf.youtube` needs: operations of the
+> host's own API answered by a first-party addon, one transaction over the addon's services, feed entry states and own
+> notifications, the user deletion callback with an action after the commit, CSP sources while a library exists, the web
+> page of an engine action (2.1, 3, 6.2, 6.3, 8, 10); YouTube itself is still built in. Settings forms (5.4) follow in a
+> later plan.
 
 An **addon** is a .NET package that the server loads in-process and that contributes functions through one public
 contract. First-party addons ship in the image and use only that contract; third-party addons are installed by the
@@ -281,6 +286,22 @@ of their own, Live TV sources, metadata export.
     style), each `null` or empty when it does not apply, plus `DocumentAsync` (the item's title and backdrop with the given
     sections in order). No member names a video term. Behaviour: 5.1 "Item sections".
   - No new builder member and no new manifest key.
+- **As built (contract 1.8.0, D177, minor = additive):** `ContractInfo.Version` and the assembly version are 1.8.0; the
+  fixture `snugshelf.fixture` requires `>=1.8 <2`, every other range stays. New members of existing types are overloads or
+  members of interfaces only the host implements, so an addon built for 1.7 or earlier binds unchanged.
+  - `Building`: `IFirstPartyBuilder` (the host's builder implements it; only ids `snugshelf.*`) with `HandleLegacy(operationId,
+    handler)` and `AddLibraryCspSource(libraryType, directive, host)`; `IAddonBuilder.AddTimer` with `firstRunAfter` and
+    `OnUserDeleting`. Manifest key `legacyOperations`; library CSP sources are listed under `csp`.
+  - `Http`: `AddonLegacyRequest` (an `AddonRequest` with `CallerId`, `BasePath`, `GetAbsoluteUrl(path)`; `UserId` and `Viewer`
+    throw for an anonymous caller), `AddonResult.Redirect(path)`, `AddonResult.Problem(code, status, variant, arguments)`,
+    `AddonServerPath.IsValid` (one leading `/`, no `//`, backslash or control character anywhere, a query included).
+  - `Store`: `IAddonTransactions.RunAsync` with `AddonTransaction` (store, secrets, audit, feed entry states,
+    notifications), `IAddonStore.ListUsersAsync`, `AddonUserDeleting`, `AddonAfterCommitAction`.
+  - `Feeds`: `IAddonFeedStates` (get up to 500, list, set, delete of a user, delete older than). `Notifications`:
+    `IAddonNotifications.ListAsync`, `DeleteAsync`, `DeleteForUserAsync`. `Lifecycle`: `AddonHousekeepingContext.FeedStates`
+    and `.Notifications`, valid only during the call like `Store`.
+  - `Items`: `IAddonUsers.GetViewerAsync`. `Events`: `IAddonClientEvents.PublishLibraryChangedAsync`. `Jobs`:
+    `IAddonJobScheduler.EnqueueIfIdleAsync`. `ViewContributions`: `IViewLinks` (`GetWebUiUrl`, `WithWebPage`, VIEWS.md 6.4).
 - Layout (D160): the namespace `Snugshelf.Addons.Abstractions.Views` holds the document model of VIEWS.md and is owned
   by the server views code (contract 1.2.0, D163); the rest of the assembly is the addon contract. The assembly carries its own version
   (1.0.0 at the start) and requests Microsoft.Extensions at the baseline 10.0.0 (section 4.2), checked by
@@ -373,20 +394,20 @@ contract 1.3.0 (rows below, D168 (4)).
 
 | Registry | As built |
 |---|---|
-| Jobs | `AddJob<THandler>(name)`, kind `<addonId>:<name>` (`Job.Kind` up to 200 characters); the job context accepts integer counters only for `Job.Result`; `AddonJobFailedException` ends the job with code `<addonId>.<code>` |
-| Timers | `AddTimer<THandler>(name, interval)`, interval 1 minute to 24 hours, one host loop per timer on the injected `TimeProvider` from start step 15 (first run one interval after the start, after a clock jump one run, no catching up); no cron |
+| Jobs | `AddJob<THandler>(name)`, kind `<addonId>:<name>` (`Job.Kind` up to 200 characters); the job context accepts integer counters only for `Job.Result`; `AddonJobFailedException` ends the job with code `<addonId>.<code>`; `EnqueueIfIdleAsync(name)` (1.8.0) answers null while a job of that kind is queued or running (two calls at the same moment may queue two) |
+| Timers | `AddTimer<THandler>(name, interval)`, interval 1 minute to 24 hours, one host loop per timer on the injected `TimeProvider` from start step 15 (first run one interval after the start, after a clock jump one run, no catching up); no cron; since 1.8.0 an overload with the delay of the first run (0 to the interval; 0 = right after the start is complete) |
 | Locks | `AddLock(name, rank)` with rank 100..199; key `addon:<rank>:<addonId>:<name>[:<suffix>]`, `JobLockKeys.Rank` reads the rank from the key, `InProcessJobLock` refuses an `addon:` key whose name and rank are not registered |
-| Client events | `AddClientEvent(name, rule)` over `AddonSubscriber(UserId, IsAdmin)` and the JSON payload; the loader calls every rule once with an empty payload and refuses the addon when it throws; at runtime a throwing rule counts as false; an unknown type stays invisible |
+| Client events | `AddClientEvent(name, rule)` over `AddonSubscriber(UserId, IsAdmin)` and the JSON payload; the loader calls every rule once with an empty payload and refuses the addon when it throws; at runtime a throwing rule counts as false; an unknown type stays invisible; since 1.8.0 `IAddonClientEvents.PublishLibraryChangedAsync(libraryId, userId)` sends the core event `library-changed` to one user, only for a library of a type the addon registered (else `ArgumentException`; an unknown library sends nothing) |
 | Domain events | `OnItemPurged` (once per committed purge batch), `OnLibraryDeleted` (after the final `library-delete` batch), `OnUserDeleted` (after the deletion's commit), `OnItemIdentityChanged`; delivered one after another through a queue, each handler in its own scope; deliveries still queued at shutdown are dropped |
-| Security audit kinds | `AddAuditKind(name)`, stored as `<addonId>:<name>` (at most 200 characters); written only through `IAddonAudit` |
+| Security audit kinds | `AddAuditKind(name)`, stored as `<addonId>:<name>` (at most 200 characters); written only through `IAddonAudit`; an entry written during a request carries the client address in `SecurityAudit.Ip` like core entries (D177), one written in a job or timer none; the contract never shows it |
 | Settings | `AddSetting<T>(name, default, validate)` with `T` one of string, bool, int, long, double, `TimeSpan`; read from the section `Addons:<addonId>` of `settings.json` and `SNUGSHELF__Addons__<addonId>__<name>` (also `_FILE`); the validator also checks the default; an invalid value refuses only this addon. Shells cannot export the dotted names, so the env form works through container env or `_FILE` only. Forms come with wave 3 |
-| CSP sources | `AddCspSource(directive, host)` for `frame-src`, `img-src`, `media-src`, `connect-src`, host syntax only (optional `*.` and port, no scheme or path); validated and listed in `GET /addons`, not yet applied (applied with the addon pages of the WebUI rebuild) |
+| CSP sources | `AddCspSource(directive, host)` for `frame-src`, `img-src`, `media-src`, `connect-src`, host syntax only (optional `*.` and port, no scheme or path); validated and listed in `GET /addons`, not yet applied (applied with the addon pages of the WebUI rebuild). First-party addons since 1.8.0: `AddLibraryCspSource(libraryType, directive, host)`, applied to every response while a library of that own type exists that is not being deleted and the addon is loaded and enabled (section 8); same host syntax, refused for a foreign type and the same type, directive and host twice |
 | Export parts | the user's `user` and `user-item` store rows appear under the export key `addons` (scope `full`) as `{ "<addonId>": { "user": {...}, "userItem": [...], "<part>": ... } }`; `AddExportPart<T>()` adds a part, `user` and `userItem` are reserved part names; secrets never appear |
-| User deletion, purge, merge | store rows follow section 6.2; `OnStoreUserDeleted`, `OnStoreItemPurge`, `OnStoreItemMerge` run inside the core transaction with a store bound to it (user deletion step order 41, after the store rows went in order 40); `SetMergePolicy(prefix, policy)` per key prefix |
-| D63 steps | housekeeping: one host step `addons` (order 1000) runs one batch of one addon step per call inside a savepoint, a failing step is rolled back to the savepoint, reported and skipped, and the run fails at its end; restore follow-up: in start step 9 (section 6.2); start-up: one host step in `StartupSlots.Addons` (20) runs the addon steps in load order, then by step name, a failing step is logged, raises a notice and the start continues |
+| User deletion, purge, merge | store rows follow section 6.2; `OnStoreUserDeleted`, `OnStoreItemPurge`, `OnStoreItemMerge` run inside the core transaction with a store bound to it (user deletion step order 41, after the store rows went in order 40); `SetMergePolicy(prefix, policy)` per key prefix; `OnUserDeleting` (1.8.0) runs as the very first step of the deletion with bound store and secrets (6.2) |
+| D63 steps | housekeeping: one host step `addons` (order 1000) runs one batch of one addon step per call inside a savepoint, a failing step is rolled back to the savepoint, reported (the notice after the commit, D177) and skipped, and the run fails at its end; restore follow-up: in start step 9 (section 6.2); start-up: one host step in `StartupSlots.Addons` (20) runs the addon steps in load order, then by step name, a failing step is logged, raises a notice and the start continues; since 1.8.0 the context also has the feed entry states and own notifications of the addon bound to the transaction; all bound services end with the call |
 | Home hubs | `AddHomeHub<T>(name, order, titles)`, order 100..199, title per language with `en` required; one host hub (order 100) asks every addon hub in order (equal order values in load order), keys `<addonId>:<name>`, title from `Accept-Language` (`en`, `de`, fallback `en`); the hub returns item ids, the host filters them by visibility and the request's library and trims them |
 | Health and metrics | `AddHealthCheck<T>(name)`: one host check `addons` (ready tag) runs every addon check with a 2 s timeout, an exception or timeout reports degraded, never unhealthy; `AddMeter(name)` returns `<addonId>.<name>` for the addon's own `Meter`, listed in `GET /addons`; there is no metrics export |
-| Endpoints | `MapGet`, `MapPost`, `MapPut`, `MapDelete` (section 10); since 1.3.0 an overload with a trailing `name` per method gives the operation id `<addonId>:<name>` in the addon's OpenAPI (`AddonRegistry.FindOperation` maps it back); only named endpoints may appear in the addon's views |
+| Endpoints | `MapGet`, `MapPost`, `MapPut`, `MapDelete` (section 10); since 1.3.0 an overload with a trailing `name` per method gives the operation id `<addonId>:<name>` in the addon's OpenAPI (`AddonRegistry.FindOperation` maps it back); only named endpoints may appear in the addon's views; first-party addons since 1.8.0 also `HandleLegacy(operationId, handler)` for an operation the host declares for them in its own API, listed in `contributes.legacyOperations` (section 10) |
 | Library types (1.3.0, D168) | `AddLibraryType<T>(name)`, listed in `contributes.libraryTypes`, resolved once as a singleton. Refused: a name outside `^[a-z0-9][a-z0-9-]{0,31}$` or already registered by a built-in type or an addon earlier in load order; a kind with a different descriptor than the same kind elsewhere (an equal descriptor is accepted); kinds that cannot form a chain (`standalone`, or `series` + `series-group` + `series-entry`); a type without items that registers kinds; a playable kind without an engine or with one missing from `contributes.engines`, a container with an engine; no `en` translation `libraryTypes.<name>`. Built-in conflicts end the start with exit code 79 (`LibraryTypesInvalid`). The registry is frozen right after start step 8a; types and kinds change only at the next start |
 | View contributions (1.3.0, D168) | `AddItemView<T>(kinds)` (own kinds only), `AddLibraryView<T>(type)` and `AddLibraryTab<T>(type, key)` (own types only; tab at `library/{id}/addon/<addonId>/<key>`), `AddViewRoute<T>(pattern)` (`addon/<addonId>/<pattern>`, listed in `contributes.routes`), `AddSlotSection<T>(slot, name)` (`contributes.slots` as `<slot>:<name>`, section id `<addonId>:<name>`), `AddNavigationEntry<T>(key)` (`contributes.navigation`, key `addon:<addonId>:<key>`), `AddSettingsTab<T>(key)` (`contributes.settingsTabs`, key `addon:<addonId>:<key>`, route `addon/<addonId>/settings/<key>`). Refused: an unknown slot, a key a built-in uses, two routes of the same shape (also against built-in routes). Served per section 5.1 |
 | Notification kinds (1.3.0, D168) | `AddNotificationKind<T>(name)` (`contributes.notificationKinds`), kind `<addonId>:<name>` (`UserNotification.Kind` up to 200 characters); published through `IAddonNotifications` (the host prefixes the kind, the publisher refuses a kind outside the registry), displayed through `T` (`IAddonNotificationDetails`, inside `AddonFailureGuard`; a failure lists the rows without details). The kind registry `INotificationKinds` lists the core kinds, then the kinds of addons `IAddonAvailability` counts for `notificationKinds`, in load and registration order, asked per call |
@@ -798,7 +819,8 @@ Core table `AddonData`: addon id, scope (`global`, `library`, `item`, `user`, `u
   never fails the job; a write for an item that is already gone fails for the addon.
 - **Merge:** per key the addon declares `keep-target`, `keep-newer` or `custom` (its merge participant decides inside
   the merge transaction); default `keep-target`.
-- **User deletion and export:** user-scoped rows are deleted with the user and exported in the addon's export part.
+- **User deletion and export:** user-scoped rows are deleted with the user and exported in the addon's export part
+  (YouTube data moves from the key `youTube` to `addons.snugshelf.youtube` with its addon, D177).
 - **Schema versions:** `storeSchemaVersion` in the manifest. Stored data of a higher version than the installed addon
   refuses the addon at load (as an older image refuses a newer schema, D50); a lower version runs the addon's
   `IAddonStoreUpgrade` in one transaction before the start-up slots.
@@ -838,6 +860,27 @@ Core table `AddonData`: addon id, scope (`global`, `library`, `item`, `user`, `u
   rolls the core operation back. A synchronous request (for example a user deletion) answers 409 `addon.failed` with
   the addon id in the extension `addonId` (D173); the jobs `item-purge` and `library-delete` fail with code `addon.failed` (the addon is named in
   the server log and the notice); the admin notice `addon.failed` is scoped to the addon id. `Job.Result` stays counters only.
+  Exception: a failing `OnUserDeleting` (1.8.0) does not stop the deletion.
+- **One transaction (contract 1.8.0, D177):** `IAddonTransactions.RunAsync(callback)` opens one database transaction and
+  hands over store, secrets, audit, feed entry states and own notifications bound to it. `true` commits; `false`, an
+  exception, 10 seconds (`TimeoutException`) or a cancelled caller roll everything back. Inside the callback every other host
+  service of the addon that writes (also jobs, notices, services and a nested transaction) throws
+  `InvalidOperationException`, because on SQLite it would wait for this very transaction; reads outside it are allowed and
+  see the state before it. Bound calls run one after another, must not nest and throw after the callback ended. A refused
+  row (unique or foreign key) leaves the transaction usable; a database error the callback hides never becomes a commit.
+  Publishing a notification throws on a bound instance: publish after the commit. Keep network calls outside.
+- **Store across users (1.8.0):** `ListUsersAsync(key, afterUserId, limit)` pages the `user` rows of one exact key over all
+  users in user id order (at most 500). Secrets are never listed.
+- **Feed entry states and own notifications (1.8.0):** only rows whose `SourceKind` is the addon's id, only kinds
+  `<addonId>:...`. A set keeps the first watched time; deletes work in batches (`DeleteOlderThanAsync`) or per user.
+  Deleting a notification removes the row, one the user removed included, without a client event, so its dedupe key can
+  create a row again.
+- **User deletion with a side effect (1.8.0):** `OnUserDeleting` runs before any row of the user goes, so data and secrets
+  are still readable, with 10 seconds and the rules of a transaction callback. It may return an action (30 seconds, own
+  scope) that runs once in the background after the commit, never after a rollback: this is where a token is revoked at its
+  provider. A failing callback is rolled back to a savepoint and reported after the commit, the deletion goes on. While the
+  addon is not loaded (disabled at the start, failed) the rows go without the callback, so nothing is revoked; after a
+  disable at runtime it is called until the restart, like `OnStoreUserDeleted`.
 - **Schema versions as built:** stored equal = nothing; stored 0 without an upgrade = the manifest version is stored;
   stored lower with an upgrade = `IAddonStoreUpgrade` runs in one transaction, then the manifest version is stored;
   stored higher than the manifest, or stored lower but above 0 without an upgrade, refuses the addon and never
@@ -875,7 +918,7 @@ Core table `AddonData`: addon id, scope (`global`, `library`, `item`, `user`, `u
 | `ArrUnmonitorPending` | `ExternalPendingAction` (service, action kind string, payload JSON, library, candidate, attempts, last error) | the deletion tables keep their FK semantics; built (D167): `ExternalPendingAction` (`ActionKind`, `Payload` = `ArrUnmonitorIds`; service RESTRICT, library and candidate SET NULL); D170: `ActionKind` an action kind the service's manager declares, `Payload` its own JSON (20000 characters) |
 | `MediaRequest` *arr columns (`ArrInstanceId`, `ArrEntryId`, `QualityProfileId`, `RootFolderPath`, `Tags`) and `TmdbId`/`TvdbId` | `ServiceId`, `ExternalEntryKey`, `TargetSettings` JSON, catalogue ids | the request workflow stays core (section 9.1); catalogue ids built (D166: `CatalogueProvider`, `CatalogueKey`, `AlternateIds` with `tvdb`); *arr columns built (D167): `ServiceId`, `ExternalEntryKey`, `TargetSettings` (`ArrRequestOverrides`, `null` without overrides); `Is4K` kept; D170: `TargetSettings` = the overrides the backend normalized (8000 characters), `FailureCode` up to 200 characters (`<addonId>.<code>` for addon backends) |
 | none (YouTube dropped its channel, follow and video tables with D164) | `FeedSource` (addon id, external id, title, thumbnail, fetch state JSON, last fetched, failed runs), `FeedFollow` (user, library, feed source), `FeedEntry` (feed source, external id, title, published, thumbnail, fetched, unavailable) | for feed sources with stored entries (podcasts later); built (D167); `FeedFollow` cascades with user and library and goes with the user; the source key is NO ACTION (D172); built with 1.6.0 (D171): filled by the host-owned feed flow (`followFeed` upserts the source row shared by every follower, job `feed-fetch` writes entries, `UnavailableAt` on a complete fetch, `PublishedAt` in UTC and clamped to the fetch time when more than 1 day ahead); housekeeping step `feed-retention` deletes a source without follows 30 days after `LastFetchedAt` (or its GUIDv7 creation time when never fetched), entries unavailable for 30 days and all but the 1000 newest entries per source; export part `feeds` |
-| `YouTubeAccountLink` (D164) | user-scoped addon secret: `IAddonSecrets` has the user scope since contract 1.6.0 (D171; deleted with the user, never exported); state, reason and channel title in the addon store, user scope; Data Protection purpose `youtube-account` kept | re-encrypting the YouTube token into the user scope is the YouTube first-party plan's business |
+| `YouTubeAccountLink` (D164; this and the next two rows are copied at the first start of the YouTube addon, the old tables stay for a rollback of the image, D177) | user-scoped addon secret: `IAddonSecrets` has the user scope since contract 1.6.0 (D171; deleted with the user, never exported); state, reason and channel title in the addon store, user scope; Data Protection purpose `youtube-account` kept | re-encrypting the YouTube token into the user scope is the YouTube first-party plan's business |
 | `YouTubeChannelMute`, `YouTubeSeenVideo` (D164) | addon store, user scope | |
 | `YouTubeVideoState` | `FeedEntryState` keyed by (user, source kind, external id), with watched, position and updated | no entry row needed; built (D167): `FeedEntryState` (`UserId`, `SourceKind` = owning addon id, YouTube `snugshelf.youtube`, `ExternalId`), ids kept |
 | `ImportSource`, `ImportSourceLibrary`, `ImportAccountMap`, `ImportSourceItem`, `ImportSourceItemKey`, `ImportRecord`, `ImportRun` | unchanged | already source-neutral: source keys are opaque text built by the source (D90, D91); D171: `ImportSource.Type` widened from 32 to 200 characters (migration `WidenImportSourceType`, both providers) for addon types `<addonId>:<name>`, the unique index `(Type, SourceInstanceKey)` stays |
@@ -1171,7 +1214,12 @@ are core tables (`AddonRepository`, `AddonPublisherKey`, DATA_MODEL "Addons"), p
   deletion) rolls the core operation back; the problem names the addon, an admin notice says which addon failed, and
   the admin can disable it to let the operation run. Outside transactions an addon failure ends only the addon's job,
   request or event handling.
-- CSP sources of an addon apply only to its own WebUI pages; the security headers of the API are unchanged.
+- CSP sources of an addon apply only to its own WebUI pages; the security headers of the API are unchanged. Library CSP
+  sources of a first-party addon (1.8.0, D177) are the exception: the WebUI is one page, so they are in the header of every
+  response while such a library exists; disabling the addon takes them away with the next response, enabling an addon that
+  is still loaded brings them back. Each host appears once per directive, after the hosts of the core. The finished header
+  is read once and kept (`Settings/ServerSettingsSnapshot`); when a read fails, the last policy stays (at first the base
+  policy) and the next response reads again. `cspSources` of `GET /addons` lists both kinds of sources.
 
 ## 9. First-party addons and the core
 
@@ -1217,16 +1265,33 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
 ## 10. Endpoints
 
 - First-party addons keep their current `/api/v1` paths (for example `/youtube/...`, `/integrations/arr/...`,
-  `/import/sources`, `/discover`, `/requests`), registered from the addon; they stay in `docs/api/openapi.json` and
-  under `openapi:breaking`, so moving code into an addon changes no client.
+  `/import/sources`, `/discover`, `/requests`): the host declares the operation, the addon answers it ("Operations of the
+  host's API" below). They stay in `docs/api/openapi.json` and under `openapi:breaking`, so moving code into an addon
+  changes no client.
 - New endpoints of any addon live under `/api/v1/addons/<addonId>/...`. Policies come from the host's set (`api`,
   `admin`, `interactive`) and rate limits from the host's named limiters; an addon cannot define new policies.
-- Problem codes are prefixed with the addon id; error texts are server-localized (VIEWS.md 9.3).
+- Problem codes are prefixed with the addon id; error texts are server-localized (VIEWS.md 9.3). Exception: in an operation
+  of the host's API a first-party addon's code with an English core text `problems.<code>` stays without prefix.
 - Third-party endpoints are not in the committed `openapi.json`; the server serves the OpenAPI of each loaded
   third-party addon at `GET /api/v1/addons/<addonId>/openapi.json` (admin), and the addon's semantic version is its
   compatibility promise.
 - A `GET` that returns signed image URLs must answer through the contract's image result helper (ETag rule of D157
   (6)); first-party endpoints are covered by the existing table test.
+
+**Operations of the host's API (contract 1.8.0, D177, `Server/Addons/Legacy`):** the export of `openapi.json` runs before
+the first-party bundle exists, so an operation can never come from a package.
+
+- An `ILegacyEndpoints` of the host names its addon and operations and maps them as normal endpoints into `/api/v1`: route,
+  operation id, parameters, schemas, statuses, authorization, rate limit and enriched model (`WithEnrichedModel`) stay with
+  the host. The endpoint binds its body and calls `ILegacyDispatcher`, which finds the handler the addon registered with
+  `HandleLegacy`. None is registered in production yet; the YouTube addon plan turns `YouTubeEndpoints` into one.
+- The handler reads the bound body through `ReadJsonAsync` (an empty body or `null` is null; invalid JSON is refused by the
+  binding as for core operations). An operation declared anonymous reaches it with `CallerId` null.
+- An operation nobody answers (addon disabled at the start, failed, missing or without this handler) answers 404
+  `addon.not_found` or the answer the host declared for that case (a browser callback redirects). The start logs a warning
+  when a loaded addon leaves one out. After a disable the handler answers until the restart, like other addon endpoints.
+- `Redirect` answers 302 to a path of this server with the base path in front; a path with a character outside ASCII is an
+  addon failure (percent-encode it). A problem with a text variant uses `problems.<code>.<variant>`, then `problems.<code>`.
 
 **As built (M8 wave 1, D161 (2), (3)):**
 

@@ -48,7 +48,7 @@ public static class EnrichmentOpenApi
         });
         options.AddOperationTransformer((operation, context, _) =>
         {
-            if (operation.OperationId is { } id && EnrichedOperations.All.ContainsKey(id))
+            if (EnrichedModelMetadata.Of(context.Description.ActionDescriptor.EndpointMetadata, operation.OperationId) is not null)
                 Document(operation, new OpenApiSchemaReference(ProblemSchema, context.Document));
             return Task.CompletedTask;
         });

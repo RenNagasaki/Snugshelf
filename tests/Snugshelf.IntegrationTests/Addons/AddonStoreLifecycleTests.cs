@@ -11,6 +11,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
 using Snugshelf.Data.Addons;
 using Snugshelf.Data.Items;
+using Snugshelf.Data.Users;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
@@ -138,6 +139,7 @@ public sealed class AddonStoreLifecycleTests(PostgresFixture postgres)
 
         Assert.Equal(Addon, failure.AddonId);
         Assert.Null(deleted.Code);
+        Assert.Equal([(kept, 1), (gone, 1)], callback.UsersBefore);
         Assert.Equal([(kept, 0), (gone, 0)], callback.Users);
         await using var check = await host.ContextAsync();
         Assert.True(await check.Users.AnyAsync(u => u.Id == kept, Ct));
@@ -317,6 +319,8 @@ public sealed class AddonStoreLifecycleTests(PostgresFixture postgres)
 
         public List<ItemMerge> Merges { get; } = [];
 
+        public List<(Guid UserId, int RowsLeft)> UsersBefore { get; } = [];
+
         public List<(Guid UserId, int RowsLeft)> Users { get; } = [];
 
         public async Task OnItemsPurgedAsync(SnugshelfDbContext db, PurgeBatch batch, CancellationToken cancellationToken)
@@ -331,6 +335,13 @@ public sealed class AddonStoreLifecycleTests(PostgresFixture postgres)
         {
             Merges.Add(merge);
             return Task.CompletedTask;
+        }
+
+        public async Task OnUserDeletingAsync(SnugshelfDbContext db, UserDeletionContext context, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            Guid? user = context.UserId;
+            UsersBefore.Add((context.UserId, await db.AddonData.CountAsync(d => d.UserId == user, cancellationToken)));
         }
 
         public async Task OnUserDeletedAsync(SnugshelfDbContext db, Guid userId, CancellationToken cancellationToken)

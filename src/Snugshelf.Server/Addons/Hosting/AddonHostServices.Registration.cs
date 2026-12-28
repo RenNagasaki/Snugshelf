@@ -19,6 +19,7 @@ using Snugshelf.Metadata.Providers;
 using Snugshelf.Server.Addons.DataDeletion;
 using Snugshelf.Server.Addons.Http;
 using Snugshelf.Server.Addons.Install;
+using Snugshelf.Server.Addons.Legacy;
 using Snugshelf.Server.Addons.Loading;
 using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Addons.Repositories;
@@ -43,6 +44,7 @@ public static class AddonHostRegistration
         services.AddSingleton<AddonEventDispatcher>();
         services.AddSingleton<IAddonServiceProviderFactory, AddonServiceProviderFactory>();
         services.AddAddonLoading();
+        services.AddAddonLegacyOperations();
         services.AddSingleton<IAddonAvailability, AddonAvailability>();
         services.AddSingleton<IBuiltInLibraryTypes, ServiceLibraryTypes>();
         services.AddSingleton<ContractLibraryTypes>();

@@ -2,7 +2,9 @@ namespace Snugshelf.Addons.Abstractions.Http;
 
 /// <summary>
 /// The answer of an addon endpoint; build it through the static factories. The host translates it: JSON with its
-/// serializer options, problem codes prefixed with the addon id (<c>&lt;addonId&gt;.&lt;code&gt;</c>).
+/// serializer options, problem codes prefixed with the addon id (<c>&lt;addonId&gt;.&lt;code&gt;</c>). Only in an operation answered through
+/// <see cref="Building.IFirstPartyBuilder.HandleLegacy"/> a code with a core text <c>problems.&lt;code&gt;</c> stays without the
+/// prefix and uses that text.
 /// </summary>
 public abstract class AddonResult
 {
@@ -29,13 +31,32 @@ public abstract class AddonResult
     /// </summary>
     public static AddonResult Problem(string code, int statusCode, string? detail = null)
     {
-        ArgumentException.ThrowIfNullOrEmpty(code);
-        if (code.Any(char.IsWhiteSpace))
-            throw new ArgumentException("A problem code contains no whitespace.", nameof(code));
-        ArgumentOutOfRangeException.ThrowIfLessThan(statusCode, 400);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(statusCode, 599);
+        CheckProblem(code, statusCode);
         return new AddonProblemResult(code, statusCode, detail);
     }
+
+    /// <summary>
+    /// A problem like <see cref="Problem(string, int, string?)"/> whose <c>detail</c> is a text in the request language
+    /// (contract 1.8.0): <c>problems.&lt;code&gt;.&lt;variant&gt;</c>, or <c>problems.&lt;code&gt;</c> when <paramref name="variant"/> is
+    /// <c>null</c> or has no text, formatted with the ICU <paramref name="arguments"/>. Without any text the problem has no
+    /// <c>detail</c>. Never pass ids, paths or exception texts as arguments.
+    /// </summary>
+    /// <exception cref="ArgumentException">The code or the variant is empty or contains whitespace.</exception>
+    public static AddonResult Problem(string code, int statusCode, string? variant, IReadOnlyDictionary<string, object?>? arguments)
+    {
+        CheckProblem(code, statusCode);
+        if (variant is not null && (variant.Length == 0 || variant.Any(char.IsWhiteSpace)))
+            throw new ArgumentException("A text variant is not empty and contains no whitespace.", nameof(variant));
+        return new AddonProblemResult(code, statusCode, null, variant,
+            arguments is null ? null : new Dictionary<string, object?>(arguments, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// 302 to <paramref name="path"/> on this server (contract 1.8.0); the host adds the base path. The path may have a query
+    /// and is sent as given, so percent-encode everything outside ASCII.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="path"/> breaks the rule of <see cref="AddonServerPath"/>.</exception>
+    public static AddonResult Redirect(string path) => new AddonRedirectResult(AddonServerPath.Checked(path));
 
     /// <summary>Passes on a store write over a limit as the host's problem <c>addon.store_limit</c>.</summary>
     public static AddonResult StoreLimit() => new AddonStoreLimitResult();
@@ -55,6 +76,15 @@ public abstract class AddonResult
         if (inputs.Any(i => i is null))
             throw new ArgumentException("ETag inputs contain null.", nameof(etagInputs));
         return new AddonImageResult(content, contentType, inputs);
+    }
+
+    private static void CheckProblem(string code, int statusCode)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(code);
+        if (code.Any(char.IsWhiteSpace))
+            throw new ArgumentException("A problem code contains no whitespace.", nameof(code));
+        ArgumentOutOfRangeException.ThrowIfLessThan(statusCode, 400);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(statusCode, 599);
     }
 
     private static int CheckStatus(int statusCode)
@@ -87,11 +117,14 @@ public sealed class AddonStatusResult : AddonResult
 
 public sealed class AddonProblemResult : AddonResult
 {
-    internal AddonProblemResult(string code, int statusCode, string? detail)
+    internal AddonProblemResult(string code, int statusCode, string? detail, string? variant = null,
+        IReadOnlyDictionary<string, object?>? arguments = null)
     {
         Code = code;
         StatusCode = statusCode;
         Detail = detail;
+        Variant = variant;
+        Arguments = arguments;
     }
 
     /// <summary>The local code, without the addon id.</summary>
@@ -100,6 +133,21 @@ public sealed class AddonProblemResult : AddonResult
     public int StatusCode { get; }
 
     public string? Detail { get; }
+
+    /// <summary>The variant of the text <c>problems.&lt;code&gt;.&lt;variant&gt;</c>, <c>null</c> for the text of the code (contract 1.8.0).</summary>
+    public string? Variant { get; }
+
+    /// <summary>The ICU arguments of the text, <c>null</c> without any (contract 1.8.0).</summary>
+    public IReadOnlyDictionary<string, object?>? Arguments { get; }
+}
+
+/// <summary>A redirect to a path of this server (contract 1.8.0).</summary>
+public sealed class AddonRedirectResult : AddonResult
+{
+    internal AddonRedirectResult(string path) => Path = path;
+
+    /// <summary>The checked path without the server's base path.</summary>
+    public string Path { get; }
 }
 
 public sealed class AddonStoreLimitResult : AddonResult

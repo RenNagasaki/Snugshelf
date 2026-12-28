@@ -248,7 +248,7 @@ public static class ViewResolver
                 return action;
             if (needsWebEngine && !context.WebEngine && engine?.HandoffWithoutWebEngine == false)
                 return null;
-            var webUrl = ViewAnnotations.Of(action)?.WebUrl ?? ViewAnnotations.Of(owner)?.WebUrl;
+            var webUrl = ViewAnnotations.Of(action)?.WebPage ?? ViewAnnotations.Of(owner)?.WebPage;
             return webUrl is null || (webUrl is Binding && !inTemplate) ? null : Handoff(webUrl, owner);
         }
 

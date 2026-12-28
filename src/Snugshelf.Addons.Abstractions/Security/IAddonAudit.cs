@@ -2,7 +2,10 @@ using System.Text.Json.Nodes;
 
 namespace Snugshelf.Addons.Abstractions.Security;
 
-/// <summary>Writes security audit entries of the addon's registered kinds (host service), stored as <c>&lt;addonId&gt;:&lt;name&gt;</c>.</summary>
+/// <summary>
+/// Writes security audit entries of the addon's registered kinds (host service), stored as <c>&lt;addonId&gt;:&lt;name&gt;</c>.
+/// Since contract 1.8.0 the host adds the client address of the current request, none outside a request; an addon never sees it.
+/// </summary>
 public interface IAddonAudit
 {
     /// <param name="name">A kind registered with <c>AddAuditKind</c>; another name throws <see cref="ArgumentException"/>.</param>

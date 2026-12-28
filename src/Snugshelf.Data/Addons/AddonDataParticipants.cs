@@ -165,6 +165,25 @@ internal sealed class AddonUserDeletionStep : IUserDeletionStep
 }
 
 /// <summary>
+/// Every addon's callback before the deletion, as the first step of all: stored data and secrets of the user are still
+/// readable. Registered through DI like <see cref="AddonCallbackUserDeletionStep"/>.
+/// </summary>
+public sealed class AddonUserDeletingStep(IAddonLifecycleCallbacks callbacks) : IUserDeletionStep
+{
+    public IReadOnlyList<string> Tables { get; } = [];
+
+    public int Order => 0;
+
+    public async Task ApplyAsync(SnugshelfDbContext db, UserDeletionContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(context);
+        foreach (var callback in callbacks.Callbacks)
+            await callback.OnUserDeletingAsync(db, context, cancellationToken).ConfigureAwait(false);
+    }
+}
+
+/// <summary>
 /// Every addon's user deletion callback, after <see cref="AddonUserDeletionStep"/> removed the user's store rows and in
 /// the deletion's transaction. Registered through DI because <c>CoreUserDeletionSteps</c> are built without it.
 /// </summary>

@@ -1,6 +1,6 @@
 ---
 title: "Addon contract 1.8.0: host services for snugshelf.youtube (M8)"
-status: active
+status: done
 roadmap: "Addon contract 1.8.0 for `snugshelf.youtube`: host-only builder extension for first-party legacy `/api/v1` operations that stay in `openapi.json` (anonymous callback and redirect included), one transaction over store, secrets, audit, feed entry states and own notifications, listing of a key across users, a user deletion hook that can revoke a token, library change for one user, CSP sources while a library of the type exists, web page hand-off in addon views; proven by fixture addons, YouTube itself unchanged"
 roadmap_reason: 
 claims: [src/Snugshelf.Addons.Abstractions/**, src/Snugshelf.Server/Addons/**, src/Snugshelf.Server/Views/**, src/Snugshelf.Server/Http/**, src/Snugshelf.Server/Libraries/**, src/Snugshelf.Server/Settings/ServerSettingsSnapshot.cs, src/Snugshelf.Server/SnugshelfHost.cs, src/Snugshelf.Data/Addons/**, src/Snugshelf.Data/Users/**, src/Snugshelf.Data/Notifications/**, src/Snugshelf.Data/Security/**, tests/**, docs/features/ADDONS.md, docs/features/VIEWS.md, docs/features/DATA_MODEL.md, docs/ARCHITECTURE.md, docs/OPEN_QUESTIONS.md, docs/release/TESTPLAN.md, src/Snugshelf.Server/packages.lock.json]

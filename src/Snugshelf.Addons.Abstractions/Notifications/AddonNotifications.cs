@@ -5,15 +5,48 @@ using Snugshelf.Addons.Abstractions.LibraryTypes;
 namespace Snugshelf.Addons.Abstractions.Notifications;
 
 /// <summary>
-/// Creates notifications of the addon's own kinds (contract 1.3.0), resolvable from the addon's provider. The host checks
+/// Creates, lists and deletes notifications of the addon's own kinds (contract 1.3.0, lists and deletes 1.8.0), resolvable from the addon's provider. The host checks
 /// the user's switch for the kind <c>&lt;addonId&gt;:&lt;kind&gt;</c>, inserts with the dedupe key and sends the client
-/// event after the commit. A kind the addon did not register with <c>AddNotificationKind</c> is refused.
+/// event after the commit. A kind the addon did not register with <c>AddNotificationKind</c> is refused
+/// with <see cref="ArgumentException"/>; rows of core kinds and of other addons are neither listed nor deleted.
 /// </summary>
 public interface IAddonNotifications
 {
-    /// <summary><c>true</c> when a new row was created; <c>false</c> for a duplicate or a kind the user switched off.</summary>
+    /// <summary>The largest page and the most ids of one delete; more throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    public const int MaxPageSize = 500;
+
+    /// <summary>
+    /// <c>true</c> when a new row was created; <c>false</c> for a duplicate or a kind the user switched off. On an instance
+    /// bound to a transaction (<see cref="Store.AddonTransaction"/>, housekeeping) it throws
+    /// <see cref="InvalidOperationException"/>: publish after the commit.
+    /// </summary>
     Task<bool> PublishAsync(AddonNotificationDraft draft, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The rows of the local <paramref name="kind"/> of all users, ordered by id, after <paramref name="afterId"/> when given,
+    /// at most <paramref name="limit"/> (1..<see cref="MaxPageSize"/>) (contract 1.8.0). Rows the user removed are included:
+    /// they stay stored so that their dedupe key creates no new row.
+    /// </summary>
+    Task<AddonNotificationPage> ListAsync(string kind, Guid? afterId = null, int limit = 100, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes the rows with these ids (at most <see cref="MaxPageSize"/>) and returns their number (contract 1.8.0); an id
+    /// that is no row of this addon is skipped. A deleted row's dedupe key may create a row again. No client event is sent.
+    /// </summary>
+    Task<int> DeleteAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes every row of the user of the local <paramref name="kind"/>, rows the user removed included, and returns their
+    /// number (contract 1.8.0). No client event is sent.
+    /// </summary>
+    Task<int> DeleteForUserAsync(Guid userId, string kind, CancellationToken cancellationToken = default);
 }
+
+/// <summary>One stored notification of the addon as <see cref="IAddonNotifications.ListAsync"/> gives it (contract 1.8.0).</summary>
+public sealed record AddonNotificationEntry(Guid Id, Guid UserId, string DedupeKey, DateTimeOffset CreatedAt);
+
+/// <summary>One page of notifications (contract 1.8.0); <see cref="NextAfterId"/> is <c>null</c> on the last page.</summary>
+public sealed record AddonNotificationPage(IReadOnlyList<AddonNotificationEntry> Entries, Guid? NextAfterId);
 
 /// <summary>
 /// A notification to create. <see cref="Kind"/> is local (the host stores <c>&lt;addonId&gt;:&lt;kind&gt;</c>);

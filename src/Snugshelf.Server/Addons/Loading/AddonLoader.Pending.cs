@@ -64,7 +64,7 @@ public sealed partial class AddonLoader
         LoadedAddon loaded;
         try
         {
-            loaded = await LoadOneAsync(row, pending, subject, attempt, resolved, new AddonTakenNames(builtIns, registry.Addons), cancellationToken)
+            loaded = await LoadOneAsync(row, pending, subject, attempt, resolved, new AddonTakenNames(builtIns, registry.Addons, legacyOperations), cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (AddonLoadException e)

@@ -10,8 +10,8 @@ using Snugshelf.Server.Views.Resolution;
 namespace Snugshelf.Server.Views.Enrichment;
 
 /// <summary>
-/// Enrichment of raw operations (VIEWS.md 4.4, 6.4, 9.2): only the operations of <see cref="EnrichedOperations"/> get
-/// the filter. Without the <c>Snugshelf-Catalogue</c> header the answer passes untouched; an unknown hash answers 409
+/// Enrichment of raw operations (VIEWS.md 4.4, 6.4, 9.2): only the operations of <see cref="EnrichedOperations"/> and
+/// those with <see cref="EnrichedModelMetadata"/> get the filter. Without the <c>Snugshelf-Catalogue</c> header the answer passes untouched; an unknown hash answers 409
 /// <c>catalogue.unknown</c>; a known one enriches the success body and answers with an <c>ETag</c> over the final bytes,
 /// the language and the hash, and with <c>Vary: Accept-Language, Snugshelf-Catalogue</c>.
 /// </summary>
@@ -26,7 +26,7 @@ public static class ModelEnrichmentFilter
         // Group conventions run before the endpoint's own (WithName), so the operation id is read when the filter pipeline is built.
         ((IEndpointConventionBuilder)api).Add(builder => builder.FilterFactories.Add((_, next) =>
             builder.Metadata.OfType<IEndpointNameMetadata>().LastOrDefault() is { } name
-            && EnrichedOperations.All.TryGetValue(name.EndpointName, out var model)
+            && EnrichedModelMetadata.Of(builder.Metadata, name.EndpointName) is { } model
                 ? invocation => InvokeAsync(invocation, next, name.EndpointName, model)
                 : next));
         return api;

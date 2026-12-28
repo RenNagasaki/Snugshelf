@@ -7,3 +7,9 @@ public sealed record AddonStoreEntry(AddonStoreTarget Target, string Key, JsonEl
 
 /// <summary>One page of a prefix listing, ordered by key; <see cref="NextAfterKey"/> is <c>null</c> on the last page.</summary>
 public sealed record AddonStorePage(IReadOnlyList<AddonStoreEntry> Entries, string? NextAfterKey);
+
+/// <summary>
+/// One page of the entries of one key over all users (contract 1.8.0), ordered by user id (<see cref="AddonStoreTarget.UserId"/>
+/// of each target); <see cref="NextAfterUserId"/> is <c>null</c> on the last page.
+/// </summary>
+public sealed record AddonStoreUserPage(IReadOnlyList<AddonStoreEntry> Entries, Guid? NextAfterUserId);

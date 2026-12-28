@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Notices;
+using Snugshelf.Data.Lifecycle;
 
 namespace Snugshelf.Server.Addons.Hosting;
 
@@ -18,22 +19,42 @@ public sealed partial class AddonFailureGuard(IServiceProvider services, TimePro
     /// <summary>Runs <paramref name="action"/>; <c>false</c> when it threw (reported). Cancellation of <paramref name="cancellationToken"/> passes.</summary>
     public async Task<bool> RunAsync(string addonId, string what, Func<Task> action, CancellationToken cancellationToken)
     {
+        if (await FailureOfAsync(action, cancellationToken).ConfigureAwait(false) is not { } failure)
+            return true;
+        Report(addonId, what, failure);
+        return false;
+    }
+
+    /// <summary>
+    /// <see cref="RunAsync"/> for addon code inside an open core transaction: the failure is logged at once, its notice is
+    /// raised by the result, which the caller releases after its commit (on SQLite an earlier notice waits for that very
+    /// transaction until it times out). <c>null</c> when <paramref name="action"/> succeeded.
+    /// </summary>
+    public async Task<IAfterCommit?> RunInTransactionAsync(string addonId, string what, Func<Task> action, CancellationToken cancellationToken)
+    {
+        if (await FailureOfAsync(action, cancellationToken).ConfigureAwait(false) is not { } failure)
+            return null;
+        LogFailed(logger, failure, addonId, what);
+        return new AfterCommit(() => Notify(addonId, what, failure));
+    }
+
+    private static async Task<Exception?> FailureOfAsync(Func<Task> action, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(action);
         try
         {
             await action().ConfigureAwait(false);
-            return true;
+            return null;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
-#pragma warning disable CA1031 // Addon code outside a core transaction never stops the core or other addons.
+#pragma warning disable CA1031 // Addon code never stops the core or other addons.
         catch (Exception e)
 #pragma warning restore CA1031
         {
-            Report(addonId, what, e);
-            return false;
+            return e;
         }
     }
 
@@ -75,9 +96,15 @@ public sealed partial class AddonFailureGuard(IServiceProvider services, TimePro
         }
     }
 
+    /// <summary>Not while the caller holds an open transaction; there <see cref="RunInTransactionAsync"/> defers the notice.</summary>
     public void Report(string addonId, string what, Exception exception)
     {
         LogFailed(logger, exception, addonId, what);
+        Notify(addonId, what, exception);
+    }
+
+    private void Notify(string addonId, string what, Exception exception)
+    {
         var now = time.GetUtcNow();
         var due = false;
         _lastNotice.AddOrUpdate(addonId, _ =>

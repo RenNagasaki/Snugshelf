@@ -1,4 +1,5 @@
 using Snugshelf.Core.Metadata;
+using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Registries;
 
 namespace Snugshelf.Server.Addons.Http;
@@ -20,7 +21,21 @@ public static class AddonProblemTexts
             .MaxBy(a => a.Id.Length);
         if (addon is null)
             return null;
-        var key = Prefix + code[(addon.Id.Length + 1)..];
-        return addon.Texts.Contains(language, key) || addon.Texts.Contains(UiLanguages.Default, key) ? addon.Texts.Format(language, key) : null;
+        return Format(addon.Texts, code[(addon.Id.Length + 1)..], variant: null, arguments: null, language);
+    }
+
+    /// <summary>
+    /// The text of the local <paramref name="code"/>: <c>problems.&lt;code&gt;.&lt;variant&gt;</c>, else
+    /// <c>problems.&lt;code&gt;</c>, with <paramref name="arguments"/>; <c>null</c> without either.
+    /// </summary>
+    public static string? Format(AddonTexts texts, string code, string? variant, IReadOnlyDictionary<string, object?>? arguments, string language)
+    {
+        ArgumentNullException.ThrowIfNull(texts);
+        ArgumentNullException.ThrowIfNull(code);
+        bool Has(string text) => texts.Contains(language, text) || texts.Contains(UiLanguages.Default, text);
+        var name = Prefix + code;
+        if (variant is not null && Has(name + "." + variant))
+            name += "." + variant;
+        return Has(name) ? texts.Format(language, name, arguments) : null;
     }
 }

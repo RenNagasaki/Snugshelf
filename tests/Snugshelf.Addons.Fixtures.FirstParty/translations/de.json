@@ -1,0 +1,5 @@
+{
+  "libraryTypes.shelves": "Regale",
+  "problems.shelf_full": "Das Regal ist voll.",
+  "problems.shelf_full.limit": "In das Regal {name} passen höchstens {max, plural, one {# Buch} other {# Bücher}}."
+}

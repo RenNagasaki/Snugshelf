@@ -322,7 +322,8 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres);
         var youtube = await CreateYouTubeLibraryAsync(host);
         Assert.Empty(youtube.Folders);
-        Assert.True(await host.Host.Services.GetRequiredService<Server.Settings.ServerSettingsSnapshot>().YouTubeLibraryExistsAsync(Ct));
+        Assert.Equal(Server.Http.SnugshelfSecurity.ContentSecurityPolicyWithYouTube,
+            await host.Host.Services.GetRequiredService<Server.Settings.ServerSettingsSnapshot>().ContentSecurityPolicyAsync(Ct));
 
         foreach (var action in new[] { "scan", "refresh", "trickplay" })
         {

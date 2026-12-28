@@ -36,6 +36,23 @@ public sealed class SecurityAuditService(IDbContextFactory<SnugshelfDbContext> c
         return row;
     }
 
+    /// <summary>
+    /// Saves the entry at once on <paramref name="db"/> and its open transaction. It never stays tracked, so a refused or
+    /// cancelled entry does not go in with a later save.
+    /// </summary>
+    public static async Task WriteAsync(SnugshelfDbContext db, SecurityAuditEntry entry, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        var row = Add(db, entry, at);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            db.Entry(row).State = EntityState.Detached;
+        }
+    }
+
     public async Task WriteAsync(SecurityAuditEntry entry, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
