@@ -1128,16 +1128,16 @@ rules: a rule that went to DryRun while the library types were absent must be ar
 Items per acceptance criterion of the work package. The named tests ran green locally on the plan branch before the merge
 (both providers where they use a database); an item is ticked when they are green in the origin/main pipeline of the merge:
 
-- [ ] Layering and contract: `ArchitectureTests` (`Layering`, `ItemKindNames`), `Addons.Abstractions.Tests/BaselineTests` (1.7.0), the `Full` fixture built for 1.6 loads
-- [ ] Addon: `Addons.Video.Tests` (types, parser table, settings checks, item views, texts, theme source)
-- [ ] Views: `Views/Golden/GoldenViewTests` (fixtures differ from the previous state only by `addons-changed` in `staleOn`), `Views/Sections/AddonItemSectionsTests`, `Server.Tests/Views/Engine/HostBuiltSectionTests`
-- [ ] A catalogue provider that does not answer: `Views/Sections/CatalogueBudgetTests`, `SharedProviderCallsTests`
-- [ ] Shelf for every type and `topLevel`: `Views/Library/AddonShelfViewTests`, `Views/Library/TwoKindsShelfTests`, `Items/TopLevelFilterTests`, `Addons/AddonViewTests`; `openapi:breaking` without an allowlist entry
-- [ ] Load order, problem codes, settings keys, kinds without a type: `Addons/Loading/FirstPartyRulesTests`
-- [ ] Theme rows: `Metadata/ThemeTests`, `Addons/ThemeSourceTests`
-- [ ] Upgrade, second start, rollback row state, restore: `Addons/VideoUpgrade/VideoUpgradeTests` (all cases of the matrix)
-- [ ] ADDONS.md 9.2 with the addon disabled: `Addons/VideoUnavailable` (`VideoLibrariesUnavailableTests`, `VideoRulesAndChannelsTests`, `VideoMetadataAndThemesTests`, `VideoRequestsAndImportTests`, `VideoSwitchTests`)
-- [ ] Build, package version and image: `tools/verify/first-party-pack.test.mjs`, `smoke-addons.test.mjs`, `ci-rules.test.mjs`, `dockerfile-cache.test.mjs`; `smoke:image` on amd64 and arm64
+- [x] Layering and contract: `ArchitectureTests` (`Layering`, `ItemKindNames`), `Addons.Abstractions.Tests/BaselineTests` (1.7.0), the `Full` fixture built for 1.6 loads
+- [x] Addon: `Addons.Video.Tests` (types, parser table, settings checks, item views, texts, theme source)
+- [x] Views: `Views/Golden/GoldenViewTests` (fixtures differ from the previous state only by `addons-changed` in `staleOn`), `Views/Sections/AddonItemSectionsTests`, `Server.Tests/Views/Engine/HostBuiltSectionTests`
+- [x] A catalogue provider that does not answer: `Views/Sections/CatalogueBudgetTests`, `SharedProviderCallsTests`
+- [x] Shelf for every type and `topLevel`: `Views/Library/AddonShelfViewTests`, `Views/Library/TwoKindsShelfTests`, `Items/TopLevelFilterTests`, `Addons/AddonViewTests`; `openapi:breaking` without an allowlist entry
+- [x] Load order, problem codes, settings keys, kinds without a type: `Addons/Loading/FirstPartyRulesTests`
+- [x] Theme rows: `Metadata/ThemeTests`, `Addons/ThemeSourceTests`
+- [x] Upgrade, second start, rollback row state, restore: `Addons/VideoUpgrade/VideoUpgradeTests` (all cases of the matrix)
+- [x] ADDONS.md 9.2 with the addon disabled: `Addons/VideoUnavailable` (`VideoLibrariesUnavailableTests`, `VideoRulesAndChannelsTests`, `VideoMetadataAndThemesTests`, `VideoRequestsAndImportTests`, `VideoSwitchTests`)
+- [x] Build, package version and image: `tools/verify/first-party-pack.test.mjs`, `smoke-addons.test.mjs`, `ci-rules.test.mjs`, `dockerfile-cache.test.mjs`; `smoke:image` on amd64 and arm64
 - [x] By hand before the push, on a copy of an existing `/config`: the new image shows every library and no open notice, also on the first detail page after the start; the previous image on the same copy afterwards does too; neither start downloads a cached theme again
 - [x] By hand before the push, on the same copy: with the previous image and existing video libraries run "Delete data" on the `missing` row, then start the new image: the addon is installed again, every library and item is visible, theme rows return at the next refresh. Both items ran on 2026-12-28 on a copy of a real library (about 46,000 items, Postgres, no clips, no deletion rules) in a network without internet access, so provider answers and downloads were not part of it
-- [ ] By hand on the first `:edge`: `/admin/addons` shows `snugshelf.video` as loaded and built in, no open notice, every library visible for a non-admin, no rule newly in DryRun, a detail page and a library page open
+- [x] By hand on the first `:edge`: `/admin/addons` shows `snugshelf.video` as loaded and built in, no open notice, every library visible for a non-admin, no rule newly in DryRun, a detail page and a library page open
