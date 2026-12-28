@@ -127,7 +127,7 @@ function writeFixtureCopy(folder, properties = '') {
     ${properties}
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="${join(fixtureDir, 'FirstPartyAddon.cs')}" />
+    <Compile Include="${join(fixtureDir, '*.cs')}" />
     <None Include="${join(fixtureDir, 'addon.json')}" Link="addon.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="content.txt" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="${join(root, 'src', 'Snugshelf.Addons.Abstractions', 'Snugshelf.Addons.Abstractions.csproj')}" Private="false" ExcludeAssets="runtime" />
