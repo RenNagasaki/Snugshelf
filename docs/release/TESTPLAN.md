@@ -1159,14 +1159,15 @@ keeps its status when the client accepts no JSON.
 | An open WebUI tab or app of the old image | no change | `openapi:check`, `openapi:breaking`, `e2e` |
 
 Items per acceptance criterion of the work package; the named tests ran green locally on the plan branch before the merge
-(both providers where they use a database). An item is ticked when they are green in the origin/main pipeline of the merge:
+(both providers where they use a database). They ran green in the
+origin/main pipeline of 2026-12-28 (the merge plus a fix of the bundle build test); the check by hand followed the same day:
 
-- [ ] Contract: `Addons.Abstractions.Tests/BaselineTests` (1.8.0), `ArchitectureTests`
-- [ ] Operations of the host's API: `Addons/Legacy/LegacyOpenApiTests`, `LegacyOperationTests`, `LegacyLoaderTests`, `ServerUrlsTests`; `Addons.Abstractions.Tests/AddonResultTests`, `AddonLegacyRequestTests`
-- [ ] One transaction: `Addons/Transactions/AddonTransactionTests`, `BoundConflictTests`, `Addons/UserDeletion/CombinedTransactionTests`, `Addons/HostWiring`
-- [ ] Audit address, store across users: `Addons/Transactions/AuditAddressTests`, `StoreAcrossUsersTests`
-- [ ] Feed entry states, own notifications, housekeeping, small services: `Addons/HostServices`
-- [ ] User deletion: `Addons/UserDeletion/UserDeletingTests`, `Addons/AddonStoreLifecycleTests`
-- [ ] CSP: `Addons/Csp/LibraryCspTests`, `Server.Tests/SecurityHeaderTests`
-- [ ] Web page hand-off: `Views/Sections/AddonWebPageTests`, `Server.Tests/Views/Engine/HostBuiltSectionTests`, `AddonViewLinksTests`
-- [ ] By hand on the first `:edge` with this change: `/admin/addons` shows `snugshelf.video` as loaded, no open notice; a YouTube library shows its videos and thumbnails, plays one and lists the account link
+- [x] Contract: `Addons.Abstractions.Tests/BaselineTests` (1.8.0), `ArchitectureTests`
+- [x] Operations of the host's API: `Addons/Legacy/LegacyOpenApiTests`, `LegacyOperationTests`, `LegacyLoaderTests`, `ServerUrlsTests`; `Addons.Abstractions.Tests/AddonResultTests`, `AddonLegacyRequestTests`
+- [x] One transaction: `Addons/Transactions/AddonTransactionTests`, `BoundConflictTests`, `Addons/UserDeletion/CombinedTransactionTests`, `Addons/HostWiring`
+- [x] Audit address, store across users: `Addons/Transactions/AuditAddressTests`, `StoreAcrossUsersTests`
+- [x] Feed entry states, own notifications, housekeeping, small services: `Addons/HostServices`
+- [x] User deletion: `Addons/UserDeletion/UserDeletingTests`, `Addons/AddonStoreLifecycleTests`
+- [x] CSP: `Addons/Csp/LibraryCspTests`, `Server.Tests/SecurityHeaderTests`
+- [x] Web page hand-off: `Views/Sections/AddonWebPageTests`, `Server.Tests/Views/Engine/HostBuiltSectionTests`, `AddonViewLinksTests`
+- [x] By hand on the first `:edge` with this change: `/admin/addons` shows `snugshelf.video` as loaded, no open notice; a YouTube library shows its videos and thumbnails, plays one and lists the account link
