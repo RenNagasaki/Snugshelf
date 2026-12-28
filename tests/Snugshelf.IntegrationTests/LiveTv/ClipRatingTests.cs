@@ -65,15 +65,15 @@ public sealed class ClipRatingTests(PostgresFixture postgres)
     public async Task Clips_library_keeps_a_valid_default_and_refuses_other_settings(DatabaseKind kind)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
-        var library = await host.CreateLibraryAsync("Filler", LibraryTypeNames.Clips, host.Folder("filler"), new { defaultAgeRating = 16 });
+        var library = await host.CreateLibraryAsync("Filler", VideoTypeNames.Clips, host.Folder("filler"), new { defaultAgeRating = 16 });
         var read = await host.ReadAsync<LibraryView>(await host.SendAsync(HttpMethod.Get, $"/libraries/{library.Id}"));
-        Assert.Equal(LibraryTypeNames.Clips, read.Type);
+        Assert.Equal(VideoTypeNames.Clips, read.Type);
         Assert.Equal(16, read.Settings["DefaultAgeRating"]!.GetValue<int>());
 
-        Assert.Equal((HttpStatusCode.BadRequest, ItemErrors.SettingInvalid), await CreateAsync(host, LibraryTypeNames.Clips, new { defaultAgeRating = 7 }));
-        Assert.Equal((HttpStatusCode.BadRequest, ItemErrors.SettingInvalid), await CreateAsync(host, LibraryTypeNames.Clips, new { defaultAgeRating = "16" }));
-        Assert.Equal((HttpStatusCode.BadRequest, ItemErrors.SettingInvalid), await CreateAsync(host, LibraryTypeNames.Movies, new { defaultAgeRating = 16 }));
-        Assert.Equal((HttpStatusCode.BadRequest, ItemErrors.SettingInvalid), await CreateAsync(host, LibraryTypeNames.Clips, new { language = "de-DE" }));
+        Assert.Equal((HttpStatusCode.BadRequest, ItemErrors.SettingInvalid), await CreateAsync(host, VideoTypeNames.Clips, new { defaultAgeRating = 7 }));
+        Assert.Equal((HttpStatusCode.BadRequest, ItemErrors.SettingInvalid), await CreateAsync(host, VideoTypeNames.Clips, new { defaultAgeRating = "16" }));
+        Assert.Equal((HttpStatusCode.BadRequest, ItemErrors.SettingInvalid), await CreateAsync(host, VideoTypeNames.Movies, new { defaultAgeRating = 16 }));
+        Assert.Equal((HttpStatusCode.BadRequest, ItemErrors.SettingInvalid), await CreateAsync(host, VideoTypeNames.Clips, new { language = "de-DE" }));
 
         await using var context = await host.ContextAsync();
         Assert.Equal(1, await context.Libraries.CountAsync(Ct));
@@ -85,7 +85,7 @@ public sealed class ClipRatingTests(PostgresFixture postgres)
     {
         var web = new FakeWeb();
         await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
-        var library = await host.CreateLibraryAsync("Filler", LibraryTypeNames.Clips, host.Folder("filler"), new { defaultAgeRating = 16 });
+        var library = await host.CreateLibraryAsync("Filler", VideoTypeNames.Clips, host.Folder("filler"), new { defaultAgeRating = 16 });
         Assert.Equal("US", library.RatingCountry);
         var overridden = await AddClipAsync(host, library, "Overridden");
         var plain = await AddClipAsync(host, library, "Plain");
@@ -153,7 +153,7 @@ public sealed class ClipRatingTests(PostgresFixture postgres)
     public async Task Rating_country_change_rates_the_override_with_the_new_table(DatabaseKind kind)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
-        var library = await host.CreateLibraryAsync("Filler", LibraryTypeNames.Clips, host.Folder("filler"), new { defaultAgeRating = 16 });
+        var library = await host.CreateLibraryAsync("Filler", VideoTypeNames.Clips, host.Folder("filler"), new { defaultAgeRating = 16 });
         var clip = await AddClipAsync(host, library, "Spot");
 
         // "12" has no row in the US table: not mapped, the default applies.
@@ -173,7 +173,7 @@ public sealed class ClipRatingTests(PostgresFixture postgres)
     public async Task Fix_match_and_candidates_are_refused_for_clips(DatabaseKind kind)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
-        var library = await host.CreateLibraryAsync("Filler", LibraryTypeNames.Clips, host.Folder("filler"), new { defaultAgeRating = 16 });
+        var library = await host.CreateLibraryAsync("Filler", VideoTypeNames.Clips, host.Folder("filler"), new { defaultAgeRating = 16 });
         var clip = await AddClipAsync(host, library, "Spot");
 
         var match = await host.SendAsync(HttpMethod.Post, $"/items/{clip.Id}/match", new { provider = "tmdb", value = "603" });

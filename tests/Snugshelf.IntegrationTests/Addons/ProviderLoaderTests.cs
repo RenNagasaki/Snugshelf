@@ -1,6 +1,8 @@
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
+using Serilog.Events;
 using Snugshelf.Addons.Abstractions.Catalogue;
 using Snugshelf.Addons.Abstractions.Metadata;
 using Snugshelf.Core.Catalogue.Providers;
@@ -8,6 +10,7 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.IntegrationTests.Database;
+using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Metadata.Providers;
 using Snugshelf.Server.Addons;
@@ -59,8 +62,8 @@ public sealed class ProviderLoaderTests(PostgresFixture postgres)
         ["not listed"] = new(new([new MetadataSpec("comicdb")]), "'comicdb' is registered but not listed in contributes.metadataProviders.",
             Contributes: new JsonObject()),
         ["no kind"] = new(new([new MetadataSpec("comicdb", Kinds: [])]), "metadata provider 'comicdb' serves no kind."),
-        ["unknown kind"] = new(new([new MetadataSpec("comicdb", Kinds: ["comic"])]),
-            "metadata provider 'comicdb' serves the kind 'comic', which no registered library type provides."),
+        ["kind off pattern"] = new(new([new MetadataSpec("comicdb", Kinds: ["movie", "Comic"])]),
+            "metadata provider 'comicdb' serves the kind 'Comic', which is no valid kind name"),
         ["kind twice"] = new(new([new MetadataSpec("comicdb", Kinds: ["movie", "movie"])]), "kind of metadata provider 'comicdb' 'movie' is registered twice."),
         ["identity key off pattern"] = new(new([new MetadataSpec("comicdb", IdentityKeys: ["Comic"])]),
             "metadata provider 'comicdb': the identity key 'Comic' does not match"),
@@ -151,6 +154,38 @@ public sealed class ProviderLoaderTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_kind_no_library_type_provides_loads_with_a_warning_and_the_provider_is_inert_for_it(DatabaseKind kind)
+    {
+        var spec = new ProviderCaseSpec([new MetadataSpec("comicdb", ["comic", "movie"]), new MetadataSpec("second", ["comic"])]);
+        var (db, _) = await InstallAsync(kind, spec, Labels);
+
+        await using var host = await AddonFixtures.StartAsync(db);
+
+        Assert.Equal(AddonStatus.Loaded, (await AddonFixtures.StateAsync(db, LoaderContributionTests.AddonId)).Status);
+        Assert.Empty(await host.NoticesAsync(AddonErrors.LoadFailed));
+        Assert.Equal([(LoaderContributionTests.AddonId, "comicdb", "comic"), (LoaderContributionTests.AddonId, "second", "comic")], AbsentKinds(host));
+        var listed = JsonNode.Parse(await (await host.SendAsync(HttpMethod.Get, "/metadata-providers")).Content
+            .ReadAsStringAsync(TestContext.Current.CancellationToken))!["providers"]!.AsArray();
+        Assert.Equal([("comicdb", "movie"), ("second", "")], listed.TakeLast(2)
+            .Select(p => ((string)p!["id"]!, string.Join(',', p["kinds"]!.AsArray().Select(k => (string)k!)))));
+
+        var created = await host.CreateLibraryAsync("Films", ItemHost.Movies, host.Folder("films"), new { metadataProviders = new[] { "comicdb" } });
+        Assert.Equal("[\"comicdb\"]", created.Settings["MetadataProviders"]!.ToJsonString());
+        var refused = await host.SendAsync(HttpMethod.Post, "/libraries",
+            new { name = "Other", type = ItemHost.Movies, folders = new[] { host.Folder("other") }, settings = new { metadataProviders = new[] { "second" } } });
+        Assert.Equal((HttpStatusCode.BadRequest, "library.settings_invalid"), (refused.StatusCode, await ItemHost.CodeAsync(refused)));
+    }
+
+    /// <summary>Addon id, provider and kind of every start warning about a kind no library type provides.</summary>
+    internal static IReadOnlyList<(string Addon, string Provider, string Kind)> AbsentKinds(ItemHost host) =>
+        [.. host.Host.Logs.Events
+            .Where(e => e.Level == LogEventLevel.Warning && e.MessageTemplate.Text.Contains("which no library type provides at this start", StringComparison.Ordinal))
+            .Select(e => (Text(e, "AddonId"), Text(e, "ProviderId"), Text(e, "Kind")))];
+
+    private static string Text(LogEvent e, string property) => (string)((ScalarValue)e.Properties[property]).Value!;
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task An_unknown_key_owner_refuses_that_provider_and_one_naming_it_at_the_freeze_and_the_addon_stays_loaded(DatabaseKind kind)
     {
         var spec = new ProviderCaseSpec([new MetadataSpec("comicdb", KeyOwner: "nobody"), new MetadataSpec("second", KeyOwner: "comicdb")]);
@@ -224,7 +259,7 @@ public sealed class ProviderLoaderTests(PostgresFixture postgres)
         var registry = host.Host.Services.GetRequiredService<AddonRegistry>();
         Assert.True(registry.Find(LoaderContributionTests.AddonId) is not null,
             (await AddonFixtures.StateAsync(db, LoaderContributionTests.AddonId)).Reason);
-        Assert.Equal([AddonFixture.Library.Id, LoaderContributionTests.AddonId], registry.Addons.Select(a => a.Id));
+        Assert.Equal([AddonFixtures.VideoId, AddonFixture.Library.Id, LoaderContributionTests.AddonId], registry.Addons.Select(a => a.Id));
         var metadata = host.Host.Services.GetRequiredService<IMetadataProviderRegistry>();
         Assert.Equal(
             [

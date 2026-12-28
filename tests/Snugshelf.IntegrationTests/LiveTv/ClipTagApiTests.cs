@@ -34,7 +34,7 @@ public sealed class ClipTagApiTests(PostgresFixture postgres)
     {
         await using var h = await ItemHost.StartAsync(kind, postgres);
         var events = Capture(h);
-        var (library, folder) = await AddLibraryAsync(h, LibraryTypeNames.Clips, "ads-lib");
+        var (library, folder) = await AddLibraryAsync(h, VideoTypeNames.Clips, "ads-lib");
         var spot = await AddClipAsync(h, library, folder, "ads/xmas/spot.mkv", "Spot One", tags: [("ads", ClipTagSource.Folder), ("xmas", ClipTagSource.Folder)]);
 
         var answer = await h.ReadAsync<string[]>(await h.SendAsync(HttpMethod.Put, $"/clips/{spot}/tags", new[] { "Night ", "night", "Outro", "ADS" }));
@@ -59,8 +59,8 @@ public sealed class ClipTagApiTests(PostgresFixture postgres)
     public async Task Put_derives_folder_tags_from_known_files_and_keeps_them_without_one(DatabaseKind kind)
     {
         await using var h = await ItemHost.StartAsync(kind, postgres);
-        var (library, folder) = await AddLibraryAsync(h, LibraryTypeNames.Clips, "clips");
-        var (_, foreignFolder) = await AddLibraryAsync(h, LibraryTypeNames.Clips, "foreign");
+        var (library, folder) = await AddLibraryAsync(h, VideoTypeNames.Clips, "clips");
+        var (_, foreignFolder) = await AddLibraryAsync(h, VideoTypeNames.Clips, "foreign");
         var missing = await AddClipAsync(h, library, folder, "ads/xmas/spot.mkv", "Missing", missingSince: T0,
             tags: [("ads", ClipTagSource.Folder), ("xmas", ClipTagSource.Folder)]);
         var orphan = await AddClipAsync(h, library, null, "/nowhere/aaa/orphan.mkv", "Orphan", tags: [("old", ClipTagSource.Folder)]);
@@ -82,10 +82,10 @@ public sealed class ClipTagApiTests(PostgresFixture postgres)
     {
         await using var h = await ItemHost.StartAsync(kind, postgres);
         var events = Capture(h);
-        var (library, folder) = await AddLibraryAsync(h, LibraryTypeNames.Clips, "clips", """{"DefaultAgeRating":16}""");
-        var (other, otherFolder) = await AddLibraryAsync(h, LibraryTypeNames.Clips, "other");
-        var (movies, moviesFolder) = await AddLibraryAsync(h, LibraryTypeNames.Movies, "movies");
-        var (deleting, deletingFolder) = await AddLibraryAsync(h, LibraryTypeNames.Clips, "deleting", deletingAt: T0);
+        var (library, folder) = await AddLibraryAsync(h, VideoTypeNames.Clips, "clips", """{"DefaultAgeRating":16}""");
+        var (other, otherFolder) = await AddLibraryAsync(h, VideoTypeNames.Clips, "other");
+        var (movies, moviesFolder) = await AddLibraryAsync(h, VideoTypeNames.Movies, "movies");
+        var (deleting, deletingFolder) = await AddLibraryAsync(h, VideoTypeNames.Clips, "deleting", deletingAt: T0);
         var clip = await AddClipAsync(h, library, folder, "ads/spot.mkv", "Spot", effective: 16, tags: [("ads", ClipTagSource.Folder)]);
         var otherClip = await AddClipAsync(h, other, otherFolder, "x.mkv", "Elsewhere");
         var movie = await AddClipAsync(h, movies, moviesFolder, "Heat (1995).mkv", "Heat", VideoKinds.Movie);
@@ -131,8 +131,8 @@ public sealed class ClipTagApiTests(PostgresFixture postgres)
     public async Task List_pages_by_title_with_every_field_and_filters_by_tag_and_text(DatabaseKind kind)
     {
         await using var h = await ItemHost.StartAsync(kind, postgres);
-        var (library, folder) = await AddLibraryAsync(h, LibraryTypeNames.Clips, "clips", """{"DefaultAgeRating":16}""");
-        var (movies, moviesFolder) = await AddLibraryAsync(h, LibraryTypeNames.Movies, "movies");
+        var (library, folder) = await AddLibraryAsync(h, VideoTypeNames.Clips, "clips", """{"DefaultAgeRating":16}""");
+        var (movies, moviesFolder) = await AddLibraryAsync(h, VideoTypeNames.Movies, "movies");
         var spot = await AddClipAsync(h, library, folder, "ads/xmas/spot.mkv", "Spot One", effective: 12, runtime: TimeSpan.FromMilliseconds(90_500),
             contentRating: "DE:12", ageRating: 12, tags: [("ads", ClipTagSource.Folder), ("night", ClipTagSource.Manual), ("xmas", ClipTagSource.Folder)]);
         var logo = await AddClipAsync(h, library, folder, "idents/logo.mp4", "Logo", effective: 16, tags: [("idents", ClipTagSource.Folder)]);
@@ -176,9 +176,9 @@ public sealed class ClipTagApiTests(PostgresFixture postgres)
     public async Task List_and_tags_answer_only_creators_and_leave_out_invisible_removed_and_deleting_clips(DatabaseKind kind)
     {
         await using var h = await ItemHost.StartAsync(kind, postgres);
-        var (a, folderA) = await AddLibraryAsync(h, LibraryTypeNames.Clips, "a");
-        var (b, folderB) = await AddLibraryAsync(h, LibraryTypeNames.Clips, "b");
-        var (deleting, deletingFolder) = await AddLibraryAsync(h, LibraryTypeNames.Clips, "deleting", deletingAt: T0);
+        var (a, folderA) = await AddLibraryAsync(h, VideoTypeNames.Clips, "a");
+        var (b, folderB) = await AddLibraryAsync(h, VideoTypeNames.Clips, "b");
+        var (deleting, deletingFolder) = await AddLibraryAsync(h, VideoTypeNames.Clips, "deleting", deletingAt: T0);
         var spot = await AddClipAsync(h, a, folderA, "ads/xmas/spot.mkv", "Spot", tags: [("ads", ClipTagSource.Folder), ("xmas", ClipTagSource.Folder)]);
         var logo = await AddClipAsync(h, a, folderA, "idents/logo.mkv", "Logo", tags: [("idents", ClipTagSource.Folder), ("night", ClipTagSource.Manual)]);
         var bumper = await AddClipAsync(h, b, folderB, "ads/bumper.mkv", "Bumper", tags: [("ads", ClipTagSource.Folder)]);

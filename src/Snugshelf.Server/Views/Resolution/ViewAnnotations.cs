@@ -29,6 +29,12 @@ public sealed record ViewAnnotation
     /// endpoints besides host operations (<c>ViewUrlGuard</c>); host content has none.
     /// </summary>
     public string? AddonOwner { get; init; }
+
+    /// <summary>
+    /// A section the host built for an item page (contract 1.7.0): it stays host content when an addon returns it, so
+    /// <see cref="AddonOwner"/> is never set on it.
+    /// </summary>
+    public bool HostBuilt { get; init; }
 }
 
 /// <summary>
@@ -63,6 +69,8 @@ public static class ViewAnnotations
         where T : class =>
         Set(node, a => a with { StoreHidden = true });
 
+    public static ViewSection HostBuilt(this ViewSection section) => Set(section, a => a with { HostBuilt = true });
+
     public static T OwnedBy<T>(this T node, string addonId)
         where T : class =>
         Set(node, a => a with { AddonOwner = NonEmpty(addonId, nameof(addonId)) });
@@ -79,6 +87,32 @@ public static class ViewAnnotations
             Table.AddOrUpdate(target, annotation);
         return target;
     }
+
+    /// <summary>
+    /// <paramref name="block"/> without a host mark on it or below: only a block taken from a host-built section has one.
+    /// The marked nodes are copied, because the section they come from may be in the same document.
+    /// </summary>
+    internal static Block WithoutHostMarks(Block block)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        var action = block.Action is null ? null : WithoutHostMarks(block.Action);
+        IReadOnlyList<Block>? children = block.Children is null ? null : [.. block.Children.Select(WithoutHostMarks)];
+        if (children is not null && children.SequenceEqual(block.Children!, ReferenceEqualityComparer.Instance))
+            children = block.Children;
+        var item = block.Item is null ? null : WithoutHostMarks(block.Item);
+        return HasHostMark(block) || !ReferenceEquals(action, block.Action) || !ReferenceEquals(children, block.Children) || !ReferenceEquals(item, block.Item)
+            ? block with { Action = action, Children = children, Item = item }
+            : block;
+    }
+
+    private static ViewAction WithoutHostMarks(ViewAction action)
+    {
+        if (action is ToggleAction toggle && (HasHostMark(toggle.On) || HasHostMark(toggle.Off)))
+            return toggle with { On = toggle.On with { }, Off = toggle.Off with { } };
+        return HasHostMark(action) ? action with { } : action;
+    }
+
+    private static bool HasHostMark(object node) => Of(node) is { } marks && marks with { AddonOwner = null } != new ViewAnnotation();
 
     private static T Set<T>(T node, Func<ViewAnnotation, ViewAnnotation> change)
         where T : class

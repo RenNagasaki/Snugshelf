@@ -1,8 +1,6 @@
 {
   "view.items.resume": "Resume",
   "view.items.from_start": "From the start",
-  "view.items.target_season_episode": "Season {season} – Episode {episode}",
-  "view.items.target_episode": "Episode {episode}",
   "view.items.watched": "Watched",
   "view.items.trailer": "Trailer",
   "view.items.favorite": "Top shelf",
@@ -16,8 +14,6 @@
   "view.items.cast": "Cast",
   "view.items.gallery": "Images",
   "view.items.similar": "Similar titles",
-  "view.items.seasons": "Seasons",
-  "view.items.episodes": "Episodes",
   "view.items.reviews": "Reviews",
   "view.items.review_write": "Write a review",
   "view.items.review_edit": "Edit your review",

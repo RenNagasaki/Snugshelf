@@ -8,6 +8,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Streaming.LiveTv.Schedule;
 using Snugshelf.Streaming.LiveTv.Schedule.Engine;
 
@@ -36,7 +37,7 @@ public sealed class ScheduleJobTests(PostgresFixture postgres)
         await using var rig = await ScheduleRig.StartAsync(kind, postgres, T);
         rig.HorizonHours = 6;
         var scene = new ScheduleScene();
-        var movie = scene.Movie(scene.Library(LibraryTypeNames.Movies), "Movie", 50);
+        var movie = scene.Movie(scene.Library(VideoTypeNames.Movies), "Movie", 50);
         var plain = scene.Channel(rig.AdminId, T);
         var rounds = scene.Channel(rig.AdminId, T, roundStartMinutes: 30);
         await rig.SaveAsync(scene);
@@ -82,7 +83,7 @@ public sealed class ScheduleJobTests(PostgresFixture postgres)
         await using var rig = await ScheduleRig.StartAsync(kind, postgres, T);
         rig.HorizonHours = 6;
         var scene = new ScheduleScene();
-        var tick = scene.Movie(scene.Library(LibraryTypeNames.Movies), "Tick", 3);
+        var tick = scene.Movie(scene.Library(VideoTypeNames.Movies), "Tick", 3);
         var content = scene.Channel(rig.AdminId, T);
         scene.Entry(scene.Block(content, ScheduleScene.EveryDay, 0), ScheduleSourceKind.Movie, tick.Id);
         var empty = scene.Channel(rig.AdminId, T);
@@ -125,8 +126,8 @@ public sealed class ScheduleJobTests(PostgresFixture postgres)
         await using var rig = await ScheduleRig.StartAsync(kind, postgres, T);
         rig.HorizonHours = 6;
         var scene = new ScheduleScene();
-        var movie = scene.Movie(scene.Library(LibraryTypeNames.Movies), "Chaptered", 60, null, 0, 20, 40);
-        var clips = scene.Library(LibraryTypeNames.Clips);
+        var movie = scene.Movie(scene.Library(VideoTypeNames.Movies), "Chaptered", 60, null, 0, 20, 40);
+        var clips = scene.Library(VideoTypeNames.Clips);
         for (var i = 1; i <= 5; i++)
             scene.Clip(clips, $"Ad {i}", 10_000 * i, null, "ads");
         var channel = scene.Channel(rig.AdminId, T, roundStartMinutes: 30);
@@ -160,10 +161,10 @@ public sealed class ScheduleJobTests(PostgresFixture postgres)
         await using var rig = await ScheduleRig.StartAsync(kind, postgres, T);
         rig.HorizonHours = 6;
         var scene = new ScheduleScene();
-        var movies = scene.Library(LibraryTypeNames.Movies);
+        var movies = scene.Library(VideoTypeNames.Movies);
         var a = scene.Movie(movies, "A", 50);
         var b = scene.Movie(movies, "B", 50);
-        var clips = scene.Library(LibraryTypeNames.Clips);
+        var clips = scene.Library(VideoTypeNames.Clips);
         var wide = scene.Clip(clips, "Wide", 30_000, null, "wide");
         var blockClip = scene.Clip(clips, "Block", 30_000, null, "block");
         var channel = scene.Channel(rig.AdminId, T);
@@ -199,7 +200,7 @@ public sealed class ScheduleJobTests(PostgresFixture postgres)
         await using var rig = await ScheduleRig.StartAsync(kind, postgres, T);
         rig.HorizonHours = 6;
         var scene = new ScheduleScene();
-        var movies = scene.Library(LibraryTypeNames.Movies);
+        var movies = scene.Library(VideoTypeNames.Movies);
         var a = scene.Movie(movies, "A", 50);
         var b = scene.Movie(movies, "B", 50);
         var c = scene.Movie(movies, "C", 50);
@@ -246,7 +247,7 @@ public sealed class ScheduleJobTests(PostgresFixture postgres)
         await using var rig = await ScheduleRig.StartAsync(kind, postgres, T);
         rig.HorizonHours = 6;
         var scene = new ScheduleScene();
-        var shows = scene.Library(LibraryTypeNames.Shows);
+        var shows = scene.Library(VideoTypeNames.Shows);
         var show = scene.Show(shows, "Show");
         var season = scene.Season(shows, show, 1);
         var episodes = Enumerable.Range(1, 3).Select(e => scene.Episode(shows, season, e, 30)).ToArray();
@@ -275,8 +276,8 @@ public sealed class ScheduleJobTests(PostgresFixture postgres)
         await using var rig = await ScheduleRig.StartAsync(kind, postgres, T);
         rig.HorizonHours = 12;
         var scene = new ScheduleScene();
-        var movies = scene.Library(LibraryTypeNames.Movies);
-        var clips = scene.Library(LibraryTypeNames.Clips);
+        var movies = scene.Library(VideoTypeNames.Movies);
+        var clips = scene.Library(VideoTypeNames.Clips);
         var loop = scene.Clip(clips, "Loop", 2_000, null, "loop");
         scene.Clip(clips, "Zero", 0, null, "loop");
         scene.Clip(clips, "Half", 500, null, "loop");
@@ -312,8 +313,8 @@ public sealed class ScheduleJobTests(PostgresFixture postgres)
         await using var rig = await ScheduleRig.StartAsync(kind, postgres, T);
         rig.HorizonHours = 6;
         var scene = new ScheduleScene();
-        var shows = scene.Library(LibraryTypeNames.Shows);
-        var clips = scene.Library(LibraryTypeNames.Clips);
+        var shows = scene.Library(VideoTypeNames.Shows);
+        var clips = scene.Library(VideoTypeNames.Clips);
         var show = scene.Show(shows, "Show");
         var season = scene.Season(shows, show, 1);
         var e1 = scene.Episode(shows, season, 1, 30, 12);
@@ -366,7 +367,7 @@ public sealed class ScheduleJobTests(PostgresFixture postgres)
         await using var rig = await ScheduleRig.StartAsync(kind, postgres, T);
         rig.HorizonHours = 48;
         var scene = new ScheduleScene();
-        var movie = scene.Movie(scene.Library(LibraryTypeNames.Movies), "Movie", 50, 12);
+        var movie = scene.Movie(scene.Library(VideoTypeNames.Movies), "Movie", 50, 12);
         var channel = scene.Channel(rig.AdminId, T);
         scene.Entry(scene.Block(channel, ScheduleScene.EveryDay, 0), ScheduleSourceKind.Movie, movie.Id);
         await rig.SaveAsync(scene);
@@ -392,7 +393,7 @@ public sealed class ScheduleJobTests(PostgresFixture postgres)
         await using var rig = await ScheduleRig.StartAsync(kind, postgres, T);
         rig.HorizonHours = 6;
         var scene = new ScheduleScene();
-        var movie = scene.Movie(scene.Library(LibraryTypeNames.Movies), "Movie", 50);
+        var movie = scene.Movie(scene.Library(VideoTypeNames.Movies), "Movie", 50);
         await rig.SaveAsync(scene);
         var disabled = await rig.UserAsync();
         await using (var db = await rig.Host.ContextAsync())

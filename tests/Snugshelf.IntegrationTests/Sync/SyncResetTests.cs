@@ -32,8 +32,8 @@ public sealed class SyncResetTests(PostgresFixture postgres)
     {
         await using var rig = await SyncRig.StartAsync(kind, postgres);
         var host = rig.Host;
-        var movies = await host.CreateLibraryAsync("Movies", LibraryTypeNames.Movies, host.Folder("movies"));
-        var shows = await host.CreateLibraryAsync("Shows", LibraryTypeNames.Shows, host.Folder("shows"));
+        var movies = await host.CreateLibraryAsync("Movies", VideoTypeNames.Movies, host.Folder("movies"));
+        var shows = await host.CreateLibraryAsync("Shows", VideoTypeNames.Shows, host.Folder("shows"));
         var show = (await BrowseSeed.AddAsync(host, shows.Id, new SeedItem("Show", VideoKinds.Show)))[0];
         await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Movie", AgeRating: 6));
         var anna = await BrowseSeed.UserAsync(host, movies.Id, shows.Id);

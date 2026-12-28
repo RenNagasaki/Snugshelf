@@ -23,7 +23,9 @@ ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 WORKDIR /src
 COPY Directory.Build.props Directory.Packages.props global.json nuget.config ./
 COPY --from=restore-files /out/ ./
-RUN dotnet restore src/Snugshelf.Server/Snugshelf.Server.csproj --locked-mode
+# The first-party addon is no project reference of the server (D175), so its lock file is checked by its own restore.
+RUN dotnet restore src/Snugshelf.Server/Snugshelf.Server.csproj --locked-mode \
+ && dotnet restore src/Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj --locked-mode
 COPY src/ src/
 ARG VERSION=0.0.0-local
 ARG SOURCE_REVISION=
@@ -38,7 +40,7 @@ RUN --mount=type=secret,id=addon_signing_key \
     signing_key=/run/secrets/addon_signing_key; \
     if [ -f "$signing_key" ]; then signing_property="/p:SnugshelfAddonSigningKeyFile=$signing_key"; else signing_property=; fi; \
     dotnet publish src/Snugshelf.Server/Snugshelf.Server.csproj -c Release --no-restore -o /app \
-      /p:UseAppHost=false /p:Version=$VERSION /p:SourceRevisionId=$SOURCE_REVISION ${SOURCE_URL:+/p:SnugshelfSourceUrl=$SOURCE_URL} \
+      /p:UseAppHost=false /p:RestoreLockedMode=true /p:Version=$VERSION /p:SourceRevisionId=$SOURCE_REVISION ${SOURCE_URL:+/p:SnugshelfSourceUrl=$SOURCE_URL} \
       $signing_property \
  && if [ -n "$FIRST_PARTY_KEY_FINGERPRINT" ]; then \
       actual="$(dotnet /app/Snugshelf.Server.dll addons fingerprint /app/addons/first-party/first-party-key.pub)" \

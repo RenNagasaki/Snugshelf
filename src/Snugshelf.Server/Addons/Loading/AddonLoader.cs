@@ -36,7 +36,7 @@ public sealed class AddonAwaitingConfirmationException(string reason) : AddonLoa
 
 /// <summary>
 /// Start step 8a (ADDONS.md 4.2, work package scope item 3), after the keys and before the restore follow-up: every
-/// <c>AddonState</c> row in id order becomes <c>disabled</c>, <c>missing</c>, <c>failed</c> (with reason and notice
+/// <c>AddonState</c> row in <see cref="AddonLoadOrder"/> becomes <c>disabled</c>, <c>missing</c>, <c>failed</c> (with reason and notice
 /// <c>addon.load_failed</c>) or <c>loaded</c>. The checks run in a fixed order; an addon is committed to the registries
 /// only after all of them passed, so a failed addon leaves nothing registered. A folder without a row raises
 /// <c>addon.folder_without_state</c>. A pending version loads first and falls back to the installed one (scope item 10,
@@ -93,7 +93,7 @@ public sealed partial class AddonLoader(
         List<AddonState> rows;
         await using (var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
             rows = await db.AddonStates.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
-        rows = [.. rows.OrderBy(r => r.AddonId, StringComparer.Ordinal)];
+        rows = [.. rows.OrderBy(r => r.AddonId, AddonLoadOrder.Instance)];
         registry.SetEnabledAtStart(rows.ToDictionary(r => r.AddonId, r => r.Enabled, StringComparer.Ordinal));
 
         var root = AddonsRoot(settings);

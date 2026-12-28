@@ -1,14 +1,16 @@
+using Snugshelf.Addons.Abstractions.ViewContributions;
 using Snugshelf.Server.Views.Engine;
-using Snugshelf.Server.Views.Kinds.Video;
+using Snugshelf.Server.Views.Sections;
 
 namespace Snugshelf.Server.Views.Routes.Items;
 
 public static class ItemViewServices
 {
-    /// <summary>The item, person, playlist and own list views (plan M8 T10) and the video item builders.</summary>
+    /// <summary>The item, person, playlist and own list views (plan M8 T10) and the item sections of the contract.</summary>
     public static IServiceCollection AddSnugshelfItemViews(this IServiceCollection services)
     {
-        services.AddVideoItemViews();
+        services.AddSingleton<ItemPageServices>();
+        services.AddSingleton<IItemSections, ItemSections>();
         services.AddSingleton<SocialSections>();
         services.AddSingleton<ItemGridSections>();
         services.AddSingleton<IViewRoute, RecommendSheetRoute>();

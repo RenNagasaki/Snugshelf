@@ -35,7 +35,7 @@ namespace Snugshelf.Addons.Abstractions.Building;
 /// addon's own service provider in a scope per call; that provider also resolves the host services of the contract
 /// (<see cref="IAddonStore"/>, <see cref="IAddonJobScheduler"/>, <see cref="IAddonLocks"/>, <see cref="IAddonClientEvents"/>,
 /// <see cref="IAddonAudit"/>, <see cref="IAddonNotices"/>, <see cref="Settings.IAddonSettings"/>, <see cref="IAddonSecrets"/>,
-/// <see cref="IAddonHttpClients"/>, <see cref="IItemQuery"/>, <see cref="ILibraryQuery"/>, <see cref="IAddonTexts"/>,
+/// <see cref="IAddonHttpClients"/>, <see cref="IItemQuery"/>, <see cref="ILibraryQuery"/>, <see cref="IItemSections"/>, <see cref="IAddonTexts"/>,
 /// <see cref="IAddonNotifications"/>, <see cref="IAddonServices"/>, <see cref="IRequestBackendEvents"/>, <see cref="IMediaManagerEvents"/>,
 /// <see cref="TimeProvider"/>, logging).</para>
 /// </summary>
@@ -136,7 +136,7 @@ public interface IAddonBuilder
 
     /// <summary>
     /// A theme music source <c>&lt;addonId&gt;:&lt;name&gt;</c> for movies and shows (contract 1.1.0), listed in
-    /// <c>contributes.themeSources</c>. Sources are asked by addon id, then in registration order, after the built-in ones.
+    /// <c>contributes.themeSources</c>. Sources are asked in load order (first-party addons first), then in registration order.
     /// </summary>
     void AddThemeSource<T>(string name)
         where T : class, IThemeSource;
@@ -170,7 +170,8 @@ public interface IAddonBuilder
     /// A library type <paramref name="name"/> (contract 1.3.0, <see cref="LibraryTypeRules.NamePattern"/>, not prefixed),
     /// listed in <c>contributes.libraryTypes</c>; every engine of its kinds is listed in <c>contributes.engines</c> and
     /// the translation <c>libraryTypes.&lt;name&gt;</c> exists in <c>en</c>. A name or kind a built-in type or an addon
-    /// earlier in id order registered (a kind: with a different descriptor) refuses this addon.
+    /// earlier in load order (first-party addons first, each group in id order) registered (a kind: with a different
+    /// descriptor) refuses this addon.
     /// </summary>
     void AddLibraryType<T>(string name)
         where T : class, ILibraryType;
@@ -225,9 +226,10 @@ public interface IAddonBuilder
     /// <summary>
     /// A metadata provider <paramref name="id"/> (contract 1.4.0, <see cref="ProviderRules.IdPattern"/>, not prefixed),
     /// listed in <c>contributes.metadataProviders</c>, with the translation <c>metadataProviders.&lt;id&gt;</c> in <c>en</c>.
-    /// Refused: an id a built-in provider or an addon earlier in id order registered, <c>file</c>, an identity key of an
-    /// earlier provider that this provider does not declare as its own, kinds no registered library type provides,
-    /// ordering names outside <see cref="ProviderRules.NamePattern"/>.
+    /// Refused: an id a built-in provider or an addon earlier in load order registered, <c>file</c>, an identity key of an
+    /// earlier provider that this provider does not declare as its own, a malformed kind name, ordering names outside
+    /// <see cref="ProviderRules.NamePattern"/>. For a well-formed kind no registered library type provides the provider is
+    /// never asked, and the start logs a warning.
     /// </summary>
     void AddMetadataProvider<T>(string id)
         where T : class, IMetadataProvider;
@@ -295,7 +297,7 @@ public interface IAddonBuilder
     /// the translation <c>feedSources.&lt;name&gt;</c> in <c>en</c>. The name follows the stricter
     /// <see cref="FeedRules.SourceNamePattern"/> (at most 32 characters, not <see cref="AddonNames.LocalNamePattern"/>).
     /// Refused: a name outside the rule, a second feed source, no library types, or a library type that is not a built-in
-    /// type, a type of an addon earlier in id order or of this addon, has items or has an own library view (such as the
+    /// type, a type of an addon earlier in load order or of this addon, has items or has an own library view (such as the
     /// built-in <c>youtube</c>).
     /// </summary>
     void AddFeedSource<T>(string name)

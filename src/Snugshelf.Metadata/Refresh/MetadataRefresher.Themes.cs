@@ -14,8 +14,8 @@ namespace Snugshelf.Metadata.Refresh;
 /// Local files (<see cref="ThemeFiles.FindLocal(IEnumerable{string})"/>) replace the <c>local</c> rows. With
 /// <c>ThemeDownload</c> every registered source is asked through the remote call cache (prefetch asks and downloads, the
 /// transaction only reads): a failed source keeps its rows, a successful one replaces them; a source no longer
-/// registered loses its rows, <c>ThemeDownload</c> off removes every downloaded row. Candidates are kept when their
-/// language is <c>null</c>, the original language or a UI language and no local row of that language exists, at most
+/// registered loses its rows (rows of the once built-in tvthemes move to its addon source), <c>ThemeDownload</c> off
+/// removes every downloaded row. Candidates are kept when their language is <c>null</c>, the original language or a UI language and no local row of that language exists, at most
 /// one per language and source. A file already in the cache is used without a download. A failed download stays <see cref="ThemeState.Missing"/> for its file name and is retried
 /// only on an explicit refresh.
 /// </summary>
@@ -47,6 +47,8 @@ public sealed partial class MetadataRefresher
         if (query is null)
             return changed;
         var registered = run.ThemeSources.Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+        if (registered.Contains(ItemTheme.TvThemesSourceName))
+            changed |= RenameLegacyTvThemesRows(run, rows);
         changed |= RemoveThemeRows(run, rows, r => r.SourceName != ItemTheme.LocalSourceName && !registered.Contains(r.SourceName));
         if (run.ThemeSources.Count == 0)
             return changed;
@@ -75,7 +77,7 @@ public sealed partial class MetadataRefresher
                 continue;
             if (localLanguages.Contains(language) || kept.Any(k => k.Language == language))
                 continue;
-            var name = source.Name == ItemTheme.TvThemesSourceName
+            var name = ItemTheme.IsTvThemes(source.Name)
                 ? ThemeFiles.DownloadNameFor(query.ExternalIds.GetValueOrDefault("tvdb"))
                 : ThemeFiles.DownloadNameFor(source.Name, candidate.Url, candidate.MediaType);
             if (name is not null && ThemeFiles.MediaTypes.ContainsKey(candidate.MediaType))
@@ -118,6 +120,24 @@ public sealed partial class MetadataRefresher
             LogThemeSourceFailed(logger, e, source.Name, itemId);
             return null;
         }
+    }
+
+    /// <summary>
+    /// Rows stored while tvthemes was built in take the name of the addon source with their state, path and time: a
+    /// remembered miss asks nothing again and the theme URL stays. An old row beside a new one of its language is removed.
+    /// </summary>
+    private static bool RenameLegacyTvThemesRows(Run run, List<ItemTheme> rows)
+    {
+        var renamed = false;
+        foreach (var row in rows.Where(r => r.SourceName == ItemTheme.LegacyTvThemesSourceName))
+        {
+            if (rows.Any(r => r.SourceName == ItemTheme.TvThemesSourceName && r.Language == row.Language))
+                continue;
+            // The prefetch needs the new name too; its context is discarded, never saved.
+            row.SourceName = ItemTheme.TvThemesSourceName;
+            renamed = true;
+        }
+        return renamed && !run.Prefetch;
     }
 
     private static bool RemoveThemeRows(Run run, List<ItemTheme> rows, Func<ItemTheme, bool> stale)

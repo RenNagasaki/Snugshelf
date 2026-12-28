@@ -94,7 +94,7 @@ internal sealed class ActionFixture : IAsyncDisposable
             s.AddSingleton<IJobHandler, IdleScanHandler>();
         });
         var paths = Enumerable.Range(0, folderCount).Select(i => host.Folder("disk" + i)).ToArray();
-        var response = await host.SendAsync(HttpMethod.Post, "/libraries", new { name = "Movies", type = LibraryTypeNames.Movies, folders = paths });
+        var response = await host.SendAsync(HttpMethod.Post, "/libraries", new { name = "Movies", type = VideoTypeNames.Movies, folders = paths });
         var library = await host.ReadAsync<LibraryView>(response, HttpStatusCode.Created);
         await host.WaitForIdleAsync(JobKinds.Scan);
         var now = DateTimeOffset.UtcNow.AddDays(-1);

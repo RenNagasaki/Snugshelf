@@ -6,6 +6,7 @@ using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Scanning.Probing;
 
 namespace Snugshelf.IntegrationTests.Scanning;
@@ -24,7 +25,7 @@ public sealed class StreamDetailsTests(PostgresFixture postgres)
         var a = ScanHarness.Write(root, "A (2001)/A (2001).mkv");
         var b = ScanHarness.Write(root, "B (2002)/B (2002).mkv");
         var c = ScanHarness.Write(root, "C (2003)/C (2003).mkv");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
         Assert.Equal(3, await CandidatesAsync(h));
 
@@ -79,7 +80,7 @@ public sealed class StreamDetailsTests(PostgresFixture postgres)
         var single = ScanHarness.Write(root, "B (2002)/B (2002).mkv");
         h.Probe.Override = path => new ProbeResult("mkv", 8_000_000, 1920, 1080, "SDR", TimeSpan.FromMinutes(42),
             [new ProbedStream(0, MediaStreamType.Video, "h264", null, null, null, true, false, "High", 41, 8, 1920, 1080)]);
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
         Assert.Equal(0, await CandidatesAsync(h));
 
@@ -120,7 +121,7 @@ public sealed class StreamDetailsTests(PostgresFixture postgres)
             new ProbedStream(1, MediaStreamType.Audio, "mp3", null, null, 2, true, false, SampleRate: rate),
         ]);
         h.Probe.Override = path => Probe(path, 48_000);
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
         Assert.Equal(0, await CandidatesAsync(h));
 
@@ -161,7 +162,7 @@ public sealed class StreamDetailsTests(PostgresFixture postgres)
         ProbeResult Probe(string path, double? fps) => new("mkv", 1_500_000, 720, 576, "SDR", TimeSpan.FromMinutes(90),
             [new ProbedStream(0, MediaStreamType.Video, "h264", null, null, null, true, false, "High", 30, 8, 720, 576, FrameRate: fps)]);
         h.Probe.Override = path => Probe(path, null);
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
 
         Guid oldId;

@@ -28,7 +28,6 @@ using Snugshelf.Data.Social;
 using Snugshelf.Import;
 using Snugshelf.Integrations;
 using Snugshelf.Integrations.YouTube;
-using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata;
 using Snugshelf.Metadata.Anime;
 using Snugshelf.Metadata.Collections;
@@ -122,7 +121,6 @@ public static class SnugshelfHost
         services.AddSingleton<IItemVisibilityCache, AvailableTypeVisibility>();
         services.AddSingleton<IRatingCountryCatalog>(NoRatingCountries.Instance);
         // Fachmodule (M1): jedes trägt seine Dienste in seiner eigenen Methode ein, nicht hier.
-        services.AddSnugshelfVideoLibraries();
         // Library types and item kinds (D165, D168), metadata and catalogue providers (D169), request backends and media
         // managers (contract 1.5.0), import and feed sources (contract 1.6.0): frozen right after start step 8a, read on use only.
         services.AddSingleton<LibraryTypeRegistry>();

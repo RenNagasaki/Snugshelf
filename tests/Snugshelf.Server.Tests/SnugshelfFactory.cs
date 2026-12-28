@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Core;
+using Snugshelf.Tests.Shared.FirstParty;
 
 namespace Snugshelf.Server.Tests;
 
@@ -35,6 +36,7 @@ public class SnugshelfFactory : WebApplicationFactory<Program>
         {
             s.AddSingleton<ILogEventSink>(Logs);
             s.AddFastPasswordHashing();
+            s.UseFirstPartyBundle(TestFirstPartyBundle.Default);
             ConfigureTestServices(s);
         });
     }

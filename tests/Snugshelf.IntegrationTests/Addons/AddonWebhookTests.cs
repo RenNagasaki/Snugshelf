@@ -19,6 +19,7 @@ using Snugshelf.Integrations.Managers;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Addons;
 using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Api;
@@ -278,8 +279,8 @@ public sealed class AddonWebhookTests(PostgresFixture postgres)
     {
         await using var running = await StartAsync(kind);
         var host = running.Host;
-        var movies = await host.CreateLibraryAsync("Movies", LibraryTypeNames.Movies, host.Folder("movies"));
-        var shows = await host.CreateLibraryAsync("Shows", LibraryTypeNames.Shows, host.Folder("tv"));
+        var movies = await host.CreateLibraryAsync("Movies", VideoTypeNames.Movies, host.Folder("movies"));
+        var shows = await host.CreateLibraryAsync("Shows", VideoTypeNames.Shows, host.Folder("tv"));
         var moviesFolder = await LibraryFolderAsync(host, movies.Id);
         var showsFolder = await LibraryFolderAsync(host, shows.Id);
         var (shop, secret) = await CreateAsync(host, A, "shop");
@@ -305,7 +306,7 @@ public sealed class AddonWebhookTests(PostgresFixture postgres)
     {
         await using var running = await StartAsync(kind);
         var host = running.Host;
-        var movies = await host.CreateLibraryAsync("Movies", LibraryTypeNames.Movies, host.Folder("movies"));
+        var movies = await host.CreateLibraryAsync("Movies", VideoTypeNames.Movies, host.Folder("movies"));
         var folder = await LibraryFolderAsync(host, movies.Id) + "/Film (2020)";
         var (shop, secret) = await CreateAsync(host, A, "shop");
         var (feed, _) = await CreateAsync(host, A, "feed", secret: false);

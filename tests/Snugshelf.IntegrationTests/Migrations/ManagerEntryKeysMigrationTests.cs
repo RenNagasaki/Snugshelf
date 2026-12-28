@@ -73,7 +73,7 @@ public sealed class ManagerEntryKeysMigrationTests(PostgresFixture postgres)
         using var database = await TestDatabase.CreateAsync(kind, postgres, Ct);
         var contexts = database.CreateContexts();
         var arr = ArrRows.Service(ArrKind.Radarr, "Radarr", "http://radarr.test", T0);
-        var library = new Library { Name = "Movies", Type = LibraryTypeNames.Movies, CreatedAt = T0 };
+        var library = new Library { Name = "Movies", Type = VideoTypeNames.Movies, CreatedAt = T0 };
         var items = Enumerable.Range(0, 4).Select(i => NewItem(library.Id, $"Movie {i}")).ToList();
         var (first, second, third) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         var service = arr.Id.ToString("D");
@@ -189,7 +189,7 @@ public sealed class ManagerEntryKeysMigrationTests(PostgresFixture postgres)
             AddonId = "org.example.shop", Kind = "shop", Name = "Shop", BaseUrl = "http://shop.test", SecretEncrypted = "x", CreatedAt = T0,
             Points = "media-manager",
         };
-        var library = new Library { Name = "Movies", Type = LibraryTypeNames.Movies, CreatedAt = T0 };
+        var library = new Library { Name = "Movies", Type = VideoTypeNames.Movies, CreatedAt = T0 };
         var item = NewItem(library.Id, "Dune");
         var file = new CleanupDeletedFile(Guid.CreateVersion7(), "/m/dune.mkv", 1000, "5", arr.Id, "50");
         file = branch switch

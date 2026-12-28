@@ -22,12 +22,12 @@ using Snugshelf.Server.Views.Routes.Browse;
 namespace Snugshelf.Server.Views.Kinds.Library;
 
 /// <summary>
-/// The library views of types with a listed top-level kind, today movie and show libraries (VIEWS.md 8.2, D155, D165): a
-/// <c>tabs</c> document whose first section
-/// switches Start, Stoebern (only when an active catalogue provider has a library list for the library, D169 (6)), Regal,
+/// The default library view of every registered type with a listed top-level kind, built in or addon, that has no library
+/// view of its own, also while its addon is disabled until the next start (VIEWS.md 8.2, D155, D165): a <c>tabs</c> document whose first section switches Start, Stoebern (only when an active catalogue provider has a library list for the library, D169 (6)), Regal,
 /// Kollektionen and Genres. <c>library/{id}</c> is the
-/// Start tab; <c>library/{id}/browse</c> without the Stoebern tab redirects to Start; an unknown sub-route is 404. Clip
-/// libraries have no views (decision 2026-12-16, <see cref="LibraryPages"/>).
+/// Start tab; <c>library/{id}/browse</c> without the Stoebern tab redirects to Start; an unknown sub-route is 404. The
+/// library tabs of an addon join this switcher (<see cref="WithTabs"/>, <see cref="LibraryViewRouteBase"/>). Libraries of
+/// a type without a listed kind have no views (decision 2026-12-16, <see cref="LibraryPages"/>).
 /// </summary>
 public sealed class ShelfLibraryViewBuilder(
     HomeSections home,
@@ -37,7 +37,7 @@ public sealed class ShelfLibraryViewBuilder(
     ViewModels models,
     IServerTexts texts,
     IDbContextFactory<SnugshelfDbContext> contexts,
-    IItemKinds kinds) : LibraryViewContributor
+    ILibraryTypeRegistry types) : LibraryViewContributor
 {
     public const string Start = "start";
     public const string Browse = DiscoverRows.BrowseTab;
@@ -57,7 +57,7 @@ public sealed class ShelfLibraryViewBuilder(
 
     private static readonly string[] Sorts = ["title", "addedAt", "year", "rating", "releaseDate"];
 
-    /// <summary>The built-in types this view answers: those with a listed top-level kind (a capability check, D165).</summary>
+    /// <summary>The types this view answers: those with a listed top-level kind (a capability check, D165).</summary>
     public static bool Covers(ILibraryTypeHandler type)
     {
         ArgumentNullException.ThrowIfNull(type);
@@ -68,7 +68,7 @@ public sealed class ShelfLibraryViewBuilder(
     {
         ArgumentNullException.ThrowIfNull(request);
         var (view, library) = (request.View, request.Library);
-        var browse = await discover.ForLibraryAsync(library, TopKind(library.Type)?.ContentKind, cancellationToken).ConfigureAwait(false);
+        var browse = await BrowseListsAsync(library, cancellationToken).ConfigureAwait(false);
         var hasBrowse = browse.Count > 0;
         var tab = request.SubRoute ?? Start;
         if (tab == Browse && !hasBrowse)
@@ -87,11 +87,46 @@ public sealed class ShelfLibraryViewBuilder(
         return view.Document(library.Name, ViewKind.Tabs, [Tabs(view.Language, library, tab, hasBrowse), .. content], [ViewBlocks.SearchButton(texts, view.Language)]);
     }
 
-    /// <summary>The type's first top-level kind with <see cref="ItemKindFlags.Listed"/>: the kind of the Regal grid and the Genres rows.</summary>
-    private ItemKindDescriptor? TopKind(string libraryType) =>
-        kinds.ForLibraryType(libraryType).FirstOrDefault(d => d.Role.IsTopLevel() && d.Flags.HasFlag(ItemKindFlags.Listed));
+    /// <summary>The switcher of <paramref name="library"/> with <paramref name="selected"/> active, for a tab this view does not build itself.</summary>
+    public async Task<ViewSection> SwitcherAsync(ViewRequest view, LibraryView library, string selected, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        ArgumentNullException.ThrowIfNull(library);
+        var browse = await BrowseListsAsync(library, cancellationToken).ConfigureAwait(false);
+        return Tabs(view.Language, library, selected, browse.Count > 0);
+    }
 
-    private ItemKind TopKind(LibraryView library) => TopKind(library.Type)!.Kind;
+    /// <summary><paramref name="switcher"/> (this view's <c>tabs</c> section) with <paramref name="added"/> after its own tabs.</summary>
+    public static ViewSection WithTabs(ViewSection switcher, IReadOnlyList<JsonObject> added)
+    {
+        ArgumentNullException.ThrowIfNull(switcher);
+        ArgumentNullException.ThrowIfNull(added);
+        if (added.Count == 0)
+            return switcher;
+        var props = switcher.Block.Props!;
+        var tabs = ((LiteralValue)props["tabs"]).Value!.DeepClone().AsArray();
+        foreach (var tab in added)
+            tabs.Add(tab);
+        return ViewAnnotations.CopyFrom(switcher with { Block = switcher.Block with { Props = props.With("tabs", tabs) } }, switcher);
+    }
+
+    private Task<IReadOnlyList<DiscoverProviderLists>> BrowseListsAsync(LibraryView library, CancellationToken cancellationToken) =>
+        discover.ForLibraryAsync(library, types.ContentKindOf(library.Type), cancellationToken);
+
+    /// <summary>
+    /// The titles of <paramref name="library"/> in the Regal grid and the Genres rows: <c>kind</c> of a type with one listed
+    /// top-level kind, <c>topLevel=true</c> of a type with several.
+    /// </summary>
+    private Titles TitlesOf(LibraryView library)
+    {
+        var listed = types.Kinds.ForLibraryType(library.Type).Where(d => d.Role.IsTopLevel() && d.Flags.HasFlag(ItemKindFlags.Listed)).ToList();
+        ItemKind? kind = listed.Count == 1 ? listed[0].Kind : null;
+        return new Titles(new ItemQuery(library.Id, kind, null, null, null, false, null, null, TopLevel: kind is null),
+            kind is { } one ? ("kind", AddonItemQuery.KindName(one)) : ("topLevel", true));
+    }
+
+    /// <summary>The same restriction as a query and as the parameter of the source URLs.</summary>
+    private sealed record Titles(ItemQuery Query, (string Name, object? Value) Parameter);
 
     private ViewSection Tabs(string language, LibraryView library, string selected, bool hasBrowse)
     {
@@ -118,23 +153,21 @@ public sealed class ShelfLibraryViewBuilder(
     {
         var language = view.Language;
         string Text(string key) => texts.Format(language, key);
-        var topKind = TopKind(library);
-        var kind = AddonItemQuery.KindName(topKind);
+        var titles = TitlesOf(library);
         var sort = view.QueryValue("sort") is { } s && Sorts.Contains(s) ? s : "title";
         var desc = view.QueryValue("desc") == "true";
         var watched = view.QueryValue("watched") switch { "true" => true, "false" => (bool?)false, _ => null };
         var resolution = view.QueryValue("resolution") is "sd" or "hd" or "uhd" ? view.QueryValue("resolution") : null;
-        var facets = (await items.FacetsAsync(view.Viewer, new ItemQuery(library.Id, topKind, null, null, null, false, null, null), cancellationToken)
+        var facets = (await items.FacetsAsync(view.Viewer, titles.Query, cancellationToken)
             .ConfigureAwait(false)).Value;
         var genre = view.QueryValue("genre") is { Length: > 0 } g && facets?.Genres.Any(f => f.Value == g) == true ? g : null;
         var startAt = sort == "title" && view.QueryValue("startAt") is { Length: 1 } letter && (letter == "#" || char.IsAsciiLetterUpper(letter[0])) ? letter : null;
 
         var limit = ViewResolver.MaxInlineEntries;
         var parsedSort = Enum.Parse<ItemSort>(sort, ignoreCase: true);
-        var query = new ItemQuery(library.Id, topKind, null, genre, null, false, null, limit, Watched: watched, Resolution: resolution, Sort: parsedSort,
-            Desc: desc, StartAt: startAt);
+        var query = titles.Query with { Genre = genre, Limit = limit, Watched = watched, Resolution = resolution, Sort = parsedSort, Desc = desc, StartAt = startAt };
         var page = (await items.ListAsync(view.Viewer, query, cancellationToken).ConfigureAwait(false)).Value;
-        var path = SourceLink.WithQuery("items", SourceLink.Query(("libraryId", library.Id), ("kind", kind), ("sort", sort), ("desc", desc ? true : null),
+        var path = SourceLink.WithQuery("items", SourceLink.Query(("libraryId", library.Id), titles.Parameter, ("sort", sort), ("desc", desc ? true : null),
             ("genre", genre), ("watched", watched), ("resolution", resolution), ("startAt", startAt), ("limit", limit)));
         var next = page?.NextCursor is { } cursor ? path + "&" + SourceLink.Query(("cursor", cursor)) : null;
 
@@ -157,7 +190,7 @@ public sealed class ShelfLibraryViewBuilder(
                     ("rating", Text(TextKeys.BrowseSortRating)), ("releaseDate", Text(TextKeys.BrowseSortReleaseDate))])),
                 ("desc", desc),
                 ("filters", filters),
-                ("facetsUrl", SourceLink.Api(SourceLink.WithQuery("items/facets", SourceLink.Query(("libraryId", library.Id), ("kind", kind)))))),
+                ("facetsUrl", SourceLink.Api(SourceLink.WithQuery("items/facets", SourceLink.Query(("libraryId", library.Id), titles.Parameter))))),
             Action = new NavigateAction { Route = $"library/{library.Id}/{Shelf}", Replace = true },
             A11y = new BlockA11y { Label = Text(TextKeys.BrowseShelfFilters) },
         };
@@ -206,18 +239,17 @@ public sealed class ShelfLibraryViewBuilder(
 
     private async Task<IReadOnlyList<ViewSection>> GenresAsync(ViewRequest view, LibraryView library, CancellationToken cancellationToken)
     {
-        var topKind = TopKind(library);
-        var kind = AddonItemQuery.KindName(topKind);
-        var facets = (await items.FacetsAsync(view.Viewer, new ItemQuery(library.Id, topKind, null, null, null, false, null, null), cancellationToken)
+        var titles = TitlesOf(library);
+        var facets = (await items.FacetsAsync(view.Viewer, titles.Query, cancellationToken)
             .ConfigureAwait(false)).Value;
         var sections = new List<ViewSection>();
         foreach (var (genre, index) in (facets?.Genres ?? []).Where(f => f.Count > 0).Take(MaxGenreRows).Select((g, i) => (g, i)))
         {
-            var query = new ItemQuery(library.Id, topKind, null, genre.Value, null, false, null, GenreRowLimit);
+            var query = titles.Query with { Genre = genre.Value, Limit = GenreRowLimit };
             var page = (await items.ListAsync(view.Viewer, query, cancellationToken).ConfigureAwait(false)).Value;
             if (page is not { Items.Count: > 0 })
                 continue;
-            var path = SourceLink.WithQuery("items", SourceLink.Query(("libraryId", library.Id), ("kind", kind), ("genre", genre.Value), ("limit", GenreRowLimit)));
+            var path = SourceLink.WithQuery("items", SourceLink.Query(("libraryId", library.Id), titles.Parameter, ("genre", genre.Value), ("limit", GenreRowLimit)));
             var next = page.NextCursor is { } cursor ? path + "&" + SourceLink.Query(("cursor", cursor)) : null;
             var title = texts.Format(view.Language, TextKeys.BrowseGenresRow,
                 new Dictionary<string, object?> { ["genre"] = genre.Value, ["count"] = genre.Count, ["n"] = genre.Count });

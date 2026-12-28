@@ -41,7 +41,7 @@ public static class ItemEndpoints
             .WithSummary("Item cards the user may see, sorted by sort key, cursor paging. kind = movie|show|season|episode. updatedSince for delta sync, ids for fetching known ids, header Snugshelf-Sync-Point. ETag over the content (signed image URLs, D17).")
             .AddOpenApiOperationTransformer(ArrayQueriesOptional)
             .AddOpenApiOperationTransformer(SyncPointHeaderDocumented)
-            .WithDescription(DeltaSyncDescription + " ids (repeatable, at most 500 distinct): only these items, hidden or unknown ids are left out (400 request.invalid above 500). Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version), favorite and watchlist (own state of the item itself). personId (repeatable, at most 10): titles credited with every listed person, role = cast|director (none = either; D155). collectionId: members of a collection the user sees (smart collections through their saved filter; unknown or hidden = no items). sort = title|addedAt|year|rating|userRating|releaseDate|watchlistAddedAt, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt), request.invalid (more than 500 ids).")
+            .WithDescription(DeltaSyncDescription + " ids (repeatable, at most 500 distinct): only these items, hidden or unknown ids are left out (400 request.invalid above 500). topLevel=true: only the listed top-level kinds (titles, no seasons or episodes), together with kind both filters apply. Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version), favorite and watchlist (own state of the item itself). personId (repeatable, at most 10): titles credited with every listed person, role = cast|director (none = either; D155). collectionId: members of a collection the user sees (smart collections through their saved filter; unknown or hidden = no items). sort = title|addedAt|year|rating|userRating|releaseDate|watchlistAddedAt, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt), request.invalid (more than 500 ids).")
             .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status410Gone);
@@ -54,7 +54,7 @@ public static class ItemEndpoints
         items.MapGet("/facets", FacetsAsync)
             .WithName("getItemFacets")
             .WithSummary("Counts for the grid filters: total, genres, tags, collections, years and first letters (A-Z, #) of the sort key, same filters as listItems.")
-            .WithDescription("collections lists TMDB/NFO collections, shared collections and the user's own personal ones (smart ones counted through their filter); scope=rules lists TMDB/NFO and shared ones only, the collections deletion rules act on (D155 (s)). 400 item.field_invalid.")
+            .WithDescription("topLevel=true: only the listed top-level kinds, as in listItems. collections lists TMDB/NFO collections, shared collections and the user's own personal ones (smart ones counted through their filter); scope=rules lists TMDB/NFO and shared ones only, the collections deletion rules act on (D155 (s)). 400 item.field_invalid.")
             .AddOpenApiOperationTransformer(ArrayQueriesOptional)
             .ProducesProblem(StatusCodes.Status400BadRequest);
         items.MapGet("/{id:guid}", GetAsync)
@@ -214,7 +214,7 @@ public static class ItemEndpoints
         string? genre,
         DateTimeOffset? updatedSince, bool? includeRemoved, string? cursor, int? limit, int? yearFrom, int? yearTo, bool? watched,
         string? resolution, string? sort, bool? desc, string? startAt, bool? favorite, bool? watchlist, [FromQuery] Guid[]? personId, string? role,
-        Guid? collectionId, [FromQuery] Guid[]? ids, CancellationToken cancellationToken)
+        Guid? collectionId, [FromQuery] Guid[]? ids, bool? topLevel, CancellationToken cancellationToken)
     {
         var syncPoint = ItemService.SyncPoint(time.GetUtcNow());
         var wantedIds = ids is { Length: > 0 } ? ids.Distinct().ToList() : null;
@@ -230,7 +230,7 @@ public static class ItemEndpoints
             return ApiProblem.NotSignedIn();
         var query = new ItemQuery(libraryId, parsedKind, parentId, genre, updatedSince, includeRemoved ?? false, cursor, limit,
             yearFrom, yearTo, watched, resolution, parsedSort ?? ItemSort.Title, desc ?? false, startAt, favorite, watchlist,
-            personId is { Length: > 0 } ? personId : null, role, collectionId, Ids: wantedIds);
+            personId is { Length: > 0 } ? personId : null, role, collectionId, Ids: wantedIds, TopLevel: topLevel ?? false);
         var result = await service.ListAsync(viewer, query, cancellationToken);
         return result.Value is { } page ? Synced(context, syncPoint, page) : ApiProblem.From(result);
     }
@@ -248,7 +248,7 @@ public static class ItemEndpoints
     private static async Task<Results<Ok<ItemFacets>, ProblemHttpResult>> FacetsAsync(
         ClaimsPrincipal user, ItemService service, IItemKinds kinds, Guid? libraryId, string? kind, Guid? parentId, string? genre, bool? includeRemoved,
         int? yearFrom, int? yearTo, bool? watched, string? resolution, [FromQuery] Guid[]? personId, string? role, Guid? collectionId, string? scope,
-        CancellationToken cancellationToken)
+        bool? topLevel, CancellationToken cancellationToken)
     {
         if (!TryParseKind(kind, kinds, out var parsedKind))
             return UnknownKind(kind);
@@ -258,7 +258,8 @@ public static class ItemEndpoints
         if (await ViewerAsync(user, service, cancellationToken) is not { } viewer)
             return ApiProblem.NotSignedIn();
         var query = new ItemQuery(libraryId, parsedKind, parentId, genre, null, includeRemoved ?? false, null, null, yearFrom, yearTo, watched, resolution,
-            PersonIds: personId is { Length: > 0 } ? personId : null, Role: role, CollectionId: collectionId, FacetScope: parsedScope ?? ItemFacetScope.Grid);
+            PersonIds: personId is { Length: > 0 } ? personId : null, Role: role, CollectionId: collectionId, FacetScope: parsedScope ?? ItemFacetScope.Grid,
+            TopLevel: topLevel ?? false);
         var result = await service.FacetsAsync(viewer, query, cancellationToken);
         return result.Value is { } facets ? TypedResults.Ok(facets) : ApiProblem.From(result);
     }

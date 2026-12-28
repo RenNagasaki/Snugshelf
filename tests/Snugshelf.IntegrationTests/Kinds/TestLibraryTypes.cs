@@ -11,6 +11,9 @@ using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Tests;
+using ClipsType = Snugshelf.Addons.Video.ClipsType;
+using MoviesType = Snugshelf.Addons.Video.MoviesType;
+using ShowsType = Snugshelf.Addons.Video.ShowsType;
 
 namespace Snugshelf.IntegrationTests.Kinds;
 

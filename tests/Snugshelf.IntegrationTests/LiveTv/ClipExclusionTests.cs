@@ -50,7 +50,7 @@ public sealed class ClipExclusionTests(PostgresFixture postgres)
         var folder = Path.Combine(host.Database.Root, "media", "filler");
         Directory.CreateDirectory(folder);
         using var created = await host.SendJsonAsync(HttpMethod.Post, "/api/v1/libraries", admin.AccessToken,
-            new { name = "Filler", type = LibraryTypeNames.Clips, folders = new[] { folder } }, Ct);
+            new { name = "Filler", type = VideoTypeNames.Clips, folders = new[] { folder } }, Ct);
         Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
         var libraryId = JsonDocument.Parse(await created.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("id").GetGuid();
         var now = DateTimeOffset.UtcNow;
@@ -164,7 +164,7 @@ public sealed class ClipExclusionTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var clips = await host.CreateLibraryAsync("Filler", LibraryTypeNames.Clips, host.Folder("filler"));
+        var clips = await host.CreateLibraryAsync("Filler", VideoTypeNames.Clips, host.Folder("filler"));
         CleanupRuleInput Rule(CleanupScope scope, params Guid[] libraries) =>
             new(Name: "Old " + scope, Scope: scope, Action: CleanupAction.NotifyOnly, LibraryIds: libraries, Conditions: And(AddedOver(30)));
 
@@ -189,7 +189,7 @@ public sealed class ClipExclusionTests(PostgresFixture postgres)
     public async Task An_import_source_cannot_map_onto_a_clips_library(DatabaseKind kind)
     {
         await using var h = await SourcesHarness.StartSourcesAsync(kind, postgres);
-        var clips = await h.Host.CreateLibraryAsync("Filler", LibraryTypeNames.Clips, h.Host.Folder("filler"));
+        var clips = await h.Host.CreateLibraryAsync("Filler", VideoTypeNames.Clips, h.Host.Folder("filler"));
 
         using (var refused = await h.Host.SendAsync(HttpMethod.Put, $"/import/sources/{h.SourceId}",
             new { libraries = new[] { new { sourceLibraryKey = "1", libraryId = h.LibraryId }, new { sourceLibraryKey = "2", libraryId = clips.Id } } }))

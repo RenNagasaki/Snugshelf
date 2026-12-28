@@ -39,6 +39,10 @@
     <Compile Include="../Snugshelf.Import.Tests/Plex/PlexFakeServer.cs" Link="Shared/Plex/PlexFakeServer.cs" />
     <Compile Include="../Snugshelf.Import.Tests/Plex/PlexScenario.cs" Link="Shared/Plex/PlexScenario.cs" />
     <Compile Include="../Snugshelf.Streaming.Tests/Subtitles/TestFonts.cs" Link="Shared/Subtitles/TestFonts.cs" />
+    <Compile Include="../Shared/VideoKinds.cs" Link="Shared/VideoKinds.cs" />
+    <!-- The types and parsers of snugshelf.video (internal there), for tests that build registries or test types from them. -->
+    <Compile Include="../../src/Snugshelf.Addons.Video/Types/*.cs" LinkBase="Shared/AddonsVideo" />
+    <Compile Include="../../src/Snugshelf.Addons.Video/Parsing/*.cs" LinkBase="Shared/AddonsVideo" />
   </ItemGroup>
 
   <ItemGroup>
@@ -46,5 +50,6 @@
   </ItemGroup>
 
   <Import Project="../Snugshelf.Addons.Fixtures.Shared/AddonFixturePaths.targets" />
+  <Import Project="../Shared/FirstPartyBundle.targets" />
 
 </Project>

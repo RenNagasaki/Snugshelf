@@ -252,7 +252,7 @@ public sealed class ThemeTests(PostgresFixture postgres)
         var piratesFile = Scanning.ScanHarness.Write(collection, "Pirates (2003)/Pirates (2003).mkv");
         var chestFile = Scanning.ScanHarness.Write(collection, "Dead Mans Chest (2006)/Dead Mans Chest (2006).mkv");
         var heatFile = Scanning.ScanHarness.Write(root, "Heat (1995)/Heat (1995).mkv");
-        var library = await h.CreateLibraryAsync(Snugshelf.Core.Libraries.LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
         await WaitForRefreshesAsync(h);
         var (pirates, chest, heat) = (await MovieOfAsync(h, piratesFile), await MovieOfAsync(h, chestFile), await MovieOfAsync(h, heatFile));
@@ -312,7 +312,7 @@ public sealed class ThemeTests(PostgresFixture postgres)
         await File.WriteAllBytesAsync(plain, Tune, Ct);
         await File.WriteAllBytesAsync(Path.Combine(folder, "theme.deu.mp3"), Tune, Ct);
         await File.WriteAllBytesAsync(Path.Combine(folder, "theme.xx.mp3"), Tune, Ct);
-        var library = await h.CreateLibraryAsync(Snugshelf.Core.Libraries.LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
         await WaitForRefreshesAsync(h);
         var heat = await MovieOfAsync(h, file);
@@ -436,6 +436,86 @@ public sealed class ThemeTests(PostgresFixture postgres)
         var off = await host.Client.GetAsync("/" + changedUrl, Ct);
         Assert.Equal(HttpStatusCode.NotFound, off.StatusCode);
         Assert.Equal(ThemeService.NotFoundCode, await ItemHost.CodeAsync(off));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_refresh_moves_a_downloaded_row_of_the_once_built_in_tvthemes_to_the_addon_source_without_a_request(DatabaseKind kind)
+    {
+        var web = new FakeWeb().Bytes("/121361.mp3", Tune, "audio/mpeg");
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web, withTmdb: false));
+        var (_, show, _, _) = await ShowAsync(host);
+        await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "en-US", themeDownload = true }));
+        var files = host.Host.Services.GetRequiredService<ThemeFiles>();
+        Directory.CreateDirectory(files.Root);
+        await File.WriteAllBytesAsync(files.DownloadPath("121361.mp3"), Tune, Ct);
+        var stored = await StoreThemesAsync(host, OldRow(show.Id, ThemeState.Downloaded, Tune.Length));
+        var url = (await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{show.Id}"))).ThemeUrl;
+        Assert.Equal(Tune, await (await host.Client.GetAsync("/" + url, Ct)).Content.ReadAsByteArrayAsync(Ct));
+
+        await host.RefreshItemAsync(show.Id);
+
+        Assert.Equal([(stored[0], "snugshelf.video:tvthemes", ThemeState.Downloaded, "121361.mp3", (long?)Tune.Length, OldRowTime)], await StoredThemesAsync(host, show.Id));
+        Assert.Equal(0, web.Calls);
+        var version = (string? u) => u![u!.IndexOf("&v=", StringComparison.Ordinal)..];
+        Assert.Equal(version(url), version((await host.ReadAsync<ItemView>(await host.SendAsync(HttpMethod.Get, $"/items/{show.Id}"))).ThemeUrl));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_library_refresh_keeps_the_remembered_miss_of_the_once_built_in_tvthemes_without_a_request(DatabaseKind kind)
+    {
+        var web = new FakeWeb().Bytes("/121361.mp3", Tune, "audio/mpeg");
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web, withTmdb: false));
+        var (library, show, _, _) = await ShowAsync(host);
+        await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "en-US", themeDownload = true }));
+        var stored = await StoreThemesAsync(host, OldRow(show.Id, ThemeState.Missing, null));
+
+        await RefreshLibraryAsync(host, library.Id);
+
+        Assert.Equal([(stored[0], "snugshelf.video:tvthemes", ThemeState.Missing, "121361.mp3", (long?)null, OldRowTime)], await StoredThemesAsync(host, show.Id));
+        Assert.Equal(0, web.Calls);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task An_old_tvthemes_row_beside_the_row_of_the_addon_source_is_removed(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, new FakeWeb(), withTmdb: false));
+        var (library, show, _, _) = await ShowAsync(host);
+        await host.ReadAsync<ServerSettingsView>(await host.SendAsync(HttpMethod.Put, "/server-settings", new { metadataLanguage = "en-US", themeDownload = true }));
+        var present = OldRow(show.Id, ThemeState.Missing, null);
+        present.SourceName = "snugshelf.video:tvthemes";
+        var stored = await StoreThemesAsync(host, OldRow(show.Id, ThemeState.Missing, null), present);
+
+        await RefreshLibraryAsync(host, library.Id);
+
+        Assert.Equal([(stored[1], "snugshelf.video:tvthemes", ThemeState.Missing, "121361.mp3", (long?)null, OldRowTime)], await StoredThemesAsync(host, show.Id));
+    }
+
+    private static readonly DateTimeOffset OldRowTime = new(2026, 12, 1, 8, 0, 0, TimeSpan.Zero);
+
+    private static ItemTheme OldRow(Guid itemId, ThemeState state, long? size) =>
+        new() { ItemId = itemId, State = state, SourceName = "snugshelf:tvthemes", Path = "121361.mp3", Size = size, UpdatedAt = OldRowTime };
+
+    private static async Task<List<Guid>> StoreThemesAsync(ItemHost host, params ItemTheme[] rows)
+    {
+        await using var context = await host.ContextAsync();
+        context.ItemThemes.AddRange(rows);
+        await context.SaveChangesAsync(Ct);
+        return [.. rows.Select(r => r.Id)];
+    }
+
+    private static async Task<List<(Guid Id, string SourceName, ThemeState State, string Path, long? Size, DateTimeOffset UpdatedAt)>> StoredThemesAsync(ItemHost host, Guid itemId)
+    {
+        await using var context = await host.ContextAsync();
+        return [.. (await context.ItemThemes.AsNoTracking().Where(t => t.ItemId == itemId).ToListAsync(Ct)).Select(t => (t.Id, t.SourceName, t.State, t.Path, t.Size, t.UpdatedAt))];
+    }
+
+    private static async Task RefreshLibraryAsync(ItemHost host, Guid libraryId)
+    {
+        var accepted = await host.ReadAsync<JobAccepted>(await host.SendAsync(HttpMethod.Post, $"/libraries/{libraryId}/refresh"), HttpStatusCode.Accepted);
+        await host.WaitForJobAsync(accepted.JobId);
     }
 
     private static async Task<List<(string? Language, string Path, long? Size)>> LocalRowsAsync(Scanning.ScanHarness h, Guid itemId)

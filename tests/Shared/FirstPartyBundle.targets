@@ -1,0 +1,34 @@
+<Project>
+  <!-- First-party bundle of the test hosts, imported by Snugshelf.IntegrationTests and Snugshelf.Server.Tests. Every
+       ProjectReference with FirstPartyBundle="true" is packed into TestFirstPartyBundle.Default:
+       <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/<Addon>/<Addon>.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" /> -->
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)FirstParty/*.cs" LinkBase="Shared/FirstParty" />
+  </ItemGroup>
+
+  <!-- Writes BundledAddonPaths.g.cs: the output folders (with a trailing separator) of the bundled addons. -->
+  <Target Name="WriteBundledAddonPaths" BeforeTargets="CoreCompile" DependsOnTargets="ResolveProjectReferences">
+    <PropertyGroup>
+      <_BundledAddonPathsFile>$(IntermediateOutputPath)BundledAddonPaths.g.cs</_BundledAddonPathsFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <_BundledAddonProject Include="@(ProjectReference)" Condition="'%(ProjectReference.FirstPartyBundle)' == 'true'" />
+    </ItemGroup>
+    <MSBuild Projects="@(_BundledAddonProject)" Targets="GetTargetPath" BuildInParallel="$(BuildInParallel)">
+      <Output TaskParameter="TargetOutputs" ItemName="_BundledAddonTargetPath" />
+    </MSBuild>
+    <ItemGroup>
+      <_BundledAddonPathLine Include="@(_BundledAddonTargetPath->'        @&quot;%(RootDir)%(Directory)&quot;,')" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_BundledAddonPathsFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="// &lt;auto-generated /&gt;;namespace Snugshelf.Tests.Shared.FirstParty%3B;internal static class BundledAddonPaths;{;    public static readonly string[] All =;    [;@(_BundledAddonPathLine);    ]%3B;}" />
+    <ItemGroup>
+      <Compile Include="$(_BundledAddonPathsFile)" />
+      <FileWrites Include="$(_BundledAddonPathsFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

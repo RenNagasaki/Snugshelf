@@ -6,6 +6,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.LiveTv.Schedule;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Benchmarks;
 
@@ -53,8 +54,8 @@ public sealed class LiveTvBuildBenchmark(PostgresFixture postgres)
     private static async Task<Guid> SeedAsync(ScheduleRig rig)
     {
         var scene = new ScheduleScene();
-        var shows = scene.Library(LibraryTypeNames.Shows);
-        var clips = scene.Library(LibraryTypeNames.Clips);
+        var shows = scene.Library(VideoTypeNames.Shows);
+        var clips = scene.Library(VideoTypeNames.Clips);
         var show = scene.Show(shows, "Long runner");
         for (var s = 1; s <= Seasons; s++)
         {

@@ -316,8 +316,8 @@ license:check:
   extends: .nuget-cache
   image: mcr.microsoft.com/dotnet/sdk:10.0
   needs: []
-  # tools/verify/first-party-pack.test.mjs builds the server three times in its own temp folder (24 s locally on
-  # 2026-12-26 with a warm NuGet cache; a cold runner builds several times slower).
+  # tools/verify/first-party-pack.test.mjs runs eleven server builds in its own temp folders (73 to 85 s locally on
+  # 2026-12-28 with 4 cores and a warm NuGet cache; a cold runner builds several times slower).
   timeout: 30m
   before_script:
     - ./tools/ci/install-node.sh
@@ -549,6 +549,9 @@ smoke:image:
         -e SNUGSHELF__Setup__AdminUser=admin -e "SNUGSHELF__Setup__AdminPassword=smoke admin password" "$LOCAL_IMAGE"
       wait_healthy "$SNUGPG"
       test "$(docker exec "$SNUGPG" cat /config/database.lock)" = postgres
+      # First-party bundle: snugshelf.video loaded in the server's version, movies, shows and clips from it.
+      docker run --rm -i --network container:"$SNUGPG" -e "SMOKE_ADMIN_PASSWORD=smoke admin password" node:24-alpine \
+        node --input-type=module - http://127.0.0.1:8420/ admin < tools/ci/smoke-addons.mjs
       expect_exit 75 "D26" --network "$NET" -e "$PG" "$LOCAL_IMAGE"
       # Notzugang bei laufendem Server (M0-Sicherheitstest T11): Code (26 Zeichen + 6 Bindestriche), keine Migration, Code nicht im Log.
       docker exec "$SNUGPG" snugshelf admin reset-password admin > reset.log 2>&1

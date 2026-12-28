@@ -36,7 +36,8 @@ public sealed class LibraryTypeUnavailableTests(PostgresFixture postgres)
 
     /// <summary>
     /// A books library (type of the disabled fixture) and a movies library, an item in each, a user with access to both,
-    /// an armed rule on each library, a channel whose filler draws only from books and one that also draws from movies.
+    /// an armed rule on each library, a channel whose filler draws only from books, one that
+    /// also draws from movies and one that names only a clip tag while the clips type is available.
     /// </summary>
     private static async Task<(ItemHost Host, Scene Scene)> StartAsync(DatabaseKind kind, PostgresFixture postgres)
     {
@@ -49,7 +50,7 @@ public sealed class LibraryTypeUnavailableTests(PostgresFixture postgres)
         {
             books = new Library { Name = "Books", Type = "books", CreatedAt = now };
             books.Folders.Add(new LibraryFolder { Path = Path.Combine(db.Root, "media", "books") });
-            movies = new Library { Name = "Movies", Type = LibraryTypeNames.Movies, CreatedAt = now };
+            movies = new Library { Name = "Movies", Type = VideoTypeNames.Movies, CreatedAt = now };
             movies.Folders.Add(new LibraryFolder { Path = Path.Combine(db.Root, "media", "movies") });
             var person = new User { Name = "reader", NameKey = "reader", Role = UserRole.User, CreatedAt = now };
             context.AddRange(books, movies, person);
@@ -67,11 +68,15 @@ public sealed class LibraryTypeUnavailableTests(PostgresFixture postgres)
             var moviesPreset = Preset(person.Id, "Movie ads", movies.Id, now);
             var onlyBooks = Channel(person.Id, 1, "Reading TV", now);
             var mixed = Channel(person.Id, 2, "Mixed TV", now);
-            context.AddRange(booksPreset, moviesPreset, onlyBooks, mixed);
+            var tagPreset = Preset(person.Id, "Tagged ads", null, now);
+            tagPreset.ClipTag = "ads";
+            var tagged = Channel(person.Id, 3, "Tagged TV", now);
+            context.AddRange(booksPreset, moviesPreset, tagPreset, onlyBooks, mixed, tagged);
             context.ChannelFillers.AddRange(
                 new ChannelFiller { ChannelId = onlyBooks.Id, Role = FillerRole.PreRoll, FillerPresetId = booksPreset.Id },
                 new ChannelFiller { ChannelId = mixed.Id, Role = FillerRole.PreRoll, FillerPresetId = booksPreset.Id },
-                new ChannelFiller { ChannelId = mixed.Id, Role = FillerRole.Tail, FillerPresetId = moviesPreset.Id });
+                new ChannelFiller { ChannelId = mixed.Id, Role = FillerRole.Tail, FillerPresetId = moviesPreset.Id },
+                new ChannelFiller { ChannelId = tagged.Id, Role = FillerRole.PreRoll, FillerPresetId = tagPreset.Id });
             await context.SaveChangesAsync(Ct);
             (user, armed, moviesRule, booksChannel, mixedChannel) = (person.Id, rule.Id, other.Id, onlyBooks.Id, mixed.Id);
         }
@@ -87,7 +92,7 @@ public sealed class LibraryTypeUnavailableTests(PostgresFixture postgres)
         Scope = CleanupScope.Movie, CreatedAt = now, ChangedAt = now,
     };
 
-    private static FillerPreset Preset(Guid owner, string name, Guid libraryId, DateTimeOffset now) => new()
+    private static FillerPreset Preset(Guid owner, string name, Guid? libraryId, DateTimeOffset now) => new()
     {
         OwnerUserId = owner, Name = name, Role = FillerRole.PreRoll, Condition = FillerCondition.Always, ClipLibraryId = libraryId,
         CreatedAt = now, UpdatedAt = now,
@@ -216,8 +221,8 @@ public sealed class LibraryTypeUnavailableTests(PostgresFixture postgres)
         host.Host.Services.GetRequiredService<SnugshelfSettings>().LiveTv.HorizonHours = 2;
 
         var scene = new ScheduleScene();
-        var movie = scene.Movie(scene.Library(LibraryTypeNames.Movies), "Heat", 50);
-        var ad = scene.Clip(scene.Library(LibraryTypeNames.Clips), "Ad", 30_000, null, "ads");
+        var movie = scene.Movie(scene.Library(VideoTypeNames.Movies), "Heat", 50);
+        var ad = scene.Clip(scene.Library(VideoTypeNames.Clips), "Ad", 30_000, null, "ads");
         var books = scene.Library("books");
         var booklet = scene.Seed.Item(books, ItemKind.Parse("booklet"), "Pamphlet", createdAt: ScheduleScene.Early);
         scene.Seed.Version(booklet, 30_000);

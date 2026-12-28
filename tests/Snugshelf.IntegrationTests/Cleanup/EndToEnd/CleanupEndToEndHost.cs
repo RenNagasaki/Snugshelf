@@ -119,7 +119,7 @@ internal sealed class CleanupEndToEndHost : IAsyncDisposable
     public async Task<LibraryView> CreateMovieLibraryAsync(params string[] folders)
     {
         var library = await ReadAsync<LibraryView>(
-            await SendAsync(HttpMethod.Post, "/libraries", new { name = "Movies", type = LibraryTypeNames.Movies, folders }), HttpStatusCode.Created);
+            await SendAsync(HttpMethod.Post, "/libraries", new { name = "Movies", type = VideoTypeNames.Movies, folders }), HttpStatusCode.Created);
         await WaitForIdleAsync(JobKinds.Scan);
         var scan = await ReadAsync<JobEnqueueResult>(await SendAsync(HttpMethod.Post, $"/libraries/{library.Id}/scan"), HttpStatusCode.Accepted);
         await WaitForAsync(scan.JobId, JobState.Succeeded);

@@ -13,6 +13,7 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Jobs;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Tests;
@@ -434,9 +435,9 @@ public sealed class JobSchedulerTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Conflict, none.StatusCode);
         Assert.Contains("jobs.no_libraries", await none.Content.ReadAsStringAsync(Ct));
 
-        var films = new Library { Name = "Films", Type = LibraryTypeNames.Movies, CreatedAt = DateTimeOffset.UtcNow };
-        var shows = new Library { Name = "Shows", Type = LibraryTypeNames.Shows, CreatedAt = DateTimeOffset.UtcNow };
-        var gone = new Library { Name = "Gone", Type = LibraryTypeNames.Movies, CreatedAt = DateTimeOffset.UtcNow, DeletingAt = DateTimeOffset.UtcNow };
+        var films = new Library { Name = "Films", Type = VideoTypeNames.Movies, CreatedAt = DateTimeOffset.UtcNow };
+        var shows = new Library { Name = "Shows", Type = VideoTypeNames.Shows, CreatedAt = DateTimeOffset.UtcNow };
+        var gone = new Library { Name = "Gone", Type = VideoTypeNames.Movies, CreatedAt = DateTimeOffset.UtcNow, DeletingAt = DateTimeOffset.UtcNow };
         await using (var context = db.CreateContexts().CreateDbContext())
         {
             context.Libraries.AddRange(films, shows, gone);

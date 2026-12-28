@@ -8,17 +8,20 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Problems;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Registries;
+using Snugshelf.Server.Localization;
 
 namespace Snugshelf.Server.Tests.Addons;
 
 /// <summary>
 /// The settings error a contract library type's refusal becomes (D173 "Settings fields"): the field keeps the settings key
 /// as validated, an addon field carries the addon-prefixed code for the addon's translation, a built-in field the default
-/// setting text, both the English detail as literal.
+/// setting text, both the English detail as literal. A first-party type (<c>snugshelf.*</c>) answers a code with a core
+/// text like a built-in one and any other code like an addon.
 /// </summary>
 public sealed class ContractLibraryTypeSettingsTests
 {
     private const string AddonId = "org.example.books";
+    private const string FirstPartyId = "snugshelf.tapes";
 
     [Fact]
     public void An_addon_library_settings_refusal_names_the_relative_key_with_the_prefixed_addon_code_and_the_detail_as_literal()
@@ -53,6 +56,28 @@ public sealed class ContractLibraryTypeSettingsTests
             handler.ValidateLibrarySettings(new JsonObject()));
     }
 
+    [Fact]
+    public void A_first_party_refusal_with_a_core_code_equals_the_built_in_one()
+    {
+        var handler = AddonHandler(new SettingsProblem("item.setting_invalid", "Anime", "Anime '1' is not true or false."), FirstPartyId);
+        var expected = new SettingsError("item.setting_invalid", "Anime '1' is not true or false.",
+            Field: new ProblemField("Anime", new ProblemText("problems.item.setting_invalid"), Literal: "Anime '1' is not true or false."));
+
+        Assert.Equal(expected, handler.ValidateLibrarySettings(new JsonObject()));
+        Assert.Equal(expected, handler.ValidateItemSettings(ItemKind.Parse("tape"), new JsonObject()));
+    }
+
+    [Theory]
+    [InlineData(FirstPartyId, "speed_unknown", "snugshelf.tapes.speed_unknown")]
+    [InlineData(AddonId, "item.setting_invalid", "org.example.books.item.setting_invalid")]
+    [InlineData("snugshelfish.books", "item.setting_invalid", "snugshelfish.books.item.setting_invalid")]
+    public void A_first_party_code_without_a_core_text_and_a_core_code_of_any_other_addon_get_the_prefix(string addonId, string code, string expected)
+    {
+        Assert.Equal(
+            new SettingsError(expected, "Refused.", Field: new ProblemField("Speed", AddonCode: expected, Literal: "Refused.")),
+            AddonHandler(new SettingsProblem(code, "Speed", "Refused."), addonId).ValidateLibrarySettings(new JsonObject()));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -73,9 +98,10 @@ public sealed class ContractLibraryTypeSettingsTests
         Assert.Null(AddonHandler(null).ValidateLibrarySettings(new JsonObject()));
     }
 
-    private static ContractLibraryTypeHandler AddonHandler(SettingsProblem? problem) =>
-        new(new RefusingType(problem), [], AddonId,
-            new AddonFailureGuard(new ServiceCollection().BuildServiceProvider(), TimeProvider.System, NullLogger<AddonFailureGuard>.Instance));
+    private static ContractLibraryTypeHandler AddonHandler(SettingsProblem? problem, string addonId = AddonId) =>
+        new(new RefusingType(problem), [], addonId,
+            new AddonFailureGuard(new ServiceCollection().BuildServiceProvider(), TimeProvider.System, NullLogger<AddonFailureGuard>.Instance),
+            new ServerTexts(ServerTextCatalogue.FromAssembly(typeof(ServerTextCatalogue).Assembly), fallBackToEnglish: false));
 
     private sealed class RefusingType(SettingsProblem? problem) : ILibraryType
     {

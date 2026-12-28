@@ -19,6 +19,7 @@ using Snugshelf.Data.Items;
 using Snugshelf.Data.LiveTv;
 using Snugshelf.Data.Security;
 using Snugshelf.Integrations.Arr;
+using Snugshelf.Server.Addons.FirstParty;
 using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Http;
 
@@ -341,13 +342,13 @@ public sealed partial class LibraryService(
             && (j.State == JobState.Queued || j.State == JobState.Running), cancellationToken);
 
     /// <summary>
-    /// Schlüssel in <c>Library.Settings</c> stehen bei den eingebauten Typen in PascalCase (DATA_MODEL, z. B. <c>EpisodeOrdering</c>),
+    /// Schlüssel in <c>Library.Settings</c> stehen bei den eingebauten Typen und denen der First-Party-Addons in PascalCase (DATA_MODEL, z. B. <c>EpisodeOrdering</c>),
     /// die Handler lesen sie so. Clients mit camelCase-Serialisierung schicken <c>episodeOrdering</c>: Der erste Buchstabe wird groß.
-    /// An addon type (or a type no handler serves at this start, which only an addon can be) gets its keys exactly as sent,
+    /// Any other addon type (or a type no handler serves at this start, which only an addon can be) gets its keys exactly as sent,
     /// except the core keys of <see cref="CoreLibrarySettings.Keys"/>, which every type stores in PascalCase (D169 (4)).
     /// </summary>
     private static JsonObject CanonicalSettings(ILibraryTypeHandler? handler, JsonObject settings) =>
-        CoreLibrarySettings.Canonicalize(settings, allKeys: handler is { AddonId: null });
+        CoreLibrarySettings.Canonicalize(settings, allKeys: handler is not null && (handler.AddonId is not { } addonId || FirstPartyBundleContents.IsFirstPartyId(addonId)));
 
     private static JsonObject? ParseSettings(string? json)
     {

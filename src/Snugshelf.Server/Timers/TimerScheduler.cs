@@ -92,7 +92,9 @@ public sealed partial class TimerScheduler : BackgroundService
             var remaining = due - _time.GetUtcNow();
             if (remaining <= TimeSpan.Zero)
                 return;
-            await Task.Delay(remaining < MaxWait ? remaining : MaxWait, _time, stoppingToken).ConfigureAwait(false);
+            // Task.Delay truncates to whole milliseconds; a cut remainder below 1 ms would spin.
+            var wait = TimeSpan.FromMilliseconds(Math.Ceiling(remaining.TotalMilliseconds));
+            await Task.Delay(wait < MaxWait ? wait : MaxWait, _time, stoppingToken).ConfigureAwait(false);
         }
     }
 

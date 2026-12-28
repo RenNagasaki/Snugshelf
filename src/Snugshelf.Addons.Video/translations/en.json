@@ -1,0 +1,9 @@
+{
+  "libraryTypes.movies": "Movies",
+  "libraryTypes.shows": "Shows",
+  "libraryTypes.clips": "Filler",
+  "items.seasons": "Seasons",
+  "items.episodes": "Episodes",
+  "items.target_season_episode": "Season {season} \u2013 Episode {episode}",
+  "items.target_episode": "Episode {episode}"
+}

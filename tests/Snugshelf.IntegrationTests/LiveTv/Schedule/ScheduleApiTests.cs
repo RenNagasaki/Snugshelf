@@ -27,9 +27,9 @@ public sealed class ScheduleApiTests(PostgresFixture postgres)
     private static async Task<Scene> SceneAsync(LiveTvApiRig rig, Guid presetOwner)
     {
         var seed = new ScheduleSeed();
-        var movies = seed.Library(LibraryTypeNames.Movies);
-        var shows = seed.Library(LibraryTypeNames.Shows);
-        var clips = seed.Library(LibraryTypeNames.Clips);
+        var movies = seed.Library(VideoTypeNames.Movies);
+        var shows = seed.Library(VideoTypeNames.Shows);
+        var clips = seed.Library(VideoTypeNames.Clips);
         var movie = seed.Playable(movies, VideoKinds.Movie, "Heist", rating: 12);
         var adult = seed.Playable(movies, VideoKinds.Movie, "Night", rating: 18);
         var show = seed.Item(shows, VideoKinds.Show, "Show");
@@ -163,7 +163,7 @@ public sealed class ScheduleApiTests(PostgresFixture postgres)
         await rig.SetCreatorsAsync(LiveTvCreators.AdminsAndAllowed);
         var scene = await SceneAsync(rig, rig.AdminId);
         var lostLibrary = new ScheduleSeed();
-        var hidden = lostLibrary.Library(LibraryTypeNames.Movies);
+        var hidden = lostLibrary.Library(VideoTypeNames.Movies);
         var lostMovie = lostLibrary.Playable(hidden, VideoKinds.Movie, "Lost", rating: 6);
         await rig.SaveAsync(lostLibrary);
         var owner = await rig.UserAsync(maxAge: 12, canCreate: true, libraries: [scene.Movies.Id, scene.Shows.Id]);

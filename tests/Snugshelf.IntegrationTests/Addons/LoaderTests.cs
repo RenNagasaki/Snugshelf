@@ -128,7 +128,7 @@ public sealed class LoaderTests(PostgresFixture postgres)
         var state = await AddonFixtures.StateAsync(db, reserved.Id);
         Assert.Equal((AddonStatus.Missing, AddonLoader.NotShippedReason), (state.Status, state.Reason));
         Assert.Empty(await host.NoticesAsync(AddonErrors.LoadFailed));
-        Assert.Equal([AddonFixture.Old.Id], host.Host.Services.GetRequiredService<AddonRegistry>().Addons.Select(a => a.Id));
+        Assert.Equal([AddonFixtures.VideoId, AddonFixture.Old.Id], host.Host.Services.GetRequiredService<AddonRegistry>().Addons.Select(a => a.Id));
         Assert.Equal(HttpStatusCode.NotFound, (await host.AddonAsync(HttpMethod.Get, reserved.Id, "info")).StatusCode);
         Assert.True(Directory.Exists(AddonFixtures.Folder(db, reserved)));
     }
@@ -247,7 +247,7 @@ public sealed class LoaderTests(PostgresFixture postgres)
 
     /// <summary>
     /// The failed addon: status, reason, one notice scoped to it, none of its contributions in the registry or the
-    /// routing; the other fixture is loaded and answers.
+    /// routing; the bundled addon and the other fixture are loaded, the fixture answers.
     /// </summary>
     internal static async Task AssertFailedAsync(ItemHost host, AddonFixture failed, string reason, AddonFixture other)
     {
@@ -260,7 +260,7 @@ public sealed class LoaderTests(PostgresFixture postgres)
 
         var registry = host.Host.Services.GetRequiredService<AddonRegistry>();
         Assert.Null(registry.Find(failed.Id));
-        Assert.Equal([other.Id], registry.Addons.Select(a => a.Id));
+        Assert.Equal([AddonFixtures.VideoId, other.Id], registry.Addons.Select(a => a.Id));
         Assert.Equal(AddonStatus.Loaded, (await AddonFixtures.StateAsync(host.Db, other.Id)).Status);
         Assert.Equal(HttpStatusCode.NotFound, (await host.AddonAsync(HttpMethod.Get, failed.Id, "info")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await host.AddonAsync(HttpMethod.Get, failed.Id, "admin/ping")).StatusCode);

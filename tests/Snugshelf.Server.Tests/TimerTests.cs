@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Configuration;
@@ -137,6 +138,36 @@ public sealed class TimerTests
 
     private static TimerScheduler Scheduler(IScheduledTimer timer, FakeTimeProvider time) =>
         new([timer], Berlin, time, NullLogger<TimerScheduler>.Instance);
+
+    private sealed class RecordingTime(DateTimeOffset start) : FakeTimeProvider(start)
+    {
+        public ConcurrentQueue<TimeSpan> Waits { get; } = new();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            Waits.Enqueue(dueTime);
+            return timer;
+        }
+    }
+
+    /// <summary>Task.Delay cuts a remainder below 1 ms to 0 and completes at once, so the scheduler would spin until the clock moves.</summary>
+    [Fact]
+    public async Task Scheduler_waits_a_whole_millisecond_for_a_remainder_below_one()
+    {
+        var time = new RecordingTime(Utc(3, 28, 12, 1).AddTicks(-1550));
+        var timer = new CountingTimer("* * * * *");
+        using var scheduler = Scheduler(timer, time);
+        await scheduler.StartAsync(Ct);
+
+        await WaitForAsync(() => !time.Waits.IsEmpty, "the wait");
+        Assert.Equal([TimeSpan.FromMilliseconds(1)], time.Waits);
+        Assert.Equal(0, timer.Runs);
+
+        time.Advance(TimeSpan.FromMilliseconds(1));
+        await WaitForAsync(() => timer.Runs == 1, "the run");
+        await scheduler.StopAsync(Ct);
+    }
 
     [Fact]
     public async Task Scheduler_runs_once_in_the_doubled_hour()

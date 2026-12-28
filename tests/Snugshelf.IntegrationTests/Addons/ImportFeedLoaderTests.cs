@@ -73,11 +73,13 @@ public sealed class ImportFeedLoaderTests(PostgresFixture postgres)
             "feed source 'a b': the name does not match ^[a-z0-9][a-z0-9-]{0,31}$."),
         ["feed source without library types"] = new(new(FeedSources: [new FeedCaseSpec("casts", [])]), "feed source 'casts' serves no library type."),
         ["feed source with an unknown library type"] = new(new(FeedSources: [new FeedCaseSpec("casts", ["nowhere"])]),
-            "feed source 'casts' serves the library type 'nowhere', which is neither a built-in type, a type of an addon earlier in id order nor a type of this addon."),
+            "feed source 'casts' serves the library type 'nowhere', which is neither a built-in type, a type of an addon earlier in load order nor a type of this addon."),
         ["feed source with a library type twice"] = new(new(FeedSources: [new FeedCaseSpec("casts", ["radio", "radio"])]),
             "library type of feed source 'casts' 'radio' is registered twice."),
-        ["feed source on a built-in type with items"] = new(new(FeedSources: [new FeedCaseSpec("casts", ["movies"])]),
-            "feed source 'casts' serves the library type 'movies' (built-in), which holds items."),
+        ["feed source on a built-in type with items"] = new(new(FeedSources: [new FeedCaseSpec("casts", ["reels"])]),
+            "feed source 'casts' serves the library type 'reels' (built-in), which holds items."),
+        ["feed source on a first-party type with items"] = new(new(FeedSources: [new FeedCaseSpec("casts", ["movies"])]),
+            "feed source 'casts' serves the library type 'movies' (addon snugshelf.video), which holds items."),
         ["feed source on youtube"] = new(new(FeedSources: [new FeedCaseSpec("casts", ["radio", "youtube"])]),
             "feed source 'casts' serves the library type 'youtube' (built-in), which has an own library view."),
         ["feed source on an earlier addon's type with items"] = new(new(FeedSources: [new FeedCaseSpec("casts", ["books"])]),
@@ -179,10 +181,10 @@ public sealed class ImportFeedLoaderTests(PostgresFixture postgres)
         var state = await AddonFixtures.StateAsync(db, addon.Id);
         Assert.Equal(AddonStatus.Failed, state.Status);
         Assert.Equal(
-            "feed source 'casts' serves the library type 'later', which is neither a built-in type, a type of an addon earlier in id order nor a type of this addon.",
+            "feed source 'casts' serves the library type 'later', which is neither a built-in type, a type of an addon earlier in load order nor a type of this addon.",
             state.Reason);
         var registry = host.Host.Services.GetRequiredService<AddonRegistry>();
-        Assert.Equal([AddonFixture.Library.Id, LaterId], registry.Addons.Select(a => a.Id));
+        Assert.Equal([AddonFixtures.VideoId, AddonFixture.Library.Id, LaterId], registry.Addons.Select(a => a.Id));
         Assert.Equal(["later"], registry.Find(LaterId)!.Named.LibraryTypes.Select(t => t.Name));
         Assert.Equal([addon.Id], (await host.NoticesAsync(AddonErrors.LoadFailed)).Select(n => n.Scope));
     }
@@ -206,7 +208,7 @@ public sealed class ImportFeedLoaderTests(PostgresFixture postgres)
         var registry = host.Host.Services.GetRequiredService<AddonRegistry>();
         var loaded = registry.Find(LoaderContributionTests.AddonId);
         Assert.True(loaded is not null, (await AddonFixtures.StateAsync(db, LoaderContributionTests.AddonId)).Reason);
-        Assert.Equal([AddonFixture.Library.Id, EarlierId, LoaderContributionTests.AddonId], registry.Addons.Select(a => a.Id));
+        Assert.Equal([AddonFixtures.VideoId, AddonFixture.Library.Id, EarlierId, LoaderContributionTests.AddonId], registry.Addons.Select(a => a.Id));
         Assert.Equal(
             [
                 ("shop", typeof(CaseImportSource<First>).FullName, typeof(CaseWatchlists<First>).FullName,
@@ -241,16 +243,16 @@ public sealed class ImportFeedLoaderTests(PostgresFixture postgres)
 
         var registry = host.Host.Services.GetRequiredService<AddonRegistry>();
         Assert.Equal(
-            [(AddonFixture.Library.Id, ""), (LoaderContributionTests.AddonId, "shop"), (LaterId, "shop")],
+            [(AddonFixtures.VideoId, ""), (AddonFixture.Library.Id, ""), (LoaderContributionTests.AddonId, "shop"), (LaterId, "shop")],
             registry.Addons.Select(a => (a.Id, string.Join(',', a.Named.ImportSources.Select(s => s.Name)))));
         Assert.Empty(await host.NoticesAsync(AddonErrors.LoadFailed));
     }
 }
 
-/// <summary>The test built-in library type <c>radio</c>: no items, no built-in library view, so a feed source may serve it.</summary>
+/// <summary>The test built-in library type <c>radio</c>: no items, no built-in library view, so a feed source may serve it; <c>reels</c> holds items.</summary>
 internal sealed class RadioBuiltIns : IBuiltInLibraryTypes
 {
-    public IReadOnlyList<ILibraryType> LibraryTypes { get; } = [new RadioType()];
+    public IReadOnlyList<ILibraryType> LibraryTypes { get; } = [new RadioType(), new ReelsType()];
 
     private sealed class RadioType : TestLibraryType
     {
@@ -259,6 +261,13 @@ internal sealed class RadioBuiltIns : IBuiltInLibraryTypes
         public override IReadOnlyList<KindDescriptor> Kinds { get; } = [];
 
         public override bool HasItems => false;
+    }
+
+    private sealed class ReelsType : TestLibraryType
+    {
+        public override string Name => "reels";
+
+        public override IReadOnlyList<KindDescriptor> Kinds { get; } = [new("reel", KindRole.Standalone, KindFlags.Progress, engine: Engines.VideoPlayer)];
     }
 }
 

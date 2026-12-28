@@ -22,8 +22,8 @@ namespace Snugshelf.Server.Views.Root;
 /// Playlists, Search and Notifications (badge with the unread count), ordered by <c>User.SidebarOrder</c> with missing
 /// entries appended in this default order and unknown keys ignored; then the section <c>foot</c> with Settings, About
 /// and Administration (admin content). The navigation entries of available addons (<c>addon:&lt;addonId&gt;:&lt;key&gt;</c>,
-/// to <c>addon/&lt;addonId&gt;/&lt;route&gt;</c>) follow the core entries in the default order, by addon id and
-/// registration order; an entry that fails, is late or answers <c>null</c> is left out, and while a loaded addon
+/// to <c>addon/&lt;addonId&gt;/&lt;route&gt;</c>) follow the core entries in the default order, in load
+/// order; an entry that fails, is late or answers <c>null</c> is left out, and while a loaded addon
 /// contributes entries the section is also stale on <c>addons-changed</c>. Every entry is a <c>button</c> with the prop
 /// <c>key</c> and a <c>navigate</c>. Sources: <c>listLibraries</c>, <c>getOwnUser</c> (<c>sidebarOrder</c>),
 /// <c>listNotifications</c> (unread count).

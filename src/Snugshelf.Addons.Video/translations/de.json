@@ -1,0 +1,9 @@
+{
+  "libraryTypes.movies": "Filme",
+  "libraryTypes.shows": "Serien",
+  "libraryTypes.clips": "Füllmaterial",
+  "items.seasons": "Staffeln",
+  "items.episodes": "Folgen",
+  "items.target_season_episode": "Staffel {season} – Folge {episode}",
+  "items.target_episode": "Folge {episode}"
+}

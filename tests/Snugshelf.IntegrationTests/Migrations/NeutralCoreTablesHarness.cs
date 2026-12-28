@@ -16,6 +16,7 @@ using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Startup;
 using static Snugshelf.IntegrationTests.Cleanup.Rules.RuleHostExtensions;
 
@@ -259,8 +260,8 @@ internal sealed class NeutralCoreTablesHarness : IDisposable
         Directory.CreateDirectory(MoviesFolder);
         db.Users.Add(new User { Id = UserId, Name = "Anna", NameKey = User.NormalizeName("Anna"), CanRequest = true, CreatedAt = T0 });
         db.Libraries.AddRange(
-            new Library { Id = MoviesLibraryId, Name = "Movies", Type = LibraryTypeNames.Movies, CreatedAt = T0 },
-            new Library { Id = ShowsLibraryId, Name = "Shows", Type = LibraryTypeNames.Shows, CreatedAt = T0 });
+            new Library { Id = MoviesLibraryId, Name = "Movies", Type = VideoTypeNames.Movies, CreatedAt = T0 },
+            new Library { Id = ShowsLibraryId, Name = "Shows", Type = VideoTypeNames.Shows, CreatedAt = T0 });
         db.LibraryFolders.AddRange(
             new LibraryFolder { LibraryId = MoviesLibraryId, Path = MoviesFolder },
             new LibraryFolder { LibraryId = ShowsLibraryId, Path = TvFolder });

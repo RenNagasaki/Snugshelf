@@ -73,7 +73,7 @@ public sealed class EndpointAdminTests(PostgresFixture postgres)
         var list = await ListAsync(host);
 
         Assert.Equal((true, false), (list.RestartAllowed, list.RestartPending));
-        Assert.Equal([AddonFixture.Full.Id, MissingId, AddonFixture.Old.Id], list.Addons.Select(a => a.Id));
+        Assert.Equal([AddonFixture.Full.Id, MissingId, AddonFixture.Old.Id, AddonFixtures.VideoId], list.Addons.Select(a => a.Id));
         var full = list.Addons[0];
         Assert.Equal(
             ("1.2.0", AddonStatus.Loaded, (string?)null, true, false, "Example", "AGPL-3.0-or-later", "https://example.org/fixtures/full", ">=1.6 <2"),
@@ -199,7 +199,7 @@ public sealed class EndpointAdminTests(PostgresFixture postgres)
 
         Assert.Equal([AddonFixture.Full.Id], endpoints);
         Assert.Equal([AddonFixture.Full.Id], hubs);
-        Assert.Equal([AddonFixture.Full.Id], engines);
+        Assert.Equal([AddonFixtures.VideoId, AddonFixture.Full.Id], engines);
         Assert.Empty(afterDisable);
     }
 

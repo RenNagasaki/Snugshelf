@@ -182,9 +182,9 @@ internal sealed class RequestRig : IAsyncDisposable
     public async Task<Guid> LibraryAsync(string type) =>
         (await Running.CreateLibraryAsync(type, Running.Folder(type + Guid.NewGuid().ToString("N")[..6]))).Id;
 
-    public static string Movies => LibraryTypeNames.Movies;
+    public static string Movies => VideoTypeNames.Movies;
 
-    public static string Shows => LibraryTypeNames.Shows;
+    public static string Shows => VideoTypeNames.Shows;
 
     /// <summary>A movie with a TMDB id and versions of the given sizes.</summary>
     public async Task<Guid> MovieItemAsync(Guid libraryId, string tmdbId, params (int? W, int? H)[] versions)

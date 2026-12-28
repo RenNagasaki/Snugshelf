@@ -15,6 +15,7 @@ using Snugshelf.Integrations.Arr;
 using Snugshelf.Integrations.Managers;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Libraries;
 using Snugshelf.Server.Startup;
@@ -72,7 +73,7 @@ public sealed class ArrTests(PostgresFixture postgres)
             new { kind = ArrKind.Radarr, name = "x", baseUrl = "http://sonarr.test" })));
 
         // A shows library of the same kind no longer blocks the delete (D145): libraries do not point to instances.
-        await running.CreateLibraryAsync(LibraryTypeNames.Shows, running.Folder("tv"));
+        await running.CreateLibraryAsync(VideoTypeNames.Shows, running.Folder("tv"));
         Assert.Equal(HttpStatusCode.NoContent, (await running.SendAsync(HttpMethod.Delete, $"/integrations/arr/{created.Instance.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await running.SendAsync(HttpMethod.Get, $"/integrations/arr/{created.Instance.Id}")).StatusCode);
     }
@@ -84,7 +85,7 @@ public sealed class ArrTests(PostgresFixture postgres)
         await using var running = await StartAsync(kind);
         var movies = running.Folder("movies");
         var other = running.Folder("other");
-        await running.CreateLibraryAsync(LibraryTypeNames.Movies, movies);
+        await running.CreateLibraryAsync(VideoTypeNames.Movies, movies);
         var radarr = (await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr.test", new ArrMapping("/movies", movies))).Instance.Id;
         async Task<SnugshelfDbContext> Context() => await running.ContextAsync();
 
@@ -237,9 +238,9 @@ public sealed class ArrTests(PostgresFixture postgres)
         await using var running = await StartAsync(kind);
         var movies = running.Folder("movies");
         var radarr = await running.CreateInstanceAsync(ArrKind.Radarr, new ArrMapping("/movies", movies));
-        await running.CreateLibraryAsync(LibraryTypeNames.Movies, movies);
+        await running.CreateLibraryAsync(VideoTypeNames.Movies, movies);
         // A shows library must not count for Radarr entries.
-        await running.CreateLibraryAsync(LibraryTypeNames.Shows, running.Folder("other"));
+        await running.CreateLibraryAsync(VideoTypeNames.Shows, running.Folder("other"));
         running.Arr.Requests.Clear();
 
         var test = await running.ReadAsync<ArrTestResult>(await running.SendAsync(HttpMethod.Post, $"/integrations/arr/{radarr.Instance.Id}/test"), HttpStatusCode.OK);
@@ -355,7 +356,7 @@ public sealed class ArrTests(PostgresFixture postgres)
         }));
         var tv = running.Folder("tv");
         var sonarr = await running.CreateInstanceAsync(ArrKind.Sonarr, new ArrMapping("/tv", tv));
-        var library = await running.CreateLibraryAsync(LibraryTypeNames.Shows, tv);
+        var library = await running.CreateLibraryAsync(VideoTypeNames.Shows, tv);
         var payload = ArrFixtures.Read("sonarr-webhook-download.json");
 
         for (var i = 0; i < 20; i++)
@@ -377,7 +378,7 @@ public sealed class ArrTests(PostgresFixture postgres)
 
         // Radarr meldet einen Film unter /movies, keine Filmbibliothek hat dafür einen Ordner.
         var radarr = await running.CreateInstanceAsync(ArrKind.Radarr);
-        await running.CreateLibraryAsync(LibraryTypeNames.Movies, running.Folder("movies"));
+        await running.CreateLibraryAsync(VideoTypeNames.Movies, running.Folder("movies"));
         var outside = await running.HookAsync(radarr.Instance.Id, radarr.WebhookSecret, ArrFixtures.Read("radarr-webhook-download.json"));
         var outcome = (await outside.Content.ReadFromJsonAsync<ArrWebhookOutcome>(Json, Ct))!;
         Assert.Equal((0, 1), (outcome.Folders, outcome.Ignored));

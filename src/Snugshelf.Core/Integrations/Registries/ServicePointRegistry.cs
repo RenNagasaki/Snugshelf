@@ -49,7 +49,7 @@ public interface IServiceSnapshots
 }
 
 /// <summary>
-/// The registrations of one service point at this start: built-ins first, then addons by addon id and registration
+/// The registrations of one service point at this start: built-ins first, then addons in load
 /// order. Frozen once right after start step 8a; every member throws <see cref="InvalidOperationException"/> before.
 /// </summary>
 public interface IServicePointRegistry

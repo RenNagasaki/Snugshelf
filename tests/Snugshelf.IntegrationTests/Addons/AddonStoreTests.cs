@@ -41,7 +41,7 @@ public sealed class AddonStoreTests(PostgresFixture postgres)
         var time = new FakeTimeProvider(T0);
         await using var db = contexts.CreateDbContext();
         var user = new User { Name = "anna", NameKey = "ANNA", CreatedAt = T0 };
-        var library = new Library { Name = "Books", Type = LibraryTypeNames.Movies, CreatedAt = T0 };
+        var library = new Library { Name = "Books", Type = VideoTypeNames.Movies, CreatedAt = T0 };
         db.Users.Add(user);
         db.Libraries.Add(library);
         var item = new Item

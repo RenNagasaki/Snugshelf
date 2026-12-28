@@ -262,7 +262,7 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
         Assert.Equal((HttpStatusCode.Conflict, "feature.unavailable"), (response.StatusCode, await ItemHost.CodeAsync(response)));
     }
 
-    /// <summary>Counts writes to the table <c>Person</c> and can run a hook once before the first matching write.</summary>
+    /// <summary>Counts writes to the table <c>Person</c> and can run a hook at the first matching commands (<see cref="HookTimes"/>).</summary>
     private sealed partial class PersonWrites : DbCommandInterceptor
     {
         private int _count;
@@ -275,6 +275,8 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
         /// <summary>Run the hook after the matching command executed (a read), otherwise right before it (a write).</summary>
         public bool HookAfter { get; set; }
 
+        public int HookTimes { get; init; } = 1;
+
         public Func<Task>? Hook { get; set; }
 
         [GeneratedRegex("\\b(INSERT INTO|UPDATE|DELETE FROM)\\s+\"Person\"", RegexOptions.IgnoreCase)]
@@ -284,7 +286,7 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
         {
             if (!executed && Write().IsMatch(command.CommandText))
                 Interlocked.Increment(ref _count);
-            if (executed == HookAfter && Hook is { } hook && HookOn?.IsMatch(command.CommandText) == true && Interlocked.Exchange(ref _fired, 1) == 0)
+            if (executed == HookAfter && Hook is { } hook && HookOn?.IsMatch(command.CommandText) == true && Interlocked.Increment(ref _fired) <= HookTimes)
                 await hook();
         }
 
@@ -350,18 +352,22 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task Two_parallel_first_views_create_each_person_once(DatabaseKind kind)
     {
-        var web = Web();
         var arrived = 0;
         var both = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        web.OnRequest = async request =>
+        // Both views have read "no such person" before either inserts; the provider call itself is shared (D176).
+        var writes = new PersonWrites
         {
-            if (request.RequestUri!.AbsolutePath != "/3/movie/603")
-                return;
-            if (Interlocked.Increment(ref arrived) == 2)
-                both.TrySetResult();
-            await both.Task.WaitAsync(ItemHost.Wait, Ct);
+            HookOn = ReadPattern(),
+            HookAfter = true,
+            HookTimes = 2,
+            Hook = async () =>
+            {
+                if (Interlocked.Increment(ref arrived) == 2)
+                    both.TrySetResult();
+                await both.Task.WaitAsync(ItemHost.Wait, Ct);
+            },
         };
-        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
+        await using var host = await StartAsync(kind, Web(), writes);
         var discover = host.Host.Services.GetRequiredService<DiscoverService>();
         var first = await ViewerAsync(host, await host.AddUserAsync());
         var second = await ViewerAsync(host, await host.AddUserAsync());

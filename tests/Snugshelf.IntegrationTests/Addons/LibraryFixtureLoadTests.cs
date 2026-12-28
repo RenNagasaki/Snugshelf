@@ -46,7 +46,9 @@ public sealed class LibraryFixtureLoadTests(PostgresFixture postgres)
     {
         await using var host = await AddonFixtures.StartWithAsync(kind, postgres, AddonFixture.Library);
 
-        var (addon, type) = Assert.Single(host.Host.Services.GetRequiredService<AddonRegistry>().LibraryTypes);
+        var types = host.Host.Services.GetRequiredService<AddonRegistry>().LibraryTypes;
+        Assert.Equal(["movies", "shows", "clips", "books"], types.Select(t => t.Type.Name));
+        var (addon, type) = types[^1];
 
         Assert.Equal((AddonFixture.Library.Id, "books"), (addon.Id, type.Name));
         Assert.Equal(

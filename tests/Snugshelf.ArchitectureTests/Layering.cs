@@ -4,12 +4,12 @@ namespace Snugshelf.ArchitectureTests;
 /// Erlaubte Projektreferenzen laut ARCHITECTURE §3:
 /// Server → {Fachmodule} → Data → Core, Data.Postgres/Data.Sqlite → Data, und nur der Server
 /// referenziert die beiden Provider. Fachmodule kennen einander nicht. The addon contract references nothing of the
-/// solution; the server and the built-in library types (<c>Snugshelf.LibraryTypes.Video</c>, which implement the
-/// contract's library type, D168 (2)) reference it (D160), and so does <c>Snugshelf.Metadata</c>, whose built-in NFO and
+/// solution; the server references it (D160), and so does <c>Snugshelf.Metadata</c>, whose built-in NFO and
 /// TMDB providers implement the contract's metadata and catalogue providers (D169). <c>Snugshelf.Integrations</c> (the
 /// built-in *arr request backend and media manager) and <c>Snugshelf.Cleanup</c> (deletion through a media manager) use
 /// the request backend and media manager contract (contract 1.5.0). <c>Snugshelf.Import</c> (the built-in Plex import
-/// source and the registry adapters) uses the import source contract (contract 1.6.0).
+/// source and the registry adapters) uses the import source contract (contract 1.6.0). A first-party addon references
+/// the addon contract only, and no project references an addon: the host loads it from the bundle (D175).
 /// </summary>
 public static class Layering
 {
@@ -19,7 +19,7 @@ public static class Layering
     public const string DataSqlite = "Snugshelf.Data.Sqlite";
     public const string Server = "Snugshelf.Server";
     public const string AddonsAbstractions = "Snugshelf.Addons.Abstractions";
-    public const string LibraryTypesVideo = "Snugshelf.LibraryTypes.Video";
+    public const string AddonsVideo = "Snugshelf.Addons.Video";
     public const string Metadata = "Snugshelf.Metadata";
     public const string Cleanup = "Snugshelf.Cleanup";
     public const string Integrations = "Snugshelf.Integrations";
@@ -33,12 +33,13 @@ public static class Layering
         Cleanup,
         Integrations,
         Import,
-        LibraryTypesVideo,
     ];
+
+    public static readonly IReadOnlyList<string> FirstPartyAddons = [AddonsVideo];
 
     /// <summary>Alle Projekte unter src/, die die Regeln kennen. Ein neues Projekt muss hier eingeordnet werden.</summary>
     public static IReadOnlyList<string> AllProjects { get; } =
-        [Core, Data, DataPostgres, DataSqlite, .. Modules, Server, AddonsAbstractions];
+        [Core, Data, DataPostgres, DataSqlite, .. Modules, Server, AddonsAbstractions, .. FirstPartyAddons];
 
     /// <summary>Projekte, in denen Raw SQL erlaubt ist (DATABASE.md, „Regel“).</summary>
     public static IReadOnlySet<string> RawSqlAllowed { get; } = new HashSet<string>(StringComparer.Ordinal) { DataPostgres, DataSqlite };
@@ -52,14 +53,18 @@ public static class Layering
             return allowed;
         }
 
-        if (project == Data)
+        if (FirstPartyAddons.Contains(project))
+        {
+            allowed.Add(AddonsAbstractions);
+        }
+        else if (project == Data)
         {
             allowed.Add(Core);
         }
         else if (project is DataPostgres or DataSqlite || Modules.Contains(project))
         {
             allowed.UnionWith([Data, Core]);
-            if (project is LibraryTypesVideo or Metadata or Cleanup or Integrations or Import)
+            if (project is Metadata or Cleanup or Integrations or Import)
                 allowed.Add(AddonsAbstractions);
         }
         else if (project == Server)

@@ -7,6 +7,7 @@ using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Scanning;
 
 namespace Snugshelf.IntegrationTests.Scanning;
@@ -44,7 +45,7 @@ public sealed class CleanupScanTests(PostgresFixture postgres)
         var root = h.Folder("movies");
         for (var i = 0; i < 61; i++)
             ScanHarness.Write(root, $"Movie {i} ({1990 + (i % 30)})/Movie {i} ({1990 + (i % 30)}).mkv");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
 
         // Ein Lauf löscht 60 Dateien und schreibt sie an die Kandidaten; der Voll-Scan danach liest sie aus der DB.
@@ -77,7 +78,7 @@ public sealed class CleanupScanTests(PostgresFixture postgres)
         ScanHarness.Write(folder, "Film (2010) - 1080p.mkv");
         var uhd = ScanHarness.Write(folder, "Film (2010) - 4K.mkv", "longer video");
         var single = ScanHarness.Write(root, "Solo (2011)/Solo (2011).mkv");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
         List<MediaFile> files;
         await using (var db = await h.ContextAsync())
@@ -110,7 +111,7 @@ public sealed class CleanupScanTests(PostgresFixture postgres)
         var root = h.Folder("movies");
         var path = ScanHarness.Write(root, "Solo (2011)/Solo (2011).mkv");
         var other = ScanHarness.Write(root, "Other (2012)/Other (2012).mkv");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
         MediaFile file, otherFile;
         Guid folderId;

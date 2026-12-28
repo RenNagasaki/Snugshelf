@@ -10,7 +10,7 @@ namespace Snugshelf.Server.Addons.Registries;
 /// </summary>
 public interface IAddonAvailability
 {
-    /// <summary>Addon ids in id order for a <c>contributes</c> key (<c>hubs</c>, <c>libraryTypes</c>, ...).</summary>
+    /// <summary>Addon ids in load order for a <c>contributes</c> key (<c>hubs</c>, <c>libraryTypes</c>, ...).</summary>
     Task<IReadOnlyList<string>> ForAsync(string key, CancellationToken cancellationToken = default);
 
     /// <summary>

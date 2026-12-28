@@ -29,8 +29,8 @@ public sealed class ItemIdsTests(PostgresFixture postgres)
     {
         await using var rig = await SyncRig.StartAsync(kind, postgres);
         var host = rig.Host;
-        var movies = await host.CreateLibraryAsync("Movies", LibraryTypeNames.Movies, host.Folder("movies"));
-        var shows = await host.CreateLibraryAsync("Shows", LibraryTypeNames.Shows, host.Folder("shows"));
+        var movies = await host.CreateLibraryAsync("Movies", VideoTypeNames.Movies, host.Folder("movies"));
+        var shows = await host.CreateLibraryAsync("Shows", VideoTypeNames.Shows, host.Folder("shows"));
         var m = await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Kept"), new SeedItem("Removed later"), new SeedItem("Rated 16", AgeRating: 16),
             new SeedItem("Already removed", RemovedAt: SyncRig.Start), new SeedItem("A clip", VideoKinds.Clip));
         var (kept, removedLater, rated, alreadyRemoved, clip) = (m[0], m[1], m[2], m[3], m[4]);
@@ -82,8 +82,8 @@ public sealed class ItemIdsTests(PostgresFixture postgres)
     {
         await using var rig = await SyncRig.StartAsync(kind, postgres);
         var host = rig.Host;
-        var movies = await host.CreateLibraryAsync("Movies", LibraryTypeNames.Movies, host.Folder("movies"));
-        var hiddenLibrary = await host.CreateLibraryAsync("Hidden", LibraryTypeNames.Movies, host.Folder("hidden"));
+        var movies = await host.CreateLibraryAsync("Movies", VideoTypeNames.Movies, host.Folder("movies"));
+        var hiddenLibrary = await host.CreateLibraryAsync("Hidden", VideoTypeNames.Movies, host.Folder("hidden"));
         var m = await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("One"), new SeedItem("Two"), new SeedItem("Three"), new SeedItem("Gone", RemovedAt: SyncRig.Start));
         var hidden = (await BrowseSeed.AddAsync(host, hiddenLibrary.Id, new SeedItem("Elsewhere")))[0];
         var anna = await BrowseSeed.UserAsync(host, movies.Id);

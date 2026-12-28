@@ -33,7 +33,7 @@ public sealed class ItemIdsBenchmark(PostgresFixture postgres)
         Bench.SkipUnlessEnabled();
         await using var rig = await SyncRig.StartAsync(kind, postgres);
         var host = rig.Host;
-        var library = await host.CreateLibraryAsync("Big", LibraryTypeNames.Movies, host.Folder("big"));
+        var library = await host.CreateLibraryAsync("Big", VideoTypeNames.Movies, host.Folder("big"));
         var now = rig.Time.GetUtcNow();
         for (var batch = 0; batch < Movies / 5_000; batch++)
         {

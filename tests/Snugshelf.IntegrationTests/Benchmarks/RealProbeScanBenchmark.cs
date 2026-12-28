@@ -6,6 +6,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Scanning;
 using Snugshelf.Scanning.Probing;
 
@@ -33,7 +34,7 @@ public sealed class RealProbeScanBenchmark(PostgresFixture postgres)
         Assert.SkipUnless(FfprobeMediaProbe.Locate() is not null, "ffprobe not found (jellyfin-ffmpeg or PATH).");
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres);
         var media = Environment.GetEnvironmentVariable("SNUGSHELF_BENCHMARK_MEDIA");
-        var type = Environment.GetEnvironmentVariable("SNUGSHELF_BENCHMARK_MEDIA_TYPE") is { Length: > 0 } t ? t : LibraryTypeNames.Movies;
+        var type = Environment.GetEnvironmentVariable("SNUGSHELF_BENCHMARK_MEDIA_TYPE") is { Length: > 0 } t ? t : VideoTypeNames.Movies;
         string root;
         string source;
         if (media is { Length: > 0 })
@@ -44,7 +45,7 @@ public sealed class RealProbeScanBenchmark(PostgresFixture postgres)
         }
         else
         {
-            type = LibraryTypeNames.Movies;
+            type = VideoTypeNames.Movies;
             root = host.Folder("probe");
             var sample = Path.Combine(Bench.Fixtures("scanning"), "probe-sample.mkv");
             for (var n = 0; n < Copies; n++)

@@ -72,8 +72,8 @@ public sealed class DefaultItemViewBuilder(ItemService items, ViewModels models,
 }
 
 /// <summary>
-/// The core library view for types without a view of their own (or whose addon is not available, or not registered at
-/// this start): one grid of the library's items over <c>listItems</c> (sorted by title, cursor paging), no sub-routes.
+/// The core library view for types that neither have a view of their own nor are covered by the shelf view, whose own
+/// view's addon is not available or that are not registered at this start: one grid of the library's items over <c>listItems</c> (sorted by title, cursor paging), no sub-routes.
 /// </summary>
 public sealed class DefaultLibraryViewBuilder(ItemService items, ViewModels models, IServerTexts texts) : LibraryViewContributor
 {

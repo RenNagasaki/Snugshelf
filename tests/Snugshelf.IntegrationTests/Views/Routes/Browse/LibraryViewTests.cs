@@ -8,6 +8,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Views.Engine;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Views.Kinds.Library;
 using static Snugshelf.IntegrationTests.Views.Routes.Browse.HomeViewTests;
 
@@ -58,7 +59,7 @@ public sealed class LibraryViewTests(PostgresFixture postgres)
         Assert.Equal(["Arrival", "Blade Runner", "Casablanca"], grid["data"]!["items"]!.AsArray().Select(i => i!["title"]!.GetValue<string>()));
         Assert.Equal(("listItems", $"/api/v1/items?libraryId={scene.MoviesId}&kind=movie&sort=title&limit=60"),
             (grid["data"]!["source"]!["operation"]!.GetValue<string>(), grid["data"]!["source"]!["url"]!.GetValue<string>()));
-        Assert.Equal([$"library-changed:{scene.MoviesId}", "item-state", "user-language"], grid["staleOn"]!.AsArray().Select(s => s!.GetValue<string>()));
+        Assert.Equal([$"library-changed:{scene.MoviesId}", "item-state", "addons-changed", "user-language"], grid["staleOn"]!.AsArray().Select(s => s!.GetValue<string>()));
         Assert.Equal($"item/{scene.Arrival.Id}", grid["data"]!["items"]![0]!["view"]!["route"]!.GetValue<string>());
 
         var filtered = Section(await scene.Kit.GetAsync(library + "/shelf?sort=year&desc=true&genre=Drama&sort2=x", KitCatalogue.Full, scene.User),
@@ -87,7 +88,7 @@ public sealed class LibraryViewTests(PostgresFixture postgres)
     public async Task A_clip_library_has_no_views_and_answers_not_found_on_every_route_and_section(DatabaseKind kind)
     {
         await using var scene = await ViewScene.StartAsync(kind, postgres);
-        var clips = await scene.Host.CreateLibraryAsync("Clips", LibraryTypeNames.Clips, scene.Host.Folder("clips"));
+        var clips = await scene.Host.CreateLibraryAsync("Clips", VideoTypeNames.Clips, scene.Host.Folder("clips"));
         var library = $"library/{clips.Id}";
 
         foreach (var route in new[] { library, $"{library}/start", $"{library}/shelf", $"{library}/browse", $"{library}/collections", $"{library}/genres", $"{library}/bogus" })

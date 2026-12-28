@@ -5,8 +5,6 @@ public static partial class TextKeys
 {
     public const string ViewItemsResume = "view.items.resume";
     public const string ViewItemsFromStart = "view.items.from_start";
-    public const string ViewItemsTargetSeasonEpisode = "view.items.target_season_episode";
-    public const string ViewItemsTargetEpisode = "view.items.target_episode";
     public const string ViewItemsWatched = "view.items.watched";
     public const string ViewItemsTrailer = "view.items.trailer";
     public const string ViewItemsFavorite = "view.items.favorite";
@@ -20,8 +18,6 @@ public static partial class TextKeys
     public const string ViewItemsCast = "view.items.cast";
     public const string ViewItemsGallery = "view.items.gallery";
     public const string ViewItemsSimilar = "view.items.similar";
-    public const string ViewItemsSeasons = "view.items.seasons";
-    public const string ViewItemsEpisodes = "view.items.episodes";
     public const string ViewItemsReviews = "view.items.reviews";
     public const string ViewItemsReviewWrite = "view.items.review_write";
     public const string ViewItemsReviewEdit = "view.items.review_edit";

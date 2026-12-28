@@ -16,7 +16,7 @@ namespace Snugshelf.Server.Views.Routes.Browse;
 /// <summary>
 /// <c>search</c> and <c>search?q=</c> (VIEWS.md 8.2): a <c>searchField</c> that navigates here with <c>q</c>, then one
 /// section per result kind (movies, shows, episodes, people) over <c>search</c>, then the <c>search.results</c> sections of
-/// the available addons (by addon id and registration order; one that fails or is late is left out). Without a valid
+/// the available addons (in load order; one that fails or is late is left out). Without a valid
 /// query a hint, without hits an empty state. While a loaded addon contributes slot sections every section is also stale
 /// on <c>addons-changed</c>.
 /// </summary>

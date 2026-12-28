@@ -3,16 +3,14 @@ using System.Text.RegularExpressions;
 namespace Snugshelf.ArchitectureTests;
 
 /// <summary>
-/// No core file names a video item kind or video library type (D165, work package Scope 5): only the video module and
-/// the host's video view builders may. A source scan, because <c>LibraryTypeNames</c> members are constants that inline as
-/// plain strings, and an IL string scan would also hit unrelated literals such as section ids.
+/// No core file names a video item kind or video library type (D165, work package Scope 5): only the video addon
+/// may. A source scan, because <c>LibraryTypeNames</c> members are constants that inline as plain strings, and an IL string scan would also hit unrelated literals such as section ids.
 /// </summary>
 public sealed partial class ItemKindNames
 {
     private static readonly string[] Allowed =
     [
-        "src/Snugshelf.LibraryTypes.Video/",
-        "src/Snugshelf.Server/Views/Kinds/Video/",
+        "src/Snugshelf.Addons.Video/",
     ];
 
     /// <summary>The forbidden patterns by name; the negative control expects each one in the fixture.</summary>
@@ -54,8 +52,7 @@ public sealed partial class ItemKindNames
     [Theory]
     [InlineData("src/Snugshelf.Metadata/Items/ItemService.cs", true)]
     [InlineData("src/Snugshelf.Server/Views/Kinds/Library/ShelfLibraryViewBuilder.cs", true)]
-    [InlineData("src/Snugshelf.LibraryTypes.Video/VideoKinds.cs", false)]
-    [InlineData("src/Snugshelf.Server/Views/Kinds/Video/VideoSections.cs", false)]
+    [InlineData("src/Snugshelf.Addons.Video/Types/VideoKinds.cs", false)]
     [InlineData("src/Snugshelf.Data.Sqlite/Migrations/20261217214928_NeutralItemKinds.cs", false)]
     [InlineData("src/Snugshelf.Server/obj/Debug/net10.0/Generated.cs", false)]
     public void The_scope_is_src_without_the_video_code_migrations_and_build_output(string path, bool inScope)

@@ -10,6 +10,7 @@ using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Scanning;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Scanning.Chapters;
 using Snugshelf.Scanning.Probing;
 
@@ -44,7 +45,7 @@ public sealed class ChapterBackfillTests(PostgresFixture postgres)
         var d = ScanHarness.Write(root, "D (2004)/D (2004).mkv");
         var e = ScanHarness.Write(root, "E (2005)/E (2005).mkv");
         h.Probe.Override = path => Full(path == a ? Two : []);
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
         Assert.Equal(0, await StreamCandidatesAsync(h));
         File.Delete(e);
@@ -95,7 +96,7 @@ public sealed class ChapterBackfillTests(PostgresFixture postgres)
         await using var h = await ScanHarness.StartAsync(kind, postgres);
         var root = h.Folder("movies");
         var a = ScanHarness.Write(root, "A (2001)/A (2001).mkv");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
         await ResetAsync(h);
         Assert.Equal(1, await StreamCandidatesAsync(h));
@@ -293,7 +294,7 @@ public sealed class ChapterBackfillTests(PostgresFixture postgres)
     private static async Task<Library> ScanAndResetAsync(ScanHarness h, string root)
     {
         h.Probe.Override = _ => Full([]);
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
         Assert.Equal(0, await StreamCandidatesAsync(h));
         await ResetAsync(h);

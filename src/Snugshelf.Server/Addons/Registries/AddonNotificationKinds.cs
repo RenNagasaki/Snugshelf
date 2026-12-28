@@ -16,8 +16,8 @@ namespace Snugshelf.Server.Addons.Registries;
 /// <summary>
 /// The notification kind registry with addon kinds (D168, ADDONS.md 3): the core kinds of <see cref="NotificationKinds.Core"/>,
 /// then <c>&lt;addonId&gt;:&lt;name&gt;</c> of every addon <see cref="IAddonAvailability"/> counts for
-/// <c>notificationKinds</c>, by addon id and registration order; asked per call, so a disabled addon's kinds drop out
-/// without a restart and come back when it is enabled. Also the display of those kinds: each call of the addon's
+/// <c>notificationKinds</c>, in the order of <see cref="AddonRegistry.Addons"/> and registration order; asked per
+/// call, so a disabled addon's kinds drop out without a restart and come back when it is enabled. Also the display of those kinds: each call of the addon's
 /// <see cref="IAddonNotificationDetails"/> runs inside <see cref="AddonFailureGuard"/>; a failure lists the rows without
 /// details (the host's generic line).
 /// </summary>
@@ -31,7 +31,7 @@ public sealed class AddonNotificationKinds(AddonRegistry registry, IAddonAvailab
         return
         [
             .. NotificationKinds.Core,
-            .. registry.Addons.Where(addon => available.Contains(addon.Id)).OrderBy(addon => addon.Id, StringComparer.Ordinal)
+            .. registry.Addons.Where(addon => available.Contains(addon.Id))
                 .SelectMany(addon => addon.Contributions.NotificationKinds.Select(kind => addon.Prefixed(kind.Name))),
         ];
     }

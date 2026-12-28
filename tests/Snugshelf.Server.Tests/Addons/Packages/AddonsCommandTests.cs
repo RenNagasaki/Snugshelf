@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Text.Json;
 using Org.BouncyCastle.Crypto.Parameters;
 using Snugshelf.Server.Addons.Packages;
 using Snugshelf.Server.Cli;
@@ -115,6 +117,10 @@ public sealed class AddonsCommandTests : IDisposable
         new[] { "public-key", "a", "--out" },
         new[] { "pack", "dir", "--key", "k" },
         new[] { "pack", "dir", "--key", "k", "--out", "o", "--force", "x" },
+        new[] { "pack", "dir", "--key", "k", "--version", "1.0.0" },
+        new[] { "pack", "dir", "--key", "k", "--out", "o", "--version" },
+        new[] { "pack", "dir", "--key", "k", "--out", "o", "--version", "" },
+        new[] { "pack", "dir", "--key", "k", "--out", "o", "--version", "1.0.0", "--version", "1.0.1" },
         new[] { "fingerprint" },
         new[] { "fingerprint", "a", "b" },
     };
@@ -204,6 +210,139 @@ public sealed class AddonsCommandTests : IDisposable
         Assert.Equal(
             $"id: org.example.packed{nl}version: 2.1.0{nl}content digest: {source.Digest}{nl}fingerprint: {key.PublicKey.Fingerprint}{nl}",
             output);
+    }
+
+    private async Task<string> PackVersionAsync(string source, string version, string name)
+    {
+        var (code, output, error) = await RunAsync("pack", source, "--key", WritePrivateKey(TestPackages.Key(1)),
+            "--out", PathIn(name), "--version", version);
+        Assert.Equal((ExitCodes.Ok, ""), (code, error));
+        var printed = output.Split(Environment.NewLine).Single(l => l.StartsWith("version: ", StringComparison.Ordinal))["version: ".Length..];
+        using var manifest = JsonDocument.Parse(await ReadPackedManifestAsync(name));
+        Assert.Equal(printed, manifest.RootElement.GetProperty("version").GetString());
+        return printed;
+    }
+
+    private async Task<string> ReadPackedManifestAsync(string name)
+    {
+        await using var zip = await ZipFile.OpenReadAsync(PathIn(name), Ct);
+        using var reader = new StreamReader(await zip.GetEntry("addon.json")!.OpenAsync(Ct));
+        return await reader.ReadToEndAsync(Ct);
+    }
+
+    [Fact]
+    public async Task Pack_with_a_version_changes_only_the_version_of_the_packed_manifest()
+    {
+        const string manifest =
+            """
+            {
+              "descriptions": { "version": "2.1.0", "de": "B\u00fccher & <mehr>" },
+              "id": "org.example.packed",   "version" : "2.1.0",
+              "contract": ">=1.6 <2",
+              "entry": { "assembly": "Packed.dll", "type": "Packed.PackedAddon" },
+              "names": { "en": "Packed" }
+            }
+            """;
+        folder.Add("addon.json", manifest);
+        folder.Add("Packed.dll", "binary");
+        var key = new AddonSigningKey(TestPackages.Key(1));
+
+        Assert.Equal("0.1.0-edge.42", await PackVersionAsync(folder.Source, "0.1.0-edge.42", "v.snugaddon"));
+
+        Assert.Equal(manifest.Replace("\"version\" : \"2.1.0\"", "\"version\" : \"0.1.0-edge.42\"", StringComparison.Ordinal),
+            await ReadPackedManifestAsync("v.snugaddon"));
+        Assert.Equal(manifest, await File.ReadAllTextAsync(Path.Combine(folder.Source, "addon.json"), Ct));
+        await using var package = File.OpenRead(PathIn("v.snugaddon"));
+        var extracted = Assert.IsType<AddonPackageExtracted>(
+            await AddonPackageReader.ExtractAsync(package, folder.Staging, AddonPackageLimits.Default, Ct));
+        Assert.Equal(new AddonSignatureSigned(key.PublicKey.Fingerprint),
+            AddonSignature.Verify(extracted.SignatureJson, extracted.Content.SignedText, [key.PublicKey]));
+    }
+
+    [Theory]
+    [InlineData("0.1.0-dev")]
+    [InlineData("0.0.0-local")]
+    public async Task Pack_with_a_dev_or_local_version_appends_the_digest_of_the_unstamped_content(string version)
+    {
+        AddValidAddon();
+        var unstamped = await AddonContentDigest.FromFolderAsync(folder.Source, Ct);
+
+        Assert.Equal($"{version}.c{unstamped.Digest[..8]}", await PackVersionAsync(folder.Source, version, "v.snugaddon"));
+    }
+
+    [Theory]
+    [InlineData("1.2.3")]
+    [InlineData("0.1.0-edge.42")]
+    [InlineData("0.1.0-dev.1")]
+    public async Task Pack_keeps_every_other_version_as_given(string version)
+    {
+        AddValidAddon();
+
+        Assert.Equal(version, await PackVersionAsync(folder.Source, version, "v.snugaddon"));
+    }
+
+    [Fact]
+    public async Task Equal_content_in_another_folder_with_other_times_and_creation_order_gives_the_same_dev_version()
+    {
+        AddValidAddon();
+        var copy = PathIn("copy/deeper");
+        Directory.CreateDirectory(Path.Combine(copy, "translations"));
+        foreach (var file in new[] { "translations/en.json", "Packed.dll", "addon.json" })
+        {
+            await File.WriteAllBytesAsync(Path.Combine(copy, file), await File.ReadAllBytesAsync(Path.Combine(folder.Source, file), Ct), Ct);
+            File.SetLastWriteTimeUtc(Path.Combine(copy, file), new DateTime(2030, 5, 5, 0, 0, 0, DateTimeKind.Utc));
+        }
+
+        Assert.Equal(await PackVersionAsync(folder.Source, "0.1.0-dev", "a.snugaddon"), await PackVersionAsync(copy, "0.1.0-dev", "b.snugaddon"));
+        Assert.Equal(await File.ReadAllBytesAsync(PathIn("a.snugaddon"), Ct), await File.ReadAllBytesAsync(PathIn("b.snugaddon"), Ct));
+    }
+
+    [Theory]
+    [InlineData("Packed.dll", "other binary")]
+    [InlineData("translations/de.json", "{}")]
+    public async Task Other_content_gives_another_dev_version(string file, string content)
+    {
+        AddValidAddon();
+        var before = await PackVersionAsync(folder.Source, "0.1.0-dev", "a.snugaddon");
+        folder.Add(file, content);
+
+        Assert.NotEqual(before, await PackVersionAsync(folder.Source, "0.1.0-dev", "b.snugaddon"));
+    }
+
+    [Fact]
+    public async Task Pack_accepts_a_dev_version_that_has_64_characters_with_its_suffix()
+    {
+        AddValidAddon();
+
+        var version = await PackVersionAsync(folder.Source, $"1.0.0-{new string('a', 45)}dev", "v.snugaddon");
+
+        Assert.Equal(64, version.Length);
+    }
+
+    public static TheoryData<string> InvalidVersions => new()
+    {
+        "one",
+        "dev",
+        "1.2.3.4",
+        "1.0.0-a_b",
+        "1.0.0-a/../b",
+        $"1.0.0-{new string('a', 59)}",
+        $"1.0.0-{new string('a', 46)}dev",
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidVersions))]
+    public async Task Pack_with_a_version_the_install_would_refuse_is_64_without_writing(string version)
+    {
+        AddValidAddon();
+
+        var (code, output, error) = await RunAsync("pack", folder.Source, "--key", WritePrivateKey(TestPackages.Key(1)),
+            "--out", PathIn("x.snugaddon"), "--version", version);
+
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Equal("", output);
+        Assert.Contains("is not a semantic version of at most 64 characters", error, StringComparison.Ordinal);
+        Assert.False(File.Exists(PathIn("x.snugaddon")));
     }
 
     [Fact]

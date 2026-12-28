@@ -6,6 +6,7 @@ using Snugshelf.Core.Notifications;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Views.Root;
 
 namespace Snugshelf.IntegrationTests.Views.Engine;
@@ -59,7 +60,7 @@ public sealed class RootViewTests(PostgresFixture postgres)
     public async Task A_clip_library_appears_neither_in_root_nor_in_the_sidebar_settings_even_when_stored_in_the_order(DatabaseKind kind)
     {
         await using var scene = await ViewScene.StartAsync(kind, postgres);
-        var clips = await scene.Host.CreateLibraryAsync("Clips", Snugshelf.Core.Libraries.LibraryTypeNames.Clips, scene.Host.Folder("clips"));
+        var clips = await scene.Host.CreateLibraryAsync("Clips", VideoTypeNames.Clips, scene.Host.Folder("clips"));
         using var put = await scene.Host.SendAsync(HttpMethod.Put, "/users/me/sidebar-order",
             new { order = new[] { $"library:{clips.Id}", "home" } }, scene.Admin.Id);
         Assert.Equal(HttpStatusCode.OK, put.StatusCode);

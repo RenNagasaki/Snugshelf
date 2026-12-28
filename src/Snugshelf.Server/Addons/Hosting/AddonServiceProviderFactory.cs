@@ -13,6 +13,7 @@ using Snugshelf.Addons.Abstractions.Security;
 using Snugshelf.Addons.Abstractions.Services;
 using Snugshelf.Addons.Abstractions.Settings;
 using Snugshelf.Addons.Abstractions.Store;
+using Snugshelf.Addons.Abstractions.ViewContributions;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Events;
@@ -78,6 +79,7 @@ public sealed class AddonServiceProviderFactory(IServiceProvider host, Snugshelf
             host.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>(), host.GetRequiredService<IItemVisibilityCache>(), host.GetRequiredService<IItemKinds>());
         services.AddSingleton<IItemQuery>(query);
         services.AddSingleton<ILibraryQuery>(query);
+        services.AddSingleton<IItemSections>(new AddonItemSections(host));
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
 }

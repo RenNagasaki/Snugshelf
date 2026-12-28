@@ -50,7 +50,7 @@ public sealed class PeopleThemeLanguagesMigrationTests(PostgresFixture postgres)
         // Empty: the test rolls the migration back and applies it again on its own rows.
         using var database = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         var contexts = database.CreateContexts();
-        var library = new Library { Name = "Mixed", Type = LibraryTypeNames.Movies, CreatedAt = T0 };
+        var library = new Library { Name = "Mixed", Type = VideoTypeNames.Movies, CreatedAt = T0 };
         var local = Movie(library.Id, "Local", 1);
         var downloaded = Movie(library.Id, "Downloaded", 2, VideoKinds.Show);
         var missing = Movie(library.Id, "Missing", 3, VideoKinds.Show);
@@ -83,8 +83,8 @@ public sealed class PeopleThemeLanguagesMigrationTests(PostgresFixture postgres)
         Assert.Equal(
             [
                 (local.Id, local.Id, (string?)null, ThemeState.Local, ItemTheme.LocalSourceName, "/media/movies/Local/theme.mp3", (long?)10, local.CreatedAt),
-                (downloaded.Id, downloaded.Id, null, ThemeState.Downloaded, ItemTheme.TvThemesSourceName, "121.mp3", 20, downloaded.CreatedAt),
-                (missing.Id, missing.Id, null, ThemeState.Missing, ItemTheme.TvThemesSourceName, "122.mp3", null, missing.CreatedAt),
+                (downloaded.Id, downloaded.Id, null, ThemeState.Downloaded, ItemTheme.LegacyTvThemesSourceName, "121.mp3", 20, downloaded.CreatedAt),
+                (missing.Id, missing.Id, null, ThemeState.Missing, ItemTheme.LegacyTvThemesSourceName, "122.mp3", null, missing.CreatedAt),
             ],
             rows.Select(t => (t.Id, t.ItemId, t.Language, t.State, t.SourceName, t.Path, t.Size, t.UpdatedAt)));
         Assert.Equal([(string?)null, null], await check.Users.AsNoTracking().OrderBy(u => u.Name).Select(u => u.Locale).ToListAsync(Ct));
@@ -108,7 +108,7 @@ public sealed class PeopleThemeLanguagesMigrationTests(PostgresFixture postgres)
         // Empty: the test rolls the migration back.
         using var database = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         var contexts = database.CreateContexts();
-        var library = new Library { Name = "Shows", Type = LibraryTypeNames.Shows, CreatedAt = T0 };
+        var library = new Library { Name = "Shows", Type = VideoTypeNames.Shows, CreatedAt = T0 };
         var both = Movie(library.Id, "Both", 1, VideoKinds.Show);
         var tvthemes = Movie(library.Id, "TvThemes", 2, VideoKinds.Show);
         var languageOnly = Movie(library.Id, "LanguageOnly", 3, VideoKinds.Show);
@@ -120,12 +120,12 @@ public sealed class PeopleThemeLanguagesMigrationTests(PostgresFixture postgres)
             db.Items.AddRange(both, tvthemes, languageOnly);
             db.Users.Add(user);
             db.ItemThemes.AddRange(
-                new ItemTheme { ItemId = both.Id, State = ThemeState.Downloaded, SourceName = ItemTheme.TvThemesSourceName, Path = "1.mp3", Size = 1, UpdatedAt = T0 },
+                new ItemTheme { ItemId = both.Id, State = ThemeState.Downloaded, SourceName = ItemTheme.LegacyTvThemesSourceName, Path = "1.mp3", Size = 1, UpdatedAt = T0 },
                 new ItemTheme { ItemId = both.Id, State = ThemeState.Local, SourceName = ItemTheme.LocalSourceName, Path = "/shows/Both/theme.mp3", Size = 2, UpdatedAt = T0.AddHours(1) },
                 new ItemTheme { ItemId = both.Id, Language = "de", State = ThemeState.Local, SourceName = ItemTheme.LocalSourceName, Path = "/shows/Both/theme.de.mp3", Size = 3, UpdatedAt = T0 },
-                new ItemTheme { ItemId = tvthemes.Id, State = ThemeState.Missing, SourceName = ItemTheme.TvThemesSourceName, Path = "2.mp3", UpdatedAt = T0.AddHours(2) },
+                new ItemTheme { ItemId = tvthemes.Id, State = ThemeState.Missing, SourceName = ItemTheme.LegacyTvThemesSourceName, Path = "2.mp3", UpdatedAt = T0.AddHours(2) },
                 new ItemTheme { ItemId = tvthemes.Id, State = ThemeState.Downloaded, SourceName = "addon.x:main", Path = "abc.mp3", Size = 4, UpdatedAt = T0 },
-                new ItemTheme { ItemId = languageOnly.Id, Language = "ja", State = ThemeState.Downloaded, SourceName = ItemTheme.TvThemesSourceName, Path = "3.mp3", Size = 5, UpdatedAt = T0 });
+                new ItemTheme { ItemId = languageOnly.Id, Language = "ja", State = ThemeState.Downloaded, SourceName = ItemTheme.LegacyTvThemesSourceName, Path = "3.mp3", Size = 5, UpdatedAt = T0 });
             both.OriginalLanguage = "ja";
             await db.SaveChangesAsync(Ct);
 
@@ -147,7 +147,7 @@ public sealed class PeopleThemeLanguagesMigrationTests(PostgresFixture postgres)
         Assert.Equal(
             [
                 (both.Id, (string?)null, ThemeState.Local, ItemTheme.LocalSourceName, "/shows/Both/theme.mp3", (long?)2, T0.AddHours(1)),
-                (tvthemes.Id, null, ThemeState.Missing, ItemTheme.TvThemesSourceName, "2.mp3", null, T0.AddHours(2)),
+                (tvthemes.Id, null, ThemeState.Missing, ItemTheme.LegacyTvThemesSourceName, "2.mp3", null, T0.AddHours(2)),
             ],
             rows.Select(t => (t.ItemId, t.Language, t.State, t.SourceName, t.Path, t.Size, t.UpdatedAt)));
         Assert.Null((await check.Items.AsNoTracking().SingleAsync(i => i.Id == both.Id, Ct)).OriginalLanguage);
@@ -159,7 +159,7 @@ public sealed class PeopleThemeLanguagesMigrationTests(PostgresFixture postgres)
     {
         using var database = await TestDatabase.CreateAsync(kind, postgres, Ct);
         var contexts = database.CreateContexts();
-        var library = new Library { Name = "Movies", Type = LibraryTypeNames.Movies, CreatedAt = T0 };
+        var library = new Library { Name = "Movies", Type = VideoTypeNames.Movies, CreatedAt = T0 };
         var movie = Movie(library.Id, "Movie", 1);
         ItemTheme Row(string source, string? language) =>
             new() { ItemId = movie.Id, Language = language, State = ThemeState.Local, SourceName = source, Path = $"/{source}/{language}", UpdatedAt = T0 };
@@ -168,8 +168,8 @@ public sealed class PeopleThemeLanguagesMigrationTests(PostgresFixture postgres)
             db.Libraries.Add(library);
             db.Items.Add(movie);
             db.ItemThemes.AddRange(
-                Row(ItemTheme.LocalSourceName, null), Row(ItemTheme.TvThemesSourceName, null),
-                Row(ItemTheme.LocalSourceName, "de"), Row(ItemTheme.LocalSourceName, "en"), Row(ItemTheme.TvThemesSourceName, "de"));
+                Row(ItemTheme.LocalSourceName, null), Row(ItemTheme.LegacyTvThemesSourceName, null),
+                Row(ItemTheme.LocalSourceName, "de"), Row(ItemTheme.LocalSourceName, "en"), Row(ItemTheme.LegacyTvThemesSourceName, "de"));
             await db.SaveChangesAsync(Ct);
         }
 

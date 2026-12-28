@@ -47,9 +47,10 @@ public static class ThemeSelection
     {
         if (sourceName == ItemTheme.LocalSourceName)
             return -1;
+        var registered = ItemTheme.IsTvThemes(sourceName) ? ItemTheme.TvThemesSourceName : sourceName;
         for (var i = 0; i < sourceOrder.Count; i++)
         {
-            if (string.Equals(sourceOrder[i], sourceName, StringComparison.Ordinal))
+            if (string.Equals(sourceOrder[i], registered, StringComparison.Ordinal))
                 return i;
         }
         return int.MaxValue;

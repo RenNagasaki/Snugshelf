@@ -90,6 +90,7 @@
             ]
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },
@@ -201,6 +202,7 @@
             "home-carousel",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -320,6 +322,7 @@
             "progress",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -432,6 +435,7 @@
             "item-state",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -476,6 +480,7 @@
           "staleOn": [
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -588,6 +593,7 @@
             "item",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -700,6 +706,7 @@
             "item",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -768,6 +775,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },
@@ -848,6 +856,7 @@
             "home-carousel",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -940,6 +949,7 @@
             "progress",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -1020,6 +1030,7 @@
             "item-state",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -1064,6 +1075,7 @@
           "staleOn": [
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -1144,6 +1156,7 @@
             "item",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -1224,6 +1237,7 @@
             "item",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -1293,6 +1307,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },
@@ -1373,6 +1388,7 @@
             "home-carousel",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -1465,6 +1481,7 @@
             "progress",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -1545,6 +1562,7 @@
             "item-state",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -1589,6 +1607,7 @@
           "staleOn": [
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -1669,6 +1688,7 @@
             "item",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -1749,6 +1769,7 @@
             "item",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -1818,6 +1839,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },
@@ -1898,6 +1920,7 @@
             "home-carousel",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -1990,6 +2013,7 @@
             "progress",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -2070,6 +2094,7 @@
             "item-state",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -2114,6 +2139,7 @@
           "staleOn": [
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -2194,6 +2220,7 @@
             "item",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -2274,6 +2301,7 @@
             "item",
             "home-shelves",
             "user-blocks",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {

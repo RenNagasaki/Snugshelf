@@ -165,7 +165,7 @@ public sealed class LibraryBrowseTests(PostgresFixture postgres)
 
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var updated = await host.ReadAsync<LibraryView>(await host.SendAsync(HttpMethod.Put, $"/libraries/{movies.Id}",
-            new { name = "Movies", folders = new[] { host.Folder("movies") }, settings = new { Anime = true } }));
+            new { name = "Movies", folders = new[] { host.Folder("movies") }, settings = new { anime = true } }));
         Assert.True(updated.Settings["Anime"]!.GetValue<bool>());
         var read = await host.ReadAsync<LibraryView>(await host.SendAsync(HttpMethod.Get, $"/libraries/{movies.Id}"));
         Assert.True(read.Settings["Anime"]!.GetValue<bool>());

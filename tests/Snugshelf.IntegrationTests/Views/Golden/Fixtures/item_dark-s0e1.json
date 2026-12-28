@@ -149,6 +149,7 @@
           },
           "staleOn": [
             "item:{dark-s0e1}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -197,6 +198,7 @@
           },
           "staleOn": [
             "item-state:{dark-s0e1}",
+            "addons-changed",
             "user-language"
           ],
           "focus": "initial"
@@ -310,6 +312,7 @@
           },
           "staleOn": [
             "item:{dark-s0e1}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -356,6 +359,7 @@
           },
           "staleOn": [
             "item-state:{dark-s0e1}",
+            "addons-changed",
             "user-language"
           ],
           "focus": "initial"
@@ -469,6 +473,7 @@
           },
           "staleOn": [
             "item:{dark-s0e1}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -515,6 +520,7 @@
           },
           "staleOn": [
             "item-state:{dark-s0e1}",
+            "addons-changed",
             "user-language"
           ],
           "focus": "initial"
@@ -628,6 +634,7 @@
           },
           "staleOn": [
             "item:{dark-s0e1}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -674,6 +681,7 @@
           },
           "staleOn": [
             "item-state:{dark-s0e1}",
+            "addons-changed",
             "user-language"
           ],
           "focus": "initial"

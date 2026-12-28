@@ -94,7 +94,8 @@ public sealed class HousekeepingTests(PostgresFixture postgres)
 
         await using var check = await h.ContextAsync();
         Assert.Equal(new[] { "open", "young" }, (await check.AdminNotices.Select(n => n.Code).ToListAsync(Ct)).Order(StringComparer.Ordinal));
-        Assert.Equal(new[] { ids["fresh"], ids["ipv4"], ids["ipv6"], ids["kept-180"] }.Order(), (await check.SecurityAudits.Select(a => a.Id).ToListAsync(Ct)).Order());
+        var bundleInstall = await check.SecurityAudits.Where(a => a.Kind == SecurityAuditKind.AddonInstalled).Select(a => a.Id).SingleAsync(Ct);
+        Assert.Equal(new[] { ids["fresh"], ids["ipv4"], ids["ipv6"], ids["kept-180"], bundleInstall }.Order(), (await check.SecurityAudits.Select(a => a.Id).ToListAsync(Ct)).Order());
         var ipv4 = await check.SecurityAudits.SingleAsync(a => a.Id == ids["ipv4"], Ct);
         Assert.Equal("203.0.113.0/24", ipv4.Ip);
         Assert.Equal("{\"count\":2,\"reason\":\"credentials\"}", ipv4.Detail);
@@ -219,7 +220,7 @@ public sealed class HousekeepingTests(PostgresFixture postgres)
     public async Task Steps_under_scan_locks_skip_tonight_while_a_library_is_busy(DatabaseKind kind)
     {
         await using var h = await HousekeepingHost.StartAsync(kind, postgres);
-        var library = new Library { Name = "Films", Type = LibraryTypeNames.Movies, CreatedAt = h.Now };
+        var library = new Library { Name = "Films", Type = VideoTypeNames.Movies, CreatedAt = h.Now };
         var item = new Item { LibraryId = library.Id, Kind = VideoKinds.Movie, Title = "A", SortTitle = "A", AddedAt = h.Now, UpdatedAt = h.Now };
         var tombstone = new MediaVersion { ItemId = item.Id, RemovedAt = h.Now - TimeSpan.FromDays(1) };
         tombstone.Files.Add(new MediaFile { Path = "/media/a.mkv", Size = 1, MTime = h.Now });
@@ -272,7 +273,7 @@ public sealed class HousekeepingTests(PostgresFixture postgres)
     public async Task People_seen_by_Discover_stay_30_days_without_credits(DatabaseKind kind)
     {
         await using var h = await HousekeepingHost.StartAsync(kind, postgres);
-        var library = new Library { Name = "Films", Type = LibraryTypeNames.Movies, CreatedAt = h.Now };
+        var library = new Library { Name = "Films", Type = VideoTypeNames.Movies, CreatedAt = h.Now };
         var item = new Item { LibraryId = library.Id, Kind = VideoKinds.Movie, Title = "A", SortTitle = "A", AddedAt = h.Now, UpdatedAt = h.Now };
         var cutoff = h.Now - HousekeepingPeriods.DiscoverPeople;
         var stale = new Person { Name = "Stale", NameKey = "stale", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "1", CatalogueSeenAt = cutoff - Minute };
@@ -300,7 +301,7 @@ public sealed class HousekeepingTests(PostgresFixture postgres)
     public async Task A_refresh_linking_a_genre_while_the_orphan_step_waits_keeps_the_link(DatabaseKind kind)
     {
         await using var h = await HousekeepingHost.StartAsync(kind, postgres, lockWait: TimeSpan.FromSeconds(20));
-        var library = new Library { Name = "Films", Type = LibraryTypeNames.Movies, CreatedAt = h.Now };
+        var library = new Library { Name = "Films", Type = VideoTypeNames.Movies, CreatedAt = h.Now };
         var item = new Item { LibraryId = library.Id, Kind = VideoKinds.Movie, Title = "A", SortTitle = "A", AddedAt = h.Now, UpdatedAt = h.Now };
         var genre = new Genre { Name = "Western", NameKey = "western" };
         await h.SeedAsync(db =>
@@ -332,7 +333,7 @@ public sealed class HousekeepingTests(PostgresFixture postgres)
     public async Task The_newest_library_delete_of_a_deleting_library_stays_so_a_restart_does_not_resume(DatabaseKind kind)
     {
         await using var h = await HousekeepingHost.StartAsync(kind, postgres);
-        var library = new Library { Name = "Old films", Type = LibraryTypeNames.Movies, CreatedAt = h.Now - TimeSpan.FromDays(60), DeletingAt = h.Now - TimeSpan.FromDays(45) };
+        var library = new Library { Name = "Old films", Type = VideoTypeNames.Movies, CreatedAt = h.Now - TimeSpan.FromDays(60), DeletingAt = h.Now - TimeSpan.FromDays(45) };
         var older = LibraryDelete(library.Id, h.Now - TimeSpan.FromDays(45));
         var newest = LibraryDelete(library.Id, h.Now - TimeSpan.FromDays(31));
         await h.SeedAsync(db =>

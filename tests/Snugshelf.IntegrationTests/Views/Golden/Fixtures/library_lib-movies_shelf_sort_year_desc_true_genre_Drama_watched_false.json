@@ -90,6 +90,7 @@
             ]
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },
@@ -218,6 +219,7 @@
           },
           "staleOn": [
             "library-changed:{lib-movies}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -327,6 +329,7 @@
           "staleOn": [
             "library-changed:{lib-movies}",
             "item-state",
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -409,6 +412,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },
@@ -519,6 +523,7 @@
           },
           "staleOn": [
             "library-changed:{lib-movies}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -599,6 +604,7 @@
           "staleOn": [
             "library-changed:{lib-movies}",
             "item-state",
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -672,6 +678,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },
@@ -782,6 +789,7 @@
           },
           "staleOn": [
             "library-changed:{lib-movies}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -862,6 +870,7 @@
           "staleOn": [
             "library-changed:{lib-movies}",
             "item-state",
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -935,6 +944,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },
@@ -1045,6 +1055,7 @@
           },
           "staleOn": [
             "library-changed:{lib-movies}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -1125,6 +1136,7 @@
           "staleOn": [
             "library-changed:{lib-movies}",
             "item-state",
+            "addons-changed",
             "user-language"
           ],
           "empty": {

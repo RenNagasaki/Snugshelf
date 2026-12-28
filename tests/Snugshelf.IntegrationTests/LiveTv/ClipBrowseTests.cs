@@ -25,7 +25,7 @@ public sealed class ClipBrowseTests(PostgresFixture postgres)
 
     private static async Task<Setup> SeedAsync(ItemHost host)
     {
-        var clips = await host.CreateLibraryAsync("A Filler", LibraryTypeNames.Clips, host.Folder("filler"), new { defaultAgeRating = 0 });
+        var clips = await host.CreateLibraryAsync("A Filler", VideoTypeNames.Clips, host.Folder("filler"), new { defaultAgeRating = 0 });
         var movies = await host.CreateLibraryAsync("B Movies", ItemHost.Movies, host.Folder("movies"));
         var clipFile = Path.Combine(clips.Folders[0].Path, "Shared Title.mkv");
         var movieFile = Path.Combine(movies.Folders[0].Path, "Shared Title.mkv");

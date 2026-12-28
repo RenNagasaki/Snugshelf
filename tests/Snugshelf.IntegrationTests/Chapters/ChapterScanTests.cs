@@ -5,6 +5,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Scanning;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Scanning.Probing;
 
 namespace Snugshelf.IntegrationTests.Chapters;
@@ -61,7 +62,7 @@ public sealed class ChapterScanTests(PostgresFixture postgres)
         var without = ScanHarness.Write(root, "Ronin (1998)/Ronin (1998).mkv");
         var unreadable = ScanHarness.Write(root, "Alien (1979)/Alien (1979).mkv");
         h.Probe.Override = path => path == with ? Result(Two) : path == without ? Result([]) : null;
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
 
         await h.ScanAsync(library.Id);
 
@@ -82,7 +83,7 @@ public sealed class ChapterScanTests(PostgresFixture postgres)
         var cd1 = ScanHarness.Write(root, "Heat (1995)/Heat (1995) - cd1.mkv");
         var cd2 = ScanHarness.Write(root, "Heat (1995)/Heat (1995) - cd2.mkv");
         h.Probe.Override = _ => Result(Two);
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
         var cd1Before = await RowsAsync(h, cd1);
         Assert.Equal(Values(Two), Values(cd1Before));
@@ -111,7 +112,7 @@ public sealed class ChapterScanTests(PostgresFixture postgres)
         var root = h.Folder("movies");
         var file = ScanHarness.Write(root, "Heat (1995)/Heat (1995).mkv");
         h.Probe.Override = _ => Result(Two);
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
         Assert.Equal(2, (await RowsAsync(h, file)).Count);
 
@@ -131,7 +132,7 @@ public sealed class ChapterScanTests(PostgresFixture postgres)
         var root = h.Folder("movies");
         var file = ScanHarness.Write(root, "Heat (1995)/Heat (1995).mkv");
         h.Probe.Override = _ => Result(Two);
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
         var before = await RowsAsync(h, file);
 
@@ -153,7 +154,7 @@ public sealed class ChapterScanTests(PostgresFixture postgres)
         var file = ScanHarness.Write(root, "Heat (1995)/Heat (1995).mkv");
         ScanHarness.Write(root, "Ronin (1998)/Ronin (1998).mkv");
         h.Probe.Override = _ => Result(Two);
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
         var before = await RowsAsync(h, file);
 

@@ -5,6 +5,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../Shared/VideoKinds.cs" Link="Shared/VideoKinds.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="../fixtures/age-ratings/cases.tsv" Link="fixtures/age-ratings.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -120,7 +120,8 @@ src/
   Snugshelf.Cleanup/            Lösch-Regeln, Kandidaten, Papierkorb
   Snugshelf.Integrations/       Sonarr/Radarr
   Snugshelf.Import/             Import der Wiedergabe-Historie (Plex)
-  Snugshelf.LibraryTypes.Video/ Bibliothekstypen Filme und Serien
+  Snugshelf.Addons.Abstractions/ Addon-Vertrag
+  Snugshelf.Addons.Video/       mitgeliefertes Addon: Bibliothekstypen Filme, Serien und Clips
 tests/                          je Projekt ein Testprojekt, Integrations- und Architekturtests
 web/                            WebUI
 deploy/                         Compose-Beispiele

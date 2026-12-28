@@ -150,11 +150,8 @@ public static class LibraryContentKinds
     }
 }
 
-/// <summary>The built-in library types of the video code (names stay until the video addon plan, D168 (3)).</summary>
+/// <summary>The names of the built-in library types (D168 (3)).</summary>
 public static class LibraryTypeNames
 {
-    public const string Movies = "movies";
-    public const string Shows = "shows";
-    public const string Clips = "clips";
     public const string YouTube = "youtube";
 }

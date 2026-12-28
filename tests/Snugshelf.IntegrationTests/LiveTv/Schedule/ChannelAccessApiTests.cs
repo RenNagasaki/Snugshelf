@@ -8,6 +8,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Tests;
 using Snugshelf.Streaming.LiveTv.Schedule.Api;
 
@@ -35,8 +36,8 @@ public sealed class ChannelAccessApiTests(PostgresFixture postgres)
     private static async Task<Scene> SceneAsync(LiveTvApiRig rig)
     {
         var seed = new ScheduleSeed();
-        var movies = seed.Library(LibraryTypeNames.Movies);
-        var clips = seed.Library(LibraryTypeNames.Clips);
+        var movies = seed.Library(VideoTypeNames.Movies);
+        var clips = seed.Library(VideoTypeNames.Clips);
         await rig.SaveAsync(seed);
         var owner = await rig.UserAsync(libraries: [movies.Id]);
         var young = await rig.UserAsync(maxAge: 12, libraries: [movies.Id, clips.Id]);

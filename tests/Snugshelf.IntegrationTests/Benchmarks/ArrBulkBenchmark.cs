@@ -186,7 +186,7 @@ public sealed class ArrBulkBenchmark(PostgresFixture postgres)
         }
         var library = await host.ReadAsync<LibraryView>(await host.SendAsync(HttpMethod.Post, "/libraries", new
         {
-            name = "bench", type = kind == ArrKind.Sonarr ? LibraryTypeNames.Shows : LibraryTypeNames.Movies, folders = new[] { root },
+            name = "bench", type = kind == ArrKind.Sonarr ? VideoTypeNames.Shows : VideoTypeNames.Movies, folders = new[] { root },
         }), HttpStatusCode.Created);
         while (arr.Requests.TryDequeue(out _))
         {

@@ -7,6 +7,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Core.LiveTv;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Streaming.LiveTv.Schedule;
 
 namespace Snugshelf.IntegrationTests.LiveTv.Schedule;
@@ -33,9 +34,9 @@ public sealed class DeterminismTests(PostgresFixture postgres)
     private static async Task<ExitScene> ExitSceneAsync(ScheduleRig rig)
     {
         var scene = new ScheduleScene();
-        var shows = scene.Library(LibraryTypeNames.Shows);
-        var movies = scene.Library(LibraryTypeNames.Movies);
-        var clips = scene.Library(LibraryTypeNames.Clips);
+        var shows = scene.Library(VideoTypeNames.Shows);
+        var movies = scene.Library(VideoTypeNames.Movies);
+        var clips = scene.Library(VideoTypeNames.Clips);
 
         var alpha = scene.Show(shows, "Alpha");
         var alphaOne = scene.Season(shows, alpha, 1);
@@ -263,7 +264,7 @@ public sealed class DeterminismTests(PostgresFixture postgres)
     {
         rig.Clock.Now = mondayStart;
         var scene = new ScheduleScene();
-        var movies = scene.Library(LibraryTypeNames.Movies);
+        var movies = scene.Library(VideoTypeNames.Movies);
         var channel = scene.Channel(rig.AdminId, mondayStart, zone, roundStartMinutes);
         var kolkata = zone == "Asia/Kolkata";
         scene.Entry(scene.Block(channel, kolkata ? ScheduleScene.EveryDay : ScheduleScene.MondayToSaturday, 0), ScheduleSourceKind.Movie,

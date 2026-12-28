@@ -39,7 +39,7 @@ public sealed class ScanTests(PostgresFixture postgres)
         ScanHarness.Write(root, "Inception (2010)/Featurettes/Making of.mkv");
         ScanHarness.Write(root, ".snugshelf-trash/Old (2001)/Old (2001).mkv");
         ScanHarness.Write(root, "Heat (1995).mp4");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
 
         var summary = await h.ScanAsync(library.Id);
 
@@ -77,7 +77,7 @@ public sealed class ScanTests(PostgresFixture postgres)
         var e1 = ScanHarness.Write(root, "Dark (2017)/Season 01/Dark - S01E01 - Secrets.mkv");
         ScanHarness.Write(root, "Dark (2017)/Season 01/Dark - S01E02 - Lies.mkv");
         var e3 = ScanHarness.Write(root, "Dark (2017)/Season 02/Dark - S02E01 - Beginnings and Endings.mkv");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Shows, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Shows, root);
         await h.ScanAsync(library.Id);
 
         await using (var db = await h.ContextAsync())
@@ -146,7 +146,7 @@ public sealed class ScanTests(PostgresFixture postgres)
         var root = h.Folder("movies");
         for (var i = 0; i < 60; i++)
             ScanHarness.Write(root, $"Movie {i} ({1990 + (i % 30)})/Movie {i} ({1990 + (i % 30)}).mkv");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
 
         // Ein neuer Ordner mit eigenem Erst-Scan, dann verschwindet der alte Bestand (z. B. Platte ausgehängt, Ordner leer).
@@ -181,7 +181,7 @@ public sealed class ScanTests(PostgresFixture postgres)
         var root = h.Folder("shows");
         ScanHarness.Write(root, "Dark (2017)/Season 01/Dark - S01E01.mkv");
         ScanHarness.Write(root, "Andor (2022)/Season 01/Andor - S01E01.mkv");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Shows, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Shows, root);
 
         // Teil-Scan: liest nur seinen Ordner, setzt InitialScanCompletedAt nie, zählt aber als Erst-Scan (MTime).
         var partial = await h.ScanAsync(library.Id, Path.Combine(root, "Dark (2017)"));
@@ -221,7 +221,7 @@ public sealed class ScanTests(PostgresFixture postgres)
         ScanHarness.Write(root, "Heat (1995)/Heat (1995).mkv");
         var today = ScanHarness.Start.AddHours(-2);
         h.Arr.Dates[withArr] = today;
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await AddInstancesAsync(h, ArrKind.Radarr);
 
         await h.ScanAsync(library.Id);
@@ -260,8 +260,8 @@ public sealed class ScanTests(PostgresFixture postgres)
         var clip = ScanHarness.Write(clips, "idents/logo.mkv");
         h.Arr.Dates[movie] = ScanHarness.Start.AddHours(-2);
         h.Arr.Dates[clip] = ScanHarness.Start.AddHours(-2);
-        var moviesLibrary = await h.CreateLibraryAsync(LibraryTypeNames.Movies, movies);
-        var clipsLibrary = await h.CreateLibraryAsync(LibraryTypeNames.Clips, clips);
+        var moviesLibrary = await h.CreateLibraryAsync(VideoTypeNames.Movies, movies);
+        var clipsLibrary = await h.CreateLibraryAsync(VideoTypeNames.Clips, clips);
         await AddInstancesAsync(h, ArrKind.Sonarr);
 
         await h.ScanAsync(moviesLibrary.Id);
@@ -299,7 +299,7 @@ public sealed class ScanTests(PostgresFixture postgres)
             [alien] = start.AddHours(-4),
             [brazil] = new(1985, 1, 1, 0, 0, 0, TimeSpan.Zero),
         });
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await AddInstancesAsync(h, ArrKind.Radarr);
         await AddDateServicesAsync(h);
 
@@ -379,7 +379,7 @@ public sealed class ScanTests(PostgresFixture postgres)
         await using var h = await ScanHarness.StartAsync(kind, postgres);
         var root = h.Folder("movies");
         ScanHarness.Write(root, "Dune (2021)/Dune (2021).mkv");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
 
         Directory.Delete(root, recursive: true);
@@ -398,7 +398,7 @@ public sealed class ScanTests(PostgresFixture postgres)
         await using var h = await ScanHarness.StartAsync(kind, postgres);
         var root = h.Folder("movies");
         ScanHarness.Write(root, "Dune (2021)/Dune (2021).mkv");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         using var client = h.Host.CreateClient();
         var admin = Guid.CreateVersion7();
 
@@ -435,7 +435,7 @@ public sealed class ScanTests(PostgresFixture postgres)
     {
         await using var h = await ScanHarness.StartAsync(kind, postgres);
         var root = h.Folder("movies");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await using (var db = await h.ContextAsync())
             await db.Libraries.Where(l => l.Id == library.Id).ExecuteUpdateAsync(s => s.SetProperty(l => l.DeletingAt, ScanHarness.Start), Ct);
 
@@ -462,7 +462,7 @@ public sealed class ScanTests(PostgresFixture postgres)
                     ScanHarness.Write(root, $"Show {show} (2000)/Season {season:00}/Show {show} - S{season:00}E{episode:00} - Title.mkv");
             }
         }
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Shows, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Shows, root);
 
         var watch = Stopwatch.StartNew();
         var summary = await h.ScanAsync(library.Id);

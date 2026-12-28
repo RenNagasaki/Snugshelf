@@ -1,12 +1,13 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.Primitives;
 using Snugshelf.Server.Addons.Hosting;
+using Snugshelf.Server.Addons.Loading;
 
 namespace Snugshelf.Server.Addons.Registries;
 
 /// <summary>
-/// The host registries of the addons loaded in start step 8a (ADDONS.md 3): open while the loader commits addons in id
-/// order, sealed before step 15 marks the start complete. Every catalog the core asks (jobs, locks, client events,
+/// The host registries of the addons loaded in start step 8a (ADDONS.md 3): open while the loader commits addons in
+/// <see cref="AddonLoadOrder"/>, sealed before step 15 marks the start complete. Every catalog the core asks (jobs, locks, client events,
 /// merge policies, lifecycle callbacks, export parts, steps, hubs, health, endpoints) reads the committed addons here.
 /// </summary>
 public sealed class AddonRegistry : IAsyncDisposable
@@ -18,7 +19,7 @@ public sealed class AddonRegistry : IAsyncDisposable
     private ImmutableDictionary<string, bool> _enabledAtStart = ImmutableDictionary<string, bool>.Empty;
     private int _disposed;
 
-    /// <summary>The loaded addons in addon id order.</summary>
+    /// <summary>The loaded addons in <see cref="AddonLoadOrder"/>: first-party addons first, each group by addon id.</summary>
     public IReadOnlyList<LoadedAddon> Addons => _addons;
 
     public bool IsSealed => _sealed.IsCancellationRequested;
@@ -31,12 +32,12 @@ public sealed class AddonRegistry : IAsyncDisposable
 
     public LoadedAddon? Find(string addonId) => _addons.FirstOrDefault(a => string.Equals(a.Id, addonId, StringComparison.Ordinal));
 
-    /// <summary>The library types of the loaded addons with their owner, by addon id and registration order.</summary>
+    /// <summary>The library types of the loaded addons with their owner, in the order of <see cref="Addons"/> and registration order.</summary>
     public IReadOnlyList<(LoadedAddon Addon, AddonLibraryType Type)> LibraryTypes =>
         [.. _addons.SelectMany(a => a.Named.LibraryTypes.Select(t => (a, t)))];
 
     /// <summary>
-    /// The metadata providers of the loaded addons with their owner, by addon id and registration order, without the
+    /// The metadata providers of the loaded addons with their owner, in the order of <see cref="Addons"/> and registration order, without the
     /// providers <see cref="RefuseMetadataProviders"/> left out.
     /// </summary>
     public IReadOnlyList<(LoadedAddon Addon, AddonMetadataProvider Provider)> MetadataProviders =>
@@ -45,7 +46,7 @@ public sealed class AddonRegistry : IAsyncDisposable
     /// <summary>The addon metadata providers left out because their key owner names no registered provider.</summary>
     public IReadOnlyList<AddonKeyOwnerRefusal> RefusedMetadataProviders => _refused;
 
-    /// <summary>The catalogue providers of the loaded addons with their owner, by addon id and registration order.</summary>
+    /// <summary>The catalogue providers of the loaded addons with their owner, in the order of <see cref="Addons"/> and registration order.</summary>
     public IReadOnlyList<(LoadedAddon Addon, AddonCatalogueProvider Provider)> CatalogueProviders =>
         [.. _addons.SelectMany(a => a.Named.CatalogueProviders.Select(p => (a, p)))];
 
@@ -80,7 +81,7 @@ public sealed class AddonRegistry : IAsyncDisposable
             ThrowIfSealed();
             if (Find(addon.Id) is not null)
                 throw new InvalidOperationException($"Addon {addon.Id} is already loaded.");
-            _addons = [.. _addons.Add(addon).OrderBy(a => a.Id, StringComparer.Ordinal)];
+            _addons = [.. _addons.Add(addon).OrderBy(a => a.Id, AddonLoadOrder.Instance)];
         }
     }
 

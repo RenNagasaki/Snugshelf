@@ -276,7 +276,7 @@ public sealed class AddonStoreLifecycleTests(PostgresFixture postgres)
     private static async Task<(Guid Library, Guid From, Guid Into, Guid User)> SeedMergeAsync(SnugshelfDbContextFactory contexts)
     {
         await using var db = contexts.CreateDbContext();
-        var library = new Library { Name = "Movies", Type = LibraryTypeNames.Movies, CreatedAt = T0 };
+        var library = new Library { Name = "Movies", Type = VideoTypeNames.Movies, CreatedAt = T0 };
         var user = new User { Name = "anna", NameKey = "ANNA", CreatedAt = T0 };
         Item Movie(string title) => new()
         {

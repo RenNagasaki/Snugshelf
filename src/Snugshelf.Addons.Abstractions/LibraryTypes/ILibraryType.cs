@@ -4,7 +4,7 @@ namespace Snugshelf.Addons.Abstractions.LibraryTypes;
 
 /// <summary>
 /// A library type (contract 1.3.0, ADDONS.md 1.1 and 5.2), registered with <c>IAddonBuilder.AddLibraryType</c> and listed
-/// in the manifest's <c>contributes.libraryTypes</c>; the built-in video types implement it too. The host reads
+/// in the manifest's <c>contributes.libraryTypes</c>; the types that ship with the server implement it too. The host reads
 /// <see cref="Kinds"/> once at load; the type name, its kinds and its label (translation <c>libraryTypes.&lt;name&gt;</c>,
 /// <c>en</c> required) are fixed for the whole start. Resolved once as a singleton from the addon's provider; every member
 /// is a pure function without file access.

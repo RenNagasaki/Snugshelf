@@ -6,6 +6,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Arr;
 
@@ -29,7 +30,7 @@ public sealed class ArrTargetTests(PostgresFixture postgres)
     {
         await using var running = await ArrTestHost.StartAsync(kind, postgres);
         var movies = running.Folder("movies");
-        await running.CreateLibraryAsync(LibraryTypeNames.Movies, movies);
+        await running.CreateLibraryAsync(VideoTypeNames.Movies, movies);
         var radarr = (await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr.test", new ArrMapping("/movies", movies))).Instance;
         var radarr4k = (await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr4k.test", new ArrMapping("/movies", movies))).Instance;
 
@@ -81,7 +82,7 @@ public sealed class ArrTargetTests(PostgresFixture postgres)
     {
         await using var running = await ArrTestHost.StartAsync(DatabaseKind.Sqlite, postgres);
         var tv = running.Folder("tv");
-        await running.CreateLibraryAsync(LibraryTypeNames.Shows, tv);
+        await running.CreateLibraryAsync(VideoTypeNames.Shows, tv);
         var sonarr = (await running.CreateInstanceAsync(ArrKind.Sonarr, new ArrMapping("/tv", tv))).Instance;
         var radarr = (await running.CreateInstanceAsync(ArrKind.Radarr)).Instance;
         async Task<(HttpStatusCode, string)> Post(Guid instance, object body) =>

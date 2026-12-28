@@ -131,6 +131,7 @@
           },
           "staleOn": [
             "item:{dark-s0}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -179,6 +180,7 @@
           },
           "staleOn": [
             "item-state:{dark-s0}",
+            "addons-changed",
             "user-language"
           ],
           "focus": "initial"
@@ -294,6 +296,7 @@
           "staleOn": [
             "item-state",
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -398,6 +401,7 @@
           },
           "staleOn": [
             "item:{dark-s0}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -444,6 +448,7 @@
           },
           "staleOn": [
             "item-state:{dark-s0}",
+            "addons-changed",
             "user-language"
           ],
           "focus": "initial"
@@ -525,6 +530,7 @@
           "staleOn": [
             "item-state",
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -629,6 +635,7 @@
           },
           "staleOn": [
             "item:{dark-s0}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -675,6 +682,7 @@
           },
           "staleOn": [
             "item-state:{dark-s0}",
+            "addons-changed",
             "user-language"
           ],
           "focus": "initial"
@@ -756,6 +764,7 @@
           "staleOn": [
             "item-state",
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -860,6 +869,7 @@
           },
           "staleOn": [
             "item:{dark-s0}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -906,6 +916,7 @@
           },
           "staleOn": [
             "item-state:{dark-s0}",
+            "addons-changed",
             "user-language"
           ],
           "focus": "initial"
@@ -987,6 +998,7 @@
           "staleOn": [
             "item-state",
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {

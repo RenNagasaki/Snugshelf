@@ -75,6 +75,7 @@ public static class MetadataModule
         services.AddSingleton<IHomeHub, FeaturedHub>();
         services.AddSingleton<IHomeHub, WatchlistHub>();
         services.AddSingleton<IHomeSeedSource, RandomHomeSeedSource>();
+        services.AddSingleton<Discover.SharedProviderCalls>();
         services.AddSingleton<Discover.ITitleDetailsCache, Discover.TitleDetailsCache>();
         services.AddSingleton<ItemExtrasService>();
         services.AddSingleton<Similar.SimilarItemsService>();

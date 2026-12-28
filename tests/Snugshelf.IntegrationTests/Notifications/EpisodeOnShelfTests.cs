@@ -29,7 +29,7 @@ public sealed class EpisodeOnShelfTests(PostgresFixture postgres)
         using var subscription = h.Host.Services.GetRequiredService<IEventBus>().Subscribe<ItemsCreated>(created.Enqueue);
         var root = h.Folder("shows");
         ScanHarness.Write(root, "Dark (2017)/Season 01/Dark - S01E01.mkv");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Shows, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Shows, root);
         await h.ScanAsync(library.Id);
 
         Guid show;

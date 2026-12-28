@@ -75,7 +75,7 @@ internal static class SettingsTabs
 /// <summary>
 /// Adds the settings tabs of the available addons to the switcher of every built-in settings view (it replaces each
 /// section <see cref="SettingsTabs"/> built) and builds the switcher of the addon settings tabs: the built-in tabs, then
-/// the addon tabs by addon id and registration order, each labelled with its document's title (a tab that fails or
+/// the addon tabs in load order, each labelled with its document's title (a tab that fails or
 /// answers no document is left out). Nothing changes while no loaded addon contributes settings tabs.
 /// </summary>
 public sealed class SettingsSwitcher(ViewDispatch dispatch, IServerTexts texts) : ISettingsSwitcher, IViewDecorator

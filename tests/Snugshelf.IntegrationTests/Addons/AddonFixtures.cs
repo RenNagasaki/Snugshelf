@@ -58,6 +58,9 @@ internal static class AddonFixtures
         return folder;
     }
 
+    /// <summary>The first-party addon every test host loads first (<c>TestFirstPartyBundle.Default</c>).</summary>
+    public const string VideoId = "snugshelf.video";
+
     /// <summary>Copies the fixture and writes its state row (enabled unless told otherwise).</summary>
     public static async Task InstallAsync(TestDatabase db, AddonFixture fixture, bool enabled = true, int storeSchemaVersion = 0,
         bool restorePending = false)

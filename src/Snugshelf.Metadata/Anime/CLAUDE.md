@@ -6,7 +6,7 @@
   `Retry-After` (default 1 min) and fails this one with `AniListUnavailableException`.
 - **Seasons** (`AnimeSeasons.Current`): January and February WINTER, then three months per season; December is WINTER of
   the next year. Library setting `Anime` (`AnimeLibrarySetting`, only JSON `true` is on), validated by
-  `LibraryTypes.Video/AnimeSettingsValidator` (bool, movies and shows only), never filtered in SQL.
+  `Snugshelf.Addons.Video/Types/AnimeSettingsValidator` (bool, movies and shows only), never filtered in SQL.
 - **Fribb mapping** (`AnimeMappingStore`): `anime-list-full.json` under `{Paths:Cache}/anime/`. Only a file that parses as
   a JSON array with at least one TMDB id replaces the stored one (temp file, then move), so a failed or broken download
   keeps the last good file. `themoviedb_id` is `{ "tv": n }` or `{ "movie": [n, ...] }` (first id); a plain number has no

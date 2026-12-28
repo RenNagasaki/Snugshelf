@@ -36,7 +36,7 @@ public sealed record AddonNamedTypes(
 /// <summary>A library type of an addon as read at load: the singleton instance and its kinds.</summary>
 public sealed record AddonLibraryType(string Name, ILibraryType Type, IReadOnlyList<KindDescriptor> Kinds);
 
-/// <summary>What an addon's contributions may not take: the built-in names and the addons committed before it (id order).</summary>
+/// <summary>What an addon's contributions may not take: the built-in names and the addons committed before it (<see cref="AddonLoadOrder"/>).</summary>
 public sealed record AddonTakenNames(BuiltInContributionNames BuiltIns, IReadOnlyList<LoadedAddon> Earlier)
 {
     public static AddonTakenNames None { get; } = new(new BuiltInContributionNames([], [], [], []), []);
@@ -150,7 +150,7 @@ public static partial class AddonContributionValidator
         CheckEndpoints(contributions.Endpoints);
         var libraryTypes = CheckLibraryTypes(contributions.LibraryTypes, services, texts, taken);
         CheckViews(manifest.Id, contributions, libraryTypes, taken.BuiltIns);
-        var (metadataProviders, catalogueProviders) = CheckProviders(contributions, services, texts, taken, libraryTypes);
+        var (metadataProviders, catalogueProviders) = CheckProviders(contributions, services, texts, taken);
         var (requestBackends, mediaManagers) = CheckServices(contributions, services, texts);
         var importSources = CheckImports(contributions, texts);
         var feedSource = CheckFeeds(contributions, services, texts, taken, libraryTypes);

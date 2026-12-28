@@ -5,7 +5,7 @@ events `notification` and `notification-prefs` in `src/Snugshelf.Core/Events/Not
 
 - **Kinds (D168):** `INotificationKinds` (Core) is the registry: `NotificationKinds.Core` (recommendation, request-available,
   episode-on-shelf, episode-aired, feed-entry, youtube-video) then `<addonId>:<name>` of the addons `IAddonAvailability` counts for
-  `notificationKinds`, by addon id and registration order (`Server/Addons/Registries/AddonNotificationKinds`, asked per
+  `notificationKinds`, in load and registration order (`Server/Addons/Registries/AddonNotificationKinds`, asked per
   call, so a disabled addon's kinds drop out and come back without a restart). `CoreNotificationKinds` is the `TryAdd`
   default; `AddAddonNotificationKinds()` replaces it. `UserNotification.Kind` up to 200 characters (migration `WiderAddonKeys`).
 - **Publish:** `NotificationPublisher` (`INotificationPublisher`) refuses a kind outside the registry

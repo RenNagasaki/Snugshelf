@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash, createPublicKey, verify } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
@@ -18,6 +18,7 @@ const openApi = join(root, 'docs', 'api', 'openapi.json');
 const BUNDLE = ['addons', 'first-party'];
 const KEY_FILE = 'first-party-key.pub';
 const PACKAGE = 'snugshelf.fixture.snugaddon';
+const VIDEO_PACKAGE = 'snugshelf.video.snugaddon';
 
 function skipReason() {
   if ((process.env.VERIFY_LEVEL || 'full').toLowerCase() === 'quick') return 'VERIFY_LEVEL=quick (runs in the full check and in CI)';
@@ -29,8 +30,8 @@ if (skip) console.log(`first-party-pack.test.mjs skipped: ${skip}`);
 
 const cpus = Number(process.env.SNUGSHELF_BUILD_CPUS) || Math.max(1, Math.floor(availableParallelism() * 0.8));
 
-function dotnet(args, { expectFailure = false } = {}) {
-  const r = spawnSync('dotnet', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+function dotnet(args, { expectFailure = false, env = {} } = {}) {
+  const r = spawnSync('dotnet', args, { cwd: root, encoding: 'utf8', env: { ...process.env, ...env }, maxBuffer: 256 * 1024 * 1024 });
   const output = `${r.stdout ?? ''}${r.stderr ?? ''}`;
   const failed = r.status !== 0;
   if (failed !== expectFailure) {
@@ -39,8 +40,8 @@ function dotnet(args, { expectFailure = false } = {}) {
   return output;
 }
 
-function msbuild(verb, artifacts, properties) {
-  return [verb, serverProject, '-c', 'Debug', '--artifacts-path', artifacts, '-nologo', '-v', 'q', `-m:${cpus}`, '-nodeReuse:false',
+function msbuild(verb, artifacts, properties, project = serverProject) {
+  return [verb, project, '-c', 'Debug', '--artifacts-path', artifacts, '-nologo', '-v', 'q', `-m:${cpus}`, '-nodeReuse:false',
     ...Object.entries(properties).map(([k, v]) => `-p:${k}=${v}`)];
 }
 
@@ -80,6 +81,13 @@ export function signedText(files) {
     .map((line) => `${line}\n`).join('');
 }
 
+/** `<version>.c<8 hex>` over the packed files with the fixture's own addon.json, so before the version was stamped. */
+function suffixedVersion(version, packagePath) {
+  const files = readZip(readFileSync(packagePath));
+  files.set('addon.json', readFileSync(join(fixtureDir, 'addon.json')));
+  return `${version}.c${sha256(Buffer.from(signedText(files), 'utf8')).slice(0, 8)}`;
+}
+
 /** Asserts the package is signed by the public key file and returns its manifest. */
 function assertSignedBy(packagePath, publicKeyPath) {
   const files = readZip(readFileSync(packagePath));
@@ -104,6 +112,31 @@ function folderWith(base, file) {
   return hits[0];
 }
 
+/** A project outside the repository with the fixture's sources and one more packed file, `content.txt`. */
+function writeFixtureCopy(folder, properties = '') {
+  mkdirSync(folder);
+  const project = join(folder, 'FirstPartyCopy.csproj');
+  writeFileSync(join(folder, 'content.txt'), 'one\n');
+  writeFileSync(project, `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Snugshelf.Addons.Fixtures.FirstParty</AssemblyName>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    ${properties}
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="${join(fixtureDir, 'FirstPartyAddon.cs')}" />
+    <None Include="${join(fixtureDir, 'addon.json')}" Link="addon.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="content.txt" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="${join(root, 'src', 'Snugshelf.Addons.Abstractions', 'Snugshelf.Addons.Abstractions.csproj')}" Private="false" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>
+`);
+  return project;
+}
+
 describe('first-party bundle build (D175)', { skip }, () => {
   let work;
   let artifacts;
@@ -112,11 +145,13 @@ describe('first-party bundle build (D175)', { skip }, () => {
   let serverObj;
   let ephemeralKey;
   let ephemeralAfterFirstBuild;
+  let firstVersion;
   let openApiBefore;
   let openApiAfter;
   const started = Date.now();
 
   const bundleOf = (folder) => join(folder, ...BUNDLE);
+  const bundledVersion = (bin = serverBin) => assertSignedBy(join(bundleOf(bin), PACKAGE), join(bundleOf(bin), KEY_FILE)).version;
   const cli = (...args) => dotnet([join(serverBin, 'Snugshelf.Server.dll'), 'addons', ...args]).trim();
 
   before(() => {
@@ -124,12 +159,13 @@ describe('first-party bundle build (D175)', { skip }, () => {
     work = realpathSync(mkdtempSync(join(tmpdir(), 'snugshelf-first-party-')));
     artifacts = join(work, 'artifacts');
     openApiBefore = readFileSync(openApi);
-    dotnet(msbuild('build', artifacts, { FirstPartyAddonExtra: fixtureProject }));
+    dotnet(msbuild('build', artifacts, { FirstPartyAddonExtra: fixtureProject, SourceRevisionId: 'a'.repeat(40) }));
     openApiAfter = readFileSync(openApi);
     serverBin = folderWith(join(artifacts, 'bin'), 'Snugshelf.Server.dll');
     serverObj = join(artifacts, 'obj', 'Snugshelf.Server');
     ephemeralKey = join(serverObj, 'first-party-key', 'signing-key');
     ephemeralAfterFirstBuild = readFileSync(ephemeralKey);
+    firstVersion = bundledVersion();
     dotnet(msbuild('publish', artifacts, { FirstPartyAddonExtra: fixtureProject }));
     serverPublish = folderWith(join(artifacts, 'publish'), 'Snugshelf.Server.dll');
   });
@@ -141,18 +177,23 @@ describe('first-party bundle build (D175)', { skip }, () => {
 
   test('a build with FirstPartyAddonExtra writes the signed fixture package and the bundle key into addons/first-party/', () => {
     const bundle = bundleOf(serverBin);
-    assert.deepEqual(readdirSync(bundle).sort(), [KEY_FILE, PACKAGE]);
+    assert.deepEqual(readdirSync(bundle).sort(), [KEY_FILE, PACKAGE, VIDEO_PACKAGE]);
     assert.equal(fingerprint(join(bundle, KEY_FILE)), fingerprint(`${ephemeralKey}.pub`));
     assert.equal(cli('fingerprint', join(bundle, KEY_FILE)), fingerprint(join(bundle, KEY_FILE)));
     const manifest = assertSignedBy(join(bundle, PACKAGE), join(bundle, KEY_FILE));
     assert.equal(manifest.id, 'snugshelf.fixture');
-    assert.equal(manifest.version, '1.0.0');
+    assert.match(manifest.version, /^0\.1\.0-dev\.c[0-9a-f]{8}$/);
+    assert.equal(manifest.version, suffixedVersion('0.1.0-dev', join(bundle, PACKAGE)));
+    assert.equal(manifest.version, firstVersion, 'the build of publish gave equal content another version');
+    const assembly = readZip(readFileSync(join(bundle, PACKAGE))).get('Snugshelf.Addons.Fixtures.FirstParty.dll');
+    assert.ok(assembly.includes('/_/artifacts/'), 'no mapped symbol path in the assembly');
+    assert.deepEqual([root, work].filter((folder) => assembly.includes(folder)), [], 'the assembly names a local folder');
   });
 
   test('the publish output carries the same bundle files as the build output', () => {
     const published = bundleOf(serverPublish);
-    assert.deepEqual(readdirSync(published).sort(), [KEY_FILE, PACKAGE]);
-    for (const name of [KEY_FILE, PACKAGE]) {
+    assert.deepEqual(readdirSync(published).sort(), [KEY_FILE, PACKAGE, VIDEO_PACKAGE]);
+    for (const name of [KEY_FILE, PACKAGE, VIDEO_PACKAGE]) {
       assert.equal(sha256(readFileSync(join(published, name))), sha256(readFileSync(join(bundleOf(serverBin), name))), name);
     }
   });
@@ -209,25 +250,51 @@ describe('first-party bundle build (D175)', { skip }, () => {
     assert.deepEqual(filesBelow(consumerBin).filter((p) => p.endsWith('.snugaddon') || p.endsWith(KEY_FILE)), []);
   });
 
+  test('a given server version is the package version as it is, without the commit', () => {
+    dotnet(msbuild('build', artifacts, { FirstPartyAddonExtra: fixtureProject, Version: '1.2.3-edge.7', SourceRevisionId: 'a'.repeat(40) }));
+    assert.equal(bundledVersion(), '1.2.3-edge.7');
+  });
+
+  test('the same source in another folder and at another commit gives the same dev version', () => {
+    const checkout = join(work, 'another', 'checkout');
+    const sources = ['src', 'tests/Directory.Build.props', 'tests/Directory.Build.targets', 'tests/Snugshelf.Addons.Fixtures.Shared',
+      'tests/Snugshelf.Addons.Fixtures.FirstParty', 'Directory.Build.props', 'Directory.Packages.props', 'global.json', 'nuget.config'];
+    for (const path of sources) {
+      cpSync(join(root, path), join(checkout, path), { recursive: true, filter: (from) => !['bin', 'obj', 'wwwroot'].includes(basename(from)) });
+    }
+    mkdirSync(join(checkout, 'docs', 'api'), { recursive: true });
+    const otherArtifacts = join(work, 'another', 'artifacts');
+    dotnet(msbuild('build', otherArtifacts, {
+      FirstPartyAddonExtra: join(checkout, 'tests', basename(fixtureDir), basename(fixtureProject)),
+      SourceRevisionId: 'b'.repeat(40),
+    }, join(checkout, 'src', 'Snugshelf.Server', 'Snugshelf.Server.csproj')));
+    assert.equal(bundledVersion(folderWith(join(otherArtifacts, 'bin'), 'Snugshelf.Server.dll')), firstVersion);
+  });
+
+  test('other content under the same dev version is another version; CI=true restores in locked mode, so a stale lock file fails', () => {
+    const folder = join(work, 'content');
+    const project = writeFixtureCopy(folder, '<RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>');
+    const lockFile = join(folder, 'packages.lock.json');
+    const versionWith = (content, CI) => {
+      writeFileSync(join(folder, 'content.txt'), content);
+      dotnet(msbuild('build', artifacts, { FirstPartyAddonExtra: project }), { env: { CI } });
+      assert.equal(bundledVersion(), suffixedVersion('0.1.0-dev', join(bundleOf(serverBin), PACKAGE)));
+      return bundledVersion();
+    };
+    const one = versionWith('one\n', '');
+    assert.notEqual(versionWith('two\n', 'true'), one);
+
+    const stale = '{ "version": 1, "dependencies": { "net10.0": {} } }';
+    writeFileSync(lockFile, stale);
+    // A restore that finds its own result in obj ends before it reads the lock file.
+    rmSync(join(serverObj, 'first-party', 'FirstPartyCopy'), { recursive: true, force: true });
+    const output = dotnet(msbuild('build', artifacts, { FirstPartyAddonExtra: project }), { expectFailure: true, env: { CI: 'true' } });
+    assert.match(output, /FirstPartyCopy\.csproj.*NU1004/);
+    assert.equal(readFileSync(lockFile, 'utf8'), stale);
+  });
+
   test('two first-party projects with one addon id fail the build', () => {
-    const copy = join(work, 'Snugshelf.Addons.Fixtures.FirstPartyCopy');
-    mkdirSync(copy);
-    const project = join(copy, 'Snugshelf.Addons.Fixtures.FirstPartyCopy.csproj');
-    writeFileSync(project, `<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-    <AssemblyName>Snugshelf.Addons.Fixtures.FirstParty</AssemblyName>
-    <EnableDynamicLoading>true</EnableDynamicLoading>
-  </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="${join(fixtureDir, 'FirstPartyAddon.cs')}" />
-    <None Include="${join(fixtureDir, 'addon.json')}" Link="addon.json" CopyToOutputDirectory="PreserveNewest" />
-    <ProjectReference Include="${join(root, 'src', 'Snugshelf.Addons.Abstractions', 'Snugshelf.Addons.Abstractions.csproj')}" Private="false" ExcludeAssets="runtime" />
-  </ItemGroup>
-</Project>
-`);
+    const project = writeFixtureCopy(join(work, 'duplicate'));
     const output = dotnet(msbuild('build', artifacts, { FirstPartyAddonExtra: `"${fixtureProject};${project}"` }), { expectFailure: true });
     assert.match(output, /The first-party addon projects .*FirstParty\.csproj and .*FirstPartyCopy\.csproj have the same addon id snugshelf\.fixture\./);
   });

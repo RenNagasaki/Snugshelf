@@ -6,10 +6,10 @@ using Snugshelf.Server.Views.Engine;
 
 namespace Snugshelf.Server.Addons.Registries;
 
-/// <summary>A built-in <c>item/{id}</c> contribution for <see cref="Kinds"/>; <see cref="ContributorType"/> is a host singleton.</summary>
-public sealed record BuiltInItemView(IReadOnlyList<string> Kinds, Type ContributorType);
-
-/// <summary>A built-in <c>library/{id}</c> contribution (with its sub-routes) for the built-in types <see cref="Covers"/> accepts.</summary>
+/// <summary>
+/// A built-in <c>library/{id}</c> contribution (with its sub-routes) for the types <see cref="Covers"/> accepts: built-in
+/// types, and registered addon types without a library view of their own.
+/// </summary>
 public sealed record BuiltInLibraryView(Func<ILibraryTypeHandler, bool> Covers, Type ContributorType);
 
 /// <summary>A built-in settings tab at <c>settings/&lt;key&gt;</c> (decision 3: names stay); <see cref="ContributorType"/> is a host singleton.</summary>
@@ -22,17 +22,16 @@ public sealed record ViewContribution(string? AddonId, Type ContributorType, str
 public readonly record struct ContributionResult<T>(T? Value, bool Failed);
 
 /// <summary>
-/// Every view contribution of contract 1.3.0 (D168 (2), (5)), built-in and addon: item views by kind, library views
+/// Every view contribution of contract 1.3.0 (D168 (2), (5)), built-in and addon: item views by kind (addons only), library views
 /// and tabs by library type, addon routes (<c>addon/&lt;addonId&gt;/...</c>, settings tabs included), slot sections,
-/// navigation entries and settings tabs. Built-in contributions come first, then the addons by id and registration
+/// navigation entries and settings tabs. Built-in contributions come first, then the addons in load
 /// order; an addon counts only when the request's <see cref="AddonAvailabilitySnapshot"/> has it for the key its
-/// contribution belongs to (item views, library views and tabs: <c>libraryTypes</c>). <see cref="InvokeAsync"/> runs
+/// contribution belongs to (item views, own library views and tabs: <c>libraryTypes</c>). <see cref="InvokeAsync"/> runs
 /// addon code in <see cref="AddonFailureGuard"/> with a 5-second limit and a scope of the addon's provider per call.
 /// </summary>
 public sealed class ContractViews(
     AddonRegistry registry,
     IServiceProvider services,
-    IEnumerable<BuiltInItemView> builtInItemViews,
     IEnumerable<BuiltInLibraryView> builtInLibraryViews,
     IEnumerable<BuiltInSettingsTab> builtInSettingsTabs,
     AddonFailureGuard guard,
@@ -44,7 +43,6 @@ public sealed class ContractViews(
     public static IReadOnlyList<string> Keys { get; } =
         [AddonContributes.LibraryTypes, AddonContributes.Routes, AddonContributes.Slots, AddonContributes.Navigation, AddonContributes.SettingsTabs];
 
-    private readonly IReadOnlyList<BuiltInItemView> _itemViews = [.. builtInItemViews];
     private readonly IReadOnlyList<BuiltInLibraryView> _libraryViews = [.. builtInLibraryViews];
     private readonly IReadOnlyList<BuiltInSettingsTab> _settingsTabs = [.. builtInSettingsTabs];
 
@@ -58,8 +56,6 @@ public sealed class ContractViews(
     public ViewContribution? ItemView(string kind, AddonAvailabilitySnapshot addons)
     {
         ArgumentNullException.ThrowIfNull(addons);
-        if (_itemViews.FirstOrDefault(v => v.Kinds.Contains(kind, StringComparer.Ordinal)) is { } builtIn)
-            return new ViewContribution(null, builtIn.ContributorType, $"item view of {kind}");
         foreach (var addon in Available(addons, AddonContributes.LibraryTypes))
         {
             if (addon.Contributions.ItemViews.FirstOrDefault(v => v.Kinds.Contains(kind, StringComparer.Ordinal)) is { } view)
@@ -68,19 +64,22 @@ public sealed class ContractViews(
         return null;
     }
 
-    /// <summary>The contribution answering <c>library/{id}</c> of <paramref name="type"/>, <c>null</c> for the core default.</summary>
+    /// <summary>
+    /// The contribution answering <c>library/{id}</c> of <paramref name="type"/>: the addon's own library view, else the
+    /// built-in view covering the type, also while the addon is not available (the type stays registered until the next
+    /// start); <c>null</c> when neither exists or the addon with the own view is not available.
+    /// </summary>
     public ViewContribution? LibraryView(ILibraryTypeHandler type, AddonAvailabilitySnapshot addons)
     {
         ArgumentNullException.ThrowIfNull(type);
         ArgumentNullException.ThrowIfNull(addons);
-        if (type.AddonId is null)
+        if (type.AddonId is { } addonId
+            && registry.Find(addonId)?.Contributions.LibraryViews.FirstOrDefault(v => v.LibraryType == type.LibraryType) is { } own)
         {
-            return _libraryViews.FirstOrDefault(v => v.Covers(type)) is { } builtIn
-                ? new ViewContribution(null, builtIn.ContributorType, $"library view of {type.LibraryType}")
-                : null;
+            return Owner(type, addons) is null ? null : new ViewContribution(addonId, own.ContributorType, $"library view of {type.LibraryType}");
         }
-        return Owner(type, addons)?.Contributions.LibraryViews.FirstOrDefault(v => v.LibraryType == type.LibraryType) is { } view
-            ? new ViewContribution(type.AddonId, view.ContributorType, $"library view of {type.LibraryType}")
+        return _libraryViews.FirstOrDefault(v => v.Covers(type)) is { } builtIn
+            ? new ViewContribution(null, builtIn.ContributorType, $"library view of {type.LibraryType}")
             : null;
     }
 
@@ -121,17 +120,17 @@ public sealed class ContractViews(
         return null;
     }
 
-    /// <summary>The sections of <paramref name="slot"/>: by addon id, then registration order; <c>Name</c> is the registered name.</summary>
+    /// <summary>The sections of <paramref name="slot"/>: in load order, then registration order; <c>Name</c> is the registered name.</summary>
     public IReadOnlyList<(string Name, ViewContribution Contribution)> SlotSections(string slot, AddonAvailabilitySnapshot addons) =>
         [.. Available(addons, AddonContributes.Slots).SelectMany(a => a.Contributions.SlotSections.Where(s => s.Slot == slot)
             .Select(s => (s.Name, new ViewContribution(a.Id, s.ContributorType, $"slot section {s}"))))];
 
-    /// <summary>The root navigation entries with their key <c>addon:&lt;addonId&gt;:&lt;key&gt;</c>: by addon id, then registration order.</summary>
+    /// <summary>The root navigation entries with their key <c>addon:&lt;addonId&gt;:&lt;key&gt;</c>: in load order, then registration order.</summary>
     public IReadOnlyList<(string Key, ViewContribution Contribution)> NavigationEntries(AddonAvailabilitySnapshot addons) =>
         [.. Available(addons, AddonContributes.Navigation).SelectMany(a => a.Contributions.NavigationEntries
             .Select(n => (AddonContributionValidator.ViewKey(a.Id, n.Key), new ViewContribution(a.Id, n.ContributorType, $"navigation entry {n.Key}"))))];
 
-    /// <summary>The addon settings tabs: by addon id, then registration order, with their key <c>addon:&lt;addonId&gt;:&lt;key&gt;</c> and route.</summary>
+    /// <summary>The addon settings tabs: in load order, then registration order, with their key <c>addon:&lt;addonId&gt;:&lt;key&gt;</c> and route.</summary>
     public IReadOnlyList<(string Key, string Route, ViewContribution Contribution)> AddonSettingsTabs(AddonAvailabilitySnapshot addons) =>
         [.. Available(addons, AddonContributes.SettingsTabs).SelectMany(a => a.Contributions.SettingsTabs
             .Select(t => (AddonContributionValidator.ViewKey(a.Id, t.Key),

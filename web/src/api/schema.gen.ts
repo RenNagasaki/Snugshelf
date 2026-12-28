@@ -216,7 +216,7 @@ export interface paths {
         };
         /**
          * The library types registered at this start, built-in and of addons, with localized label, capabilities and item kinds.
-         * @description Built-in types first, then addon types by addon id. A library whose type is missing here is unavailable (its addon is disabled or missing): only admins see it, with typeAvailable false.
+         * @description Types of first-party addons first, then built-in types, then the types of other addons by addon id. A library whose type is missing here is unavailable (its addon is disabled or missing): only admins see it, with typeAvailable false.
          */
         get: operations["listLibraryTypes"];
         put?: never;
@@ -236,7 +236,7 @@ export interface paths {
         };
         /**
          * The metadata providers registered at this start, built-in and of addons, with localized label, item kinds, identity keys, search, episode orderings, image sizes and whether each is active.
-         * @description Built-in providers first (nfo, tmdb), then addon providers by addon id. A library lists its providers in the setting MetadataProviders (absent: the type's defaultMetadataProviders from GET /library-types); EpisodeOrdering takes file or the value of an ordering of an active provider in that list. Image URLs are never listed here.
+         * @description Built-in providers first (nfo, tmdb), then addon providers in load order (first-party addons first). A library lists its providers in the setting MetadataProviders (absent: the type's defaultMetadataProviders from GET /library-types); EpisodeOrdering takes file or the value of an ordering of an active provider in that list. Image URLs are never listed here.
          */
         get: operations["listMetadataProviders"];
         put?: never;
@@ -686,7 +686,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The import source types available now, built-ins first, then addon types (<addonId>:<name>) by addon id, with the addon id, the WebUI label key (types.<type> for a built-in, the addon's importSources.<name>) and the capabilities (watchlists, accountProfiles, selfImport). */
+        /** The import source types available now, built-ins first, then addon types (<addonId>:<name>) in load order (first-party addons first), with the addon id, the WebUI label key (types.<type> for a built-in, the addon's importSources.<name>) and the capabilities (watchlists, accountProfiles, selfImport). */
         get: operations["listImportSourceTypes"];
         put?: never;
         post?: never;
@@ -2205,7 +2205,7 @@ export interface paths {
         };
         /**
          * Item cards the user may see, sorted by sort key, cursor paging. kind = movie|show|season|episode. updatedSince for delta sync, ids for fetching known ids, header Snugshelf-Sync-Point. ETag over the content (signed image URLs, D17).
-         * @description Delta sync (D157): updatedSince returns every item whose card may have changed for the caller since then (the item, its images, the caller's state, for seasons and shows the items below them, the show of a season or episode, the cleanup data behind deleteAt). Store the Snugshelf-Sync-Point header of the first page of a complete walk and send it as updatedSince of the next walk; repeated items are harmless. 410 sync.reset_required when the caller's library access, age limit or role changed or the database was restored after the walk that issued it started: walk again without updatedSince. ids (repeatable, at most 500 distinct): only these items, hidden or unknown ids are left out (400 request.invalid above 500). Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version), favorite and watchlist (own state of the item itself). personId (repeatable, at most 10): titles credited with every listed person, role = cast|director (none = either; D155). collectionId: members of a collection the user sees (smart collections through their saved filter; unknown or hidden = no items). sort = title|addedAt|year|rating|userRating|releaseDate|watchlistAddedAt, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt), request.invalid (more than 500 ids).
+         * @description Delta sync (D157): updatedSince returns every item whose card may have changed for the caller since then (the item, its images, the caller's state, for seasons and shows the items below them, the show of a season or episode, the cleanup data behind deleteAt). Store the Snugshelf-Sync-Point header of the first page of a complete walk and send it as updatedSince of the next walk; repeated items are harmless. 410 sync.reset_required when the caller's library access, age limit or role changed or the database was restored after the walk that issued it started: walk again without updatedSince. ids (repeatable, at most 500 distinct): only these items, hidden or unknown ids are left out (400 request.invalid above 500). topLevel=true: only the listed top-level kinds (titles, no seasons or episodes), together with kind both filters apply. Filters yearFrom, yearTo, watched (own state; shows and seasons: no unwatched visible episode), resolution (sd|hd|uhd from the best version), favorite and watchlist (own state of the item itself). personId (repeatable, at most 10): titles credited with every listed person, role = cast|director (none = either; D155). collectionId: members of a collection the user sees (smart collections through their saved filter; unknown or hidden = no items). sort = title|addedAt|year|rating|userRating|releaseDate|watchlistAddedAt, desc, items without a value last in both directions. startAt = A-Z or # starts the title sort at that letter. A cursor is only valid for the same sort and direction. 400 item.cursor_invalid, item.field_invalid (unknown kind, sort, resolution or startAt), request.invalid (more than 500 ids).
          */
         get: operations["listItems"];
         put?: never;
@@ -2245,7 +2245,7 @@ export interface paths {
         };
         /**
          * Counts for the grid filters: total, genres, tags, collections, years and first letters (A-Z, #) of the sort key, same filters as listItems.
-         * @description collections lists TMDB/NFO collections, shared collections and the user's own personal ones (smart ones counted through their filter); scope=rules lists TMDB/NFO and shared ones only, the collections deletion rules act on (D155 (s)). 400 item.field_invalid.
+         * @description topLevel=true: only the listed top-level kinds, as in listItems. collections lists TMDB/NFO collections, shared collections and the user's own personal ones (smart ones counted through their filter); scope=rules lists TMDB/NFO and shared ones only, the collections deletion rules act on (D155 (s)). 400 item.field_invalid.
          */
         get: operations["getItemFacets"];
         put?: never;
@@ -15342,6 +15342,7 @@ export interface operations {
                 role?: string;
                 collectionId?: string;
                 ids?: string[];
+                topLevel?: boolean;
             };
             header?: {
                 /** @description Hash of a registered client catalogue (registerCatalogue). With it the answer carries labels and view on every enriched model, store policy apple and the admin field rule apply, and the ETag covers language and catalogue; without it the answer is unchanged. */
@@ -15492,6 +15493,7 @@ export interface operations {
                 role?: string;
                 collectionId?: string;
                 scope?: string;
+                topLevel?: boolean;
             };
             header?: never;
             path?: never;

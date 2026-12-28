@@ -10,6 +10,7 @@ using Snugshelf.Integrations.Managers;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Core.Items.Kinds;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Arr;
 
@@ -38,8 +39,8 @@ public sealed class ArrOwnershipTests(PostgresFixture postgres)
         running.Arr.UseSharedFolderFixtures();
         var movies = running.Folder("movies");
         var tv = running.Folder("tv");
-        await running.CreateLibraryAsync(LibraryTypeNames.Movies, movies);
-        await running.CreateLibraryAsync(LibraryTypeNames.Shows, tv);
+        await running.CreateLibraryAsync(VideoTypeNames.Movies, movies);
+        await running.CreateLibraryAsync(VideoTypeNames.Shows, tv);
         var radarr = await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr.test", new ArrMapping("/movies", movies));
         var radarr4k = await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr4k.test", new ArrMapping("/movies", movies));
         var sonarr = await running.CreateInstanceAtAsync(ArrKind.Sonarr, "sonarr.test", new ArrMapping("/tv", tv));
@@ -106,10 +107,10 @@ public sealed class ArrOwnershipTests(PostgresFixture postgres)
         await using var running = await ArrTestHost.StartAsync(kind, postgres);
         var media = running.Folder("media");
         var moviesRoot = running.Folder(Path.Combine("media", "movies"));
-        var movies = await running.CreateLibraryAsync(LibraryTypeNames.Movies, media);
+        var movies = await running.CreateLibraryAsync(VideoTypeNames.Movies, media);
         var tv = running.Folder("tv");
-        var shows = await running.CreateLibraryAsync(LibraryTypeNames.Shows, tv);
-        var clips = await running.CreateLibraryAsync(LibraryTypeNames.Clips, running.Folder("clips"));
+        var shows = await running.CreateLibraryAsync(VideoTypeNames.Shows, tv);
+        var clips = await running.CreateLibraryAsync(VideoTypeNames.Clips, running.Folder("clips"));
         var radarr = (await running.CreateInstanceAsync(ArrKind.Radarr, new ArrMapping("/movies", moviesRoot))).Instance;
         // Sonarr's /tv has no mapping and stays /tv: it covers no library.
         await running.CreateInstanceAsync(ArrKind.Sonarr);
@@ -159,8 +160,8 @@ public sealed class ArrOwnershipTests(PostgresFixture postgres)
         await using var running = await ArrTestHost.StartAsync(kind, postgres);
         var movies = running.Folder("movies");
         var clipsFolder = running.Folder("clips");
-        var library = await running.CreateLibraryAsync(LibraryTypeNames.Movies, movies);
-        await running.CreateLibraryAsync(LibraryTypeNames.Clips, clipsFolder);
+        var library = await running.CreateLibraryAsync(VideoTypeNames.Movies, movies);
+        await running.CreateLibraryAsync(VideoTypeNames.Clips, clipsFolder);
         var radarr4k = await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr4k.test", new ArrMapping("/movies", movies));
         var radarrIntoClips = await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr.test", new ArrMapping("/movies", clipsFolder));
         var payload = ArrFixtures.Read("radarr-webhook-download.json");

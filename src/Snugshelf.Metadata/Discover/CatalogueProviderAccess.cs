@@ -79,7 +79,7 @@ public sealed class CatalogueAccess(ICatalogueProviderRegistry registry, ICatalo
             && Check(catalogueId, out id) != CatalogueTitleCheck.Invalid;
     }
 
-    /// <summary>The active providers in registry order (built-ins first, then addons by id).</summary>
+    /// <summary>The active providers in registry order (built-ins first, then addons in load order).</summary>
     public IReadOnlyList<ActiveCatalogueProvider> Active(ProviderSnapshot snapshot) =>
         [.. registry.Active(snapshot).Select(info => providers.Find(info.Id) is { } provider ? new ActiveCatalogueProvider(info, provider) : null)
             .OfType<ActiveCatalogueProvider>()];

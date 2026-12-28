@@ -36,13 +36,13 @@ internal sealed class SpikeData : IItemQuery
     {
         var now = DateTimeOffset.UtcNow;
         await using var db = await _contexts.CreateDbContextAsync(cancellationToken);
-        var library = new Library { Name = "Spike", Type = LibraryTypeNames.Movies, CreatedAt = now };
+        var library = new Library { Name = "Spike", Type = "movies", CreatedAt = now };
         db.Libraries.Add(library);
         foreach (var (title, rating) in new[] { ("Alpha", 12), ("Bravo", 12), ("Charlie", 18) })
         {
             db.Items.Add(new Item
             {
-                LibraryId = library.Id, Kind = ItemKind.Movie, Title = title, SortTitle = title, AddedAt = now, CreatedAt = now,
+                LibraryId = library.Id, Kind = ItemKind.Parse("movie"), Title = title, SortTitle = title, AddedAt = now, CreatedAt = now,
                 UpdatedAt = now, AgeRating = rating, EffectiveAgeRating = rating,
             });
         }

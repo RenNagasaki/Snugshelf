@@ -16,6 +16,7 @@ using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Startup;
 using Snugshelf.Server.Tests;
+using Snugshelf.Tests.Shared.FirstParty;
 
 namespace Snugshelf.IntegrationTests.Database;
 
@@ -25,6 +26,7 @@ namespace Snugshelf.IntegrationTests.Database;
 /// With the setting <see cref="LoopbackSetting"/> = <c>true</c> the host listens with Kestrel on a free loopback port
 /// instead (for clients outside the process, such as FFmpeg): <see cref="BaseAddress"/> is the bound address and
 /// <see cref="CreateClient"/> a real <see cref="HttpClient"/> on it that does not follow redirects.
+/// The first-party bundle is <see cref="TestFirstPartyBundle.Default"/> unless <c>configureServices</c> replaces it.
 /// </summary>
 public sealed class TestHost : IAsyncDisposable
 {
@@ -87,6 +89,7 @@ public sealed class TestHost : IAsyncDisposable
             var logs = new CapturingSink();
             builder.Services.AddSingleton<ILogEventSink>(logs);
             builder.Services.AddFastPasswordHashing();
+            builder.Services.UseFirstPartyBundle(TestFirstPartyBundle.Default);
             if (loopback)
             {
                 foreach (var setup in builder.Services.Where(d => d.ImplementationType == typeof(KestrelSetup)).ToList())

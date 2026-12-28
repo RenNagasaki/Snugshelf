@@ -101,7 +101,7 @@ public sealed partial class DiscoverService(
     public static LegacyDiscoverList? LegacyOf(string providerId, string listKey) =>
         providerId == TmdbCatalogueProvider.ProviderId ? TmdbCatalogueLists.Find(listKey)?.Legacy : null;
 
-    /// <summary>The lists of every active catalogue provider in registry order (built-ins first, then addons by id).</summary>
+    /// <summary>The lists of every active catalogue provider in registry order (built-ins first, then addons in load order).</summary>
     public async Task<IReadOnlyList<DiscoverProviderLists>> ListsAsync(CancellationToken cancellationToken)
     {
         var snapshot = await catalogue.SnapshotAsync(cancellationToken).ConfigureAwait(false);

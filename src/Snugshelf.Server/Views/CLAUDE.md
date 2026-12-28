@@ -4,8 +4,8 @@ Binding: `docs/features/VIEWS.md` (D159 to D163), `docs/features/REQUESTS.md` D1
 `Catalogue/` client catalogues (T3); `Resolution/` the resolver (`ViewResolver`, block catalogue v1 with fallbacks,
 engines, icons, annotations) and its seam (`ResolveContext`, `IDocumentDataTransform`); `Enrichment/` model enrichment
 (T7, T12); `Engine/` view engine, route table, contribution dispatch and helpers (T8, D168); `Root/` the `root` route (T8); `Routes/`
-view routes per area (`Browse`, `Items`, `Other`, `EntryActions`); `Kinds/` built-in item and library contributions
-(`Library`, `Video`, `YouTube`, `Feeds`; the first-party addon plans move the first three). Endpoints: `Api/ViewEndpoints.cs`.
+view routes per area (`Browse`, `Items`, `Other`, `EntryActions`); `Kinds/` library views of the core
+(`Library` = shelf, `YouTube`, `Feeds`); `Sections/` item sections of the contract (D176). Endpoints: `Api/ViewEndpoints.cs`.
 
 ## Enriched models
 
@@ -44,9 +44,8 @@ language, `ResolveContext`, format, route values, query, `Addons`: one lazy `IAd
 - View contributions (`item/{id}`, `library/{id}`, `addon/...`, slots, navigation, settings and library tabs; built-in
   and addon, D168): `contributions.CLAUDE.md`, read before touching `Kinds/`, `Engine/ViewDispatch` or
   `Engine/ContributionRoutes`.
-- Video item builders (`Kinds/Video/`, Feedback J) read the play target only through `ItemService.PlayTargetAsync`
-  (`resume`, `openSeasonId`, numbers, progress; no second rule in the views); `detailHeader` carries `progress` and
-  `caption` as literal props from it. The YouTube library builder answers the sub-routes `videos`, `channel/{id}` and
+- `Sections/ItemPage` (`IItemSections`, D176: `contributions.CLAUDE.md`) reads the play target only through
+  `ItemService.PlayTargetAsync` (no second rule in the views); `detailHeader` carries `progress` as a literal prop. The YouTube library builder answers the sub-routes `videos`, `channel/{id}` and
   `playlist/{id}` and an empty state with the link handoff without a link (D164).
 - Every URL in a document must be an operation of this server: `source.url`/`next` GET, `call`/`submit`/`toggle`
   with the operation's method. `ViewUrlGuard` removes a section with a wrong source and a button with a wrong action
@@ -101,8 +100,8 @@ language, `ResolveContext`, format, route values, query, `Addons`: one lazy `IAd
 - Catalogue lists (D169 (6), `Routes/Browse/DiscoverRows`): `ForDiscoverAsync` (every `discover` list; the library
   condition applies only to the Stoebern tab), `ForLibraryAsync(library, content kind)` (`library` lists of the catalogue providers in the library's
   effective metadata provider list whose condition holds, filtered by content kind only when the type has one; none = no Stoebern tab, `library/{id}/browse` redirects to Start), `LibraryRowsAsync` (the tab's rows or
-  the `unavailable` empty state). The tab key and sub-route `browse` (`DiscoverRows.BrowseTab`) is the same for built-in
-  types (`ShelfLibraryViewBuilder`) and addon types (`LibraryViewRouteBase`, T3b: content kind from
+  the `unavailable` empty state). The tab key and sub-route `browse` (`DiscoverRows.BrowseTab`) is the same in the shelf
+  view (`ShelfLibraryViewBuilder`) and for addon types with an own library view (`LibraryViewRouteBase`, T3b: content kind from
   `ILibraryTypeRegistry.ContentKindOf` (`books` has none, so no *arr mapping), switcher entry after Start, `library/{id}/browse` without lists redirects to
   `library/{id}`, stale on `addons-changed`; the `books` fixture library lists `new-books`), `BuildAsync` groups per provider and
   adds a `provider-<id>` headline section per group only with more than one group; TMDB rows keep the section id

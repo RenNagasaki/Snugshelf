@@ -1,8 +1,7 @@
 # CLAUDE.md: Snugshelf
 <!-- developer-index: v1 -->
 
-As of: 2026-12-25
-
+As of: 2026-12-28
 - Product: self-hosted media server with WebUI (alternative to Plex), one type per library, phase 1 movies and series; API-first, deletion rules with exceptions, built-in import of the watch history; license AGPL-3.0 (`LICENSE.md`).
 - Users: operators who run the Docker image and the people they invite (admins, users, guests); later native apps via `/api/v1`.
 - Stack: .NET 10 (`global.json`, `Snugshelf.slnx`), ASP.NET Core, EF Core 10 on PostgreSQL 18/19 or SQLite; React/TypeScript WebUI in `web/` (Node 24); FFmpeg; GitLab CI, Docker image.
@@ -22,8 +21,8 @@ As of: 2026-12-25
 | `src/Snugshelf.Cleanup` | Deletion rules, candidates, runs, trash, `DeleteViaManager` (stored `DeleteViaArr`) through the media managers | `src/Snugshelf.Cleanup/CLAUDE.md` |
 | `src/Snugshelf.Integrations` | Built-in *arr request backend and media manager on the addon contract (D170), request workflow and syncs, webhook, path mapping, host-owned feed flow for addon feed sources (follows, `feed-fetch`, retention, D171) | `src/Snugshelf.Integrations/CLAUDE.md` |
 | `src/Snugshelf.Import` | Watch history import, matching, sources through the import source registry (`Registries/IImportSources`, D171), built-in Plex on the addon contract | `src/Snugshelf.Import/CLAUDE.md` |
-| `src/Snugshelf.LibraryTypes.Video` | Built-in library types (movies, series, clips, YouTube) on the addon contract `ILibraryType` (D168), anime settings validator | `src/Snugshelf.LibraryTypes.Video/CLAUDE.md` |
-| `src/Snugshelf.Addons.Abstractions` | Addon contract (D159, D160), own version 1.6.0, Microsoft.Extensions baseline 10.0.0, no solution reference | `src/Snugshelf.Addons.Abstractions/CLAUDE.md` |
+| `src/Snugshelf.Addons.Video` | First-party addon `snugshelf.video` (M8): library types movies, shows and clips with kinds, parsers, settings checks, item views, texts and the theme source `tvthemes` (D176); references only the addon contract, packed into the image by the server build | `src/Snugshelf.Addons.Video/CLAUDE.md` |
+| `src/Snugshelf.Addons.Abstractions` | Addon contract (D159, D160), own version 1.7.0, Microsoft.Extensions baseline 10.0.0, no solution reference | `src/Snugshelf.Addons.Abstractions/CLAUDE.md` |
 | `src/Snugshelf.Server` | ASP.NET host: DI, endpoints, auth, SSE, jobs, backup, CLI, WebUI files, addon loader | `src/Snugshelf.Server/CLAUDE.md` |
 | `web` | React WebUI, built into `src/Snugshelf.Server/wwwroot` | `web/CLAUDE.md` |
 | `tests/Snugshelf.ArchitectureTests` | Project graph, namespace and raw SQL rules | `tests/CLAUDE.md` |
@@ -38,7 +37,7 @@ As of: 2026-12-25
 | `tests/Snugshelf.Cleanup.Tests` | Unit tests of `Snugshelf.Cleanup` | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Integrations.Tests` | Unit tests of `Snugshelf.Integrations` | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Import.Tests` | Unit tests of `Snugshelf.Import` | `tests/CLAUDE.md` |
-| `tests/Snugshelf.LibraryTypes.Video.Tests` | Unit tests of the video library types | `tests/CLAUDE.md` |
+| `tests/Snugshelf.Addons.Video.Tests` | Unit tests of the addon `snugshelf.video` | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Addons.Abstractions.Tests` | Baseline tests of the addon contract (lock file, version, references) | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Server.Tests` | Unit tests of the host | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Addons.Fixtures.Full` | Fixture addon (contract >=1.6): one contribution of every registry, metadata providers `fullmeta` with switchable failure modes and `fullfiles` (reads sidecar files, decision 17), request backend `bookshop` (`bookdb` titles, store-backed entries `b-<n>`, queue, holdings, switch `shop-down`) and media manager `vault` (ownership by store file list and settings roots, action `forget`/`Entry`, webhook folders), import source `fullimport` with every capability (states, sessions and PINs via `PUT import/states`, `POST import/pins/{pinId}/confirm`, switch `fullimport-down`), library type `casts` without items, feed source `fullfeed` serving `casts` (feeds and entries via `PUT feeds/{feed}...`, engine `audio-player`; contract `>=1.6 <2`, 34 endpoints), per-member modes `throw`/`slow`/`badKey` via `PUT state`, endpoints the addon tests drive (services, targets, webhook secret through `IAddonServices`) | `tests/CLAUDE.md` |
@@ -77,6 +76,5 @@ release-check: testplan=docs/release/TESTPLAN.md live=src/Snugshelf.Data.*/Migra
 - Never touch or commit: `bin/`, `obj/`, `TestResults/`, `src/Snugshelf.Server/wwwroot/`, `web/e2e-results/`, `bench-results/`, generated `THIRD-PARTY-NOTICES.md`; `web/src/api/schema.gen.ts` only via `npm run api:generate`.
 - Public mirror (full history of `main` and tags, `mirror-to-github`, 2026-12-20): every tracked file is published, `*CLAUDE.md` included; no host, node, VM or pipeline names in tracked files (privacy gate); environment knowledge only in the local `CLAUDE.local.md`.
 - No raw SQL and no `if (isSqlite)` outside `Data.Postgres`/`Data.Sqlite`; never `dotnet ef` for one provider; start steps only via `TestHost`, never `WebApplicationFactory`.
-- Never filter `dotnet test` output when the exit code matters (stdout buffering, `tests/CLAUDE.md`); no ASP.NET environment config file, settings only via `settings.json` and `SNUGSHELF__` env.
-- The secrets hook blocks Bash commands that name secret-bearing file names: use Write/Edit (`src/CLAUDE.md`).
+- Never filter `dotnet test` output when the exit code matters (stdout buffering, `tests/CLAUDE.md`); no ASP.NET environment config file, settings only via `settings.json` and `SNUGSHELF__` env. The secrets hook blocks Bash commands that name secret-bearing file names: use Write/Edit (`src/CLAUDE.md`).
 - Change types and their artifact chains (a change without its doc update is incomplete): `src/CLAUDE.md` "Change types".

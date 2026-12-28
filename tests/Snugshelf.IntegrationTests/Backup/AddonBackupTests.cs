@@ -110,11 +110,10 @@ public sealed class AddonBackupTests(PostgresFixture postgres) : IDisposable
     public async Task Backup_leaves_out_first_party_folders_and_keeps_their_rows_and_store_data(DatabaseKind kind)
     {
         var db = await StartedDatabaseAsync(kind);
-        await WriteAsync(db, "snugshelf.video/1.0.0/addon.json", [1]);
-        await WriteAsync(db, "snugshelf.video/1.0.0/lib/Video.dll", [2]);
         await WriteAsync(db, "org.example.a/1.0.0/addon.json", [3]);
         await WriteAsync(db, "org.example.a/1.0.0/lib/A.dll", [4]);
-        await AddonFixtures.AddStateAsync(db, "snugshelf.video", "1.0.0");
+        var video = (await AddonFixtures.StateAsync(db, AddonFixtures.VideoId)).InstalledVersion;
+        Assert.True(File.Exists(Path.Combine(AddonsDirectory(db), AddonFixtures.VideoId, video, "addon.json")));
         await AddonFixtures.AddStateAsync(db, "org.example.a", "1.0.0");
         await AddonFixtures.WriteGlobalAsync(db, "snugshelf.video", "watched", "\"video\"");
         await AddonFixtures.WriteGlobalAsync(db, "org.example.a", "count", "7");
@@ -137,7 +136,7 @@ public sealed class AddonBackupTests(PostgresFixture postgres) : IDisposable
         {
             var states = await context.AddonStates.AsNoTracking().OrderBy(a => a.AddonId)
                 .Select(a => new { a.AddonId, a.InstalledVersion }).ToListAsync(Ct);
-            Assert.Equal([new { AddonId = "org.example.a", InstalledVersion = "1.0.0" }, new { AddonId = "snugshelf.video", InstalledVersion = "1.0.0" }], states);
+            Assert.Equal([new { AddonId = "org.example.a", InstalledVersion = "1.0.0" }, new { AddonId = "snugshelf.video", InstalledVersion = video }], states);
             var data = await context.AddonData.AsNoTracking().OrderBy(d => d.AddonId)
                 .Select(d => new { d.AddonId, d.Key, d.Value }).ToListAsync(Ct);
             Assert.Equal([new { AddonId = "org.example.a", Key = "count", Value = "7" }, new { AddonId = "snugshelf.video", Key = "watched", Value = "\"video\"" }], data);
@@ -181,13 +180,14 @@ public sealed class AddonBackupTests(PostgresFixture postgres) : IDisposable
     {
         var db = await StartedDatabaseAsync(kind);
         var archive = await BackupAsync(db);
+        var bundled = Files(AddonsDirectory(db));
         await RewriteManifestAsync(archive, m => Assert.True(m.Remove("addons")));
         Assert.False((await BackupArchive.ReadManifestAsync(archive, Ct)).Addons);
 
         await WriteAsync(db, "org.example.b/2.0.0/addon.json", [6]);
         await RestoreOkAsync(db, archive);
 
-        Assert.Equal(["org.example.b/2.0.0/addon.json"], Files(AddonsDirectory(db)));
+        Assert.Equal(["org.example.b/2.0.0/addon.json", .. bundled], Files(AddonsDirectory(db)));
     }
 
     [Theory]
@@ -215,6 +215,7 @@ public sealed class AddonBackupTests(PostgresFixture postgres) : IDisposable
         var db = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         _databases.Add(db);
         await (await StartOkAsync(db, AdminSetup)).DisposeAsync();
+        var bundled = Files(AddonsDirectory(db));
         string previous;
         await using (var context = db.CreateContexts().CreateDbContext())
         {
@@ -235,6 +236,6 @@ public sealed class AddonBackupTests(PostgresFixture postgres) : IDisposable
         var extracted = Path.Combine(db.Root, "extracted");
         await BackupArchive.ExtractAsync(archive, extracted, null, Ct);
         Assert.False(Directory.Exists(Path.Combine(extracted, BackupArchive.AddonsFolder)));
-        Assert.Equal(["org.example.a/1.0.0/addon.json"], Files(AddonsDirectory(db)));
+        Assert.Equal(["org.example.a/1.0.0/addon.json", .. bundled], Files(AddonsDirectory(db)));
     }
 }

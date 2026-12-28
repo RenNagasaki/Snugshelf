@@ -60,7 +60,7 @@ public sealed class KindJsonTests(PostgresFixture postgres)
         var ct = TestContext.Current.CancellationToken;
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
-        var clips = await host.CreateLibraryAsync("Filler", LibraryTypeNames.Clips, host.Folder("clips"), new { defaultAgeRating = 0 });
+        var clips = await host.CreateLibraryAsync("Filler", VideoTypeNames.Clips, host.Folder("clips"), new { defaultAgeRating = 0 });
         var show = await host.AddItemAsync(shows.Id, VideoKinds.Show, "Dark");
         var season = await host.AddItemAsync(shows.Id, VideoKinds.Season, "Season 1", parentId: show.Id, index: 1);
         var episode = await host.AddItemAsync(shows.Id, VideoKinds.Episode, "Secrets", parentId: season.Id, index: 1);

@@ -201,9 +201,9 @@ public sealed class RatingTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
-        var shows = seed.Library(LibraryTypeNames.Shows);
-        var clips = seed.Library(LibraryTypeNames.Clips);
-        var otherClips = seed.Library(LibraryTypeNames.Clips);
+        var shows = seed.Library(VideoTypeNames.Shows);
+        var clips = seed.Library(VideoTypeNames.Clips);
+        var otherClips = seed.Library(VideoTypeNames.Clips);
         var show = seed.Item(shows, VideoKinds.Show, "Show");
         var season = seed.Item(shows, VideoKinds.Season, "Season 1", show, 1);
         seed.Playable(shows, VideoKinds.Episode, "E1", season, 1, rating: 6);
@@ -250,8 +250,8 @@ public sealed class RatingTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
-        var old = seed.Library(LibraryTypeNames.Movies);
-        var movies = seed.Library(LibraryTypeNames.Movies);
+        var old = seed.Library(VideoTypeNames.Movies);
+        var movies = seed.Library(VideoTypeNames.Movies);
         var channel = seed.Channel(host.AdminId, 1, 18, hasUnrated: true);
         await using var db = await host.ContextAsync();
         await seed.SaveAsync(db);
@@ -275,8 +275,8 @@ public sealed class RatingTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
-        var shows = seed.Library(LibraryTypeNames.Shows);
-        var clips = seed.Library(LibraryTypeNames.Clips);
+        var shows = seed.Library(VideoTypeNames.Shows);
+        var clips = seed.Library(VideoTypeNames.Clips);
         var show = seed.Item(shows, VideoKinds.Show, "Show");
         var season = seed.Item(shows, VideoKinds.Season, "Season 1", show, 1);
         var e1 = seed.Playable(shows, VideoKinds.Episode, "E1", season, 1, rating: 12);
@@ -317,7 +317,7 @@ public sealed class RatingTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
-        var clips = seed.Library(LibraryTypeNames.Clips);
+        var clips = seed.Library(VideoTypeNames.Clips);
         var rated = seed.Clip(clips, "Rated", 6, "ads");
         seed.Clip(clips, "Unrated", null, "ads");
         await using var db = await host.ContextAsync();
@@ -342,8 +342,8 @@ public sealed class RatingTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
-        var shows = seed.Library(LibraryTypeNames.Shows);
-        var clips = seed.Library(LibraryTypeNames.Clips);
+        var shows = seed.Library(VideoTypeNames.Shows);
+        var clips = seed.Library(VideoTypeNames.Clips);
         var show = seed.Item(shows, VideoKinds.Show, "Show");
         var season = seed.Item(shows, VideoKinds.Season, "Season 1", show, 1);
         var e1 = seed.Playable(shows, VideoKinds.Episode, "E1", season, 1, rating: 12);
@@ -372,8 +372,8 @@ public sealed class RatingTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
-        var shows = seed.Library(LibraryTypeNames.Shows);
-        var movies = seed.Library(LibraryTypeNames.Movies);
+        var shows = seed.Library(VideoTypeNames.Shows);
+        var movies = seed.Library(VideoTypeNames.Movies);
         var show = seed.Item(shows, VideoKinds.Show, "The Show");
         var specials = seed.Item(shows, VideoKinds.Season, "Specials", show, 0);
         var s2 = seed.Item(shows, VideoKinds.Season, "Season 2", show, 2);
@@ -426,7 +426,7 @@ public sealed class RatingTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
-        var shows = seed.Library(LibraryTypeNames.Shows);
+        var shows = seed.Library(VideoTypeNames.Shows);
         var show = seed.Item(shows, VideoKinds.Show, "Show");
         var season = seed.Item(shows, VideoKinds.Season, "Season 1", show, 1);
         var good = seed.Playable(shows, VideoKinds.Episode, "Good", season, 1, rating: 6);
@@ -462,7 +462,7 @@ public sealed class RatingTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
-        var movies = seed.Library(LibraryTypeNames.Movies);
+        var movies = seed.Library(VideoTypeNames.Movies);
         var movie = seed.Item(movies, VideoKinds.Movie, "Movie");
         seed.Version(movie, height: 2160, missing: true);
         var hd = seed.Version(movie, runtimeMs: 5_400_000, height: 1080);
@@ -484,7 +484,7 @@ public sealed class RatingTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres);
         var seed = new ScheduleSeed();
-        var shows = seed.Library(LibraryTypeNames.Shows);
+        var shows = seed.Library(VideoTypeNames.Shows);
         var show = seed.Item(shows, VideoKinds.Show, "Show");
         var season = seed.Item(shows, VideoKinds.Season, "Season 1", show, 1);
         for (var i = 1; i <= 1200; i++)

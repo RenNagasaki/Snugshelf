@@ -187,7 +187,7 @@ public sealed class HomeCarouselChoiceTests(PostgresFixture postgres)
         await using (var db = await host.ContextAsync())
         {
             var libraries = Enumerable.Range(0, User.MaxHomeCarouselLibraries + 1)
-                .Select(n => new Library { Name = $"L{n:00}", Type = LibraryTypeNames.Movies, CreatedAt = DateTimeOffset.UtcNow }).ToList();
+                .Select(n => new Library { Name = $"L{n:00}", Type = VideoTypeNames.Movies, CreatedAt = DateTimeOffset.UtcNow }).ToList();
             db.Libraries.AddRange(libraries);
             await db.SaveChangesAsync(Ct);
             ids = [.. libraries.Select(l => l.Id)];
@@ -221,7 +221,7 @@ public sealed class HomeCarouselChoiceTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var visible = await host.CreateLibraryAsync("Visible", ItemHost.Movies, host.Folder("visible"));
         var invisible = await host.CreateLibraryAsync("Invisible", ItemHost.Movies, host.Folder("invisible"));
-        var clips = await host.CreateLibraryAsync("Clips", LibraryTypeNames.Clips, host.Folder("clips"), new { defaultAgeRating = 0 });
+        var clips = await host.CreateLibraryAsync("Clips", VideoTypeNames.Clips, host.Folder("clips"), new { defaultAgeRating = 0 });
         var user = await BrowseSeed.UserAsync(host, visible.Id, clips.Id);
         await PutAsync(host, new { mode = "random", libraryIds = new[] { visible.Id } }, user);
         using var reader = await EventsAsync(host, user);

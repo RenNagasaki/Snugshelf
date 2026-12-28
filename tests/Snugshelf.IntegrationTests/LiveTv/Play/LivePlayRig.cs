@@ -229,7 +229,7 @@ public sealed class LivePlayRig : IAsyncDisposable
         var folder = Path.Combine(Host.Database.Root, "media", "clips");
         Directory.CreateDirectory(folder);
         using var created = await Host.SendJsonAsync(HttpMethod.Post, "/api/v1/libraries", Admin.AccessToken,
-            new { name = "Clips", type = LibraryTypeNames.Clips, folders = new[] { folder } }, Ct);
+            new { name = "Clips", type = VideoTypeNames.Clips, folders = new[] { folder } }, Ct);
         Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
         return (JsonDocument.Parse(await created.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("id").GetGuid(), folder);
     }

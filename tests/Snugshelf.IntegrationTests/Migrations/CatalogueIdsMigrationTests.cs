@@ -68,7 +68,7 @@ public sealed class CatalogueIdsMigrationTests(PostgresFixture postgres)
         var contexts = database.CreateContexts();
         var user = new User { Name = "Anna", NameKey = "ANNA", CreatedAt = T0 };
         var friend = new User { Name = "Ben", NameKey = "BEN", CreatedAt = T0 };
-        var library = new Library { Name = "Movies", Type = LibraryTypeNames.Movies, CreatedAt = T0 };
+        var library = new Library { Name = "Movies", Type = VideoTypeNames.Movies, CreatedAt = T0 };
         var (matrix, heat, dune) = (NewItem(library.Id, "Matrix"), NewItem(library.Id, "Heat"), NewItem(library.Id, "Dune"));
         var (keanu, nobody) = (new Person { Name = "Keanu", NameKey = "KEANU", SearchKey = "keanu" }, new Person { Name = "Nobody", NameKey = "NOBODY" });
         var (tmdbSet, nfoSet, manual) = (new Collection { Name = "Matrix Collection", NameKey = "MATRIX COLLECTION" },
@@ -208,7 +208,7 @@ public sealed class CatalogueIdsMigrationTests(PostgresFixture postgres)
         using var database = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         var contexts = database.CreateContexts();
         var user = new User { Name = "Anna", NameKey = "ANNA", CreatedAt = T0 };
-        var library = new Library { Name = "Movies", Type = LibraryTypeNames.Movies, CreatedAt = T0 };
+        var library = new Library { Name = "Movies", Type = VideoTypeNames.Movies, CreatedAt = T0 };
         var item = NewItem(library.Id, "Matrix");
         if (foreign == "item")
             (item.AddedAtSource, item.AddedAtProvider) = (AddedAtSource.Provider, "x.y");

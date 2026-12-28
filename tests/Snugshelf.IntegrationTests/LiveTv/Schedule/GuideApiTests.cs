@@ -33,8 +33,8 @@ public sealed class GuideApiTests(PostgresFixture postgres)
     private static async Task<Scene> SceneAsync(LiveTvApiRig rig)
     {
         var seed = new ScheduleSeed();
-        var movies = seed.Library(LibraryTypeNames.Movies);
-        var clips = seed.Library(LibraryTypeNames.Clips);
+        var movies = seed.Library(VideoTypeNames.Movies);
+        var clips = seed.Library(VideoTypeNames.Clips);
         var movie = seed.Playable(movies, VideoKinds.Movie, "Heist");
         var late = seed.Playable(movies, VideoKinds.Movie, "Late");
         var clip = seed.Playable(clips, VideoKinds.Clip, "Clip");

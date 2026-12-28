@@ -8,7 +8,7 @@ namespace Snugshelf.Server.Addons.Registries;
 
 /// <summary>
 /// The one host adapter of contract catalogue providers (D169 (3)): freezes <see cref="CatalogueProviderRegistry"/> right
-/// after the metadata providers (built-ins in registration order, then addon providers by addon id and registration
+/// after the metadata providers (built-ins in registration order, then addon providers in load
 /// order) and serves the providers as contract instances. A built-in runs unguarded; an addon provider is wrapped per
 /// call (<see cref="AddonProviderCalls"/>, <see cref="ListTimeout"/> per list page, <see cref="AiredTimeout"/> for aired
 /// entries, <see cref="RequestTimeout"/> otherwise).

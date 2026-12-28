@@ -30,9 +30,9 @@ public sealed class AudioPinApiTests(PostgresFixture postgres)
 
     private static Scene Seed(ScheduleSeed seed, Guid ownerId)
     {
-        var movies = seed.Library(LibraryTypeNames.Movies);
-        var shows = seed.Library(LibraryTypeNames.Shows);
-        var clips = seed.Library(LibraryTypeNames.Clips);
+        var movies = seed.Library(VideoTypeNames.Movies);
+        var shows = seed.Library(VideoTypeNames.Shows);
+        var clips = seed.Library(VideoTypeNames.Clips);
         var twoDubs = seed.Item(movies, VideoKinds.Movie, "Two Dubs");
         var hd = seed.Version(twoDubs, height: 1080);
         seed.Audio(hd, 1, "ger", "Kinofassung", 6, isDefault: true, codec: "ac3");
@@ -331,7 +331,7 @@ public sealed class AudioPinApiTests(PostgresFixture postgres)
         var (rig, scene) = await StartAsync(kind, postgres);
         await using var _ = rig;
         var seed = new ScheduleSeed();
-        var filler = seed.Library(LibraryTypeNames.Movies);
+        var filler = seed.Library(VideoTypeNames.Movies);
         for (var i = 0; i < ChannelAudioPin.MaxPerChannel - 1; i++)
         {
             var item = seed.Item(filler, VideoKinds.Movie, $"Filler {i}");

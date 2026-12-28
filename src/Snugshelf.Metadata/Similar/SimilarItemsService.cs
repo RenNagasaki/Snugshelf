@@ -22,10 +22,12 @@ namespace Snugshelf.Metadata.Similar;
 /// catalogue id (<see cref="Snugshelf.Core.Catalogue.Providers.ICatalogueProviderRegistry.CatalogueIdOf"/>) answers, mapped
 /// through the external ids of that provider to visible, not removed library items of the same kind, without the item and its
 /// own key, one item per key (the oldest), in the provider's order, at most <see cref="MaxItems"/>. The provider answer is
-/// cached per provider, kind, key and server language for <see cref="DiscoverService.CacheFor"/>; the mapping runs per viewer.
+/// cached per provider, kind, key and server language for <see cref="DiscoverService.CacheFor"/>, and requests for the same
+/// title share a running provider call (<see cref="SharedProviderCalls"/>); the mapping runs per viewer.
 /// </summary>
 public sealed class SimilarItemsService(
-    IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, CatalogueAccess catalogue, IItemKinds kinds, TimeProvider time)
+    IDbContextFactory<SnugshelfDbContext> contexts, ItemService items, CatalogueAccess catalogue, IItemKinds kinds, TimeProvider time,
+    SharedProviderCalls calls)
 {
     public const int MaxItems = 20;
 
@@ -68,28 +70,15 @@ public sealed class SimilarItemsService(
             return Empty();
 
         var key = new Key(titleKind, titleId, language);
-        var now = time.GetUtcNow();
         IReadOnlyList<string> similar;
-        if (_similar.TryGetValue(key, out var cached) && cached.ExpiresAt > now)
+        try
         {
-            similar = cached.Keys;
+            similar = Cached(key) ?? await calls.RunAsync(key, token => LoadAsync(key, provider, token), cancellationToken).ConfigureAwait(false);
         }
-        else
+        catch (ProviderUnavailableException)
         {
-            try
-            {
-                similar = await provider.GetSimilarAsync(
-                    new CatalogueTitleQuery { Key = titleId.Key, ContentKind = CatalogueContent.Of(titleKind), Language = language }, cancellationToken)
-                    .ConfigureAwait(false) ?? [];
-            }
-            catch (ProviderUnavailableException)
-            {
-                return ItemResult<IReadOnlyList<ItemCard>>.Fail(CatalogueAccess.Unavailable.Status, CatalogueAccess.Unavailable.Code, CatalogueAccess.Unavailable.Message,
-                    CatalogueAccess.Unavailable.Text);
-            }
-            if (_similar.Count >= MaxCached)
-                _similar.Clear();
-            _similar[key] = (similar, now + DiscoverService.CacheFor);
+            return ItemResult<IReadOnlyList<ItemCard>>.Fail(CatalogueAccess.Unavailable.Status, CatalogueAccess.Unavailable.Code, CatalogueAccess.Unavailable.Message,
+                CatalogueAccess.Unavailable.Text);
         }
 
         var wanted = similar.Where(r => r != titleId.Key).ToList();
@@ -97,6 +86,23 @@ public sealed class SimilarItemsService(
             return Empty();
         var ids = await ItemIdsAsync(viewer, titleKind, id, titleId.Provider, wanted, cancellationToken).ConfigureAwait(false);
         return new ItemResult<IReadOnlyList<ItemCard>>(await items.CardsAsync(viewer, ids, cancellationToken).ConfigureAwait(false), StatusCodes.Status200OK);
+    }
+
+    private IReadOnlyList<string>? Cached(Key key) =>
+        _similar.TryGetValue(key, out var cached) && cached.ExpiresAt > time.GetUtcNow() ? cached.Keys : null;
+
+    private async Task<IReadOnlyList<string>> LoadAsync(Key key, ICatalogueProvider provider, CancellationToken cancellationToken)
+    {
+        // A call that ended between the caller's look and this start has already cached its answer.
+        if (Cached(key) is { } cached)
+            return cached;
+        var similar = await provider.GetSimilarAsync(
+            new CatalogueTitleQuery { Key = key.Id.Key, ContentKind = CatalogueContent.Of(key.Kind), Language = key.Language }, cancellationToken)
+            .ConfigureAwait(false) ?? [];
+        if (_similar.Count >= MaxCached)
+            _similar.Clear();
+        _similar[key] = (similar, time.GetUtcNow() + DiscoverService.CacheFor);
+        return similar;
     }
 
     /// <summary>

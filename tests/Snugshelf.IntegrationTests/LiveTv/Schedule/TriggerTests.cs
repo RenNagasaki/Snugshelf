@@ -96,7 +96,7 @@ public sealed class TriggerTests(PostgresFixture postgres)
     private static async Task<ShowScene> ShowChannelAsync(Rig rig, Guid? ownerId = null)
     {
         var seed = new ScheduleSeed();
-        var shows = seed.Library(LibraryTypeNames.Shows);
+        var shows = seed.Library(VideoTypeNames.Shows);
         var show = seed.Item(shows, VideoKinds.Show, "Show");
         var season = seed.Item(shows, VideoKinds.Season, "Season 1", show, 1);
         seed.Playable(shows, VideoKinds.Episode, "E1", season, 1, rating: 12);
@@ -205,7 +205,7 @@ public sealed class TriggerTests(PostgresFixture postgres)
     {
         await using var rig = await Rig.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
-        var clips = seed.Library(LibraryTypeNames.Clips);
+        var clips = seed.Library(VideoTypeNames.Clips);
         seed.Clip(clips, "Old", 12, "ads");
         var channel = seed.Channel(rig.Host.AdminId, 1, ageRating: 12);
         var other = seed.Channel(rig.Host.AdminId, 2, ageRating: 12);
@@ -231,7 +231,7 @@ public sealed class TriggerTests(PostgresFixture postgres)
         await using var rig = await Rig.StartAsync(kind, postgres);
         var scene = await ShowChannelAsync(rig);
         var seed = new ScheduleSeed();
-        var movies = seed.Library(LibraryTypeNames.Movies);
+        var movies = seed.Library(VideoTypeNames.Movies);
         var movie = seed.Playable(movies, VideoKinds.Movie, "Movie", rating: 18);
         await rig.SaveAsync(seed);
 
@@ -249,7 +249,7 @@ public sealed class TriggerTests(PostgresFixture postgres)
     {
         await using var rig = await Rig.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
-        var movies = seed.Library(LibraryTypeNames.Movies);
+        var movies = seed.Library(VideoTypeNames.Movies);
         var removed = seed.Item(movies, VideoKinds.Movie, "Removed", rating: 18, removedAt: ScheduleSeed.T0);
         var listed = seed.Playable(movies, VideoKinds.Movie, "Listed", rating: 6);
         var scheduled = seed.Playable(movies, VideoKinds.Movie, "Scheduled", rating: 6);
@@ -314,7 +314,7 @@ public sealed class TriggerTests(PostgresFixture postgres)
         await using var rig = await Rig.StartAsync(kind, postgres);
         var scene = await ShowChannelAsync(rig);
         var seed = new ScheduleSeed();
-        var movies = seed.Library(LibraryTypeNames.Movies);
+        var movies = seed.Library(VideoTypeNames.Movies);
         var unrelated = seed.Channel(rig.Host.AdminId, 2, ageRating: 18, hasUnrated: true);
         seed.Entry(unrelated, ScheduleSourceKind.Movie, seed.Playable(movies, VideoKinds.Movie, "M").Id);
         await rig.SaveAsync(seed);

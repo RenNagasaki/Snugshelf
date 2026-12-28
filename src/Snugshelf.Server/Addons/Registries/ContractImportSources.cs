@@ -7,8 +7,8 @@ namespace Snugshelf.Server.Addons.Registries;
 
 /// <summary>
 /// The one host adapter of import sources (decision 12): freezes <see cref="ImportSourceRegistry"/> in start step 8a right
-/// after the request backends and media managers (built-ins in registration order, then addon sources by addon id and
-/// registration order, typed <c>&lt;addonId&gt;:&lt;name&gt;</c>) and serves the handles. A built-in runs unwrapped; an
+/// after the request backends and media managers (built-ins in registration order, then addon sources in load
+/// order, typed <c>&lt;addonId&gt;:&lt;name&gt;</c>) and serves the handles. A built-in runs unwrapped; an
 /// addon's source and capabilities run through <see cref="GuardedImportSource"/> and its siblings. A type registered twice
 /// stops the start.
 /// </summary>

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Snugshelf.Addons.Abstractions.Catalogue;
 using Snugshelf.Addons.Abstractions.Metadata;
 using Snugshelf.Addons.Abstractions.Providers;
+using Snugshelf.Core.Entities;
 
 namespace Snugshelf.Server.Addons.Hosting;
 
@@ -57,17 +58,12 @@ public static partial class AddonContributionValidator
     private static partial Regex SettingKeyRegex();
 
     private static (List<AddonMetadataProvider> Metadata, List<AddonCatalogueProvider> Catalogue) CheckProviders(
-        AddonContributions contributions, IServiceProvider services, AddonTexts texts, AddonTakenNames taken,
-        IReadOnlyList<AddonLibraryType> ownTypes)
+        AddonContributions contributions, IServiceProvider services, AddonTexts texts, AddonTakenNames taken)
     {
         var builtIns = taken.BuiltIns;
         var earlierMetadata = taken.Earlier.SelectMany(a => a.Named.MetadataProviders.Select(p => (Owner: "addon " + a.Id, Provider: p))).ToList();
         var earlierCatalogue = taken.Earlier.SelectMany(a => a.Named.CatalogueProviders.Select(p => (Owner: "addon " + a.Id, p.Id))).ToList();
         var earlierIdentityKeys = builtIns.IdentityKeys.Concat(earlierMetadata.SelectMany(e => e.Provider.IdentityKeys)).ToHashSet(StringComparer.Ordinal);
-        var knownKinds = builtIns.LibraryTypes.SelectMany(t => t.Kinds)
-            .Concat(taken.Earlier.SelectMany(a => a.Named.LibraryTypes).SelectMany(t => t.Kinds))
-            .Concat(ownTypes.SelectMany(t => t.Kinds))
-            .Select(k => k.Name).ToHashSet(StringComparer.Ordinal);
 
         string? TakenBy(string id)
         {
@@ -88,8 +84,8 @@ public static partial class AddonContributionValidator
             var id = provider.Id;
             if (provider.Kinds.Count == 0)
                 Fail($"metadata provider '{id}' serves no kind.");
-            if (provider.Kinds.FirstOrDefault(k => !knownKinds.Contains(k)) is { } unknownKind)
-                Fail($"metadata provider '{id}' serves the kind '{unknownKind}', which no registered library type provides.");
+            if (provider.Kinds.Any(k => !ItemKind.IsValidName(k)))
+                Fail($"metadata provider '{id}' serves the kind '{provider.Kinds.First(k => !ItemKind.IsValidName(k))}', which is no valid kind name (lowercase letters, digits and hyphens, at most {ItemKind.MaxLength}).");
             Unique($"kind of metadata provider '{id}'", provider.Kinds);
             if (provider.IdentityKeys.FirstOrDefault(k => !ProviderRules.IsValidId(k)) is { } badKey)
                 Fail($"metadata provider '{id}': the identity key '{badKey}' does not match {ProviderRules.IdPattern}.");

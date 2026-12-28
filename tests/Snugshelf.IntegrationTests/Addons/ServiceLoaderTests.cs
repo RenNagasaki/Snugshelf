@@ -212,6 +212,7 @@ public sealed class ServiceLoaderTests(PostgresFixture postgres)
         var registry = host.Host.Services.GetRequiredService<AddonRegistry>();
         Assert.Equal(
             [
+                (AddonFixtures.VideoId, "", ""),
                 (AddonFixture.Library.Id, "", ""),
                 (LoaderContributionTests.AddonId, "shop", "shop"),
                 (SecondId, "shop", "shop"),

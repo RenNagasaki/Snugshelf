@@ -10,6 +10,8 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Addons.Registries;
+using ClipsType = Snugshelf.Addons.Video.ClipsType;
+using MoviesType = Snugshelf.Addons.Video.MoviesType;
 
 namespace Snugshelf.IntegrationTests.LiveTv;
 

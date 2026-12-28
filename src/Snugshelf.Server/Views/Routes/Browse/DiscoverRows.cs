@@ -15,7 +15,7 @@ namespace Snugshelf.Server.Views.Routes.Browse;
 /// <summary>
 /// Catalogue lists (D169 (6)) as <c>hubRow</c>s of <c>DiscoverEntry</c> cards over <c>discover</c> (first page inline, the
 /// second as <c>next</c>), for <c>discover</c> and the library Stoebern tab. Lists are grouped per active provider (built-in
-/// first, then addons by id); only with more than one group each group starts with a heading of the provider's label. A
+/// first, then addons in load order); only with more than one group each group starts with a heading of the provider's label. A
 /// TMDB list keeps its section id <c>&lt;category&gt;-&lt;list&gt;</c> and its legacy source URL, every other list is
 /// <c>&lt;provider&gt;-&lt;key&gt;</c> over <c>discover?provider=&amp;list=</c>. A list that cannot answer is left out; the card's
 /// badge is the availability label (store policy through the enrichment). With an addon list every section is also stale

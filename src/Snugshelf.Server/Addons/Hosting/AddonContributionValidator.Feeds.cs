@@ -47,7 +47,7 @@ public static partial class AddonContributionValidator
         foreach (var type in libraryTypes)
         {
             if (!known.TryGetValue(type, out var found))
-                Fail($"{what} serves the library type '{type}', which is neither a built-in type, a type of an addon earlier in id order nor a type of this addon.");
+                Fail($"{what} serves the library type '{type}', which is neither a built-in type, a type of an addon earlier in load order nor a type of this addon.");
             if (found.HasItems)
                 Fail($"{what} serves the library type '{type}' ({found.Owner}), which holds items.");
             if (found.HasOwnView)

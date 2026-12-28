@@ -1,8 +1,6 @@
 {
   "view.items.resume": "Fortsetzen",
   "view.items.from_start": "Von vorn",
-  "view.items.target_season_episode": "Staffel {season} – Folge {episode}",
-  "view.items.target_episode": "Folge {episode}",
   "view.items.watched": "Gesehen",
   "view.items.trailer": "Trailer",
   "view.items.favorite": "Lieblingsregal",
@@ -16,8 +14,6 @@
   "view.items.cast": "Besetzung",
   "view.items.gallery": "Bilder",
   "view.items.similar": "Steht gleich daneben",
-  "view.items.seasons": "Staffeln",
-  "view.items.episodes": "Folgen",
   "view.items.reviews": "Rezensionen",
   "view.items.review_write": "Rezension schreiben",
   "view.items.review_edit": "Deine Rezension bearbeiten",

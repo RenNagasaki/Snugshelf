@@ -24,7 +24,7 @@ public static class NotificationKinds
 
 /// <summary>
 /// The registry of notification kinds (D168): the core kinds in <see cref="NotificationKinds.Core"/> order, then the
-/// kinds <c>&lt;addonId&gt;:&lt;name&gt;</c> of the addons available now, by addon id and registration order. A kind
+/// kinds <c>&lt;addonId&gt;:&lt;name&gt;</c> of the addons available now, in load order. A kind
 /// outside it is refused by the publisher and its stored rows are neither listed nor counted; stored switches keep it.
 /// </summary>
 public interface INotificationKinds

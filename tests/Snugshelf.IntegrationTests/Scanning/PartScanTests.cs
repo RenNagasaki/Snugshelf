@@ -4,6 +4,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Libraries;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Scanning;
 
@@ -24,7 +25,7 @@ public sealed class PartScanTests(PostgresFixture postgres)
         ScanHarness.Write(root, "Inception (2010)/Inception (2010) - cd1.mkv");
         ScanHarness.Write(root, "Inception (2010)/Inception (2010) - cd2.mkv");
         ScanHarness.Write(root, "Inception (2010)/Inception (2010) - 4K.mkv");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
 
         await h.ScanAsync(library.Id);
 
@@ -65,7 +66,7 @@ public sealed class PartScanTests(PostgresFixture postgres)
         var root = h.Folder("movies");
         ScanHarness.Write(root, "Heat (1995)/Heat (1995) - cd1.mkv");
         ScanHarness.Write(root, "Heat (1995)/Heat (1995) - cd2.mkv");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
 
         // Stand vor D88 herstellen: je Datei eine Version, Name aus dem Dateinamen, keine Teilnummer, keine Laufzeit je Datei.

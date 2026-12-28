@@ -22,7 +22,7 @@ public sealed class RefreshEnqueueTests(PostgresFixture postgres)
     public async Task A_scan_with_more_episodes_than_the_id_limit_refreshes_just_its_shows(DatabaseKind kind)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
-        var library = await host.CreateLibraryAsync("Shows", LibraryTypeNames.Shows, host.Folder("shows"));
+        var library = await host.CreateLibraryAsync("Shows", VideoTypeNames.Shows, host.Folder("shows"));
         var now = DateTimeOffset.UtcNow;
         Item New(ItemKind itemKind, string title, Guid? parent, int? index = null) => new()
         {

@@ -14,6 +14,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Playback;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Scanning;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Scanning.Probing;
 using Snugshelf.Server.Auth;
 
@@ -98,7 +99,7 @@ public sealed class ScanWritersBenchmark(PostgresFixture postgres)
         Directory.CreateDirectory(root);
         var setup = Stopwatch.StartNew();
         var files = BenchMedia.WriteShows(root, Shows, Seasons, Episodes);
-        var library = new Library { Name = "bench", Type = LibraryTypeNames.Shows, CreatedAt = DateTimeOffset.UtcNow };
+        var library = new Library { Name = "bench", Type = VideoTypeNames.Shows, CreatedAt = DateTimeOffset.UtcNow };
         library.Folders.Add(new LibraryFolder { Path = root });
         await using (var context = await contexts.CreateDbContextAsync(Ct))
         {

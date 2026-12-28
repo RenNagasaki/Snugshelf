@@ -15,6 +15,7 @@ using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Migrations;
 
@@ -284,7 +285,7 @@ public sealed class NeutralCoreTablesMigrationTests(PostgresFixture postgres)
     private static void AddRowsOf(SnugshelfDbContext db, string branch)
     {
         var user = new User { Name = "Anna", NameKey = "ANNA", CreatedAt = T0 };
-        var library = new Library { Name = "Shows", Type = LibraryTypeNames.Shows, CreatedAt = T0 };
+        var library = new Library { Name = "Shows", Type = VideoTypeNames.Shows, CreatedAt = T0 };
         db.AddRange(user, library);
         var service = ArrRows.Service(ArrKind.Sonarr, "Sonarr", "http://sonarr.test", T0);
         service.Settings = new ArrServiceSettings().Write();

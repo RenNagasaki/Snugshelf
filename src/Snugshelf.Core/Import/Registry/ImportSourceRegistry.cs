@@ -1,7 +1,7 @@
 namespace Snugshelf.Core.Import.Registry;
 
 /// <summary>
-/// The import source types of this start (decision 12): built-ins first, then addons by addon id and registration
+/// The import source types of this start (decision 12): built-ins first, then addons in load
 /// order. Frozen once in start step 8a; every member throws <see cref="InvalidOperationException"/> before. The
 /// instances: <c>Snugshelf.Import</c> <c>IImportSources</c>.
 /// </summary>

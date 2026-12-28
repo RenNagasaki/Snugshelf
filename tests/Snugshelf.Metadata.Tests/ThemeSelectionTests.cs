@@ -1,10 +1,9 @@
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Metadata;
 using Snugshelf.Metadata.Themes;
 
 namespace Snugshelf.Metadata.Tests;
 
-/// <summary>Which theme variant a user hears (D162) and the built-in tvthemes source.</summary>
+/// <summary>Which theme variant a user hears (D162).</summary>
 public sealed class ThemeSelectionTests
 {
     private const string Addon = "org.example.full:themes";
@@ -60,17 +59,11 @@ public sealed class ThemeSelectionTests
     }
 
     [Fact]
-    public async Task Tvthemes_offers_one_mp3_without_language_only_for_shows_with_a_tvdb_id()
+    public void A_row_stored_under_the_earlier_tvthemes_name_keeps_the_rank_of_tvthemes()
     {
-        IReadOnlyDictionary<string, string> ids = new Dictionary<string, string> { ["tvdb"] = "121361" };
-        var show = await TvThemesSource.Entry.FindAsync(new ThemeSourceQuery(ThemeContentKinds.Series, "Game of Thrones", 2011, ids, "en"), TestContext.Current.CancellationToken);
-        var movie = await TvThemesSource.Entry.FindAsync(new ThemeSourceQuery(ThemeContentKinds.Movie, "Heat", 1995, ids, "en"), TestContext.Current.CancellationToken);
-        var noId = await TvThemesSource.Entry.FindAsync(
-            new ThemeSourceQuery(ThemeContentKinds.Series, "X", null, new Dictionary<string, string> { ["tvdb"] = "abc" }, null), TestContext.Current.CancellationToken);
+        var addon = Row("ja", ThemeState.Downloaded, Addon);
+        var stored = Row("ja", ThemeState.Downloaded, "snugshelf:tvthemes");
 
-        Assert.Equal(ItemTheme.TvThemesSourceName, TvThemesSource.Entry.Name);
-        Assert.Equal([new ThemeSourceCandidate(new Uri("https://tvthemes.plexapp.com/121361.mp3"), null, "audio/mpeg")], show);
-        Assert.Empty(movie);
-        Assert.Empty(noId);
+        Assert.Same(stored, ThemeSelection.Select([addon, stored], "ja", "de", false, ["snugshelf.video:tvthemes", Addon]));
     }
 }

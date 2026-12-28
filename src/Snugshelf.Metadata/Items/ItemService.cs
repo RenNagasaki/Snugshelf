@@ -148,6 +148,7 @@ public enum ItemSort
 /// collection the viewer sees. <see cref="FacetScope"/> only for facets: <see cref="ItemFacetScope.Rules"/> lists TMDB/NFO and
 /// shared collections only (rule editor suggestions, D155 (s)). <see cref="UpdatedSince"/>: delta filter
 /// (<see cref="ItemQueries.ChangedSince"/>, D157); <see cref="Ids"/>: only these items (at most <see cref="ItemService.MaxLimit"/>).
+/// <see cref="TopLevel"/>: only the listed top-level kinds (<see cref="ItemKindSets.ListedTopLevel"/>), together with <see cref="Kind"/> both apply.
 /// </summary>
 public sealed record ItemQuery(
     Guid? LibraryId,
@@ -171,7 +172,8 @@ public sealed record ItemQuery(
     string? Role = null,
     Guid? CollectionId = null,
     ItemFacetScope FacetScope = ItemFacetScope.Grid,
-    IReadOnlyList<Guid>? Ids = null);
+    IReadOnlyList<Guid>? Ids = null,
+    bool TopLevel = false);
 
 /// <summary>Which collections <c>GET /items/facets</c> lists (D155 (s)).</summary>
 public enum ItemFacetScope

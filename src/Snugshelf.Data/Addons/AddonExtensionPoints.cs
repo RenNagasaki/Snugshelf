@@ -79,7 +79,7 @@ public interface IAddonLifecycleCallback
 
 public interface IAddonLifecycleCallbacks
 {
-    /// <summary>In addon id order.</summary>
+    /// <summary>In load order.</summary>
     IReadOnlyList<IAddonLifecycleCallback> Callbacks { get; }
 }
 

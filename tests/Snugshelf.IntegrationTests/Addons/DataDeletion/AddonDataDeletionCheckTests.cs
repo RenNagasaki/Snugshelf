@@ -3,6 +3,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Libraries;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Addons;
 using Snugshelf.Server.Addons.DataDeletion;
 using Snugshelf.Server.Addons.Install;
@@ -21,7 +22,7 @@ public sealed class AddonDataDeletionCheckTests(PostgresFixture postgres)
     {
         await using var host = await StartAsync(kind, postgres);
         var row = await host.AddStateAsync(Gone);
-        await host.AddAsync(Library(LibraryTypeNames.Movies, "Movies"));
+        await host.AddAsync(Library(VideoTypeNames.Movies, "Movies"));
         await host.AddAsync(new ImportSource { Type = Gone + ":shop", Name = "Archived", SourceInstanceKey = "a", ArchivedAt = T0, CreatedAt = T0 });
         await host.AddAsync(new ImportSource { Type = Other + ":shop", Name = "Other", SourceInstanceKey = "b", CreatedAt = T0 });
         Directory.CreateDirectory(Path.Combine(host.AddonsRoot, Other));
@@ -64,10 +65,10 @@ public sealed class AddonDataDeletionCheckTests(PostgresFixture postgres)
     public async Task Libraries_of_the_addons_unregistered_types_and_open_import_sources_keep_the_data_in_use(DatabaseKind kind)
     {
         await using var host = await StartAsync(kind, postgres);
-        await host.AddStateAsync(Gone, contributes: $$"""{"libraryTypes":["{{GoneType}}","{{LibraryTypeNames.Movies}}"],"jobs":["sync"]}""");
+        await host.AddStateAsync(Gone, contributes: $$"""{"libraryTypes":["{{GoneType}}","{{VideoTypeNames.Movies}}"],"jobs":["sync"]}""");
         await host.AddAsync(Library(GoneType, "Casts"));
         await host.AddAsync(Library(GoneType, "More casts"));
-        await host.AddAsync(Library(LibraryTypeNames.Movies, "Movies"));
+        await host.AddAsync(Library(VideoTypeNames.Movies, "Movies"));
         await host.AddAsync(Library("zines", "Zines"));
         await host.AddAsync(new ImportSource { Type = Gone + ":shop", Name = "Open", SourceInstanceKey = "a", CreatedAt = T0 });
         await host.AddAsync(new ImportSource { Type = Gone + ":shop", Name = "Archived", SourceInstanceKey = "b", ArchivedAt = T0, CreatedAt = T0 });
@@ -100,7 +101,7 @@ public sealed class AddonDataDeletionCheckTests(PostgresFixture postgres)
         await host.AddStateAsync(Gone, contributes: null);
         await host.AddAsync(Library("zines", "Zines"));
         await host.AddAsync(Library(GoneType, "Casts"));
-        await host.AddAsync(Library(LibraryTypeNames.Shows, "Shows"));
+        await host.AddAsync(Library(VideoTypeNames.Shows, "Shows"));
 
         var outcome = await host.Deletion.CheckAsync(Gone, Ct);
 

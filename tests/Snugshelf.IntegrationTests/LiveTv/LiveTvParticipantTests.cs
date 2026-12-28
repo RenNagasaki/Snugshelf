@@ -346,7 +346,7 @@ public sealed class LiveTvParticipantTests(PostgresFixture postgres)
         await using (var db = await rig.Host.ContextAsync())
         {
             var device = await AddDeviceAsync(db, rig.Host.AdminId, now);
-            var clips = new Library { Name = "Clips", Type = LibraryTypeNames.Clips, CreatedAt = now };
+            var clips = new Library { Name = "Clips", Type = VideoTypeNames.Clips, CreatedAt = now };
             db.Libraries.Add(clips);
             var source = AddChannel(db, rig.Host.AdminId, 1, now, [m.A.Id]);
             db.ChannelLibraries.Add(new ChannelLibrary { ChannelId = source.Channel.Id, LibraryId = m.LibraryId });

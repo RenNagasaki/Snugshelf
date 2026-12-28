@@ -13,7 +13,7 @@ namespace Snugshelf.Server.Addons.Registries;
 // The core reads its steps and hubs from DI once, before step 8a loads any addon; one host step per extension point
 // therefore runs the steps of the addons the registry holds at call time.
 
-/// <summary>Start-up steps of the addons in slot <see cref="StartupSlots.Addons"/>, by addon id then step name.</summary>
+/// <summary>Start-up steps of the addons in slot <see cref="StartupSlots.Addons"/>, in the order of <see cref="AddonRegistry.Addons"/>, then by step name.</summary>
 public sealed class AddonStartupSteps(AddonRegistry registry, AddonFailureGuard guard) : IStartupStep
 {
     public int Slot => StartupSlots.Addons;
@@ -119,7 +119,8 @@ public sealed class AddonHousekeepingSteps(AddonRegistry registry, AddonFailureG
 }
 
 /// <summary>
-/// Home hubs of the addons (order 100..199 among themselves): the addon's ids, limited to the library of the request,
+/// Home hubs of the addons (order 100..199 among themselves, equal orders in the order of
+/// <see cref="AddonRegistry.Addons"/>, then by name): the addon's ids, limited to the library of the request,
 /// visible to the viewer, trimmed to the hub limit, with the title in the request language.
 /// </summary>
 public sealed class AddonHomeHubs(AddonRegistry registry, AddonFailureGuard guard) : IHomeHub
@@ -131,8 +132,8 @@ public sealed class AddonHomeHubs(AddonRegistry registry, AddonFailureGuard guar
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(context);
-        var hubs = registry.Addons.SelectMany(a => a.Contributions.Hubs.Select(h => (Addon: a, Hub: h)))
-            .OrderBy(h => h.Hub.Order).ThenBy(h => h.Addon.Id, StringComparer.Ordinal).ThenBy(h => h.Hub.Name, StringComparer.Ordinal);
+        var hubs = registry.Addons.SelectMany(a => a.Contributions.Hubs.OrderBy(h => h.Name, StringComparer.Ordinal).Select(h => (Addon: a, Hub: h)))
+            .OrderBy(h => h.Hub.Order);
         var results = new List<HomeHubResult>();
         foreach (var (addon, hub) in hubs)
         {

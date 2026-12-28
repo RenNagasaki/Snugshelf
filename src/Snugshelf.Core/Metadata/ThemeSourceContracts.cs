@@ -20,15 +20,15 @@ public sealed record ThemeSourceQuery(
 public sealed record ThemeSourceCandidate(Uri Url, string? Language, string MediaType);
 
 /// <summary>One registered theme source.</summary>
-/// <param name="Name">The stored <c>ItemTheme.SourceName</c>: <c>snugshelf:tvthemes</c> or <c>&lt;addonId&gt;:&lt;name&gt;</c>.</param>
+/// <param name="Name">The stored <c>ItemTheme.SourceName</c>: <c>&lt;addonId&gt;:&lt;name&gt;</c>.</param>
 public sealed record ThemeSourceEntry(
     string Name,
     Func<ThemeSourceQuery, CancellationToken, Task<IReadOnlyList<ThemeSourceCandidate>>> FindAsync);
 
 /// <summary>
-/// The theme sources in query order (D162): built-in <c>snugshelf:tvthemes</c> first, then addon sources by addon id,
-/// then registration order. Asked per use: an addon disabled since the start (still loaded until the restart) is absent,
-/// so the next refresh drops its rows. The built-in source is always present.
+/// The theme sources in query order (D162): first-party addons before all others, each group by addon id, then
+/// registration order. Asked per use: an addon disabled since the start (still loaded until the restart) is absent,
+/// so the next refresh drops its rows.
 /// </summary>
 public interface IThemeSourceProvider
 {

@@ -18,6 +18,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Scanning;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Cleanup.Actions;
 
@@ -250,7 +251,7 @@ public sealed class TrashTests(PostgresFixture postgres)
         await using var h = await ScanHarness.StartAsync(kind, postgres);
         var root = h.Folder("movies");
         var path = ScanHarness.Write(root, "Solo (2011)/Solo (2011).mkv");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Movies, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
         await h.ScanAsync(library.Id);
         var services = h.Host.Services;
         Guid itemId;

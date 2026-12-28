@@ -9,6 +9,7 @@ using Snugshelf.Core.LiveTv;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.LiveTv.Schedule;
 
@@ -94,9 +95,9 @@ public sealed class FillerPresetApiTests(PostgresFixture postgres)
         await using var rig = await LiveTvApiRig.StartAsync(kind, postgres);
         await rig.SetCreatorsAsync(LiveTvCreators.AdminsAndAllowed);
         var seed = new ScheduleSeed();
-        var clips = seed.Library(LibraryTypeNames.Clips);
-        var hiddenClips = seed.Library(LibraryTypeNames.Clips);
-        var movies = seed.Library(LibraryTypeNames.Movies);
+        var clips = seed.Library(VideoTypeNames.Clips);
+        var hiddenClips = seed.Library(VideoTypeNames.Clips);
+        var movies = seed.Library(VideoTypeNames.Movies);
         await rig.SaveAsync(seed);
         var owner = await rig.UserAsync(canCreate: true, libraries: [clips.Id, movies.Id]);
 

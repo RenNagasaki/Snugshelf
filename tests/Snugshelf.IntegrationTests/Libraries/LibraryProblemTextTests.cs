@@ -7,6 +7,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Libraries;
 using Snugshelf.Server.Tests;
 
@@ -41,7 +42,7 @@ public sealed class LibraryProblemTextTests(PostgresFixture postgres)
     }
 
     private static object LongName(ItemHost host) =>
-        new { name = new string('n', 201), type = LibraryTypeNames.Movies, folders = new[] { host.Folder("movies") } };
+        new { name = new string('n', 201), type = VideoTypeNames.Movies, folders = new[] { host.Folder("movies") } };
 
     [Fact]
     public async Task A_site_key_with_an_argument_follows_the_user_locale_before_the_header()
@@ -62,7 +63,7 @@ public sealed class LibraryProblemTextTests(PostgresFixture postgres)
     public async Task A_site_key_with_an_argument_follows_the_header_without_a_user_locale()
     {
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres);
-        var library = await host.CreateLibraryAsync("Filme", LibraryTypeNames.Movies, host.Folder("movies"));
+        var library = await host.CreateLibraryAsync("Filme", VideoTypeNames.Movies, host.Folder("movies"));
         var body = new { folders = new[] { "/elsewhere/films" } };
 
         var german = await SendAsync(host, HttpMethod.Post, $"/libraries/{library.Id}/scan", "de-DE,en;q=0.5", body);
@@ -93,12 +94,12 @@ public sealed class LibraryProblemTextTests(PostgresFixture postgres)
     public async Task The_library_and_job_admin_sites_name_the_folder_and_the_job_kind()
     {
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres);
-        var library = await host.CreateLibraryAsync("Filme", LibraryTypeNames.Movies, host.Folder("movies"));
+        var library = await host.CreateLibraryAsync("Filme", VideoTypeNames.Movies, host.Folder("movies"));
 
         var missing = await SendAsync(host, HttpMethod.Put, $"/libraries/{Guid.CreateVersion7()}", "de",
             new { name = "Filme", folders = new[] { host.Folder("movies") } });
         var relative = await SendAsync(host, HttpMethod.Post, "/libraries", "en",
-            new { name = "Relative", type = LibraryTypeNames.Movies, folders = new[] { "media/films" } });
+            new { name = "Relative", type = VideoTypeNames.Movies, folders = new[] { "media/films" } });
         var kind = await SendAsync(host, HttpMethod.Post, "/jobs", "de", new { kind = "library-delete" });
         var noLibrary = await SendAsync(host, HttpMethod.Post, "/jobs", "en", new { kind = "backup", libraryId = library.Id });
 
@@ -114,13 +115,13 @@ public sealed class LibraryProblemTextTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres);
         var movies = host.Folder("movies");
-        await host.CreateLibraryAsync("Filme", LibraryTypeNames.Movies, movies);
+        await host.CreateLibraryAsync("Filme", VideoTypeNames.Movies, movies);
         var shows = host.Folder("shows");
 
         var inRequest = await SendAsync(host, HttpMethod.Post, "/libraries", "de",
-            new { name = "Serien", type = LibraryTypeNames.Shows, folders = new[] { shows, shows } });
+            new { name = "Serien", type = VideoTypeNames.Shows, folders = new[] { shows, shows } });
         var otherLibrary = await SendAsync(host, HttpMethod.Post, "/libraries", "en",
-            new { name = "Mehr Filme", type = LibraryTypeNames.Movies, folders = new[] { movies } });
+            new { name = "Mehr Filme", type = VideoTypeNames.Movies, folders = new[] { movies } });
 
         Assert.Equal((HttpStatusCode.Conflict, LibraryService.FolderOverlapCode,
             $"Die Ordner „{shows}“ und „{shows}“ überschneiden sich. Ein Bibliotheksordner darf nicht in einem anderen liegen."),

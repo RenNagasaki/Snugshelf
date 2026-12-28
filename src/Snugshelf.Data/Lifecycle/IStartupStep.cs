@@ -10,8 +10,8 @@ public static class StartupSlots
     public const int CleanupRuns = 12;
 
     /// <summary>
-    /// Start-up steps of addons (ADDONS.md 3), after the module slots and before step 13; inside the slot by addon id,
-    /// then step name. The value only orders the slots.
+    /// Start-up steps of addons (ADDONS.md 3), after the module slots and before step 13; inside the slot in load
+    /// order, then step name. The value only orders the slots.
     /// </summary>
     public const int Addons = 20;
 

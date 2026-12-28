@@ -5,11 +5,14 @@ using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Problems;
+using Snugshelf.Server.Addons.FirstParty;
 using Snugshelf.Server.Addons.Hosting;
+using Snugshelf.Server.Addons.Http;
+using Snugshelf.Server.Localization;
 
 namespace Snugshelf.Server.Addons.Registries;
 
-/// <summary>The built-in contract library types registered as <see cref="ILibraryType"/> services (the video types, test types).</summary>
+/// <summary>The built-in contract library types registered as <see cref="ILibraryType"/> services (YouTube, test types).</summary>
 public sealed class ServiceLibraryTypes(IEnumerable<ILibraryType> types) : IBuiltInLibraryTypes
 {
     public IReadOnlyList<ILibraryType> LibraryTypes { get; } = [.. types];
@@ -18,30 +21,29 @@ public sealed class ServiceLibraryTypes(IEnumerable<ILibraryType> types) : IBuil
 /// <summary>
 /// The one host adapter of contract library types (D168 (2)): turns every <see cref="ILibraryType"/>, built-in or of a
 /// loaded addon, into the core's <see cref="ILibraryTypeHandler"/> and freezes <see cref="LibraryTypeRegistry"/> with
-/// them (built-ins in registration order, then addons by id and registration order). Called once by the start right
-/// after step 8a.
+/// them: the types of first-party addons, the built-ins in registration order, then the types of all other addons (addons
+/// in the order of <see cref="AddonRegistry"/>, their types in registration order). Called once by the start right after
+/// step 8a.
 /// </summary>
 public sealed class ContractLibraryTypes(
     IEnumerable<IBuiltInLibraryTypes> builtIns,
     AddonRegistry addons,
     LibraryTypeRegistry registry,
-    AddonFailureGuard guard)
+    AddonFailureGuard guard,
+    IServerTexts texts)
 {
     public void Freeze()
     {
-        var handlers = new List<ILibraryTypeHandler>();
-        foreach (var type in builtIns.SelectMany(s => s.LibraryTypes))
-            handlers.Add(BuiltIn(type));
-        foreach (var (addon, type) in addons.LibraryTypes)
-            handlers.Add(new ContractLibraryTypeHandler(type.Type, type.Kinds, addon.Id, guard));
-        registry.Freeze(handlers);
+        var addonTypes = addons.LibraryTypes.ToLookup(t => FirstPartyBundleContents.IsFirstPartyId(t.Addon.Id),
+            ILibraryTypeHandler (t) => new ContractLibraryTypeHandler(t.Type.Type, t.Type.Kinds, t.Addon.Id, guard, texts));
+        registry.Freeze([.. addonTypes[true], .. builtIns.SelectMany(s => s.LibraryTypes).Select(BuiltIn), .. addonTypes[false]]);
     }
 
     /// <summary>A built-in contract library type as the core sees it; its members run unguarded like other core code.</summary>
     public static ILibraryTypeHandler BuiltIn(ILibraryType type)
     {
         ArgumentNullException.ThrowIfNull(type);
-        return new ContractLibraryTypeHandler(type, type.Kinds, null, null);
+        return new ContractLibraryTypeHandler(type, type.Kinds, null, null, null);
     }
 
     /// <summary>The core descriptor of a contract kind; the role, flag and content values are the core's (D165).</summary>
@@ -75,12 +77,15 @@ internal sealed class ContractLibraryTypeHandler : ILibraryTypeHandler
 {
     private readonly ILibraryType _type;
     private readonly AddonFailureGuard? _guard;
+    private readonly IServerTexts? _texts;
     private readonly Dictionary<string, ItemKindDescriptor> _byName;
 
-    public ContractLibraryTypeHandler(ILibraryType type, IReadOnlyList<KindDescriptor> kinds, string? addonId, AddonFailureGuard? guard)
+    public ContractLibraryTypeHandler(ILibraryType type, IReadOnlyList<KindDescriptor> kinds, string? addonId, AddonFailureGuard? guard,
+        IServerTexts? texts)
     {
         _type = type;
         _guard = guard;
+        _texts = texts;
         AddonId = addonId;
         LibraryType = type.Name;
         Kinds = [.. kinds.Select(ContractLibraryTypes.Describe)];
@@ -173,19 +178,25 @@ internal sealed class ContractLibraryTypeHandler : ILibraryTypeHandler
     };
 
     /// <summary>
-    /// The core error of a refused setting; its field keeps the settings key as validated (D173). An addon field takes the
-    /// addon's translation of its code, a built-in field (English detail only) the default setting text.
+    /// The core error of a refused setting; its field keeps the settings key as validated (D173). A core code
+    /// (<see cref="IsCoreCode"/>) stays as it is and its field takes the default setting text; any other code gets the addon
+    /// id as prefix and its field the addon's translation.
     /// </summary>
     private SettingsError? Problem(SettingsProblem? problem)
     {
         if (problem is null)
             return null;
-        var code = AddonId is null ? problem.Code : AddonId + "." + problem.Code;
+        var isCore = IsCoreCode(problem.Code);
+        var code = isCore ? problem.Code : AddonId + "." + problem.Code;
         var field = problem.Field is { Length: > 0 } name
-            ? new ProblemField(name, AddonId is null ? ProblemText.Of("problems.item.setting_invalid") : null, AddonId is null ? null : code, problem.Detail)
+            ? new ProblemField(name, isCore ? ProblemText.Of("problems.item.setting_invalid") : null, isCore ? null : code, problem.Detail)
             : null;
         return new SettingsError(code, problem.Detail ?? problem.Code, Field: field);
     }
+
+    /// <summary>Every code of a built-in type, and a code of a first-party type the server texts have a default text for.</summary>
+    private bool IsCoreCode(string code) =>
+        AddonId is null || (FirstPartyBundleContents.IsFirstPartyId(AddonId) && _texts?.Contains(UiLanguages.Default, AddonProblemTexts.Prefix + code) == true);
 
     private SettingsError? Failed(Exception exception) =>
         new(AddonErrors.Failed, $"Addon {AddonId} failed checking the settings of library type '{LibraryType}'.");

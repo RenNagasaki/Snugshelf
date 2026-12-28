@@ -52,14 +52,14 @@
     <ProjectReference Include="../Snugshelf.Cleanup/Snugshelf.Cleanup.csproj" />
     <ProjectReference Include="../Snugshelf.Integrations/Snugshelf.Integrations.csproj" />
     <ProjectReference Include="../Snugshelf.Import/Snugshelf.Import.csproj" />
-    <ProjectReference Include="../Snugshelf.LibraryTypes.Video/Snugshelf.LibraryTypes.Video.csproj" />
     <ProjectReference Include="../Snugshelf.Data.Postgres/Snugshelf.Data.Postgres.csproj" />
     <ProjectReference Include="../Snugshelf.Data.Sqlite/Snugshelf.Data.Sqlite.csproj" />
   </ItemGroup>
 
   <!-- First-party bundle (D175): FirstPartyAddon items are packed into addons/first-party/ of the build and publish
-       output; empty until the snugshelf.video and snugshelf.youtube plans add their projects. -->
+       output. An addon project is listed here and never referenced as a project. -->
   <ItemGroup>
+    <FirstPartyAddon Include="../Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(FirstPartyAddonExtra)' != ''">
     <FirstPartyAddon Include="$(FirstPartyAddonExtra)" />
@@ -74,6 +74,7 @@
 
   <Target Name="_SnugshelfFirstPartyPaths">
     <PropertyGroup>
+      <_FirstPartyRepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '../..'))</_FirstPartyRepoRoot>
       <_FirstPartyObj>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'first-party'))</_FirstPartyObj>
       <_FirstPartyEphemeralKeyDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'first-party-key'))</_FirstPartyEphemeralKeyDir>
       <_FirstPartyOut>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(OutDir)', '$(_FirstPartyBundleFolder)'))</_FirstPartyOut>
@@ -109,7 +110,11 @@
   <Target Name="_SnugshelfPackFirstPartyAddon" Condition="'@(_FirstPartyProject)' != ''" Outputs="%(_FirstPartyProject.Identity)">
     <PropertyGroup>
       <_FirstPartyArtifacts>%(_FirstPartyProject.ArtifactsRoot)</_FirstPartyArtifacts>
-      <_FirstPartyNestedProperties>Configuration=$(Configuration);ArtifactsPath=$(_FirstPartyArtifacts);SnugshelfSkipFirstParty=true</_FirstPartyNestedProperties>
+      <!-- Equal sources must give equal files, else the content suffix of a dev or local version changes with every
+           commit and folder: no commit, no absolute path and no git-dependent source in the assembly and its symbols. -->
+      <_FirstPartyPathMap>$(_FirstPartyArtifacts.Replace(',', ',,').Replace('=', '=='))=/_/artifacts/,$(_FirstPartyRepoRoot.Replace(',', ',,').Replace('=', '=='))=/_/</_FirstPartyPathMap>
+      <_FirstPartyNestedProperties>Configuration=$(Configuration);ArtifactsPath=$(_FirstPartyArtifacts);SnugshelfSkipFirstParty=true;IncludeSourceRevisionInInformationalVersion=false;EnableSourceLink=false;EmbedUntrackedSources=false;PathMap=$(_FirstPartyPathMap)</_FirstPartyNestedProperties>
+      <_FirstPartyNestedProperties Condition="'$(RestoreLockedMode)' == 'true'">$(_FirstPartyNestedProperties);RestoreLockedMode=true</_FirstPartyNestedProperties>
       <_FirstPartyPackage>$(_FirstPartyArtifacts)package.snugaddon</_FirstPartyPackage>
     </PropertyGroup>
     <MSBuild Projects="@(_FirstPartyProject)" Targets="Restore"
@@ -120,7 +125,7 @@
              Properties="$(_FirstPartyNestedProperties);PublishDir=$(_FirstPartyArtifacts)publish/"
              RemoveProperties="$(_FirstPartyRemovedProperties)" />
     <Delete Files="$(_FirstPartyPackage)" />
-    <Exec Command="$(_FirstPartyCli) pack &quot;$(_FirstPartyArtifacts)publish&quot; --key &quot;$(_FirstPartySigningKey)&quot; --out &quot;$(_FirstPartyPackage)&quot;"
+    <Exec Command="$(_FirstPartyCli) pack &quot;$(_FirstPartyArtifacts)publish&quot; --key &quot;$(_FirstPartySigningKey)&quot; --out &quot;$(_FirstPartyPackage)&quot; --version &quot;$(Version)&quot;"
           ConsoleToMSBuild="true">
       <Output TaskParameter="ConsoleOutput" PropertyName="_FirstPartyPackOutput" />
     </Exec>

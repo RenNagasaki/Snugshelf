@@ -16,8 +16,8 @@ public sealed class CatalogueProviderInfo(string id, string? addonId, Func<strin
 }
 
 /// <summary>
-/// The catalogue providers of this start (D169 (5), (10), (12)): built-ins first, then addon providers by addon id and
-/// registration order. Frozen once right after start step 8a; every member throws <see cref="InvalidOperationException"/>
+/// The catalogue providers of this start (D169 (5), (10), (12)): built-ins first, then addon providers in
+/// load order. Frozen once right after start step 8a; every member throws <see cref="InvalidOperationException"/>
 /// before that. Whether a provider counts right now is asked per <see cref="ProviderSnapshot"/>.
 /// </summary>
 public interface ICatalogueProviderRegistry

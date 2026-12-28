@@ -12,7 +12,7 @@ namespace Snugshelf.Server.Addons.Registries;
 /// <summary>
 /// The one host adapter of request backends and media managers (decision 13): freezes <see cref="RequestBackendRegistry"/>
 /// and <see cref="MediaManagerRegistry"/> right after the catalogue providers (built-ins in registration order, then addon
-/// registrations by addon id and registration order) and serves the contract instances. Static members are read once
+/// registrations in load order) and serves the contract instances. Static members are read once
 /// here; an addon whose members throw while read is left out of that point (reported). A built-in runs unguarded; an
 /// addon instance is a <see cref="GuardedRequestBackend"/> or <see cref="GuardedMediaManager"/>.
 /// </summary>

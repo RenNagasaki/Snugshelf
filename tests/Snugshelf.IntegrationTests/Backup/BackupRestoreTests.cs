@@ -13,6 +13,7 @@ using Snugshelf.Data.Backup;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Backup;
 using Snugshelf.Server.Database;
 using Snugshelf.Server.Jobs;
@@ -110,7 +111,7 @@ public sealed class BackupRestoreTests(PostgresFixture postgres) : IDisposable
         {
             context.Jobs.Add(new Job { Kind = JobKinds.RebuildPlayCounts, State = JobState.Queued, CreatedAt = DateTimeOffset.UtcNow });
             context.Jobs.Add(new Job { Kind = JobKinds.DbMaintenance, State = JobState.Running, CreatedAt = DateTimeOffset.UtcNow, StartedAt = DateTimeOffset.UtcNow });
-            context.Libraries.Add(new Library { Name = "Old films", Type = Snugshelf.Core.Libraries.LibraryTypeNames.Movies, DeletingAt = DateTimeOffset.UtcNow });
+            context.Libraries.Add(new Library { Name = "Old films", Type = VideoTypeNames.Movies, DeletingAt = DateTimeOffset.UtcNow });
             await context.SaveChangesAsync(Ct);
         }
         var archive = await BackupAsync(db);

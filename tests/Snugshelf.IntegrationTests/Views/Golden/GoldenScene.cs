@@ -178,10 +178,10 @@ internal sealed class GoldenScene : IAsyncDisposable
             await db.SaveChangesAsync(Ct);
         }
 
-        Movies = Name((await Host.CreateLibraryAsync("Filme", LibraryTypeNames.Movies, Host.Folder("movies"))).Id, "lib-movies");
-        Hidden = Name((await Host.CreateLibraryAsync("Privat", LibraryTypeNames.Movies, Host.Folder("private"))).Id, "lib-private");
-        Shows = Name((await Host.CreateLibraryAsync("Serien", LibraryTypeNames.Shows, Host.Folder("shows"))).Id, "lib-shows");
-        Clips = Name((await Host.CreateLibraryAsync("Clips", LibraryTypeNames.Clips, Host.Folder("clips"))).Id, "lib-clips");
+        Movies = Name((await Host.CreateLibraryAsync("Filme", VideoTypeNames.Movies, Host.Folder("movies"))).Id, "lib-movies");
+        Hidden = Name((await Host.CreateLibraryAsync("Privat", VideoTypeNames.Movies, Host.Folder("private"))).Id, "lib-private");
+        Shows = Name((await Host.CreateLibraryAsync("Serien", VideoTypeNames.Shows, Host.Folder("shows"))).Id, "lib-shows");
+        Clips = Name((await Host.CreateLibraryAsync("Clips", VideoTypeNames.Clips, Host.Folder("clips"))).Id, "lib-clips");
         YouTube = Name((await YouTubeHosts.CreateLibraryAsync(Host)).Id, "lib-youtube");
         await YouTubeHosts.ConfigureClientAsync(Host);
         await AccessAsync(JaneId, Movies, Shows, Clips, YouTube);
@@ -263,7 +263,7 @@ internal sealed class GoldenScene : IAsyncDisposable
 
     private async Task SeedCatalogueAsync()
     {
-        Anime = Name((await Host.CreateLibraryAsync("Anime", LibraryTypeNames.Shows, Host.Folder("anime"), new { Anime = true })).Id, "lib-anime");
+        Anime = Name((await Host.CreateLibraryAsync("Anime", VideoTypeNames.Shows, Host.Folder("anime"), new { Anime = true })).Id, "lib-anime");
         await AccessAsync(JaneId, Movies, Shows, Clips, YouTube, Anime);
         await using (var db = await Host.ContextAsync())
         {

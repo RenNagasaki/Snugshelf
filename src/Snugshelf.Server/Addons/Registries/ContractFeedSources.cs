@@ -7,7 +7,7 @@ namespace Snugshelf.Server.Addons.Registries;
 
 /// <summary>
 /// The one host adapter of feed sources (decision 12): freezes <see cref="FeedSourceRegistry"/> in start step 8a right after
-/// the import sources (each addon's <c>AddonNamedTypes.FeedSource</c> by addon id) and serves the instances, every one
+/// the import sources (each addon's <c>AddonNamedTypes.FeedSource</c> in load order) and serves the instances, every one
 /// wrapped in <see cref="GuardedFeedSource"/>. There are no built-in feed sources.
 /// </summary>
 public sealed class ContractFeedSources(AddonRegistry addons, FeedSourceRegistry registry, AddonServiceCalls calls) : IFeedSources

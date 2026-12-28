@@ -37,8 +37,8 @@ public sealed class ExportTests(PostgresFixture postgres)
         var owner = await host.AddUserAsync();
         var other = await host.AddUserAsync();
         var seed = new ScheduleSeed();
-        var movies = seed.Library(LibraryTypeNames.Movies);
-        var deleting = seed.Library(LibraryTypeNames.Movies);
+        var movies = seed.Library(VideoTypeNames.Movies);
+        var deleting = seed.Library(VideoTypeNames.Movies);
         deleting.DeletingAt = ScheduleSeed.T0;
         var matrix = seed.Playable(movies, VideoKinds.Movie, "The Matrix");
         var removed = seed.Item(movies, VideoKinds.Movie, "Removed", removedAt: ScheduleSeed.T0);

@@ -60,11 +60,12 @@ public sealed class UpdateCheckTests(PostgresFixture postgres)
         await h.AddStateAsync("org.example.pending", "1.0.0", pending: "1.5.0");
         await h.AddStateAsync("org.example.removing", "1.0.0", removePending: true);
         await h.AddStateAsync("org.example.missing", "1.0.0", folder: false);
-        await h.AddStateAsync("snugshelf.video", "1.0.0");
 
         var job = await h.RunUpdateCheckAsync();
 
         await using var db = await h.DbAsync();
+        var bundled = await db.AddonStates.AsNoTracking().SingleAsync(a => a.AddonId == AddonFixtures.VideoId, Ct);
+        Assert.Equal(AddonStatus.Loaded, bundled.Status);
         Assert.All(await db.AddonStates.AsNoTracking().ToListAsync(Ct), r => Assert.Equal(((string?)null, (Guid?)null), (r.UpdateVersion, r.UpdateRepositoryId)));
         Assert.Empty(await h.NoticesAsync(AddonErrors.UpdateAvailable));
         Assert.Equal(0L, JobResults.Read(job.Result)!["updates"]);

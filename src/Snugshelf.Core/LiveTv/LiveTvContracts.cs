@@ -71,7 +71,8 @@ public static class LiveTvNotices
 {
     /// <summary>
     /// Every filler preset of the channel draws from a library whose type is not registered at this start (its addon is
-    /// disabled or missing, ADDONS.md 9.2): the channel plays no fillers until the addon is back.
+    /// disabled or missing, ADDONS.md 9.2), or names only a clip tag while no registered type has a filler-capable kind:
+    /// the channel plays no fillers until the addon is back.
     /// </summary>
     public const string FillersUnavailable = "livetv.fillers_unavailable";
 

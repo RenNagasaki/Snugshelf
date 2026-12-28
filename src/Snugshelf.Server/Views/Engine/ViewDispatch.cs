@@ -18,8 +18,9 @@ namespace Snugshelf.Server.Views.Engine;
 /// The one dispatch of view contributions (D168 (2), (5)): builds the contract request of every contribution, built-in
 /// or addon (the typed host request attached through <see cref="HostViewRequests"/>), calls it through
 /// <see cref="ContractViews.InvokeAsync"/>, marks addon content with its owner for the URL guard and places slot
-/// sections. Built-in documents and sections pass through unchanged (same objects, so their annotations stay); an addon
-/// document gets the request's format, route and language. A failing addon document throws
+/// sections. Built-in documents and sections pass through unchanged (same objects, so their annotations stay), and so
+/// does a host-built section an addon returns (<see cref="ViewAnnotation.HostBuilt"/>); an addon document gets the
+/// request's format, route and language. A failing addon document throws
 /// <see cref="AddonViewFailedException"/> (500 with the addon id); a failing or late slot section is left out.
 /// </summary>
 public sealed class ViewDispatch(ContractViews views, IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> json)
@@ -54,6 +55,12 @@ public sealed class ViewDispatch(ContractViews views, IOptions<Microsoft.AspNetC
         return HostViewRequests.Attach(request, host);
     }
 
+    /// <summary>
+    /// The item view request the dispatch attached to <paramref name="request"/>, <c>null</c> for a request of another view
+    /// or one the host did not build (a copy an addon made included).
+    /// </summary>
+    internal static ItemViewRequest? ItemOf(AddonViewRequest request) => HostViewRequests.Find<ItemViewRequest>(request);
+
     /// <summary>A value as the host's JSON answers it (the <c>getItem</c>/<c>getLibrary</c> body an addon reads).</summary>
     public JsonObject Json<T>(T value) => JsonSerializer.SerializeToNode(value, json.Value.SerializerOptions)!.AsObject();
 
@@ -79,7 +86,7 @@ public sealed class ViewDispatch(ContractViews views, IOptions<Microsoft.AspNetC
         var result = await views.InvokeAsync(contribution, (c, token) => c.BuildSectionAsync(request, sectionId, token), cancellationToken).ConfigureAwait(false);
         if (result.Failed)
             throw new AddonViewFailedException(contribution.AddonId!);
-        return contribution.AddonId is { } addonId && result.Value is { } section ? section.OwnedBy(addonId) : result.Value;
+        return contribution.AddonId is { } addonId && result.Value is { } section ? Owned(section, addonId) : result.Value;
     }
 
     /// <summary>
@@ -100,7 +107,10 @@ public sealed class ViewDispatch(ContractViews views, IOptions<Microsoft.AspNetC
             var request = Request(view, host, slot, item);
             var result = await views.InvokeAsync(contribution, (c, token) => c.BuildSectionAsync(request, name, token), cancellationToken).ConfigureAwait(false);
             if (result is { Failed: false, Value: { } section })
-                sections.Add((section with { Id = id }).OwnedBy(contribution.AddonId!));
+            {
+                var owned = Owned(section, contribution.AddonId!);
+                sections.Add(ViewAnnotations.CopyFrom(owned with { Id = id }, owned));
+            }
         }
         return sections;
     }
@@ -150,15 +160,28 @@ public sealed class ViewDispatch(ContractViews views, IOptions<Microsoft.AspNetC
         return document with { Sections = placed };
     }
 
-    /// <summary>Every section and toolbar block of an addon document marked as content of <paramref name="addonId"/>.</summary>
+    /// <summary>
+    /// Every section and toolbar block of an addon document marked as content of <paramref name="addonId"/>, except the
+    /// sections the host built for it: they stay the same objects with the host's marks.
+    /// </summary>
     public static ViewDocument Owned(ViewDocument document, string addonId)
     {
         ArgumentNullException.ThrowIfNull(document);
-        foreach (var section in document.Sections)
-            section.OwnedBy(addonId);
-        foreach (var block in document.Toolbar)
-            block.OwnedBy(addonId);
-        return document;
+        return document with
+        {
+            Sections = [.. document.Sections.Select(s => Owned(s, addonId))],
+            Toolbar = [.. document.Toolbar.Select(b => ViewAnnotations.WithoutHostMarks(b).OwnedBy(addonId))],
+        };
+    }
+
+    private static ViewSection Owned(ViewSection section, string addonId)
+    {
+        if (ViewAnnotations.Of(section)?.HostBuilt == true)
+            return section;
+        var block = ViewAnnotations.WithoutHostMarks(section.Block);
+        var empty = section.Empty is null ? null : ViewAnnotations.WithoutHostMarks(section.Empty);
+        var own = ReferenceEquals(block, section.Block) && ReferenceEquals(empty, section.Empty) ? section : section with { Block = block, Empty = empty };
+        return own.OwnedBy(addonId);
     }
 
     /// <summary>Every section of <paramref name="document"/> also stale on <c>addons-changed</c> (a view that carries or may carry addon content).</summary>

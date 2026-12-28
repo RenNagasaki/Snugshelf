@@ -119,7 +119,8 @@ src/
   Snugshelf.Cleanup/            deletion rules, candidates, trash
   Snugshelf.Integrations/       Sonarr/Radarr
   Snugshelf.Import/             import of the watch history (Plex)
-  Snugshelf.LibraryTypes.Video/ library types movies and series
+  Snugshelf.Addons.Abstractions/ addon contract
+  Snugshelf.Addons.Video/       first-party addon: library types movies, series and clips
 tests/                          one test project per project, integration and architecture tests
 web/                            WebUI
 deploy/                         Compose examples

@@ -8,8 +8,8 @@ using Snugshelf.Server.Localization;
 namespace Snugshelf.Server.Libraries;
 
 /// <summary>
-/// Answer of <c>GET /library-types</c>: every library type registered at this start in registry order (built-ins, then
-/// addon types by addon id).
+/// Answer of <c>GET /library-types</c>: every library type registered at this start in registry order (types of
+/// first-party addons, built-ins, then the types of the other addons by addon id).
 /// </summary>
 public sealed record LibraryTypeList(IReadOnlyList<LibraryTypeView> Types);
 

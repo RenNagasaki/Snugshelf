@@ -115,6 +115,11 @@ public static class ItemQueries
             items = items.Where(i => i.LibraryId == libraryId);
         if (query.Kind is { } kind)
             items = items.Where(i => i.Kind == kind);
+        if (query.TopLevel)
+        {
+            var topLevel = kinds.ListedTopLevel();
+            items = items.Where(i => topLevel.Contains(i.Kind));
+        }
         if (query.ParentId is { } parentId)
             items = items.Where(i => i.ParentId == parentId);
         if (query.Ids is { Count: > 0 } ids)

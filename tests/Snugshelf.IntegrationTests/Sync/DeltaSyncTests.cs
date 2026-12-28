@@ -31,8 +31,8 @@ public sealed class DeltaSyncTests(PostgresFixture postgres)
     {
         await using var rig = await SyncRig.StartAsync(kind, postgres);
         var host = rig.Host;
-        var movies = await host.CreateLibraryAsync("Movies", LibraryTypeNames.Movies, host.Folder("movies"));
-        var shows = await host.CreateLibraryAsync("Shows", LibraryTypeNames.Shows, host.Folder("shows"));
+        var movies = await host.CreateLibraryAsync("Movies", VideoTypeNames.Movies, host.Folder("movies"));
+        var shows = await host.CreateLibraryAsync("Shows", VideoTypeNames.Shows, host.Folder("shows"));
         var m = await BrowseSeed.AddAsync(host, movies.Id,
             new SeedItem("Patched"), new SeedItem("Untouched"), new SeedItem("Watched"), new SeedItem("Bens favorite"), new SeedItem("Candidate"),
             new SeedItem("Rated"), new SeedItem("Favorite"), new SeedItem("Watchlisted"), new SeedItem("Resumed"));
@@ -100,7 +100,7 @@ public sealed class DeltaSyncTests(PostgresFixture postgres)
     {
         await using var rig = await SyncRig.StartAsync(kind, postgres);
         var host = rig.Host;
-        var library = await host.CreateLibraryAsync("Movies", LibraryTypeNames.Movies, host.Folder("movies"));
+        var library = await host.CreateLibraryAsync("Movies", VideoTypeNames.Movies, host.Folder("movies"));
         var m = await BrowseSeed.AddAsync(host, library.Id, new SeedItem("New poster"), new SeedItem("Replaced poster"), new SeedItem("Same"));
         Guid imageId;
         await using (var db = await host.ContextAsync())
@@ -138,7 +138,7 @@ public sealed class DeltaSyncTests(PostgresFixture postgres)
     {
         await using var rig = await SyncRig.StartAsync(kind, postgres);
         var host = rig.Host;
-        var library = await host.CreateLibraryAsync("Shows", LibraryTypeNames.Shows, host.Folder("shows"));
+        var library = await host.CreateLibraryAsync("Shows", VideoTypeNames.Shows, host.Folder("shows"));
         var show = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem("Show", VideoKinds.Show)))[0];
         await BrowseSeed.AddAsync(host, library.Id, new SeedItem("Season 1", VideoKinds.Season, ParentId: show.Id, Index: 1));
         await using (var db = await host.ContextAsync())
@@ -171,7 +171,7 @@ public sealed class DeltaSyncTests(PostgresFixture postgres)
         await using var h = await ScanHarness.StartAsync(kind, postgres);
         var root = h.Folder("shows");
         ScanHarness.Write(root, "Show/Season 01/Show S01E01.mkv");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Shows, root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Shows, root);
         await h.ScanAsync(library.Id);
         Guid show, season, first;
         await using (var db = await h.ContextAsync())
@@ -226,7 +226,7 @@ public sealed class DeltaSyncTests(PostgresFixture postgres)
     {
         await using var rig = await SyncRig.StartAsync(kind, postgres);
         var host = rig.Host;
-        var library = await host.CreateLibraryAsync("Movies", LibraryTypeNames.Movies, host.Folder("movies"));
+        var library = await host.CreateLibraryAsync("Movies", VideoTypeNames.Movies, host.Folder("movies"));
         var movie = (await BrowseSeed.AddAsync(host, library.Id, new SeedItem("Movie")))[0];
         rig.Time.Advance(TimeSpan.FromMinutes(3));
         var user = new User { Name = "Clara", NameKey = "CLARA", CreatedAt = SyncRig.Start, AccessChangedAt = SyncRig.Start };
@@ -258,7 +258,7 @@ public sealed class DeltaSyncTests(PostgresFixture postgres)
     {
         await using var rig = await SyncRig.StartAsync(kind, postgres);
         var host = rig.Host;
-        var library = await host.CreateLibraryAsync("Movies", LibraryTypeNames.Movies, host.Folder("movies"));
+        var library = await host.CreateLibraryAsync("Movies", VideoTypeNames.Movies, host.Folder("movies"));
         var m = await BrowseSeed.AddAsync(host, library.Id, new SeedItem("Created"), new SeedItem("Merged"), new SeedItem("Untouched"));
         var user = await BrowseSeed.UserAsync(host, library.Id);
         var brief = new CleanupRule { Name = "Short", NameKey = "SHORT", Action = CleanupAction.MoveToTrash, GraceDays = 3, CreatedAt = SyncRig.Start, ChangedAt = SyncRig.Start };

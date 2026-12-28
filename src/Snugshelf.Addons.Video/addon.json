@@ -1,0 +1,21 @@
+{
+  "id": "snugshelf.video",
+  "version": "0.1.0",
+  "contract": ">=1.7 <2",
+  "minServerVersion": "0.0.1",
+  "entry": { "assembly": "Snugshelf.Addons.Video.dll", "type": "Snugshelf.Addons.Video.VideoAddon" },
+  "publisher": "Snugshelf",
+  "license": "AGPL-3.0-only",
+  "source": "https://github.com/RenNagasaki/Snugshelf",
+  "names": { "en": "Video libraries", "de": "Video-Bibliotheken" },
+  "descriptions": {
+    "en": "Libraries for movies, shows and filler.",
+    "de": "Bibliotheken f\u00fcr Filme, Serien und F\u00fcllmaterial."
+  },
+  "contributes": {
+    "libraryTypes": ["movies", "shows", "clips"],
+    "engines": ["video-player"],
+    "themeSources": ["tvthemes"]
+  },
+  "storeSchemaVersion": 0
+}

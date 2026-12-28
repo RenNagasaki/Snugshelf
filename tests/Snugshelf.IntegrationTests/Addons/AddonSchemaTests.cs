@@ -44,7 +44,7 @@ public sealed class AddonSchemaTests(PostgresFixture postgres)
 
     private static async Task<Guid> AddLibraryAsync(SnugshelfDbContext db)
     {
-        var library = new Library { Name = "Books" + Guid.NewGuid().ToString("N")[..6], Type = LibraryTypeNames.Movies, CreatedAt = T0 };
+        var library = new Library { Name = "Books" + Guid.NewGuid().ToString("N")[..6], Type = VideoTypeNames.Movies, CreatedAt = T0 };
         db.Libraries.Add(library);
         await db.SaveChangesAsync(Ct);
         return library.Id;
@@ -304,7 +304,7 @@ public sealed class AddonSchemaTests(PostgresFixture postgres)
         await using var check = await host.ContextAsync();
         Assert.Equal(["item", "other"], await check.AddonData.OrderBy(d => d.Key).Select(d => d.Key).ToListAsync(Ct));
         Assert.Equal([keptBlock.Id], await check.UserBlocks.Select(b => b.Id).ToListAsync(Ct));
-        var after = await check.AddonStates.AsNoTracking().SingleAsync(Ct);
+        var after = await check.AddonStates.AsNoTracking().SingleAsync(a => a.AddonId == Addon, Ct);
         Assert.Equal((Addon, (Guid?)null), (after.AddonId, after.InstalledByUserId));
     }
 

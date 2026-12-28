@@ -135,6 +135,7 @@
           },
           "staleOn": [
             "item:{dark}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -261,6 +262,7 @@
           },
           "staleOn": [
             "item-state:{dark}",
+            "addons-changed",
             "user-language"
           ],
           "focus": "initial"
@@ -327,6 +329,7 @@
           },
           "staleOn": [
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -478,6 +481,7 @@
           "staleOn": [
             "item-state",
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -586,6 +590,7 @@
           },
           "staleOn": [
             "item:{dark}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -712,6 +717,7 @@
           },
           "staleOn": [
             "item-state:{dark}",
+            "addons-changed",
             "user-language"
           ],
           "focus": "initial"
@@ -745,6 +751,7 @@
           },
           "staleOn": [
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -862,6 +869,7 @@
           "staleOn": [
             "item-state",
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -970,6 +978,7 @@
           },
           "staleOn": [
             "item:{dark}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -1096,6 +1105,7 @@
           },
           "staleOn": [
             "item-state:{dark}",
+            "addons-changed",
             "user-language"
           ],
           "focus": "initial"
@@ -1129,6 +1139,7 @@
           },
           "staleOn": [
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -1246,6 +1257,7 @@
           "staleOn": [
             "item-state",
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -1354,6 +1366,7 @@
           },
           "staleOn": [
             "item:{dark}",
+            "addons-changed",
             "user-language"
           ]
         },
@@ -1480,6 +1493,7 @@
           },
           "staleOn": [
             "item-state:{dark}",
+            "addons-changed",
             "user-language"
           ],
           "focus": "initial"
@@ -1513,6 +1527,7 @@
           },
           "staleOn": [
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -1630,6 +1645,7 @@
           "staleOn": [
             "item-state",
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "a11y": {

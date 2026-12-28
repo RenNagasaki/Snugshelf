@@ -20,9 +20,10 @@ public static class AddonsCommand
                         and print the public key's fingerprint.
           snugshelf addons public-key <private file> --out <file>
                         Write the public half of a private key and print its fingerprint.
-          snugshelf addons pack <folder> --key <private file> --out <file>
+          snugshelf addons pack <folder> --key <private file> --out <file> [--version <version>]
                         Sign the addon folder into a .snugaddon package and print id, version, content digest and
-                        fingerprint.
+                        fingerprint. --version replaces the version in the packed addon.json only; one that ends in
+                        dev or local gets a suffix from the content (0.1.0-dev.c1a2b3c4).
           snugshelf addons fingerprint <public file>
                         Print the fingerprint of a public key.
         Output files must not exist yet.
@@ -42,8 +43,9 @@ public static class AddonsCommand
                 => await KeygenAsync(a.Options["--private"], a.Options["--public"], output, error, cancellationToken).ConfigureAwait(false),
             "public-key" when Arguments.TryParse(rest, 1, ["--out"], out var a)
                 => await PublicKeyAsync(a.Positional[0], a.Options["--out"], output, error, cancellationToken).ConfigureAwait(false),
-            "pack" when Arguments.TryParse(rest, 1, ["--key", "--out"], out var a)
-                => await PackAsync(a.Positional[0], a.Options["--key"], a.Options["--out"], output, error, cancellationToken).ConfigureAwait(false),
+            "pack" when Arguments.TryParse(rest, 1, ["--key", "--out"], out var a, optional: ["--version"])
+                => await PackAsync(a.Positional[0], a.Options["--key"], a.Options["--out"], a.Options.GetValueOrDefault("--version"),
+                    output, error, cancellationToken).ConfigureAwait(false),
             "fingerprint" when Arguments.TryParse(rest, 1, [], out var a)
                 => await FingerprintAsync(a.Positional[0], output, error, cancellationToken).ConfigureAwait(false),
             _ => null,
@@ -112,7 +114,7 @@ public static class AddonsCommand
         return ExitCodes.Ok;
     }
 
-    private static async Task<int> PackAsync(string folder, string keyPath, string outPath, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> PackAsync(string folder, string keyPath, string outPath, string? version, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!Directory.Exists(folder))
         {
@@ -144,6 +146,25 @@ public static class AddonsCommand
         {
             return keyFailed;
         }
+        string? stamped = null;
+        if (version is not null)
+        {
+            try
+            {
+                var packedVersion = await AddonPackageVersion.ForFolderAsync(folder, version, ct).ConfigureAwait(false);
+                stamped = await AddonPackageVersion.StampAsync(folder, packedVersion, ct).ConfigureAwait(false);
+                manifest = AddonManifestParser.ParsePackage(stamped, file => File.Exists(Path.Combine(folder, file)));
+            }
+            catch (AddonManifestException e)
+            {
+                await error.WriteLineAsync($"error: --version {version}: {e.Reason}").ConfigureAwait(false);
+                return ExitCodes.Usage;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return await UnreadableFolderAsync(e, error).ConfigureAwait(false);
+            }
+        }
         FileStream file;
         try
         {
@@ -161,14 +182,13 @@ public static class AddonsCommand
         {
             await using (file)
             {
-                content = await AddonPackageSigner.PackAsync(folder, key, file, ct).ConfigureAwait(false);
+                content = await AddonPackageSigner.PackAsync(folder, key, file, ct, stamped).ConfigureAwait(false);
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             File.Delete(outPath);
-            await error.WriteLineAsync($"error: the addon folder cannot be read: {e.Message}").ConfigureAwait(false);
-            return ExitCodes.DataError;
+            return await UnreadableFolderAsync(e, error).ConfigureAwait(false);
         }
         catch
         {
@@ -287,6 +307,12 @@ public static class AddonsCommand
         return ExitCodes.CannotCreate;
     }
 
+    private static async Task<int> UnreadableFolderAsync(Exception e, TextWriter error)
+    {
+        await error.WriteLineAsync($"error: the addon folder cannot be read: {e.Message}").ConfigureAwait(false);
+        return ExitCodes.DataError;
+    }
+
     private static async Task<int> CannotCreateAsync(string path, Exception e, TextWriter error)
     {
         await error.WriteLineAsync($"error: {path} cannot be created: {e.Message}").ConfigureAwait(false);
@@ -301,10 +327,11 @@ public static class AddonsCommand
     private static bool IsInside(string path, string folder) =>
         Path.GetFullPath(path).StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar, PathComparison);
 
-    /// <summary>Positional arguments and options that each take one value, every option required exactly once.</summary>
+    /// <summary>Positional arguments and options that each take one value, given at most once; every option not optional is required.</summary>
     private sealed record Arguments(IReadOnlyList<string> Positional, IReadOnlyDictionary<string, string> Options)
     {
-        public static bool TryParse(IReadOnlyList<string> args, int positionalCount, IReadOnlyList<string> options, out Arguments parsed)
+        public static bool TryParse(IReadOnlyList<string> args, int positionalCount, IReadOnlyList<string> options, out Arguments parsed,
+            IReadOnlyList<string>? optional = null)
         {
             parsed = new Arguments([], new Dictionary<string, string>());
             var positional = new List<string>();
@@ -313,7 +340,7 @@ public static class AddonsCommand
             {
                 if (args[i].StartsWith("--", StringComparison.Ordinal))
                 {
-                    if (!options.Contains(args[i]) || values.ContainsKey(args[i]) || i + 1 >= args.Count || args[i + 1].Length == 0)
+                    if (!(options.Contains(args[i]) || optional?.Contains(args[i]) == true) || values.ContainsKey(args[i]) || i + 1 >= args.Count || args[i + 1].Length == 0)
                     {
                         return false;
                     }
@@ -328,7 +355,7 @@ public static class AddonsCommand
                     positional.Add(args[i]);
                 }
             }
-            if (positional.Count != positionalCount || values.Count != options.Count)
+            if (positional.Count != positionalCount || !options.All(values.ContainsKey))
             {
                 return false;
             }

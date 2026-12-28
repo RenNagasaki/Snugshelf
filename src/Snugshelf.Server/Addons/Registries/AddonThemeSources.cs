@@ -1,16 +1,15 @@
 using Snugshelf.Addons.Abstractions.Themes;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Themes;
-using Snugshelf.Metadata.Themes;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Loading;
 
 namespace Snugshelf.Server.Addons.Registries;
 
 /// <summary>
-/// The theme sources of the refresh (D162) as the core contract <see cref="IThemeSourceProvider"/>: the built-in
-/// <see cref="TvThemesSource"/> first, then the sources of the loaded addons by addon id and registration order, mapped
-/// 1:1 from the contract types so <c>Snugshelf.Metadata</c> never sees the addon assembly. Only addons that
+/// The theme sources of the refresh (D162) as the core contract <see cref="IThemeSourceProvider"/>: the sources of
+/// the loaded addons in the order of <see cref="AddonRegistry.Addons"/> and registration order, mapped 1:1
+/// from the contract types so <c>Snugshelf.Metadata</c> never sees the addon assembly. Only addons that
 /// <see cref="IAddonAvailability"/> counts for <c>themeSources</c> take part (a disabled addon is out before the restart). An addon source runs inside
 /// <see cref="AddonFailureGuard"/> with <see cref="Timeout"/>; a failure or timeout throws
 /// <see cref="ThemeSourceFailedException"/>, which keeps the source's rows.
@@ -26,8 +25,7 @@ public sealed class AddonThemeSources(AddonRegistry registry, IAddonAvailability
             .ToHashSet(StringComparer.Ordinal);
         return
         [
-            TvThemesSource.Entry,
-            .. registry.Addons.Where(addon => available.Contains(addon.Id)).OrderBy(addon => addon.Id, StringComparer.Ordinal)
+            .. registry.Addons.Where(addon => available.Contains(addon.Id))
                 .SelectMany(addon => addon.Contributions.ThemeSources.Select(source =>
                     new ThemeSourceEntry(addon.Prefixed(source.Name), (query, ct) => FindAsync(addon, source, query, ct)))),
         ];

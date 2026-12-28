@@ -786,7 +786,7 @@ Mixed states (clients x new image):
 
 Items per acceptance criterion of the work package:
 
-- [ ] Contract 1.3.0 and layering: `Addons.Abstractions.Tests/BaselineTests`, `ArchitectureTests/Layering` (`LibraryTypes.Video` -> abstractions), `ArchitectureTests/RegistrySourceScans` (with negative controls) green on the plan branch
+- [ ] Contract 1.3.0 and layering: `Addons.Abstractions.Tests/BaselineTests`, `ArchitectureTests/Layering` (the library type project -> abstractions; since D176 section 40), `ArchitectureTests/RegistrySourceScans` (with negative controls) green on the plan branch
 - [ ] Built-ins on the contract, documents unchanged except the deliberate `text` field in `notifications.json` (D168 (c)): `Views/Golden/GoldenViewTests` and every existing suite green on both providers on the plan branch
 - [ ] Frozen registry: `Core.Tests/Items/Kinds/LibraryTypeRegistryTests`, `Kinds/RegistryStartTests` (exit code 79), `Addons/LibraryTypeTests.A_slot_12_step_sees_the_addon_type_and_no_singleton_reads_the_registry_while_it_is_built` green on both providers on the plan branch
 - [ ] Books fixture: `Addons/LibraryTypeTests` (scan counts and index numbers, invalid chain, `shelf_color_invalid`), `Addons/AddonViewTests` (every contribution, URL guard, admin section), `Addons/LibraryFixtureLoadTests` (next to `Fixtures.Old`) green on both providers on the plan branch
@@ -1095,3 +1095,49 @@ Items per acceptance criterion of the work package:
 - [x] WebUI: unit tests of `web/src/addons/**` and `web/e2e/addons.spec.ts` (first-party stub case) green in `test:web` and `e2e` of the origin/main pipeline of 14c027a9 (2026-12-27); `e2e` green on the retry, its first run was red with one unrelated Live TV test (ROADMAP Backlog)
 - [x] Build and CI: `tools/verify/first-party-pack.test.mjs`, `ci-rules.test.mjs`, `dockerfile-cache.test.mjs` green in `license:check`, with its measured duration recorded here; `build:image` on `main` passes the fingerprint check: green in the origin/main pipeline of 14c027a9 (2026-12-27); `license:check` took 184 s, 130 s of it `first-party-pack.test.mjs`; `build:image` signed with the CI key and passed the check against the pinned fingerprint
 - [x] By hand on the first `:edge` with this change: `/app/addons/first-party/` holds only `first-party-key.pub`, `snugshelf addons fingerprint /app/addons/first-party/first-party-key.pub` prints the pinned fingerprint; the start logs the empty bundle, `/admin/addons` shows no new addon and no new notice (2026-12-27 on `0.1.0-edge.208`, the image of 14c027a9: folder and fingerprint checked in the published amd64 image; the running server reports that version and shows no addon and no open notice; the log line "First-party bundle: 0 packages, 0 skipped" with the pinned fingerprint is evidenced by the `smoke:image` starts of the same image on amd64 and arm64, the log of the running server was not read)
+
+## 40. First-party addon `snugshelf.video` (plan `2026-12-27-m8-video-addon`, D176)
+
+Goes live with `:edge`: the image carries `snugshelf.video.snugaddon`, and the first start installs and loads it. The library
+types movies, shows and clips, their item views, settings checks, texts and the theme source `tvthemes` come from the
+addon; the built-in types of the previous image are gone, YouTube stays built in. No migration, no new problem code. API:
+`addonId` of the three types is `snugshelf.video` instead of `null`, their item and library views are also stale on
+`addons-changed`, `listItems` and `getItemFacets` get the optional parameter `topLevel`.
+
+| Who meets whom | Result | Evidence |
+|---|---|---|
+| New image, `/config` of the previous image | the row `snugshelf.video` is created (audit `AddonInstalled`) and the addon loads in the same start; libraries, items, states, rules and channels are unchanged, no rule goes to DryRun | `VideoUpgradeTests.The_upgrade_installs_and_loads_the_addon_and_changes_no_other_row`; the real previous image by hand (below) |
+| New image, second start | no audit row, no write to the addon row | `VideoUpgradeTests.A_second_start_with_the_same_version_writes_nothing` |
+| New image, the package fails on a fresh row | no earlier version to return to: the server starts, video libraries are hidden from non-admins, armed rules on them go to DryRun and stay there, notice `addon.*` | `smoke:image` stops such an image before `publish:edge`; behaviour: `Addons/VideoUnavailable` tests |
+| Next image, the package fails as an update | rollback to the installed version, notice `addon.update_failed` | section 39 (`FirstPartyFailureTests`) |
+| Rollback to the previous image (empty bundle) | the row becomes `missing`, the image uses its built-in types; theme rows go back to the old name at the next refresh | row state: `VideoUpgradeTests.An_image_without_the_addon_marks_the_row_missing_and_the_next_one_with_it_reinstalls_it_and_shows_everything`; the whole image by hand (below) |
+| Rollback between two images that both carry the addon | the lower version loads in the same start, the higher one again afterwards | `VideoUpgradeTests.A_lower_version_and_the_higher_one_again_load_in_the_same_start_and_change_no_other_row` |
+| Forward again after a rollback | the `missing` row is reinstalled, everything is visible | same test as "Rollback to the previous image" |
+| "Delete data" on the `missing` row, then forward | the row, the folder and the addon's theme rows are deleted (they return at the next refresh); the next image installs the addon as new. Refused with 409 `addon.data_in_use` while no type serves existing video libraries | `VideoUpgradeTests.Delete_data_of_the_missing_row_removes_row_and_folder_and_the_next_image_installs_the_addon_as_new`, `Delete_data_is_refused_while_no_type_serves_the_video_libraries_and_the_next_image_shows_everything`; with video libraries on the real previous image, which serves the types itself: by hand (below) |
+| Self-built image, rebuilt with other content under a `dev` or `local` version | another version by the content suffix, so pending with rollback | `tools/verify/first-party-pack.test.mjs` "other content under the same dev version is another version" |
+| Rollback to an image with D174 but without D175 | the row is not loaded, the built-in types work; never confirm the waiting row there | read in the code only, not run: residual risk |
+| Rollback to an image before D174 | other database schema: needs the restore of the backup taken before that migration | D50, section 38 |
+| Backup of the previous image restored by this image | the row is absent, the next start installs the addon | `VideoUpgradeTests.A_restored_backup_without_the_row_gets_the_addon_installed_at_the_next_start` |
+| An open WebUI tab of the old image, or an app generated from the old `openapi.json` | same routes, codes and settings keys; `addonId` set where it was `null` | `openapi:breaking` without an allowlist entry, `e2e` |
+| Third-party addon with a provider for `movie` or `show` | loads as before, also while `snugshelf.video` is disabled | `VideoMetadataAndThemesTests.An_addon_provider_for_movies_loads_with_the_video_addon_enabled_and_disabled` |
+
+**Rollback procedure:** start the previous image on the same `/config`; no migration, so no restore. Then check the deletion
+rules: a rule that went to DryRun while the library types were absent must be armed again by hand. Acknowledge an open
+`livetv.fillers_unavailable`, it does not close by itself (DEPLOYMENT.md "Image rollback and first-party addons").
+
+Items per acceptance criterion of the work package. The named tests ran green locally on the plan branch before the merge
+(both providers where they use a database); an item is ticked when they are green in the origin/main pipeline of the merge:
+
+- [ ] Layering and contract: `ArchitectureTests` (`Layering`, `ItemKindNames`), `Addons.Abstractions.Tests/BaselineTests` (1.7.0), the `Full` fixture built for 1.6 loads
+- [ ] Addon: `Addons.Video.Tests` (types, parser table, settings checks, item views, texts, theme source)
+- [ ] Views: `Views/Golden/GoldenViewTests` (fixtures differ from the previous state only by `addons-changed` in `staleOn`), `Views/Sections/AddonItemSectionsTests`, `Server.Tests/Views/Engine/HostBuiltSectionTests`
+- [ ] A catalogue provider that does not answer: `Views/Sections/CatalogueBudgetTests`, `SharedProviderCallsTests`
+- [ ] Shelf for every type and `topLevel`: `Views/Library/AddonShelfViewTests`, `Views/Library/TwoKindsShelfTests`, `Items/TopLevelFilterTests`, `Addons/AddonViewTests`; `openapi:breaking` without an allowlist entry
+- [ ] Load order, problem codes, settings keys, kinds without a type: `Addons/Loading/FirstPartyRulesTests`
+- [ ] Theme rows: `Metadata/ThemeTests`, `Addons/ThemeSourceTests`
+- [ ] Upgrade, second start, rollback row state, restore: `Addons/VideoUpgrade/VideoUpgradeTests` (all cases of the matrix)
+- [ ] ADDONS.md 9.2 with the addon disabled: `Addons/VideoUnavailable` (`VideoLibrariesUnavailableTests`, `VideoRulesAndChannelsTests`, `VideoMetadataAndThemesTests`, `VideoRequestsAndImportTests`, `VideoSwitchTests`)
+- [ ] Build, package version and image: `tools/verify/first-party-pack.test.mjs`, `smoke-addons.test.mjs`, `ci-rules.test.mjs`, `dockerfile-cache.test.mjs`; `smoke:image` on amd64 and arm64
+- [x] By hand before the push, on a copy of an existing `/config`: the new image shows every library and no open notice, also on the first detail page after the start; the previous image on the same copy afterwards does too; neither start downloads a cached theme again
+- [x] By hand before the push, on the same copy: with the previous image and existing video libraries run "Delete data" on the `missing` row, then start the new image: the addon is installed again, every library and item is visible, theme rows return at the next refresh. Both items ran on 2026-12-28 on a copy of a real library (about 46,000 items, Postgres, no clips, no deletion rules) in a network without internet access, so provider answers and downloads were not part of it
+- [ ] By hand on the first `:edge`: `/admin/addons` shows `snugshelf.video` as loaded and built in, no open notice, every library visible for a non-admin, no rule newly in DryRun, a detail page and a library page open

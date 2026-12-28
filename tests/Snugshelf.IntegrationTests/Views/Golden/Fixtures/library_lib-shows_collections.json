@@ -90,6 +90,7 @@
             ]
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },
@@ -164,6 +165,7 @@
           },
           "staleOn": [
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -226,6 +228,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -294,6 +297,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },
@@ -336,6 +340,7 @@
           },
           "staleOn": [
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -388,6 +393,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -457,6 +463,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },
@@ -499,6 +506,7 @@
           },
           "staleOn": [
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -551,6 +559,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ],
           "a11y": {
@@ -620,6 +629,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },
@@ -662,6 +672,7 @@
           },
           "staleOn": [
             "library-changed:{lib-shows}",
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -714,6 +725,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ],
           "a11y": {

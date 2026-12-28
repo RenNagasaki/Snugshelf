@@ -6,7 +6,7 @@ namespace Snugshelf.Server.Views.Routes.Browse;
 
 public static class BrowseViewServices
 {
-    /// <summary>The browse routes (home, surprise, collections, Discover, requests, search) and the built-in library view of movie and show libraries.</summary>
+    /// <summary>The browse routes (home, surprise, collections, Discover, requests, search) and the shelf, the default library view.</summary>
     public static IServiceCollection AddBrowseViews(this IServiceCollection services)
     {
         services.AddSingleton<HomeSections>();

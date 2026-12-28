@@ -55,7 +55,7 @@ public sealed class MaintenanceTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
-        var movies = seed.Library(LibraryTypeNames.Movies);
+        var movies = seed.Library(VideoTypeNames.Movies);
         var movie = seed.Playable(movies, VideoKinds.Movie, "Movie");
         var channel = seed.Channel(host.AdminId, 1);
         var entry = seed.Entry(channel, ScheduleSourceKind.Movie, movie.Id);
@@ -94,7 +94,7 @@ public sealed class MaintenanceTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
-        var movies = seed.Library(LibraryTypeNames.Movies);
+        var movies = seed.Library(VideoTypeNames.Movies);
         var movie = seed.Playable(movies, VideoKinds.Movie, "Movie");
         var channel = seed.Channel(host.AdminId, 1);
         var onlyOld = seed.Entry(channel, ScheduleSourceKind.Movie, movie.Id);
@@ -151,7 +151,7 @@ public sealed class MaintenanceTests(PostgresFixture postgres)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres, s => s.AddSingleton(new HousekeepingOptions { BatchSize = 3 }));
         var seed = new ScheduleSeed();
-        var movies = seed.Library(LibraryTypeNames.Movies);
+        var movies = seed.Library(VideoTypeNames.Movies);
         var movie = seed.Playable(movies, VideoKinds.Movie, "Movie");
         var channel = seed.Channel(host.AdminId, 1);
         var random = seed.Entry(channel, ScheduleSourceKind.Movie, movie.Id);

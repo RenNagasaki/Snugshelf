@@ -13,6 +13,7 @@ using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Images;
+using MoviesType = Snugshelf.Addons.Video.MoviesType;
 
 namespace Snugshelf.IntegrationTests.Addons;
 
@@ -92,15 +93,15 @@ public sealed class ProviderRegistryTests(PostgresFixture postgres)
             new JsonObject { ["metadataProviders"] = new JsonArray("bookdb"), ["language"] = "de", ["shelfColor"] = "red" });
         // A stored list naming an unregistered provider (the API refuses a new one, D169 (4)).
         var showsSettings = new JsonObject { ["MetadataProviders"] = new JsonArray("nfo", "tmdb", "missing") };
-        var plain = await host.CreateLibraryAsync("Plain shows", LibraryTypeNames.Shows, host.Folder("plain"));
+        var plain = await host.CreateLibraryAsync("Plain shows", VideoTypeNames.Shows, host.Folder("plain"));
 
         Assert.Equal(["Language", "MetadataProviders", "shelfColor"], books.Settings.Select(p => p.Key).Order(StringComparer.Ordinal));
         Assert.Equal("[\"bookdb\"]", books.Settings["MetadataProviders"]!.ToJsonString());
-        Assert.Equal(["nfo", "tmdb"], metadata.EffectiveList(LibraryTypeNames.Shows, showsSettings).Select(p => p.Id));
+        Assert.Equal(["nfo", "tmdb"], metadata.EffectiveList(VideoTypeNames.Shows, showsSettings).Select(p => p.Id));
         Assert.Equal(
             ("bookdb.volume", "tmdb.aired", "tmdb.aired"),
-            (metadata.DefaultOrdering("books", books.Settings), metadata.DefaultOrdering(LibraryTypeNames.Shows, showsSettings),
-                metadata.DefaultOrdering(LibraryTypeNames.Shows, plain.Settings)));
+            (metadata.DefaultOrdering("books", books.Settings), metadata.DefaultOrdering(VideoTypeNames.Shows, showsSettings),
+                metadata.DefaultOrdering(VideoTypeNames.Shows, plain.Settings)));
         Assert.False((await host.Host.Services.GetRequiredService<IProviderSnapshots>().TakeAsync(Ct)).IsMetadataActive("tmdb"));
     }
 

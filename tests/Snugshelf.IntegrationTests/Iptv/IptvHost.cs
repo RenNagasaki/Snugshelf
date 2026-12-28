@@ -12,6 +12,7 @@ using Snugshelf.IntegrationTests.Http;
 using Snugshelf.IntegrationTests.LiveTv.Schedule;
 using Snugshelf.IntegrationTests.Playback;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Devices;
 
@@ -52,7 +53,7 @@ internal sealed class IptvHost : IAsyncDisposable
         try
         {
             var seed = new ScheduleSeed();
-            var movies = seed.Library(LibraryTypeNames.Movies);
+            var movies = seed.Library(VideoTypeNames.Movies);
             var iptv = new IptvHost(host, admin, movies);
             await iptv.SaveAsync(seed);
             (_, iptv.Anna) = await PlaybackHarness.AddUserAsync(host, admin, "anna", [movies.Id], Ct, maxAge: 12);

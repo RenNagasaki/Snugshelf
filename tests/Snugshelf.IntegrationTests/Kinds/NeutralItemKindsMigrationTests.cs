@@ -44,7 +44,7 @@ public sealed class NeutralItemKindsMigrationTests(PostgresFixture postgres)
         // Empty: the test rolls the migration back and seeds rows of the old schema.
         using var database = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         var contexts = database.CreateContexts();
-        var library = new Library { Name = "Mixed", Type = LibraryTypeNames.Movies, CreatedAt = T0 };
+        var library = new Library { Name = "Mixed", Type = VideoTypeNames.Movies, CreatedAt = T0 };
         string[] old = ["Movie", "Show", "Season", "Episode", "Clip", "Other"];
         await using (var db = contexts.CreateDbContext())
         {

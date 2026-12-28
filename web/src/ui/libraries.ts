@@ -66,7 +66,7 @@ export function arrManaged(libraryId: string, coverage: ArrCoverage | undefined)
 
 export type LibraryTypeView = components['schemas']['LibraryTypeView'];
 
-/** Registered library types by name, in registry order (built-ins, then addon types by addon id). */
+/** Registered library types by name, in registry order (first-party addons, built-ins, then other addons). */
 export type LibraryTypes = ReadonlyMap<string, LibraryTypeView>;
 
 /** `GET /library-types`: fixed per server start, labels in the request language. */

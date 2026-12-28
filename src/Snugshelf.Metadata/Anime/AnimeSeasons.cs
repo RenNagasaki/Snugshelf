@@ -21,11 +21,11 @@ public static class AnimeSeasons
 
 /// <summary>
 /// The library setting "Anime" (D155 (j)): a content switch of movie and show libraries in <c>Library.Settings</c>, checked by
-/// <c>AnimeSettingsValidator</c> of the video library types; never filtered in SQL.
+/// <c>AnimeSettingsValidator</c> of the addon <c>snugshelf.video</c>; never filtered in SQL.
 /// </summary>
 public static class AnimeLibrarySetting
 {
-    // Same key as AnimeSettingsValidator.Key in Snugshelf.LibraryTypes.Video, which this project cannot reference.
+    // Same key as AnimeSettingsValidator.Key in Snugshelf.Addons.Video, which this project cannot reference.
     public const string Key = "Anime";
 
     /// <summary><c>true</c> only for a stored JSON <c>true</c>.</summary>

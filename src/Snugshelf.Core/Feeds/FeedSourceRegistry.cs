@@ -1,7 +1,7 @@
 namespace Snugshelf.Core.Feeds;
 
 /// <summary>
-/// The feed sources of this start (decision 12): addons by addon id, one source each. Frozen once in start step 8a; every
+/// The feed sources of this start (decision 12): addons in load order, one source each. Frozen once in start step 8a; every
 /// member throws <see cref="InvalidOperationException"/> before. The instances: <c>Snugshelf.Integrations</c>
 /// <c>IFeedSources</c>.
 /// </summary>

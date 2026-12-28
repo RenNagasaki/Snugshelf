@@ -1,6 +1,6 @@
 # Snugshelf - documentation
 
-As of: 2026-12-14
+As of: 2026-12-28
 
 Documentation lives in the repo, derived from the code: every statement points to a file, and a change to the
 code updates its document in the same commit. The AI index is [../CLAUDE.md](../CLAUDE.md). German versions
@@ -20,12 +20,12 @@ code updates its document in the same commit. The AI index is [../CLAUDE.md](../
 | [features/LIVE_TV.md](features/LIVE_TV.md) | Live TV channels: spikes M6, sessions, contracts for wave 0 | - |
 | [features/REQUESTS.md](features/REQUESTS.md) | Requests from Discover into Sonarr/Radarr: rights, quotas, sending, sync, status per quality | - |
 | [features/VIEWS.md](features/VIEWS.md) | Server-driven views: document format, catalogue, fallbacks, versioning, covered views (D159) | - |
-| [features/ADDONS.md](features/ADDONS.md) | Addons: contract, registries, library types, view contributions, notification kinds, translations, packages, loading, installation and updates, storage, neutral tables, first-party cut (D159, D168, D174) | - |
+| [features/ADDONS.md](features/ADDONS.md) | Addons: contract, registries, library types, view contributions, notification kinds, translations, packages, loading, installation and updates, storage, neutral tables, first-party addons (D159, D168, D174 to D176) | - |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Dockerfile, GitLab pipeline, operation | [DEPLOYMENT_DE.md](DEPLOYMENT_DE.md) |
 | [ROADMAP.md](ROADMAP.md) | Milestones M0 to M5 (plus M3.5 "Migration" before deletion), Backlog; read "Parallel work (waves)" with its rules and bottleneck files before every plan | [ROADMAP_DE.md](ROADMAP_DE.md) |
 | [release/TESTPLAN.md](release/TESTPLAN.md) | Release test plan, status, mixed states (read before a rollout) | [release/TESTPLAN_DE.md](release/TESTPLAN_DE.md) |
 | [M0_TASKS.md](M0_TASKS.md) | M0 in steps T0 to T15 with done criteria and M0 security tests | [M0_TASKS_DE.md](M0_TASKS_DE.md) |
-| [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | Decisions D1 to D158, no open question | [OPEN_QUESTIONS_DE.md](OPEN_QUESTIONS_DE.md) |
+| [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) | Decisions D1 to D176, no open question | [OPEN_QUESTIONS_DE.md](OPEN_QUESTIONS_DE.md) |
 | [sprache.md](sprache.md) | Language of the interface: shelf imagery, glossary, limits (read before any new UI text) | [sprache_DE.md](sprache_DE.md) |
 | [api/openapi.json](api/openapi.json) | OpenAPI 3.1 of `/api/v1`, written by every Debug build | - |
 | [api/breaking-allowed.txt](api/breaking-allowed.txt) | Intended `/api/v1` breaks the CI job `openapi:breaking` lets pass (oasdiff ignore format, one line with reason each), emptied after a release (D157 (8)) | - |
@@ -41,11 +41,14 @@ Plan reviews up to 2026-11-26 are archived in `archive/reviews/`.
 flowchart LR
   Client[Browser / app] -->|/api/v1, SSE| Server[Snugshelf.Server]
   Web[web/ WebUI] -->|built into wwwroot| Server
-  Server --> Modules[Scanning, Metadata, Streaming, Cleanup, Integrations, Import, LibraryTypes.Video]
+  Server --> Modules[Scanning, Metadata, Streaming, Cleanup, Integrations, Import]
   Modules --> Data[Snugshelf.Data]
   Server --> Data
   Data --> Core[Snugshelf.Core]
   Server --> Abstractions[Snugshelf.Addons.Abstractions]
+  Modules --> Abstractions
+  Video[Snugshelf.Addons.Video] --> Abstractions
+  Video -->|signed package in the image| Server
   Data --> DB[(PostgreSQL or SQLite)]
   Modules -->|TMDB| Ext[External systems]
   Modules -->|Sonarr/Radarr| Ext
@@ -57,13 +60,14 @@ flowchart LR
 
 - **Core** (`src/Snugshelf.Core/`): domain entities, contracts and rules without infrastructure: job kinds, locks, events, media URL signing.
 - **Data** (`src/Snugshelf.Data/`): EF Core model shared by both databases, `IDatabaseProvider`, visibility (`VisibleItemsFor`), lifecycle extension points. Providers with their migrations in `src/Snugshelf.Data.Postgres/` and `src/Snugshelf.Data.Sqlite/`.
-- **Scanning** (`src/Snugshelf.Scanning/`): job `scan`, watcher and schedule, name parser, ffprobe; library type handlers in `src/Snugshelf.LibraryTypes.Video/`.
+- **Scanning** (`src/Snugshelf.Scanning/`): job `scan`, watcher and schedule, ffprobe; the library types with their name parsers come from the addon `src/Snugshelf.Addons.Video/`.
 - **Metadata** (`src/Snugshelf.Metadata/`): TMDB, NFO and local images, items API, hard deletion, age rating, home hubs.
 - **Streaming** (`src/Snugshelf.Streaming/`): playback decision, sessions, remux/transcode to HLS, subtitles, progress, trickplay.
 - **Cleanup** (`src/Snugshelf.Cleanup/`): deletion rules, candidates, runs, keep marks, trash, deletion via Sonarr/Radarr.
 - **Integrations** (`src/Snugshelf.Integrations/`): Sonarr/Radarr instances, request targets, webhook, path mapping, requests (service, sender, sync timers `request-sync` and `arr-library-sync`, D148).
 - **Import** (`src/Snugshelf.Import/`): watch history import from sources behind `IWatchHistorySource` (Plex first), matching, merge.
 - **Addon contract** (`src/Snugshelf.Addons.Abstractions/`): the contract addons build against (D159, created by D160), own version, no reference into the solution; tables `AddonState`/`AddonData` in Data.
+- **Video addon** (`src/Snugshelf.Addons.Video/`): first-party addon `snugshelf.video` with the library types movies, shows and clips, their name parsers, item views and the theme source tvthemes (D176); references only the addon contract, packed into the image by the server build.
 - **Server** (`src/Snugshelf.Server/`): ASP.NET host with endpoints, auth, keys, SSE, jobs, backup/restore, CLI, the built WebUI.
 - **WebUI** (`web/`): React and TypeScript app on the public API, areas per route, German and English locales.
 - **Tests** (`tests/`): one test project per source project, `Snugshelf.IntegrationTests` on both databases, `Snugshelf.ArchitectureTests` for layering.

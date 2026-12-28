@@ -30,7 +30,7 @@ public sealed class KindPersistenceTests(PostgresFixture postgres)
     private static async Task<Seeded> SeedAsync(TestDatabase database)
     {
         var contexts = database.CreateContexts();
-        var library = new Library { Name = "Mixed", Type = LibraryTypeNames.Movies, CreatedAt = T0 };
+        var library = new Library { Name = "Mixed", Type = VideoTypeNames.Movies, CreatedAt = T0 };
         Item[] items =
         [
             NewItem(library.Id, VideoKinds.Movie, "Alpha"),

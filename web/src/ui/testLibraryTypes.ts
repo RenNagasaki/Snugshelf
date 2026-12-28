@@ -11,12 +11,12 @@ const kind = (name: string, role: Kind['role'], flags: string[], contentKind: Ki
   engine,
 });
 
-/** The answer of `GET /library-types` for the built-in types (server `LibraryTypeListing`, English labels). */
+/** The answer of `GET /library-types` of a server as shipped (server `LibraryTypeListing`, English labels). */
 export const builtInLibraryTypes: LibraryTypeView[] = [
   {
     name: 'movies',
     defaultMetadataProviders: ['nfo', 'tmdb'],
-    addonId: null,
+    addonId: 'snugshelf.video',
     label: 'Movies',
     hasFolders: true,
     hasItems: true,
@@ -29,7 +29,7 @@ export const builtInLibraryTypes: LibraryTypeView[] = [
   {
     name: 'shows',
     defaultMetadataProviders: ['nfo', 'tmdb'],
-    addonId: null,
+    addonId: 'snugshelf.video',
     label: 'Shows',
     hasFolders: true,
     hasItems: true,
@@ -46,7 +46,7 @@ export const builtInLibraryTypes: LibraryTypeView[] = [
   {
     name: 'clips',
     defaultMetadataProviders: [],
-    addonId: null,
+    addonId: 'snugshelf.video',
     label: 'Filler',
     hasFolders: true,
     hasItems: true,

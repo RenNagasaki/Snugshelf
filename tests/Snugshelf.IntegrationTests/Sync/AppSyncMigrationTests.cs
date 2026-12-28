@@ -31,7 +31,7 @@ public sealed class AppSyncMigrationTests(PostgresFixture postgres)
         using var database = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         var contexts = database.CreateContexts();
         var user = new User { Name = "Anna", NameKey = "ANNA", CreatedAt = T0 };
-        var library = new Library { Name = "Movies", Type = LibraryTypeNames.Movies, CreatedAt = T0 };
+        var library = new Library { Name = "Movies", Type = VideoTypeNames.Movies, CreatedAt = T0 };
         var items = Enumerable.Range(0, 4).Select(n => new Item
         {
             LibraryId = library.Id, Kind = VideoKinds.Movie, Title = $"M{n}", SortTitle = $"M{n}", AddedAt = T0, CreatedAt = T0,

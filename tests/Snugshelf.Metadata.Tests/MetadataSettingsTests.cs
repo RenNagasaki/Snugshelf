@@ -5,6 +5,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Addons.Abstractions.Metadata;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Metadata.Providers;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Providers;
 using Snugshelf.Metadata.Providers.Nfo;
 
@@ -28,8 +29,8 @@ public sealed class MetadataSettingsTests
         var types = new LibraryTypeRegistry();
         types.Freeze(
         [
-            new KindsHandler(LibraryTypeNames.Movies, ["nfo", "tmdb"], [MovieKind]),
-            new KindsHandler(LibraryTypeNames.Shows, ["nfo", "tmdb"], [ShowKind, SeasonKind, EpisodeKind]),
+            new KindsHandler(VideoTypeNames.Movies, ["nfo", "tmdb"], [MovieKind]),
+            new KindsHandler(VideoTypeNames.Shows, ["nfo", "tmdb"], [ShowKind, SeasonKind, EpisodeKind]),
         ]);
         var kinds = new ItemKindRegistry(types.All);
         var registry = new MetadataProviderRegistry(types);
@@ -51,10 +52,10 @@ public sealed class MetadataSettingsTests
     [Fact]
     public void Show_libraries_accept_known_orderings_and_pairs()
     {
-        Assert.Null(Validator.ValidateLibrarySettings(Library(LibraryTypeNames.Shows),
+        Assert.Null(Validator.ValidateLibrarySettings(Library(VideoTypeNames.Shows),
             new JsonObject { ["EpisodeOrdering"] = "tmdb.aired", ["FileNumbering"] = "tvdb.dvd", ["Language"] = "de-DE" }));
-        Assert.Null(Validator.ValidateLibrarySettings(Library(LibraryTypeNames.Shows), new JsonObject { ["EpisodeOrdering"] = "file" }));
-        Assert.Null(Validator.ValidateLibrarySettings(Library(LibraryTypeNames.Movies), []));
+        Assert.Null(Validator.ValidateLibrarySettings(Library(VideoTypeNames.Shows), new JsonObject { ["EpisodeOrdering"] = "file" }));
+        Assert.Null(Validator.ValidateLibrarySettings(Library(VideoTypeNames.Movies), []));
     }
 
     [Theory]
@@ -77,49 +78,49 @@ public sealed class MetadataSettingsTests
     [Fact]
     public void Provider_lists_of_registered_providers_serving_the_type_pass()
     {
-        Assert.Null(Validator.ValidateLibrarySettings(Library(LibraryTypeNames.Movies), Json("""{"MetadataProviders":["tmdb","nfo"]}""")));
-        Assert.Null(Validator.ValidateLibrarySettings(Library(LibraryTypeNames.Shows), Json("""{"MetadataProviders":[]}""")));
-        Assert.Null(Validator.ValidateLibrarySettings(Library(LibraryTypeNames.Shows), Json("""{"MetadataProviders":["offline"]}""")));
+        Assert.Null(Validator.ValidateLibrarySettings(Library(VideoTypeNames.Movies), Json("""{"MetadataProviders":["tmdb","nfo"]}""")));
+        Assert.Null(Validator.ValidateLibrarySettings(Library(VideoTypeNames.Shows), Json("""{"MetadataProviders":[]}""")));
+        Assert.Null(Validator.ValidateLibrarySettings(Library(VideoTypeNames.Shows), Json("""{"MetadataProviders":["offline"]}""")));
     }
 
     [Fact]
     public void Unchanged_stored_values_pass_even_when_their_provider_is_gone()
     {
         const string Stored = """{"MetadataProviders":["gone","tmdb"],"EpisodeOrdering":"gone.dvd"}""";
-        Assert.Null(Validator.ValidateLibrarySettings(Library(LibraryTypeNames.Shows, Stored), Json("""{"MetadataProviders":["gone","tmdb"],"EpisodeOrdering":"gone.dvd","Language":"de-DE"}""")));
+        Assert.Null(Validator.ValidateLibrarySettings(Library(VideoTypeNames.Shows, Stored), Json("""{"MetadataProviders":["gone","tmdb"],"EpisodeOrdering":"gone.dvd","Language":"de-DE"}""")));
         Assert.Equal(LibrarySettingsErrors.SettingsInvalid,
-            Validator.ValidateLibrarySettings(Library(LibraryTypeNames.Shows, Stored), Json("""{"MetadataProviders":["tmdb","gone"],"EpisodeOrdering":"gone.dvd"}"""))?.Code);
+            Validator.ValidateLibrarySettings(Library(VideoTypeNames.Shows, Stored), Json("""{"MetadataProviders":["tmdb","gone"],"EpisodeOrdering":"gone.dvd"}"""))?.Code);
         Assert.Equal(ItemErrors.OrderingUnavailable,
-            Validator.ValidateItemSettings(Library(LibraryTypeNames.Shows, Stored), TestKinds.Show, Json("""{"EpisodeOrdering":"offline.dvd"}"""), Json("""{"EpisodeOrdering":"file"}"""))?.Code);
-        Assert.Null(Validator.ValidateItemSettings(Library(LibraryTypeNames.Shows, Stored), TestKinds.Show, Json("""{"EpisodeOrdering":"offline.dvd"}"""), Json("""{"EpisodeOrdering":"offline.dvd"}""")));
+            Validator.ValidateItemSettings(Library(VideoTypeNames.Shows, Stored), TestKinds.Show, Json("""{"EpisodeOrdering":"offline.dvd"}"""), Json("""{"EpisodeOrdering":"file"}"""))?.Code);
+        Assert.Null(Validator.ValidateItemSettings(Library(VideoTypeNames.Shows, Stored), TestKinds.Show, Json("""{"EpisodeOrdering":"offline.dvd"}"""), Json("""{"EpisodeOrdering":"offline.dvd"}""")));
     }
 
     [Fact]
     public void Ordering_per_item_only_on_shows_and_from_the_library_list()
     {
-        Assert.Null(Validator.ValidateItemSettings(Library(LibraryTypeNames.Shows), TestKinds.Show, new JsonObject { ["EpisodeOrdering"] = "file" }, null));
-        Assert.Null(Validator.ValidateItemSettings(Library(LibraryTypeNames.Shows), TestKinds.Show, new JsonObject { ["EpisodeOrdering"] = "tmdb.aired" }, null));
-        Assert.Equal(ItemErrors.SettingInvalid, Validator.ValidateItemSettings(Library(LibraryTypeNames.Shows), TestKinds.Movie, new JsonObject { ["EpisodeOrdering"] = "file" }, null)?.Code);
-        Assert.Equal(ItemErrors.OrderingUnavailable, Validator.ValidateItemSettings(Library(LibraryTypeNames.Shows), TestKinds.Show, new JsonObject { ["EpisodeOrdering"] = "x" }, null)?.Code);
-        Assert.Equal(ItemErrors.OrderingUnavailable, Validator.ValidateItemSettings(Library(LibraryTypeNames.Shows, """{"MetadataProviders":["nfo"]}"""),
+        Assert.Null(Validator.ValidateItemSettings(Library(VideoTypeNames.Shows), TestKinds.Show, new JsonObject { ["EpisodeOrdering"] = "file" }, null));
+        Assert.Null(Validator.ValidateItemSettings(Library(VideoTypeNames.Shows), TestKinds.Show, new JsonObject { ["EpisodeOrdering"] = "tmdb.aired" }, null));
+        Assert.Equal(ItemErrors.SettingInvalid, Validator.ValidateItemSettings(Library(VideoTypeNames.Shows), TestKinds.Movie, new JsonObject { ["EpisodeOrdering"] = "file" }, null)?.Code);
+        Assert.Equal(ItemErrors.OrderingUnavailable, Validator.ValidateItemSettings(Library(VideoTypeNames.Shows), TestKinds.Show, new JsonObject { ["EpisodeOrdering"] = "x" }, null)?.Code);
+        Assert.Equal(ItemErrors.OrderingUnavailable, Validator.ValidateItemSettings(Library(VideoTypeNames.Shows, """{"MetadataProviders":["nfo"]}"""),
             TestKinds.Show, new JsonObject { ["EpisodeOrdering"] = "tmdb.aired" }, null)?.Code);
     }
 
     [Fact]
     public void Available_orderings_are_file_and_those_of_active_listed_providers()
     {
-        Assert.Equal(["file", "tmdb.aired"], Validator.Available(LibraryTypeNames.Shows, null));
-        Assert.Equal(["file"], Validator.Available(LibraryTypeNames.Shows, Json("""{"MetadataProviders":["offline","nfo"]}""")));
+        Assert.Equal(["file", "tmdb.aired"], Validator.Available(VideoTypeNames.Shows, null));
+        Assert.Equal(["file"], Validator.Available(VideoTypeNames.Shows, Json("""{"MetadataProviders":["offline","nfo"]}""")));
     }
 
     [Fact]
     public void Core_impact_refreshes_on_a_changed_list_and_rematches_on_a_changed_ordering()
     {
         var rules = new CoreSettingsImpactRules();
-        Assert.Equal(new CoreSettingsImpact(IdentityImpact.None, true), rules.Of(LibraryTypeNames.Movies, null, Json("""{"MetadataProviders":["tmdb"]}""")));
-        Assert.Equal(new CoreSettingsImpact(IdentityImpact.None, false), rules.Of(LibraryTypeNames.Movies, Json("""{"MetadataProviders":["tmdb"],"Language":"de-DE"}"""), Json("""{"MetadataProviders":["tmdb"]}""")));
+        Assert.Equal(new CoreSettingsImpact(IdentityImpact.None, true), rules.Of(VideoTypeNames.Movies, null, Json("""{"MetadataProviders":["tmdb"]}""")));
+        Assert.Equal(new CoreSettingsImpact(IdentityImpact.None, false), rules.Of(VideoTypeNames.Movies, Json("""{"MetadataProviders":["tmdb"],"Language":"de-DE"}"""), Json("""{"MetadataProviders":["tmdb"]}""")));
         Assert.Equal(new CoreSettingsImpact(IdentityImpact.RefreshThenRematch, false), rules.Of("books", null, Json("""{"EpisodeOrdering":"bookdb.volume"}""")));
-        Assert.Equal(new CoreSettingsImpact(IdentityImpact.RefreshThenRematch, true), rules.Of(LibraryTypeNames.Shows, Json("""{"EpisodeOrdering":"file"}"""), Json("""{"MetadataProviders":["nfo"]}""")));
+        Assert.Equal(new CoreSettingsImpact(IdentityImpact.RefreshThenRematch, true), rules.Of(VideoTypeNames.Shows, Json("""{"EpisodeOrdering":"file"}"""), Json("""{"MetadataProviders":["nfo"]}""")));
     }
 
     [Fact]

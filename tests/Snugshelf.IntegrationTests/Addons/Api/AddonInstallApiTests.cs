@@ -44,7 +44,7 @@ public sealed class AddonInstallApiTests(PostgresFixture postgres)
                 inspection.GetProperty("names").GetProperty("de").GetString()));
         Assert.Equal("casts", Assert.Single(inspection.GetProperty("contributes").GetProperty("libraryTypes").EnumerateArray()).GetString());
         Assert.Null(await h.StateAsync());
-        Assert.Equal([".staging"], Directory.EnumerateFileSystemEntries(h.AddonsRoot).Select(Path.GetFileName));
+        Assert.Equal([".staging", AddonFixtures.VideoId], Directory.EnumerateFileSystemEntries(h.AddonsRoot).Select(Path.GetFileName).Order(StringComparer.Ordinal));
 
         using var committed = await h.PostAsync("/install", new { token = inspection.GetProperty("token").GetString(), password = Password });
 
@@ -58,7 +58,9 @@ public sealed class AddonInstallApiTests(PostgresFixture postgres)
         Assert.Equal(("installed", "signed", fingerprint, true, true),
             (addon.GetProperty("status").GetString(), addon.GetProperty("trust").GetString(), addon.GetProperty("keyFingerprint").GetString(),
                 addon.GetProperty("restartPending").GetBoolean(), restartPending));
-        var audit = Assert.Single(await h.AuditsAsync(SecurityAuditKind.AddonInstalled));
+        var audits = await h.AuditsAsync(SecurityAuditKind.AddonInstalled);
+        Assert.Equal([AddonId, AddonFixtures.VideoId], audits.Select(a => (string?)JsonNode.Parse(a.Detail)!["addonId"]).Order(StringComparer.Ordinal));
+        var audit = audits.Single(a => a.ActorId is not null);
         var detail = JsonNode.Parse(audit.Detail)!;
         Assert.Equal((h.Root.Id, "url", PackageUrl, "signed"),
             (audit.ActorId, (string?)detail["source"], (string?)detail["sourceLabel"], (string?)detail["trust"]));
@@ -227,7 +229,7 @@ public sealed class AddonInstallApiTests(PostgresFixture postgres)
         Assert.Equal((HttpStatusCode.BadRequest, "addon.unsigned_needs_confirmation"),
             await ProblemAsync(await h.PostAsync("/install", new { token, password = Password })));
         Assert.Null(await h.StateAsync());
-        Assert.Empty(await h.AuditsAsync(SecurityAuditKind.AddonInstalled));
+        Assert.Equal([AddonFixtures.VideoId], (await h.AuditsAsync(SecurityAuditKind.AddonInstalled)).Select(a => (string?)JsonNode.Parse(a.Detail)!["addonId"]));
 
         using var committed = await h.PostAsync("/install", new { token, confirmUnsigned = true, password = Password });
         Assert.Equal(HttpStatusCode.OK, committed.StatusCode);

@@ -9,21 +9,31 @@ file first; behaviour: `docs/features/ADDONS.md` 5.1 and 5.2 (as built), `docs/f
   contributions derive from `ItemViewContributor` (`BuildAsync(ItemViewRequest(View, Item))`),
   `LibraryViewContributor` (`LibraryViewRequest(View, Library, SubRoute)`, `SubRoute` null for `library/{id}`; `null`
   for an unknown sub-route -> 404) or `RouteViewContributor`, are registered as singletons plus a
-  `BuiltInItemView(kinds, type)` / `BuiltInLibraryView(covers, type)` row, a settings tab via
+  `BuiltInLibraryView(covers, type)` row, a settings tab via
   `AddBuiltInSettingsTab<T>(key)` (route `settings/<key>`, YouTube). Built-in documents pass through as the same
-  objects (annotations kept). `Engine/ContributionRoutes`: `item/{id}` by the item's kind (built-in view, else the
-  available addon's, else `DefaultItemViewBuilder`), `library/{id}` and `library/{id}/{*sub}` by the library's type
-  (a type not registered at this start or whose addon is unavailable gets `DefaultLibraryViewBuilder`; a library without
-  views, `LibraryPages.Has` false, is 404 before any contribution), `addon/{addonId}/{*path}` (routes and settings tabs
+  objects (annotations kept). `Engine/ContributionRoutes`: `item/{id}` by the item's kind (the
+  available addon's view, else `DefaultItemViewBuilder`), `library/{id}` and `library/{id}/{*sub}` by the library's type
+  (own view of the type, the core grid while that view's addon is unavailable; without an own view the shelf for a registered type with a listed top-level kind, else the feed view, else
+  `DefaultLibraryViewBuilder`; a library without views, `LibraryPages.Has` false, is 404 before any contribution), `addon/{addonId}/{*path}` (routes and settings tabs
   of available addons). Defaults name no video terms and decide by role (D165): Play with the kind descriptor's
   engine for a playable role with a version, children for a container role. `LibraryPages.Has` and
-  `ShelfLibraryViewBuilder.Covers` are capability checks (a `listed` kind; the shelf grid kind = the type's first
-  listed top-level kind); video item builders match `VideoKinds` in `Kinds/Video/` only
-  (`ArchitectureTests/ItemKindNames`). Test types: `IntegrationTests/Kinds/RoleBrowseTests`.
+  `ShelfLibraryViewBuilder.Covers` are capability checks (a `listed` kind; a listed top-level kind). No view code names a
+  kind (`ArchitectureTests/ItemKindNames`); item views come only from addons since D176. Test types: `IntegrationTests/Kinds/RoleBrowseTests`.
+- Shelf (D176, `Kinds/Library/ShelfLibraryViewBuilder`): default library view of built-in and addon types, chosen in
+  `LibraryViewRouteBase`; addon library tabs join its switcher (`WithTabs`, `SwitcherAsync`), never a second one. It stays
+  while the type's addon is disabled until the restart. `TitlesOf` is the one place that decides between `kind=<k>` (one
+  listed top-level kind) and `topLevel=true` (several) for query, `facetsUrl`, sources and `next`. Tests
+  `Views/Library/TwoKindsShelfTests`, `Items/TopLevelFilterTests`.
+- Item sections (contract 1.7.0, D176, `Sections/`): `ItemSections.OpenAsync` finds the typed request the dispatch attached
+  (a request an addon made or copied opens nothing) and returns an `ItemPage`. A section returned as the same object keeps
+  its annotations and `HostBuilt` mark, so it is no addon content; a `with` copy is. Extras and similar titles share
+  `ItemPage.CatalogueBudget` (3 s) and run through `SharedProviderCalls` (`Metadata/Discover/TitleDetailsCache.cs`: one call per
+  cache key, at most 8 abandoned ones); share only the provider's answer there, never viewer data. Tests
+  `Views/Sections/`, `Server.Tests/Views/Engine/HostBuiltSectionTests`.
 - Addon content: every addon call runs in `AddonFailureGuard` with 5 s (`ContractViews.InvokeAsync`); a failing or
   late addon document is 500 `server.internal_error` with the addon id in the extension `addonId` (D173,
   `AddonViewFailedException`), a failing, late or `null` slot section, tab label or navigation entry is left out. Slot sections get the id
-  `<addonId>:<name>`, core first, then by addon id and registration order (`ViewDispatch.PlaceItemSlots`: behind
+  `<addonId>:<name>`, core first, then in load and registration order (`ViewDispatch.PlaceItemSlots`: behind
   `header`, `actions`, `children`/`seasons`/`episodes`, each falling back to the slot before, `item.end` last; search
   appends `search.results`). Navigation entries `addon:<addonId>:<key>` to `addon/<addonId>/<route>` follow the core
   entries in the default order (icons outside `ViewIcons` dropped); settings tabs `addon:<addonId>:<key>` follow the

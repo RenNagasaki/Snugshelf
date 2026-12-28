@@ -15,6 +15,7 @@ using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Addons.FirstParty;
 using Snugshelf.Server.Addons.Packages;
 using Snugshelf.Server.Tests.Addons.Packages;
+using Snugshelf.Tests.Shared.FirstParty;
 
 namespace Snugshelf.IntegrationTests.Addons.FirstParty;
 
@@ -86,9 +87,7 @@ internal sealed class FirstPartyHost
     public string Bundle(Ed25519PrivateKeyParameters key, params (string FileName, byte[] Content)[] packages)
     {
         var folder = NewFolder("bundles");
-        File.WriteAllText(Path.Combine(folder, FirstPartyBundle.KeyFile), TestPackages.PublicKey(key));
-        foreach (var (fileName, content) in packages)
-            File.WriteAllBytes(Path.Combine(folder, fileName), content);
+        TestFirstPartyBundle.Write(folder, key, packages);
         return folder;
     }
 

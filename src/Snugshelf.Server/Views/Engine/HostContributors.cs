@@ -18,7 +18,8 @@ public sealed record LibraryViewRequest(ViewRequest View, LibraryView Library, s
 /// <summary>
 /// The host side of a contract view request (D168 (2)): the dispatch builds one <see cref="AddonViewRequest"/> for every
 /// contribution, built-in or addon, and attaches the typed host request to it, so the built-in contributions read the
-/// typed item, library and viewer instead of the JSON an addon gets. Never attached to a request an addon sees.
+/// typed item, library and viewer instead of the JSON an addon gets. An addon cannot reach it; the host services of the
+/// contract find it through the request an addon hands back (a changed copy has none).
 /// </summary>
 public static class HostViewRequests
 {
@@ -35,10 +36,16 @@ public static class HostViewRequests
     public static T Of<T>(AddonViewRequest request)
         where T : class
     {
+        return Find<T>(request)
+            ?? throw new InvalidOperationException($"A built-in view contribution got a request without its {typeof(T).Name}; only the host dispatch calls it.");
+    }
+
+    /// <summary>The attached host request, <c>null</c> for another view's request or one the host did not build.</summary>
+    public static T? Find<T>(AddonViewRequest request)
+        where T : class
+    {
         ArgumentNullException.ThrowIfNull(request);
-        return Table.TryGetValue(request, out var host) && host is T typed
-            ? typed
-            : throw new InvalidOperationException($"A built-in view contribution got a request without its {typeof(T).Name}; only the host dispatch calls it.");
+        return Table.TryGetValue(request, out var host) ? host as T : null;
     }
 }
 

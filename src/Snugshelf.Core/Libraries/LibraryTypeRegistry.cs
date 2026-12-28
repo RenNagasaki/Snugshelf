@@ -3,9 +3,9 @@ using Snugshelf.Core.Items.Kinds;
 namespace Snugshelf.Core.Libraries;
 
 /// <summary>
-/// The library types of this start (contract 1.3.0, D168): the built-in types in their registration order, then the
-/// addon types by addon id and registration order, each as the host adapter's <see cref="ILibraryTypeHandler"/>. Frozen
-/// once right after start step 8a; every member throws <see cref="InvalidOperationException"/> before that, so a consumer
+/// The library types of this start (contract 1.3.0, D168): the types of first-party addons, the built-in types,
+/// then the types of all other addons (addons by id, types in registration order), each as the host adapter's
+/// <see cref="ILibraryTypeHandler"/>. Frozen once right after start step 8a; every member throws <see cref="InvalidOperationException"/> before that, so a consumer
 /// reads it on use, never in a constructor. A type whose addon is disabled while the server runs stays registered until
 /// the next start (decision 5); a type not registered at this start is unavailable (ADDONS.md 9.2).
 /// </summary>

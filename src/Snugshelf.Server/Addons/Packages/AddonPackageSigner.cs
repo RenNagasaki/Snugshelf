@@ -29,10 +29,11 @@ public static class AddonPackageSigner
 
     /// <summary>
     /// Writes the package of <paramref name="folder"/> (every file below it, paths with <c>/</c> in ordinal order, then
-    /// the root <c>signature.json</c>) to <paramref name="output"/> and returns its content. Throws
+    /// the root <c>signature.json</c>) to <paramref name="output"/> and returns its content; a given
+    /// <paramref name="manifest"/> is packed as <c>addon.json</c> instead of the folder's file. Throws
     /// <see cref="InvalidDataException"/> when the folder has no <c>addon.json</c> or already a root <c>signature.json</c>.
     /// </summary>
-    public static async Task<AddonContent> PackAsync(string folder, AddonSigningKey key, Stream output, CancellationToken ct)
+    public static async Task<AddonContent> PackAsync(string folder, AddonSigningKey key, Stream output, CancellationToken ct, string? manifest = null)
     {
         ArgumentNullException.ThrowIfNull(folder);
         ArgumentNullException.ThrowIfNull(key);
@@ -62,7 +63,9 @@ public static class AddonPackageSigner
         {
             var entry = zip.CreateEntry(relative, CompressionLevel.Optimal);
             entry.LastWriteTime = EntryTime;
-            await using var source = File.OpenRead(full);
+            await using Stream source = manifest is not null && string.Equals(relative, AddonContentDigest.ManifestFile, StringComparison.Ordinal)
+                ? new MemoryStream(Encoding.UTF8.GetBytes(manifest))
+                : File.OpenRead(full);
             await using var target = await entry.OpenAsync(ct);
             // Hash the bytes as they are written, so the signature covers exactly the packed content.
             var (hash, size) = await CopyHashedAsync(source, target, ct);

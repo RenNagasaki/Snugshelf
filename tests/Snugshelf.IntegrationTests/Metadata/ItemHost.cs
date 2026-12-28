@@ -10,6 +10,7 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Api;
 using Snugshelf.Server.Libraries;
 using Snugshelf.Server.Startup;
@@ -180,9 +181,9 @@ internal sealed class ItemHost(TestDatabase db, TestHost host) : IAsyncDisposabl
         return user.Id;
     }
 
-    public static string Shows => LibraryTypeNames.Shows;
+    public static string Shows => VideoTypeNames.Shows;
 
-    public static string Movies => LibraryTypeNames.Movies;
+    public static string Movies => VideoTypeNames.Movies;
 
     public async ValueTask DisposeAsync()
     {

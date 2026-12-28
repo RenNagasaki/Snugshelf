@@ -13,6 +13,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Scanning;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Scanning.Probing;
 using Snugshelf.Server.Addons.Loading;
 using Snugshelf.Server.Api;
@@ -166,8 +167,8 @@ public sealed class LibraryTypeTests(PostgresFixture postgres)
         Assert.Equal(new string('r', 20), created.Settings["shelfColor"]!.GetValue<string>());
         Assert.True(created.TypeAvailable);
         Assert.Null(created.ArrKind);
-        // Addon types get their keys as sent, built-in types keep the upper-case first letter their handlers read.
-        var clips = await host.CreateLibraryAsync("Filler", LibraryTypeNames.Clips, host.Folder("clips"), new { defaultAgeRating = 16 });
+        // Third-party types get their keys as sent, first-party and built-in types keep the upper-case first letter their handlers read.
+        var clips = await host.CreateLibraryAsync("Filler", VideoTypeNames.Clips, host.Folder("clips"), new { defaultAgeRating = 16 });
         await using var db = await host.ContextAsync();
         var stored = await db.Libraries.AsNoTracking().Where(l => l.Id == created.Id || l.Id == clips.Id).ToDictionaryAsync(l => l.Id, l => l.Settings, Ct);
         Assert.Equal(($$"""{"shelfColor":"{{new string('r', 20)}}"}""", """{"DefaultAgeRating":16}"""), (stored[created.Id], stored[clips.Id]));
@@ -186,9 +187,9 @@ public sealed class LibraryTypeTests(PostgresFixture postgres)
         var types = english["types"]!.AsArray();
         Assert.Equal(
             [
-                ("movies", null, "Movies", "Filme"),
-                ("shows", null, "Shows", "Serien"),
-                ("clips", null, "Filler", "Füllmaterial"),
+                ("movies", AddonFixtures.VideoId, "Movies", "Filme"),
+                ("shows", AddonFixtures.VideoId, "Shows", "Serien"),
+                ("clips", AddonFixtures.VideoId, "Filler", "Füllmaterial"),
                 ("youtube", null, "YouTube", "YouTube"),
                 ("books", "org.example.books", "Books", "Bücher"),
             ],

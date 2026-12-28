@@ -17,7 +17,7 @@ public interface IFeedSource
 {
     /// <summary>
     /// The library types whose libraries get feeds from this source, at least one: types without items and without an own
-    /// library view (built-in types, types of addons earlier in id order or this addon's own). Libraries of such a type get
+    /// library view (built-in types, types of addons earlier in load order or this addon's own). Libraries of such a type get
     /// the core feed view.
     /// </summary>
     IReadOnlyList<string> LibraryTypes { get; }

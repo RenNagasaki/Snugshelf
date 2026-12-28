@@ -5,12 +5,23 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Build order only, never loaded into the test context: the output folder lands in the generated AddonFixturePaths. -->
+    <ProjectReference Include="../Snugshelf.Addons.Fixtures.FirstParty/Snugshelf.Addons.Fixtures.FirstParty.csproj" AddonFixture="FirstParty" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 
   <ItemGroup>
     <Compile Include="../Snugshelf.Addons.Abstractions.Tests/Views/ViewExamples.cs" Link="Shared/ViewExamples.cs" />
+    <!-- The types and parsers of snugshelf.video (internal there), for tests that build registries or test types from them. -->
+    <Compile Include="../../src/Snugshelf.Addons.Video/Types/*.cs" LinkBase="Shared/AddonsVideo" />
+    <Compile Include="../../src/Snugshelf.Addons.Video/Parsing/*.cs" LinkBase="Shared/AddonsVideo" />
   </ItemGroup>
+
+  <Import Project="../Snugshelf.Addons.Fixtures.Shared/AddonFixturePaths.targets" />
+  <Import Project="../Shared/FirstPartyBundle.targets" />
 
 </Project>

@@ -143,7 +143,7 @@ internal sealed class CandidateHost : IAsyncDisposable
         Directory.CreateDirectory(path);
         if (withFile)
             await File.WriteAllTextAsync(Path.Combine(path, "present.txt"), "x", Ct);
-        var library = new Library { Name = name, Type = LibraryTypeNames.Movies, CreatedAt = Now };
+        var library = new Library { Name = name, Type = VideoTypeNames.Movies, CreatedAt = Now };
         await using var db = await ContextAsync();
         db.Libraries.Add(library);
         db.LibraryFolders.Add(new LibraryFolder { LibraryId = library.Id, Path = path, InitialScanCompletedAt = Now });

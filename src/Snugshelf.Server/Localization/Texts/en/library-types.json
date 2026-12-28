@@ -1,6 +1,3 @@
 {
-  "library_types.movies": "Movies",
-  "library_types.shows": "Shows",
-  "library_types.clips": "Filler",
   "library_types.youtube": "YouTube"
 }

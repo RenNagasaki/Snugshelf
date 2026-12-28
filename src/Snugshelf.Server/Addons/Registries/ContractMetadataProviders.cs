@@ -1,5 +1,6 @@
 using Snugshelf.Addons.Abstractions.Metadata;
 using Snugshelf.Addons.Abstractions.Providers;
+using Snugshelf.Core.Entities;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.Metadata.Discover;
@@ -10,11 +11,12 @@ namespace Snugshelf.Server.Addons.Registries;
 
 /// <summary>
 /// The one host adapter of contract metadata providers (D169 (3)): freezes <see cref="MetadataProviderRegistry"/> right
-/// after the library types (built-ins in registration order, then addon providers by addon id and registration order)
+/// after the library types (built-ins in registration order, then addon providers in load order)
 /// and serves the providers as contract instances. A built-in is its own singleton and runs unguarded; an addon
 /// provider is wrapped per call (<see cref="AddonProviderCalls"/>, <see cref="RefreshTimeout"/> for match, data and
 /// seasons (also from files), <see cref="RequestTimeout"/> for search and images). Library type defaults naming a provider that is not
-/// registered or serves none of the type's kinds are logged once at freeze; the registry leaves them out. Addon providers
+/// registered or serves none of the type's kinds are logged once at freeze; the registry leaves them out. A kind no library
+/// type provides at this start is left out of a provider's kinds, for an addon provider with a warning. Addon providers
 /// with an unknown key owner were left out by the loader (<see cref="AddonRegistry.RefusedMetadataProviders"/>); a built-in
 /// with one stops the start like the other built-in conflicts.
 /// </summary>
@@ -38,24 +40,27 @@ public sealed partial class ContractMetadataProviders(
         var byId = new Dictionary<string, IMetadataProvider>(StringComparer.Ordinal);
         foreach (var provider in builtIns)
         {
-            infos.Add(new MetadataProviderInfo(provider.Id, null, [.. provider.Kinds], [.. provider.IdentityKeys],
+            infos.Add(new MetadataProviderInfo(provider.Id, null, [.. provider.Kinds.Where(IsProvided)], [.. provider.IdentityKeys],
                 [.. provider.Orderings.Select(o => o.Name)], provider.SupportsSearch));
             if (!byId.TryAdd(provider.Id, provider))
                 throw new InvalidOperationException($"Metadata provider '{provider.Id}' is registered twice.");
         }
-        foreach (var (addon, provider) in addons.MetadataProviders)
+        foreach (var (addon, registered) in addons.MetadataProviders)
         {
+            foreach (var kind in registered.Kinds.Where(k => !IsProvided(k)))
+                LogKindAbsent(logger, addon.Id, registered.Id, kind);
+            var provider = registered with { Kinds = [.. registered.Kinds.Where(IsProvided)] };
             infos.Add(new MetadataProviderInfo(provider.Id, addon.Id, provider.Kinds, provider.IdentityKeys,
                 [.. provider.Orderings.Select(o => o.Name)], provider.SupportsSearch));
             if (!byId.TryAdd(provider.Id, new GuardedMetadataProvider(addon, provider, calls)))
                 throw new InvalidOperationException($"Metadata provider '{provider.Id}' of addon {addon.Id} is registered twice.");
         }
-        var registered = byId.Keys.Concat(catalogueBuiltIns.Select(p => p.Id)).Concat(addons.CatalogueProviders.Select(p => p.Provider.Id))
+        var owners = byId.Keys.Concat(catalogueBuiltIns.Select(p => p.Id)).Concat(addons.CatalogueProviders.Select(p => p.Provider.Id))
             .ToHashSet(StringComparer.Ordinal);
         foreach (var provider in builtIns)
         {
             var owner = provider.KeyOwner ?? provider.Id;
-            if (!registered.Contains(owner))
+            if (!owners.Contains(owner))
                 throw new InvalidOperationException($"Metadata provider '{provider.Id}' names the key owner '{owner}', which is no provider registered at this start.");
         }
         registry.Freeze(infos);
@@ -72,12 +77,18 @@ public sealed partial class ContractMetadataProviders(
         }
     }
 
+    private bool IsProvided(string kind) => ItemKind.TryParse(kind, out var parsed) && libraryTypes.Kinds.Describe(parsed) is not null;
+
     public IMetadataProvider? Find(string id)
     {
         ArgumentNullException.ThrowIfNull(id);
         var byId = Volatile.Read(ref _byId) ?? throw new InvalidOperationException("The metadata providers are read before start step 8a froze them.");
         return byId.GetValueOrDefault(id);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Metadata provider {ProviderId} of addon {AddonId} serves the kind {Kind}, which no library type provides at this start; the provider is inert for it")]
+    private static partial void LogKindAbsent(ILogger logger, string addonId, string providerId, string kind);
 
     [LoggerMessage(Level = LogLevel.Warning,
         Message = "Library type {LibraryType} names the default metadata provider {ProviderId}, which is not registered or serves none of its kinds; it is left out")]

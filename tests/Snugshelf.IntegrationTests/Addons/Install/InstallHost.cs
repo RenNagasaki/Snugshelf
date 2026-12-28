@@ -13,12 +13,14 @@ using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Addons;
 using Snugshelf.Server.Addons.Install;
 using Snugshelf.Server.Tests.Addons.Packages;
+using Snugshelf.Tests.Shared.FirstParty;
 
 namespace Snugshelf.IntegrationTests.Addons.Install;
 
 /// <summary>
 /// A started host with the installer registered, a fake clock and a folder to build packages from. Packages are
-/// synthetic: an <c>addon.json</c> and a placeholder entry assembly; the installer never loads the assembly.
+/// synthetic: an <c>addon.json</c> and a placeholder entry assembly; the installer never loads the assembly. No first-party
+/// bundle, so the addon folder, the rows and the audits are those of the installer alone.
 /// </summary>
 internal sealed class InstallHost : IAsyncDisposable
 {
@@ -57,6 +59,7 @@ internal sealed class InstallHost : IAsyncDisposable
         var host = await AddonFixtures.StartAsync(db, s =>
         {
             s.AddSingleton<TimeProvider>(clock);
+            s.UseFirstPartyBundle(TestFirstPartyBundle.Empty);
             services?.Invoke(s);
             s.AddAddonInstall();
         }, settings);

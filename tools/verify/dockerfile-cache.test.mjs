@@ -107,3 +107,15 @@ test('instructions() names the stage of every instruction', () => {
     { stage: '', line: 'ARG Z' },
   ]);
 });
+
+test('every first-party addon project of the server is restored in locked mode in the restore layer, and the publish locks the nested restore', () => {
+  const server = readFileSync(join(root, 'src', 'Snugshelf.Server', 'Snugshelf.Server.csproj'), 'utf8');
+  const addons = [...server.matchAll(/<FirstPartyAddon Include="\.\.\/([^"$]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(addons, ['Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj']);
+  const all = instructions(readFileSync(join(root, 'Dockerfile'), 'utf8'));
+  const restore = all.find((i) => i.stage === 'build' && i.line.startsWith('RUN dotnet restore'));
+  for (const project of ['Snugshelf.Server/Snugshelf.Server.csproj', ...addons]) {
+    assert.ok(restore.line.includes(`dotnet restore src/${project} --locked-mode`), `${project} is not restored in locked mode`);
+  }
+  assert.match(all.find((i) => i.line.includes('dotnet publish')).line, / \/p:RestoreLockedMode=true /);
+});

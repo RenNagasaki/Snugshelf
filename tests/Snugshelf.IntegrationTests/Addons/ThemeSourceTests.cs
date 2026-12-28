@@ -6,6 +6,7 @@ using Snugshelf.Addons.Abstractions.Building;
 using Snugshelf.Addons.Abstractions.Themes;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Metadata;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
@@ -181,21 +182,7 @@ public sealed class ThemeSourceTests(PostgresFixture postgres)
         var name = new string('t', 64);
         var web = Web();
         var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
-        var addon = new AddonFixture(AppContext.BaseDirectory, id, "1.0.0");
-        var folder = AddonFixtures.Folder(db, addon);
-        Directory.CreateDirectory(folder);
-        File.Copy(typeof(ThemeSourceTests).Assembly.Location, Path.Combine(folder, "Snugshelf.IntegrationTests.dll"));
-        await File.WriteAllTextAsync(Path.Combine(folder, "addon.json"), new JsonObject
-        {
-            ["id"] = id,
-            ["version"] = "1.0.0",
-            ["contract"] = ">=1.1 <2",
-            ["entry"] = new JsonObject { ["assembly"] = "Snugshelf.IntegrationTests.dll", ["type"] = typeof(LongThemeSourceAddon).FullName },
-            ["license"] = "MIT",
-            ["names"] = new JsonObject { ["en"] = "Long theme source" },
-            ["contributes"] = new JsonObject { ["themeSources"] = new JsonArray(name) },
-        }.ToJsonString(), Ct);
-        await AddonFixtures.AddStateAsync(db, id, "1.0.0");
+        await InstallThrowawayAsync(db, id, typeof(LongThemeSourceAddon), name);
         await using var host = await StartAsync(db, web);
         var (_, movie, _) = await SeedAsync(host);
 
@@ -206,6 +193,66 @@ public sealed class ThemeSourceTests(PostgresFixture postgres)
         Assert.Equal(
             [(source, "de", ThemeState.Downloaded, ThemeFiles.DownloadNameFor(source, new Uri(Base + "movie-603.de.mp3"), "audio/mpeg")!)],
             await RowsAsync(host, movie));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Tvthemes_is_asked_and_heard_before_the_source_of_an_addon_whose_id_sorts_earlier(DatabaseKind kind)
+    {
+        const string id = "org.example.anthems";
+        var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        await InstallThrowawayAsync(db, id, typeof(AnthemsAddon), "anthems");
+        await using var host = await StartAsync(db, Web());
+        var (_, _, show) = await SeedAsync(host);
+
+        await host.RefreshItemAsync(show);
+
+        Assert.Equal(["snugshelf.video:tvthemes", "org.example.anthems:anthems"],
+            (await host.Host.Services.GetRequiredService<IThemeSourceProvider>().SourcesAsync(Ct)).Select(s => s.Name));
+        Assert.Equal(
+            [
+                (id + ":anthems", (string?)null, ThemeState.Downloaded, ThemeFiles.DownloadNameFor(id + ":anthems", new Uri(Base + "series-1399.de.mp3"), "audio/mpeg")!),
+                ("snugshelf.video:tvthemes", null, ThemeState.Downloaded, "121361.mp3"),
+            ],
+            await RowsAsync(host, show));
+        var user = await GermanUserAsync(host, ownLanguage: false);
+        Assert.Equal(TvThemes, await PlayAsync(host, show, user));
+
+        // A row still stored under the name of the built-in source keeps that rank until its next refresh.
+        await using (var context = await host.ContextAsync())
+            await context.ItemThemes.Where(t => t.SourceName == "snugshelf.video:tvthemes").ExecuteUpdateAsync(s => s.SetProperty(t => t.SourceName, "snugshelf:tvthemes"), Ct);
+        Assert.Equal(TvThemes, await PlayAsync(host, show, user));
+    }
+
+    private static async Task InstallThrowawayAsync(TestDatabase db, string id, Type entry, string source)
+    {
+        var addon = new AddonFixture(AppContext.BaseDirectory, id, "1.0.0");
+        var folder = AddonFixtures.Folder(db, addon);
+        Directory.CreateDirectory(folder);
+        File.Copy(typeof(ThemeSourceTests).Assembly.Location, Path.Combine(folder, "Snugshelf.IntegrationTests.dll"));
+        await File.WriteAllTextAsync(Path.Combine(folder, "addon.json"), new JsonObject
+        {
+            ["id"] = id,
+            ["version"] = "1.0.0",
+            ["contract"] = ">=1.1 <2",
+            ["entry"] = new JsonObject { ["assembly"] = "Snugshelf.IntegrationTests.dll", ["type"] = entry.FullName },
+            ["license"] = "MIT",
+            ["names"] = new JsonObject { ["en"] = "Theme source" },
+            ["contributes"] = new JsonObject { ["themeSources"] = new JsonArray(source) },
+        }.ToJsonString(), Ct);
+        await AddonFixtures.AddStateAsync(db, id, "1.0.0");
+    }
+}
+
+/// <summary>A theme source for shows without a language, like tvthemes.</summary>
+public sealed class AnthemsAddon : IAddon
+{
+    public void Configure(IAddonBuilder builder) => builder.AddThemeSource<Anthems>("anthems");
+
+    public sealed class Anthems : IThemeSource
+    {
+        public Task<IReadOnlyList<ThemeCandidate>> FindAsync(ThemeQuery query, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ThemeCandidate>>([new ThemeCandidate(new Uri("https://themes.example.org/full/series-1399.de.mp3"), null, "audio/mpeg")]);
     }
 }
 

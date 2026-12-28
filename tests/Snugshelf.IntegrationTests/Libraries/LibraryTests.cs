@@ -60,7 +60,7 @@ public sealed class LibraryTests(PostgresFixture postgres)
 
         public async Task<LibraryView> CreateAsync(string name, params string[] folders)
         {
-            var response = await SendAsync(HttpMethod.Post, "/libraries", new { name, type = LibraryTypeNames.Movies, folders });
+            var response = await SendAsync(HttpMethod.Post, "/libraries", new { name, type = VideoTypeNames.Movies, folders });
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             return (await response.Content.ReadFromJsonAsync<LibraryView>(Json, Ct))!;
         }
@@ -172,9 +172,9 @@ public sealed class LibraryTests(PostgresFixture postgres)
             return body;
         }
 
-        var movies = await CreateJsonAsync(LibraryTypeNames.Movies, "movies");
-        var shows = await CreateJsonAsync(LibraryTypeNames.Shows, "shows");
-        var clips = await CreateJsonAsync(LibraryTypeNames.Clips, "clips");
+        var movies = await CreateJsonAsync(VideoTypeNames.Movies, "movies");
+        var shows = await CreateJsonAsync(VideoTypeNames.Shows, "shows");
+        var clips = await CreateJsonAsync(VideoTypeNames.Clips, "clips");
         Assert.Equal("radarr", movies.GetProperty("arrKind").GetString());
         Assert.Equal("sonarr", shows.GetProperty("arrKind").GetString());
         Assert.Equal(JsonValueKind.Null, clips.GetProperty("arrKind").ValueKind);

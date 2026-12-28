@@ -9,6 +9,7 @@ using Snugshelf.Core.LiveTv;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.LiveTv.Schedule;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Iptv;
 
@@ -69,7 +70,7 @@ public sealed class IptvPlaylistTests(PostgresFixture postgres)
     {
         await using var iptv = await IptvHost.StartAsync(kind, postgres);
         var seed = new ScheduleSeed();
-        var other = seed.Library(LibraryTypeNames.Movies);
+        var other = seed.Library(VideoTypeNames.Movies);
         seed.Channel(iptv.Admin.UserId, 10);
         seed.Channel(iptv.Admin.UserId, 11, ageRating: 16);
         var annas = seed.Channel(iptv.Anna.UserId, 20);

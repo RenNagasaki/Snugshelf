@@ -35,7 +35,7 @@ public sealed class ClipScanTests(PostgresFixture postgres)
         await using var h = await ClipScanHost.StartAsync(kind, postgres);
         var root = h.Folder("clips");
         WriteFourFiles(root);
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Clips, """{"DefaultAgeRating":16}""", root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Clips, """{"DefaultAgeRating":16}""", root);
 
         await h.ScanAsync(library.Id);
 
@@ -68,7 +68,7 @@ public sealed class ClipScanTests(PostgresFixture postgres)
         await using var h = await ClipScanHost.StartAsync(kind, postgres);
         var root = h.Folder("clips");
         WriteFourFiles(root);
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Clips, "{}", root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Clips, "{}", root);
 
         await h.ScanAsync(library.Id);
 
@@ -84,7 +84,7 @@ public sealed class ClipScanTests(PostgresFixture postgres)
         await using var h = await ClipScanHost.StartAsync(kind, postgres);
         var root = h.Folder("clips");
         WriteFourFiles(root);
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Clips, "{}", root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Clips, "{}", root);
         await h.ScanAsync(library.Id);
         Guid spot;
         await using (var db = await h.ContextAsync())
@@ -116,7 +116,7 @@ public sealed class ClipScanTests(PostgresFixture postgres)
         await using var h = await ClipScanHost.StartAsync(kind, postgres);
         var root = h.Folder("clips");
         WriteFourFiles(root);
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Clips, "{}", root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Clips, "{}", root);
         await h.ScanAsync(library.Id);
         Guid spot;
         await using (var db = await h.ContextAsync())
@@ -142,7 +142,7 @@ public sealed class ClipScanTests(PostgresFixture postgres)
         await using var h = await ClipScanHost.StartAsync(kind, postgres);
         var root = h.Folder("clips");
         WriteFourFiles(root);
-        var clips = await h.CreateLibraryAsync(LibraryTypeNames.Clips, "{}", root);
+        var clips = await h.CreateLibraryAsync(VideoTypeNames.Clips, "{}", root);
         await h.ScanAsync(clips.Id);
         h.ClipTagsChanged.Clear();
 
@@ -151,7 +151,7 @@ public sealed class ClipScanTests(PostgresFixture postgres)
 
         var moviesRoot = h.Folder("movies");
         ScanHarness.Write(moviesRoot, "Heat (1995)/Heat (1995).mkv");
-        var movies = await h.CreateLibraryAsync(LibraryTypeNames.Movies, "{}", moviesRoot);
+        var movies = await h.CreateLibraryAsync(VideoTypeNames.Movies, "{}", moviesRoot);
         await h.ScanAsync(movies.Id);
 
         Assert.Empty(h.ClipTagsChanged);
@@ -168,7 +168,7 @@ public sealed class ClipScanTests(PostgresFixture postgres)
         const int count = 1200;
         await using var h = await ClipScanHost.StartAsync(kind, postgres);
         var root = h.Folder("clips");
-        var library = await h.CreateLibraryAsync(LibraryTypeNames.Clips, """{"DefaultAgeRating":6}""", root);
+        var library = await h.CreateLibraryAsync(VideoTypeNames.Clips, """{"DefaultAgeRating":6}""", root);
         await using (var db = await h.ContextAsync())
         {
             var folder = await db.LibraryFolders.SingleAsync(f => f.LibraryId == library.Id, Ct);

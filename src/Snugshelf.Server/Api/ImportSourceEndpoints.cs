@@ -20,7 +20,7 @@ public static class ImportSourceEndpoints
         ArgumentNullException.ThrowIfNull(api);
         api.MapGet("/import/source-types", ListTypesAsync).WithTags("Import")
             .WithName("listImportSourceTypes")
-            .WithSummary("The import source types available now, built-ins first, then addon types (<addonId>:<name>) by addon id, with the addon id, the WebUI label key (types.<type> for a built-in, the addon's importSources.<name>) and the capabilities (watchlists, accountProfiles, selfImport).")
+            .WithSummary("The import source types available now, built-ins first, then addon types (<addonId>:<name>) in load order (first-party addons first), with the addon id, the WebUI label key (types.<type> for a built-in, the addon's importSources.<name>) and the capabilities (watchlists, accountProfiles, selfImport).")
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .Produces<IReadOnlyList<ImportSourceTypeView>>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)

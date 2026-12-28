@@ -38,8 +38,8 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
         var running = await ArrTestHost.StartAsync(kind, postgres);
         var movies = running.Folder("movies");
         var tv = running.Folder("tv");
-        var movieLibrary = await running.CreateLibraryAsync(LibraryTypeNames.Movies, movies);
-        var showLibrary = await running.CreateLibraryAsync(LibraryTypeNames.Shows, tv);
+        var movieLibrary = await running.CreateLibraryAsync(VideoTypeNames.Movies, movies);
+        var showLibrary = await running.CreateLibraryAsync(VideoTypeNames.Shows, tv);
         return new Rig(running, movies, tv, movieLibrary.Id, showLibrary.Id);
     }
 

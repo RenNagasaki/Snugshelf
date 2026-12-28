@@ -8,6 +8,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Startup;
+using VideoKindDescriptors = Snugshelf.Addons.Video.VideoKindDescriptors;
 
 namespace Snugshelf.IntegrationTests.Kinds;
 
@@ -33,14 +34,14 @@ public sealed class RegistryStartTests(PostgresFixture postgres)
         using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
         ILibraryType[] extra =
         [
-            new ExtraType("testfilms", [new("movie", KindRole.Standalone, KindFlags.Progress, KindContent.Movie, Engines.VideoPlayer)]),
-            new ExtraType("testschnipsel", [new("movie", KindRole.Standalone, KindFlags.FillerCapable, engine: Engines.VideoPlayer)]),
+            new ExtraType("testfilms", [new("reel", KindRole.Standalone, KindFlags.Progress, engine: Engines.VideoPlayer)]),
+            new ExtraType("testschnipsel", [new("reel", KindRole.Standalone, KindFlags.FillerCapable, engine: Engines.VideoPlayer)]),
         ];
 
         await using var host = await TestHost.StartAsync(db.Root, db.Settings(), Ct, extraLibraryTypes: extra);
 
         Assert.Equal(ExitCodes.LibraryTypesInvalid, host.ExitCode);
-        Assert.Contains("Item kind 'movie' is registered with different descriptors by library types 'movies' and 'testfilms'.", host.Messages, StringComparison.Ordinal);
+        Assert.Contains("Item kind 'reel' is registered with different descriptors by library types 'testfilms' and 'testschnipsel'.", host.Messages, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -49,10 +50,10 @@ public sealed class RegistryStartTests(PostgresFixture postgres)
     {
         using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
 
-        await using var host = await TestHost.StartAsync(db.Root, db.Settings(), Ct, extraLibraryTypes: [new ExtraType("movies", [])]);
+        await using var host = await TestHost.StartAsync(db.Root, db.Settings(), Ct, extraLibraryTypes: [new ExtraType("youtube", [])]);
 
         Assert.Equal(ExitCodes.LibraryTypesInvalid, host.ExitCode);
-        Assert.Contains("Library type 'movies' is registered twice.", host.Messages, StringComparison.Ordinal);
+        Assert.Contains("Library type 'youtube' is registered twice.", host.Messages, StringComparison.Ordinal);
     }
 
     [Theory]
