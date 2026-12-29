@@ -78,7 +78,7 @@ public sealed class FeedEntryState : Entity
 
     public Guid UserId { get; set; }
 
-    /// <summary>The owning addon id (<see cref="TransitionalFeeds.YouTubeSourceKind"/>).</summary>
+    /// <summary>The owning addon id.</summary>
     public required string SourceKind { get; set; }
 
     public required string ExternalId { get; set; }
@@ -87,13 +87,6 @@ public sealed class FeedEntryState : Entity
 
     public int? PositionSeconds { get; set; }
 
-    /// <summary>Last change; YouTube states not changed for 180 days go (housekeeping step <c>youtube</c>).</summary>
+    /// <summary>Last change; the owning addon decides how long an unchanged state stays.</summary>
     public DateTimeOffset UpdatedAt { get; set; }
-}
-
-// Transitional: the addon id the YouTube states carry until the YouTube addon plan moves the YouTube code into
-// snugshelf.youtube and removes this class.
-public static class TransitionalFeeds
-{
-    public const string YouTubeSourceKind = "snugshelf.youtube";
 }

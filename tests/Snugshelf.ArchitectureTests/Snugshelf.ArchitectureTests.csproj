@@ -3,8 +3,9 @@
   <ItemGroup>
     <!-- Der Server referenziert alle src-Projekte, damit liegen alle Assemblies im Ausgabeordner. -->
     <ProjectReference Include="../../src/Snugshelf.Server/Snugshelf.Server.csproj" />
-    <!-- The server loads the addon from the bundle and never references it; the rules read its assembly from here. -->
+    <!-- The server loads the addons from the bundle and never references them; the rules read their assemblies from here. -->
     <ProjectReference Include="../../src/Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj" />
+    <ProjectReference Include="../../src/Snugshelf.Addons.YouTube/Snugshelf.Addons.YouTube.csproj" />
   </ItemGroup>
 
   <ItemGroup>

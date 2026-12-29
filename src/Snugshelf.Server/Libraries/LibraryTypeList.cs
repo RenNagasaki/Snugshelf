@@ -70,8 +70,6 @@ public sealed record MetadataOrderingView(string Value, string Label);
 public sealed class LibraryTypeListing(
     ILibraryTypeRegistry libraryTypes, AddonRegistry addons, IServerTexts texts, IMetadataProviderRegistry metadataRegistry, IMetadataProviders metadataProviders)
 {
-    // A built-in type has its name under this prefix in library-types.json; a test type without one shows its name.
-    private const string BuiltInLabelPrefix = "library_types.";
     private const string TextFallback = "en";
 
     public LibraryTypeList List(string language)
@@ -132,13 +130,8 @@ public sealed class LibraryTypeListing(
 
     private string Label(ILibraryTypeHandler handler, string language)
     {
-        if (handler.AddonId is { } addonId)
-        {
-            var addon = addons.Addons.FirstOrDefault(a => a.Id == addonId);
-            return addon is null ? handler.LibraryType : addon.Texts.Format(language, "libraryTypes." + handler.LibraryType);
-        }
-        var key = BuiltInLabelPrefix + handler.LibraryType;
-        return texts.Contains(TextFallback, key) ? texts.Format(language, key) : handler.LibraryType;
+        var addon = addons.Addons.FirstOrDefault(a => a.Id == handler.AddonId);
+        return addon is null ? handler.LibraryType : addon.Texts.Format(language, "libraryTypes." + handler.LibraryType);
     }
 
     private static IReadOnlyList<string> Flags(ItemKindFlags flags)

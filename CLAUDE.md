@@ -1,7 +1,7 @@
 # CLAUDE.md: Snugshelf
 <!-- developer-index: v1 -->
 
-As of: 2026-12-28
+As of: 2026-12-29
 - Product: self-hosted media server with WebUI (alternative to Plex), one type per library, phase 1 movies and series; API-first, deletion rules with exceptions, built-in import of the watch history; license AGPL-3.0 (`LICENSE.md`).
 - Users: operators who run the Docker image and the people they invite (admins, users, guests); later native apps via `/api/v1`.
 - Stack: .NET 10 (`global.json`, `Snugshelf.slnx`), ASP.NET Core, EF Core 10 on PostgreSQL 18/19 or SQLite; React/TypeScript WebUI in `web/` (Node 24); FFmpeg; GitLab CI, Docker image.
@@ -22,6 +22,7 @@ As of: 2026-12-28
 | `src/Snugshelf.Integrations` | Built-in *arr request backend and media manager on the addon contract (D170), request workflow and syncs, webhook, path mapping, host-owned feed flow for addon feed sources (follows, `feed-fetch`, retention, D171) | `src/Snugshelf.Integrations/CLAUDE.md` |
 | `src/Snugshelf.Import` | Watch history import, matching, sources through the import source registry (`Registries/IImportSources`, D171), built-in Plex on the addon contract | `src/Snugshelf.Import/CLAUDE.md` |
 | `src/Snugshelf.Addons.Video` | First-party addon `snugshelf.video` (M8): library types movies, shows and clips with kinds, parsers, settings checks, item views, texts and the theme source `tvthemes` (D176); references only the addon contract, packed into the image by the server build | `src/Snugshelf.Addons.Video/CLAUDE.md` |
+| `src/Snugshelf.Addons.YouTube` | First-party addon `snugshelf.youtube` (M8): library type `youtube`, per-user account link, live reads, views, feed job and notifications, retention, handlers of the 16 legacy `/youtube` operations; references only the addon contract, packed into the image by the server build | `src/Snugshelf.Addons.YouTube/CLAUDE.md` |
 | `src/Snugshelf.Addons.Abstractions` | Addon contract (D159, D160), own version 1.8.0, Microsoft.Extensions baseline 10.0.0, no solution reference | `src/Snugshelf.Addons.Abstractions/CLAUDE.md` |
 | `src/Snugshelf.Server` | ASP.NET host: DI, endpoints, auth, SSE, jobs, backup, CLI, WebUI files, addon loader | `src/Snugshelf.Server/CLAUDE.md` |
 | `web` | React WebUI, built into `src/Snugshelf.Server/wwwroot` | `web/CLAUDE.md` |
@@ -38,6 +39,7 @@ As of: 2026-12-28
 | `tests/Snugshelf.Integrations.Tests` | Unit tests of `Snugshelf.Integrations` | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Import.Tests` | Unit tests of `Snugshelf.Import` | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Addons.Video.Tests` | Unit tests of the addon `snugshelf.video` | `tests/CLAUDE.md` |
+| `tests/Snugshelf.Addons.YouTube.Tests` | Unit tests of the addon `snugshelf.youtube` | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Addons.Abstractions.Tests` | Baseline tests of the addon contract (lock file, version, references) | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Server.Tests` | Unit tests of the host | `tests/CLAUDE.md` |
 | `tests/Snugshelf.Addons.Fixtures.Full` | Fixture addon (contract >=1.6): one contribution of every registry, metadata providers `fullmeta` with switchable failure modes and `fullfiles` (reads sidecar files, decision 17), request backend `bookshop` (`bookdb` titles, store-backed entries `b-<n>`, queue, holdings, switch `shop-down`) and media manager `vault` (ownership by store file list and settings roots, action `forget`/`Entry`, webhook folders), import source `fullimport` with every capability (states, sessions and PINs via `PUT import/states`, `POST import/pins/{pinId}/confirm`, switch `fullimport-down`), library type `casts` without items, feed source `fullfeed` serving `casts` (feeds and entries via `PUT feeds/{feed}...`, engine `audio-player`; contract `>=1.6 <2`, 34 endpoints), per-member modes `throw`/`slow`/`badKey` via `PUT state`, endpoints the addon tests drive (services, targets, webhook secret through `IAddonServices`) | `tests/CLAUDE.md` |

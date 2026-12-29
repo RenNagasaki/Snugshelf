@@ -8,8 +8,7 @@ namespace Snugshelf.Data.Export;
 /// <summary>
 /// Data export <c>feeds</c> (D167 (8), work package addon import and feed sources, decision 15): <c>follows</c> (library id,
 /// owning addon id, the source's external id and title, follow time) and <c>states</c> (watched state and position per
-/// entry) of every source kind except <see cref="TransitionalFeeds.YouTubeSourceKind"/>, whose states the part
-/// <c>youTube</c> keeps (D164). Rows of addons not loaded now are exported as stored.
+/// entry) of every source kind. Rows of addons not loaded now are exported as stored.
 /// </summary>
 public sealed class FeedExportPart : IUserExportPart
 {
@@ -27,7 +26,7 @@ public sealed class FeedExportPart : IUserExportPart
                              select new { f.LibraryId, s.AddonId, s.ExternalId, s.Title, f.CreatedAt })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var states = await db.FeedEntryStates.AsNoTracking()
-            .Where(s => s.UserId == userId && s.SourceKind != TransitionalFeeds.YouTubeSourceKind)
+            .Where(s => s.UserId == userId)
             .Select(s => new { s.SourceKind, s.ExternalId, s.WatchedAt, s.PositionSeconds, s.UpdatedAt })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return new JsonObject

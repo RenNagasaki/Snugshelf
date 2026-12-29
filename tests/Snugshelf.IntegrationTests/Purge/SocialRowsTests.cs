@@ -6,11 +6,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
-using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Users;
+using Snugshelf.IntegrationTests.Addons;
+using Snugshelf.IntegrationTests.Addons.Csp;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
@@ -43,7 +44,7 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
 
     private static async Task<LibraryView> CreateYouTubeLibraryAsync(ItemHost host)
     {
-        var response = await host.SendAsync(HttpMethod.Post, "/libraries", new { name = "YouTube", type = LibraryTypeNames.YouTube, folders = Array.Empty<string>() });
+        var response = await host.SendAsync(HttpMethod.Post, "/libraries", new { name = "YouTube", type = AddonFixtures.YouTubeType, folders = Array.Empty<string>() });
         return await host.ReadAsync<LibraryView>(response, HttpStatusCode.Created);
     }
 
@@ -180,7 +181,7 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
             db.UserNotifications.AddRange(
                 new UserNotification { UserId = gone, Kind = "recommendation", DedupeKey = "a", CreatedAt = DateTimeOffset.UtcNow },
                 new UserNotification { UserId = other, Kind = "recommendation", DedupeKey = "a", CreatedAt = DateTimeOffset.UtcNow });
-            db.FeedEntryStates.AddRange(new FeedEntryState { UserId = gone, SourceKind = TransitionalFeeds.YouTubeSourceKind, ExternalId = "v1" }, new FeedEntryState { UserId = other, SourceKind = TransitionalFeeds.YouTubeSourceKind, ExternalId = "v1" });
+            db.FeedEntryStates.AddRange(new FeedEntryState { UserId = gone, SourceKind = AddonFixtures.YouTubeId, ExternalId = "v1" }, new FeedEntryState { UserId = other, SourceKind = AddonFixtures.YouTubeId, ExternalId = "v1" });
             await db.SaveChangesAsync(Ct);
         }
 
@@ -266,7 +267,7 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         var youtube = await CreateYouTubeLibraryAsync(host);
         var user = await host.AddUserAsync();
         var other = await host.AddUserAsync();
-        var channel = await AddLinkRowsAsync(host, user);
+        await AddLinkRowsAsync(host, user);
         await AddLinkRowsAsync(host, other);
         var mine = new Collection { Name = "Mine", NameKey = "mine", Kind = CollectionKind.Manual, LibraryId = library.Id, OwnerUserId = user, CreatedAt = DateTimeOffset.UtcNow };
         var theirs = new Collection { Name = "Theirs", NameKey = "theirs", Kind = CollectionKind.Manual, LibraryId = library.Id, OwnerUserId = other, CreatedAt = DateTimeOffset.UtcNow };
@@ -287,14 +288,14 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
                 new UserNotification { UserId = user, Kind = "request-available", DedupeKey = "c", CreatedAt = DateTimeOffset.UtcNow.AddSeconds(1) },
                 new UserNotification { UserId = user, Kind = "recommendation", DedupeKey = "b", CreatedAt = DateTimeOffset.UtcNow, DeletedAt = DateTimeOffset.UtcNow },
                 new UserNotification { UserId = other, Kind = "recommendation", DedupeKey = "a", CreatedAt = DateTimeOffset.UtcNow });
-            db.FeedEntryStates.AddRange(new FeedEntryState { UserId = user, SourceKind = TransitionalFeeds.YouTubeSourceKind, ExternalId = "v1", PositionSeconds = 30 }, new FeedEntryState { UserId = other, SourceKind = TransitionalFeeds.YouTubeSourceKind, ExternalId = "v2" });
+            db.FeedEntryStates.AddRange(new FeedEntryState { UserId = user, SourceKind = AddonFixtures.YouTubeId, ExternalId = "v1", PositionSeconds = 30 }, new FeedEntryState { UserId = other, SourceKind = AddonFixtures.YouTubeId, ExternalId = "v2" });
             await db.SaveChangesAsync(Ct);
         }
 
         var history = JsonNode.Parse(await (await host.SendAsync(HttpMethod.Get, "/users/me/export", userId: user)).Content.ReadAsStringAsync(Ct))!.AsObject();
         var full = JsonNode.Parse(await (await host.SendAsync(HttpMethod.Get, "/users/me/export?scope=full", userId: user)).Content.ReadAsStringAsync(Ct))!.AsObject();
 
-        string[] keys = ["reviews", "recommendations", "notifications", "collections", "youTube", "avatar"];
+        string[] keys = ["reviews", "recommendations", "notifications", "collections", "feeds", "addons", "avatar"];
         Assert.Equal([], keys.Where(history.ContainsKey));
         Assert.Equal(["mine"], full["reviews"]!.AsArray().Select(r => r!["text"]!.GetValue<string>()));
         var recommendation = Assert.Single(full["recommendations"]!.AsArray())!;
@@ -308,11 +309,10 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         Assert.All(entries, e => Assert.True(e!.AsObject().ContainsKey("targetCatalogueId") && !e.AsObject().ContainsKey("targetTmdbId")));
         var collection = Assert.Single(full["collections"]!.AsArray())!;
         Assert.Equal(("Mine", movie.Id.ToString("D")), (collection["name"]!.GetValue<string>(), collection["itemIds"]![0]!.GetValue<string>()));
-        var youTube = full["youTube"]!;
-        Assert.Equal(("active", "Own channel"), (youTube["link"]!["state"]!.GetValue<string>(), youTube["link"]!["title"]!.GetValue<string>()));
-        Assert.DoesNotContain("not-a-token", youTube.ToJsonString(), StringComparison.Ordinal);
-        Assert.Equal([channel], youTube["mutes"]!.AsArray().Select(f => f!["channelId"]!.GetValue<string>()));
-        Assert.Equal([("v1", 30)], youTube["states"]!.AsArray().Select(v => (v!["videoId"]!.GetValue<string>(), v["positionSeconds"]!.GetValue<int>())));
+        Assert.False(full.ContainsKey("youTube"));
+        Assert.DoesNotContain("not-a-token", full.ToJsonString(), StringComparison.Ordinal);
+        Assert.Equal([(AddonFixtures.YouTubeId, "v1", 30)], full["feeds"]!["states"]!.AsArray()
+            .Select(v => (v!["sourceKind"]!.GetValue<string>(), v["externalId"]!.GetValue<string>(), v["positionSeconds"]!.GetValue<int>())));
         Assert.Equal("a.webp", full["avatar"]!["file"]!.GetValue<string>());
     }
 
@@ -322,7 +322,7 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(DatabaseKind.Sqlite, postgres);
         var youtube = await CreateYouTubeLibraryAsync(host);
         Assert.Empty(youtube.Folders);
-        Assert.Equal(Server.Http.SnugshelfSecurity.ContentSecurityPolicyWithYouTube,
+        Assert.Equal(LibraryCspTests.WithYouTube,
             await host.Host.Services.GetRequiredService<Server.Settings.ServerSettingsSnapshot>().ContentSecurityPolicyAsync(Ct));
 
         foreach (var action in new[] { "scan", "refresh", "trickplay" })
@@ -330,9 +330,9 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
             var refused = await host.SendAsync(HttpMethod.Post, $"/libraries/{youtube.Id}/{action}");
             Assert.Equal((HttpStatusCode.Conflict, LibraryService.NoItemsCode), (refused.StatusCode, await ItemHost.CodeAsync(refused)));
         }
-        var withFolders = await host.SendAsync(HttpMethod.Post, "/libraries", new { name = "YT 2", type = LibraryTypeNames.YouTube, folders = new[] { host.Folder("yt") } });
+        var withFolders = await host.SendAsync(HttpMethod.Post, "/libraries", new { name = "YT 2", type = AddonFixtures.YouTubeType, folders = new[] { host.Folder("yt") } });
         Assert.Equal(LibraryService.FoldersNotAllowedCode, await ItemHost.CodeAsync(withFolders));
-        var withSchedule = await host.SendAsync(HttpMethod.Post, "/libraries", new { name = "YT 3", type = LibraryTypeNames.YouTube, folders = Array.Empty<string>(), scanSchedule = "0 4 * * *" });
+        var withSchedule = await host.SendAsync(HttpMethod.Post, "/libraries", new { name = "YT 3", type = AddonFixtures.YouTubeType, folders = Array.Empty<string>(), scanSchedule = "0 4 * * *" });
         Assert.Equal(HttpStatusCode.BadRequest, withSchedule.StatusCode);
     }
 

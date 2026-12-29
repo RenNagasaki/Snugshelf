@@ -22,6 +22,7 @@
       "relink": "Link again",
       "unlink": "Unlink",
       "unlinkQuestion": "Unlink? Snugshelf deletes your bell settings, your watched states and your YouTube notifications and revokes its access at Google.",
+      "off": "YouTube is disabled on this server. An admin can enable it under Addons.",
       "none": "No YouTube account linked.",
       "active": "Linked to {{channel}}.",
       "activeNoChannel": "Linked (the account has no channel of its own).",

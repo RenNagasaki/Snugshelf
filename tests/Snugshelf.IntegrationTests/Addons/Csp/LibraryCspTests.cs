@@ -3,7 +3,6 @@ using System.Threading.Channels;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
-using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Addons.FirstParty;
 using Snugshelf.IntegrationTests.Database;
@@ -14,12 +13,15 @@ using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Libraries;
 using Snugshelf.Server.Settings;
+using Snugshelf.Server.Tests.Addons.Packages;
+using Snugshelf.Tests.Shared.FirstParty;
 
 namespace Snugshelf.IntegrationTests.Addons.Csp;
 
 /// <summary>
 /// The CSP sources of the FirstParty fixture (<c>AddLibraryCspSource</c>, contract 1.8.0): only while a library of its type
-/// <c>shelves</c> exists and the addon is enabled, followed by the next response. Both providers.
+/// <c>shelves</c> exists and the addon is enabled, followed by the next response, next to those of the real addons.
+/// Both providers.
 /// </summary>
 public sealed class LibraryCspTests(PostgresFixture postgres)
 {
@@ -35,17 +37,26 @@ public sealed class LibraryCspTests(PostgresFixture postgres)
     private const string Player = "https://www.youtube-nocookie.com";
     private const string Reader = "https://reader.example.org";
 
+    /// <summary>The policy with a YouTube library, written out: the addon's sources give exactly the bytes of the former core rule.</summary>
+    internal const string WithYouTube =
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; "
+        + "media-src 'self' blob:; connect-src 'self'; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; "
+        + "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com";
+
     private const string PlainWithShelves = Before + Covers + After + Reader;
     private const string TrailersWithShelves = Before + Covers + After + Player + " " + Reader;
-    private const string YouTubeWithShelves =
-        Before + " https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com" + Covers + After + Player + " " + Reader;
+
+    // Sources follow the load order, first-party addons by id: the fixture stands before snugshelf.youtube.
+    private const string ShelvesThenYouTube = Before + Covers + " https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com" + After;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private async Task<(FirstPartyHost First, string Bundle, ItemHost Host)> StartAsync(DatabaseKind kind)
     {
         var first = await FirstPartyHost.CreateAsync(kind, postgres);
-        var bundle = first.Bundle(first.Package());
+        var signed = new TestPackageOptions { SigningKey = FirstPartyHost.BundleKey };
+        var bundle = first.Bundle(FirstPartyHost.BundleKey,
+            [(FirstPartyHost.FileName, first.Package()), .. BundledAddonPaths.All.Select((addon, i) => ($"default-{i}.snugaddon", TestPackages.Build(addon, signed)))]);
         return (first, bundle, await first.StartAsync(bundle));
     }
 
@@ -110,15 +121,35 @@ public sealed class LibraryCspTests(PostgresFixture postgres)
         await CreateAsync(host, Shelves);
         await TrailersAsync(host, false);
         var plain = await CspAsync(host);
-        await CreateAsync(host, LibraryTypeNames.YouTube);
+        await CreateAsync(host, AddonFixtures.YouTubeType);
         var youTube = await CspAsync(host);
         await TrailersAsync(host, true);
         var both = await CspAsync(host);
         await EnableAsync(host, false);
         var addonOff = await CspAsync(host);
 
-        Assert.Equal([PlainWithShelves, YouTubeWithShelves, YouTubeWithShelves, SnugshelfSecurity.ContentSecurityPolicyWithYouTube],
+        Assert.Equal([PlainWithShelves, ShelvesThenYouTube + Reader + " " + Player, ShelvesThenYouTube + Player + " " + Reader, WithYouTube],
             [plain, youTube, both, addonOff]);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task With_the_real_addons_the_header_is_the_former_one_for_every_combination_of_trailers_and_youtube_library(DatabaseKind kind)
+    {
+        await using var host = await ItemHost.StartAsync(kind, postgres);
+
+        var trailers = await CspAsync(host);
+        await TrailersAsync(host, false);
+        var plain = await CspAsync(host);
+        var library = await CreateAsync(host, AddonFixtures.YouTubeType);
+        var youTube = await CspAsync(host);
+        await TrailersAsync(host, true);
+        var both = await CspAsync(host);
+        using var deleted = await host.SendAsync(HttpMethod.Delete, $"/libraries/{library}");
+        var removed = await CspAsync(host);
+
+        Assert.Equal(HttpStatusCode.Accepted, deleted.StatusCode);
+        Assert.Equal([WithTrailers, Plain, WithYouTube, WithYouTube, WithTrailers], [trailers, plain, youTube, both, removed]);
     }
 
     [Theory]

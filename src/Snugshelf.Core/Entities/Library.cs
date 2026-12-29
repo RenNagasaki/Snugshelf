@@ -2,7 +2,7 @@ namespace Snugshelf.Core.Entities;
 
 /// <summary>
 /// Eine Bibliothek mit genau einem Typ (ARCHITECTURE §1, DATA_MODEL). Der Typ gehört einem <c>ILibraryTypeHandler</c>
-/// (<see cref="Libraries.LibraryTypeNames"/>), typspezifische Einstellungen stehen in <see cref="Settings"/> und prüft der Handler.
+/// (<see cref="Libraries.ILibraryTypeRegistry"/>), typspezifische Einstellungen stehen in <see cref="Settings"/> und prüft der Handler.
 /// </summary>
 public sealed class Library : Entity, IVersioned
 {
@@ -10,7 +10,7 @@ public sealed class Library : Entity, IVersioned
 
     public required string Name { get; set; }
 
-    /// <summary>Wert aus <see cref="Libraries.LibraryTypeNames"/>, nach dem Anlegen fest.</summary>
+    /// <summary>Name eines registrierten Typs (<see cref="Libraries.ILibraryTypeRegistry"/>), nach dem Anlegen fest.</summary>
     public required string Type { get; set; }
 
     /// <summary>Land der Altersfreigaben (ISO 3166-1 Alpha-2, z. B. <c>DE</c>), Tabelle je Land (DATA_MODEL „Altersfreigabe“).</summary>

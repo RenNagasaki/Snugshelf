@@ -23,7 +23,7 @@ namespace Snugshelf.IntegrationTests.Addons.VideoUpgrade;
 /// </remarks>
 public sealed class VideoUpgradeTests(PostgresFixture postgres)
 {
-    private const string AllTypes = "movies:snugshelf.video shows:snugshelf.video clips:snugshelf.video youtube:";
+    private const string AllTypes = "movies:snugshelf.video shows:snugshelf.video clips:snugshelf.video";
     private const string NotShipped = "The image no longer ships this addon.";
     private const string Unavailable = "cleanup.rule.library_type_unavailable";
 
@@ -137,7 +137,7 @@ public sealed class VideoUpgradeTests(PostgresFixture postgres)
 
         var without = await h.StartAsync(null, LoadedAsync);
 
-        Assert.Equal(("1.0.0 missing " + NotShipped, "youtube:"), without);
+        Assert.Equal(("1.0.0 missing " + NotShipped, ""), without);
         var missing = await h.StateAsync();
         Assert.Equal((installed.Id, AddonStatus.Missing, NotShipped, true, "1.0.0", (string?)null, installed.ContentDigest),
             (missing.Id, missing.Status, missing.Reason, missing.Enabled, missing.InstalledVersion, missing.PendingVersion, missing.ContentDigest));

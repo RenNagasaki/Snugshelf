@@ -168,7 +168,6 @@ public static class ItemPurgeServices
         services.AddSingleton<Export.IUserExportPart, Export.UserBlockExportPart>();
         services.AddSingleton<Export.IUserExportPart, Export.NotificationExportPart>();
         services.AddSingleton<Export.IUserExportPart, Export.CollectionExportPart>();
-        services.AddSingleton<Export.IUserExportPart, Export.YouTubeExportPart>();
         services.AddSingleton<Export.IUserExportPart, Export.AvatarExportPart>();
         services.AddSnugshelfFeedExport();
         services.AddSingleton<IUserItemStateService, UserItemStateService>();

@@ -185,3 +185,62 @@ test('Watch: the end of a video counts down to the next of the list and replaces
   await page.goBack();
   await expect(page.getByRole('heading', { name: libraryName, level: 2 })).toBeVisible();
 });
+
+test('Notifications: the line of a new video leads to its watch page, without a video id to the library; the switch carries the server label', async () => {
+  const entry = (id: string, title: string | null, text: string, details: Record<string, string>) => ({
+    id,
+    kind: 'snugshelf.youtube:video',
+    createdAt: new Date().toISOString(),
+    read: false,
+    title,
+    text,
+    target: { itemId: null, libraryId, kind: null, catalogueId: null },
+    details,
+  });
+  const box = '**/api/v1/notifications?*';
+  await page.route(box, (route) =>
+    json(route, {
+      items: [
+        entry('00000000-0000-0000-0000-000000000001', 'Regal bauen', 'New video from E2E Werkstatt: Regal bauen', { videoId: firstVideo, channelTitle: 'E2E Werkstatt' }),
+        entry('00000000-0000-0000-0000-000000000002', null, 'New video from a subscribed channel', {}),
+      ],
+      unread: 2,
+      nextBefore: null,
+    }),
+  );
+  await page.goto('account');
+  await expect(page.getByRole('switch', { name: 'New YouTube videos' })).toBeChecked();
+
+  await page.getByRole('button', { name: 'Notifications, 2 unread' }).click();
+  const panel = page.getByRole('dialog', { name: 'Notifications' });
+  await expect(panel.getByRole('link', { name: 'New video from E2E Werkstatt: Regal bauen' })).toHaveAttribute('href', new RegExp(`/youtube/${libraryId}/watch/${firstVideo}$`, 'u'));
+  await expect(panel.getByRole('link', { name: 'New video from a subscribed channel' })).toHaveAttribute('href', new RegExp(`/youtube/${libraryId}$`, 'u'));
+  await expectNoAxeViolations(page);
+  await page.unroute(box);
+});
+
+test('Switched off: no card on the integrations page, the account page says so without an error', async () => {
+  const off = (route: Route) =>
+    route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ status: 404, code: 'addon.not_found', title: 'Not Found' }) });
+  await page.route('**/api/v1/youtube/settings', off);
+  await page.route('**/api/v1/youtube/account', off);
+
+  await page.goto('account/youtube?linkError=youtube.oauth_failed');
+  await expect(page.getByText('YouTube is disabled on this server. An admin can enable it under Addons.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'YouTube account', level: 2 })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Link YouTube account' })).toHaveCount(0);
+  await expectNoAxeViolations(page);
+
+  // The query asks once more after a failure: the card has to stay away until the second answer too.
+  let answers = 0;
+  page.on('response', (response) => {
+    if (response.url().endsWith('/api/v1/youtube/settings')) answers += 1;
+  });
+  await openAdmin(page, 'Integrations');
+  await expect(page.getByRole('heading', { name: 'Integrations', level: 2 })).toBeVisible();
+  await expect.poll(() => answers).toBe(2);
+  await expect(page.getByRole('form', { name: 'YouTube' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'YouTube', exact: true })).toHaveCount(0);
+  await expectNoAxeViolations(page);
+});

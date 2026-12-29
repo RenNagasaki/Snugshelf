@@ -23,8 +23,6 @@
       "other": "{{title}}",
       "recommendation": "{{from}} recommends {{title}} to you.",
       "recommendationNote": "{{from}} recommends {{title}} to you: “{{note}}”",
-      "youtubeVideo": "New video from {{channel}}: {{title}}",
-      "youtubeVideoGeneric": "New video from a subscribed channel",
       "feedEntry": "New in {{source}}: {{title}}"
     },
     "prefs": {
@@ -35,7 +33,6 @@
         "request-available": "Fulfilled requests",
         "episode-on-shelf": "New episodes on the shelf",
         "episode-aired": "Newly aired episodes",
-        "youtube-video": "New YouTube videos",
         "feed-entry": "New feed entries"
       }
     },

@@ -50,10 +50,10 @@ public sealed class RegistryStartTests(PostgresFixture postgres)
     {
         using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
 
-        await using var host = await TestHost.StartAsync(db.Root, db.Settings(), Ct, extraLibraryTypes: [new ExtraType("youtube", [])]);
+        await using var host = await TestHost.StartAsync(db.Root, db.Settings(), Ct, extraLibraryTypes: [new ExtraType("testfilms", []), new ExtraType("testfilms", [])]);
 
         Assert.Equal(ExitCodes.LibraryTypesInvalid, host.ExitCode);
-        Assert.Contains("Library type 'youtube' is registered twice.", host.Messages, StringComparison.Ordinal);
+        Assert.Contains("Library type 'testfilms' is registered twice.", host.Messages, StringComparison.Ordinal);
     }
 
     [Theory]

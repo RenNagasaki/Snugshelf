@@ -339,20 +339,6 @@ public sealed class AddonViewRoute(ViewDispatch dispatch, ISettingsSwitcher sett
     }
 }
 
-/// <summary>A built-in settings tab (<see cref="BuiltInSettingsTab"/>) as its route <c>settings/&lt;key&gt;</c> (decision 3: names stay).</summary>
-public sealed class BuiltInSettingsTabRoute(BuiltInSettingsTab tab, ViewDispatch dispatch) : IViewRoute
-{
-    public string Pattern => "settings/" + tab.Key;
-
-    private ViewContribution Contribution => new(null, tab.ContributorType, $"settings tab {tab.Key}");
-
-    public Task<ViewDocument?> BuildAsync(ViewRequest request, CancellationToken cancellationToken) =>
-        dispatch.DocumentAsync(Contribution, dispatch.Request(request, request), request, cancellationToken);
-
-    public Task<ViewSection?> BuildSectionAsync(ViewRequest request, string sectionId, CancellationToken cancellationToken) =>
-        dispatch.SectionAsync(Contribution, dispatch.Request(request, request), sectionId, cancellationToken);
-}
-
 /// <summary>
 /// The switcher every settings view starts with (VIEWS.md 8.3): the built-in tabs, then the settings tabs of the available
 /// addons (in load order, key <c>addon:&lt;addonId&gt;:&lt;key&gt;</c>, labelled with their

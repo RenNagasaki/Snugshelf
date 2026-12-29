@@ -1,10 +1,12 @@
 // CI job smoke:image pipes this into a node container that shares the network of the started image:
 //   node --input-type=module - <base url> <admin user> < tools/ci/smoke-addons.mjs   (password in SMOKE_ADMIN_PASSWORD)
-// Exit 0 when the bundled first-party addon is loaded and provides its library types, 1 with one line per problem.
+// Exit 0 when every bundled first-party addon is loaded and provides its library types, 1 with one line per problem.
 import { fileURLToPath } from 'node:url';
 
-export const VIDEO_ADDON = 'snugshelf.video';
-export const LIBRARY_TYPES = [['movies', VIDEO_ADDON], ['shows', VIDEO_ADDON], ['clips', VIDEO_ADDON], ['youtube', null]];
+const VIDEO_ADDON = 'snugshelf.video';
+const YOUTUBE_ADDON = 'snugshelf.youtube';
+export const FIRST_PARTY_ADDONS = [VIDEO_ADDON, YOUTUBE_ADDON];
+export const LIBRARY_TYPES = [['movies', VIDEO_ADDON], ['shows', VIDEO_ADDON], ['clips', VIDEO_ADDON], ['youtube', YOUTUBE_ADDON]];
 
 const REQUEST_TIMEOUT_MS = 60_000;
 
@@ -16,13 +18,15 @@ export function isPackageVersion(packageVersion, serverVersion) {
 
 export function smokeProblems({ serverVersion, addons, types }) {
   const problems = [];
-  const addon = addons.find((a) => a.id === VIDEO_ADDON);
-  if (!addon) {
-    problems.push(`${VIDEO_ADDON} is not in GET /addons (${addons.map((a) => a.id).join(', ') || 'empty list'})`);
-  } else {
-    if (addon.status !== 'loaded') problems.push(`${VIDEO_ADDON} is ${addon.status}, not loaded: ${addon.reason ?? 'no reason'}`);
-    if (addon.firstParty !== true) problems.push(`${VIDEO_ADDON} is not marked as first-party`);
-    if (!isPackageVersion(addon.version, serverVersion)) problems.push(`${VIDEO_ADDON} has version ${addon.version}, the server ${serverVersion}`);
+  for (const id of FIRST_PARTY_ADDONS) {
+    const addon = addons.find((a) => a.id === id);
+    if (!addon) {
+      problems.push(`${id} is not in GET /addons (${addons.map((a) => a.id).join(', ') || 'empty list'})`);
+      continue;
+    }
+    if (addon.status !== 'loaded') problems.push(`${id} is ${addon.status}, not loaded: ${addon.reason ?? 'no reason'}`);
+    if (addon.firstParty !== true) problems.push(`${id} is not marked as first-party`);
+    if (!isPackageVersion(addon.version, serverVersion)) problems.push(`${id} has version ${addon.version}, the server ${serverVersion}`);
   }
   const text = (list) => list.map(([name, addonId]) => `${name}=${addonId}`).join(', ');
   const actual = text(types.map((t) => [t.name, t.addonId]));

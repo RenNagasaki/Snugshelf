@@ -1,6 +1,6 @@
 namespace Snugshelf.Server.Localization;
 
-/// <summary>Texts of the Live TV, YouTube, link, about and own settings views (<c>view.other.json</c>, plan T11).</summary>
+/// <summary>Texts of the Live TV, link, about and own settings views (<c>view.other.json</c>, plan T11).</summary>
 public static partial class TextKeys
 {
     public const string OtherSaved = "view.other.saved";
@@ -17,7 +17,6 @@ public static partial class TextKeys
     public const string OtherSettingsTabDevices = "view.other.settings.tab_devices";
     public const string OtherSettingsTabApiKeys = "view.other.settings.tab_api_keys";
     public const string OtherSettingsTabSelfImport = "view.other.settings.tab_self_import";
-    public const string OtherSettingsTabYouTube = "view.other.settings.tab_youtube";
     public const string OtherSettingsTabBlocked = "view.other.settings.tab_blocked";
     public const string OtherSettingsTabExport = "view.other.settings.tab_export";
     public const string OtherSettingsKeeps = "view.other.settings.keeps";
@@ -76,7 +75,6 @@ public static partial class TextKeys
     public const string OtherNotificationsKindEpisodeOnShelf = "view.other.notifications.kind_episode_on_shelf";
     public const string OtherNotificationsKindEpisodeAired = "view.other.notifications.kind_episode_aired";
     public const string OtherNotificationsKindFeedEntry = "view.other.notifications.kind_feed_entry";
-    public const string OtherNotificationsKindYouTubeVideo = "view.other.notifications.kind_you_tube_video";
     public const string OtherAppearanceBackdropTitle = "view.other.appearance.backdrop_title";
     public const string OtherAppearanceBackdrop = "view.other.appearance.backdrop";
     public const string OtherAppearanceBackdropHelp = "view.other.appearance.backdrop_help";
@@ -183,39 +181,4 @@ public static partial class TextKeys
     public const string OtherScheduleSlotsInWeb = "view.other.schedule.slots_in_web";
     public const string OtherScheduleSave = "view.other.schedule.save";
     public const string OtherScheduleSaved = "view.other.schedule.saved";
-    public const string OtherYouTubeLinkTitle = "view.other.youtube.link_title";
-    public const string OtherYouTubeLinkText = "view.other.youtube.link_text";
-    public const string OtherYouTubeRelinkTitle = "view.other.youtube.relink_title";
-    public const string OtherYouTubeRelinkText = "view.other.youtube.relink_text";
-    public const string OtherYouTubeNotAvailableTitle = "view.other.youtube.not_available_title";
-    public const string OtherYouTubeNotAvailableText = "view.other.youtube.not_available_text";
-    public const string OtherYouTubeAccountLink = "view.other.youtube.account_link";
-    public const string OtherYouTubeAccountRelink = "view.other.youtube.account_relink";
-    public const string OtherYouTubeAccountUnlink = "view.other.youtube.account_unlink";
-    public const string OtherYouTubeAccountUnlinkText = "view.other.youtube.account_unlink_text";
-    public const string OtherYouTubeAccountNone = "view.other.youtube.account_none";
-    public const string OtherYouTubeAccountActive = "view.other.youtube.account_active";
-    public const string OtherYouTubeAccountActiveNoChannel = "view.other.youtube.account_active_no_channel";
-    public const string OtherYouTubeAccountNeedsRelink = "view.other.youtube.account_needs_relink";
-    public const string OtherYouTubeAccountPermissions = "view.other.youtube.account_permissions";
-    public const string OtherYouTubeReasonGrantRevoked = "view.other.youtube.reason.grant_revoked";
-    public const string OtherYouTubeReasonClientInvalid = "view.other.youtube.reason.client_invalid";
-    public const string OtherYouTubeReasonClientUnauthorized = "view.other.youtube.reason.client_unauthorized";
-    public const string OtherYouTubeReasonTokenUnreadable = "view.other.youtube.reason.token_unreadable";
-    public const string OtherYouTubeReasonClientChanged = "view.other.youtube.reason.client_changed";
-    public const string OtherYouTubeReasonOAuthNotConfigured = "view.other.youtube.reason.oauth_not_configured";
-    public const string OtherYouTubeSubscriptions = "view.other.youtube.subscriptions";
-    public const string OtherYouTubeSubscriptionsNone = "view.other.youtube.subscriptions_none";
-    public const string OtherYouTubeBell = "view.other.youtube.bell";
-    public const string OtherYouTubeVideos = "view.other.youtube.videos";
-    public const string OtherYouTubeVideosNone = "view.other.youtube.videos_none";
-    public const string OtherYouTubeWatched = "view.other.youtube.watched";
-    public const string OtherYouTubePlaylists = "view.other.youtube.playlists";
-    public const string OtherYouTubePlaylistsNone = "view.other.youtube.playlists_none";
-    public const string OtherYouTubeUploads = "view.other.youtube.uploads";
-    public const string OtherYouTubeUploadsNone = "view.other.youtube.uploads_none";
-    public const string OtherYouTubeEntries = "view.other.youtube.entries";
-    public const string OtherYouTubePlaylistEmpty = "view.other.youtube.playlist_empty";
-    public const string OtherYouTubeUnreachable = "view.other.youtube.unreachable";
-    public const string OtherYouTubeQuota = "view.other.youtube.quota";
 }

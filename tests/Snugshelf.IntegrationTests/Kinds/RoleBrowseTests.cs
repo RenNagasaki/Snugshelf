@@ -6,9 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata;
 using Snugshelf.IntegrationTests.Browse;
+using Snugshelf.IntegrationTests.Addons;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
@@ -184,7 +184,7 @@ public sealed class RoleBrowseTests(PostgresFixture postgres)
         var serien = await host.CreateLibraryAsync("Testserien", Serien, host.Folder("serien"));
         var schnipsel = await host.CreateLibraryAsync("Testschnipsel", Schnipsel, host.Folder("schnipsel"));
         var youtube = await host.ReadAsync<Server.Libraries.LibraryView>(await host.SendAsync(HttpMethod.Post, "/libraries",
-            new { name = "YouTube", type = LibraryTypeNames.YouTube, folders = Array.Empty<string>() }), HttpStatusCode.Created);
+            new { name = "YouTube", type = AddonFixtures.YouTubeType, folders = Array.Empty<string>() }), HttpStatusCode.Created);
 
         var root = await scene.Kit.GetAsync(RootViewRoute.Route, KitCatalogue.Full, scene.Admin);
         var libraries = NavigationKeys(root).Where(k => k.StartsWith("library:", StringComparison.Ordinal)).ToList();

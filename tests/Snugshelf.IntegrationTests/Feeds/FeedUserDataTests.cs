@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Libraries;
+using Snugshelf.IntegrationTests.Addons;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
@@ -32,7 +32,7 @@ public sealed class FeedUserDataTests(PostgresFixture postgres)
 
     private static async Task<Guid> LibraryAsync(ItemHost host, string name)
     {
-        var response = await host.SendAsync(HttpMethod.Post, "/libraries", new { name, type = LibraryTypeNames.YouTube, folders = Array.Empty<string>() });
+        var response = await host.SendAsync(HttpMethod.Post, "/libraries", new { name, type = AddonFixtures.YouTubeType, folders = Array.Empty<string>() });
         return (await host.ReadAsync<LibraryView>(response, HttpStatusCode.Created)).Id;
     }
 
@@ -60,7 +60,7 @@ public sealed class FeedUserDataTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task The_feeds_part_writes_the_users_follows_and_non_youtube_states_and_youtube_states_stay_in_the_youtube_part(DatabaseKind kind)
+    public async Task The_feeds_part_writes_the_users_follows_and_the_states_of_every_source_kind(DatabaseKind kind)
     {
         await using var host = await ItemHost.StartAsync(kind, postgres);
         var casts = await LibraryAsync(host, "Casts");
@@ -77,7 +77,7 @@ public sealed class FeedUserDataTests(PostgresFixture postgres)
             State(user, Full, "e2", T0.AddMinutes(5), position: 42),
             State(user, OtherAddon, "b1", T0.AddMinutes(1), T0, 3600),
             State(user, Full, "e1", T0.AddMinutes(9), T0.AddMinutes(8)),
-            State(user, TransitionalFeeds.YouTubeSourceKind, "AAAAAAAAAA1", T0, T0, 610),
+            State(user, AddonFixtures.YouTubeId, "AAAAAAAAAA1", T0, T0, 610),
             State(other, Full, "e1", T0, T0, 1));
 
         var full = await ExportAsync(host, user);
@@ -90,10 +90,11 @@ public sealed class FeedUserDataTests(PostgresFixture postgres)
             ["states"] = new JsonArray(
                 new JsonObject { ["sourceKind"] = OtherAddon, ["externalId"] = "b1", ["watchedAt"] = Time(T0), ["positionSeconds"] = 3600, ["updatedAt"] = Time(T0.AddMinutes(1)) },
                 new JsonObject { ["sourceKind"] = Full, ["externalId"] = "e1", ["watchedAt"] = Time(T0.AddMinutes(8)), ["positionSeconds"] = null, ["updatedAt"] = Time(T0.AddMinutes(9)) },
-                new JsonObject { ["sourceKind"] = Full, ["externalId"] = "e2", ["watchedAt"] = null, ["positionSeconds"] = 42, ["updatedAt"] = Time(T0.AddMinutes(5)) }),
+                new JsonObject { ["sourceKind"] = Full, ["externalId"] = "e2", ["watchedAt"] = null, ["positionSeconds"] = 42, ["updatedAt"] = Time(T0.AddMinutes(5)) },
+                new JsonObject { ["sourceKind"] = AddonFixtures.YouTubeId, ["externalId"] = "AAAAAAAAAA1", ["watchedAt"] = Time(T0), ["positionSeconds"] = 610, ["updatedAt"] = Time(T0) }),
         };
         Assert.True(JsonNode.DeepEquals(expected, full["feeds"]), full["feeds"]?.ToJsonString());
-        Assert.Equal([("AAAAAAAAAA1", 610)], full["youTube"]!["states"]!.AsArray().Select(s => (s!["videoId"]!.GetValue<string>(), s["positionSeconds"]!.GetValue<int>())));
+        Assert.False(full.ContainsKey("youTube"));
         Assert.False((await ExportAsync(host, user, "")).ContainsKey("feeds"));
     }
 
@@ -107,7 +108,7 @@ public sealed class FeedUserDataTests(PostgresFixture postgres)
         var other = await host.AddUserAsync();
         var feed = Source(Full, "feed:1", "Werkstatt");
         await AddAsync(host, feed);
-        await AddAsync(host, Follow(other, casts, feed, T0), State(other, Full, "e1", T0), State(user, TransitionalFeeds.YouTubeSourceKind, "AAAAAAAAAA1", T0));
+        await AddAsync(host, Follow(other, casts, feed, T0), State(other, Full, "e1", T0));
 
         var full = await ExportAsync(host, user);
 

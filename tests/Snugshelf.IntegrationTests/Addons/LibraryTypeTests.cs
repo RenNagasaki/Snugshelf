@@ -190,7 +190,7 @@ public sealed class LibraryTypeTests(PostgresFixture postgres)
                 ("movies", AddonFixtures.VideoId, "Movies", "Filme"),
                 ("shows", AddonFixtures.VideoId, "Shows", "Serien"),
                 ("clips", AddonFixtures.VideoId, "Filler", "Füllmaterial"),
-                ("youtube", null, "YouTube", "YouTube"),
+                ("youtube", AddonFixtures.YouTubeId, "YouTube", "YouTube"),
                 ("books", "org.example.books", "Books", "Bücher"),
             ],
             types.Select((t, i) => ((string)t!["name"]!, (string?)t["addonId"], (string)t["label"]!, (string)german["types"]![i]!["label"]!)));

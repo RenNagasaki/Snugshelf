@@ -153,3 +153,24 @@ describe('addon notification kinds (m8-ext)', () => {
     expect(groupNotifications([one, two], 'UTC').map((g) => g.entries.length)).toEqual([1, 1]);
   });
 });
+
+describe('YouTube video notifications', () => {
+  const video = (id: string, libraryId: string | null, details: Record<string, string>) =>
+    view(id, 'snugshelf.youtube:video', '2026-12-12T09:00:00Z', { target: { itemId: null, libraryId, kind: null, catalogueId: null }, details });
+
+  it('lead to the video, without a video id to the library, without a library nowhere, and are never grouped', () => {
+    const items = [
+      video('a', 'yt', { videoId: 'abcDEF12345' }),
+      video('b', 'yt', {}),
+      video('c', 'yt', { videoId: '' }),
+      video('d', null, { videoId: 'abcDEF12345' }),
+    ];
+
+    expect(groupNotifications(items, 'UTC').map((g) => [g.newest.id, g.link])).toEqual([
+      ['a', { to: 'youtubeVideo', libraryId: 'yt', videoId: 'abcDEF12345' }],
+      ['b', { to: 'library', id: 'yt' }],
+      ['c', { to: 'library', id: 'yt' }],
+      ['d', null],
+    ]);
+  });
+});

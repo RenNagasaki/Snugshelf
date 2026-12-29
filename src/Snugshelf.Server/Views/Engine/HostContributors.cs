@@ -94,21 +94,3 @@ public abstract class LibraryViewContributor : IViewContributor
     Task<ViewSection?> IViewContributor.BuildSectionAsync(AddonViewRequest request, string sectionId, CancellationToken cancellationToken) =>
         BuildSectionAsync(HostViewRequests.Of<LibraryViewRequest>(request), sectionId, cancellationToken);
 }
-
-/// <summary>A built-in route contribution (the built-in settings tabs): implements the contract over the typed <see cref="ViewRequest"/>.</summary>
-public abstract class RouteViewContributor : IViewContributor
-{
-    public abstract Task<ViewDocument?> BuildAsync(ViewRequest request, CancellationToken cancellationToken);
-
-    public virtual async Task<ViewSection?> BuildSectionAsync(ViewRequest request, string sectionId, CancellationToken cancellationToken)
-    {
-        var document = await BuildAsync(request, cancellationToken).ConfigureAwait(false);
-        return document?.Sections.FirstOrDefault(s => string.Equals(s.Id, sectionId, StringComparison.Ordinal));
-    }
-
-    Task<ViewDocument?> IViewContributor.BuildAsync(AddonViewRequest request, CancellationToken cancellationToken) =>
-        BuildAsync(HostViewRequests.Of<ViewRequest>(request), cancellationToken);
-
-    Task<ViewSection?> IViewContributor.BuildSectionAsync(AddonViewRequest request, string sectionId, CancellationToken cancellationToken) =>
-        BuildSectionAsync(HostViewRequests.Of<ViewRequest>(request), sectionId, cancellationToken);
-}

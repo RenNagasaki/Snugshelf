@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Notifications;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
@@ -32,7 +31,7 @@ public sealed class YouTubeAccountLinkMigrationTests(PostgresFixture postgres)
         using var database = await TestDatabase.CreateEmptyAsync(kind, postgres, Ct);
         var contexts = database.CreateContexts();
         var user = new User { Name = "Anna", NameKey = "ANNA", CreatedAt = T0 };
-        var library = new Library { Name = "YouTube", Type = LibraryTypeNames.YouTube, CreatedAt = T0 };
+        var library = new Library { Name = "YouTube", Type = "youtube", CreatedAt = T0 };
         var (channel, follow) = (Guid.NewGuid(), Guid.NewGuid());
         await using (var db = contexts.CreateDbContext())
         {
@@ -64,7 +63,7 @@ public sealed class YouTubeAccountLinkMigrationTests(PostgresFixture postgres)
             }, Ct);
             await OldSchemaRows.InsertAsync(db, kind,
             [
-                new UserNotification { UserId = user.Id, Kind = NotificationKinds.YouTubeVideo, DedupeKey = "yt:AAAAAAAAAA1", PayloadJson = """{"videoId":"AAAAAAAAAA1"}""", CreatedAt = T0 },
+                new UserNotification { UserId = user.Id, Kind = "youtube-video", DedupeKey = "yt:AAAAAAAAAA1", PayloadJson = """{"videoId":"AAAAAAAAAA1"}""", CreatedAt = T0 },
                 new UserNotification { UserId = user.Id, Kind = NotificationKinds.Recommendation, DedupeKey = "rec:1", PayloadJson = "{}", CreatedAt = T0 },
             ], Ct);
             await db.Database.ExecuteSqlRawAsync("""UPDATE "ServerSettings" SET "YouTubeApiKeyEncrypted" = 'CfDJ8old'""", Ct);
@@ -80,7 +79,7 @@ public sealed class YouTubeAccountLinkMigrationTests(PostgresFixture postgres)
         Assert.DoesNotContain("YouTubeApiKeyEncrypted", await OldSchemaRows.ColumnsAsync(check, kind, "ServerSettings", Ct));
         Assert.Equal([NotificationKinds.Recommendation], await check.UserNotifications.Select(n => n.Kind).ToListAsync(Ct));
         var state = await check.FeedEntryStates.AsNoTracking().SingleAsync(Ct);
-        Assert.Equal((user.Id, TransitionalFeeds.YouTubeSourceKind, "AAAAAAAAAA1", T0, 42), (state.UserId, state.SourceKind, state.ExternalId, state.WatchedAt, state.PositionSeconds));
+        Assert.Equal((user.Id, "snugshelf.youtube", "AAAAAAAAAA1", T0, 42), (state.UserId, state.SourceKind, state.ExternalId, state.WatchedAt, state.PositionSeconds));
         // The migration time comes from the database clock, which may run a little apart from this machine's.
         Assert.InRange(state.UpdatedAt, start - TimeSpan.FromMinutes(5), end + TimeSpan.FromMinutes(5));
         Assert.Equal(0, state.UpdatedAt.Ticks % TimeSpan.TicksPerMicrosecond);

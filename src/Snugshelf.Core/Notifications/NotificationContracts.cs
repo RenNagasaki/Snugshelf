@@ -16,10 +16,9 @@ public static class NotificationKinds
     public const string EpisodeOnShelf = "episode-on-shelf";
     public const string EpisodeAired = "episode-aired";
     public const string FeedEntry = "feed-entry";
-    public const string YouTubeVideo = "youtube-video";
 
-    /// <summary>The core kinds in the order the registry lists them; <c>youtube-video</c> stays core until the YouTube addon plan.</summary>
-    public static IReadOnlyList<string> Core { get; } = [Recommendation, RequestAvailable, EpisodeOnShelf, EpisodeAired, FeedEntry, YouTubeVideo];
+    /// <summary>The core kinds in the order the registry lists them.</summary>
+    public static IReadOnlyList<string> Core { get; } = [Recommendation, RequestAvailable, EpisodeOnShelf, EpisodeAired, FeedEntry];
 }
 
 /// <summary>

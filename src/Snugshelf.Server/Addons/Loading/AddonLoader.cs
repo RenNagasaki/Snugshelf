@@ -14,6 +14,7 @@ using Snugshelf.Data;
 using Snugshelf.Data.Addons;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.Server.Addons.FirstParty;
+using Snugshelf.Server.Addons.FirstPartyData;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Install;
 using Snugshelf.Server.Addons.Legacy;
@@ -67,6 +68,7 @@ public sealed partial class AddonLoader(
     IEnumerable<IBuiltInProviderIds> builtInProviderIds,
     IEnumerable<BuiltInLibraryView> builtInLibraryViews,
     ILegacyOperations legacyOperations,
+    IEnumerable<IFirstPartyDataCopy> dataCopies,
     ILogger<AddonLoader> logger) : IAddonLoader
 {
     public const string FolderName = "addons";
@@ -232,7 +234,7 @@ public sealed partial class AddonLoader(
         throw new AddonLoadException($"Version {version} is not the bundled package {package.FileName} of this image.");
     }
 
-    /// <summary>Whether the store upgrade of a load attempt committed: a later failure cannot fall back to the previous version.</summary>
+    /// <summary>Whether a data copy or store upgrade of a load attempt committed: a later failure cannot fall back to the previous version.</summary>
     private sealed class LoadAttempt
     {
         public bool StoreUpgraded { get; set; }
@@ -310,12 +312,11 @@ public sealed partial class AddonLoader(
             services = providers.Build(builder, store, values);
             var named = AddonContributionValidator.Validate(manifest, builder.Contributions, services, texts, taken);
             var loaded = new LoadedAddon(manifest, folder, loadContext, services, builder.Contributions, named, values, store, texts);
-            var upgrade = await UpgradeStoreAsync(loaded, row.StoreSchemaVersion, cancellationToken).ConfigureAwait(false);
-            if (upgrade is AddonStoreUpgradeOutcome.Upgraded or AddonStoreUpgradeOutcome.Stored)
-            {
+            var stored = await CopyDataAsync(loaded, row.StoreSchemaVersion, attempt, cancellationToken).ConfigureAwait(false);
+            if (await UpgradeStoreAsync(loaded, stored, cancellationToken).ConfigureAwait(false) is AddonStoreUpgradeOutcome.Upgraded or AddonStoreUpgradeOutcome.Stored)
                 attempt.StoreUpgraded = true;
+            if (attempt.StoreUpgraded)
                 await seam.AfterStoreUpgradeAsync(manifest.Id, cancellationToken).ConfigureAwait(false);
-            }
             if (row.RestorePending)
                 await RunPendingRestoreAsync(loaded, cancellationToken).ConfigureAwait(false);
             return loaded;
@@ -384,6 +385,30 @@ public sealed partial class AddonLoader(
         {
             throw new AddonLoadException($"The constructor of {manifest.EntryType} threw: {e.InnerException?.Message}", e);
         }
+    }
+
+    /// <summary>
+    /// The step from store schema version 0 to the layout of the addon's <see cref="IFirstPartyDataCopy"/>, committed on its
+    /// own, so a failing upgrade of the addon later never repeats it. Returns the version the addon's own upgrade starts from.
+    /// </summary>
+    private async Task<int> CopyDataAsync(LoadedAddon addon, int stored, LoadAttempt attempt, CancellationToken cancellationToken)
+    {
+        if (stored != 0 || dataCopies.SingleOrDefault(c => c.AddonId == addon.Id) is not { } copy)
+            return stored;
+        if (addon.Manifest.StoreSchemaVersion < copy.LayoutVersion)
+            throw new AddonLoadException($"The server copies data with store schema version {copy.LayoutVersion}, "
+                + $"this version of the addon supports up to {addon.Manifest.StoreSchemaVersion}.");
+        try
+        {
+            await upgrades.RunAsync(addon.Id, stored, copy.LayoutVersion, (db, _, _, ct) => copy.CopyAsync(db, ct), cancellationToken).ConfigureAwait(false);
+        }
+        catch (AddonFailureException e)
+        {
+            throw new AddonLoadException($"The data copy to store schema version {copy.LayoutVersion} failed: {e.InnerException?.Message}", e);
+        }
+        attempt.StoreUpgraded = true;
+        LogCopied(logger, addon.Id, copy.LayoutVersion);
+        return copy.LayoutVersion;
     }
 
     private async Task<AddonStoreUpgradeOutcome> UpgradeStoreAsync(LoadedAddon addon, int stored, CancellationToken cancellationToken)
@@ -544,4 +569,7 @@ public sealed partial class AddonLoader(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Addon {AddonId}: store upgraded from schema version {From} to {To}")]
     private static partial void LogUpgraded(ILogger logger, string addonId, int from, int to);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Addon {AddonId}: data of the server copied into the store with schema version {Version}")]
+    private static partial void LogCopied(ILogger logger, string addonId, int version);
 }

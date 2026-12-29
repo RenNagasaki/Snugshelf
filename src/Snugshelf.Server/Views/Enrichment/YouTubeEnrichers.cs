@@ -38,7 +38,7 @@ public sealed class YouTubeVideoEnricher(ILabelFormatter labels) : IModelEnriche
 
 /// <summary>
 /// <c>YouTubeSubscriptionView</c> (<c>listYouTubeSubscriptions</c>): the channel avatar as poster, the route of its
-/// uploads (<c>library/{id}/channel/{channelId}</c>) and, with the library of the request, <c>bellOn</c> and
+/// uploads (<c>addon/snugshelf.youtube/library/{libraryId}/channel/{channelId}</c>) and, with the library of the request, <c>bellOn</c> and
 /// <c>bellOff</c> (<c>setYouTubeChannelBell</c>), both always, so a toggle has both sides.
 /// </summary>
 public sealed class YouTubeSubscriptionEnricher : IModelEnricher
@@ -59,7 +59,7 @@ public sealed class YouTubeSubscriptionEnricher : IModelEnricher
     }
 }
 
-/// <summary><c>YouTubePlaylistSummary</c> (<c>listYouTubePlaylists</c>): the thumbnail as poster and the route <c>library/{id}/playlist/{playlistId}</c>.</summary>
+/// <summary><c>YouTubePlaylistSummary</c> (<c>listYouTubePlaylists</c>): the thumbnail as poster and the route <c>addon/snugshelf.youtube/library/{libraryId}/playlist/{playlistId}</c>.</summary>
 public sealed class YouTubePlaylistEnricher : IModelEnricher
 {
     public string Model => EnrichedModels.YouTubePlaylistSummary;

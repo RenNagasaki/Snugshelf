@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Http;
 using Snugshelf.Server.Addons.Http;
-using Snugshelf.Server.Api;
 
 namespace Snugshelf.IntegrationTests.Addons.Legacy;
 
@@ -21,6 +20,5 @@ public sealed class ServerUrlsTests
         var url = ServerUrls.Absolute(request, baseUrl, "/api/v1/youtube/oauth/callback");
 
         Assert.Equal(expected + "/api/v1/youtube/oauth/callback", url);
-        Assert.Equal(YouTubeEndpoints.RedirectUri(request, baseUrl), url);
     }
 }

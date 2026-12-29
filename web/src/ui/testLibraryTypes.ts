@@ -59,7 +59,7 @@ export const builtInLibraryTypes: LibraryTypeView[] = [
   {
     name: 'youtube',
     defaultMetadataProviders: [],
-    addonId: null,
+    addonId: 'snugshelf.youtube',
     label: 'YouTube',
     hasFolders: false,
     hasItems: false,

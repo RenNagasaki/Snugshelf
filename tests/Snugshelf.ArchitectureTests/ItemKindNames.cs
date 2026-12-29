@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 namespace Snugshelf.ArchitectureTests;
 
 /// <summary>
-/// No core file names a video item kind or video library type (D165, work package Scope 5): only the video addon
-/// may. A source scan, because <c>LibraryTypeNames</c> members are constants that inline as plain strings, and an IL string scan would also hit unrelated literals such as section ids.
+/// No core file names a video item kind (D165, work package Scope 5): only the video addon may. A source scan, because
+/// constants inline as plain strings and an IL string scan would also hit unrelated literals such as section ids.
 /// </summary>
 public sealed partial class ItemKindNames
 {
@@ -16,14 +16,13 @@ public sealed partial class ItemKindNames
     /// <summary>The forbidden patterns by name; the negative control expects each one in the fixture.</summary>
     private static readonly (string Name, Regex Pattern)[] Patterns =
     [
-        ("LibraryTypeNames video member", LibraryTypeNamesPattern()),
         ("VideoKinds", VideoKindsPattern()),
         ("ItemKind parse of a video kind", ParsePattern()),
         ("ItemKind construction of a video kind", ConstructionPattern()),
     ];
 
     [Fact]
-    public void No_core_file_names_a_video_kind_or_video_library_type()
+    public void No_core_file_names_a_video_kind()
     {
         var root = RepoPaths.Root;
         var violations = new List<string>();
@@ -46,7 +45,7 @@ public sealed partial class ItemKindNames
         var found = Scan(fixture).Select(v => v.Name).Distinct().Order(StringComparer.Ordinal).ToList();
 
         Assert.Equal(Patterns.Select(p => p.Name).Order(StringComparer.Ordinal), found);
-        Assert.Equal(11, Scan(fixture).Count);
+        Assert.Equal(8, Scan(fixture).Count);
     }
 
     [Theory]
@@ -79,9 +78,6 @@ public sealed partial class ItemKindNames
         }
         return found;
     }
-
-    [GeneratedRegex(@"LibraryTypeNames\.(Movies|Shows|Clips)\b")]
-    private static partial Regex LibraryTypeNamesPattern();
 
     [GeneratedRegex("VideoKinds")]
     private static partial Regex VideoKindsPattern();

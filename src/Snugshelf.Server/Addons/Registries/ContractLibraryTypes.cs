@@ -12,7 +12,7 @@ using Snugshelf.Server.Localization;
 
 namespace Snugshelf.Server.Addons.Registries;
 
-/// <summary>The built-in contract library types registered as <see cref="ILibraryType"/> services (YouTube, test types).</summary>
+/// <summary>The built-in contract library types registered as <see cref="ILibraryType"/> services (only tests have any).</summary>
 public sealed class ServiceLibraryTypes(IEnumerable<ILibraryType> types) : IBuiltInLibraryTypes
 {
     public IReadOnlyList<ILibraryType> LibraryTypes { get; } = [.. types];

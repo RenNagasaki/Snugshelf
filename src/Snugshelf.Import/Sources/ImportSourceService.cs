@@ -580,7 +580,7 @@ public sealed class ImportSourceService(
 
     /// <summary>
     /// Ersetzt die Bibliotheks-Zuordnung. Doppelte Quell-Bibliothek → 409, unbekannte Bibliothek → 400. Import targets need a
-    /// library type with a <see cref="ItemKindFlags.Listed"/> kind (D165, today clips are refused); YouTube keeps its own refusal.
+    /// library type with a <see cref="ItemKindFlags.Listed"/> kind (D165), so a type not registered at this start is refused too.
     /// </summary>
     private static async Task<Failure?> ReplaceLibrariesAsync(SnugshelfDbContext db, IItemKinds kinds, Guid sourceId, IReadOnlyList<ImportSourceLibraryView> libraries, CancellationToken cancellationToken)
     {
@@ -596,12 +596,14 @@ public sealed class ImportSourceService(
             return new(StatusCodes.Status400BadRequest, BadRequestCode, "Unknown library in the mapping.",
                 ProblemText.Of("problems.request.invalid.import_library_unknown"));
         var targets = kinds.LibraryTypesWith(ItemKindFlags.Listed);
-        if (types.Any(t => t != LibraryTypeNames.YouTube && !targets.Contains(t, StringComparer.Ordinal)))
-            return new(StatusCodes.Status400BadRequest, BadRequestCode, "A clips library cannot receive imported history.",
-                ProblemText.Of("problems.request.invalid.import_library_clips"));
-        if (types.Contains(LibraryTypeNames.YouTube))
-            return new(StatusCodes.Status400BadRequest, BadRequestCode, "A YouTube library cannot receive imported history.",
-                ProblemText.Of("problems.request.invalid.import_library_youtube"));
+        if (types.Where(t => !targets.Contains(t, StringComparer.Ordinal)).ToList() is { Count: > 0 } refused)
+        {
+            return refused.Intersect(kinds.LibraryTypesWith(ItemKindFlags.FillerCapable), StringComparer.Ordinal).Any()
+                ? new(StatusCodes.Status400BadRequest, BadRequestCode, "A clips library cannot receive imported history.",
+                    ProblemText.Of("problems.request.invalid.import_library_clips"))
+                : new(StatusCodes.Status400BadRequest, BadRequestCode, "A library without listed titles cannot receive imported history.",
+                    ProblemText.Of("problems.request.invalid.import_library_no_history"));
+        }
         var existing = await db.ImportSourceLibraries.Where(l => l.ImportSourceId == sourceId).ToListAsync(cancellationToken).ConfigureAwait(false);
         db.ImportSourceLibraries.RemoveRange(existing.Where(e => !libraries.Any(l => l.SourceLibraryKey == e.SourceLibraryKey)));
         foreach (var library in libraries)

@@ -213,6 +213,7 @@ public sealed class ServiceLoaderTests(PostgresFixture postgres)
         Assert.Equal(
             [
                 (AddonFixtures.VideoId, "", ""),
+                (AddonFixtures.YouTubeId, "", ""),
                 (AddonFixture.Library.Id, "", ""),
                 (LoaderContributionTests.AddonId, "shop", "shop"),
                 (SecondId, "shop", "shop"),

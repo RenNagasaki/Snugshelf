@@ -22,6 +22,7 @@
       "relink": "Erneut verknüpfen",
       "unlink": "Verknüpfung lösen",
       "unlinkQuestion": "Verknüpfung lösen? Snugshelf löscht deine Glocken-Einstellungen, deinen Gesehen-Status und deine YouTube-Benachrichtigungen und widerruft den Zugriff bei Google.",
+      "off": "YouTube ist auf diesem Server deaktiviert. Ein Admin kann es unter Addons aktivieren.",
       "none": "Kein YouTube-Konto verknüpft.",
       "active": "Verknüpft mit {{channel}}.",
       "activeNoChannel": "Verknüpft (das Konto hat keinen eigenen Kanal).",

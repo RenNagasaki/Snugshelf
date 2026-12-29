@@ -6,7 +6,7 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
-import { settingsInput, YouTubeSettingsCard, type YouTubeSettingsView } from './YouTubeSettings';
+import { settingsInput, youTubeSettingsKey, YouTubeSettingsCard, type YouTubeSettingsView } from './YouTubeSettings';
 
 const admin: AuthState = { status: 'signedIn', userId: 'admin-1', role: 'admin', deviceId: 'd1' };
 
@@ -18,11 +18,15 @@ const stored = (over: Partial<YouTubeSettingsView> = {}): YouTubeSettingsView =>
 });
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+const problem = (status: number, code: string) =>
+  new Response(JSON.stringify({ status, code, title: code }), { status, headers: { 'Content-Type': 'application/problem+json' } });
 
-function renderCard(initial: YouTubeSettingsView) {
+function renderCard(initial: YouTubeSettingsView, override: (request: Request) => Response | Promise<Response> | undefined = () => undefined) {
   let current = initial;
   const puts: unknown[] = [];
   const fetch = async (request: Request) => {
+    const answer = await override(request);
+    if (answer !== undefined) return answer;
     if (request.method === 'PUT') {
       const body = JSON.parse(await request.text()) as { clientId?: string; clientSecret?: string };
       puts.push(body);
@@ -37,14 +41,15 @@ function renderCard(initial: YouTubeSettingsView) {
   const session = { subscribe: () => () => undefined, getState: () => admin } as unknown as AuthSession;
   const events = { subscribe: () => () => undefined } as unknown as EventHub;
   const services: AppServices = { baseUrl: '', session, api: createApiClient({ baseUrl: 'http://test', fetch }), events };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <ServicesProvider services={services}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={client}>
         <YouTubeSettingsCard />
       </QueryClientProvider>
     </ServicesProvider>,
   );
-  return { puts };
+  return { puts, client };
 }
 
 beforeAll(async () => {
@@ -95,5 +100,42 @@ describe('YouTube settings card', () => {
 
     expect(await screen.findByText('Linking off')).toBeDefined();
     await waitFor(() => { expect(puts).toEqual([{ clientSecret: '' }]); });
+  });
+
+  it('shows nothing while the settings load and the card with the answer', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const pending = new Promise<Response>((resolve) => { answer = resolve; });
+    const { client } = renderCard(stored(), () => pending);
+    await waitFor(() => { expect(client.getQueryState(youTubeSettingsKey)?.fetchStatus).toBe('fetching'); });
+    expect(screen.queryByRole('region')).toBeNull();
+
+    answer(json(stored()));
+    expect(await screen.findByRole('region', { name: 'YouTube' })).toBeDefined();
+  });
+
+  it('stays away while YouTube is switched off', async () => {
+    const { client } = renderCard(stored(), () => problem(404, 'addon.not_found'));
+    await waitFor(() => { expect(client.getQueryState(youTubeSettingsKey)?.status).toBe('error'); });
+    expect([screen.queryByRole('region'), screen.queryByRole('alert')]).toEqual([null, null]);
+  });
+
+  it('goes away when a save says that YouTube is switched off', async () => {
+    let off = false;
+    renderCard(stored(), (request) => {
+      if (request.method === 'PUT') off = true;
+      return off ? problem(404, 'addon.not_found') : undefined;
+    });
+    fireEvent.change(await screen.findByLabelText('OAuth client ID'), { target: { value: 'c2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save YouTube settings' }));
+
+    await waitFor(() => { expect(screen.queryByRole('region')).toBeNull(); });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps the card with the message of any other error', async () => {
+    renderCard(stored(), () => problem(404, 'youtube.settings_invalid'));
+    const card = await screen.findByRole('region', { name: 'YouTube' });
+    expect(within(card).getByRole('alert').textContent).toBe('A value contains spaces or is too long. Copy it again from the Google Cloud Console.');
+    expect(within(card).queryByRole('form')).toBeNull();
   });
 });

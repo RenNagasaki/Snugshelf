@@ -6,6 +6,7 @@ import { createApiClient } from '../api/client';
 import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
+import i18n from 'i18next';
 import { initI18n } from '../i18n';
 import { iconPaths } from '../ui/icons';
 import type { YouTubeAccountView, YouTubeLibraryView, YouTubeSubscriptionView, YouTubeVideoView } from './api';
@@ -339,6 +340,46 @@ describe('account page', () => {
     renderAt('/account/youtube', (call) => (call.path === '/api/v1/youtube/account' ? json(account({ state: 'active', channelTitle: 'Mein Kanal' })) : undefined));
     expect(await screen.findByText('Linked to Mein Kanal.')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Link YouTube account' })).toBeNull();
+  });
+
+  it.each([
+    ['en', 'YouTube account', 'YouTube is disabled on this server. An admin can enable it under Addons.'],
+    ['de', 'YouTube-Konto', 'YouTube ist auf diesem Server deaktiviert. Ein Admin kann es unter Addons aktivieren.'],
+  ])('says in %s that YouTube is switched off, without an error, also after the callback of a server without it', async (language, title, text) => {
+    await i18n.changeLanguage(language);
+    try {
+      renderAt('/account/youtube?linkError=youtube.oauth_failed', (call) => (call.path === '/api/v1/youtube/account' ? problem('addon.not_found', 404) : undefined));
+
+      expect(await screen.findByText(text)).toBeDefined();
+      expect(screen.getByRole('heading', { name: title })).toBeDefined();
+      expect([screen.queryByRole('alert'), screen.queryByRole('button')]).toEqual([null, null]);
+    } finally {
+      cleanup();
+      await i18n.changeLanguage('en');
+    }
+  });
+
+  it('says that YouTube is switched off when starting the link finds it gone', async () => {
+    renderAt('/account/youtube', (call) => {
+      if (call.path === '/api/v1/youtube/account') return json(account());
+      if (call.path === '/api/v1/youtube/account/link') return problem('addon.not_found', 404);
+      return undefined;
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Link YouTube account' }));
+
+    expect(await screen.findByText('YouTube is disabled on this server. An admin can enable it under Addons.')).toBeDefined();
+    expect([screen.queryByRole('alert'), screen.queryByRole('button')]).toEqual([null, null]);
+  });
+
+  it('shows any other error as before, next to the error of the consent', async () => {
+    renderAt('/account/youtube?linkError=youtube.oauth_failed', (call) => (call.path === '/api/v1/youtube/account' ? problem('youtube.busy', 409) : undefined));
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual([
+        'Google did not grant access. Link your account again.',
+        'Your YouTube link is being changed right now. Try again in a moment.',
+      ]);
+    });
   });
 });
 

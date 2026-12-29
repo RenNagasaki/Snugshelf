@@ -23,9 +23,10 @@ ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 WORKDIR /src
 COPY Directory.Build.props Directory.Packages.props global.json nuget.config ./
 COPY --from=restore-files /out/ ./
-# The first-party addon is no project reference of the server (D175), so its lock file is checked by its own restore.
+# The first-party addons are no project references of the server (D175), so their lock files are checked by their own restore.
 RUN dotnet restore src/Snugshelf.Server/Snugshelf.Server.csproj --locked-mode \
- && dotnet restore src/Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj --locked-mode
+ && dotnet restore src/Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj --locked-mode \
+ && dotnet restore src/Snugshelf.Addons.YouTube/Snugshelf.Addons.YouTube.csproj --locked-mode
 COPY src/ src/
 ARG VERSION=0.0.0-local
 ARG SOURCE_REVISION=

@@ -142,7 +142,7 @@ public sealed class AddonDeleteDataJobTests(PostgresFixture postgres)
         Assert.Equal((JobState.Queued, (string?)null), (jobs[s.OtherQueued.Id].State, jobs[s.OtherQueued.Id].Error));
         Assert.Equal(JobState.Succeeded, jobs[s.GoneDone.Id].State);
         Assert.Equal([Other], await db.AddonData.Select(d => d.AddonId).ToListAsync(Ct));
-        Assert.Equal([Other, AddonFixtures.VideoId], await db.AddonStates.OrderBy(a => a.AddonId).Select(a => a.AddonId).ToListAsync(Ct));
+        Assert.Equal([Other, .. AddonFixtures.FirstPartyIds], await db.AddonStates.OrderBy(a => a.AddonId).Select(a => a.AddonId).ToListAsync(Ct));
         Assert.Equal([Gone + ":shop", Other + ":shop"], (await db.ImportSources.Select(x => x.Type).ToListAsync(Ct)).Order(StringComparer.Ordinal));
         Assert.Equal([Other + ":x", "episode-aired"], NotificationPrefsJson.Stored(await db.Users.Where(u => u.Id == s.Reader).Select(u => u.NotificationPrefs).SingleAsync(Ct)));
 
@@ -261,7 +261,7 @@ public sealed class AddonDeleteDataJobTests(PostgresFixture postgres)
         await using (var db = await host.ContextAsync())
         {
             Assert.Equal(0, await db.ExternalServices.CountAsync(x => x.AddonId == Gone, Ct));
-            Assert.Equal([Other, AddonFixtures.VideoId], await db.AddonStates.OrderBy(a => a.AddonId).Select(a => a.AddonId).ToListAsync(Ct));
+            Assert.Equal([Other, .. AddonFixtures.FirstPartyIds], await db.AddonStates.OrderBy(a => a.AddonId).Select(a => a.AddonId).ToListAsync(Ct));
             Assert.Equal([Other], await db.AddonData.Select(d => d.AddonId).ToListAsync(Ct));
         }
         var audits = await host.AuditsAsync();
@@ -275,7 +275,7 @@ public sealed class AddonDeleteDataJobTests(PostgresFixture postgres)
         Assert.Equal(2, await db.ExternalPendingActions.CountAsync(Ct));
         Assert.Equal(MediaRequestStatus.Sent, await db.MediaRequests.Where(r => r.Id == s.Sent.Id).Select(r => r.Status).SingleAsync(Ct));
         Assert.Equal(2, await db.FeedSources.CountAsync(Ct));
-        Assert.Equal([Gone, Other, AddonFixtures.VideoId], await db.AddonStates.OrderBy(a => a.AddonId).Select(a => a.AddonId).ToListAsync(Ct));
+        Assert.Equal([Gone, Other, .. AddonFixtures.FirstPartyIds], await db.AddonStates.OrderBy(a => a.AddonId).Select(a => a.AddonId).ToListAsync(Ct));
         Assert.Equal(2, await db.AddonData.CountAsync(Ct));
         Assert.Equal(4, await db.AdminNotices.CountAsync(n => !n.Code.StartsWith("cleanup."), Ct));
         Assert.Equal(JobState.Queued, await db.Jobs.Where(j => j.Id == s.GoneQueued.Id).Select(j => j.State).SingleAsync(Ct));

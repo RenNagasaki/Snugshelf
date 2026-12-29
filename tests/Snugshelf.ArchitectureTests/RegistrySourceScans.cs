@@ -43,7 +43,7 @@ public sealed partial class RegistrySourceScans
             if (NotificationKinds.Core.Contains(kind)) { }
             var list = Snugshelf.Core.Notifications.NotificationKinds.Core;
             IReadOnlyList<ILibraryTypeHandler> fine = registry.All;
-            var other = NotificationKinds.YouTubeVideo;
+            var other = NotificationKinds.FeedEntry;
             """;
 
         Assert.Equal([1, 2, 3], LibraryTypeHandlers.Lines(Sample));

@@ -33,7 +33,6 @@ internal static class SettingsTabs
         ("devices", TextKeys.OtherSettingsTabDevices),
         ("api-keys", TextKeys.OtherSettingsTabApiKeys),
         ("self-import", TextKeys.OtherSettingsTabSelfImport),
-        ("youtube", TextKeys.OtherSettingsTabYouTube),
         ("blocked", TextKeys.OtherSettingsTabBlocked),
         ("export", TextKeys.OtherSettingsTabExport),
     ];

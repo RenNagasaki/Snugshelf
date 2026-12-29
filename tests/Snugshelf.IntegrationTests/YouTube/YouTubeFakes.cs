@@ -2,19 +2,14 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
-using Snugshelf.Data;
 using Snugshelf.Data.Notifications;
-using Snugshelf.Integrations.YouTube;
+using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Libraries;
@@ -45,7 +40,35 @@ internal sealed class FakeYouTube : HttpMessageHandler
     public const string ClientId = "client-1.apps.example";
     public const string ClientSecret = "GOCSPX-test-secret-value";
 
+    public const string FeedUrl = "https://www.youtube.com/feeds/videos.xml";
+    public const string DataApiUrl = "https://www.googleapis.com/youtube/v3/";
+    public const string AuthorizeUrl = "https://accounts.google.com/o/oauth2/v2/auth";
+    public const string TokenUrl = "https://oauth2.googleapis.com/token";
+    public const string RevokeUrl = "https://oauth2.googleapis.com/revoke";
+    public const string ReadOnlyScope = "https://www.googleapis.com/auth/youtube.readonly";
+
     private readonly ConcurrentQueue<Call> _calls = new();
+
+    private readonly TaskCompletionSource _revoked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private volatile Hold? _feedHold;
+
+    /// <summary>Keeps requests waiting: <see cref="Arrived"/> completes with the first one, <see cref="Release"/> lets all pass.</summary>
+    public sealed class Hold
+    {
+        private readonly TaskCompletionSource _arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Arrived => _arrived.Task;
+
+        public void Release() => _released.TrySetResult();
+
+        public Task PassAsync(CancellationToken cancellationToken)
+        {
+            _arrived.TrySetResult();
+            return _released.Task.WaitAsync(cancellationToken);
+        }
+    }
 
     public ConcurrentDictionary<string, FeedAnswer> Feeds { get; } = new(StringComparer.Ordinal);
 
@@ -59,6 +82,12 @@ internal sealed class FakeYouTube : HttpMessageHandler
     public bool ExchangeWithoutRefreshToken { get; set; }
 
     public HttpStatusCode RevokeStatus { get; set; } = HttpStatusCode.OK;
+
+    /// <summary>Runs before a revoke is answered.</summary>
+    public Func<Task>? BeforeRevoke { get; set; }
+
+    /// <summary>Completes with the first answered revoke.</summary>
+    public Task Revoked => _revoked.Task;
 
     public (string ChannelId, string Title)? OwnChannel { get; set; } = ("UCownownownownownownownw", "Mein Kanal");
 
@@ -78,11 +107,16 @@ internal sealed class FakeYouTube : HttpMessageHandler
 
     public IReadOnlyList<Call> Calls => [.. _calls];
 
-    public IReadOnlyList<Call> FeedCalls => [.. _calls.Where(c => c.Url.StartsWith(YouTubeApi.FeedUrl, StringComparison.Ordinal))];
+    public IReadOnlyList<Call> FeedCalls => [.. _calls.Where(c => c.Url.StartsWith(FeedUrl, StringComparison.Ordinal))];
 
-    public IReadOnlyList<Call> DataCalls => [.. _calls.Where(c => c.Url.StartsWith(YouTubeApi.DataApiUrl, StringComparison.Ordinal))];
+    public IReadOnlyList<Call> DataCalls => [.. _calls.Where(c => c.Url.StartsWith(DataApiUrl, StringComparison.Ordinal))];
 
-    public int DataCallsTo(string resource) => DataCalls.Count(c => c.Url.StartsWith(YouTubeApi.DataApiUrl + resource + "?", StringComparison.Ordinal));
+    public int DataCallsTo(string resource) => DataCalls.Count(c => c.Url.StartsWith(DataApiUrl + resource + "?", StringComparison.Ordinal));
+
+    public void ClearCalls() => _calls.Clear();
+
+    /// <summary>Every channel feed request from now on waits for <see cref="Hold.Release"/>.</summary>
+    public Hold HoldFeeds() => _feedHold = new Hold();
 
     public static string UploadsOf(string channelId) => "UU" + channelId[2..];
 
@@ -111,13 +145,22 @@ internal sealed class FakeYouTube : HttpMessageHandler
         var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
         _calls.Enqueue(new Call(request.Method, url, headers, body));
 
-        if (url.StartsWith(YouTubeApi.FeedUrl + "?channel_id=", StringComparison.Ordinal))
-            return FeedAnswerFor(Uri.UnescapeDataString(url[(YouTubeApi.FeedUrl.Length + "?channel_id=".Length)..]), request);
-        if (url == YouTubeApi.TokenUrl)
+        if (url.StartsWith(FeedUrl + "?channel_id=", StringComparison.Ordinal))
+        {
+            if (_feedHold is { } hold)
+                await hold.PassAsync(cancellationToken);
+            return FeedAnswerFor(Uri.UnescapeDataString(url[(FeedUrl.Length + "?channel_id=".Length)..]), request);
+        }
+        if (url == TokenUrl)
             return Token(Form(body));
-        if (url == YouTubeApi.RevokeUrl)
+        if (url == RevokeUrl)
+        {
+            if (BeforeRevoke is { } before)
+                await before();
+            _revoked.TrySetResult();
             return new HttpResponseMessage(RevokeStatus) { Content = JsonContent.Create(new { }) };
-        if (!url.StartsWith(YouTubeApi.DataApiUrl, StringComparison.Ordinal))
+        }
+        if (!url.StartsWith(DataApiUrl, StringComparison.Ordinal))
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         if (headers.GetValueOrDefault("Authorization") != "Bearer " + AccessToken || url.Contains("key=", StringComparison.Ordinal))
             return new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = JsonContent.Create(new { error = new { code = 401 } }) };
@@ -128,7 +171,7 @@ internal sealed class FakeYouTube : HttpMessageHandler
                 Content = JsonContent.Create(new { error = new { code = 403, errors = new[] { new { domain = "youtube.quota", reason = "quotaExceeded" } } } }),
             };
         }
-        var resource = url[YouTubeApi.DataApiUrl.Length..url.IndexOf('?', StringComparison.Ordinal)];
+        var resource = url[DataApiUrl.Length..url.IndexOf('?', StringComparison.Ordinal)];
         var query = Form(request.RequestUri.Query.TrimStart('?'));
         var page = query.TryGetValue("pageToken", out var token) ? int.Parse(token, System.Globalization.CultureInfo.InvariantCulture) : 0;
         return resource switch
@@ -237,8 +280,28 @@ internal sealed class FakeYouTube : HttpMessageHandler
 }
 
 /// <summary>
-/// An <see cref="ItemHost"/> with <see cref="FakeYouTube"/> as the YouTube HTTP handler, an optional fake clock and no
-/// background ticker (tests run the feed job themselves), plus helpers for YouTube libraries and links.
+/// A user with a linked account and access to a YouTube library, by default at <see cref="YouTubeHosts.Start"/> and linked
+/// through the consent round trip a day before; <see cref="Fake"/> has logged no call yet and nothing is cached any more.
+/// </summary>
+internal sealed record YouTubeScene(ItemHost Host, FakeYouTube Fake, FakeTimeProvider Clock, Guid Library, Guid User) : IAsyncDisposable
+{
+    public ValueTask DisposeAsync() => Host.DisposeAsync();
+
+    public Task<HttpResponseMessage> SendAsync(HttpMethod method, string rest, object? body = null, Guid? user = null) =>
+        Host.SendAsync(method, $"/youtube/libraries/{Library}{rest}", body, user ?? User);
+
+    public async Task<T> GetAsync<T>(string rest) => await Host.ReadAsync<T>(await SendAsync(HttpMethod.Get, rest));
+
+    public async Task BellAsync(string channel, bool on, Guid? user = null) =>
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Put, $"/channels/{channel}/bell", new { on }, user)).StatusCode);
+
+    public async Task WatchedAsync(string video, Guid? user = null) =>
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Put, $"/videos/{video}/state", new { watched = true }, user)).StatusCode);
+}
+
+/// <summary>
+/// An <see cref="ItemHost"/> with <see cref="FakeYouTube"/> as the YouTube HTTP handler and a fake clock, plus helpers for
+/// YouTube libraries and links.
 /// </summary>
 internal static class YouTubeHosts
 {
@@ -256,25 +319,46 @@ internal static class YouTubeHosts
         Action<IServiceCollection>? services = null) =>
         ItemHost.StartAsync(kind, postgres, s =>
         {
-            Configure(s, fake, clock);
+            Configure(s, fake, clock ?? Clock());
             services?.Invoke(s);
         });
 
     /// <summary>The service changes every YouTube test host gets (also for <c>ViewScene</c>, which brings its own clock).</summary>
     public static void Configure(IServiceCollection services, FakeYouTube fake, FakeTimeProvider? clock = null)
     {
-        services.AddHttpClient(YouTubeApi.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => fake);
-        services.RemoveAll<YouTubeFeedTicker>();
-        var ticker = services.Where(d => d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(YouTubeFeedTicker)).ToList();
-        foreach (var descriptor in ticker)
-            services.Remove(descriptor);
+        services.AddHttpClient(YouTubeBackend.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => fake);
         if (clock is not null)
             services.AddSingleton<TimeProvider>(clock);
     }
 
+    public static async Task<YouTubeScene> LinkedSceneAsync(DatabaseKind kind, PostgresFixture postgres, FakeYouTube fake, DateTimeOffset? linkedAt = null,
+        DateTimeOffset? now = null, bool access = true, Action<IServiceCollection>? services = null)
+    {
+        var clock = new FakeTimeProvider(linkedAt ?? Start.AddDays(-1));
+        var host = await StartAsync(kind, postgres, fake, clock, services);
+        try
+        {
+            var user = await UserAsync(host);
+            await ConfigureClientAsync(host);
+            // Linked before a YouTube library exists: the link starts no feed job.
+            Assert.Equal("/account/youtube", await LinkAsync(host, user));
+            var library = await CreateLibraryAsync(host);
+            if (access)
+                await GrantAsync(host, user, library.Id);
+            YouTubeBackend.MoveClock(clock, now ?? Start);
+            fake.ClearCalls();
+            return new YouTubeScene(host, fake, clock, library.Id, user);
+        }
+        catch
+        {
+            await host.DisposeAsync();
+            throw;
+        }
+    }
+
     public static async Task<LibraryView> CreateLibraryAsync(ItemHost host, string name = "YouTube")
     {
-        var response = await host.SendAsync(HttpMethod.Post, "/libraries", new { name, type = LibraryTypeNames.YouTube, folders = Array.Empty<string>() });
+        var response = await host.SendAsync(HttpMethod.Post, "/libraries", new { name, type = "youtube", folders = Array.Empty<string>() });
         return await host.ReadAsync<LibraryView>(response, HttpStatusCode.Created);
     }
 
@@ -282,11 +366,17 @@ internal static class YouTubeHosts
     public static async Task<Guid> UserAsync(ItemHost host, params Guid[] libraries)
     {
         var user = await host.AddUserAsync();
+        await GrantAsync(host, user, libraries);
+        return user;
+    }
+
+    private static async Task GrantAsync(ItemHost host, Guid user, params Guid[] libraries)
+    {
         await using var db = await host.ContextAsync();
         foreach (var library in libraries)
             db.UserLibraryAccess.Add(new UserLibraryAccess { UserId = user, LibraryId = library });
         await db.SaveChangesAsync(Ct);
-        return user;
+        BrowseSeed.InvalidateVisibility(host);
     }
 
     public static async Task ConfigureClientAsync(ItemHost host, string clientId = FakeYouTube.ClientId)
@@ -302,7 +392,7 @@ internal static class YouTubeHosts
     /// <summary>The consent URL of a started link.</summary>
     public static async Task<string> StartLinkAsync(ItemHost host, Guid user)
     {
-        var start = await host.ReadAsync<YouTubeLinkStart>(await host.SendAsync(HttpMethod.Post, "/youtube/account/link", userId: user));
+        var start = await host.ReadAsync<LinkStartAnswer>(await host.SendAsync(HttpMethod.Post, "/youtube/account/link", userId: user));
         return start.Url;
     }
 
@@ -312,40 +402,35 @@ internal static class YouTubeHosts
         var url = await StartLinkAsync(host, user);
         var callback = await host.Client.GetAsync($"/api/v1/youtube/oauth/callback?state={Uri.EscapeDataString(Query(url)["state"])}&code={code}", Ct);
         Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
-        await host.WaitForIdleAsync(JobKinds.YouTubeFeeds);
+        await host.WaitForIdleAsync(YouTubeBackend.FeedsJobKind);
         return callback.Headers.Location!.ToString();
     }
 
-    /// <summary>A stored active link without the consent round trip (token encrypted like the server does).</summary>
-    public static async Task SeedLinkAsync(ItemHost host, Guid user, DateTimeOffset baseline, string refreshToken = "1//fake-rt",
-        string clientId = FakeYouTube.ClientId)
-    {
-        var protector = host.Host.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector(YouTubeAccountService.TokenPurpose);
-        await using var db = await host.ContextAsync();
-        db.YouTubeAccountLinks.Add(new YouTubeAccountLink
-        {
-            UserId = user, RefreshTokenEncrypted = protector.Protect(refreshToken), ClientIdAtLink = clientId, State = YouTubeAccountLink.Active,
-            LinkedAt = baseline, FeedBaselineAt = baseline, Title = "Mein Kanal", TitleRefreshedAt = baseline,
-        });
-        await db.SaveChangesAsync(Ct);
-    }
+    /// <summary>An active link stored directly, only for the view tests of other folders; tests here link through <see cref="LinkAsync"/>.</summary>
+    public static Task SeedLinkAsync(ItemHost host, Guid user, DateTimeOffset linkedAt) => YouTubeBackend.StoreLinkAsync(host, user, linkedAt);
 
-    public static async Task<IReadOnlyDictionary<string, long>> RunFeedsAsync(ItemHost host) =>
-        await host.Host.Services.GetRequiredService<YouTubeFeedsJob>().RunAllAsync(null, Ct);
+    public static async Task<AccountAnswer> AccountAsync(ItemHost host, Guid user) =>
+        await host.ReadAsync<AccountAnswer>(await host.SendAsync(HttpMethod.Get, "/youtube/account", userId: user));
 
     public static async Task<NotificationPage> BoxAsync(ItemHost host, Guid user) =>
         await host.ReadAsync<NotificationPage>(await host.SendAsync(HttpMethod.Get, "/notifications", userId: user));
 
-    public static async Task<YouTubeAccountLink?> LinkRowAsync(ItemHost host, Guid user)
+    /// <summary>Every stored notification as recipient and dedupe key, in that order; all have to be YouTube notifications.</summary>
+    public static async Task<List<(Guid UserId, string DedupeKey)>> NotifiedAsync(ItemHost host)
     {
         await using var db = await host.ContextAsync();
-        return await db.YouTubeAccountLinks.AsNoTracking().SingleOrDefaultAsync(l => l.UserId == user, Ct);
+        var rows = await db.UserNotifications.AsNoTracking().Select(n => new { n.UserId, n.Kind, n.DedupeKey }).ToListAsync(Ct);
+        Assert.All(rows, n => Assert.Equal(YouTubeBackend.NotificationKind, n.Kind));
+        return [.. rows.Select(n => (n.UserId, n.DedupeKey)).OrderBy(n => n.UserId).ThenBy(n => n.DedupeKey, StringComparer.Ordinal)];
     }
 
-    public static async Task<int> CountAsync<T>(ItemHost host, Func<SnugshelfDbContext, IQueryable<T>> rows)
+    /// <summary>The watched states of every source kind, by user, source kind and id.</summary>
+    public static async Task<List<(Guid UserId, string SourceKind, string ExternalId)>> StatesAsync(ItemHost host)
     {
         await using var db = await host.ContextAsync();
-        return await rows(db).CountAsync(Ct);
+        var rows = await db.FeedEntryStates.AsNoTracking().Select(s => new { s.UserId, s.SourceKind, s.ExternalId }).ToListAsync(Ct);
+        return [.. rows.Select(r => (r.UserId, r.SourceKind, r.ExternalId)).OrderBy(r => r.UserId).ThenBy(r => r.SourceKind, StringComparer.Ordinal)
+            .ThenBy(r => r.ExternalId, StringComparer.Ordinal)];
     }
 
     public static string Video(int n) => $"vid{n:D8}";

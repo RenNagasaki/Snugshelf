@@ -144,55 +144,6 @@ public sealed class CollectionExportPart : IUserExportPart
     }
 }
 
-/// <summary>
-/// Data export <c>youTube</c> (D164): <c>link</c> (state, reason, own channel id and title, link time; never the token;
-/// <c>null</c> without a link), <c>mutes</c> (channels whose bell is off) and <c>states</c> (watched state and position per
-/// video). Seen video ids are deduplication data of the notifications and stay out.
-/// </summary>
-public sealed class YouTubeExportPart : IUserExportPart
-{
-    public string Key => "youTube";
-
-    public UserExportPartScope Scope => UserExportPartScope.Full;
-
-    public async Task<JsonNode> ExportAsync(SnugshelfDbContext db, Guid userId, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(db);
-        var link = await db.YouTubeAccountLinks.AsNoTracking().Where(l => l.UserId == userId)
-            .Select(l => new { l.State, l.RelinkReason, l.GoogleChannelId, l.Title, l.LinkedAt, l.NeedsRelinkSince })
-            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        var mutes = await db.YouTubeChannelMutes.AsNoTracking().Where(m => m.UserId == userId).OrderBy(m => m.ChannelId)
-            .Select(m => new { m.ChannelId, m.CreatedAt }).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var states = await db.FeedEntryStates.AsNoTracking()
-            .Where(s => s.UserId == userId && s.SourceKind == TransitionalFeeds.YouTubeSourceKind).OrderBy(s => s.ExternalId)
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return new JsonObject
-        {
-            ["link"] = link is null ? null : new JsonObject
-            {
-                ["state"] = link.State,
-                ["reason"] = link.RelinkReason,
-                ["channelId"] = link.GoogleChannelId,
-                ["title"] = link.Title,
-                ["linkedAt"] = ReviewExportPart.Time(link.LinkedAt),
-                ["needsRelinkSince"] = ReviewExportPart.Time(link.NeedsRelinkSince),
-            },
-            ["mutes"] = new JsonArray([.. mutes.Select(m => (JsonNode?)new JsonObject
-            {
-                ["channelId"] = m.ChannelId,
-                ["createdAt"] = ReviewExportPart.Time(m.CreatedAt),
-            })]),
-            ["states"] = new JsonArray([.. states.Select(s => (JsonNode?)new JsonObject
-            {
-                ["videoId"] = s.ExternalId,
-                ["watchedAt"] = ReviewExportPart.Time(s.WatchedAt),
-                ["positionSeconds"] = s.PositionSeconds,
-                ["updatedAt"] = ReviewExportPart.Time(s.UpdatedAt),
-            })]),
-        };
-    }
-}
-
 /// <summary>Data export <c>avatar</c>: whether the user has an avatar and its file name (the file itself is not part of the export).</summary>
 public sealed class AvatarExportPart : IUserExportPart
 {

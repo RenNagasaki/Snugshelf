@@ -27,17 +27,18 @@ using Snugshelf.Data.Requests;
 using Snugshelf.Data.Social;
 using Snugshelf.Import;
 using Snugshelf.Integrations;
-using Snugshelf.Integrations.YouTube;
 using Snugshelf.Metadata;
 using Snugshelf.Metadata.Anime;
 using Snugshelf.Metadata.Collections;
 using Snugshelf.Metadata.Surprise;
 using Snugshelf.Scanning;
 using Snugshelf.Server.Addons.Api;
+using Snugshelf.Server.Addons.FirstPartyData;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Http;
 using Snugshelf.Server.Addons.Legacy;
 using Snugshelf.Server.Api;
+using Snugshelf.Server.Api.YouTube;
 using Snugshelf.Server.Appearance;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Avatars;
@@ -154,7 +155,6 @@ public static class SnugshelfHost
         services.AddSnugshelfNotifications();
         services.AddSnugshelfSocial();
         services.AddSnugshelfAvatars();
-        services.AddSnugshelfYouTube();
         services.AddSnugshelfCollections();
         services.AddSnugshelfSurprise();
         services.AddSnugshelfAnime();
@@ -168,6 +168,9 @@ public static class SnugshelfHost
 
         // Addons (M8): loader in start step 8a, registries and the core's adapters (ADDONS.md 3, 4).
         services.AddSnugshelfAddons();
+        services.AddYouTubeDataCopy();
+        services.AddSingleton<IYouTubeOldRowsCheck, YouTubeOldRowsCheck>();
+        services.AddSingleton<ILegacyEndpoints, YouTubeLegacyEndpoints>();
         services.AddSnugshelfAddonAdmin();
         services.AddSnugshelfRestart();
 
@@ -301,15 +304,14 @@ public static class SnugshelfHost
         api.MapNotificationEndpoints();
         api.MapAvatarEndpoints();
         api.MapCollectionEndpoints();
-        api.MapYouTubeEndpoints();
+        // Operations of the core API a first-party addon answers (contract 1.8.0).
+        api.MapLegacyEndpoints();
         api.MapFeedEndpoints();
         api.MapSurpriseEndpoints();
         api.MapAdminContentEndpoints();
         api.MapSelfImportEndpoints();
         api.MapClientCatalogueEndpoints();
         api.MapViewEndpoints();
-        // Operations of the core API a first-party addon answers (contract 1.8.0).
-        api.MapLegacyEndpoints();
         // Addon endpoints below /api/v1/addons/<id>/, present once the registries are sealed (start step 15).
         app.MapSnugshelfAddons();
         app.MapOpenApi(ApiPrefix + "/openapi.json").AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Api);

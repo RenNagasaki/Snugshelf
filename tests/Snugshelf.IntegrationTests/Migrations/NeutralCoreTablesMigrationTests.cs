@@ -6,7 +6,6 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Paths;
 using Snugshelf.Data;
 using Snugshelf.Data.Integrations;
@@ -165,7 +164,7 @@ public sealed class NeutralCoreTablesMigrationTests(PostgresFixture postgres)
             var states = await check.FeedEntryStates.AsNoTracking().OrderBy(s => s.ExternalId).ToListAsync(Ct);
             Assert.Equal(
                 [
-                    (harness.PositionStateId, harness.UserId, TransitionalFeeds.YouTubeSourceKind, "AAAAAAAAAA1", (DateTimeOffset?)null, (int?)30, T0.AddHours(1)),
+                    (harness.PositionStateId, harness.UserId, "snugshelf.youtube", "AAAAAAAAAA1", (DateTimeOffset?)null, (int?)30, T0.AddHours(1)),
                     (harness.WatchedStateId, harness.UserId, "snugshelf.youtube", "dQw4w9WgXcQ", (DateTimeOffset?)T0, (int?)212, T0),
                 ],
                 states.Select(s => (s.Id, s.UserId, s.SourceKind, s.ExternalId, s.WatchedAt, s.PositionSeconds, s.UpdatedAt)));
@@ -370,7 +369,7 @@ public sealed class NeutralCoreTablesMigrationTests(PostgresFixture postgres)
                 db.FeedEntryStates.Add(new FeedEntryState { UserId = user.Id, SourceKind = "x.y", ExternalId = "a", UpdatedAt = T0 });
                 break;
             case "state-external-id-length":
-                db.FeedEntryStates.Add(new FeedEntryState { UserId = user.Id, SourceKind = TransitionalFeeds.YouTubeSourceKind, ExternalId = new string('v', 33), UpdatedAt = T0 });
+                db.FeedEntryStates.Add(new FeedEntryState { UserId = user.Id, SourceKind = "snugshelf.youtube", ExternalId = new string('v', 33), UpdatedAt = T0 });
                 break;
             case "feed-source":
                 db.FeedSources.Add(source);

@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
+using Snugshelf.IntegrationTests.Addons;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
@@ -27,7 +27,7 @@ public sealed class FeedTablesTests(PostgresFixture postgres)
 
     private static async Task<Guid> LibraryAsync(ItemHost host, string name)
     {
-        var response = await host.SendAsync(HttpMethod.Post, "/libraries", new { name, type = LibraryTypeNames.YouTube, folders = Array.Empty<string>() });
+        var response = await host.SendAsync(HttpMethod.Post, "/libraries", new { name, type = AddonFixtures.YouTubeType, folders = Array.Empty<string>() });
         return (await host.ReadAsync<LibraryView>(response, HttpStatusCode.Created)).Id;
     }
 
@@ -126,7 +126,7 @@ public sealed class FeedTablesTests(PostgresFixture postgres)
         var other = await host.AddUserAsync();
         var (a, b) = await SourcesAsync(host);
         await AddAsync(host, Follow(user, library, a), Follow(user, library, b), Follow(other, library, a),
-            new FeedEntryState { UserId = user, SourceKind = TransitionalFeeds.YouTubeSourceKind, ExternalId = "AAAAAAAAAA1", UpdatedAt = T0 },
+            new FeedEntryState { UserId = user, SourceKind = AddonFixtures.YouTubeId, ExternalId = "AAAAAAAAAA1", UpdatedAt = T0 },
             new FeedEntryState { UserId = user, SourceKind = "x.y", ExternalId = "e1", UpdatedAt = T0 },
             new FeedEntryState { UserId = other, SourceKind = "x.y", ExternalId = "e1", UpdatedAt = T0 });
 

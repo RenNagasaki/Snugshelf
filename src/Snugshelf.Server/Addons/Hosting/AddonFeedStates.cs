@@ -3,6 +3,7 @@ using Snugshelf.Addons.Abstractions;
 using Snugshelf.Addons.Abstractions.Feeds;
 using Snugshelf.Core.Entities;
 using Snugshelf.Data;
+using Snugshelf.Data.Addons;
 using Snugshelf.Data.Housekeeping;
 
 namespace Snugshelf.Server.Addons.Hosting;
@@ -55,31 +56,41 @@ public sealed class AddonFeedStates(AddonContext context, AddonDbAccess access) 
             ArgumentOutOfRangeException.ThrowIfNegative(position, nameof(positionSeconds));
             ArgumentOutOfRangeException.ThrowIfGreaterThan(position, IAddonFeedStates.MaxPositionSeconds, nameof(positionSeconds));
         }
-        return await access.WriteAsync(async db =>
-        {
-            var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false) : null;
-            await using (own)
-            {
-                var state = await WriteAsync(db, userId, externalId, watched, positionSeconds, cancellationToken).ConfigureAwait(false);
-                if (own is not null && state is not null)
-                    await own.CommitAsync(cancellationToken).ConfigureAwait(false);
-                return state;
-            }
-        }, cancellationToken).ConfigureAwait(false);
+        return await InTransactionAsync(db => WriteAsync(db, userId, externalId, watched, positionSeconds, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<int> DeleteForUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
-        await access.WriteAsync(db => Rows(db, userId).ExecuteDeleteAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+        await DeleteAsync(db => Rows(db, userId).ExecuteDeleteAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
 
     public async Task<int> DeleteOlderThanAsync(DateTimeOffset before, int limit = IAddonFeedStates.MaxPageSize, CancellationToken cancellationToken = default)
     {
         CheckLimit(limit);
         var addonId = context.Id;
-        var batch = await access.WriteAsync(
+        var batch = await DeleteAsync(
             db => HousekeepingDelete.BatchAsync(db.FeedEntryStates, s => s.SourceKind == addonId && s.UpdatedAt < before, limit, cancellationToken),
             cancellationToken).ConfigureAwait(false);
         return batch.Deleted;
     }
+
+    private Task<T> DeleteAsync<T>(Func<SnugshelfDbContext, Task<T>> delete, CancellationToken cancellationToken) =>
+        InTransactionAsync(async db =>
+        {
+            await AddonRowLock.TakeAsync(db, context.Id, cancellationToken).ConfigureAwait(false);
+            return await delete(db).ConfigureAwait(false);
+        }, cancellationToken);
+
+    private Task<T> InTransactionAsync<T>(Func<SnugshelfDbContext, Task<T>> write, CancellationToken cancellationToken) =>
+        access.WriteAsync(async db =>
+        {
+            var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false) : null;
+            await using (own)
+            {
+                var result = await write(db).ConfigureAwait(false);
+                if (own is not null)
+                    await own.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return result;
+            }
+        }, cancellationToken);
 
     private async Task<AddonFeedState?> WriteAsync(SnugshelfDbContext db, Guid userId, string externalId, bool? watched, int? positionSeconds,
         CancellationToken cancellationToken)

@@ -288,7 +288,7 @@ public sealed class UserDeletingTests(PostgresFixture postgres)
         var context = new UserDeletionContext(scene.UserId, scene.Host.AdminId, false,
             scene.Host.Host.Services.GetRequiredService<IPseudonymizer>(), DateTimeOffset.UtcNow);
 
-        await Assert.Single(scene.Callbacks.Callbacks).OnUserDeletingAsync(db, context, Ct);
+        await Assert.Single(scene.Callbacks.Callbacks, c => c.AddonId != AddonFixtures.YouTubeId).OnUserDeletingAsync(db, context, Ct);
         var tracked = db.ChangeTracker.Entries().Select(e => e.Entity).ToList();
         mark.Reason = "changed after the callback";
         await db.SaveChangesAsync(Ct);

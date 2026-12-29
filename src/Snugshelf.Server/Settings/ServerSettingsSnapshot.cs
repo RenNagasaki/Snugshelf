@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Loading;
@@ -13,8 +12,8 @@ namespace Snugshelf.Server.Settings;
 /// Server settings that every response needs (the CSP of <c>SecurityHeaders</c>), read once from the DB and then kept
 /// in memory. <see cref="ServerSettingsService.ReplaceAsync"/> calls <see cref="Set"/> after it saved. Without a database
 /// (OpenAPI export) or while the read fails (not migrated yet) the default <c>true</c> applies and nothing is cached.
-/// <see cref="ContentSecurityPolicyAsync"/> adds what the libraries need (YouTube D155, <c>AddLibraryCspSource</c> of
-/// enabled addons): a library being deleted does not count, and <see cref="RefreshLibrarySourcesAsync"/> runs after
+/// <see cref="ContentSecurityPolicyAsync"/> adds what the libraries need (<c>AddLibraryCspSource</c> of enabled
+/// addons): a library being deleted does not count, and <see cref="RefreshLibrarySourcesAsync"/> runs after
 /// create, delete and cancel-delete of a library and after an addon was enabled or disabled.
 /// </summary>
 public sealed class ServerSettingsSnapshot(IServiceProvider services)
@@ -60,7 +59,7 @@ public sealed class ServerSettingsSnapshot(IServiceProvider services)
         if (policies is null || policies.Read < Volatile.Read(ref _required) || policies.Unsealed is { IsSealed: true })
             policies = await ReadPoliciesAsync(Interlocked.Increment(ref _reads), cancellationToken).ConfigureAwait(false);
         if (policies is null)
-            return SnugshelfSecurity.ContentSecurityPolicyFor(trailers, youTubeLibrary: false);
+            return SnugshelfSecurity.ContentSecurityPolicyFor(trailers);
         return trailers ? policies.WithTrailers : policies.WithoutTrailers;
     }
 
@@ -106,11 +105,10 @@ public sealed class ServerSettingsSnapshot(IServiceProvider services)
                     .ToListAsync(cancellationToken).ConfigureAwait(false);
             }
             var sources = registry is null || !isSealed ? [] : await AddonSourcesAsync(registry, types, cancellationToken).ConfigureAwait(false);
-            var youTube = types.Contains(LibraryTypeNames.YouTube);
             return new LibraryPolicies(read, Policy(trailers: true), Policy(trailers: false), isSealed ? null : registry);
 
             string Policy(bool trailers) =>
-                SnugshelfSecurity.WithSources(SnugshelfSecurity.ContentSecurityPolicyFor(trailers, youTube), sources);
+                SnugshelfSecurity.WithSources(SnugshelfSecurity.ContentSecurityPolicyFor(trailers), sources);
         }
 #pragma warning disable CA1031 // A header must never turn a response into a 500; the next request reads again.
         catch (Exception)

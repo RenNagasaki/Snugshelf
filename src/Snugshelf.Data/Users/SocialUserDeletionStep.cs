@@ -7,7 +7,7 @@ namespace Snugshelf.Data.Users;
 /// <summary>
 /// Deletion table (ARCHITECTURE section 7, D37, D155, D160, D164): reviews, recommendations sent and received,
 /// notifications, the YouTube account link with its mutes, seen video ids, feed entry states of every source kind and
-/// feed follows (the YouTube token is revoked after the commit by the YouTube module's own step), personal collections
+/// feed follows (the addon <c>snugshelf.youtube</c> revokes the token after the commit), personal collections
 /// and blocks in both directions go with the user; <c>ItemCollection.AddedByUserId</c> of shared collections is nulled
 /// (the membership stays).
 /// </summary>

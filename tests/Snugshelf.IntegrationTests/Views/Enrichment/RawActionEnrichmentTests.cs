@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Integrations.YouTube;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;

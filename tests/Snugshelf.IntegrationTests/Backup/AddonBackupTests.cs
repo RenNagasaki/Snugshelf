@@ -136,7 +136,7 @@ public sealed class AddonBackupTests(PostgresFixture postgres) : IDisposable
         {
             var states = await context.AddonStates.AsNoTracking().OrderBy(a => a.AddonId)
                 .Select(a => new { a.AddonId, a.InstalledVersion }).ToListAsync(Ct);
-            Assert.Equal([new { AddonId = "org.example.a", InstalledVersion = "1.0.0" }, new { AddonId = "snugshelf.video", InstalledVersion = video }], states);
+            Assert.Equal([new { AddonId = "org.example.a", InstalledVersion = "1.0.0" }, .. AddonFixtures.FirstPartyIds.Select(id => new { AddonId = id, InstalledVersion = video })], states);
             var data = await context.AddonData.AsNoTracking().OrderBy(d => d.AddonId)
                 .Select(d => new { d.AddonId, d.Key, d.Value }).ToListAsync(Ct);
             Assert.Equal([new { AddonId = "org.example.a", Key = "count", Value = "7" }, new { AddonId = "snugshelf.video", Key = "watched", Value = "\"video\"" }], data);

@@ -22,7 +22,6 @@ public sealed class NotificationTextsTests : IAsyncDisposable
     {
         Assert.Equal("Erfüllte Anfragen", _texts.Label(NotificationKinds.RequestAvailable, "de"));
         Assert.Equal("Fulfilled requests", _texts.Label(NotificationKinds.RequestAvailable, "en"));
-        Assert.Equal("New YouTube videos", _texts.Label(NotificationKinds.YouTubeVideo, "en"));
         Assert.Equal("Neue Feed-Einträge", _texts.Label(NotificationKinds.FeedEntry, "de"));
         Assert.Equal("New feed entries", _texts.Label(NotificationKinds.FeedEntry, "en"));
     }

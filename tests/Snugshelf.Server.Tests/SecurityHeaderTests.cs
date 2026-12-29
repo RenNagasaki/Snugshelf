@@ -133,9 +133,9 @@ public sealed class SecurityHeaderTests
     [InlineData(true, false, true, false)]
     [InlineData(false, true, true, true)]
     [InlineData(true, true, true, true)]
-    public void The_youtube_sources_follow_the_library_flag(bool trailers, bool youTubeLibrary, bool frame, bool thumbnails)
+    public void The_youtube_sources_apply_only_with_a_library(bool trailers, bool youTubeLibrary, bool frame, bool thumbnails)
     {
-        var directives = Directives(SnugshelfSecurity.ContentSecurityPolicyFor(trailers, youTubeLibrary));
+        var directives = Directives(Policy(trailers, youTubeLibrary));
 
         Assert.Equal(frame ? [YouTube] : null, directives.GetValueOrDefault("frame-src"));
         Assert.Equal(thumbnails ? ["'self'", "data:", "blob:", "https://i.ytimg.com", "https://yt3.ggpht.com", "https://yt3.googleusercontent.com"] : ["'self'", "data:", "blob:"], directives["img-src"]);
@@ -144,7 +144,7 @@ public sealed class SecurityHeaderTests
         Assert.Equal(["'none'"], directives["frame-ancestors"]);
     }
 
-    /// <summary>The whole policy per combination, written out: a server without addon sources sends exactly these bytes.</summary>
+    /// <summary>The whole policy per combination, written out: the server sends exactly these bytes.</summary>
     [Theory]
     [InlineData(false, false,
         "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")]
@@ -153,19 +153,27 @@ public sealed class SecurityHeaderTests
     [InlineData(false, true, YouTubePolicy)]
     [InlineData(true, true, YouTubePolicy)]
     public void The_policy_is_pinned_for_every_combination_of_trailers_and_youtube_library(bool trailers, bool youTubeLibrary, string expected) =>
-        Assert.Equal(expected, SnugshelfSecurity.ContentSecurityPolicyFor(trailers, youTubeLibrary));
+        Assert.Equal(expected, Policy(trailers, youTubeLibrary));
+
+    /// <summary>What <c>snugshelf.youtube</c> declares for its library type, in its order.</summary>
+    private static readonly AddonCspSource[] YouTubeSources =
+    [
+        new(AddonCspDirective.ImgSrc, "i.ytimg.com"), new(AddonCspDirective.ImgSrc, "yt3.ggpht.com"), new(AddonCspDirective.ImgSrc, "yt3.googleusercontent.com"),
+        new(AddonCspDirective.FrameSrc, "www.youtube-nocookie.com"),
+    ];
+
+    private static string Policy(bool trailers, bool youTubeLibrary) =>
+        SnugshelfSecurity.WithSources(SnugshelfSecurity.ContentSecurityPolicyFor(trailers), youTubeLibrary ? YouTubeSources : []);
 
     private const string YouTubePolicy =
         "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; media-src 'self' blob:; connect-src 'self'; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com";
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public void Without_a_source_the_policy_stays_the_same(bool trailers, bool youTubeLibrary)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Without_a_source_the_policy_stays_the_same(bool trailers)
     {
-        var policy = SnugshelfSecurity.ContentSecurityPolicyFor(trailers, youTubeLibrary);
+        var policy = SnugshelfSecurity.ContentSecurityPolicyFor(trailers);
 
         Assert.Equal(policy, SnugshelfSecurity.WithSources(policy, []));
     }

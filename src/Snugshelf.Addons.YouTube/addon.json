@@ -1,0 +1,56 @@
+{
+  "id": "snugshelf.youtube",
+  "version": "0.1.0",
+  "contract": ">=1.8 <2",
+  "minServerVersion": "0.0.1",
+  "entry": { "assembly": "Snugshelf.Addons.YouTube.dll", "type": "Snugshelf.Addons.YouTube.YouTubeAddon" },
+  "publisher": "Snugshelf",
+  "license": "AGPL-3.0-only",
+  "source": "https://github.com/RenNagasaki/Snugshelf",
+  "names": { "en": "YouTube libraries", "de": "YouTube-Bibliotheken" },
+  "descriptions": {
+    "en": "Libraries with the subscriptions, new videos and playlists of your linked YouTube account.",
+    "de": "Bibliotheken mit den Abos, neuen Videos und Playlists deines verkn\u00fcpften YouTube-Kontos."
+  },
+  "contributes": {
+    "libraryTypes": ["youtube"],
+    "engines": ["youtube-embed"],
+    "csp": [
+      "img-src i.ytimg.com",
+      "img-src yt3.ggpht.com",
+      "img-src yt3.googleusercontent.com",
+      "frame-src www.youtube-nocookie.com"
+    ],
+    "legacyOperations": [
+      "getYouTubeSettings",
+      "setYouTubeSettings",
+      "getYouTubeAccount",
+      "startYouTubeAccountLink",
+      "unlinkYouTubeAccount",
+      "youTubeOAuthCallback",
+      "getYouTubeLibrary",
+      "listYouTubeSubscriptions",
+      "setYouTubeChannelBell",
+      "listYouTubeChannelUploads",
+      "listYouTubeVideos",
+      "listYouTubePlaylists",
+      "getYouTubePlaylist",
+      "getYouTubeVideo",
+      "getNextYouTubeVideo",
+      "setYouTubeVideoState"
+    ],
+    "locks": ["account"],
+    "auditKinds": ["account-linked", "account-relinked", "account-unlinked"],
+    "jobs": ["feeds", "notification-check"],
+    "timers": ["feeds", "notification-check"],
+    "steps": ["retention"],
+    "notificationKinds": ["video"],
+    "routes": [
+      "library/{libraryId:guid}/videos",
+      "library/{libraryId:guid}/channel/{channelId}",
+      "library/{libraryId:guid}/playlist/{playlistId}"
+    ],
+    "settingsTabs": ["youtube"]
+  },
+  "storeSchemaVersion": 1
+}

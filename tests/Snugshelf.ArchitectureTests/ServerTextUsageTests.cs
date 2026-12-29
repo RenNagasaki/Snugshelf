@@ -8,15 +8,12 @@ namespace Snugshelf.ArchitectureTests;
 /// IL of a non-test Snugshelf assembly. A default problem text <c>problems.&lt;code&gt;</c> is looked up by code
 /// (<c>LocalizedProblems</c>), so it counts as used when its code is a line of <c>ProblemCodes.inventory.txt</c> and itself
 /// a literal; any other <c>problems.</c> key (a site key, <c>problems.http</c>) only as the complete literal (D173).
-/// <c>library_types.&lt;name&gt;</c> keys count when the library type name is a literal (<c>LibraryTypeListing</c>). Provider
-/// label keys (<c>metadata_providers.</c>, <c>catalogue_providers.</c>, <c>catalogue_lists.</c>, <c>catalogue_groups.</c>)
+/// Provider label keys (<c>metadata_providers.</c>, <c>catalogue_providers.</c>, <c>catalogue_lists.</c>, <c>catalogue_groups.</c>)
 /// are composed at run time from a built-in provider's id and the label keys it declares (D169), so the IL scan cannot
 /// see them and skips them.
 /// </summary>
 public sealed class ServerTextUsageTests
 {
-    private const string LibraryTypePrefix = "library_types.";
-
     private static readonly string[] ProviderLabelPrefixes = ["metadata_providers.", "catalogue_providers.", "catalogue_lists.", "catalogue_groups."];
 
     [Fact]
@@ -34,9 +31,9 @@ public sealed class ServerTextUsageTests
         string[] keys =
         [
             "problems.listed.code", "problems.unlisted.code", "problems.listed.code.site_variant", "problems.listed.code.other_variant",
-            "problems.http", "library_types.books", "view.core.title",
+            "problems.http", "view.core.title",
         ];
-        HashSet<string> literals = ["listed.code", "unlisted.code", "problems.listed.code.site_variant", "problems.http", "books", "view.core.title"];
+        HashSet<string> literals = ["listed.code", "unlisted.code", "problems.listed.code.site_variant", "problems.http", "view.core.title"];
 
         Assert.Equal(["problems.listed.code.other_variant", "problems.unlisted.code"], UnusedKeys(keys, literals, new HashSet<string>(["listed.code"], StringComparer.Ordinal)));
     }
@@ -60,8 +57,6 @@ public sealed class ServerTextUsageTests
     {
         if (key.StartsWith(ProblemTexts.Prefix, StringComparison.Ordinal) && inventory.Contains(key[ProblemTexts.Prefix.Length..]))
             return literals.Contains(key[ProblemTexts.Prefix.Length..]);
-        if (key.StartsWith(LibraryTypePrefix, StringComparison.Ordinal) && literals.Contains(key[LibraryTypePrefix.Length..]))
-            return true;
         return literals.Contains(key);
     }
 }

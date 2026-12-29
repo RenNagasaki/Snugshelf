@@ -8,7 +8,10 @@ export type NotificationPrefs = components['schemas']['NotificationPrefsView'];
 export const notificationEvent = 'notification';
 export const notificationPrefsEvent = 'notification-prefs';
 
-export const notificationKinds = ['recommendation', 'request-available', 'episode-on-shelf', 'episode-aired', 'feed-entry', 'youtube-video'] as const;
+export const notificationKinds = ['recommendation', 'request-available', 'episode-on-shelf', 'episode-aired', 'feed-entry'] as const;
+
+/** Kind of the first-party addon `snugshelf.youtube`: its line and switch label come from the server like those of every addon kind. */
+export const youTubeVideoKind = 'snugshelf.youtube:video';
 
 export type NotificationKind = (typeof notificationKinds)[number];
 
@@ -49,11 +52,10 @@ function libraryTargetLink(view: NotificationView, hidden: ReadonlySet<string>):
 }
 
 function targetLink(view: NotificationView, hidden: ReadonlySet<string>): NotificationLink {
-  if (!isNotificationKind(view.kind) || view.kind === 'feed-entry') return libraryTargetLink(view, hidden);
-  if (view.kind === 'youtube-video') {
-    const videoId = view.details.videoId;
-    return view.target.libraryId !== null && videoId ? { to: 'youtubeVideo', libraryId: view.target.libraryId, videoId } : null;
+  if (view.kind === youTubeVideoKind && view.target.libraryId !== null && view.details.videoId) {
+    return { to: 'youtubeVideo', libraryId: view.target.libraryId, videoId: view.details.videoId };
   }
+  if (!isNotificationKind(view.kind) || view.kind === 'feed-entry') return libraryTargetLink(view, hidden);
   if (view.target.itemId !== null) return { to: 'item', id: view.target.itemId };
   if (view.target.kind !== null && view.target.catalogueId !== null) return { to: 'discover', kind: view.target.kind, catalogueId: view.target.catalogueId };
   return null;

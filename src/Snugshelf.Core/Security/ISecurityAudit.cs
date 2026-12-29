@@ -106,7 +106,10 @@ public readonly partial record struct SecurityAuditKind
     /// <summary>An admin asked for a restart (<c>POST /admin/restart</c>).</summary>
     public static SecurityAuditKind ServerRestarted { get; } = new(nameof(ServerRestarted));
 
-    /// <summary>A user linked a YouTube account for the first time (D164), <c>Detail</c> without token content.</summary>
+    /// <summary>
+    /// A user linked a YouTube account for the first time. Written only by images before the addon <c>snugshelf.youtube</c>,
+    /// like the two kinds below; the names stay because stored entries are parsed by name.
+    /// </summary>
     public static SecurityAuditKind YouTubeAccountLinked { get; } = new(nameof(YouTubeAccountLinked));
 
     /// <summary>A user linked the YouTube account again (new refresh token), <c>Detail.previousState</c>.</summary>

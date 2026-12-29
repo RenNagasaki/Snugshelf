@@ -1,7 +1,6 @@
 using System.Net;
 using Snugshelf.Core.Data;
 using Microsoft.EntityFrameworkCore;
-using Snugshelf.Integrations.YouTube;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
@@ -18,28 +17,6 @@ public sealed class YouTubeLibraryTests(PostgresFixture postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private sealed record Scene(ItemHost Host, FakeYouTube Fake, Microsoft.Extensions.Time.Testing.FakeTimeProvider Clock, Guid Library, Guid User) : IAsyncDisposable
-    {
-        public ValueTask DisposeAsync() => Host.DisposeAsync();
-
-        public string Path(string rest) => $"/youtube/libraries/{Library}{rest}";
-
-        public async Task<T> GetAsync<T>(string rest) => await Host.ReadAsync<T>(await Host.SendAsync(HttpMethod.Get, Path(rest), userId: User));
-
-        public Task<HttpResponseMessage> SendAsync(HttpMethod method, string rest, object? body = null) => Host.SendAsync(method, Path(rest), body, User);
-    }
-
-    private async Task<Scene> StartSceneAsync(DatabaseKind kind, FakeYouTube fake)
-    {
-        var clock = Clock();
-        var host = await StartAsync(kind, postgres, fake, clock);
-        var library = await CreateLibraryAsync(host);
-        var user = await UserAsync(host, library.Id);
-        await ConfigureClientAsync(host);
-        await SeedLinkAsync(host, user, Start.AddDays(-1));
-        return new Scene(host, fake, clock, library.Id, user);
-    }
-
     private static FakeYouTube Subscribed(params string[] channels) =>
         new() { Subscriptions = [.. channels.Select((c, i) => new FakeYouTube.Subscription(c, $"Kanal {i}", Start.AddYears(-1)))] };
 
@@ -48,25 +25,25 @@ public sealed class YouTubeLibraryTests(PostgresFixture postgres)
     public async Task Subscriptions_are_read_with_the_bearer_token_only_and_cached_for_ten_minutes(DatabaseKind kind)
     {
         var fake = new FakeYouTube { Subscriptions = [new(ChannelB, "Zebra", Start), new(ChannelA, "anker", Start)] };
-        await using var scene = await StartSceneAsync(kind, fake);
+        await using var scene = await LinkedSceneAsync(kind, postgres, fake);
 
-        var first = await scene.GetAsync<YouTubeSubscriptionPage>("/channels");
-        scene.Clock.Advance(TimeSpan.FromMinutes(9));
-        await scene.GetAsync<YouTubeSubscriptionPage>("/channels");
+        var first = await scene.GetAsync<SubscriptionPageAnswer>("/channels");
+        YouTubeBackend.MoveClock(scene.Clock, TimeSpan.FromMinutes(9));
+        await scene.GetAsync<SubscriptionPageAnswer>("/channels");
         var cached = fake.DataCallsTo("subscriptions");
-        scene.Clock.Advance(TimeSpan.FromMinutes(1));
-        await scene.GetAsync<YouTubeSubscriptionPage>("/channels");
+        YouTubeBackend.MoveClock(scene.Clock, TimeSpan.FromMinutes(1));
+        await scene.GetAsync<SubscriptionPageAnswer>("/channels");
 
         Assert.Equal(
         [
-            new YouTubeSubscriptionView(ChannelA, "anker", $"https://yt3.ggpht.com/{ChannelA}=s800", true),
-            new YouTubeSubscriptionView(ChannelB, "Zebra", $"https://yt3.ggpht.com/{ChannelB}=s800", true),
+            new SubscriptionAnswer(ChannelA, "anker", $"https://yt3.ggpht.com/{ChannelA}=s800", true),
+            new SubscriptionAnswer(ChannelB, "Zebra", $"https://yt3.ggpht.com/{ChannelB}=s800", true),
         ], first.Items);
         Assert.False(first.Truncated);
         Assert.Equal((1, 2), (cached, fake.DataCallsTo("subscriptions")));
         Assert.All(fake.DataCalls, c => Assert.Equal("Bearer " + fake.AccessToken, c.Headers["Authorization"]));
         Assert.All(fake.DataCalls, c => Assert.False(c.Headers.ContainsKey("X-Goog-Api-Key")));
-        Assert.Single(fake.Calls, c => c.Url == YouTubeApi.TokenUrl);
+        Assert.Single(fake.Calls, c => c.Url == FakeYouTube.TokenUrl);
     }
 
     [Theory]
@@ -74,19 +51,19 @@ public sealed class YouTubeLibraryTests(PostgresFixture postgres)
     public async Task The_quota_stop_answers_409_and_sends_nothing_until_the_reset(DatabaseKind kind)
     {
         var fake = Subscribed(ChannelA);
+        await using var scene = await LinkedSceneAsync(kind, postgres, fake);
         fake.QuotaExceeded = true;
-        await using var scene = await StartSceneAsync(kind, fake);
 
         var stopped = await scene.SendAsync(HttpMethod.Get, "/playlists");
         var calls = fake.DataCalls.Count;
         fake.QuotaExceeded = false;
         var still = await scene.SendAsync(HttpMethod.Get, "/channels");
         var blocked = fake.DataCalls.Count;
-        scene.Clock.SetUtcNow(new DateTimeOffset(2026, 12, 17, 8, 0, 0, TimeSpan.Zero));
+        YouTubeBackend.MoveClock(scene.Clock, new DateTimeOffset(2026, 12, 17, 8, 0, 0, TimeSpan.Zero));
         var after = await scene.SendAsync(HttpMethod.Get, "/channels");
 
-        Assert.Equal((HttpStatusCode.Conflict, YouTubeErrors.QuotaExceeded), (stopped.StatusCode, await ItemHost.CodeAsync(stopped)));
-        Assert.Equal((HttpStatusCode.Conflict, YouTubeErrors.QuotaExceeded), (still.StatusCode, await ItemHost.CodeAsync(still)));
+        Assert.Equal((HttpStatusCode.Conflict, YouTubeCodes.QuotaExceeded), (stopped.StatusCode, await ItemHost.CodeAsync(stopped)));
+        Assert.Equal((HttpStatusCode.Conflict, YouTubeCodes.QuotaExceeded), (still.StatusCode, await ItemHost.CodeAsync(still)));
         Assert.Equal((1, 1, HttpStatusCode.OK), (calls, blocked, after.StatusCode));
     }
 
@@ -94,18 +71,18 @@ public sealed class YouTubeLibraryTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task The_bell_works_only_for_a_subscribed_channel_and_shows_in_the_list(DatabaseKind kind)
     {
-        await using var scene = await StartSceneAsync(kind, Subscribed(ChannelA));
+        await using var scene = await LinkedSceneAsync(kind, postgres, Subscribed(ChannelA));
 
-        var off = await scene.Host.ReadAsync<YouTubeSubscriptionView>(await scene.SendAsync(HttpMethod.Put, $"/channels/{ChannelA}/bell", new { on = false }));
+        var off = await scene.Host.ReadAsync<SubscriptionAnswer>(await scene.SendAsync(HttpMethod.Put, $"/channels/{ChannelA}/bell", new { on = false }));
         var twice = await scene.SendAsync(HttpMethod.Put, $"/channels/{ChannelA}/bell", new { on = false });
         var foreign = await scene.SendAsync(HttpMethod.Put, $"/channels/{ChannelB}/bell", new { on = false });
-        var list = await scene.GetAsync<YouTubeSubscriptionPage>("/channels");
+        var list = await scene.GetAsync<SubscriptionPageAnswer>("/channels");
 
         Assert.Equal((ChannelA, false), (off.ChannelId, off.Bell));
         Assert.Equal(HttpStatusCode.OK, twice.StatusCode);
-        Assert.Equal((HttpStatusCode.NotFound, YouTubeErrors.NotSubscribed), (foreign.StatusCode, await ItemHost.CodeAsync(foreign)));
+        Assert.Equal((HttpStatusCode.NotFound, YouTubeCodes.NotSubscribed), (foreign.StatusCode, await ItemHost.CodeAsync(foreign)));
         Assert.False(Assert.Single(list.Items).Bell);
-        Assert.Equal(1, await CountAsync(scene.Host, db => db.YouTubeChannelMutes));
+        Assert.Equal([new StoredMute(scene.User, ChannelA)], await YouTubeBackend.MutesAsync(scene.Host));
     }
 
     [Theory]
@@ -117,24 +94,24 @@ public sealed class YouTubeLibraryTests(PostgresFixture postgres)
         fake.Feed(ChannelA, "Werkstatt", null, ("AAAAAAAAAA1", "Eins", Start.AddHours(-3)), ("AAAAAAAAAA2", "Zwei", Start.AddHours(-2)), ("AAAAAAAAAA3", "Drei", Start.AddHours(-1)));
         foreach (var channel in channels)
             fake.Feed(channel, "K", null);
-        await using var scene = await StartSceneAsync(kind, fake);
+        await using var scene = await LinkedSceneAsync(kind, postgres, fake);
 
-        var cold = await scene.GetAsync<YouTubeFeedPage>("/videos?limit=2");
+        var cold = await scene.GetAsync<FeedPageAnswer>("/videos?limit=2");
         var inline = fake.FeedCalls.Count;
-        var warm = await scene.GetAsync<YouTubeFeedPage>("/videos?limit=2");
-        scene.Clock.Advance(TimeSpan.FromMinutes(31));
+        var warm = await scene.GetAsync<FeedPageAnswer>("/videos?limit=2");
+        YouTubeBackend.MoveClock(scene.Clock, TimeSpan.FromMinutes(31));
         fake.Feed(ChannelA, "Werkstatt", null, ("AAAAAAAAAA4", "Vier", Start), ("AAAAAAAAAA3", "Drei", Start.AddHours(-1)), ("AAAAAAAAAA2", "Zwei", Start.AddHours(-2)),
             ("AAAAAAAAAA1", "Eins", Start.AddHours(-3)));
-        await scene.GetAsync<YouTubeFeedPage>("/videos?limit=2");
-        var next = await scene.GetAsync<YouTubeFeedPage>($"/videos?limit=2&before={Uri.EscapeDataString(warm.NextBefore!)}");
+        await scene.GetAsync<FeedPageAnswer>("/videos?limit=2");
+        var next = await scene.GetAsync<FeedPageAnswer>($"/videos?limit=2&before={Uri.EscapeDataString(warm.NextBefore!)}");
         var invalid = await scene.SendAsync(HttpMethod.Get, "/videos?before=garbage");
 
-        Assert.Equal((YouTubeLibraryService.InlineFeedFetches, true), (inline, cold.Partial));
+        Assert.Equal((20, true), (inline, cold.Partial));
         Assert.Equal(["AAAAAAAAAA3", "AAAAAAAAAA2"], warm.Items.Select(v => v.VideoId));
         Assert.False(warm.Partial);
         Assert.Equal(["AAAAAAAAAA1"], next.Items.Select(v => v.VideoId));
         Assert.Null(next.NextBefore);
-        Assert.Equal((HttpStatusCode.BadRequest, YouTubeErrors.CursorInvalid), (invalid.StatusCode, await ItemHost.CodeAsync(invalid)));
+        Assert.Equal((HttpStatusCode.BadRequest, YouTubeCodes.CursorInvalid), (invalid.StatusCode, await ItemHost.CodeAsync(invalid)));
     }
 
     [Theory]
@@ -150,26 +127,26 @@ public sealed class YouTubeLibraryTests(PostgresFixture postgres)
             new("vid00000004", "Zwei", Start.AddDays(-1)),
         ]);
         fake.Uploads[ChannelA] = [new("vid00000011", "Alt", Start.AddDays(-9)), new("vid00000012", "Neu", Start.AddDays(-1)), new("vid00000013", "Mitte", Start.AddDays(-5))];
-        await using var scene = await StartSceneAsync(kind, fake);
+        await using var scene = await LinkedSceneAsync(kind, postgres, fake);
 
-        var playlists = await scene.GetAsync<YouTubePlaylistSummaryPage>("/playlists");
-        var playlist = await scene.GetAsync<YouTubePlaylistDetail>("/playlists/PLmine");
+        var playlists = await scene.GetAsync<PlaylistPageAnswer>("/playlists");
+        var playlist = await scene.GetAsync<PlaylistAnswer>("/playlists/PLmine");
         var foreign = await scene.SendAsync(HttpMethod.Get, "/playlists/PLforeign");
-        var uploads = await scene.GetAsync<YouTubeChannelUploads>($"/channels/{ChannelA}/videos");
-        scene.Clock.Advance(TimeSpan.FromMinutes(59));
-        await scene.GetAsync<YouTubeChannelUploads>($"/channels/{ChannelA}/videos");
+        var uploads = await scene.GetAsync<UploadsAnswer>($"/channels/{ChannelA}/videos");
+        YouTubeBackend.MoveClock(scene.Clock, TimeSpan.FromMinutes(59));
+        await scene.GetAsync<UploadsAnswer>($"/channels/{ChannelA}/videos");
         var cachedItems = fake.DataCallsTo("playlistItems");
-        scene.Clock.Advance(TimeSpan.FromMinutes(1));
-        await scene.GetAsync<YouTubeChannelUploads>($"/channels/{ChannelA}/videos");
+        YouTubeBackend.MoveClock(scene.Clock, TimeSpan.FromMinutes(1));
+        await scene.GetAsync<UploadsAnswer>($"/channels/{ChannelA}/videos");
         var notSubscribed = await scene.SendAsync(HttpMethod.Get, $"/channels/{ChannelB}/videos");
 
         Assert.Equal([("PLmine", "Später", 4)], playlists.Items.Select(p => (p.PlaylistId, p.Title, p.ItemCount)));
         Assert.Equal([("vid00000001", 0), ("vid00000004", 1)], playlist.Items.Select(v => (v.VideoId, v.Position!.Value)));
-        Assert.Equal((HttpStatusCode.NotFound, YouTubeErrors.PlaylistNotFound), (foreign.StatusCode, await ItemHost.CodeAsync(foreign)));
+        Assert.Equal((HttpStatusCode.NotFound, YouTubeCodes.PlaylistNotFound), (foreign.StatusCode, await ItemHost.CodeAsync(foreign)));
         Assert.Equal(["vid00000012", "vid00000013", "vid00000011"], uploads.Items.Select(v => v.VideoId));
         Assert.Equal(("Kanal 0", true, null), (uploads.Title, uploads.Bell, uploads.NextPage));
         Assert.Equal((2, 3), (cachedItems, fake.DataCallsTo("playlistItems")));
-        Assert.Equal((HttpStatusCode.NotFound, YouTubeErrors.NotSubscribed), (notSubscribed.StatusCode, await ItemHost.CodeAsync(notSubscribed)));
+        Assert.Equal((HttpStatusCode.NotFound, YouTubeCodes.NotSubscribed), (notSubscribed.StatusCode, await ItemHost.CodeAsync(notSubscribed)));
     }
 
     [Theory]
@@ -179,13 +156,13 @@ public sealed class YouTubeLibraryTests(PostgresFixture postgres)
         var fake = Subscribed(ChannelA);
         fake.Feed(ChannelA, "Werkstatt", null, ("vid00000005", "Fünf", Start.AddHours(-1)), ("vid00000004", "Vier", Start.AddHours(-2)), ("vid00000003", "Drei", Start.AddHours(-3)));
         fake.Playlists["PLmine"] = new FakeYouTube.Playlist("Liste", [new("vid00000001", "Eins", Start), new("vid00000002", "Zwei", Start), new("vid00000001", "Eins", Start)]);
-        await using var scene = await StartSceneAsync(kind, fake);
+        await using var scene = await LinkedSceneAsync(kind, postgres, fake);
         Assert.Equal(HttpStatusCode.OK, (await scene.SendAsync(HttpMethod.Put, "/videos/vid00000004/state", new { watched = true })).StatusCode);
 
-        var fromFeed = await scene.GetAsync<YouTubeVideoView>("/videos/vid00000005/next?from=feed");
+        var fromFeed = await scene.GetAsync<VideoAnswer>("/videos/vid00000005/next?from=feed");
         var feedEnd = await scene.SendAsync(HttpMethod.Get, "/videos/vid00000003/next?from=feed");
         var notInFeed = await scene.SendAsync(HttpMethod.Get, "/videos/vid00000009/next?from=feed");
-        var fromPlaylist = await scene.GetAsync<YouTubeVideoView>("/videos/vid00000001/next?from=playlist:PLmine&position=0");
+        var fromPlaylist = await scene.GetAsync<VideoAnswer>("/videos/vid00000001/next?from=playlist:PLmine&position=0");
         var playlistEnd = await scene.SendAsync(HttpMethod.Get, "/videos/vid00000001/next?from=playlist:PLmine&position=2");
         var unsubscribed = await scene.SendAsync(HttpMethod.Get, $"/videos/vid00000005/next?from=channel:{ChannelB}");
         var foreignPlaylist = await scene.SendAsync(HttpMethod.Get, "/videos/vid00000005/next?from=playlist:PLforeign");
@@ -195,9 +172,9 @@ public sealed class YouTubeLibraryTests(PostgresFixture postgres)
         Assert.Equal((HttpStatusCode.NoContent, HttpStatusCode.NoContent), (feedEnd.StatusCode, notInFeed.StatusCode));
         Assert.Equal(("vid00000002", 1), (fromPlaylist.VideoId, fromPlaylist.Position));
         Assert.Equal(HttpStatusCode.NoContent, playlistEnd.StatusCode);
-        Assert.Equal((HttpStatusCode.NotFound, YouTubeErrors.SourceNotFound), (unsubscribed.StatusCode, await ItemHost.CodeAsync(unsubscribed)));
-        Assert.Equal((HttpStatusCode.NotFound, YouTubeErrors.SourceNotFound), (foreignPlaylist.StatusCode, await ItemHost.CodeAsync(foreignPlaylist)));
-        Assert.Equal((HttpStatusCode.BadRequest, YouTubeErrors.SourceInvalid), (invalid.StatusCode, await ItemHost.CodeAsync(invalid)));
+        Assert.Equal((HttpStatusCode.NotFound, YouTubeCodes.SourceNotFound), (unsubscribed.StatusCode, await ItemHost.CodeAsync(unsubscribed)));
+        Assert.Equal((HttpStatusCode.NotFound, YouTubeCodes.SourceNotFound), (foreignPlaylist.StatusCode, await ItemHost.CodeAsync(foreignPlaylist)));
+        Assert.Equal((HttpStatusCode.BadRequest, YouTubeCodes.SourceInvalid), (invalid.StatusCode, await ItemHost.CodeAsync(invalid)));
     }
 
     [Theory]
@@ -208,18 +185,18 @@ public sealed class YouTubeLibraryTests(PostgresFixture postgres)
         fake.Uploads[ChannelA] = [new("vid00000013", "Neu", Start.AddDays(-1)), new("vid00000012", "Mitte", Start.AddDays(-2)), new("vid00000011", "Alt", Start.AddDays(-3))];
         fake.Videos["vid00000013"] = new FakeYouTube.Video("Neu", ChannelA, "Werkstatt", Start.AddDays(-1));
         fake.Videos["vid00000099"] = new FakeYouTube.Video("Fremd", ChannelB, "Fremd", Start);
-        await using var scene = await StartSceneAsync(kind, fake);
+        await using var scene = await LinkedSceneAsync(kind, postgres, fake);
         Assert.Equal(HttpStatusCode.OK, (await scene.SendAsync(HttpMethod.Put, "/videos/vid00000012/state", new { watched = true, positionSeconds = 30 })).StatusCode);
 
-        var next = await scene.GetAsync<YouTubeVideoView>($"/videos/vid00000013/next?from=channel:{ChannelA}");
-        var video = await scene.GetAsync<YouTubeVideoView>("/videos/vid00000013");
+        var next = await scene.GetAsync<VideoAnswer>($"/videos/vid00000013/next?from=channel:{ChannelA}");
+        var video = await scene.GetAsync<VideoAnswer>("/videos/vid00000013");
         var foreign = await scene.SendAsync(HttpMethod.Get, "/videos/vid00000099");
         var badState = await scene.SendAsync(HttpMethod.Put, "/videos/vid00000013/state", new { positionSeconds = -1 });
 
         Assert.Equal("vid00000011", next.VideoId);
         Assert.Equal(("Neu", "Werkstatt", false, null), (video.Title, video.ChannelTitle, video.Watched, video.PositionSeconds));
-        Assert.Equal((HttpStatusCode.NotFound, YouTubeErrors.VideoNotFound), (foreign.StatusCode, await ItemHost.CodeAsync(foreign)));
-        Assert.Equal((HttpStatusCode.BadRequest, YouTubeErrors.StateInvalid), (badState.StatusCode, await ItemHost.CodeAsync(badState)));
+        Assert.Equal((HttpStatusCode.NotFound, YouTubeCodes.VideoNotFound), (foreign.StatusCode, await ItemHost.CodeAsync(foreign)));
+        Assert.Equal((HttpStatusCode.BadRequest, YouTubeCodes.StateInvalid), (badState.StatusCode, await ItemHost.CodeAsync(badState)));
         await using var db = await scene.Host.ContextAsync();
         var state = await db.FeedEntryStates.AsNoTracking().SingleAsync(Ct);
         Assert.Equal(("vid00000012", 30, Start), (state.ExternalId, state.PositionSeconds, state.UpdatedAt));
@@ -235,13 +212,13 @@ public sealed class YouTubeLibraryTests(PostgresFixture postgres)
         var user = await UserAsync(host, library.Id);
         var stranger = await UserAsync(host);
 
-        var view = await host.ReadAsync<YouTubeLibraryView>(await host.SendAsync(HttpMethod.Get, $"/youtube/libraries/{library.Id}", userId: user));
+        var view = await host.ReadAsync<LibraryAnswer>(await host.SendAsync(HttpMethod.Get, $"/youtube/libraries/{library.Id}", userId: user));
         var videos = await host.SendAsync(HttpMethod.Get, $"/youtube/libraries/{library.Id}/videos", userId: user);
         var hidden = await host.SendAsync(HttpMethod.Get, $"/youtube/libraries/{library.Id}", userId: stranger);
 
-        Assert.Equal(new YouTubeLibraryView(library.Id, "YouTube", false, "none", null, null), view);
-        Assert.Equal((HttpStatusCode.Conflict, YouTubeErrors.NotLinked), (videos.StatusCode, await ItemHost.CodeAsync(videos)));
-        Assert.Equal((HttpStatusCode.NotFound, YouTubeErrors.LibraryNotFound), (hidden.StatusCode, await ItemHost.CodeAsync(hidden)));
+        Assert.Equal(new LibraryAnswer(library.Id, "YouTube", false, LinkStates.None, null, null), view);
+        Assert.Equal((HttpStatusCode.Conflict, YouTubeCodes.NotLinked), (videos.StatusCode, await ItemHost.CodeAsync(videos)));
+        Assert.Equal((HttpStatusCode.NotFound, YouTubeCodes.LibraryNotFound), (hidden.StatusCode, await ItemHost.CodeAsync(hidden)));
         Assert.Empty(fake.Calls);
     }
 }

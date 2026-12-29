@@ -9,7 +9,7 @@ import { IconButton } from '../ui/IconButton';
 import { libraryHome, useHiddenLibraryIds, useLibraries } from '../ui/libraries';
 import { Icon, iconPaths, type IconName } from '../ui/icons';
 import { useNotificationActions, useNotificationEvents, useNotifications } from './api';
-import { badgeText, groupNotifications, relativeTime, type NotificationGroup } from './model';
+import { badgeText, groupNotifications, relativeTime, youTubeVideoKind, type NotificationGroup } from './model';
 import './notifications.css';
 
 const kindIcons: Readonly<Record<string, IconName>> = {
@@ -17,7 +17,7 @@ const kindIcons: Readonly<Record<string, IconName>> = {
   'request-available': 'download',
   'episode-on-shelf': 'collection',
   'episode-aired': 'calendar',
-  'youtube-video': 'play',
+  [youTubeVideoKind]: 'play',
 };
 
 const focusable = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -35,10 +35,6 @@ function useGroupText() {
         return t('notifications.text.episodeOnShelf', { count: entries.length, show: title, season: details.season, episode: details.episode });
       case 'episode-aired':
         return t('notifications.text.episodeAired', { count: entries.length, show: title, season: details.season, episode: details.episode });
-      case 'youtube-video':
-        // No title: YouTube could not be asked at read time (quota, relink, network), the entry still counts.
-        if (newest.title === null) return t('notifications.text.youtubeVideoGeneric');
-        return details.channelTitle ? t('notifications.text.youtubeVideo', { channel: details.channelTitle, title }) : t('notifications.text.other', { title });
       case 'feed-entry':
         return details.sourceTitle ? t('notifications.text.feedEntry', { source: details.sourceTitle, title }) : t('notifications.text.other', { title });
       case 'recommendation': {

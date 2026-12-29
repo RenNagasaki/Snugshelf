@@ -15,8 +15,12 @@ namespace Snugshelf.IntegrationTests.Views.Routes.Other;
 /// <summary><c>settings</c> and every <c>settings/*</c> route (VIEWS.md 8.3, plan T11). Both providers.</summary>
 public sealed class SettingsViewTests(PostgresFixture postgres)
 {
-    private static readonly string[] Tabs =
-        ["account", "sections", "playback", "languages", "notifications", "appearance", "home", "sidebar", "devices", "api-keys", "self-import", "youtube", "blocked", "export"];
+    private static readonly (string Key, string Route)[] Tabs =
+    [
+        .. new[] { "account", "sections", "playback", "languages", "notifications", "appearance", "home", "sidebar", "devices", "api-keys", "self-import", "blocked", "export" }
+            .Select(key => (key, "settings/" + key)),
+        ("addon:snugshelf.youtube:youtube", "addon/snugshelf.youtube/settings/youtube"),
+    ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -40,13 +44,12 @@ public sealed class SettingsViewTests(PostgresFixture postgres)
         Assert.Equal("tabs", full["kind"]!.GetValue<string>());
         Assert.Equal("Einstellungen", Text(full["title"]));
         var tabs = Section(full, "tabs")["block"]!["props"]!["tabs"]!.AsArray().Select(t => t!.AsObject()).ToList();
-        Assert.Equal(Tabs, tabs.Select(t => Text(t["key"])));
-        Assert.Equal(Tabs.Select(t => "settings/" + t), tabs.Select(t => Text(t["route"])));
+        Assert.Equal(Tabs, tabs.Select(t => (Text(t["key"]), Text(t["route"]))));
         Assert.Equal("Fächer", Text(tabs[1]["label"]));
         Assert.Equal(["keeps", "history"], Blocks(Section(full, "more")["block"]).Where(b => b["action"] is not null).Select(b => Text(b["action"]!["route"])));
 
         var primitive = documents[KitCatalogue.Primitive];
-        Assert.Equal(Tabs.Select(t => "settings/" + t), Blocks(Section(primitive, "tabs")["block"]).Where(b => b["action"] is not null).Select(b => Text(b["action"]!["route"])));
+        Assert.Equal(Tabs.Select(t => t.Route), Blocks(Section(primitive, "tabs")["block"]).Where(b => b["action"] is not null).Select(b => Text(b["action"]!["route"])));
         var english = await scene.Kit.GetAsync("settings", KitCatalogue.Full, scene.User, "en");
         Assert.Equal("Sections", Text(Section(english, "tabs")["block"]!["props"]!["tabs"]![1]!["label"]));
     }
@@ -78,16 +81,16 @@ public sealed class SettingsViewTests(PostgresFixture postgres)
     {
         await using var scene = await ViewScene.StartAsync(kind, postgres);
         await BlockAnotherUserAsync(scene);
-        using (var key = await scene.Host.SendAsync(HttpMethod.Post, "/users/me/api-keys", new { name = "Scripts" }, scene.User.Id))
-            Assert.Equal(HttpStatusCode.Created, key.StatusCode);
+        using (var created = await scene.Host.SendAsync(HttpMethod.Post, "/users/me/api-keys", new { name = "Scripts" }, scene.User.Id))
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
 
-        foreach (var tab in Tabs)
+        foreach (var (key, route) in Tabs)
         {
-            var documents = await scene.Kit.AssertRouteAsync("settings/" + tab, scene.User);
+            var documents = await scene.Kit.AssertRouteAsync(route, scene.User);
             var full = documents[KitCatalogue.Full];
             Assert.Equal("tabs", full["kind"]!.GetValue<string>());
             Assert.Equal("tabs", SectionIds(full)[0]);
-            Assert.Equal(tab, Text(Section(full, "tabs")["block"]!["props"]!["selected"]));
+            Assert.Equal(key, Text(Section(full, "tabs")["block"]!["props"]!["selected"]));
         }
         var admin = await scene.Kit.AssertRouteAsync("settings/account", scene.Admin);
         Assert.Equal(["tabs", "profile", "password", "sign-out"], SectionIds(admin[KitCatalogue.Full]));

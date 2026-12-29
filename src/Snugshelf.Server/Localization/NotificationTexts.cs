@@ -3,7 +3,6 @@ using Snugshelf.Core.Notifications;
 using Snugshelf.Data.Notifications;
 using Snugshelf.Data.Social;
 using Snugshelf.Integrations.Feeds.Fetch;
-using Snugshelf.Integrations.YouTube;
 using Snugshelf.Server.Addons.Registries;
 
 namespace Snugshelf.Server.Localization;
@@ -30,7 +29,6 @@ public sealed class NotificationTexts(IServerTexts texts, AddonRegistry addons) 
         [NotificationKinds.EpisodeOnShelf] = TextKeys.OtherNotificationsKindEpisodeOnShelf,
         [NotificationKinds.EpisodeAired] = TextKeys.OtherNotificationsKindEpisodeAired,
         [NotificationKinds.FeedEntry] = TextKeys.OtherNotificationsKindFeedEntry,
-        [NotificationKinds.YouTubeVideo] = TextKeys.OtherNotificationsKindYouTubeVideo,
     };
 
     public string Label(string kind, string language)
@@ -61,7 +59,6 @@ public sealed class NotificationTexts(IServerTexts texts, AddonRegistry addons) 
         };
         return kind switch
         {
-            NotificationKinds.YouTubeVideo when title is null => texts.Format(language, TextKeys.LabelsTextYouTubeVideoGeneric),
             NotificationKinds.RequestAvailable => texts.Format(language,
                 Detail(NotificationDetailKeys.Quality) == "4k" ? TextKeys.LabelsTextRequestAvailableUhd : TextKeys.LabelsTextRequestAvailable,
                 new Dictionary<string, object?> { ["title"] = shown }),
@@ -69,8 +66,6 @@ public sealed class NotificationTexts(IServerTexts texts, AddonRegistry addons) 
             NotificationKinds.EpisodeAired => texts.Format(language, TextKeys.LabelsTextEpisodeAired, Episode()),
             NotificationKinds.FeedEntry when Detail(FeedEntryDetails.SourceTitle) is { Length: > 0 } source =>
                 texts.Format(language, TextKeys.LabelsTextFeedEntry, new Dictionary<string, object?> { ["source"] = source, ["title"] = shown }),
-            NotificationKinds.YouTubeVideo when Detail(YouTubeVideoDetails.ChannelTitle) is { Length: > 0 } channel =>
-                texts.Format(language, TextKeys.LabelsTextYouTubeVideo, new Dictionary<string, object?> { ["channel"] = channel, ["title"] = shown }),
             NotificationKinds.Recommendation => texts.Format(language, TextKeys.LabelsTextRecommendation, new Dictionary<string, object?>
             {
                 ["from"] = Detail(RecommendationDetailKeys.FromName) is { Length: > 0 } from && !string.IsNullOrWhiteSpace(from)

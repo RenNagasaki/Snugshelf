@@ -339,7 +339,7 @@ public sealed class CleanupRuleService(
         if (types.Count != libraries.Count)
             return Fail(CleanupErrors.RuleLibraryInvalid, "A library does not exist or is being deleted.", ProblemText.Of("problems.cleanup.rule.library_invalid"));
         if (types.Any(t => !kinds.ForLibraryType(t).Any(d => d.Flags.HasFlag(ItemKindFlags.Listed))))
-            return Fail(CleanupErrors.RuleLibraryInvalid, "Clips and YouTube libraries have no deletion rules.", ProblemText.Of("problems.cleanup.rule.library_invalid.no_rules"));
+            return Fail(CleanupErrors.RuleLibraryInvalid, "Libraries without listed titles have no deletion rules.", ProblemText.Of("problems.cleanup.rule.library_invalid.no_rules"));
         Func<ItemKindDescriptor, bool>? wanted = scope switch
         {
             CleanupScope.Movie => d => d.Role == ItemKindRole.Standalone && d.Flags.HasFlag(ItemKindFlags.Listed),

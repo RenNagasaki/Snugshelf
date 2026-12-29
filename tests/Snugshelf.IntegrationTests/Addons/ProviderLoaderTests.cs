@@ -259,7 +259,7 @@ public sealed class ProviderLoaderTests(PostgresFixture postgres)
         var registry = host.Host.Services.GetRequiredService<AddonRegistry>();
         Assert.True(registry.Find(LoaderContributionTests.AddonId) is not null,
             (await AddonFixtures.StateAsync(db, LoaderContributionTests.AddonId)).Reason);
-        Assert.Equal([AddonFixtures.VideoId, AddonFixture.Library.Id, LoaderContributionTests.AddonId], registry.Addons.Select(a => a.Id));
+        Assert.Equal([.. AddonFixtures.FirstPartyIds, AddonFixture.Library.Id, LoaderContributionTests.AddonId], registry.Addons.Select(a => a.Id));
         var metadata = host.Host.Services.GetRequiredService<IMetadataProviderRegistry>();
         Assert.Equal(
             [

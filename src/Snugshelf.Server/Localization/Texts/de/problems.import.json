@@ -54,7 +54,7 @@
   "problems.request.invalid.import_library_key_missing": "Jede Bibliotheks-Zuordnung braucht eine Quell-Bibliothek und eine Bibliothek.",
   "problems.request.invalid.import_library_unknown": "Eine zugeordnete Bibliothek gibt es nicht oder sie wird gerade gelöscht. Lade die Seite neu.",
   "problems.request.invalid.import_library_clips": "Eine Clip-Bibliothek kann keine importierte Historie aufnehmen. Wähl eine andere Bibliothek.",
-  "problems.request.invalid.import_library_youtube": "Eine YouTube-Bibliothek kann keine importierte Historie aufnehmen. Wähl eine andere Bibliothek.",
+  "problems.request.invalid.import_library_no_history": "Eine der gewählten Bibliotheken kann keine importierte Historie aufnehmen. Wähl eine andere Bibliothek.",
   "problems.request.invalid.import_cursor": "Die Liste ließ sich nicht fortsetzen. Lade die Seite neu.",
   "problems.request.invalid.import_match_empty": "Die Liste der Zuordnungen ist leer. Wähl mindestens ein Quell-Item.",
   "problems.request.invalid.import_run_format": "Den Bericht gibt es nur als JSON oder CSV. Wähl CSV oder kein Format.",

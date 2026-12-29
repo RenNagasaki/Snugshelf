@@ -129,17 +129,14 @@ public sealed partial class ModelActionTests
     [InlineData("en", "request-available", """{"quality": "standard"}""", "Dune is on the shelf now.")]
     [InlineData("de", "episode-on-shelf", """{"season": "2", "episode": "4"}""", "Dune: Staffel 2, Folge 4 steht jetzt im Regal.")]
     [InlineData("en", "episode-aired", """{"season": "1", "episode": "10"}""", "Dune: season 1, episode 10 has aired.")]
-    [InlineData("de", "youtube-video", """{"channelTitle": "Kochkanal"}""", "Neues Video von Kochkanal: Dune")]
-    [InlineData("en", "youtube-video", "{}", "Dune")]
-    [InlineData("en", "youtube-video", """{"videoId": "AAAAAAAAAA1"}""", null)]
     [InlineData("de", "recommendation", """{"fromName": "Kim"}""", "Kim empfiehlt dir Dune.")]
     [InlineData("en", "recommendation", "{}", "Someone recommends Dune to you.")]
     [InlineData("de", "something-new", "{}", "Dune")]
-    public void Notification_text_per_kind(string language, string kind, string details, string? text)
+    public void Notification_text_per_kind(string language, string kind, string details, string text)
     {
-        var entry = Enrich(EnrichedModels.NotificationView, Notification(kind, read: false, text is null ? null : "Dune", details), Context(language: language), Request(Me));
+        var entry = Enrich(EnrichedModels.NotificationView, Notification(kind, read: false, "Dune", details), Context(language: language), Request(Me));
 
-        Assert.Equal(text ?? "New video from a subscribed channel", Label(entry, "text"));
+        Assert.Equal(text, Label(entry, "text"));
     }
 
     [Fact]
@@ -393,7 +390,7 @@ public sealed partial class ModelActionTests
         Assert.Equal((url, url), (Url(known, "bellOn"), Url(known, "bellOff")));
         Assert.True(JsonNode.DeepEquals(new JsonObject { ["on"] = true }, Body(known, "bellOn")));
         Assert.True(JsonNode.DeepEquals(new JsonObject { ["on"] = false }, Body(known, "bellOff")));
-        Assert.Equal(($"library/{LibraryId}/channel/UC/a b", "https://yt3.ggpht.com/k=s240"),
+        Assert.Equal(($"addon/snugshelf.youtube/library/{LibraryId}/channel/UC/a b", "https://yt3.ggpht.com/k=s240"),
             (known["view"]!["route"]!.GetValue<string>(), known["view"]!["poster"]!.GetValue<string>()));
         Assert.Empty(Names(unknownLibrary));
         Assert.Null(unknownLibrary["view"]!["route"]);
@@ -406,7 +403,7 @@ public sealed partial class ModelActionTests
 
         var enriched = Enrich(EnrichedModels.YouTubePlaylistSummary, playlist, Context(), Request(Me, "listYouTubePlaylists", ("libraryId", LibraryId)));
 
-        Assert.Equal($"library/{LibraryId}/playlist/PLabc", enriched["view"]!["route"]!.GetValue<string>());
+        Assert.Equal($"addon/snugshelf.youtube/library/{LibraryId}/playlist/PLabc", enriched["view"]!["route"]!.GetValue<string>());
         Assert.Empty(Names(enriched));
     }
 

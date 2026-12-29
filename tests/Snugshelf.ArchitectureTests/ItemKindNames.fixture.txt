@@ -1,6 +1,4 @@
-Negative control of ItemKindNames: every line below breaks the rule, the scan must report each (11 hits).
-if (library.Type == LibraryTypeNames.Movies) return;
-if (library.Type is LibraryTypeNames.Shows or LibraryTypeNames.Clips) return;
+Negative control of ItemKindNames: every line below breaks the rule, the scan must report each (8 hits).
 var kind = VideoKinds.Movie;
 var movie = ItemKind.Parse("movie");
 var show = ItemKind.Parse("show");
@@ -9,4 +7,4 @@ var episode = ItemKind.FromStored("episode");
 var clip = ItemKind.FromStored("clip");
 var built = new ItemKind("movie");
 var other = new ItemKind("clip");
-Not a hit: LibraryTypeNames.YouTube, LibraryTypeNamesMovies, ItemKind.Parse("film"), ItemKind.Parse(name).
+Not a hit: ItemKind.Parse("film"), ItemKind.Parse(name).

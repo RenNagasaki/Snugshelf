@@ -1,11 +1,9 @@
-using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Views.Engine;
 using Snugshelf.Server.Views.Kinds.Feeds;
-using Snugshelf.Server.Views.Kinds.YouTube;
 
 namespace Snugshelf.Server.Views.Routes.Other;
 
-/// <summary>The routes of Live TV, link, about and the own settings, and the YouTube library page and settings tab as built-in contributions (plan T11, D168 (2)), the core feed view and feed entry page.</summary>
+/// <summary>The routes of Live TV, link, about and the own settings, the core feed view and feed entry page.</summary>
 public static class OtherViewServices
 {
     public static IServiceCollection AddOtherViews(this IServiceCollection services)
@@ -30,11 +28,8 @@ public static class OtherViewServices
         services.AddSingleton<IViewRoute, SettingsDevicesViewRoute>();
         services.AddSingleton<IViewRoute, SettingsApiKeysViewRoute>();
         services.AddSingleton<IViewRoute, SettingsSelfImportViewRoute>();
-        services.AddBuiltInSettingsTab<SettingsYouTubeViewRoute>(SettingsYouTubeViewRoute.Key);
         services.AddSingleton<IViewRoute, SettingsBlockedViewRoute>();
         services.AddSingleton<IViewRoute, SettingsExportViewRoute>();
-        services.AddSingleton<YouTubeLibraryViewBuilder>();
-        services.AddSingleton(new BuiltInLibraryView(YouTubeLibraryViewBuilder.Covers, typeof(YouTubeLibraryViewBuilder)));
         services.AddFeedViews();
         return services;
     }

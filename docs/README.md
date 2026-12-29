@@ -1,6 +1,6 @@
 # Snugshelf - documentation
 
-As of: 2026-12-28
+As of: 2026-12-29
 
 Documentation lives in the repo, derived from the code: every statement points to a file, and a change to the
 code updates its document in the same commit. The AI index is [../CLAUDE.md](../CLAUDE.md). German versions
@@ -49,6 +49,9 @@ flowchart LR
   Modules --> Abstractions
   Video[Snugshelf.Addons.Video] --> Abstractions
   Video -->|signed package in the image| Server
+  YouTube[Snugshelf.Addons.YouTube] --> Abstractions
+  YouTube -->|signed package in the image| Server
+  YouTube -->|Data API, RSS, OAuth| Ext
   Data --> DB[(PostgreSQL or SQLite)]
   Modules -->|TMDB| Ext[External systems]
   Modules -->|Sonarr/Radarr| Ext
@@ -68,6 +71,7 @@ flowchart LR
 - **Import** (`src/Snugshelf.Import/`): watch history import from sources behind `IWatchHistorySource` (Plex first), matching, merge.
 - **Addon contract** (`src/Snugshelf.Addons.Abstractions/`): the contract addons build against (D159, created by D160), own version, no reference into the solution; tables `AddonState`/`AddonData` in Data.
 - **Video addon** (`src/Snugshelf.Addons.Video/`): first-party addon `snugshelf.video` with the library types movies, shows and clips, their name parsers, item views and the theme source tvthemes (D176); references only the addon contract, packed into the image by the server build.
+- **YouTube addon** (`src/Snugshelf.Addons.YouTube/`): first-party addon `snugshelf.youtube` with the library type `youtube`, the per-user account link, live reads, views, feed job and notifications (D164, D178); same packaging.
 - **Server** (`src/Snugshelf.Server/`): ASP.NET host with endpoints, auth, keys, SSE, jobs, backup/restore, CLI, the built WebUI.
 - **WebUI** (`web/`): React and TypeScript app on the public API, areas per route, German and English locales.
 - **Tests** (`tests/`): one test project per source project, `Snugshelf.IntegrationTests` on both databases, `Snugshelf.ArchitectureTests` for layering.
@@ -113,8 +117,8 @@ flowchart LR
 | Job kind `channel-schedule` (Live TV schedule; handler from `m6-schedule`, enqueued through `IChannelScheduleRequests`) | `src/Snugshelf.Core/LiveTv/LiveTvContracts.cs`, `src/Snugshelf.Data/LiveTv/ChannelScheduleRequests.cs` |
 | Live TV participants and rebuild collector | `src/Snugshelf.Data/LiveTv/` |
 | Job kind `episode-air-check` (daily notice of aired episodes, D155; handler from Feedback I T9) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Metadata/Notifications/` |
-| Job kind `youtube-feeds` (new-video ticker per linked YouTube account: RSS of the subscribed channels, dedupe, notifications, D164; scheduler `YouTubeFeedTicker`) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Integrations/YouTube/YouTubeFeedsJob.cs` |
-| YouTube account link (OAuth with PKCE, encrypted refresh token, needs-relink, live Data API reads, D164) | `src/Snugshelf.Integrations/YouTube/` (`YouTubeAccountService`, `YouTubeApi`, `YouTubeLiveData`), `src/Snugshelf.Server/Api/YouTubeEndpoints.cs`, `web/src/youtube/YouTubeAccountPage.tsx` |
+| Job kinds `snugshelf.youtube:feeds` (new videos per linked YouTube account: RSS of the subscribed channels, dedupe, notifications, D164) and `snugshelf.youtube:notification-check` | `src/Snugshelf.Addons.YouTube/Feeds/YouTubeFeedsJob.cs`, `src/Snugshelf.Addons.YouTube/Feeds/YouTubeNotificationCheckJob.cs`, `src/Snugshelf.Addons.YouTube/Feeds/YouTubeTimers.cs` |
+| YouTube account link (OAuth with PKCE, encrypted refresh token, needs-relink, live Data API reads, D164) | `src/Snugshelf.Addons.YouTube/Account/`, `src/Snugshelf.Addons.YouTube/Client/YouTubeApi.cs`, `src/Snugshelf.Addons.YouTube/Library/YouTubeLiveData.cs`, `src/Snugshelf.Server/Api/YouTubeLegacyEndpoints.cs`, `web/src/youtube/YouTubeAccountPage.tsx` |
 | Job kind `anime-mapping` (anime id mapping list, D155; handler from Feedback I T13) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Metadata/Anime/` |
 | Job kind `feed-fetch` (entries of addon feed sources, D171; timer `FeedFetchScheduler`, `feed-entry` notifications, housekeeping `feed-retention`) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Integrations/Feeds/Fetch/` |
 | Job kind `addon-update-check` (newest compatible version per installed addon from the live repository indexes, D174; daily timer `AddonUpdateCheckTimer` while a repository exists, notices `addon.update_available`, `addon.repository_unreachable`) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Server/Addons/Repositories/AddonUpdateCheck.cs` |

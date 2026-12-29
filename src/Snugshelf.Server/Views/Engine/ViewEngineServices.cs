@@ -38,17 +38,6 @@ public static class ViewEngineServices
         services.Configure<OpenApiOptions>(openApiDocument, ViewSchemaTransformer.Configure);
         return services;
     }
-
-    /// <summary>A built-in settings tab (D168 (2)): the contributor <typeparamref name="T"/> as a singleton, its registration and its route <c>settings/&lt;key&gt;</c>.</summary>
-    public static IServiceCollection AddBuiltInSettingsTab<T>(this IServiceCollection services, string key)
-        where T : RouteViewContributor
-    {
-        var tab = new BuiltInSettingsTab(key, typeof(T));
-        services.AddSingleton<T>();
-        services.AddSingleton(tab);
-        services.AddSingleton<IViewRoute>(sp => new BuiltInSettingsTabRoute(tab, sp.GetRequiredService<ViewDispatch>()));
-        return services;
-    }
 }
 
 /// <summary>

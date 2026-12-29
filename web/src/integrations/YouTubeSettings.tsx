@@ -8,6 +8,7 @@ import { Tag } from '../ui/blocks';
 import { ConfirmButton } from '../ui/ConfirmButton';
 import { CopyField, ErrorText, Notice } from '../ui/forms';
 import { IconButton } from '../ui/IconButton';
+import { isYouTubeOff } from '../youtube/model';
 
 export type YouTubeSettingsView = components['schemas']['YouTubeSettingsResponse'];
 export type YouTubeSettingsInput = components['schemas']['YouTubeSettingsInput'];
@@ -41,6 +42,9 @@ function useSaveYouTubeSettings() {
       queries.setQueryData(youTubeSettingsKey, view);
       // Account and library pages offer linking only with a complete client; a new client id ends every link.
       void queries.invalidateQueries({ queryKey: ['youtube'], predicate: (q) => q.queryKey[1] !== 'settings' });
+    },
+    onError: (error) => {
+      if (isYouTubeOff(error)) void queries.invalidateQueries({ queryKey: youTubeSettingsKey });
     },
   });
 }
@@ -108,13 +112,17 @@ function SettingsForm({ stored, onSaved }: { readonly stored: YouTubeSettingsVie
   );
 }
 
-/** Admin card of the YouTube libraries (D155 (i), D164): the Google OAuth client users link their YouTube account with. */
+/**
+ * Admin card of the YouTube libraries (D155 (i), D164): the Google OAuth client users link their YouTube account with.
+ * Absent until the first answer and while YouTube is switched off.
+ */
 export function YouTubeSettingsCard() {
   const { t } = useTranslation();
   const settings = useYouTubeSettings();
   const headingId = useId();
   // Lives here: a new client id remounts the form with the stored values.
   const [saved, setSaved] = useState(false);
+  if (settings.isPending || isYouTubeOff(settings.error)) return null;
   return (
     <section className="card youtube-settings" aria-labelledby={headingId}>
       <div className="arr-card-head">

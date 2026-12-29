@@ -60,6 +60,7 @@
        output. An addon project is listed here and never referenced as a project. -->
   <ItemGroup>
     <FirstPartyAddon Include="../Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj" />
+    <FirstPartyAddon Include="../Snugshelf.Addons.YouTube/Snugshelf.Addons.YouTube.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(FirstPartyAddonExtra)' != ''">
     <FirstPartyAddon Include="$(FirstPartyAddonExtra)" />

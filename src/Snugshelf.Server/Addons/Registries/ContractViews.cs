@@ -12,9 +12,6 @@ namespace Snugshelf.Server.Addons.Registries;
 /// </summary>
 public sealed record BuiltInLibraryView(Func<ILibraryTypeHandler, bool> Covers, Type ContributorType);
 
-/// <summary>A built-in settings tab at <c>settings/&lt;key&gt;</c> (decision 3: names stay); <see cref="ContributorType"/> is a host singleton.</summary>
-public sealed record BuiltInSettingsTab(string Key, Type ContributorType);
-
 /// <summary>One view contribution: <see cref="AddonId"/> <c>null</c> for a built-in one; <see cref="What"/> names it in logs and notices.</summary>
 public sealed record ViewContribution(string? AddonId, Type ContributorType, string What);
 
@@ -33,7 +30,6 @@ public sealed class ContractViews(
     AddonRegistry registry,
     IServiceProvider services,
     IEnumerable<BuiltInLibraryView> builtInLibraryViews,
-    IEnumerable<BuiltInSettingsTab> builtInSettingsTabs,
     AddonFailureGuard guard,
     TimeProvider time)
 {
@@ -44,10 +40,6 @@ public sealed class ContractViews(
         [AddonContributes.LibraryTypes, AddonContributes.Routes, AddonContributes.Slots, AddonContributes.Navigation, AddonContributes.SettingsTabs];
 
     private readonly IReadOnlyList<BuiltInLibraryView> _libraryViews = [.. builtInLibraryViews];
-    private readonly IReadOnlyList<BuiltInSettingsTab> _settingsTabs = [.. builtInSettingsTabs];
-
-    /// <summary>The built-in settings tabs in registration order.</summary>
-    public IReadOnlyList<BuiltInSettingsTab> BuiltInSettingsTabs => _settingsTabs;
 
     /// <summary>Whether any loaded addon (enabled or not) lists <paramref name="key"/>: such a view carries <c>addons-changed</c> in <c>staleOn</c>.</summary>
     public bool AnyAddon(string key) => registry.Addons.Any(a => a.Manifest.Contributed(key).Count > 0);

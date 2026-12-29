@@ -9,6 +9,7 @@ using Snugshelf.Core.Items;
 using Snugshelf.Core.Notifications;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.Data.Notifications;
+using Snugshelf.IntegrationTests.Addons;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
@@ -101,7 +102,7 @@ public sealed class NotificationTests(PostgresFixture postgres)
         var stored = await host.ReadAsync<NotificationPrefsView>(
             await host.SendAsync(HttpMethod.Put, "/users/me/notification-prefs", new { off = new[] { "episode-aired" } }, user));
         Assert.Equal(["episode-aired"], stored.Off);
-        Assert.Equal(NotificationKinds.Core, stored.Kinds);
+        Assert.Equal([.. NotificationKinds.Core, AddonFixtures.YouTubeId + ":video"], stored.Kinds);
         var prefsEvent = await NextEventAsync(reader);
         Assert.Equal(("notification-prefs", "episode-aired"), (prefsEvent.Event, prefsEvent.Data.GetProperty("off")[0].GetString()));
 

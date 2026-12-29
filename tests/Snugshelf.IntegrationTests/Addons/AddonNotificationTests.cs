@@ -27,6 +27,8 @@ public sealed class AddonNotificationTests(PostgresFixture postgres)
 {
     private const string NewBook = "org.example.books:new-book";
 
+    private const string YouTubeVideo = AddonFixtures.YouTubeId + ":video";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private sealed record NotifyResult(bool Created);
@@ -112,7 +114,7 @@ public sealed class AddonNotificationTests(PostgresFixture postgres)
         Assert.Equal("New book on your shelf: Dune", english.GetProperty("text").GetString());
 
         var prefs = await GetAsync(host, user, "/users/me/notification-prefs", "de");
-        Assert.Equal([.. NotificationKinds.Core, NewBook], Strings(prefs.GetProperty("kinds")));
+        Assert.Equal([.. NotificationKinds.Core, YouTubeVideo, NewBook], Strings(prefs.GetProperty("kinds")));
         Assert.Equal([("request-available", "Erfüllte Anfragen", true), (NewBook, "Neues Buch", true)], Switches(prefs));
 
         var off = await PutPrefsAsync(host, user, NewBook);
@@ -188,7 +190,7 @@ public sealed class AddonNotificationTests(PostgresFixture postgres)
         var hidden = await GetAsync(host, user, "/notifications", "en");
         Assert.Equal((0, 0), (hidden.GetProperty("items").GetArrayLength(), hidden.GetProperty("unread").GetInt32()));
         var prefs = await GetAsync(host, user, "/users/me/notification-prefs", "en");
-        Assert.Equal(NotificationKinds.Core, Strings(prefs.GetProperty("kinds")));
+        Assert.Equal([.. NotificationKinds.Core, YouTubeVideo], Strings(prefs.GetProperty("kinds")));
         Assert.Equal([NotificationKinds.EpisodeAired], Strings(prefs.GetProperty("off")));
         Assert.Equal([NotificationKinds.Recommendation], Strings((await PutPrefsAsync(host, user, NotificationKinds.Recommendation)).GetProperty("off")));
         var unknown = await host.SendAsync(HttpMethod.Put, "/users/me/notification-prefs", new { off = new[] { NewBook } }, user);

@@ -15,13 +15,14 @@ beforeAll(async () => {
 
 afterEach(cleanup);
 
-const kinds = ['recommendation', 'request-available', 'episode-on-shelf', 'episode-aired', 'feed-entry', 'youtube-video'];
+const kinds = ['recommendation', 'request-available', 'episode-on-shelf', 'episode-aired', 'feed-entry', 'snugshelf.youtube:video'];
+const switches = [{ kind: 'snugshelf.youtube:video', label: 'New YouTube videos', on: true }];
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-function renderSection(off: string[], put: (off: string[]) => Response = (o) => json({ off: o, kinds }), extra: Record<string, unknown> = {}) {
+function renderSection(off: string[], put: (off: string[]) => Response = (o) => json({ off: o, kinds, switches }), extra: Record<string, unknown> = {}) {
   const puts: string[][] = [];
   const fetch = async (request: Request) => {
-    if (request.method === 'GET') return json({ off, kinds, ...extra });
+    if (request.method === 'GET') return json({ off, kinds, switches, ...extra });
     const body = (await request.json()) as { off: string[] };
     puts.push(body.off);
     return put(body.off);
@@ -92,7 +93,7 @@ describe('NotificationPrefsSection (D155)', () => {
     const { emit } = renderSection([]);
     await screen.findByRole('switch', { name: 'Recommendations from others' });
 
-    emit({ userId: 'u1', off: ['recommendation', 'youtube-video'] });
+    emit({ userId: 'u1', off: ['recommendation', 'snugshelf.youtube:video'] });
 
     await waitFor(() => {
       expect(state().filter(([, on]) => on === false).map(([name]) => name)).toEqual(['Recommendations from others', 'New YouTube videos']);
@@ -101,11 +102,11 @@ describe('NotificationPrefsSection (D155)', () => {
 
   it('lists the addon kinds of kinds with the server label, a kind without one by its name', async () => {
     const addonKinds = [...kinds, 'org.example.books:new-book', 'org.example.books:due'];
-    const switches = [
+    const addonSwitches = [
       ...kinds.map((kind) => ({ kind, label: `server ${kind}`, on: true })),
       { kind: 'org.example.books:new-book', label: 'New books on the shelf', on: false },
     ];
-    const { puts } = renderSection(['org.example.books:new-book'], (o) => json({ off: o, kinds: addonKinds, switches }), { kinds: addonKinds, switches });
+    const { puts } = renderSection(['org.example.books:new-book'], (o) => json({ off: o, kinds: addonKinds, switches: addonSwitches }), { kinds: addonKinds, switches: addonSwitches });
 
     await screen.findByRole('switch', { name: 'New books on the shelf' });
     expect(state()).toEqual([
@@ -114,7 +115,7 @@ describe('NotificationPrefsSection (D155)', () => {
       ['New episodes on the shelf', true],
       ['Newly aired episodes', true],
       ['New feed entries', true],
-      ['New YouTube videos', true],
+      ['server snugshelf.youtube:video', true],
       ['New books on the shelf', false],
       ['org.example.books:due', true],
     ]);

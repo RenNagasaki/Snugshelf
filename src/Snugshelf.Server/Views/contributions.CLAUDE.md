@@ -8,9 +8,8 @@ file first; behaviour: `docs/features/ADDONS.md` 5.1 and 5.2 (as built), `docs/f
   is the one call path (`IViewContributor`, built-ins get their typed request through `HostViewRequests`). Built-in
   contributions derive from `ItemViewContributor` (`BuildAsync(ItemViewRequest(View, Item))`),
   `LibraryViewContributor` (`LibraryViewRequest(View, Library, SubRoute)`, `SubRoute` null for `library/{id}`; `null`
-  for an unknown sub-route -> 404) or `RouteViewContributor`, are registered as singletons plus a
-  `BuiltInLibraryView(covers, type)` row, a settings tab via
-  `AddBuiltInSettingsTab<T>(key)` (route `settings/<key>`, YouTube). Built-in documents pass through as the same
+  for an unknown sub-route -> 404) and are registered as singletons, a library view plus a
+  `BuiltInLibraryView(covers, type)` row; a built-in settings tab is a plain `IViewRoute` listed in `SettingsTabs`. Built-in documents pass through as the same
   objects (annotations kept). `Engine/ContributionRoutes`: `item/{id}` by the item's kind (the
   available addon's view, else `DefaultItemViewBuilder`), `library/{id}` and `library/{id}/{*sub}` by the library's type
   (own view of the type, the core grid while that view's addon is unavailable; without an own view the shelf for a registered type with a listed top-level kind, else the feed view, else

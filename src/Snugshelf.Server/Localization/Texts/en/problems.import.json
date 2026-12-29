@@ -54,7 +54,7 @@
   "problems.request.invalid.import_library_key_missing": "Every library mapping needs a source library and a library.",
   "problems.request.invalid.import_library_unknown": "A mapped library does not exist or is being deleted. Reload the page.",
   "problems.request.invalid.import_library_clips": "A clips library cannot receive imported history. Choose another library.",
-  "problems.request.invalid.import_library_youtube": "A YouTube library cannot receive imported history. Choose another library.",
+  "problems.request.invalid.import_library_no_history": "One of the chosen libraries cannot receive imported history. Choose another library.",
   "problems.request.invalid.import_cursor": "The list could not be continued. Reload the page.",
   "problems.request.invalid.import_match_empty": "The list of assignments is empty. Choose at least one source item.",
   "problems.request.invalid.import_run_format": "The report is only available as JSON or CSV. Choose CSV or no format.",

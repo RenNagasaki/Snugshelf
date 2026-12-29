@@ -39,8 +39,8 @@ Label separator `" · "` (same as the WebUI). Routes: `item/{id}`, `person/{id}`
 | `GuideChannel` | none | poster = logo |
 | `ProgramView` | `duration`, `time` (`20:15 – 21:45` in the server time zone) | empty |
 | `YouTubeVideoView` | `subtitle` (channel · relative), `relative` (publishedAt) | poster = thumbnail, `webUrl` = YouTube watch page; `watched`, `unwatched` |
-| `YouTubeSubscriptionView` | none | `route` = `library/{id}/channel/{channelId}`, poster = channel picture, `bellOn`/`bellOff` |
-| `YouTubePlaylistSummary` | none | `route` = `library/{id}/playlist/{playlistId}`, poster = playlist picture |
+| `YouTubeSubscriptionView` | none | `route` = `addon/snugshelf.youtube/library/{libraryId}/channel/{channelId}`, poster = channel picture, `bellOn`/`bellOff` |
+| `YouTubePlaylistSummary` | none | `route` = `addon/snugshelf.youtube/library/{libraryId}/playlist/{playlistId}`, poster = playlist picture |
 | `DeviceView` | `subtitle` (platform · this device · last seen or revoked, relative) | `revoke` |
 | `ApiKeyView` | `subtitle` (valid or not · last used, relative) | `delete` |
 | `BlockedUserView` | `relative` (createdAt) | poster = avatar; `unblock` |

@@ -107,7 +107,7 @@ public sealed class FirstPartyDataDeletionTests(PostgresFixture postgres)
         Assert.True(File.Exists(Path.Combine(otherFolder, "addon.json")));
         await using (var db = await host.ContextAsync())
         {
-            Assert.Equal([Other, AddonFixtures.VideoId], await db.AddonStates.OrderBy(a => a.AddonId).Select(a => a.AddonId).ToListAsync(Ct));
+            Assert.Equal([Other, .. AddonFixtures.FirstPartyIds], await db.AddonStates.OrderBy(a => a.AddonId).Select(a => a.AddonId).ToListAsync(Ct));
             Assert.Equal([Other], await db.AddonData.Select(d => d.AddonId).ToListAsync(Ct));
             Assert.Equal([Other], await db.AdminNotices.Where(n => n.Code == "addon.update_failed").Select(n => n.Scope).ToListAsync(Ct));
         }

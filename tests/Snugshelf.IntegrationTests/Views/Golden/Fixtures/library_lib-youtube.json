@@ -134,7 +134,7 @@
                 "bell": true,
                 "labels": {},
                 "view": {
-                  "route": "library/{lib-youtube}/channel/UCaaaaaaaaaaaaaaaaaaaaaa",
+                  "route": "addon/snugshelf.youtube/library/{lib-youtube}/channel/UCaaaaaaaaaaaaaaaaaaaaaa",
                   "poster": "https://yt3.ggpht.com/UCaaaaaaaaaaaaaaaaaaaaaa=s800",
                   "actions": {
                     "bellOn": {
@@ -161,6 +161,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -379,6 +380,7 @@
           },
           "staleOn": [
             "library-changed:{lib-youtube}",
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -472,7 +474,7 @@
                 "itemCount": 1,
                 "labels": {},
                 "view": {
-                  "route": "library/{lib-youtube}/playlist/PLmine",
+                  "route": "addon/snugshelf.youtube/library/{lib-youtube}/playlist/PLmine",
                   "poster": "https://i.ytimg.com/vi/x/hqdefault.jpg"
                 }
               }
@@ -485,6 +487,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -610,7 +613,7 @@
                 "bell": true,
                 "labels": {},
                 "view": {
-                  "route": "library/{lib-youtube}/channel/UCaaaaaaaaaaaaaaaaaaaaaa",
+                  "route": "addon/snugshelf.youtube/library/{lib-youtube}/channel/UCaaaaaaaaaaaaaaaaaaaaaa",
                   "poster": "https://yt3.ggpht.com/UCaaaaaaaaaaaaaaaaaaaaaa=s800",
                   "actions": {
                     "bellOn": {
@@ -637,6 +640,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -822,6 +826,7 @@
           },
           "staleOn": [
             "library-changed:{lib-youtube}",
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -871,7 +876,7 @@
                 "itemCount": 1,
                 "labels": {},
                 "view": {
-                  "route": "library/{lib-youtube}/playlist/PLmine",
+                  "route": "addon/snugshelf.youtube/library/{lib-youtube}/playlist/PLmine",
                   "poster": "https://i.ytimg.com/vi/x/hqdefault.jpg"
                 }
               }
@@ -884,6 +889,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -999,7 +1005,7 @@
                 "bell": true,
                 "labels": {},
                 "view": {
-                  "route": "library/{lib-youtube}/channel/UCaaaaaaaaaaaaaaaaaaaaaa",
+                  "route": "addon/snugshelf.youtube/library/{lib-youtube}/channel/UCaaaaaaaaaaaaaaaaaaaaaa",
                   "poster": "https://yt3.ggpht.com/UCaaaaaaaaaaaaaaaaaaaaaa=s800",
                   "actions": {
                     "bellOn": {
@@ -1026,6 +1032,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -1211,6 +1218,7 @@
           },
           "staleOn": [
             "library-changed:{lib-youtube}",
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -1260,7 +1268,7 @@
                 "itemCount": 1,
                 "labels": {},
                 "view": {
-                  "route": "library/{lib-youtube}/playlist/PLmine",
+                  "route": "addon/snugshelf.youtube/library/{lib-youtube}/playlist/PLmine",
                   "poster": "https://i.ytimg.com/vi/x/hqdefault.jpg"
                 }
               }
@@ -1273,6 +1281,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -1388,7 +1397,7 @@
                 "bell": true,
                 "labels": {},
                 "view": {
-                  "route": "library/{lib-youtube}/channel/UCaaaaaaaaaaaaaaaaaaaaaa",
+                  "route": "addon/snugshelf.youtube/library/{lib-youtube}/channel/UCaaaaaaaaaaaaaaaaaaaaaa",
                   "poster": "https://yt3.ggpht.com/UCaaaaaaaaaaaaaaaaaaaaaa=s800",
                   "actions": {
                     "bellOn": {
@@ -1415,6 +1424,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -1596,6 +1606,7 @@
           },
           "staleOn": [
             "library-changed:{lib-youtube}",
+            "addons-changed",
             "user-language"
           ],
           "empty": {
@@ -1645,7 +1656,7 @@
                 "itemCount": 1,
                 "labels": {},
                 "view": {
-                  "route": "library/{lib-youtube}/playlist/PLmine",
+                  "route": "addon/snugshelf.youtube/library/{lib-youtube}/playlist/PLmine",
                   "poster": "https://i.ytimg.com/vi/x/hqdefault.jpg"
                 }
               }
@@ -1658,6 +1669,7 @@
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ],
           "empty": {

@@ -149,9 +149,3 @@ public static class LibraryContentKinds
         return kinds.Count == 1 ? kinds[0] : null;
     }
 }
-
-/// <summary>The names of the built-in library types (D168 (3)).</summary>
-public static class LibraryTypeNames
-{
-    public const string YouTube = "youtube";
-}

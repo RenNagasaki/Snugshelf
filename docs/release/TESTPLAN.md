@@ -1171,3 +1171,46 @@ origin/main pipeline of 2026-12-28 (the merge plus a fix of the bundle build tes
 - [x] CSP: `Addons/Csp/LibraryCspTests`, `Server.Tests/SecurityHeaderTests`
 - [x] Web page hand-off: `Views/Sections/AddonWebPageTests`, `Server.Tests/Views/Engine/HostBuiltSectionTests`, `AddonViewLinksTests`
 - [x] By hand on the first `:edge` with this change: `/admin/addons` shows `snugshelf.video` as loaded, no open notice; a YouTube library shows its videos and thumbnails, plays one and lists the account link
+
+## 42. First-party addon `snugshelf.youtube` (plan `2026-12-29-m8-youtube-addon`, D178)
+
+Goes live with `:edge`: the image carries `snugshelf.youtube.snugaddon`. The first start installs and loads it and copies
+links, mutes, seen ids and the OAuth client into the addon's data; the built-in YouTube code is gone. No migration, no new
+problem code; `openapi.json` only gains the 404 `addon.not_found` on four YouTube operations. Public values that change:
+D178 "Changed public values". Unlink, relink and the deletion of a user remove the old rows for good, so a rollback does
+not bring such a link back.
+
+| Who meets whom | Result | Evidence |
+|---|---|---|
+| New image, `/config` of the previous image | the data is copied once, links work without a new consent | `YouTubeUpgradeTests.The_upgrade_copies_and_the_links_work_with_the_old_token`, `Addons/FirstPartyData/YouTubeDataCopyTests`; the real previous image by hand (below) |
+| New image, second start | nothing copied, no row changed | `YouTubeUpgradeTests.A_second_start_copies_nothing_and_changes_no_row` |
+| New image, the copy fails | the addon is `failed` for this start and nothing is written, YouTube is off, the next start tries again | `YouTubeDataCopyTests`; behaviour while off: `Addons/YouTubeUnavailable` |
+| Rollback to the previous image | its code finds the rows as of the upgrade, without users who unlinked, relinked or left; bells and links of the new image are missing, videos of the last 7 days may be notified again | rows: `YouTubeUpgradeTests.The_previous_image_finds_its_rows_as_of_the_upgrade_without_users_who_unlinked_relinked_or_left`; the whole image by hand (below); the repeated notifications are read in the code only |
+| Forward again after a rollback | no second copy, the addon goes on with its data from before the rollback | `YouTubeUpgradeTests.After_a_rollback_the_new_image_goes_on_with_its_store_from_before` |
+| Backup of the previous image restored by this image | the copy runs again | `YouTubeUpgradeTests.A_restored_backup_from_before_the_upgrade_is_copied_again` |
+| Later version with store schema 2 straight from the previous image | copy to version 1, then the addon's own upgrade | `DataCopyLoaderTests` |
+| An open WebUI tab or app of the old image | same paths and codes; a new notification shows its server text and links to the library; with `youtube-video` switched off, saving the switches answers 400 until a reload | `openapi:breaking` without an allowlist entry, `YouTube/YouTubeOldNamesTests` |
+| Addon disabled, failed or missing | data stays, no call to Google after the restart, operations answer 404 | `Addons/YouTubeUnavailable` |
+
+**Rollback procedure:** start the previous image on the same `/config`; no migration, so no restore. Never use "Delete data"
+on the `missing` row `snugshelf.youtube`, it deletes the watched states both images share (DEPLOYMENT.md "Rollback to an
+image without `snugshelf.youtube`").
+
+**Known gap:** videos first seen between disabling the addon and the restart are never notified (ADDONS.md 4.3, open roadmap
+task).
+
+Items per acceptance criterion of the work package. The named tests ran green locally on the plan branch before the merge
+(both providers where they use a database); an item is ticked when they are green in the origin/main pipeline of the merge:
+
+- [x] Layering and names: `ArchitectureTests` (`Layering`, `YouTubeMentions`)
+- [x] API: `openapi:check`, `openapi:breaking` without an allowlist entry
+- [x] Operations, account, library, feed job, settings on the addon: `YouTube/*`, unit `Addons.YouTube.Tests`
+- [x] Copy, upgrade, rollback row state, restore: `Addons/FirstPartyData`, `Addons/YouTubeUpgrade/YouTubeUpgradeTests`
+- [x] Concurrent writers, an unlink during the nightly deletion on Postgres included: `YouTube/YouTubeConcurrencyTests`
+- [x] 1000 subscribed channels: `Addons/YouTubeUpgrade/YouTubeFeedLoadTests` (measured 2026-12-29: a run at most 0.70 s, the longest transaction 0.22 s); retention over several batches: `YouTubeRetentionTests`
+- [x] Views: `Views/Golden/GoldenViewTests`, a YouTube that does not answer
+- [x] ADDONS.md 9.2 with the addon disabled, failed and missing, empty bundle: `Addons/YouTubeUnavailable`
+- [x] Build and image: `tools/verify/first-party-pack.test.mjs`, `smoke-addons.test.mjs`; `smoke:image` on amd64 and arm64 with both addons
+- [x] WebUI: `youtube.spec.ts`, notification web tests
+- [x] By hand before the push, on a copy of an existing `/config` with a linked account: the new image shows subscriptions and new videos without a new consent and no open notice; the previous image on the same copy afterwards does too. Nobody unlinks on the copy, that revokes the real token. Ran on 2026-12-29 on a copy of a real library (Postgres, 531 subscriptions, 9 muted channels, 9,898 seen ids, 548 notifications): new image, previous image (built from the same source as the live one), new image again; no error in any log, one feed run succeeded per start
+- [ ] By hand on the first `:edge`: `/admin/addons` shows `snugshelf.youtube` as loaded and built in, no open notice; the linked account shows its subscriptions; the next `snugshelf.youtube:feeds` run succeeds; unlink and link once

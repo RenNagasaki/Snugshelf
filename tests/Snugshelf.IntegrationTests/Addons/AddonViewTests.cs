@@ -30,6 +30,8 @@ public sealed class AddonViewTests(PostgresFixture postgres)
 {
     private const string Books = "org.example.books";
 
+    private const string YouTubeTab = "addon:" + AddonFixtures.YouTubeId + ":youtube";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private sealed record Scene(ItemHost Host, ViewTestKit Kit, KitUser Admin, Guid Library, Guid Series, Guid Book, Guid Booklet) : IAsyncDisposable
@@ -201,7 +203,7 @@ public sealed class AddonViewTests(PostgresFixture postgres)
         {
             Assert.Equal(($"addon:{Books}:books", "Books", $"addon/{Books}/settings/books"), Tabs(settings[catalogue])[^1]);
             Assert.Equal(Tabs(settings[catalogue]), Tabs(core[catalogue]));
-            Assert.Equal("youtube", Tabs(core[catalogue])[^4].Key);
+            Assert.Equal(YouTubeTab, Tabs(core[catalogue])[^2].Key);
         }
         Assert.Equal($"addon:{Books}:books", Section(settings[KitCatalogue.Full], "tabs")["block"]!["props"]!["selected"]!.GetValue<string>());
         Assert.Contains(ClientEventTypes.AddonsChanged, StaleOn(Section(core[KitCatalogue.Full], "tabs")));
@@ -312,7 +314,7 @@ public sealed class AddonViewTests(PostgresFixture postgres)
         Assert.DoesNotContain(Navigation(root), e => e.Key.StartsWith("addon:", StringComparison.Ordinal));
         Assert.Contains(ClientEventTypes.AddonsChanged, StaleOn(Section(root, RootViewRoute.NavigationSection)));
         Assert.DoesNotContain(Tabs(await scene.Kit.GetAsync("settings/account", KitCatalogue.Full, scene.Admin, "en")),
-            t => t.Key.StartsWith("addon:", StringComparison.Ordinal));
+            t => t.Key != YouTubeTab && t.Key.StartsWith("addon:", StringComparison.Ordinal));
 
         Assert.Equal(HttpStatusCode.OK, (await SetEnabledAsync(scene, true)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await scene.Kit.SendAsync($"addon/{Books}/stats", KitCatalogue.Full, scene.Admin.Auth)).StatusCode);

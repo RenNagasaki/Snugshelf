@@ -12,6 +12,7 @@ using Snugshelf.Data.Housekeeping;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.Data.Sqlite;
+using Snugshelf.IntegrationTests.Addons;
 using Npgsql;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
@@ -94,8 +95,9 @@ public sealed class HousekeepingTests(PostgresFixture postgres)
 
         await using var check = await h.ContextAsync();
         Assert.Equal(new[] { "open", "young" }, (await check.AdminNotices.Select(n => n.Code).ToListAsync(Ct)).Order(StringComparer.Ordinal));
-        var bundleInstall = await check.SecurityAudits.Where(a => a.Kind == SecurityAuditKind.AddonInstalled).Select(a => a.Id).SingleAsync(Ct);
-        Assert.Equal(new[] { ids["fresh"], ids["ipv4"], ids["ipv6"], ids["kept-180"], bundleInstall }.Order(), (await check.SecurityAudits.Select(a => a.Id).ToListAsync(Ct)).Order());
+        var bundleInstalls = await check.SecurityAudits.Where(a => a.Kind == SecurityAuditKind.AddonInstalled).Select(a => a.Id).ToListAsync(Ct);
+        Assert.Equal(AddonFixtures.FirstPartyIds.Count, bundleInstalls.Count);
+        Assert.Equal(new[] { ids["fresh"], ids["ipv4"], ids["ipv6"], ids["kept-180"] }.Concat(bundleInstalls).Order(), (await check.SecurityAudits.Select(a => a.Id).ToListAsync(Ct)).Order());
         var ipv4 = await check.SecurityAudits.SingleAsync(a => a.Id == ids["ipv4"], Ct);
         Assert.Equal("203.0.113.0/24", ipv4.Ip);
         Assert.Equal("{\"count\":2,\"reason\":\"credentials\"}", ipv4.Detail);

@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Snugshelf.Data.YouTube;
+using Snugshelf.Server.Addons.Hosting;
 
 namespace Snugshelf.Server.Views.Enrichment;
 
@@ -80,13 +82,13 @@ public static class ModelRoutes
     /// <summary><c>livetv/channels/{id}</c>, the channel editor (only for a channel the caller may edit).</summary>
     public static string? ChannelEditor(string? id) => id is null ? null : "livetv/channels/" + id;
 
-    /// <summary><c>library/{id}/channel/{channelId}</c>, the uploads of a subscribed YouTube channel.</summary>
+    /// <summary><c>addon/snugshelf.youtube/library/{libraryId}/channel/{channelId}</c>, the uploads of a subscribed YouTube channel.</summary>
     public static string? YouTubeChannel(Guid? libraryId, string? channelId) =>
-        libraryId is null || channelId is null ? null : $"library/{libraryId}/channel/{channelId}";
+        libraryId is null || channelId is null ? null : YouTube($"library/{libraryId}/channel/{channelId}");
 
-    /// <summary><c>library/{id}/playlist/{playlistId}</c>, an own YouTube playlist.</summary>
+    /// <summary><c>addon/snugshelf.youtube/library/{libraryId}/playlist/{playlistId}</c>, an own YouTube playlist.</summary>
     public static string? YouTubePlaylist(Guid? libraryId, string? playlistId) =>
-        libraryId is null || playlistId is null ? null : $"library/{libraryId}/playlist/{playlistId}";
+        libraryId is null || playlistId is null ? null : YouTube($"library/{libraryId}/playlist/{playlistId}");
 
     /// <summary><c>feed-entry/{id}</c>, the page of a feed entry with its play action.</summary>
     public static string? FeedEntry(string? id) => id is null ? null : "feed-entry/" + id;
@@ -94,4 +96,6 @@ public static class ModelRoutes
     /// <summary><c>discover/{kind}/{catalogueId}</c>.</summary>
     public static string? Discover(string? kind, string? catalogueId) =>
         kind is null || catalogueId is null ? null : $"discover/{kind}/{catalogueId}";
+
+    private static string YouTube(string route) => AddonContributionValidator.RoutePattern(YouTubeStoreLayout.AddonId, route);
 }

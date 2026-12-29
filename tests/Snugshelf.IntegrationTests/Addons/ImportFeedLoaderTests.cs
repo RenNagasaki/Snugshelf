@@ -19,8 +19,8 @@ namespace Snugshelf.IntegrationTests.Addons;
 /// <summary>
 /// The import source and feed source checks of start step 8a (contract 1.6.0, work package decision 11): the Library
 /// fixture (<c>org.example.books</c>, type <c>books</c> with items and an own library view) loads first,
-/// <see cref="ImportFeedCaseAddon"/> is the case addon. The host has the video built-ins (<c>youtube</c> has an own
-/// library view) plus the test built-in <c>radio</c> without items. Both providers.
+/// <see cref="ImportFeedCaseAddon"/> is the case addon. <c>youtube</c> of the first-party addon has
+/// an own library view, the test built-in <c>radio</c> has no items. Both providers.
 /// </summary>
 public sealed class ImportFeedLoaderTests(PostgresFixture postgres)
 {
@@ -81,7 +81,7 @@ public sealed class ImportFeedLoaderTests(PostgresFixture postgres)
         ["feed source on a first-party type with items"] = new(new(FeedSources: [new FeedCaseSpec("casts", ["movies"])]),
             "feed source 'casts' serves the library type 'movies' (addon snugshelf.video), which holds items."),
         ["feed source on youtube"] = new(new(FeedSources: [new FeedCaseSpec("casts", ["radio", "youtube"])]),
-            "feed source 'casts' serves the library type 'youtube' (built-in), which has an own library view."),
+            "feed source 'casts' serves the library type 'youtube' (addon snugshelf.youtube), which has an own library view."),
         ["feed source on an earlier addon's type with items"] = new(new(FeedSources: [new FeedCaseSpec("casts", ["books"])]),
             "feed source 'casts' serves the library type 'books' (addon org.example.books), which holds items."),
         ["feed source on an own type with items"] = new(new(FeedSources: [new FeedCaseSpec("casts", ["leaflets"])],
@@ -184,7 +184,7 @@ public sealed class ImportFeedLoaderTests(PostgresFixture postgres)
             "feed source 'casts' serves the library type 'later', which is neither a built-in type, a type of an addon earlier in load order nor a type of this addon.",
             state.Reason);
         var registry = host.Host.Services.GetRequiredService<AddonRegistry>();
-        Assert.Equal([AddonFixtures.VideoId, AddonFixture.Library.Id, LaterId], registry.Addons.Select(a => a.Id));
+        Assert.Equal([.. AddonFixtures.FirstPartyIds, AddonFixture.Library.Id, LaterId], registry.Addons.Select(a => a.Id));
         Assert.Equal(["later"], registry.Find(LaterId)!.Named.LibraryTypes.Select(t => t.Name));
         Assert.Equal([addon.Id], (await host.NoticesAsync(AddonErrors.LoadFailed)).Select(n => n.Scope));
     }
@@ -208,7 +208,7 @@ public sealed class ImportFeedLoaderTests(PostgresFixture postgres)
         var registry = host.Host.Services.GetRequiredService<AddonRegistry>();
         var loaded = registry.Find(LoaderContributionTests.AddonId);
         Assert.True(loaded is not null, (await AddonFixtures.StateAsync(db, LoaderContributionTests.AddonId)).Reason);
-        Assert.Equal([AddonFixtures.VideoId, AddonFixture.Library.Id, EarlierId, LoaderContributionTests.AddonId], registry.Addons.Select(a => a.Id));
+        Assert.Equal([.. AddonFixtures.FirstPartyIds, AddonFixture.Library.Id, EarlierId, LoaderContributionTests.AddonId], registry.Addons.Select(a => a.Id));
         Assert.Equal(
             [
                 ("shop", typeof(CaseImportSource<First>).FullName, typeof(CaseWatchlists<First>).FullName,
@@ -243,7 +243,7 @@ public sealed class ImportFeedLoaderTests(PostgresFixture postgres)
 
         var registry = host.Host.Services.GetRequiredService<AddonRegistry>();
         Assert.Equal(
-            [(AddonFixtures.VideoId, ""), (AddonFixture.Library.Id, ""), (LoaderContributionTests.AddonId, "shop"), (LaterId, "shop")],
+            [(AddonFixtures.VideoId, ""), (AddonFixtures.YouTubeId, ""), (AddonFixture.Library.Id, ""), (LoaderContributionTests.AddonId, "shop"), (LaterId, "shop")],
             registry.Addons.Select(a => (a.Id, string.Join(',', a.Named.ImportSources.Select(s => s.Name)))));
         Assert.Empty(await host.NoticesAsync(AddonErrors.LoadFailed));
     }

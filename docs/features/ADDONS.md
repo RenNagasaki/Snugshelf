@@ -28,8 +28,8 @@
 > `2026-12-28-m8-addon-host-services`, contract 1.8.0):** the host services `snugshelf.youtube` needs: operations of the
 > host's own API answered by a first-party addon, one transaction over the addon's services, feed entry states and own
 > notifications, the user deletion callback with an action after the commit, CSP sources while a library exists, the web
-> page of an engine action (2.1, 3, 6.2, 6.3, 8, 10); YouTube itself is still built in. Settings forms (5.4) follow in a
-> later plan.
+> page of an engine action (2.1, 3, 6.2, 6.3, 8, 10). **`snugshelf.youtube` (D178, plan `2026-12-29-m8-youtube-addon`):**
+> the YouTube code and its data are an addon, no library type is built in any more. Settings forms (5.4) follow in a later plan.
 
 An **addon** is a .NET package that the server loads in-process and that contributes functions through one public
 contract. First-party addons ship in the image and use only that contract; third-party addons are installed by the
@@ -47,7 +47,7 @@ point** (a contract kind an addon can fill), **core** (everything that is not an
 
 | Extension point | What the addon provides | Today (first-party) |
 |---|---|---|
-| Library type | type name, item kinds and hierarchy, path parser, identity impact, settings form and validation, content kind for media managers, playback engine per leaf kind, views of its items and libraries | movies, shows, clips (`snugshelf.video`, D176), youtube (built in) |
+| Library type | type name, item kinds and hierarchy, path parser, identity impact, settings form and validation, content kind for media managers, playback engine per leaf kind, views of its items and libraries | movies, shows, clips (`snugshelf.video`, D176), youtube (`snugshelf.youtube`, D178) |
 | Metadata provider | match and refresh of items of given kinds, images, people, collections, age ratings | TMDB, NFO |
 | Catalogue provider | titles outside the libraries: Discover lists, title details, trailers, person titles, catalogue ids for requests, watchlist wishes and recommendations | TMDB (plus the AniList season list) |
 | Request backend | sends approved requests, reports state and holdings (D146, D148) | Sonarr/Radarr |
@@ -137,7 +137,7 @@ of their own, Live TV sources, metadata export.
     `SeriesEntry`), `KindFlags` (`Progress`, `Listed`, `FillerCapable`), `KindContent` (`Movie`, `Series`) and the
     engine (required for a playable role, refused for a container); `ParsedPath`/`ParsedLevel` compared by value (a
     double episode's end in `ParsedLevel.IndexNumberEnd`); `KindRoles.FormChain`; `LibraryTypeRules`
-    (`^[a-z0-9][a-z0-9-]{0,31}$`, named apart from the core's `LibraryTypeNames`); `Engines` (the five native engines
+    (`^[a-z0-9][a-z0-9-]{0,31}$`); `Engines` (the five native engines
     of 5.3). A type without items has no kinds.
   - `ViewContributions`: `IViewContributor` (`BuildAsync`; default `BuildSectionAsync` takes a section of the built
     document; default `BuildNavigationEntryAsync` returns `null`), `AddonViewRequest` (viewer, user id, `AdminView` =
@@ -316,11 +316,11 @@ adapter each, so the first-party addon plans only move code into packages:
 
 | Core side | Contract side | Host adapter |
 |---|---|---|
-| `ILibraryTypeHandler` (Core), reached only through the frozen `ILibraryTypeRegistry` | `ILibraryType` (built-in `YouTubeType` in `Snugshelf.Integrations/YouTube`, and addon types, those of `snugshelf.video` included, D176) | `Server/Addons/Registries/ContractLibraryTypes` (types of first-party addons, then the built-ins, then types of other addons, in load order (4.2); frozen after start step 8a) |
+| `ILibraryTypeHandler` (Core), reached only through the frozen `ILibraryTypeRegistry` | `ILibraryType` (addon types only since D178: `snugshelf.video`, `snugshelf.youtube`, other addons) | `Server/Addons/Registries/ContractLibraryTypes` (types of first-party addons, then built-ins, of which none is left, then types of other addons, in load order (4.2); frozen after start step 8a) |
 | `ItemKindDescriptor`, `ItemKindRole`, `ItemKindFlags`, `ContentKind`; `IItemKinds` (`RegisteredItemKinds` over the registry) | `KindDescriptor`, `KindRole`, `KindFlags`, `KindContent` (same values) | the same adapter |
 | `ParsedMediaPath`/`ParsedItem`; `LibraryPathParseException` (a scan error of one file) | `ParsedPath`/`ParsedLevel` | the same adapter checks the chain |
 | type-owned settings checks (`ValidateLibrarySettings`, `ValidateItemSettings`; core `ISettingsValidator`s run after them) | `SettingsProblem` | the same adapter; an addon code answers 400 `<addonId>.<code>`, a named field adds `errors` (5.4, D173) |
-| view routes (`IViewRoute`) for `item/{id}`, `library/{id}`, `addon/{addonId}/{*path}`; built-in `ItemViewContributor`, `LibraryViewContributor`, `RouteViewContributor` | `IViewContributor`, `AddonViewRequest` | `Server/Addons/Registries/ContractViews` and `Server/Views/Engine/ViewDispatch` |
+| view routes (`IViewRoute`) for `item/{id}`, `library/{id}`, `addon/{addonId}/{*path}`; built-in `ItemViewContributor`, `LibraryViewContributor` | `IViewContributor`, `AddonViewRequest` | `Server/Addons/Registries/ContractViews` and `Server/Views/Engine/ViewDispatch` |
 | `INotificationKinds`, `INotificationPublisher`, `INotificationKindDetails` | `IAddonNotifications`, `IAddonNotificationDetails` | `Server/Addons/Registries/AddonNotificationKinds`, `Server/Addons/Hosting/AddonNotifications` |
 | server texts (`IServerTexts`), localized problem details | `IAddonTexts` | `Server/Addons/Hosting/AddonTexts`, `Server/Addons/Http/AddonProblemTexts` |
 | `IMetadataProviderRegistry` (Core: `EffectiveList`, `IdentityKeys`, `DefaultOrdering`, `Active(snapshot)`), `IProviderSnapshots`; Metadata reaches the provider through `MetadataProviderAccess` (1.4.0, D169) | `IMetadataProvider` (built-in `nfo`, `tmdb` through `IBuiltInMetadataProvider`, and addon providers) | `Server/Addons/Registries/ContractMetadataProviders` (built-ins first, then addons in load order; frozen with the library types after start step 8a; addon calls through `AddonProviderCalls`), `ContractProviderSnapshots` |
@@ -336,10 +336,10 @@ The core names no type, provider or source. The current exceptions are replaced 
 | Today | Target |
 |---|---|
 | `ItemKind` enum (`Movie`, `Show`, `Season`, `Episode`, `Clip`) | item kinds as strings registered by library types (`movie`, `show`, `season`, `episode`, `clip` by the video addon), each with a neutral **role** from the fixed core list `standalone`, `series`, `series-group`, `series-entry` (container = `series` and `series-group`, playable = `standalone` and `series-entry`, top level = `standalone` and `series`), the **flags** `progress`, `listed` and `filler-capable`, and a **content kind** (`movie`, `series` or none); core features decide by role, flag and content kind, never by kind name (D165) |
-| `LibraryTypeNames` constants (only `YouTube` is left, D176) | names registered by library types; gates are capability checks over the type's kinds (D165), for example "has a kind with role `series`" or "has a `filler-capable` kind" |
+| `LibraryTypeNames` constants (gone, D178) | names registered by library types; gates are capability checks over the type's kinds (D165), for example "has a kind with role `series`" or "has a `filler-capable` kind" |
 | `ILibraryTypeHandler.ArrKind` and `arrKind` on library views | `ContentKind` (`movie`, `series`, or none) per library type; media managers declare which content kinds they serve; built (D167): `LibraryContentKinds.Of` derives the content kind from the type's top-level kinds, only the *arr code maps `movie` to Radarr and `series` to Sonarr (`ArrKinds`), `arrKind` on library views stays in the API, derived through that mapping; built (D170): media managers and request backends declare `ContentKinds` |
 | `ArrKind` in core entities | the media manager's own kind string in its service row (section 6.3); built (D167): `ExternalService.Kind` `sonarr`/`radarr`, `ArrKind` stays a C# enum of the *arr code only |
-| `NotificationKinds.YouTubeVideo` | notification kinds registered by addons (`snugshelf.youtube:video`); core kinds stay (`recommendation`, `request-available`, `episode-on-shelf`, `episode-aired`, and `feed-entry` of the host-owned feed flow, D171) |
+| `NotificationKinds.YouTubeVideo` (gone, D178) | notification kinds registered by addons (`snugshelf.youtube:video`); core kinds stay (`recommendation`, `request-available`, `episode-on-shelf`, `episode-aired`, and `feed-entry` of the host-owned feed flow, D171) |
 | TMDB ids as identity of Discover titles (`WatchlistWish`, `MediaRequest`, `Recommendation`, `UserNotification` targets, `ArrLibraryEntry`) | catalogue ids: provider id plus id (`tmdb`, `12345`), API `catalogueId` `tmdb:12345`; built (D166; holdings D167: `ExternalHoldingCatalogueId` rows `tmdb` and `tvdb` per `ExternalHolding`) |
 | `CollectionKind.Tmdb` | `CollectionKind.Provider` with the provider id (built, D166; NFO sets carry no provider id) |
 | `Person.TmdbId`, `Person.DiscoverSeenAt` | `Person.ProviderId` plus `Person.ProviderKey`, `Person.CatalogueSeenAt` (built, D166) |
@@ -347,8 +347,8 @@ The core names no type, provider or source. The current exceptions are replaced 
 | `CleanupAction.DeleteViaArr`, condition `inArrMonitored`, `ArrUnmonitorKind` | `DeleteViaManager` and condition `managerMonitored` from the media manager extension point; unmonitor kinds as the manager's action kind strings in `ExternalPendingAction`; the API keeps today's values for the *arr addon; built in C# (D167): `CleanupAction.DeleteViaManager` and `CleanupConditionFields.ManagerMonitored`, while the API value (`deleteViaArr`), the stored value and audit and notice texts (`DeleteViaArr`) and the field name `inArrMonitored` stay until the arr addon registers them; `ExternalPendingAction.ActionKind` `unmonitor-movie`, `-episode`, `-season`, `-series` |
 | `SecurityAuditKind.ArrWebhookSecretIssued` | the *arr addon's audit kind `snugshelf.arr:webhook-secret-issued`; addon services write the core kind `ServiceWebhookSecretIssued` (D170) |
 | lock key `arr-request:{kind}:{tmdbId}` | `request-send:{serviceId}:{catalogueId}` in the core request workflow; built (D167): `request-send` (rank 34) plus `request-title:{kind}:{catalogueId}` (rank 33) for the duplicate check across services |
-| job kinds `youtube-feeds`, `anime-mapping` | addon job kinds `snugshelf.youtube:feeds`, `snugshelf.tmdb:anime-mapping` |
-| `SecurityAuditKind.YouTubeAccountLinked`, `YouTubeAccountRelinked`, `YouTubeAccountUnlinked`, lock key `youtube-account:{userId}` (D164) | the YouTube addon's audit kinds `snugshelf.youtube:account-linked`, `...-relinked`, `...-unlinked` and its own lock key |
+| job kinds `youtube-feeds` (gone, D178), `anime-mapping` | addon job kinds `snugshelf.youtube:feeds` and `snugshelf.youtube:notification-check` (built), `snugshelf.tmdb:anime-mapping` |
+| `SecurityAuditKind.YouTubeAccountLinked`, `YouTubeAccountRelinked`, `YouTubeAccountUnlinked`, lock key `youtube-account:{userId}` (D164) | the YouTube addon's audit kinds `snugshelf.youtube:account-linked`, `...-relinked`, `...-unlinked` and its own lock `account` (built, D178); the old audit names stay in the enum so stored entries can be read, nothing writes them |
 
 `FeedSource`, `FeedFollow` and `FeedEntry` (section 6.3) lose their YouTube rows with D164: YouTube stores no
 channels, follows or videos any more; the tables stay the target for feed sources that need stored entries (podcasts),
@@ -403,7 +403,7 @@ contract 1.3.0 (rows below, D168 (4)).
 | Settings | `AddSetting<T>(name, default, validate)` with `T` one of string, bool, int, long, double, `TimeSpan`; read from the section `Addons:<addonId>` of `settings.json` and `SNUGSHELF__Addons__<addonId>__<name>` (also `_FILE`); the validator also checks the default; an invalid value refuses only this addon. Shells cannot export the dotted names, so the env form works through container env or `_FILE` only. Forms come with wave 3 |
 | CSP sources | `AddCspSource(directive, host)` for `frame-src`, `img-src`, `media-src`, `connect-src`, host syntax only (optional `*.` and port, no scheme or path); validated and listed in `GET /addons`, not yet applied (applied with the addon pages of the WebUI rebuild). First-party addons since 1.8.0: `AddLibraryCspSource(libraryType, directive, host)`, applied to every response while a library of that own type exists that is not being deleted and the addon is loaded and enabled (section 8); same host syntax, refused for a foreign type and the same type, directive and host twice |
 | Export parts | the user's `user` and `user-item` store rows appear under the export key `addons` (scope `full`) as `{ "<addonId>": { "user": {...}, "userItem": [...], "<part>": ... } }`; `AddExportPart<T>()` adds a part, `user` and `userItem` are reserved part names; secrets never appear |
-| User deletion, purge, merge | store rows follow section 6.2; `OnStoreUserDeleted`, `OnStoreItemPurge`, `OnStoreItemMerge` run inside the core transaction with a store bound to it (user deletion step order 41, after the store rows went in order 40); `SetMergePolicy(prefix, policy)` per key prefix; `OnUserDeleting` (1.8.0) runs as the very first step of the deletion with bound store and secrets (6.2) |
+| User deletion, purge, merge | store rows follow section 6.2; `OnStoreUserDeleted`, `OnStoreItemPurge`, `OnStoreItemMerge` run inside the core transaction with a store bound to it (user deletion step order 41, after the store rows went in order 39); `SetMergePolicy(prefix, policy)` per key prefix; `OnUserDeleting` (1.8.0) runs as the very first step of the deletion with bound store and secrets (6.2) |
 | D63 steps | housekeeping: one host step `addons` (order 1000) runs one batch of one addon step per call inside a savepoint, a failing step is rolled back to the savepoint, reported (the notice after the commit, D177) and skipped, and the run fails at its end; restore follow-up: in start step 9 (section 6.2); start-up: one host step in `StartupSlots.Addons` (20) runs the addon steps in load order, then by step name, a failing step is logged, raises a notice and the start continues; since 1.8.0 the context also has the feed entry states and own notifications of the addon bound to the transaction; all bound services end with the call |
 | Home hubs | `AddHomeHub<T>(name, order, titles)`, order 100..199, title per language with `en` required; one host hub (order 100) asks every addon hub in order (equal order values in load order), keys `<addonId>:<name>`, title from `Accept-Language` (`en`, `de`, fallback `en`); the hub returns item ids, the host filters them by visibility and the request's library and trims them |
 | Health and metrics | `AddHealthCheck<T>(name)`: one host check `addons` (ready tag) runs every addon check with a 2 s timeout, an exception or timeout reports degraded, never unhealthy; `AddMeter(name)` returns `<addonId>.<name>` for the addon's own `Meter`, listed in `GET /addons`; there is no metrics export |
@@ -623,6 +623,11 @@ dependencies, `translations/<lang>.json` and an optional `signature.json`.
   library views give way to the core default views, its notification kinds drop out of the registry (rows hidden,
   prefs kept) and its theme sources are not asked. `setAddonEnabled` publishes the client event `addons-changed`
   (`addonId`, `enabled`, every signed-in user) after the commit, so clients reload the views stale on it.
+- **Known gap, to be fixed (roadmap M8, "No lost notifications between disabling an addon and the restart"):** timers and
+  jobs of an addon disabled while the server runs go on until the restart, but publishing a notification of its kinds is
+  refused at once. The job `snugshelf.youtube:feeds` stores sightings before it publishes, so videos first seen in that
+  time are never notified, also not after the addon is enabled again; the run counts the user under `failed` and logs a
+  warning. The videos themselves appear in the library. The addon cannot see that it is disabled (contract 1.8.0).
 - **Remove** deletes the package at the next start and keeps its data (store rows and neutral table rows) marked as
   belonging to a missing addon; the admin deletes the data explicitly ("Delete data", a job, security audit entry).
   Reinstalling the same id finds its data again. "Delete data" deletes an addon's `FeedFollow` rows before its
@@ -742,16 +747,16 @@ contribution runs) and dispatches by its kind (no built-in item views since D176
 kind's addon while it is available (movie, show, season, episode and clip: `snugshelf.video`), else the core default (`DefaultItemViewBuilder`: header over `getItem`, play with
 the engine of the kind's descriptor for a playable role with a version, children list over `getItemChildren` for a
 container role). `library/{id}` and its sub-routes load the library for the user (hidden, unknown or a library without
-views answers 404) and dispatch by its type: a library view of the type's own first (the built-in
-YouTube view, or an addon's `AddLibraryView` while that addon is available), else the shelf view for every registered type
+views answers 404) and dispatch by its type: a library view of the type's own first (an
+addon's `AddLibraryView` while that addon is available, for example YouTube's, D178), else the shelf view for every registered type
 with a listed top-level kind; any other type, one not registered at this start and one whose own view's addon is
 unavailable included, gets
 `DefaultLibraryViewBuilder` (a `posterGrid` over `listItems`, no sub-routes). Since contract 1.6.0
 (D171) an available type without items and without a library view of its own that a feed source registered at this
 start serves gets the core feed view instead (`Views/Kinds/Feeds/FeedLibraryViewBuilder`, chosen in
 `LibraryViewRouteBase`; follows, entries, entry page `feed-entry/{entryId}`, VIEWS.md 8.2). The built-in views are
-`ItemViewContributor`, `LibraryViewContributor` and `RouteViewContributor` subclasses that keep their names and
-documents (D168 (3)); the plan of `snugshelf.youtube` moves the YouTube view.
+`ItemViewContributor` and `LibraryViewContributor` subclasses that keep their names and documents (D168 (3)). A library
+view has no sub-routes, so the YouTube sub-pages are routes of the addon (`addon/snugshelf.youtube/library/...`, D178 (6)).
 
 **Shelf view (D176, `Views/Kinds/Library/ShelfLibraryViewBuilder`):** a core view, not part of the video addon. It answers
 `library/{id}` and the sub-routes `start`, `browse`, `shelf`, `collections` and `genres` for built-in and addon types alike.
@@ -820,10 +825,19 @@ Core table `AddonData`: addon id, scope (`global`, `library`, `item`, `user`, `u
 - **Merge:** per key the addon declares `keep-target`, `keep-newer` or `custom` (its merge participant decides inside
   the merge transaction); default `keep-target`.
 - **User deletion and export:** user-scoped rows are deleted with the user and exported in the addon's export part
-  (YouTube data moves from the key `youTube` to `addons.snugshelf.youtube` with its addon, D177).
+  (YouTube: `link`, `mutes` and `seen/*` under `addons.snugshelf.youtube`, watched states under `feeds.states`, D178).
 - **Schema versions:** `storeSchemaVersion` in the manifest. Stored data of a higher version than the installed addon
   refuses the addon at load (as an older image refuses a newer schema, D50); a lower version runs the addon's
   `IAddonStoreUpgrade` in one transaction before the start-up slots.
+- **Data of the former built-in code (D178, `Server/Addons/FirstPartyData`):** an `IFirstPartyDataCopy` of the host is the
+  step from schema version 0 to 1 of a first-party addon, run by `AddonStoreUpgradeRunner` after `Configure` and before the
+  addon's own upgrade. Version 1 is the marker: once, in one transaction, again after a failure or a restored older
+  database. A failing copy leaves the addon `failed` for this start. When a later own upgrade fails, the store stays at 1.
+- **Deletes by different conditions (D178 (9)):** host code that deletes an addon's rows by user in one place and by age in
+  another takes `AddonRowLock` before the first of these deletes, else both can deadlock on Postgres. `IAddonFeedStates`
+  does it inside. Order inside one transaction: the addon's store rows, the lock, everything else. The deletion of a user
+  takes the lock of every addon. An addon keeps the same order in `IAddonTransactions.RunAsync`: store rows and secrets of a
+  user first, then `FeedStates` deletes and notifications.
 - **Backup and restore:** `AddonData`, `AddonState` and the neutral tables are in the database dump. The nightly backup
   also archives `/config/addons` (installed packages) like `/config/keys` and `/config/avatars`, and `db restore` swaps
   it the same way (D55 `pre-restore` included), so a restore brings back the addon set of its time. An addon present
@@ -849,7 +863,7 @@ Core table `AddonData`: addon id, scope (`global`, `library`, `item`, `user`, `u
   ciphertext in a `user`-scope row of that user with key `$secret:<name>` under the same Data Protection purpose
   `addon-secret:<addonId>`. Like global secrets they are never listed, never exported (`AddonStoreExportPart` filters
   `$` keys) and never counted against the store limit; the user deletion removes them with every `AddonData` row of
-  the user (order 40). `SetForUserAsync` checks in the same context that the user exists and returns false without
+  the user (order 39). `SetForUserAsync` checks in the same context that the user exists and returns false without
   writing; a user deleted between the check and the insert also returns false (the insert-then-update retry does not
   hide the foreign key failure).
 - **Merge as built:** `SetMergePolicy(keyPrefix, policy)` for `item` and `user-item` keys; the longest matching prefix
@@ -918,13 +932,13 @@ Core table `AddonData`: addon id, scope (`global`, `library`, `item`, `user`, `u
 | `ArrUnmonitorPending` | `ExternalPendingAction` (service, action kind string, payload JSON, library, candidate, attempts, last error) | the deletion tables keep their FK semantics; built (D167): `ExternalPendingAction` (`ActionKind`, `Payload` = `ArrUnmonitorIds`; service RESTRICT, library and candidate SET NULL); D170: `ActionKind` an action kind the service's manager declares, `Payload` its own JSON (20000 characters) |
 | `MediaRequest` *arr columns (`ArrInstanceId`, `ArrEntryId`, `QualityProfileId`, `RootFolderPath`, `Tags`) and `TmdbId`/`TvdbId` | `ServiceId`, `ExternalEntryKey`, `TargetSettings` JSON, catalogue ids | the request workflow stays core (section 9.1); catalogue ids built (D166: `CatalogueProvider`, `CatalogueKey`, `AlternateIds` with `tvdb`); *arr columns built (D167): `ServiceId`, `ExternalEntryKey`, `TargetSettings` (`ArrRequestOverrides`, `null` without overrides); `Is4K` kept; D170: `TargetSettings` = the overrides the backend normalized (8000 characters), `FailureCode` up to 200 characters (`<addonId>.<code>` for addon backends) |
 | none (YouTube dropped its channel, follow and video tables with D164) | `FeedSource` (addon id, external id, title, thumbnail, fetch state JSON, last fetched, failed runs), `FeedFollow` (user, library, feed source), `FeedEntry` (feed source, external id, title, published, thumbnail, fetched, unavailable) | for feed sources with stored entries (podcasts later); built (D167); `FeedFollow` cascades with user and library and goes with the user; the source key is NO ACTION (D172); built with 1.6.0 (D171): filled by the host-owned feed flow (`followFeed` upserts the source row shared by every follower, job `feed-fetch` writes entries, `UnavailableAt` on a complete fetch, `PublishedAt` in UTC and clamped to the fetch time when more than 1 day ahead); housekeeping step `feed-retention` deletes a source without follows 30 days after `LastFetchedAt` (or its GUIDv7 creation time when never fetched), entries unavailable for 30 days and all but the 1000 newest entries per source; export part `feeds` |
-| `YouTubeAccountLink` (D164; this and the next two rows are copied at the first start of the YouTube addon, the old tables stay for a rollback of the image, D177) | user-scoped addon secret: `IAddonSecrets` has the user scope since contract 1.6.0 (D171; deleted with the user, never exported); state, reason and channel title in the addon store, user scope; Data Protection purpose `youtube-account` kept | re-encrypting the YouTube token into the user scope is the YouTube first-party plan's business |
-| `YouTubeChannelMute`, `YouTubeSeenVideo` (D164) | addon store, user scope | |
+| `YouTubeAccountLink` (D164; this and the next two rows are copied at the first start of the YouTube addon, the old tables stay for a rollback of the image, D178) | user-scoped addon secret: `IAddonSecrets` has the user scope since contract 1.6.0 (D171; deleted with the user, never exported); secret `refresh-token`; row `link` (state, reason, channel title, id of the old row) in the addon store, user scope | built (D178); the copy re-encrypts the token, an unreadable one gives a link in `needs-relink` |
+| `YouTubeChannelMute`, `YouTubeSeenVideo` (D164) | addon store, user scope: `mutes`, `seen/0` to `seen/f` | built (D178) |
 | `YouTubeVideoState` | `FeedEntryState` keyed by (user, source kind, external id), with watched, position and updated | no entry row needed; built (D167): `FeedEntryState` (`UserId`, `SourceKind` = owning addon id, YouTube `snugshelf.youtube`, `ExternalId`), ids kept |
 | `ImportSource`, `ImportSourceLibrary`, `ImportAccountMap`, `ImportSourceItem`, `ImportSourceItemKey`, `ImportRecord`, `ImportRun` | unchanged | already source-neutral: source keys are opaque text built by the source (D90, D91); D171: `ImportSource.Type` widened from 32 to 200 characters (migration `WidenImportSourceType`, both providers) for addon types `<addonId>:<name>`, the unique index `(Type, SourceInstanceKey)` stays |
 | `WatchlistWish`, `Recommendation` (TMDB title ids) | catalogue ids | built (D166) |
 | `UserNotification` | target title as catalogue id (`TargetCatalogueProvider`, `TargetCatalogueKey`, built D166), `Kind` from the registered kinds | |
-| `ServerSettings.YouTubeOAuthClientId`, `YouTubeOAuthClientSecretEncrypted` | YouTube addon settings (global store, secrets) | the API key went with D164 |
+| `ServerSettings.YouTubeOAuthClientId`, `YouTubeOAuthClientSecretEncrypted` | YouTube addon settings: global row `oauth-client`, global secret `oauth-client-secret` | built (D178); the columns stay for a rollback; the API key went with D164 |
 | `ServerSettings.PlexClientIdentifier` | Plex addon global store | |
 | `ServerSettings.TrailerEmbedEnabled`, `EpisodeAirCheckedThrough` | TMDB addon settings and global store | |
 | `ServerSettings.ArrOwnershipCheckedAt` | *arr addon global store | |
@@ -1232,7 +1246,7 @@ bundle list.
 | Addon | Contributes | From today's module |
 |---|---|---|
 | `snugshelf.video` | library types movies, shows, clips; kinds `movie`, `show`, `season`, `episode`, `clip`; their item views; the settings `Anime` and `DefaultAgeRating`; theme source `tvthemes` | built (D176): `src/Snugshelf.Addons.Video`; the shelf view stays core (5.2) |
-| `snugshelf.youtube` | library type `youtube`, the per-user account link (D164), `youtube-embed` engine use, notification kind, job `youtube-feeds` | `YouTubeType`, `Snugshelf.Integrations/YouTube` |
+| `snugshelf.youtube` | library type `youtube`, the per-user account link (D164), `youtube-embed` engine use, views, notification kind `video`, jobs `feeds` and `notification-check`, the handlers of the 16 `/youtube` operations | built (D178): `src/Snugshelf.Addons.YouTube` |
 | `snugshelf.tmdb` | metadata provider (with TMDB collections, D169 (15)) and catalogue provider (Discover lists, title details, trailers, person titles, the AniList current season list with its mapping job) | `Snugshelf.Metadata` (TMDB, Discover, anime) |
 | `snugshelf.nfo` | metadata provider from NFO files | `Snugshelf.Metadata` (NFO) |
 | `snugshelf.arr` | request backend and media manager for Sonarr and Radarr (ownership, unmonitor, deletion, `inArrMonitored`, webhook, path mappings, library sync) | `Snugshelf.Integrations/Arr` (built-in on the contract since D170; the core consumers in `Snugshelf.Cleanup` and `Snugshelf.Integrations` use the contract only) |
@@ -1259,7 +1273,7 @@ keeps the items API, hard deletion and age rating as core; its TMDB, NFO, Discov
 | Notifications of an addon kind (D168 (9), as built) | rows of a kind outside the registry (addon disabled or missing) stay stored, are not listed and do not count as unread; stored prefs keep the kind; both are back when the addon is available again, without a restart |
 | Import without its source | archived sources stay archived; runs are refused; matched events stay (D44). **As built (D171), for a type not available now (its addon disabled or missing):** the source is listed and returned with `typeAvailable: false`; test, `PUT` (always, also archived and without a source call), reactivate, accounts (read), invite, a manual run and a self-import start answer 409 `import.source_type_unavailable`; `PUT .../accounts` stays allowed without a source call and accepts only already mapped accounts (others 400 `request.invalid`), archiving (`DELETE`) stays allowed; scheduled runs skip it (`ImportScheduleService` logs and moves on); a queued `import-run` checks the type once from one snapshot before its backup and scan waits and fails with `import.source_type_unavailable`, also after a restart with the addon disabled (a stored source never gets `import.source_type_unknown`; that code stays for creating a source with an unregistered type and the self-import PIN, PIN check and server routes, 404); `IHistorySync` checks availability before its "current" shortcut and reports `Unreachable` (the deletion run treats its items as unknown, D21); stored records and matched events stay. `GET /import/source-types` (`listImportSourceTypes`, admin) lists only available types with addon id, label key (`types.<type>` for built-ins, `importSources.<name>` for addons) and capabilities (`watchlists`, `accountProfiles`, `selfImport`); the E2E type `test` only with `Import:TestSource` |
 | Feed sources without their addon (D171, as built) | follows, entries and states of a source whose addon is not available stay; the `feed-fetch` job skips it; `followFeed` without another available source serving the type answers 409 `feature.unavailable`, the play target 409 `feature.unavailable` (the entry page shows no Play action but an explanatory empty state); entries and states stay readable and writable; the library itself follows the library type row when its type goes with the addon (non-admin followers then get 404 on every feed route of that library) |
-| YouTube (D164) | links, mutes, seen ids and watched states stay; nothing is read from YouTube; the library is hidden as above |
+| YouTube (D164) | links, mutes, seen ids and watched states stay; nothing is read from YouTube; the library is hidden as above. **As built (D178), from the restart on:** the operations answer 404 `addon.not_found`, the OAuth callback redirects to the account page; the addon's retention pauses and catches up; a feed job queued before the restart fails with `jobs.no_handler`; its notifications are hidden, the switch is kept; the export still holds the account rows and states; deleting a user removes all rows but revokes no token; the old rows are still checked every night. Enabled again everything is back without a new consent. Between disabling and the restart operations and jobs still call YouTube and new videos are not notified (known gap, 4.3) |
 | Theme sources (D162, as built) | sources follow `IAddonAvailability` when a refresh run starts, no restart needed: from the next refresh of a movie or show a disabled addon's sources are not asked and their `ItemTheme` rows of that item are removed; local rows stay; until then the stored rows keep playing. **tvthemes (D176):** it belongs to `snugshelf.video`, so a refresh between disabling that addon and the restart removes the tvthemes row of that show; after the restart its libraries are not refreshed and the rows stay. Rows stored as `snugshelf:tvthemes` before D176 play on and take the name `snugshelf.video:tvthemes` at the next refresh of the show, without a request and without a migration. "Delete data" of `snugshelf.video` (possible only while no image ships it, 7.5) also deletes its theme rows; they come back at the next refresh |
 
 ## 10. Endpoints
@@ -1284,7 +1298,7 @@ the first-party bundle exists, so an operation can never come from a package.
 - An `ILegacyEndpoints` of the host names its addon and operations and maps them as normal endpoints into `/api/v1`: route,
   operation id, parameters, schemas, statuses, authorization, rate limit and enriched model (`WithEnrichedModel`) stay with
   the host. The endpoint binds its body and calls `ILegacyDispatcher`, which finds the handler the addon registered with
-  `HandleLegacy`. None is registered in production yet; the YouTube addon plan turns `YouTubeEndpoints` into one.
+  `HandleLegacy`. In production: `Api/YouTubeLegacyEndpoints`, the 16 operations under `/youtube` (D178).
 - The handler reads the bound body through `ReadJsonAsync` (an empty body or `null` is null; invalid JSON is refused by the
   binding as for core operations). An operation declared anonymous reaches it with `CallerId` null.
 - An operation nobody answers (addon disabled at the start, failed, missing or without this handler) answers 404

@@ -85,11 +85,6 @@ public static class JobLockKeys
     private static string CatalogueKey(CatalogueId catalogueId) =>
         catalogueId.Provider is null ? throw new ArgumentException("The default catalogue id has no value.", nameof(catalogueId)) : catalogueId.ToString();
 
-    private const string YouTubeAccountPrefix = "youtube-account:";
-
-    /// <summary>Rank 36: one user's YouTube account link (link, relink, unlink and the ticker run of that user; D164).</summary>
-    public static string YouTubeAccount(Guid userId) => YouTubeAccountPrefix + userId.ToString("D");
-
     private const string AddonPrefix = "addon:";
 
     /// <summary>Lowest rank of the addon band (ADDONS.md 3), above every core rank.</summary>
@@ -156,7 +151,6 @@ public static class JobLockKeys
             _ when key.StartsWith(MediaRequestUserPrefix, StringComparison.Ordinal) => 32,
             _ when key.StartsWith(RequestTitlePrefix, StringComparison.Ordinal) => 33,
             _ when key.StartsWith(RequestSendPrefix, StringComparison.Ordinal) => 34,
-            _ when key.StartsWith(YouTubeAccountPrefix, StringComparison.Ordinal) => 36,
             _ when key.StartsWith(ImportSourcePrefix, StringComparison.Ordinal) => 50,
             _ => throw new ArgumentException($"Lock key '{key}' is not in the lock catalog (JobLockKeys).", nameof(key)),
         };

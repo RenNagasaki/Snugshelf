@@ -248,9 +248,9 @@ public sealed class LoaderContributionTests(PostgresFixture postgres)
         await using var host = await AddonFixtures.StartAsync(db, TestBuiltIns);
 
         var registry = host.Host.Services.GetRequiredService<AddonRegistry>();
-        Assert.Equal([AddonFixtures.VideoId, AddonFixture.Library.Id, AddonId], registry.Addons.Select(a => a.Id));
+        Assert.Equal([.. AddonFixtures.FirstPartyIds, AddonFixture.Library.Id, AddonId], registry.Addons.Select(a => a.Id));
         Assert.Equal(
-            [(AddonFixtures.VideoId, "movies"), (AddonFixtures.VideoId, "shows"), (AddonFixtures.VideoId, "clips"), ("org.example.books", "books"), (AddonId, "pamphlets")],
+            [(AddonFixtures.VideoId, "movies"), (AddonFixtures.VideoId, "shows"), (AddonFixtures.VideoId, "clips"), (AddonFixtures.YouTubeId, "youtube"), ("org.example.books", "books"), (AddonId, "pamphlets")],
             registry.LibraryTypes.Select(t => (t.Addon.Id, t.Type.Name)));
         Assert.Equal(registry.LibraryTypes[^2].Type.Kinds.Single(k => k.Name == "booklet"), registry.LibraryTypes[^1].Type.Kinds.Single());
     }

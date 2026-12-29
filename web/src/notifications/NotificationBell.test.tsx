@@ -170,30 +170,35 @@ describe('NotificationBell (D155)', () => {
     expect(links[0]?.getAttribute('href')).toBe('/discover/movie/tmdb%3A603');
   });
 
-  it('names the channel of a new YouTube video and links to its watch page', async () => {
-    renderBell({
-      items: [entry('y', 'youtube-video', { title: 'Episode 12', target: { itemId: null, libraryId: 'yt-lib', kind: null, catalogueId: null }, details: { videoId: 'abcDEF12345', channelTitle: 'Kurzgesagt' } })],
-      unread: 1,
-    });
-    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+  it('shows a new YouTube video with the line of the server, the play icon and the link to its watch page', async () => {
+    const youTube = (id: string, extra: Partial<NotificationView>) =>
+      entry(id, 'snugshelf.youtube:video', { target: { itemId: null, libraryId: 'yt-lib', kind: null, catalogueId: null }, ...extra });
+    renderBell(
+      {
+        items: [
+          youTube('full', { title: 'Episode 12', text: 'Neues Video von Kurzgesagt: Episode 12', details: { videoId: 'abcDEF12345', channelTitle: 'Kurzgesagt' } }),
+          youTube('noTitle', { title: null, text: 'New video from a subscribed channel', details: { videoId: 'abcDEF12346' } }),
+          youTube('noVideo', { title: 'Episode 13', text: 'New video from Kurzgesagt: Episode 13', details: { channelTitle: 'Kurzgesagt' } }),
+          youTube('nothing', { title: null, text: null }),
+        ],
+        unread: 4,
+      },
+      [{ id: 'yt-lib', name: 'Tube', type: 'youtube', deletingAt: null }],
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 4 unread' }));
     const panel = await screen.findByRole('dialog');
+    const rows = await within(panel).findAllByRole('listitem');
 
-    const link = within(await within(panel).findByRole('listitem')).getAllByRole('link')[0];
-    expect(link?.textContent).toBe('New video from Kurzgesagt: Episode 12');
-    expect(link?.getAttribute('href')).toBe('/youtube/yt-lib/watch/abcDEF12345');
-  });
-
-  it('shows the generic text for a YouTube video YouTube could not resolve and still counts it', async () => {
-    renderBell({
-      items: [entry('y', 'youtube-video', { title: null, target: { itemId: null, libraryId: 'yt-lib', kind: null, catalogueId: null }, details: { videoId: 'abcDEF12345' } })],
-      unread: 1,
+    // The library link leads to the feed once the libraries are loaded.
+    await waitFor(() => {
+      expect(rows.map((r) => within(r).getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')]))).toEqual([
+        [['Neues Video von Kurzgesagt: Episode 12', '/youtube/yt-lib/watch/abcDEF12345']],
+        [['New video from a subscribed channel', '/youtube/yt-lib/watch/abcDEF12346']],
+        [['New video from Kurzgesagt: Episode 13', '/youtube/yt-lib']],
+        [['A title', '/youtube/yt-lib']],
+      ]);
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
-    const panel = await screen.findByRole('dialog');
-
-    const link = within(await within(panel).findByRole('listitem')).getAllByRole('link')[0];
-    expect(link?.textContent).toBe('New video from a subscribed channel');
-    expect(link?.getAttribute('href')).toBe('/youtube/yt-lib/watch/abcDEF12345');
+    expect(rows.map((r) => r.querySelector('.notification-icon path')?.getAttribute('d'))).toEqual(rows.map(() => iconPaths.play));
   });
 
   it('a single episode leads to the episode, mark read sends only that entry', async () => {

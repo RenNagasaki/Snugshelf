@@ -5,7 +5,7 @@ Binding: `docs/features/VIEWS.md` (D159 to D163), `docs/features/REQUESTS.md` D1
 engines, icons, annotations) and its seam (`ResolveContext`, `IDocumentDataTransform`); `Enrichment/` model enrichment
 (T7, T12); `Engine/` view engine, route table, contribution dispatch and helpers (T8, D168); `Root/` the `root` route (T8); `Routes/`
 view routes per area (`Browse`, `Items`, `Other`, `EntryActions`); `Kinds/` library views of the core
-(`Library` = shelf, `YouTube`, `Feeds`); `Sections/` item sections of the contract (D176). Endpoints: `Api/ViewEndpoints.cs`.
+(`Library` = shelf, `Feeds`); `Sections/` item sections of the contract (D176). Endpoints: `Api/ViewEndpoints.cs`.
 
 ## Enriched models
 
@@ -45,8 +45,7 @@ language, `ResolveContext`, format, route values, query, `Addons`: one lazy `IAd
   and addon, D168): `contributions.CLAUDE.md`, read before touching `Kinds/`, `Engine/ViewDispatch` or
   `Engine/ContributionRoutes`.
 - `Sections/ItemPage` (`IItemSections`, D176: `contributions.CLAUDE.md`) reads the play target only through
-  `ItemService.PlayTargetAsync` (no second rule in the views); `detailHeader` carries `progress` as a literal prop. The YouTube library builder answers the sub-routes `videos`, `channel/{id}` and
-  `playlist/{id}` and an empty state with the link handoff without a link (D164).
+  `ItemService.PlayTargetAsync` (no second rule in the views); `detailHeader` carries `progress` as a literal prop.
 - Every URL in a document must be an operation of this server: `source.url`/`next` GET, `call`/`submit`/`toggle`
   with the operation's method. `ViewUrlGuard` removes a section with a wrong source and a button with a wrong action
   and logs an error; the kit fails on it. Build URLs only with `SourceLink`. A named addon operation
@@ -66,11 +65,10 @@ language, `ResolveContext`, format, route values, query, `Addons`: one lazy `IAd
   URL absent and the client offers no control for it (VIEWS.md 4.3). Texts per entry come as `labels.*`.
 - As built (T14, T15): clip libraries have no views (no root entry, `library/{id}` and sub-routes 404, decision
   2026-12-16); `settings/account` "change password" is a `handoff` to `/account` for every client, the name read-only;
-  the YouTube videos are a `posterGrid` over `listYouTubeVideos` with a watched toggle, without the engine a hand-off
-  to the video's YouTube page bound to `view.webUrl`; YouTube per user (D164): without an active link one empty state
-  (hand-off to `/account/youtube` or the admin hint), sub-routes `library/{id}/videos`, `channel/{channelId}`,
-  `playlist/{playlistId}` (404 for a channel not subscribed or a playlist not owned), the engine carries `from`,
-  `settings/youtube` (tab after `self-import`, `SettingsYouTubeViewRoute`); `playlist/{id}` entries carry `moveUp`/`moveDown` (whole order).
+  every YouTube view comes from the addon `snugshelf.youtube` (`src/Snugshelf.Addons.YouTube/Views`): `library/{id}` of its type,
+  `addon/snugshelf.youtube/library/{libraryId}/videos`, `.../channel/{channelId}`, `.../playlist/{playlistId}` and the settings tab
+  `addon/snugshelf.youtube/settings/youtube`; the host only enriches the entries of its operations (`YouTubeEnrichers`, their
+  routes in `ModelRoutes`), the routes from before the addon are 404; `playlist/{id}` entries carry `moveUp`/`moveDown` (whole order).
   Feeds (core feed view, `feed-entry/{entryId}`): `contributions.CLAUDE.md`.
   T16: `settings/devices`, `settings/api-keys`, `settings/blocked` (hint in its own section), `livetv/channels` (every
   channel of `listChannels`, edit via `view.route` and delete only where `canEdit`; the schedule is linked from the

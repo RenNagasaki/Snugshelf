@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Libraries;
 using Snugshelf.IntegrationTests.Addons;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
@@ -13,7 +12,6 @@ using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Views.Golden;
 using Snugshelf.Server.Tests;
 using Snugshelf.Server.Views.Kinds.Feeds;
-using Snugshelf.Server.Views.Kinds.YouTube;
 
 namespace Snugshelf.IntegrationTests.Views;
 
@@ -260,12 +258,12 @@ public sealed class FeedViewTests(PostgresFixture postgres)
         var youtube = Guid.CreateVersion7();
         await using (var context = await scene.Host.ContextAsync())
         {
-            context.Libraries.Add(new Library { Id = youtube, Name = "YouTube", Type = LibraryTypeNames.YouTube, CreatedAt = Start });
+            context.Libraries.Add(new Library { Id = youtube, Name = "YouTube", Type = AddonFixtures.YouTubeType, CreatedAt = Start });
             await context.SaveChangesAsync(Ct);
         }
 
         var document = await scene.Kit.GetAsync($"library/{youtube}", KitCatalogue.Full, scene.Admin, "en");
 
-        Assert.Equal([YouTubeLibraryViewBuilder.LinkSection], Ids(document));
+        Assert.Equal(["link"], Ids(document));
     }
 }

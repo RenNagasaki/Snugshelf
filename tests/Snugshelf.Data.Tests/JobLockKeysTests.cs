@@ -63,7 +63,7 @@ public class JobLockKeysTests
     }
 
     [Fact]
-    public void Request_keys_carry_the_catalogue_provider_and_the_old_arr_request_key_is_unknown()
+    public void Request_keys_carry_the_catalogue_provider_and_old_core_keys_are_unknown()
     {
         var service = Guid.Parse("0193a1b2-0000-7000-8000-00000000000c");
         var tvdb = Core.Catalogue.CatalogueId.Parse("tvdb:121361");
@@ -77,6 +77,7 @@ public class JobLockKeysTests
         Assert.Throws<ArgumentException>(() => JobLockKeys.RequestSend(service, default));
         Assert.Throws<ArgumentException>(() => JobLockKeys.RequestTitle(Core.Entities.DiscoverKind.Movie, default));
         Assert.Throws<ArgumentException>(() => JobLockKeys.Rank("arr-request:Movie:603"));
+        Assert.Throws<ArgumentException>(() => JobLockKeys.Rank("youtube-account:0193a1b2-0000-7000-8000-00000000000c"));
     }
 
     [Fact]

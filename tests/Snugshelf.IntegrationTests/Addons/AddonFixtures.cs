@@ -58,8 +58,15 @@ internal static class AddonFixtures
         return folder;
     }
 
-    /// <summary>The first-party addon every test host loads first (<c>TestFirstPartyBundle.Default</c>).</summary>
     public const string VideoId = "snugshelf.video";
+
+    public const string YouTubeId = "snugshelf.youtube";
+
+    /// <summary>The library type of <see cref="YouTubeId"/>.</summary>
+    public const string YouTubeType = "youtube";
+
+    /// <summary>The first-party addons every test host loads first, in this order (<c>TestFirstPartyBundle.Default</c>).</summary>
+    public static readonly IReadOnlyList<string> FirstPartyIds = [VideoId, YouTubeId];
 
     /// <summary>Copies the fixture and writes its state row (enabled unless told otherwise).</summary>
     public static async Task InstallAsync(TestDatabase db, AddonFixture fixture, bool enabled = true, int storeSchemaVersion = 0,

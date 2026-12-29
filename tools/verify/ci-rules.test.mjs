@@ -320,7 +320,7 @@ test('license:check runs the tools tests in full with dotnet, so first-party-pac
   assert.ok(Number.parseInt(job.timeout, 10) > 15, 'license:check keeps the default 15m timeout');
 });
 
-test('smoke:image checks the bundled addon with the admin of the Postgres container', () => {
+test('smoke:image checks the bundled addons with the admin of the Postgres container', () => {
   const script = scriptText(jobs['smoke:image']).join('\n').replace(/\\\n\s*/g, '');
   const started = script.indexOf('SNUGSHELF__Setup__AdminUser=admin');
   const check = script.search(/^docker run --rm -i --network container:"\$SNUGPG" .*node --input-type=module - http:\/\/127\.0\.0\.1:8420\/ admin < tools\/ci\/smoke-addons\.mjs$/m);

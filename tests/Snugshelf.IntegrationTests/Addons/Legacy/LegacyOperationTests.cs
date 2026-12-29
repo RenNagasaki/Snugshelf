@@ -149,14 +149,12 @@ public sealed class LegacyOperationTests(PostgresFixture postgres)
         using var redirect = await SendAsync(host.Client, HttpMethod.Get, "/fixture/callback?to=" + Uri.EscapeDataString("/account/fixture?name=%C3%A4&x=1"), null);
         var anonymous = await JsonAsync(await SendAsync(host.Client, HttpMethod.Get, "/fixture/callback", null));
         var signedIn = await JsonAsync(await SendAsync(host.Client, HttpMethod.Get, "/fixture/callback", TestAuth.User(Shelf)));
-        var settings = await JsonAsync(await host.SendAsync(HttpMethod.Get, "/youtube/settings"));
 
         Assert.Equal((HttpStatusCode.Redirect, basePath + "/account/fixture?name=%C3%A4&x=1"),
             (redirect.StatusCode, Assert.Single(redirect.Headers.GetValues("Location"))));
         Assert.Null(anonymous["callerId"]);
         Assert.Equal("The caller is anonymous; check CallerId first.", (string?)anonymous["userIdRefusal"]);
         Assert.Equal((basePath, "http://localhost" + basePath + "/api/v1/fixture/callback"), ((string?)anonymous["basePath"], (string?)anonymous["absoluteUrl"]));
-        Assert.Equal(((string?)settings["redirectUri"])!.Replace("/youtube/oauth/callback", "/fixture/callback", StringComparison.Ordinal), (string?)anonymous["absoluteUrl"]);
         Assert.Equal((Shelf.ToString(), null), ((string?)signedIn["callerId"], (string?)signedIn["userIdRefusal"]));
     }
 

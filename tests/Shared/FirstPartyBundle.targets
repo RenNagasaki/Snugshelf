@@ -4,6 +4,7 @@
        <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/<Addon>/<Addon>.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" /> -->
   <ItemGroup>
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Snugshelf.Addons.YouTube/Snugshelf.Addons.YouTube.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <ItemGroup>

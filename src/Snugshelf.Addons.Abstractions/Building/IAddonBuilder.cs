@@ -317,7 +317,7 @@ public interface IAddonBuilder
     /// <see cref="FeedRules.SourceNamePattern"/> (at most 32 characters, not <see cref="AddonNames.LocalNamePattern"/>).
     /// Refused: a name outside the rule, a second feed source, no library types, or a library type that is not a built-in
     /// type, a type of an addon earlier in load order or of this addon, has items or has an own library view (such as the
-    /// built-in <c>youtube</c>).
+    /// <c>youtube</c> of the first-party addon <c>snugshelf.youtube</c>).
     /// </summary>
     void AddFeedSource<T>(string name)
         where T : class, IFeedSource;

@@ -20,6 +20,7 @@ public static class Layering
     public const string Server = "Snugshelf.Server";
     public const string AddonsAbstractions = "Snugshelf.Addons.Abstractions";
     public const string AddonsVideo = "Snugshelf.Addons.Video";
+    public const string AddonsYouTube = "Snugshelf.Addons.YouTube";
     public const string Metadata = "Snugshelf.Metadata";
     public const string Cleanup = "Snugshelf.Cleanup";
     public const string Integrations = "Snugshelf.Integrations";
@@ -35,7 +36,7 @@ public static class Layering
         Import,
     ];
 
-    public static readonly IReadOnlyList<string> FirstPartyAddons = [AddonsVideo];
+    public static readonly IReadOnlyList<string> FirstPartyAddons = [AddonsVideo, AddonsYouTube];
 
     /// <summary>Alle Projekte unter src/, die die Regeln kennen. Ein neues Projekt muss hier eingeordnet werden.</summary>
     public static IReadOnlyList<string> AllProjects { get; } =

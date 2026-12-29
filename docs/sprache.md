@@ -155,6 +155,7 @@ The collection is a shelf. Titles stand on it, are put in, taken out, wished for
 | Fortsetzen | button that continues playing at the remembered position | Weiterschauen (as a button) |
 | Abspielen / `Von vorn` | play button of a title without a position / start a started title from the beginning | Starten, Neu starten |
 | YouTube-Konto verknüpfen / Verknüpfung lösen | link the own YouTube account (Settings) / remove the link | Verbinden, Trennen, Import |
+| deaktiviert / aktivieren (Addon) | an addon an admin switched off and the way back, also where a feature is gone for that reason (`YouTube ist auf diesem Server deaktiviert.`, D178) | ausgeschaltet, abgeschaltet |
 | Abo | a channel the user subscribed to on YouTube | Follow, Kanal folgen |
 | Glocke | per-channel switch for notifications about new videos | Benachrichtigungston, Abo-Glocke |
 | `Nächste Folge` | next unwatched episode of a series | Next up |
@@ -240,6 +241,7 @@ for new names (`Edit Movies`, `Take Big Buck Bunny out`); existing names stay, s
 | Griffbereit | Within reach | Continue watching |
 | Fortsetzen / `Von vorn` / Abspielen | Resume / From start / Play | Continue |
 | YouTube-Konto verknüpfen / Verknüpfung lösen | Link YouTube account / Unlink | Connect, Import |
+| deaktiviert / aktivieren (Addon) | disabled / enable | switched off, turned off |
 | Abo / Glocke | subscription / bell | follow |
 | `Nächste Folge` | Next up | |
 | `Bald gelöscht` | Up for deletion | Leaving soon |

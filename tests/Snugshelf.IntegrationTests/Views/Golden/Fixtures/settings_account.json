@@ -203,22 +203,6 @@
                 "type": "button",
                 "v": 1,
                 "props": {
-                  "label": "YouTube",
-                  "style": "secondary"
-                },
-                "action": {
-                  "type": "navigate",
-                  "route": "settings/youtube",
-                  "replace": true
-                },
-                "a11y": {
-                  "label": "YouTube"
-                }
-              },
-              {
-                "type": "button",
-                "v": 1,
-                "props": {
                   "label": "Blockierte Personen",
                   "style": "secondary"
                 },
@@ -246,10 +230,27 @@
                 "a11y": {
                   "label": "Daten exportieren"
                 }
+              },
+              {
+                "type": "button",
+                "v": 1,
+                "props": {
+                  "label": "YouTube",
+                  "style": "secondary"
+                },
+                "action": {
+                  "type": "navigate",
+                  "route": "addon/snugshelf.youtube/settings/youtube",
+                  "replace": true
+                },
+                "a11y": {
+                  "label": "YouTube"
+                }
               }
             ]
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },
@@ -476,11 +477,6 @@
                   "route": "settings/self-import"
                 },
                 {
-                  "key": "youtube",
-                  "label": "YouTube",
-                  "route": "settings/youtube"
-                },
-                {
                   "key": "blocked",
                   "label": "Blockierte Personen",
                   "route": "settings/blocked"
@@ -489,11 +485,17 @@
                   "key": "export",
                   "label": "Daten exportieren",
                   "route": "settings/export"
+                },
+                {
+                  "key": "addon:snugshelf.youtube:youtube",
+                  "label": "YouTube",
+                  "route": "addon/snugshelf.youtube/settings/youtube"
                 }
               ]
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },
@@ -720,11 +722,6 @@
                   "route": "settings/self-import"
                 },
                 {
-                  "key": "youtube",
-                  "label": "YouTube",
-                  "route": "settings/youtube"
-                },
-                {
                   "key": "blocked",
                   "label": "Blockierte Personen",
                   "route": "settings/blocked"
@@ -733,11 +730,17 @@
                   "key": "export",
                   "label": "Daten exportieren",
                   "route": "settings/export"
+                },
+                {
+                  "key": "addon:snugshelf.youtube:youtube",
+                  "label": "YouTube",
+                  "route": "addon/snugshelf.youtube/settings/youtube"
                 }
               ]
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },
@@ -964,11 +967,6 @@
                   "route": "settings/self-import"
                 },
                 {
-                  "key": "youtube",
-                  "label": "YouTube",
-                  "route": "settings/youtube"
-                },
-                {
                   "key": "blocked",
                   "label": "Blockierte Personen",
                   "route": "settings/blocked"
@@ -977,11 +975,17 @@
                   "key": "export",
                   "label": "Daten exportieren",
                   "route": "settings/export"
+                },
+                {
+                  "key": "addon:snugshelf.youtube:youtube",
+                  "label": "YouTube",
+                  "route": "addon/snugshelf.youtube/settings/youtube"
                 }
               ]
             }
           },
           "staleOn": [
+            "addons-changed",
             "user-language"
           ]
         },

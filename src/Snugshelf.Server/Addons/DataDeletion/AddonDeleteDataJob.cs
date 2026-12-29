@@ -9,6 +9,7 @@ using Snugshelf.Core.Notifications;
 using Snugshelf.Core.Requests;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
+using Snugshelf.Data.Addons;
 using Snugshelf.Data.Integrations;
 using Snugshelf.Data.Security;
 using Snugshelf.Server.Addons.FirstParty;
@@ -192,7 +193,7 @@ public sealed partial class AddonDeleteDataJob(
         }
     }
 
-    /// <summary>Step 2: every other row of the addon in one transaction, foreign keys first, then the audit.</summary>
+    /// <summary>Step 2: every other row of the addon in one transaction: its store, then under <see cref="AddonRowLock"/> the rest, foreign keys first, then the audit.</summary>
     private async Task DeleteRestAsync(Guid stateId, string addonId, Guid? userId, Counts counts, CancellationToken cancellationToken)
     {
         var prefix = addonId + ":";
@@ -200,6 +201,8 @@ public sealed partial class AddonDeleteDataJob(
         var now = time.GetUtcNow();
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        counts.AddonData = await db.AddonData.Where(d => d.AddonId == addonId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await AddonRowLock.TakeAsync(db, addonId, cancellationToken).ConfigureAwait(false);
         counts.FeedFollows = await db.FeedFollows.Where(f => db.FeedSources.Any(s => s.Id == f.FeedSourceId && s.AddonId == addonId))
             .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         counts.FeedSources = await db.FeedSources.Where(s => s.AddonId == addonId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
@@ -213,7 +216,6 @@ public sealed partial class AddonDeleteDataJob(
                 .SetProperty(j => j.State, JobState.Interrupted)
                 .SetProperty(j => j.Error, AddonInstallErrors.JobDataDeleted)
                 .SetProperty(j => j.FinishedAt, now), cancellationToken).ConfigureAwait(false);
-        counts.AddonData = await db.AddonData.Where(d => d.AddonId == addonId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         counts.AddonState = await db.AddonStates.Where(a => a.Id == stateId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         await AddAuditAsync(db, addonId, userId, counts, complete: true, now, cancellationToken).ConfigureAwait(false);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

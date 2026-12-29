@@ -28,7 +28,7 @@ public sealed partial class GoldenViewTests(PostgresFixture postgres)
     };
 
     private static readonly string[] SettingsTabs =
-        ["account", "sections", "playback", "languages", "notifications", "appearance", "home", "sidebar", "devices", "api-keys", "self-import", "youtube", "blocked", "export"];
+        ["account", "sections", "playback", "languages", "notifications", "appearance", "home", "sidebar", "devices", "api-keys", "self-import", "blocked", "export"];
 
     /// <summary>Route templates (<c>{name}</c> = a seeded id of <see cref="GoldenScene.Names"/>) and whether the admin views them instead of Jane.</summary>
     public static IReadOnlyList<(string Route, bool Admin)> Routes { get; } =
@@ -46,9 +46,9 @@ public sealed partial class GoldenViewTests(PostgresFixture postgres)
             .Select(tab => ("library/{lib-movies}" + tab, false)),
         .. new[] { "", "/start", "/shelf", "/collections", "/genres" }.Select(tab => ("library/{lib-shows}" + tab, false)),
         ("library/{lib-youtube}", false),
-        ("library/{lib-youtube}/videos", false),
-        ("library/{lib-youtube}/channel/" + YouTubeHosts.ChannelA, false),
-        ("library/{lib-youtube}/playlist/PLmine", false),
+        ("addon/snugshelf.youtube/library/{lib-youtube}/videos", false),
+        ("addon/snugshelf.youtube/library/{lib-youtube}/channel/" + YouTubeHosts.ChannelA, false),
+        ("addon/snugshelf.youtube/library/{lib-youtube}/playlist/PLmine", false),
         ("item/{arrival}", false),
         ("item/{arrival}/review", false),
         ("item/{arrival}/recommend", false),
@@ -72,6 +72,7 @@ public sealed partial class GoldenViewTests(PostgresFixture postgres)
         ("requests", false),
         ("settings", false),
         .. SettingsTabs.Select(tab => ("settings/" + tab, false)),
+        ("addon/snugshelf.youtube/settings/youtube", false),
         ("settings/account", true),
         ("link", false),
         ("about", false),

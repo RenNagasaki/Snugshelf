@@ -18,7 +18,7 @@ const openApi = join(root, 'docs', 'api', 'openapi.json');
 const BUNDLE = ['addons', 'first-party'];
 const KEY_FILE = 'first-party-key.pub';
 const PACKAGE = 'snugshelf.fixture.snugaddon';
-const VIDEO_PACKAGE = 'snugshelf.video.snugaddon';
+const SERVER_PACKAGES = ['snugshelf.video.snugaddon', 'snugshelf.youtube.snugaddon'];
 
 function skipReason() {
   if ((process.env.VERIFY_LEVEL || 'full').toLowerCase() === 'quick') return 'VERIFY_LEVEL=quick (runs in the full check and in CI)';
@@ -177,7 +177,7 @@ describe('first-party bundle build (D175)', { skip }, () => {
 
   test('a build with FirstPartyAddonExtra writes the signed fixture package and the bundle key into addons/first-party/', () => {
     const bundle = bundleOf(serverBin);
-    assert.deepEqual(readdirSync(bundle).sort(), [KEY_FILE, PACKAGE, VIDEO_PACKAGE]);
+    assert.deepEqual(readdirSync(bundle).sort(), [KEY_FILE, PACKAGE, ...SERVER_PACKAGES]);
     assert.equal(fingerprint(join(bundle, KEY_FILE)), fingerprint(`${ephemeralKey}.pub`));
     assert.equal(cli('fingerprint', join(bundle, KEY_FILE)), fingerprint(join(bundle, KEY_FILE)));
     const manifest = assertSignedBy(join(bundle, PACKAGE), join(bundle, KEY_FILE));
@@ -192,8 +192,8 @@ describe('first-party bundle build (D175)', { skip }, () => {
 
   test('the publish output carries the same bundle files as the build output', () => {
     const published = bundleOf(serverPublish);
-    assert.deepEqual(readdirSync(published).sort(), [KEY_FILE, PACKAGE, VIDEO_PACKAGE]);
-    for (const name of [KEY_FILE, PACKAGE, VIDEO_PACKAGE]) {
+    assert.deepEqual(readdirSync(published).sort(), [KEY_FILE, PACKAGE, ...SERVER_PACKAGES]);
+    for (const name of [KEY_FILE, PACKAGE, ...SERVER_PACKAGES]) {
       assert.equal(sha256(readFileSync(join(published, name))), sha256(readFileSync(join(bundleOf(serverBin), name))), name);
     }
   });
