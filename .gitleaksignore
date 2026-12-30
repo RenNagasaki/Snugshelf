@@ -15,3 +15,5 @@ a8aa544b36195840f6a607ab521c66418287fa6b:tests/Snugshelf.Server.Tests/Addons/Pac
 a8aa544b36195840f6a607ab521c66418287fa6b:tests/Snugshelf.Server.Tests/Addons/Packages/AddonPackageSignerTests.cs:generic-api-key:12
 a8aa544b36195840f6a607ab521c66418287fa6b:tests/Snugshelf.Server.Tests/Addons/Packages/AddonsCommandTests.cs:generic-api-key:10
 a8aa544b36195840f6a607ab521c66418287fa6b:tests/Snugshelf.Server.Tests/Addons/Packages/AddonsCommandTests.cs:generic-api-key:12
+# The constant fake API key of the client tests of the addon snugshelf.arr (D180).
+d6d13b07f5eef5e081b1838000104bc7db65fb42:tests/Snugshelf.Addons.Arr.Tests/Client/ArrFixture.cs:generic-api-key:14

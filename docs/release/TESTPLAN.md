@@ -1274,18 +1274,19 @@ values".
 `snugshelf.arr`** (DEPLOYMENT.md "Rollback to an image without `snugshelf.arr`").
 
 Items per acceptance criterion of the work package; an item is ticked when its tests are green in the origin/main pipeline
-of the merge:
+of the merge (2026-12-30: all test jobs green, 10,947 .NET tests with 0 failed and 48 skipped; only the secret scan was
+red, on a fake test key):
 
-- [ ] Layering and names: `ArchitectureTests` (`Layering`, `ManagerMentions` with its negative control)
-- [ ] Contract 1.10.0 additive: `Addons.Abstractions.Tests` (`BaselineTests`), `OlderContractAddonTests`
-- [ ] API: `openapi:check`, `openapi:breaking` without an allowlist entry
-- [ ] *arr, request, cleanup and scan behaviour on the addon, both providers: `IntegrationTests/Arr`, `Requests`, `Cleanup`, `Scanning`; unit `Addons.Arr.Tests`
-- [ ] Requests to Sonarr and Radarr unchanged, never `deleteFiles=true` on `/movie` or `/series`: `Arr/Recorded`
-- [ ] Refusals with their texts, audit entry and secrets: `Arr/ArrInstanceChangeTests`, `ArrTargetTests`, `ArrProblemTextTests`, `ArrAddonHostTests`
-- [ ] A slow, silent or broken instance: nothing deleted, no `addon.handler_failed`, dates of finished series kept: `Addons.Arr.Tests`, `Arr/ArrAddonHostTests`, `Scanning/PartialArrDatesScanTests`
-- [ ] Upgrade, rollback, upgrade again: `Addons/ArrUpgrade`
-- [ ] ADDONS.md 9.2 with the addon off: `Addons/ArrUnavailable`
-- [ ] Build and image: `tools/verify/first-party-pack.test.mjs`, `smoke-addons.test.mjs`; `smoke:image` on amd64 and arm64 with five addons
+- [x] Layering and names: `ArchitectureTests` (`Layering`, `ManagerMentions` with its negative control)
+- [x] Contract 1.10.0 additive: `Addons.Abstractions.Tests` (`BaselineTests`), `OlderContractAddonTests`
+- [x] API: `openapi:check`, `openapi:breaking` without an allowlist entry
+- [x] *arr, request, cleanup and scan behaviour on the addon, both providers: `IntegrationTests/Arr`, `Requests`, `Cleanup`, `Scanning`; unit `Addons.Arr.Tests`
+- [x] Requests to Sonarr and Radarr unchanged, never `deleteFiles=true` on `/movie` or `/series`: `Arr/Recorded`
+- [x] Refusals with their texts, audit entry and secrets: `Arr/ArrInstanceChangeTests`, `ArrTargetTests`, `ArrProblemTextTests`, `ArrAddonHostTests`
+- [x] A slow, silent or broken instance: nothing deleted, no `addon.handler_failed`, dates of finished series kept: `Addons.Arr.Tests`, `Arr/ArrAddonHostTests`, `Scanning/PartialArrDatesScanTests`
+- [x] Upgrade, rollback, upgrade again: `Addons/ArrUpgrade`
+- [x] ADDONS.md 9.2 with the addon off: `Addons/ArrUnavailable`
+- [x] Build and image: `tools/verify/first-party-pack.test.mjs`, `smoke-addons.test.mjs`; `smoke:image` on amd64 and arm64 with five addons
 - [x] Speed before and after on one machine (2026-12-30, medians): cleanup preview SQLite 655 and 648 ms, Postgres 924 and 911 ms; holdings sync into an empty table 156 and 144 ms, 430 and 396 ms, unchanged 62 and 63 ms, 101 and 106 ms; Discover page of held titles 1.6 and 1.5 ms, 11.9 and 10.2 ms
 - [x] Added dates in one scan (B7, SQLite, 2 s per call, two instances per kind, developer machine, 2026-12-30): Sonarr 50,000 files of 100 series in 363 s with 202 requests, Radarr 50,000 files in 300 s with 2 requests, every file with its date
 - [x] By hand before the merge (2026-12-30, Postgres copy of a running instance with two Sonarr and two Radarr instances, sparse files as media, a proxy that lets only GET through; the copy had no rule, so one *arr rule for movies and one for episodes was created in DryRun; preview, all added dates and held titles equal on both images after the same number of scans), on a copy of a real `/config` with every rule set to DryRun before the first start and no approval of requests: connection test, library coverage, one scan and one holdings sync succeed, the DryRun preview of one *arr rule lists the same titles on the previous and the new image, the added dates load without errors in Sonarr (4 calls at once); the previous image starts on the same copy afterwards
