@@ -5,8 +5,8 @@ namespace Snugshelf.Addons.Abstractions.Catalogue;
 /// <summary>
 /// A catalogue provider (contract 1.4.0, ADDONS.md 1.1): titles outside the libraries for Discover, the library's
 /// Stoebern tab, wishes, requests and recommendations. Registered with <c>IAddonBuilder.AddCatalogueProvider</c> under a
-/// provider id (<see cref="ProviderRules.IdPattern"/>), listed in the manifest's <c>contributes.catalogueProviders</c>; the
-/// built-in TMDB catalogue implements it too. A title's catalogue id is <c>&lt;providerId&gt;:&lt;key&gt;</c>; the same
+/// provider id (<see cref="ProviderRules.IdPattern"/>), listed in the manifest's <c>contributes.catalogueProviders</c>;
+/// TMDB comes from a first-party addon. A title's catalogue id is <c>&lt;providerId&gt;:&lt;key&gt;</c>; the same
 /// provider id in <c>ExternalId.Provider</c> joins a title to its items.
 /// <para>The host reads <see cref="Lists"/>, <see cref="AttributionLabelKey"/> and <see cref="Images"/> once at load. The
 /// provider's label is the translation <c>catalogueProviders.&lt;id&gt;</c>, a list's

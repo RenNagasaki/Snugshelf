@@ -199,7 +199,7 @@ public sealed class EndpointAdminTests(PostgresFixture postgres)
 
         Assert.Equal([AddonFixture.Full.Id], endpoints);
         Assert.Equal([AddonFixture.Full.Id], hubs);
-        Assert.Equal([.. AddonFixtures.FirstPartyIds, AddonFixture.Full.Id], engines);
+        Assert.Equal([AddonFixtures.VideoId, AddonFixtures.YouTubeId, AddonFixture.Full.Id], engines);
         Assert.Empty(afterDisable);
     }
 

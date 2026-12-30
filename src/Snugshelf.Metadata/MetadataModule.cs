@@ -16,13 +16,12 @@ using Snugshelf.Metadata.Housekeeping;
 using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
-using Snugshelf.Metadata.Providers;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.Metadata;
 
 /// <summary>
-/// DI des Moduls <c>Metadata</c> (M1 Welle 1, Plan <c>m1-metadata</c>): built-in metadata providers (NFO, TMDB, D169), Bilder-Cache mit SSRF-Schutz,
+/// DI des Moduls <c>Metadata</c> (M1 Welle 1, Plan <c>m1-metadata</c>): Bilder-Cache mit SSRF-Schutz,
 /// Job <c>metadata-refresh</c> samt Wiederaufnahme, Abonnent von <c>ItemsScanned</c>, Items-API. Dazu die harte Löschung
 /// (<see cref="ItemPurgeServices"/> aus <c>Data/Items</c>), weil der Host nur die Modul-Methoden aufruft. Der Host ruft das schon auf.
 /// </summary>
@@ -49,8 +48,7 @@ public static class MetadataModule
         services.AddSingleton<IHousekeepingStep, ThemeCacheStep>();
         services.AddSingleton<IHousekeepingStep, PersonPhotoStep>();
         services.AddSingleton<SafeDownloader>();
-        services.AddMetadataProviderServices();
-        services.AddCatalogueProviderServices();
+        services.AddSingleton<CatalogueAccess>();
         services.AddSingleton<MetadataRefresher>();
         services.AddSingleton<IJobHandler, MetadataRefreshJobHandler>();
         services.AddSingleton<IModuleJobRecovery, MetadataRefreshRecovery>();
@@ -94,13 +92,6 @@ public static class MetadataModule
         services.AddHostedService<Notifications.EpisodeAirCheckScheduler>();
         services.AddSingleton<AdminContentService>();
         services.AddSingleton<IHomeHub, UnwatchedHub>();
-        services.AddHttpClient(Anime.AniListClient.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(20));
-        services.AddHttpClient(Anime.AnimeMappingJob.HttpClientName, c => c.Timeout = TimeSpan.FromMinutes(5));
-        services.AddSingleton<Anime.AniListClient>();
-        services.AddSingleton<Anime.AnimeMappingStore>();
-        services.AddSingleton<Anime.AnimeSeasonService>();
-        services.AddSingleton<IJobHandler, Anime.AnimeMappingJob>();
-        services.AddHostedService<Anime.AnimeMappingScheduler>();
         return services;
     }
 

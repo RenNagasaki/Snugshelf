@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Core;
 using Snugshelf.Addons.Abstractions.LibraryTypes;
@@ -26,7 +27,8 @@ namespace Snugshelf.IntegrationTests.Database;
 /// With the setting <see cref="LoopbackSetting"/> = <c>true</c> the host listens with Kestrel on a free loopback port
 /// instead (for clients outside the process, such as FFmpeg): <see cref="BaseAddress"/> is the bound address and
 /// <see cref="CreateClient"/> a real <see cref="HttpClient"/> on it that does not follow redirects.
-/// The first-party bundle is <see cref="TestFirstPartyBundle.Default"/> unless <c>configureServices</c> replaces it.
+/// The first-party bundle is <see cref="TestFirstPartyBundle.Default"/> unless <c>configureServices</c> replaces it, and
+/// its HTTP clients that would call a service reach nothing unless <c>configureServices</c> gives them a handler.
 /// </summary>
 public sealed class TestHost : IAsyncDisposable
 {
@@ -90,6 +92,7 @@ public sealed class TestHost : IAsyncDisposable
             builder.Services.AddSingleton<ILogEventSink>(logs);
             builder.Services.AddFastPasswordHashing();
             builder.Services.UseFirstPartyBundle(TestFirstPartyBundle.Default);
+            builder.Services.AddOfflineFirstPartyClients();
             if (loopback)
             {
                 foreach (var setup in builder.Services.Where(d => d.ImplementationType == typeof(KestrelSetup)).ToList())
@@ -99,6 +102,11 @@ public sealed class TestHost : IAsyncDisposable
             foreach (var type in extraLibraryTypes ?? [])
                 builder.Services.AddSingleton(type);
             configureServices?.Invoke(builder.Services);
+            // First source, so the settings of the test itself win.
+            builder.Configuration.Sources.Insert(0, new MemoryConfigurationSource
+            {
+                InitialData = builder.Services.Select(d => d.ImplementationInstance).OfType<TestHostSetting>().GroupBy(s => s.Name, (_, same) => same.Last()).ToDictionary(s => s.Name, s => s.Value),
+            });
             ProblemDetailCheck.Install(builder.Services);
 
             var app = builder.Build();
@@ -186,6 +194,12 @@ public sealed class TestHost : IAsyncDisposable
             Directory.Delete(_ownedRoot, recursive: true);
     }
 }
+
+/// <summary>
+/// A setting that <c>configureServices</c> brings along, registered as an instance; the last one of a name counts, and a
+/// setting of that name given to <see cref="TestHost.StartAsync"/> wins.
+/// </summary>
+public sealed record TestHostSetting(string Name, string? Value);
 
 /// <summary>
 /// The host's lock with a signal for waits (<see cref="TestHost.SignalLockWaits"/>): an acquire whose key is held

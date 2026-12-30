@@ -184,7 +184,7 @@ public sealed class HostCatalogTests(PostgresFixture postgres)
         var detail = JsonNode.Parse(audit.Detail)!;
         Assert.Equal(1, source.Step.Runs);
         Assert.Equal(
-            [("org.example.gone", true), ("org.example.loaded", false), ("org.example.off", true), (AddonFixtures.VideoId, false), (AddonFixtures.YouTubeId, false)],
+            [("org.example.gone", true), ("org.example.loaded", false), ("org.example.off", true), .. AddonFixtures.FirstPartyIds.Select(id => (id, false))],
             pending.Select(p => (p.AddonId, p.RestorePending)));
         Assert.Equal((1, 2), ((int)detail["steps"]!["org.example.loaded:reindex"]!, (int)detail["restorePendingAddons"]!));
     }

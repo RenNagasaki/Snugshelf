@@ -1,6 +1,6 @@
 // node --test tools/verify/ (verify.js, CI-Job license:check)
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -111,11 +111,27 @@ test('instructions() names the stage of every instruction', () => {
 test('every first-party addon project of the server is restored in locked mode in the restore layer, and the publish locks the nested restore', () => {
   const server = readFileSync(join(root, 'src', 'Snugshelf.Server', 'Snugshelf.Server.csproj'), 'utf8');
   const addons = [...server.matchAll(/<FirstPartyAddon Include="\.\.\/([^"$]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(addons, ['Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj', 'Snugshelf.Addons.YouTube/Snugshelf.Addons.YouTube.csproj']);
+  assert.deepEqual(addons, ['Snugshelf.Addons.Nfo/Snugshelf.Addons.Nfo.csproj', 'Snugshelf.Addons.Tmdb/Snugshelf.Addons.Tmdb.csproj', 'Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj', 'Snugshelf.Addons.YouTube/Snugshelf.Addons.YouTube.csproj']);
   const all = instructions(readFileSync(join(root, 'Dockerfile'), 'utf8'));
   const restore = all.find((i) => i.stage === 'build' && i.line.startsWith('RUN dotnet restore'));
   for (const project of ['Snugshelf.Server/Snugshelf.Server.csproj', ...addons]) {
     assert.ok(restore.line.includes(`dotnet restore src/${project} --locked-mode`), `${project} is not restored in locked mode`);
   }
   assert.match(all.find((i) => i.line.includes('dotnet publish')).line, / \/p:RestoreLockedMode=true /);
+});
+
+const release = (version) => version.split('-', 1)[0].split('.').map(Number);
+const atLeast = (version, minimum) => {
+  const [a, b] = [release(version), release(minimum)];
+  const i = a.findIndex((n, at) => n !== b[at]);
+  return i === -1 ? !version.includes('-') : a[i] > b[i];
+};
+
+test('an image built without VERSION has a server version every bundled addon accepts', () => {
+  assert.deepEqual([atLeast('0.0.0-local', '0.0.1'), atLeast('0.0.1-local', '0.0.1'), atLeast('0.0.1', '0.0.1'), atLeast('0.1.0-local', '0.0.1')], [false, false, true, true]);
+  const defaults = [...readFileSync(join(root, 'Dockerfile'), 'utf8').matchAll(/^ARG VERSION=(\S+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(defaults, ['0.1.0-local', '0.1.0-local']);
+  const manifests = readdirSync(join(root, 'src')).map((d) => join(root, 'src', d, 'addon.json')).filter((f) => existsSync(f)).map((f) => JSON.parse(readFileSync(f, 'utf8')));
+  assert.deepEqual(manifests.map((m) => m.id).sort(), ['snugshelf.nfo', 'snugshelf.tmdb', 'snugshelf.video', 'snugshelf.youtube']);
+  assert.deepEqual(manifests.filter((m) => !atLeast(defaults[0], m.minServerVersion)).map((m) => m.id), []);
 });

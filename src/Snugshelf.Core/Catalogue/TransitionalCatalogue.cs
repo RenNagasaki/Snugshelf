@@ -1,7 +1,7 @@
 namespace Snugshelf.Core.Catalogue;
 
-// Transitional: the only catalogue provider until the tmdb addon plan moves TMDB into snugshelf.tmdb and removes
-// this class; Core and Data spell the provider id nowhere else.
+// Transitional: the provider ids the *arr code matches titles by, used by that code only. It goes when the *arr code
+// becomes an addon; the core knows TMDB only as a reserved provider (ReservedProviders).
 public static class TransitionalCatalogue
 {
     public const string TmdbProviderId = "tmdb";

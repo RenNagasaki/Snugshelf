@@ -30,7 +30,7 @@ public class AddedAtRulesTests
         var manager = new ManagerDate(added, "org.example.manager");
         Assert.Equal(new AddedAtValue(added, AddedAtSource.Provider, "org.example.manager"), AddedAtRules.Resolve(Today, manager, added, MTime2019, initialScan: true));
         Assert.Equal(new AddedAtValue(added, AddedAtSource.Provider, "org.example.manager"), AddedAtRules.Reapply(AddedAtSource.Scan, Today, manager, added.AddDays(1)));
-        Assert.Equal(new AddedAtValue(added.AddDays(-1), AddedAtSource.Provider, TransitionalAddedAtProviders.Nfo),
+        Assert.Equal(new AddedAtValue(added.AddDays(-1), AddedAtSource.Provider, AddedAtProviders.Nfo),
             AddedAtRules.Resolve(Today, manager, added.AddDays(-1), MTime2019, initialScan: false));
     }
 
@@ -56,7 +56,7 @@ public class AddedAtRulesTests
     {
         var nfo = new DateTimeOffset(2021, 1, 2, 0, 0, 0, TimeSpan.Zero);
         var arr = new DateTimeOffset(2022, 5, 6, 0, 0, 0, TimeSpan.Zero);
-        Assert.Equal(new AddedAtValue(nfo, AddedAtSource.Provider, TransitionalAddedAtProviders.Nfo), AddedAtRules.Resolve(Today, Arr(arr), nfo, MTime2019, initialScan: true));
+        Assert.Equal(new AddedAtValue(nfo, AddedAtSource.Provider, AddedAtProviders.Nfo), AddedAtRules.Resolve(Today, Arr(arr), nfo, MTime2019, initialScan: true));
         Assert.Equal(new AddedAtValue(arr, AddedAtSource.Provider, ManagerAddon), AddedAtRules.Resolve(Today, Arr(arr), null, MTime2019, initialScan: true));
     }
 

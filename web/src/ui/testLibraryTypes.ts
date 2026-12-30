@@ -94,11 +94,11 @@ export const booksLibraryType: LibraryTypeView = {
 /** Every type of a server with the books addon, in registry order. */
 export const allLibraryTypes: LibraryTypeView[] = [...builtInLibraryTypes, booksLibraryType];
 
-/** The answer of `GET /metadata-providers` for the built-ins (TMDB with a key), English labels. */
+/** The answer of `GET /metadata-providers` for the first-party addons (TMDB with a key), English labels. */
 export const builtInMetadataProviders: MetadataProviderView[] = [
   {
     id: 'nfo',
-    addonId: null,
+    addonId: 'snugshelf.nfo',
     label: 'NFO files',
     kinds: ['movie', 'show', 'season', 'episode'],
     identityKeys: [],
@@ -109,7 +109,7 @@ export const builtInMetadataProviders: MetadataProviderView[] = [
   },
   {
     id: 'tmdb',
-    addonId: null,
+    addonId: 'snugshelf.tmdb',
     label: 'TMDB',
     kinds: ['movie', 'show'],
     identityKeys: ['tmdb', 'imdb', 'tvdb'],

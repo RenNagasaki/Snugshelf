@@ -184,6 +184,27 @@ public sealed class JobSchedulerTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_queued_job_of_a_kind_this_version_does_not_know_ends_failed_at_the_start(DatabaseKind kind)
+    {
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        var old = new Job { Kind = "anime-mapping", State = JobState.Queued, CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-10) };
+        var known = new Job { Kind = JobKinds.Backup, State = JobState.Queued, CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-5) };
+        await using (var context = db.CreateContexts().CreateDbContext())
+        {
+            context.Jobs.AddRange(old, known);
+            await context.SaveChangesAsync(Ct);
+        }
+        var probe = new Probe();
+
+        await using var host = await StartAsync(db, WithProbe(probe));
+
+        Assert.Equal("jobs.no_handler", (await WaitForStateAsync(host, old.Id, JobState.Failed)).Error);
+        await WaitForStateAsync(host, known.Id, JobState.Succeeded);
+        Assert.Equal([known.Id], probe.Ran);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task Result_counters_are_stored_with_the_final_state_also_on_failure(DatabaseKind kind)
     {
         using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);

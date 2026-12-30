@@ -1,12 +1,12 @@
 using System.Net;
-using System.Text;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Configuration;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.Core.Data;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Metadata.Anime;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Server.Libraries;
 
@@ -40,6 +40,8 @@ public sealed class LibraryBrowseTests(PostgresFixture postgres)
           {"id": 8, "format": "MUSIC", "title": {"english": "Song", "romaji": null}, "startDate": {"year": 2027}}
         ]}}}
         """;
+
+    private const string MappingPath = "/Fribb/anime-lists/master/anime-list-full.json";
 
     private const string Mapping = """
         [{"anilist_id": 1, "themoviedb_id": {"tv": 1001}}, {"anilist_id": 2, "themoviedb_id": {"movie": [2001, 2002]}},
@@ -117,12 +119,9 @@ public sealed class LibraryBrowseTests(PostgresFixture postgres)
             .Json("/3/movie/2001", """{"id": 2001, "title": "Mapped Movie", "release_date": "2027-02-01"}""")
             .JsonFor("/3/search/tv", "query=Found Show", """{"results": [{"id": 3002, "name": "Found Show", "first_air_date": "2026-01-01"}, {"id": 3001, "name": "Found Show", "first_air_date": "2027-01-08"}]}""");
         var anilist = new FakeWeb().Json("/", Season);
-        await using var host = await ItemHost.StartAsync(kind, postgres, s =>
-        {
-            FakeProviders.Use(s, web);
-            s.AddHttpClient(AniListClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => anilist);
-        });
-        await host.Host.Services.GetRequiredService<AnimeMappingStore>().ReplaceAsync(new MemoryStream(Encoding.UTF8.GetBytes(Mapping)), Ct);
+        await using var host = await ItemHost.StartAsync(kind, postgres,
+            s => FakeProviders.Use(s, web, aniList: anilist, animeMapping: new FakeWeb().Json(MappingPath, Mapping)));
+        await FakeProviders.RunAnimeMappingAsync(host);
 
         Assert.Equal(["Mapped Show", "Found Show"], await TitlesAsync(host, "category=anime&list=currentSeason&kind=show"));
         Assert.Equal(["Mapped Movie"], await TitlesAsync(host, "category=anime&list=currentSeason&kind=movie"));
@@ -140,11 +139,7 @@ public sealed class LibraryBrowseTests(PostgresFixture postgres)
     {
         var web = new FakeWeb();
         var anilist = new RateLimitedAniList();
-        await using var host = await ItemHost.StartAsync(kind, postgres, s =>
-        {
-            FakeProviders.Use(s, web);
-            s.AddHttpClient(AniListClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => anilist);
-        });
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web, aniList: anilist));
 
         foreach (var _ in Enumerable.Range(0, 2))
         {
@@ -169,7 +164,11 @@ public sealed class LibraryBrowseTests(PostgresFixture postgres)
         Assert.True(updated.Settings["Anime"]!.GetValue<bool>());
         var read = await host.ReadAsync<LibraryView>(await host.SendAsync(HttpMethod.Get, $"/libraries/{movies.Id}"));
         Assert.True(read.Settings["Anime"]!.GetValue<bool>());
-        Assert.True(AnimeLibrarySetting.IsOn(read.Settings.ToJsonString()));
+        await using (var db = await host.ContextAsync())
+        {
+            var stored = await db.Libraries.Where(l => l.Id == movies.Id).Select(l => l.Settings).SingleAsync(Ct);
+            Assert.Equal(JsonValueKind.True, JsonDocument.Parse(stored!).RootElement.GetProperty("Anime").ValueKind);
+        }
 
         foreach (var (type, settings) in new (string, object)[] { (ItemHost.Movies, new { Anime = "yes" }), (ItemHost.Shows, new { Anime = 1 }), ("clips", new { Anime = true }) })
         {

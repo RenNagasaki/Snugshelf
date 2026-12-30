@@ -39,6 +39,7 @@ public static class AddonHostRegistration
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddHttpClient();
+        services.AddAddonImageClients();
         services.AddSingleton<AddonRegistry>();
         services.AddSingleton<AddonFailureGuard>();
         services.AddSingleton<AddonEventDispatcher>();

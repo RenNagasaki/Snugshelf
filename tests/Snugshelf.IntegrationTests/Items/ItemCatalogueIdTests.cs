@@ -72,7 +72,7 @@ public sealed class ItemCatalogueIdTests(PostgresFixture postgres)
         await using (var db = await host.ContextAsync())
         {
             await db.Items.Where(i => i.Id == films[0].Id).ExecuteUpdateAsync(u => u
-                .SetProperty(i => i.AddedAtSource, AddedAtSource.Provider).SetProperty(i => i.AddedAtProvider, TransitionalAddedAtProviders.Nfo), Ct);
+                .SetProperty(i => i.AddedAtSource, AddedAtSource.Provider).SetProperty(i => i.AddedAtProvider, AddedAtProviders.Nfo), Ct);
             await db.Items.Where(i => i.Id == films[1].Id).ExecuteUpdateAsync(u => u.SetProperty(i => i.AddedAtSource, AddedAtSource.MTime), Ct);
         }
         var user = await BrowseSeed.UserAsync(host, movies.Id);

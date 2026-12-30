@@ -7,7 +7,6 @@ using Snugshelf.Core.Events;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
-using Snugshelf.Metadata.Anime;
 using Snugshelf.Metadata.Collections;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Items;

@@ -245,7 +245,7 @@ public interface IAddonBuilder
     /// <summary>
     /// A metadata provider <paramref name="id"/> (contract 1.4.0, <see cref="ProviderRules.IdPattern"/>, not prefixed),
     /// listed in <c>contributes.metadataProviders</c>, with the translation <c>metadataProviders.&lt;id&gt;</c> in <c>en</c>.
-    /// Refused: an id a built-in provider or an addon earlier in load order registered, <c>file</c>, an identity key of an
+    /// Refused: an id reserved for a first-party addon or registered earlier in load order, <c>file</c>, an identity key of an
     /// earlier provider that this provider does not declare as its own, a malformed kind name, ordering names outside
     /// <see cref="ProviderRules.NamePattern"/>. For a well-formed kind no registered library type provides the provider is
     /// never asked, and the start logs a warning.

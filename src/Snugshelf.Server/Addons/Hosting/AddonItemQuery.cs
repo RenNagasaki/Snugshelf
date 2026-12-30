@@ -1,10 +1,14 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Snugshelf.Addons.Abstractions.Catalogue;
 using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Data;
 using Snugshelf.Data.Items;
+using Snugshelf.Metadata;
+using Snugshelf.Metadata.Discover;
 
 namespace Snugshelf.Server.Addons.Hosting;
 
@@ -12,7 +16,8 @@ namespace Snugshelf.Server.Addons.Hosting;
 /// <see cref="IItemQuery"/> and <see cref="ILibraryQuery"/> for addons (D161): the viewer's view from
 /// <see cref="IItemVisibilityCache"/> (<see cref="AddonViewer.IsAdmin"/> <c>false</c> gives a database admin the
 /// non-admin view, D138) and items only through <c>VisibleItemsFor</c>, only of registered kinds (D165: items of an
-/// unregistered kind are inert). No EF type crosses the contract.
+/// unregistered kind are inert). <see cref="AnyWithSettingAsync"/> has no viewer and answers only yes or no. No EF type
+/// crosses the contract.
 /// </summary>
 public sealed class AddonItemQuery(IDbContextFactory<SnugshelfDbContext> contexts, IItemVisibilityCache visibility, IItemKinds kinds) : IItemQuery, ILibraryQuery
 {
@@ -84,6 +89,18 @@ public sealed class AddonItemQuery(IDbContextFactory<SnugshelfDbContext> context
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         return await Libraries(db, view).Where(l => l.Id == libraryId).Select(l => new LibrarySummary(l.Id, l.Name, l.Type))
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<bool> AnyWithSettingAsync(string settingKey, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(settingKey);
+        if (!Regex.IsMatch(settingKey, AddonContributionValidator.SettingKeyPattern, RegexOptions.CultureInvariant))
+            throw new ArgumentException($"A library setting key matches {AddonContributionValidator.SettingKeyPattern}.", nameof(settingKey));
+        var on = new CatalogueLibraryFilter(settingKey, true);
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var settings = await db.Libraries.AsNoTracking().Where(l => l.DeletingAt == null).Select(l => l.Settings)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return settings.Any(json => CatalogueContent.Passes(on, LibrarySettingKeys.Parse(json)));
     }
 
     /// <summary>The kind string of an item as addons see it (<c>movie</c>, <c>show</c>, <c>season</c>, <c>episode</c>, <c>clip</c>).</summary>

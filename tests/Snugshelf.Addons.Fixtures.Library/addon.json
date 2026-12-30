@@ -1,7 +1,7 @@
 {
   "id": "org.example.books",
   "version": "1.0.0",
-  "contract": ">=1.4 <2",
+  "contract": ">=1.9 <2",
   "minServerVersion": "0.0.1",
   "entry": { "assembly": "Snugshelf.Addons.Fixtures.Library.dll", "type": "Snugshelf.Addons.Fixtures.Library.BooksAddon" },
   "publisher": "Example",
@@ -32,7 +32,8 @@
       "POST books/notify",
       "POST books/shelf",
       "PUT switches/{name}",
-      "DELETE switches/{name}"
+      "DELETE switches/{name}",
+      "GET list-query"
     ]
   },
   "storeSchemaVersion": 0

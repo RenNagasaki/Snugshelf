@@ -27,8 +27,8 @@ public static class LibraryEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized);
         api.MapGet("/metadata-providers", ListMetadataProvidersAsync).WithTags("Libraries")
             .WithName("listMetadataProviders")
-            .WithSummary("The metadata providers registered at this start, built-in and of addons, with localized label, item kinds, identity keys, search, episode orderings, image sizes and whether each is active.")
-            .WithDescription("Built-in providers first (nfo, tmdb), then addon providers in load order (first-party addons first). A library lists its providers in the setting "
+            .WithSummary("The metadata providers registered at this start with their addon (addonId), localized label, item kinds, identity keys, search, episode orderings, image sizes and whether each is active.")
+            .WithDescription("In load order of their addons, first-party addons first (nfo of snugshelf.nfo, tmdb of snugshelf.tmdb); the provider of a disabled or missing addon is absent. A library lists its providers in the setting "
                 + "MetadataProviders (absent: the type's defaultMetadataProviders from GET /library-types); EpisodeOrdering takes file or the value of "
                 + "an ordering of an active provider in that list. Image URLs are never listed here.")
             .RequireAuthorization()

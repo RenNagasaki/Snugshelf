@@ -17,7 +17,8 @@ public sealed record WatchlistEntry(DiscoverKind Kind, string Title, int? Year, 
 {
     /// <summary>
     /// The title in the catalogue (decision 18 of plan <c>m8-ext-import-feeds</c>): the first external id whose provider is
-    /// a registered catalogue provider with a valid key, in registry order; <c>null</c> without one.
+    /// a catalogue provider with a valid key, by the rule of <see cref="ICatalogueProviderRegistry.CatalogueIdOf"/>;
+    /// <c>null</c> without one.
     /// </summary>
     public Core.Catalogue.CatalogueId? CatalogueId(ICatalogueProviderRegistry catalogue)
     {

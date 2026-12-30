@@ -73,6 +73,29 @@ public sealed class CatalogueProviderRegistryTests
     }
 
     [Fact]
+    public void An_item_keeps_the_catalogue_id_of_a_reserved_provider_that_is_not_registered_and_its_titles_are_not_served()
+    {
+        var registry = new CatalogueProviderRegistry();
+        registry.Freeze([new CatalogueProviderInfo("bookdb", "org.example.books", key => key.Length <= 12)]);
+
+        Assert.Equal(["tmdb", "bookdb"], registry.ItemIdProviders);
+        Assert.Equal(["tmdb", "bookdb"], Frozen().ItemIdProviders);
+        Assert.Equal(CatalogueId.Parse("tmdb:603"), registry.CatalogueIdOf([new("bookdb", "long-road"), new("tmdb", "603")]));
+        Assert.Equal(CatalogueId.Parse("bookdb:long-road"), registry.CatalogueIdOf([new("tmdb", "0603"), new("bookdb", "long-road")]));
+        Assert.Null(registry.CatalogueIdOf([new("imdb", "tt0133093"), new("tvdb", "81189"), new("nfo", "1"), new("tmdb", "x603")]));
+        Assert.Equal((CatalogueTitleCheck.NotServed, false), (registry.CheckTitle(CatalogueId.Parse("tmdb:603")), registry.ServesTitle(CatalogueId.Parse("tmdb:603"))));
+    }
+
+    [Fact]
+    public void A_registered_reserved_provider_decides_about_its_keys_itself()
+    {
+        var registry = new CatalogueProviderRegistry();
+        registry.Freeze([new CatalogueProviderInfo("tmdb", "snugshelf.tmdb", key => key == "x603")]);
+
+        Assert.Equal((CatalogueId.Parse("tmdb:x603"), (CatalogueId?)null), (registry.CatalogueIdOf([new("tmdb", "x603")]), registry.CatalogueIdOf([new("tmdb", "603")])));
+    }
+
+    [Fact]
     public void Active_providers_are_those_of_the_snapshot_in_registry_order()
     {
         var registry = Frozen();

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- The addon keeps the contract to itself (PrivateAssets), so the tests reference it too. -->
+    <ProjectReference Include="../../src/Snugshelf.Addons.Abstractions/Snugshelf.Addons.Abstractions.csproj" />
+    <ProjectReference Include="../../src/Snugshelf.Addons.Nfo/Snugshelf.Addons.Nfo.csproj" />
+  </ItemGroup>
+
+</Project>

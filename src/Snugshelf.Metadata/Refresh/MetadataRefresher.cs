@@ -21,7 +21,6 @@ using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Providers;
-using Snugshelf.Metadata.Providers.Nfo;
 using Snugshelf.Metadata.Themes;
 
 namespace Snugshelf.Metadata.Refresh;
@@ -180,25 +179,32 @@ public sealed partial class MetadataRefresher(
         var server = await LibrarySettingKeys.ServerLanguageAsync(db, cancellationToken).ConfigureAwait(false);
         var themeDownload = await db.ServerSettings.AsNoTracking().Where(s => s.Id == Core.Entities.ServerSettings.SingletonId).Select(s => s.ThemeDownload)
             .SingleAsync(cancellationToken).ConfigureAwait(false);
-        // Asked once in the prefetch and replayed in the transaction, so both passes use the same sources.
+        // Theme sources and active providers are asked once in the prefetch and replayed in the transaction, so both passes use the same.
         var sources = themeDownload
             ? await remote.GetAsync(RemoteCalls.CacheKey("theme-sources"), prefetch, () => themeSources.SourcesAsync(cancellationToken)).ConfigureAwait(false)
             : [];
-        var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
+        var snapshot = await remote.GetAsync(RemoteCalls.CacheKey("provider-snapshot"), prefetch, () => snapshots.TakeAsync(cancellationToken)).ConfigureAwait(false);
         var registered = registry.EffectiveList(library);
         var entries = registered.Where(i => snapshot.IsMetadataActive(i.Id))
-            .Select(i => providers.Find(i.Id) is { } provider ? new ProviderEntry(i, provider, provider.ReadsFiles, provider.KeyOwner ?? i.Id) : null).OfType<ProviderEntry>().ToList();
+            .Select(i => providers.Find(i.Id) is { } provider ? new ProviderEntry(i, CalledIn(request, provider), provider.ReadsFiles, provider.KeyOwner ?? i.Id) : null).OfType<ProviderEntry>().ToList();
+        var absent = registry.AbsentReserved(library);
         return new Run(db, library, settings, LibrarySettingKeys.LanguageOf(settings, server), time.GetUtcNow(), request, remote, prefetch)
         {
             ThemeDownload = themeDownload,
             ThemeSources = sources,
             Registered = registered,
             Entries = entries,
-            IdentityKeys = [.. registered.SelectMany(i => i.IdentityKeys).Distinct(StringComparer.Ordinal)],
+            AbsentReserved = absent,
+            FileProviderOff = absent.Any(p => p.ReadsFiles)
+                || registered.Any(i => entries.All(e => e.Id != i.Id) && providers.Find(i.Id) is { ReadsFiles: true }),
+            IdentityKeys = registry.IdentityKeys(library),
             DefaultOrdering = registry.DefaultOrdering(library),
             Clip = kinds.WithoutCatalogue,
         };
     }
+
+    private static IMetadataProvider CalledIn(RefreshRequest request, IMetadataProvider provider) =>
+        request.AfterTransaction is { } after && provider is IDefersFailureNotices deferring ? deferring.InTransaction(after) : provider;
 
     /// <summary>
     /// A registered, active provider of the library's effective list with its contract instance and its static file
@@ -270,7 +276,13 @@ public sealed partial class MetadataRefresher(
         /// <summary>The registered and active providers of <see cref="Registered"/>, in list order.</summary>
         public IReadOnlyList<ProviderEntry> Entries { get; init; } = [];
 
-        /// <summary>Identity keys of the providers in <see cref="Registered"/> (merge, path tags, safe ids).</summary>
+        /// <summary>Reserved providers the library lists that are not registered at this start: their ids and ordering stay in force.</summary>
+        public IReadOnlyList<ReservedProvider> AbsentReserved { get; init; } = [];
+
+        /// <summary>The library lists a provider that reads files and does not run now: ids of its files are not known as safe.</summary>
+        public bool FileProviderOff { get; init; }
+
+        /// <summary>Identity keys of the providers in <see cref="Registered"/> and <see cref="AbsentReserved"/> (merge, path tags, safe ids).</summary>
         public IReadOnlyList<string> IdentityKeys { get; init; } = [];
 
         /// <summary>The library's ordering without a stored value (D169 (8)).</summary>
@@ -380,7 +392,7 @@ public sealed partial class MetadataRefresher(
         var seasonIds = seasons.Select(s => s.Id).ToList();
         var episodes = await db.Items.Where(i => i.ParentId != null && seasonIds.Contains(i.ParentId.Value)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var episodeFiles = await FirstFilesAsync(db, [.. episodes.Select(e => e.Id)], cancellationToken).ConfigureAwait(false);
-        var showFolder = LocalFiles.ShowFolder(episodeFiles.Values);
+        var showFolder = ShowFolders.ShowFolder(episodeFiles.Values);
 
         var top = await ResolveAsync(run, show, [], showFolder is null ? [] : [showFolder], cancellationToken).ConfigureAwait(false);
         // Nach dem Zusammenführen refresht der Lauf das Ziel neu, die oben geladenen Kinder sind dann veraltet (D67 Punkt 4).
@@ -463,7 +475,8 @@ public sealed partial class MetadataRefresher(
 
         public Ordering(Run run, string value, IReadOnlyDictionary<string, string> showIds)
         {
-            _governed = [.. run.Registered.Where(i => i.Orderings.Count > 0).Select(i => i.Id)];
+            _governed = [.. run.Registered.Where(i => i.Orderings.Count > 0).Select(i => i.Id),
+                .. run.AbsentReserved.Where(p => p.DefaultOrdering is not null).Select(p => p.Id)];
             ShowIds = showIds.ToDictionary(StringComparer.Ordinal);
             if (EpisodeOrderingRules.ProviderOf(value) is not { } providerId || EpisodeOrderingRules.NameOf(value) is not { } name)
                 return;
@@ -732,12 +745,13 @@ public sealed partial class MetadataRefresher(
 
     /// <summary>
     /// Re-match (D119): the match provider's id comes from a search (no safe identity id, no fix-match) with another term
-    /// than today, or the term is unknown (a match before D119, once).
+    /// than today, or the term is unknown (a match before D119, once). While a file provider is off an unknown term keeps
+    /// the id: it can come from a file nobody reads now.
     /// </summary>
     private static bool Rematch(Run run, Item item, string providerId, Dictionary<string, string> wanted, IReadOnlySet<string> locked,
         Dictionary<string, string> safe, string term) =>
         wanted.ContainsKey(providerId) && !locked.Contains(LockedFields.ExternalIds) && !run.IdentityKeys.Any(safe.ContainsKey)
-        && item.MatchKey != term;
+        && item.MatchKey != term && !(item.MatchKey is null && run.FileProviderOff);
 
     private static string MatchKeyOf(string title, int? year)
     {
@@ -956,9 +970,9 @@ public sealed partial class MetadataRefresher(
 
     /// <summary>
     /// Photos of the stored credits of a top-level item (D162, D169 (13)), per provider and stored photo: a file already in
-    /// the cache costs no call, a missing one is fetched (TMDB <see cref="PersonPhotoFiles.TmdbSize"/>, other providers
-    /// through their images). Seasons and episodes get none here, the photo route fetches them lazily. Through
-    /// <see cref="RemoteCalls"/> as provider calls, so the transaction only reads.
+    /// the cache costs no call, a missing one is fetched through the images of its provider. Seasons and episodes get none
+    /// here, the photo route fetches them lazily. Through <see cref="RemoteCalls"/> as provider calls, so the
+    /// transaction only reads.
     /// </summary>
     private async Task<IReadOnlyDictionary<string, StoredImage>?> PersonPhotosAsync(
         Run run, Item item, IReadOnlyList<CreditRecord> credits, CancellationToken cancellationToken)

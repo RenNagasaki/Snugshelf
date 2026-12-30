@@ -64,7 +64,7 @@ flowchart LR
 - **Core** (`src/Snugshelf.Core/`): domain entities, contracts and rules without infrastructure: job kinds, locks, events, media URL signing.
 - **Data** (`src/Snugshelf.Data/`): EF Core model shared by both databases, `IDatabaseProvider`, visibility (`VisibleItemsFor`), lifecycle extension points. Providers with their migrations in `src/Snugshelf.Data.Postgres/` and `src/Snugshelf.Data.Sqlite/`.
 - **Scanning** (`src/Snugshelf.Scanning/`): job `scan`, watcher and schedule, ffprobe; the library types with their name parsers come from the addon `src/Snugshelf.Addons.Video/`.
-- **Metadata** (`src/Snugshelf.Metadata/`): TMDB, NFO and local images, items API, hard deletion, age rating, home hubs.
+- **Metadata** (`src/Snugshelf.Metadata/`): refresh and Discover over the providers of the addons, images, items API, hard deletion, age rating, home hubs.
 - **Streaming** (`src/Snugshelf.Streaming/`): playback decision, sessions, remux/transcode to HLS, subtitles, progress, trickplay.
 - **Cleanup** (`src/Snugshelf.Cleanup/`): deletion rules, candidates, runs, keep marks, trash, deletion via Sonarr/Radarr.
 - **Integrations** (`src/Snugshelf.Integrations/`): Sonarr/Radarr instances, request targets, webhook, path mapping, requests (service, sender, sync timers `request-sync` and `arr-library-sync`, D148).
@@ -72,6 +72,7 @@ flowchart LR
 - **Addon contract** (`src/Snugshelf.Addons.Abstractions/`): the contract addons build against (D159, created by D160), own version, no reference into the solution; tables `AddonState`/`AddonData` in Data.
 - **Video addon** (`src/Snugshelf.Addons.Video/`): first-party addon `snugshelf.video` with the library types movies, shows and clips, their name parsers, item views and the theme source tvthemes (D176); references only the addon contract, packed into the image by the server build.
 - **YouTube addon** (`src/Snugshelf.Addons.YouTube/`): first-party addon `snugshelf.youtube` with the library type `youtube`, the per-user account link, live reads, views, feed job and notifications (D164, D178); same packaging.
+- **TMDB addon** (`src/Snugshelf.Addons.Tmdb/`): first-party addon `snugshelf.tmdb`, the TMDB metadata and catalogue provider with the AniList season list and its id mapping job; **NFO addon** (`src/Snugshelf.Addons.Nfo/`): first-party addon `snugshelf.nfo`, metadata and artwork from local files.
 - **Server** (`src/Snugshelf.Server/`): ASP.NET host with endpoints, auth, keys, SSE, jobs, backup/restore, CLI, the built WebUI.
 - **WebUI** (`web/`): React and TypeScript app on the public API, areas per route, German and English locales.
 - **Tests** (`tests/`): one test project per source project, `Snugshelf.IntegrationTests` on both databases, `Snugshelf.ArchitectureTests` for layering.
@@ -103,7 +104,8 @@ flowchart LR
 | Migrations | `src/Snugshelf.Data.Postgres/Migrations/`, `src/Snugshelf.Data.Sqlite/Migrations/` |
 | Item visibility and hard deletion participants | `src/Snugshelf.Data/Items/` |
 | Scanner and parser table | `src/Snugshelf.Scanning/`, `tests/fixtures/scanning/parser-table.tsv` |
-| Metadata providers and refresh | `src/Snugshelf.Metadata/Providers/`, `src/Snugshelf.Metadata/Refresh/` |
+| Metadata refresh, access to the providers | `src/Snugshelf.Metadata/Refresh/`, `src/Snugshelf.Metadata/Providers/` |
+| TMDB (metadata, catalogue lists), NFO files | `src/Snugshelf.Addons.Tmdb/`, `src/Snugshelf.Addons.Nfo/` |
 | Playback decision, sessions, transcode, progress | `src/Snugshelf.Streaming/` |
 | Deletion rules, candidates, actions | `src/Snugshelf.Cleanup/` |
 | Sonarr/Radarr | `src/Snugshelf.Integrations/Arr/` |
@@ -119,7 +121,7 @@ flowchart LR
 | Job kind `episode-air-check` (daily notice of aired episodes, D155; handler from Feedback I T9) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Metadata/Notifications/` |
 | Job kinds `snugshelf.youtube:feeds` (new videos per linked YouTube account: RSS of the subscribed channels, dedupe, notifications, D164) and `snugshelf.youtube:notification-check` | `src/Snugshelf.Addons.YouTube/Feeds/YouTubeFeedsJob.cs`, `src/Snugshelf.Addons.YouTube/Feeds/YouTubeNotificationCheckJob.cs`, `src/Snugshelf.Addons.YouTube/Feeds/YouTubeTimers.cs` |
 | YouTube account link (OAuth with PKCE, encrypted refresh token, needs-relink, live Data API reads, D164) | `src/Snugshelf.Addons.YouTube/Account/`, `src/Snugshelf.Addons.YouTube/Client/YouTubeApi.cs`, `src/Snugshelf.Addons.YouTube/Library/YouTubeLiveData.cs`, `src/Snugshelf.Server/Api/YouTubeLegacyEndpoints.cs`, `web/src/youtube/YouTubeAccountPage.tsx` |
-| Job kind `anime-mapping` (anime id mapping list, D155; handler from Feedback I T13) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Metadata/Anime/` |
+| Job kind `snugshelf.tmdb:anime-mapping` (anime id mapping list, D155; job and timer of the addon `snugshelf.tmdb`) | `src/Snugshelf.Addons.Tmdb/Anime/` |
 | Job kind `feed-fetch` (entries of addon feed sources, D171; timer `FeedFetchScheduler`, `feed-entry` notifications, housekeeping `feed-retention`) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Integrations/Feeds/Fetch/` |
 | Job kind `addon-update-check` (newest compatible version per installed addon from the live repository indexes, D174; daily timer `AddonUpdateCheckTimer` while a repository exists, notices `addon.update_available`, `addon.repository_unreachable`) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Server/Addons/Repositories/AddonUpdateCheck.cs` |
 | Job kind `addon-delete-data` (deletes everything a removed addon left behind, D174; target type `Addon`, enqueued by `POST /addons/{id}/delete-data`) | `src/Snugshelf.Core/Jobs/JobContracts.cs`, `src/Snugshelf.Server/Addons/DataDeletion/` |

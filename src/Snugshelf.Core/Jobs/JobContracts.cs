@@ -29,9 +29,6 @@ public static class JobKinds
     /// <summary>Daily check of TMDB air dates of shows on watchlists (D155 (e)), notifies <c>episode-aired</c>.</summary>
     public const string EpisodeAirCheck = "episode-air-check";
 
-    /// <summary>Daily refresh of the anime id mapping (Fribb/anime-lists, D155 (j)).</summary>
-    public const string AnimeMapping = "anime-mapping";
-
     /// <summary>
     /// Fetches the entries of addon feed sources (contract 1.6.0, decision 8 of plan <c>m8-ext-import-feeds</c>): one
     /// <c>FeedSource</c> as target or, without a target, every source with a follow whose addon is available.
@@ -55,7 +52,7 @@ public static class JobKinds
     {
         Scan, MetadataRefresh, CleanupRun, ImportRun, ImportRematch, RebuildPlayCounts, CleanupImportOrphans, Backup,
         DbMaintenance, TrashPurge, ImportPurge, ItemPurge, LibraryDelete, Housekeeping, StreamDetails, Trickplay,
-        ChannelSchedule, EpisodeAirCheck, AnimeMapping, FeedFetch, AddonUpdateCheck, AddonDeleteData,
+        ChannelSchedule, EpisodeAirCheck, FeedFetch, AddonUpdateCheck, AddonDeleteData,
     };
 
     /// <summary>Was <c>POST /jobs</c> annimmt, sonst 400 <c>jobs.kind_not_allowed</c> (DATA_MODEL, D127).</summary>

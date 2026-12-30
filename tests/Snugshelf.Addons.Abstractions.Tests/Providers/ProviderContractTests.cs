@@ -91,6 +91,14 @@ public sealed class ProviderContractTests
     }
 
     [Fact]
+    public void Images_of_contract_1_8_name_no_photo_size()
+    {
+        IProviderImages images = new OldImages();
+
+        Assert.Null(images.PhotoSize);
+    }
+
+    [Fact]
     public async Task A_provider_without_file_members_reads_no_files_owns_its_keys_and_has_no_season_from_files()
     {
         IMetadataProvider provider = new MinimalProvider();
@@ -116,6 +124,13 @@ public sealed class ProviderContractTests
         public Task<MetadataMatch?> MatchAsync(MetadataQuery query, CancellationToken cancellationToken) => Task.FromResult<MetadataMatch?>(null);
 
         public Task<MetadataResult?> GetAsync(MetadataQuery query, CancellationToken cancellationToken) => Task.FromResult<MetadataResult?>(null);
+    }
+
+    private sealed class OldImages : IProviderImages
+    {
+        public IReadOnlyList<string> Sizes { get; } = ["small", "large"];
+
+        public Task<byte[]?> GetAsync(string key, string size, CancellationToken cancellationToken) => Task.FromResult<byte[]?>(null);
     }
 
     private sealed class OldType : ILibraryType

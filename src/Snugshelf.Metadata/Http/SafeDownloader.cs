@@ -72,24 +72,40 @@ public sealed class SafeDownloader : IDisposable
     {
     }
 
-    public static SocketsHttpHandler CreateHandler() => new()
-    {
-        AllowAutoRedirect = true,
-        MaxAutomaticRedirections = 3,
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        UseCookies = false,
-        UseProxy = false,
-        ConnectCallback = ConnectAsync,
-    };
+    public static SocketsHttpHandler CreateHandler() => CreateHandler(followRedirects: true, ResolveAsync, AddressPolicy.IsBlocked);
 
-    /// <summary>Löst den Namen auf und verbindet nur mit einer erlaubten Adresse.</summary>
-    internal static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
+    /// <summary>
+    /// The handler with another resolver and address rule, or without automatic redirects. A refused address surfaces as
+    /// <see cref="HttpRequestException"/> around a <see cref="DownloadRejectedException"/>.
+    /// </summary>
+    public static SocketsHttpHandler CreateHandler(bool followRedirects,
+        Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>> resolve, Func<IPAddress, bool> isBlocked)
     {
-        var host = context.DnsEndPoint.Host;
-        var addresses = IPAddress.TryParse(host, out var literal)
+        ArgumentNullException.ThrowIfNull(resolve);
+        ArgumentNullException.ThrowIfNull(isBlocked);
+        return new SocketsHttpHandler
+        {
+            AllowAutoRedirect = followRedirects,
+            MaxAutomaticRedirections = 3,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            UseCookies = false,
+            UseProxy = false,
+            ConnectCallback = (context, cancellationToken) => ConnectAsync(context, resolve, isBlocked, cancellationToken),
+        };
+    }
+
+    private static async Task<IReadOnlyList<IPAddress>> ResolveAsync(string host, CancellationToken cancellationToken) =>
+        IPAddress.TryParse(host, out var literal)
             ? [literal]
             : await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
-        var allowed = addresses.Where(a => !AddressPolicy.IsBlocked(a)).ToList();
+
+    /// <summary>Löst den Namen auf und verbindet nur mit einer erlaubten Adresse.</summary>
+    private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context,
+        Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>> resolve, Func<IPAddress, bool> isBlocked, CancellationToken cancellationToken)
+    {
+        var host = context.DnsEndPoint.Host;
+        var addresses = await resolve(host, cancellationToken).ConfigureAwait(false);
+        var allowed = addresses.Where(a => !isBlocked(a)).ToList();
         if (allowed.Count == 0)
             throw new DownloadRejectedException($"Address of '{host}' is not allowed.");
         var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };

@@ -52,8 +52,7 @@ internal sealed class YouTubeOffScene : IAsyncDisposable
     public static readonly string[] AllRows =
         [AddonSecretStore.KeyPrefix + YouTubeStoreLayout.RefreshTokenSecret, "link", "mutes", "seen", "state", "notification", "old link", "old mute", "old seen"];
 
-    private static readonly TestFirstPartyBundle WithoutYouTube =
-        new([.. BundledAddonPaths.All.Where(p => (string?)JsonNode.Parse(File.ReadAllText(Path.Combine(p, "addon.json")))!["id"] != AddonFixtures.YouTubeId)]);
+    private static readonly TestFirstPartyBundle WithoutYouTube = new(TestFirstPartyBundle.FoldersWithout(AddonFixtures.YouTubeId));
 
     private readonly HashSet<string> _secrets;
 

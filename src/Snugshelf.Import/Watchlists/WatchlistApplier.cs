@@ -40,7 +40,7 @@ public sealed class WatchlistOutcome
 
 /// <summary>
 /// Writes an imported watchlist into one user (D155 (h)): a title the user sees in a library (by an identity key of the
-/// library's metadata providers, keys in provider registry order, the oldest item wins like Discover) gets
+/// library's metadata providers, keys in <see cref="IMetadataProviderRegistry.KeyOrder"/>, the oldest item wins like Discover) gets
 /// <c>UserItemState.WatchlistAddedAt</c>, an earlier stored date stays; any other title with a catalogue id
 /// (<see cref="ICatalogueProviderRegistry"/>, decision 18 of plan <c>m8-ext-import-feeds</c>) becomes a
 /// <c>WatchlistWish</c> unless one exists; the rest is skipped. Idempotent, so a self-import needs no records. DryRun
@@ -158,8 +158,8 @@ public sealed class WatchlistApplier(
 
     /// <summary>
     /// Entry to visible item of its content kind (D165: show = <see cref="ContentKind.Series"/>, else <see cref="ContentKind.Movie"/>)
-    /// through the identity keys of each library (<see cref="IMetadataProviderRegistry.IdentityKeys"/>), keys in provider
-    /// registry order; per id the oldest item (like Discover).
+    /// through the identity keys of each library (<see cref="IMetadataProviderRegistry.IdentityKeys"/>), keys in
+    /// <see cref="IMetadataProviderRegistry.KeyOrder"/>; per id the oldest item (like Discover).
     /// </summary>
     private async Task<Dictionary<WatchlistEntry, Guid>> LocalItemsAsync(
         SnugshelfDbContext db, ItemViewer viewer, IReadOnlyList<WatchlistEntry> entries, CancellationToken cancellationToken)
@@ -176,7 +176,7 @@ public sealed class WatchlistApplier(
                 ids.Add(library.Id);
             }
         }
-        var keys = metadata.All.SelectMany(p => p.IdentityKeys).Distinct(StringComparer.Ordinal).Where(librariesByKey.ContainsKey).ToList();
+        var keys = metadata.KeyOrder.Where(librariesByKey.ContainsKey).ToList();
 
         var byId = new Dictionary<(string Provider, string Value, ContentKind Content), Guid>();
         foreach (var provider in keys)

@@ -1,6 +1,5 @@
 using Snugshelf.Addons.Abstractions.Providers;
 using Snugshelf.Core.Entities;
-using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.Metadata.Images;
 
@@ -15,8 +14,8 @@ public static class ProviderImageKeys
     public static string? KeyOf(string providerId, string? stored)
     {
         ArgumentNullException.ThrowIfNull(providerId);
-        if (providerId == TmdbIds.ProviderId)
-            return TmdbClient.IsImagePath(stored) ? stored![1..] : null;
+        if (providerId == TmdbPassThrough.ProviderId)
+            return TmdbPassThrough.IsImagePath(stored) ? stored![1..] : null;
         return ProviderRules.IsValidImageKey(stored) ? stored : null;
     }
 
@@ -24,8 +23,8 @@ public static class ProviderImageKeys
     public static string? StoredOf(string providerId, string? key)
     {
         ArgumentNullException.ThrowIfNull(providerId);
-        if (providerId == TmdbIds.ProviderId)
-            return key is not null && TmdbClient.IsImagePath("/" + key) ? "/" + key : null;
+        if (providerId == TmdbPassThrough.ProviderId)
+            return key is not null && TmdbPassThrough.IsImagePath("/" + key) ? "/" + key : null;
         return ProviderRules.IsValidImageKey(key) ? key : null;
     }
 
@@ -38,6 +37,6 @@ public static class ProviderImageKeys
     {
         ArgumentNullException.ThrowIfNull(providerId);
         ArgumentNullException.ThrowIfNull(stored);
-        return providerId == TmdbIds.ProviderId ? stored : providerId + ":" + stored;
+        return providerId == TmdbPassThrough.ProviderId ? stored : providerId + ":" + stored;
     }
 }

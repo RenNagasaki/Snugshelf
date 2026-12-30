@@ -49,7 +49,7 @@ approval queue when the user lacks the auto-approve right. Every title shows its
    row has the point, the addon is available, the kind is registered, `IsActive`; the built-in *arr backend is active
    while a `sonarr`/`radarr` service with a target of the content kind exists). Without any active backend 409
    `feature.unavailable`; with backends but none whose catalogue support accepts the title's catalogue provider for its
-   content kind (built-in: `tmdb` for movies and series) 409 `media_request.no_target`. Discover titles carry the
+   content kind (*arr: `tmdb` for movies and series) 409 `media_request.no_target`. Discover titles carry the
    additive `requestable` (`discoverTitle`, computed by the same helper), so views and the WebUI leave the request
    action out for both cases (the request sheet shows the forbidden state).
 4. Shows: `seasons` lists season numbers the catalogue knows (400 `media_request.season_invalid`). Season 0 counts only

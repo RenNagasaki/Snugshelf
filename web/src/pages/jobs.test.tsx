@@ -6,15 +6,16 @@ import { createApiClient } from '../api/client';
 import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession, AuthState } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
-import { initI18n } from '../i18n';
+import { initI18n, type SupportedLanguage } from '../i18n';
+import type { JobView } from '../ui/jobs';
 import { AdminJobsPage } from './jobs';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-function renderPage(posts: unknown[]) {
+function renderPage(posts: unknown[], jobs: readonly JobView[] = []) {
   const fetch = async (request: Request) => {
     const path = new URL(request.url).pathname;
-    if (request.method === 'GET' && path === '/api/v1/jobs') return json([]);
+    if (request.method === 'GET' && path === '/api/v1/jobs') return json(jobs);
     if (request.method === 'GET' && path === '/api/v1/libraries') {
       return json([{ id: 'lib-a', name: 'Movies', deletingAt: null }, { id: 'lib-b', name: 'Shows', deletingAt: null }, { id: 'lib-c', name: 'Gone', deletingAt: '2026-11-28T00:00:00Z' }]);
     }
@@ -79,5 +80,32 @@ describe('Aufgaben von Hand starten (D127)', () => {
       { kind: 'trickplay', libraryId: 'lib-b' },
       { kind: 'housekeeping', libraryId: null },
     ]);
+  });
+});
+
+describe('Jobs of the addon snugshelf.tmdb', () => {
+  const failed: JobView = {
+    id: 'job-1', kind: 'snugshelf.tmdb:anime-mapping', state: 'failed', targetType: null, targetId: null, progress: null,
+    createdAt: '2026-12-29T10:00:00Z', startedAt: '2026-12-29T10:00:01Z', finishedAt: '2026-12-29T10:00:02Z', error: 'snugshelf.tmdb.download_failed', result: null,
+  };
+
+  afterEach(async () => {
+    await initI18n(['en']);
+  });
+
+  it.each<[SupportedLanguage, string, string]>([
+    ['en', 'Refresh anime mappings', 'The anime mappings could not be downloaded. Existing ones are kept, the next try starts on its own.'],
+    ['de', 'Anime-Zuordnungen aktualisieren', 'Die Anime-Zuordnungen ließen sich nicht herunterladen. Vorhandene bleiben erhalten, der nächste Versuch startet von selbst.'],
+  ])('shows the label of the anime mapping and the text of its failure code (%s)', async (language, label, error) => {
+    await initI18n([language]);
+    renderPage([], [failed]);
+    const row = (await screen.findByRole('rowheader', { name: label })).closest('tr');
+    expect(row?.querySelector('.error')?.textContent).toBe(error);
+  });
+
+  it('shows the raw kind and code of an addon without texts', async () => {
+    renderPage([], [{ ...failed, kind: 'org.example.books:reindex', error: 'org.example.books.shop_down' }]);
+    const row = (await screen.findByRole('rowheader', { name: 'org.example.books:reindex' })).closest('tr');
+    expect(row?.querySelector('.error')?.textContent).toBe('org.example.books.shop_down');
   });
 });

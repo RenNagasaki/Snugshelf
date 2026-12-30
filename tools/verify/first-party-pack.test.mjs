@@ -18,7 +18,7 @@ const openApi = join(root, 'docs', 'api', 'openapi.json');
 const BUNDLE = ['addons', 'first-party'];
 const KEY_FILE = 'first-party-key.pub';
 const PACKAGE = 'snugshelf.fixture.snugaddon';
-const SERVER_PACKAGES = ['snugshelf.video.snugaddon', 'snugshelf.youtube.snugaddon'];
+const SERVER_PACKAGES = ['snugshelf.nfo.snugaddon', 'snugshelf.tmdb.snugaddon', 'snugshelf.video.snugaddon', 'snugshelf.youtube.snugaddon'];
 
 function skipReason() {
   if ((process.env.VERIFY_LEVEL || 'full').toLowerCase() === 'quick') return 'VERIFY_LEVEL=quick (runs in the full check and in CI)';

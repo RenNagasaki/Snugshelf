@@ -25,6 +25,8 @@ export async function initI18n(preferred: readonly string[] = navigator.language
     resources,
     lng: pickLanguage(preferred),
     fallbackLng: 'en',
+    // Kinds of addon jobs hold a colon (`<addonId>:<name>`), which i18next would take for a namespace.
+    nsSeparator: false,
     interpolation: { escapeValue: false },
   });
   return i18n;

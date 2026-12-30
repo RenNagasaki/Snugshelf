@@ -64,6 +64,8 @@ public sealed class AddonHttpClients(AddonContext context, IHttpClientFactory fa
     {
         if (!AddonNames.IsValidLocalName(name))
             throw new ArgumentException($"Client name '{name}' does not match {AddonNames.LocalNamePattern}.", nameof(name));
-        return factory.CreateClient("addon:" + context.Id + ":" + name);
+        return factory.CreateClient(NameOf(context.Id, name));
     }
+
+    public static string NameOf(string addonId, string name) => "addon:" + addonId + ":" + name;
 }

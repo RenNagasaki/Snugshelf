@@ -1,5 +1,6 @@
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Integrations;
+using Snugshelf.Core.Metadata.Providers;
 
 namespace Snugshelf.Core.Items;
 
@@ -73,7 +74,7 @@ public static class AddedAtRules
         if (managerOk && (!nfoOk || manager!.Value.At <= nfo!.Value))
             return new AddedAtValue(manager!.Value.At, AddedAtSource.Provider, manager.Value.AddonId);
         if (nfoOk)
-            return new AddedAtValue(nfo!.Value, AddedAtSource.Provider, TransitionalAddedAtProviders.Nfo);
+            return new AddedAtValue(nfo!.Value, AddedAtSource.Provider, AddedAtProviders.Nfo);
         return null;
     }
 }
@@ -81,9 +82,9 @@ public static class AddedAtRules
 /// <summary>An <c>Item.AddedAt</c> with its source; <see cref="Provider"/> is set exactly when the source is <c>Provider</c>.</summary>
 public readonly record struct AddedAtValue(DateTimeOffset At, AddedAtSource Source, string? Provider = null);
 
-// Transitional: the addon id the first-party NFO addon will carry, so its plan changes no stored value (D166); it moves
-// into that addon.
-public static class TransitionalAddedAtProviders
+/// <summary>The <c>Item.AddedAtProvider</c> values the core writes itself; a manager date carries the manager's addon id.</summary>
+public static class AddedAtProviders
 {
-    public const string Nfo = "snugshelf.nfo";
+    /// <summary>The scanner reads the NFO date itself, also while that addon is off.</summary>
+    public const string Nfo = ReservedProviders.NfoAddonId;
 }

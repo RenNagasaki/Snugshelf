@@ -22,7 +22,10 @@
       "trickplay": "Build previews",
       "channel-schedule": "Build channel schedule",
       "addon-update-check": "Check addon updates",
-      "addon-delete-data": "Delete addon data"
+      "addon-delete-data": "Delete addon data",
+      "snugshelf": {
+        "tmdb:anime-mapping": "Refresh anime mappings"
+      }
     },
     "result": {
       "reactivate-ambiguous": "Not merged (ambiguous)",
@@ -148,6 +151,11 @@
     },
     "nightly": {
       "housekeeping_skipped": "Nightly cleanup was skipped because the backup failed."
+    },
+    "snugshelf": {
+      "tmdb": {
+        "download_failed": "The anime mappings could not be downloaded. Existing ones are kept, the next try starts on its own."
+      }
     },
     "trickplay": {
       "ffmpeg_unavailable": "FFmpeg is not available, previews cannot be built."

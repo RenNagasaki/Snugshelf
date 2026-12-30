@@ -5,7 +5,7 @@ namespace Snugshelf.ArchitectureTests;
 /// <summary>
 /// YouTube is the addon <c>snugshelf.youtube</c>: in <c>src</c> its name appears in any case in identifiers and string
 /// literals (comments do not count) of C# files and in JSON files only in the files below, each for the reason of its
-/// group. An entry ending in <c>/</c> is a folder. A new file needs a decision which group it belongs to, never just a line.
+/// group (<see cref="NameMentions"/>). A new file needs a decision which group it belongs to, never just a line.
 /// </summary>
 public sealed partial class YouTubeMentions
 {
@@ -54,7 +54,7 @@ public sealed partial class YouTubeMentions
         ["the account page of the WebUI"] = ["src/Snugshelf.Server/Views/Routes/Other/WebUiPages.cs"],
         ["trailers"] =
         [
-            "src/Snugshelf.Metadata/Providers/Tmdb/TmdbClient.DiscoverDetails.cs",
+            "src/Snugshelf.Addons.Tmdb/Client/TmdbClient.DiscoverDetails.cs",
             "src/Snugshelf.Server/Api/DiscoverEndpoints.cs",
             "src/Snugshelf.Server/Api/ItemEndpoints.cs",
             "src/Snugshelf.Server/Api/ServerSettingsEndpoints.cs",
@@ -74,12 +74,7 @@ public sealed partial class YouTubeMentions
     [Fact]
     public void Only_the_listed_files_name_youtube_and_every_entry_is_needed()
     {
-        var entries = Allowed.Values.SelectMany(e => e).ToList();
-        var mentions = Mentions();
-
-        Assert.Equal([], mentions.Where(m => !entries.Any(e => Covers(e, m.File))).Select(m => $"{m.File}:{m.Line}"));
-        Assert.Equal([], entries.Where(e => !mentions.Any(m => Covers(e, m.File))));
-        Assert.Equal(entries.Distinct(StringComparer.Ordinal), entries);
+        NameMentions.AssertOnlyIn(Name(), Allowed);
     }
 
     [Fact]
@@ -101,47 +96,8 @@ public sealed partial class YouTubeMentions
             var j = Tube.You;
             """";
 
-        Assert.Equal([1, 4, 5, 7, 8, 10], Lines("a.cs", Sample));
-        Assert.Equal([2], Lines("a.json", "{\n\"a\": \"// YouTube\"\n}"));
-    }
-
-    [Theory]
-    [InlineData("src/Snugshelf.Server/Http/SecurityHeaders.cs", true)]
-    [InlineData("src/Snugshelf.Server/Localization/Texts/de/labels.json", true)]
-    [InlineData("src/Snugshelf.Data.Sqlite/Migrations/20261120120000_Initial.cs", true)]
-    [InlineData("src/Snugshelf.Server/Snugshelf.Server.csproj", false)]
-    [InlineData("src/Snugshelf.Server/CLAUDE.md", false)]
-    [InlineData("src/Snugshelf.Server/obj/Debug/net10.0/Generated.cs", false)]
-    [InlineData("src/Snugshelf.Server/bin/Debug/net10.0/a.json", false)]
-    [InlineData("src/Snugshelf.Server/wwwroot/manifest.json", false)]
-    public void The_scope_is_the_code_and_json_of_src_without_build_output(string path, bool inScope) => Assert.Equal(inScope, InScope(path));
-
-    private static List<(string File, int Line)> Mentions()
-    {
-        var root = RepoPaths.Root;
-        return
-        [
-            .. Directory.EnumerateFiles(Path.Combine(root, "src"), "*", SearchOption.AllDirectories)
-                .Select(file => (Full: file, Relative: Path.GetRelativePath(root, file).Replace('\\', '/')))
-                .Where(f => InScope(f.Relative))
-                .SelectMany(f => Lines(f.Relative, File.ReadAllText(f.Full)).Select(line => (f.Relative, line)))
-                .Order(),
-        ];
-    }
-
-    private static bool Covers(string entry, string file) =>
-        entry.EndsWith('/') ? file.StartsWith(entry, StringComparison.Ordinal) : file == entry;
-
-    private static bool InScope(string relative) =>
-        (relative.EndsWith(".cs", StringComparison.Ordinal) || relative.EndsWith(".json", StringComparison.Ordinal))
-        && !relative.Contains("/bin/", StringComparison.Ordinal)
-        && !relative.Contains("/obj/", StringComparison.Ordinal)
-        && !relative.Contains("/wwwroot/", StringComparison.Ordinal);
-
-    private static List<int> Lines(string file, string text)
-    {
-        var lines = (file.EndsWith(".cs", StringComparison.Ordinal) ? CSharpComments.Blank(text) : text).Split('\n');
-        return [.. Enumerable.Range(0, lines.Length).Where(i => Name().IsMatch(lines[i])).Select(i => i + 1)];
+        Assert.Equal([1, 4, 5, 7, 8, 10], NameMentions.Lines(Name(), "a.cs", Sample));
+        Assert.Equal([2], NameMentions.Lines(Name(), "a.json", "{\n\"a\": \"// YouTube\"\n}"));
     }
 
     [GeneratedRegex("you[_-]?tube", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

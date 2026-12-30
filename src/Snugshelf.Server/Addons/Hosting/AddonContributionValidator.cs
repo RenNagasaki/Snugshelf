@@ -155,7 +155,7 @@ public static partial class AddonContributionValidator
         var libraryTypes = CheckLibraryTypes(contributions.LibraryTypes, services, texts, taken);
         CheckLibraryCspSources(contributions.LibraryCspSources, libraryTypes);
         CheckViews(manifest.Id, contributions, libraryTypes, taken.BuiltIns);
-        var (metadataProviders, catalogueProviders) = CheckProviders(contributions, services, texts, taken);
+        var (metadataProviders, catalogueProviders) = CheckProviders(manifest.Id, contributions, services, texts, taken);
         var (requestBackends, mediaManagers) = CheckServices(contributions, services, texts);
         var importSources = CheckImports(contributions, texts);
         var feedSource = CheckFeeds(contributions, services, texts, taken, libraryTypes);
@@ -357,7 +357,11 @@ public static partial class AddonContributionValidator
                 if (!TryConvert(text, setting.ValueType, out value))
                     Fail($"setting '{setting.Name}': '{text}' is not a {setting.ValueType.Name}.");
                 if (setting.Validate?.Invoke(value) is { } error)
-                    Fail($"setting '{setting.Name}': '{text}' is invalid: {error}");
+                {
+                    // A text may be a secret, and the reason is stored, logged and shown.
+                    var shown = setting.ValueType == typeof(string) ? "the value" : $"'{text}'";
+                    Fail($"setting '{setting.Name}': {shown} is invalid: {error}");
+                }
             }
             values[setting.Name] = value;
         }

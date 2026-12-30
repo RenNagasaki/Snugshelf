@@ -4,8 +4,8 @@ namespace Snugshelf.ArchitectureTests;
 /// Erlaubte Projektreferenzen laut ARCHITECTURE §3:
 /// Server → {Fachmodule} → Data → Core, Data.Postgres/Data.Sqlite → Data, und nur der Server
 /// referenziert die beiden Provider. Fachmodule kennen einander nicht. The addon contract references nothing of the
-/// solution; the server references it (D160), and so does <c>Snugshelf.Metadata</c>, whose built-in NFO and
-/// TMDB providers implement the contract's metadata and catalogue providers (D169). <c>Snugshelf.Integrations</c> (the
+/// solution; the server references it (D160), and so does <c>Snugshelf.Metadata</c>, which uses
+/// metadata and catalogue providers in the shape of the contract (D169). <c>Snugshelf.Integrations</c> (the
 /// built-in *arr request backend and media manager) and <c>Snugshelf.Cleanup</c> (deletion through a media manager) use
 /// the request backend and media manager contract (contract 1.5.0). <c>Snugshelf.Import</c> (the built-in Plex import
 /// source and the registry adapters) uses the import source contract (contract 1.6.0). A first-party addon references
@@ -19,6 +19,8 @@ public static class Layering
     public const string DataSqlite = "Snugshelf.Data.Sqlite";
     public const string Server = "Snugshelf.Server";
     public const string AddonsAbstractions = "Snugshelf.Addons.Abstractions";
+    public const string AddonsNfo = "Snugshelf.Addons.Nfo";
+    public const string AddonsTmdb = "Snugshelf.Addons.Tmdb";
     public const string AddonsVideo = "Snugshelf.Addons.Video";
     public const string AddonsYouTube = "Snugshelf.Addons.YouTube";
     public const string Metadata = "Snugshelf.Metadata";
@@ -36,7 +38,7 @@ public static class Layering
         Import,
     ];
 
-    public static readonly IReadOnlyList<string> FirstPartyAddons = [AddonsVideo, AddonsYouTube];
+    public static readonly IReadOnlyList<string> FirstPartyAddons = [AddonsNfo, AddonsTmdb, AddonsVideo, AddonsYouTube];
 
     /// <summary>Alle Projekte unter src/, die die Regeln kennen. Ein neues Projekt muss hier eingeordnet werden.</summary>
     public static IReadOnlyList<string> AllProjects { get; } =

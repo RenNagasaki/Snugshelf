@@ -124,7 +124,7 @@ public static class ItemEndpoints
             .WithName("matchItem")
             .WithSummary("Fix-match: replace the external IDs by the given one and lock them, then refresh. 202 { jobId }.")
             .WithDescription("provider is a metadata provider of the library's effective list (GET /metadata-providers) or one of its identity keys "
-                + "(built-in tmdb: tmdb, imdb, tvdb); the provider validates the value. 400 item.match_invalid (unknown provider, invalid value, "
+                + "(provider tmdb: tmdb, imdb, tvdb); the provider validates the value. 400 item.match_invalid (unknown provider, invalid value, "
                 + "season or episode). 409 library.deleting, metadata.no_provider (no metadata provider of the library is active).")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -153,7 +153,7 @@ public static class ItemEndpoints
         api.MapGet("/libraries/{id:guid}/unmatched", UnmatchedAsync)
             .WithTags("Libraries")
             .WithName("listUnmatchedItems")
-            .WithSummary("Top-level items of the library without an external id of an identity key of its metadata providers (built-in tmdb: tmdb, imdb, tvdb), for fix-match.")
+            .WithSummary("Top-level items of the library without an external id of an identity key of its metadata providers (provider tmdb: tmdb, imdb, tvdb), for fix-match.")
             .RequireAuthorization(SnugshelfAuth.AdminPolicy)
             .Produces(StatusCodes.Status304NotModified)
             .ProducesProblem(StatusCodes.Status400BadRequest)

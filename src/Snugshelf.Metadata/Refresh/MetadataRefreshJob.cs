@@ -171,11 +171,11 @@ public sealed partial class MetadataRefreshJobHandler(
                 events.Publish(new ItemsMerged(libraryId, merged));
         }
 
-        // Addon providers report their failures through addon.handler_failed; an addon outage is silent like an inactive provider.
-        var builtInFailed = failedProviders.Where(p => providerRegistry.Find(p) is { AddonId: null }).ToList();
-        if (builtInFailed.Count > 0)
+        // Other addons report their failures through addon.handler_failed; their outage is silent like an inactive provider.
+        var firstPartyFailed = failedProviders.Where(p => providerRegistry.Find(p) is { FirstParty: true }).ToList();
+        if (firstPartyFailed.Count > 0)
         {
-            var names = string.Join(", ", builtInFailed);
+            var names = string.Join(", ", firstPartyFailed);
             await notices.RaiseAsync(AdminNoticeSeverity.Warning, parameters.OrderingChanged ? OrderingFailedNotice : ProviderUnavailableNotice,
                 libraryId.ToString(), parameters.OrderingChanged
                     ? $"The new episode ordering of library {library.Name} could not be applied, metadata provider {names} was not reachable. Refresh the library again."
@@ -272,6 +272,20 @@ public sealed partial class MetadataRefreshJobHandler(
     }
 
     private async Task<RefreshOutcome> RefreshOneAsync(Library library, Guid itemId, RefreshRequest request, RemoteCalls remote, CancellationToken cancellationToken)
+    {
+        var afterTransaction = new List<Action>();
+        try
+        {
+            return await RefreshInTransactionAsync(library, itemId, request with { AfterTransaction = afterTransaction }, remote, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            foreach (var action in afterTransaction)
+                action();
+        }
+    }
+
+    private async Task<RefreshOutcome> RefreshInTransactionAsync(Library library, Guid itemId, RefreshRequest request, RemoteCalls remote, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);

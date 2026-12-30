@@ -7,7 +7,7 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Providers;
-using Snugshelf.Metadata.Providers.Nfo;
+using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.Metadata.Tests;
 
@@ -169,9 +169,9 @@ public sealed class MetadataSettingsTests
         var root = Path.Combine(Path.GetTempPath(), "shows", "Show (2020)");
         string[] files = [Path.Combine(root, "Season 01", "a.mkv"), Path.Combine(root, "Season 02", "b.mkv"), Path.Combine(root, "Specials", "c.mkv")];
 
-        Assert.Equal(root, LocalFiles.ShowFolder(files));
-        Assert.True(LocalFiles.IsSeasonFolder("Staffel 3"));
-        Assert.False(LocalFiles.IsSeasonFolder("Show (2020)"));
+        Assert.Equal(root, ShowFolders.ShowFolder(files));
+        Assert.True(ShowFolders.IsSeasonFolder("Staffel 3"));
+        Assert.False(ShowFolders.IsSeasonFolder("Show (2020)"));
     }
 
     private sealed class KindsHandler(string libraryType, IReadOnlyList<string> defaults, IReadOnlyList<ItemKindDescriptor> kinds) : ILibraryTypeHandler

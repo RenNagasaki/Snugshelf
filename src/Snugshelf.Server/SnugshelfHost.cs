@@ -28,7 +28,6 @@ using Snugshelf.Data.Social;
 using Snugshelf.Import;
 using Snugshelf.Integrations;
 using Snugshelf.Metadata;
-using Snugshelf.Metadata.Anime;
 using Snugshelf.Metadata.Collections;
 using Snugshelf.Metadata.Surprise;
 using Snugshelf.Scanning;
@@ -157,7 +156,6 @@ public static class SnugshelfHost
         services.AddSnugshelfAvatars();
         services.AddSnugshelfCollections();
         services.AddSnugshelfSurprise();
-        services.AddSnugshelfAnime();
         // Wiedergabe im Host (M3 Welle 0b): Fortschrittspuffer (Timer und Shutdown-Schritt 20), Timer session-timeout, Medien-Filter.
         services.AddSingleton<PlaybackWriteBuffer>();
         services.AddSingleton<IPlaybackWriteBuffer>(sp => sp.GetRequiredService<PlaybackWriteBuffer>());

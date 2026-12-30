@@ -95,7 +95,7 @@ language, `ResolveContext`, format, route values, query, `Addons`: one lazy `IAd
   (`Resolution/ViewAnnotations`); a `with` copy loses them. `AddonWebPage` is the addon's own mark, set only through `IViewLinks.WithWebPage` (D177), read like `WebUrl` and not stripped. External pages: `ExternalLinks.YouTubeWatch(key)`.
 - `ViewFeatures`: `CatalogueAsync` (any catalogue provider active, ADDONS.md 9.2, D169 (5)), `LiveTvAsync(viewer)` (a
   visible channel or may create one).
-- Catalogue lists (D169 (6), `Routes/Browse/DiscoverRows`): `ForDiscoverAsync` (every `discover` list; the library
+- Catalogue lists (D169 (6), `Routes/Browse/DiscoverRows`; labels come from the addon's translations, TMDB's too): `ForDiscoverAsync` (every `discover` list; the library
   condition applies only to the Stoebern tab), `ForLibraryAsync(library, content kind)` (`library` lists of the catalogue providers in the library's
   effective metadata provider list whose condition holds, filtered by content kind only when the type has one; none = no Stoebern tab, `library/{id}/browse` redirects to Start), `LibraryRowsAsync` (the tab's rows or
   the `unavailable` empty state). The tab key and sub-route `browse` (`DiscoverRows.BrowseTab`) is the same in the shelf

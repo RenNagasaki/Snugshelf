@@ -18,7 +18,7 @@ using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.Notifications;
 using Snugshelf.Metadata.Discover;
-using Snugshelf.Metadata.Providers.Tmdb;
+using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.Metadata.Notifications;
@@ -32,7 +32,7 @@ namespace Snugshelf.Metadata.Notifications;
 /// <c>catalogueId</c> for every other provider. Specials (season 0) never notify. The first run only records today. A provider
 /// outage fails the job without moving the date, so the next run checks the same window (the dedupe keys absorb the
 /// repeat). Without any active catalogue provider nothing can be checked and the date moves on; shows of an inactive
-/// provider are skipped.
+/// or unregistered provider are skipped.
 /// </summary>
 public sealed partial class EpisodeAirCheckJob(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -48,7 +48,7 @@ public sealed partial class EpisodeAirCheckJob(
     public const string CatalogueIdPayloadKey = "catalogueId";
 
     // The dedupe key and payload of TMDB titles predate catalogue providers; existing notifications keep deduplicating.
-    private const string LegacyProviderId = TmdbCatalogueProvider.ProviderId;
+    private static readonly string LegacyProviderId = TmdbPassThrough.ProviderId;
 
     public string Kind => JobKinds.EpisodeAirCheck;
 
@@ -151,7 +151,7 @@ public sealed partial class EpisodeAirCheckJob(
         // System view: each watcher's own view is checked below.
         var items = db.VisibleItemsFor(ItemViewer.Admin(Guid.Empty));
         var series = kinds.WithRole(ItemKindRole.Series);
-        var providers = catalogue.Registry.All.Select(p => p.Id).ToList();
+        var providers = catalogue.Registry.ItemIdProviders;
         var local = await (from s in db.UserItemStates.AsNoTracking()
                            where s.WatchlistAddedAt != null
                            join i in items on s.ItemId equals i.Id

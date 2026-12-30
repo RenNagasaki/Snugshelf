@@ -1,9 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Time.Testing;
 using Snugshelf.IntegrationTests.Metadata;
-using Snugshelf.Metadata.Anime;
-using Snugshelf.Metadata.Http;
-using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.IntegrationTests.Views.Golden;
 
@@ -22,7 +17,7 @@ internal static class GoldenCatalogue
     public const string FrierenTmdb = "209867";
     public const string AmyAdamsTmdb = "9273";
 
-    public const string Mapping = """
+    private const string Mapping = """
         [{"anilist_id": 154587, "themoviedb_id": {"tv": 209867}}, {"anilist_id": 171018, "themoviedb_id": {"tv": 240411}}]
         """;
 
@@ -80,13 +75,7 @@ internal static class GoldenCatalogue
 
     public static FakeWeb AniList() => new FakeWeb().Json("/", Season);
 
-    /// <summary>TMDB and image downloads go to <paramref name="web"/> on the scene clock; AniList to <paramref name="anilist"/>.</summary>
-    public static void Use(IServiceCollection services, FakeWeb web, FakeWeb anilist, FakeTimeProvider clock)
-    {
-        services.AddSingleton<ITmdbClientProvider>(new FakeTmdbProvider(new TmdbClient(new HttpClient(web), "test-key", new SceneClockNoDelay(clock))));
-        services.AddSingleton(new SafeDownloader(web, DownloadLimits.Default));
-        services.AddHttpClient(AniListClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => anilist);
-    }
+    public static FakeWeb AnimeMapping() => new FakeWeb().Json("/Fribb/anime-lists/master/anime-list-full.json", Mapping);
 
     private const string ArrivalTitle = """
         {"id": 329865, "title": "Arrival", "original_title": "Arrival", "original_language": "en", "release_date": "2016-11-10",
@@ -148,13 +137,4 @@ internal static class GoldenCatalogue
     private static string Quoted(string? value) => value is null ? "null" : "\"" + value + "\"";
 
     private static string Number(double value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-    /// <summary>The scene clock for "today" in list paths and aired checks, with retry backoff that does not wait.</summary>
-    private sealed class SceneClockNoDelay(FakeTimeProvider clock) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => clock.GetUtcNow();
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
-            base.CreateTimer(callback, state, dueTime == Timeout.InfiniteTimeSpan ? dueTime : TimeSpan.Zero, period);
-    }
 }

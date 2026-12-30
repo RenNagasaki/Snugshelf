@@ -1,6 +1,8 @@
 using Snugshelf.Core.Catalogue;
 using System.Data.Common;
 using System.Net;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,8 +24,6 @@ using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Home;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.People;
-using Snugshelf.Metadata.Providers;
-using Snugshelf.Metadata.Providers.Tmdb;
 using Snugshelf.Server.Api;
 
 namespace Snugshelf.IntegrationTests.Metadata;
@@ -574,23 +574,26 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         Assert.Equal(600, states.Values.Count(s => s == (QualityState.Requested, QualityState.None)));
     }
 
-    private sealed class QueryCounter : DbCommandInterceptor
+    /// <summary>Counts the queries of requests only, so timers and jobs of the host do not disturb the number.</summary>
+    private sealed class QueryCounter : DbCommandInterceptor, IStartupFilter
     {
         private static readonly AsyncLocal<bool> Active = new();
         private int _count;
 
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((_, handle) =>
+            {
+                Active.Value = true;
+                return handle();
+            });
+            next(app);
+        };
+
         public async Task<int> CountAsync(Func<Task> action)
         {
             Interlocked.Exchange(ref _count, 0);
-            Active.Value = true;
-            try
-            {
-                await action();
-            }
-            finally
-            {
-                Active.Value = false;
-            }
+            await action();
             return Volatile.Read(ref _count);
         }
 
@@ -627,6 +630,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         {
             FakeProviders.Use(s, web);
             FreezeLibrarySync(s);
+            s.AddSingleton<IStartupFilter>(counter);
             s.AddSingleton<IDbContextFactory<SnugshelfDbContext>>(sp => new SnugshelfDbContextFactory(
                 sp.GetRequiredService<IDatabaseProvider>(), sp.GetRequiredService<ILoggerFactory>(), b => b.AddInterceptors(new ForbiddenSqlGuard(), counter)));
         });
@@ -654,27 +658,28 @@ public sealed class DiscoverTests(PostgresFixture postgres)
             await db.SaveChangesAsync(Ct);
         }
         bool IsHeld(DiscoverEntry entry) => heldOnly.Contains(int.Parse(entry.CatalogueId.Key, System.Globalization.CultureInfo.InvariantCulture));
-        var discover = host.Host.Services.GetRequiredService<DiscoverService>();
-        var viewer = (await host.Host.Services.GetRequiredService<ItemService>().ViewerAsync(user, false, Ct))!;
+        async Task<DiscoverView> ListAsync(string category, string list) =>
+            await host.ReadAsync<DiscoverView>(await host.SendAsync(HttpMethod.Get, $"/discover?category={category}&list={list}", userId: user));
 
-        foreach (var (category, list) in new[] { (DiscoverCategory.Movies, DiscoverList.Popular), (DiscoverCategory.Movies, DiscoverList.TopRated), (DiscoverCategory.Shows, DiscoverList.Popular), (DiscoverCategory.Shows, DiscoverList.TopRated) })
-            Assert.Equal(200, (await discover.ListAsync(viewer, category, list, DiscoverKind.Show, 1, Ct)).Status);
+        foreach (var (category, list) in new[] { ("movies", "popular"), ("movies", "topRated"), ("shows", "popular"), ("shows", "topRated") })
+            Assert.Equal(list == "popular" ? 3 : 30, (await ListAsync(category, list)).Items.Count);
 
         DiscoverView? view = null;
-        var smallMovies = await counter.CountAsync(async () => view = (await discover.ListAsync(viewer, DiscoverCategory.Movies, DiscoverList.Popular, DiscoverKind.Show, 1, Ct)).Value);
-        var largeMovies = await counter.CountAsync(async () => view = (await discover.ListAsync(viewer, DiscoverCategory.Movies, DiscoverList.TopRated, DiscoverKind.Show, 1, Ct)).Value);
+        var smallMovies = await counter.CountAsync(async () => view = await ListAsync("movies", "popular"));
+        var largeMovies = await counter.CountAsync(async () => view = await ListAsync("movies", "topRated"));
         Assert.Equal(30, view!.Items.Count);
         Assert.Equal(10, view.Items.Count(IsHeld));
         Assert.All(view.Items, i => Assert.Equal(
             IsHeld(i) ? (QualityState.Requested, QualityState.Requested) : (QualityState.Available, QualityState.Available), States(i.Availability)));
-        var smallShows = await counter.CountAsync(async () => view = (await discover.ListAsync(viewer, DiscoverCategory.Shows, DiscoverList.Popular, DiscoverKind.Show, 1, Ct)).Value);
-        var largeShows = await counter.CountAsync(async () => view = (await discover.ListAsync(viewer, DiscoverCategory.Shows, DiscoverList.TopRated, DiscoverKind.Show, 1, Ct)).Value);
+        var smallShows = await counter.CountAsync(async () => view = await ListAsync("shows", "popular"));
+        var largeShows = await counter.CountAsync(async () => view = await ListAsync("shows", "topRated"));
         Assert.Equal(30, view!.Items.Count);
         Assert.All(view.Items, i => Assert.Equal(
             IsHeld(i) ? (QualityState.Requested, QualityState.None) : (QualityState.Partial, QualityState.Partial), States(i.Availability)));
 
         Assert.True(smallMovies > 0);
         Assert.Equal(smallMovies, largeMovies);
+        Assert.True(smallShows > 0);
         Assert.Equal(smallShows, largeShows);
     }
 

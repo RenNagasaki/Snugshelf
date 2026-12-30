@@ -74,7 +74,7 @@ internal sealed class RequestRig : IAsyncDisposable
             s.AddSingleton<TimeProvider>(clock);
             FakeProviders.Use(s, tmdb);
             // The hosted sync loop never runs on its own: tests call RequestSync.RunAsync.
-            s.Configure<RequestSyncOptions>(o => o.PollInterval = TimeSpan.FromDays(4000));
+            s.Configure<RequestSyncOptions>(o => o.PollInterval = TimeSpan.FromDays(40));
             configure?.Invoke(s);
         });
         return new RequestRig(running, clock, tmdb);

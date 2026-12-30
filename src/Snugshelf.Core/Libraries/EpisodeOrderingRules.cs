@@ -14,9 +14,6 @@ public static class EpisodeOrderingRules
     public const string EpisodeOrderingKey = "EpisodeOrdering";
     public const string FileNumberingKey = "FileNumbering";
 
-    /// <summary>The TMDB aired order; the Plex import maps <c>tmdbAiring</c> to it.</summary>
-    public const string TmdbAired = "tmdb.aired";
-
     /// <summary>
     /// Die Nummerierung der Dateien selbst (Staffel und Episode aus dem Dateinamen). Als Episodenordnung: keine Zuordnung zu
     /// Folgen eines Anbieters. Als Nummerierung einer Quell-Episode (<c>SourceEpisode.Numbering</c>): die Nummern stammen

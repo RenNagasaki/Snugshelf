@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Snugshelf.Addons.Abstractions/Snugshelf.Addons.Abstractions.csproj" />
+    <Project Path="src/Snugshelf.Addons.Nfo/Snugshelf.Addons.Nfo.csproj" />
+    <Project Path="src/Snugshelf.Addons.Tmdb/Snugshelf.Addons.Tmdb.csproj" />
     <Project Path="src/Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj" />
     <Project Path="src/Snugshelf.Addons.YouTube/Snugshelf.Addons.YouTube.csproj" />
     <Project Path="src/Snugshelf.Cleanup/Snugshelf.Cleanup.csproj" />
@@ -25,6 +27,8 @@
     <Project Path="tests/Snugshelf.Addons.Fixtures.New/Snugshelf.Addons.Fixtures.New.csproj" />
     <Project Path="tests/Snugshelf.Addons.Fixtures.Old/Snugshelf.Addons.Fixtures.Old.csproj" />
     <Project Path="tests/Snugshelf.Addons.Fixtures.Throws/Snugshelf.Addons.Fixtures.Throws.csproj" />
+    <Project Path="tests/Snugshelf.Addons.Nfo.Tests/Snugshelf.Addons.Nfo.Tests.csproj" />
+    <Project Path="tests/Snugshelf.Addons.Tmdb.Tests/Snugshelf.Addons.Tmdb.Tests.csproj" />
     <Project Path="tests/Snugshelf.Addons.Video.Tests/Snugshelf.Addons.Video.Tests.csproj" />
     <Project Path="tests/Snugshelf.Addons.YouTube.Tests/Snugshelf.Addons.YouTube.Tests.csproj" />
     <Project Path="tests/Snugshelf.ArchitectureTests/Snugshelf.ArchitectureTests.csproj" />

@@ -28,7 +28,7 @@ public sealed class WatchlistWish : Entity
 
     public int? Year { get; set; }
 
-    /// <summary>TMDB-Pfad des Posters (<c>/abc.jpg</c>), streng wie <c>TmdbClient.IsImagePath</c>.</summary>
+    /// <summary>The stored poster of the catalogue provider (TMDB: <c>/abc.jpg</c>, else the image key).</summary>
     public string? PosterPath { get; set; }
 
     public DateTimeOffset AddedAt { get; set; }

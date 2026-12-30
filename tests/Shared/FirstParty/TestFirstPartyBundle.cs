@@ -3,7 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Org.BouncyCastle.Crypto.Parameters;
+using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.Server.Addons.FirstParty;
+using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Packages;
 using Snugshelf.Server.Tests.Addons.Packages;
 
@@ -33,6 +35,9 @@ internal sealed class TestFirstPartyBundle : IFirstPartyBundle
 
     /// <summary>The opt-out: an image without first-party packages.</summary>
     public static TestFirstPartyBundle Empty { get; } = new([]);
+
+    /// <summary>The addon folders of <see cref="Default"/> except <paramref name="addonId"/>.</summary>
+    public static IReadOnlyList<string> FoldersWithout(string addonId) => [.. BundledAddonPaths.All.Where(f => AddonId(f) != addonId)];
 
     public Task<FirstPartyBundleContents> ReadAsync(CancellationToken cancellationToken) => _contents.Value.WaitAsync(cancellationToken);
 
@@ -78,4 +83,26 @@ internal static class FirstPartyBundleServices
     /// <summary>Replaces the host's first-party bundle; the last call wins.</summary>
     public static IServiceCollection UseFirstPartyBundle(this IServiceCollection services, IFirstPartyBundle bundle) =>
         services.Replace(ServiceDescriptor.Singleton(bundle));
+}
+
+/// <summary>The HTTP clients of <c>snugshelf.tmdb</c> that call TMDB, AniList and the anime mapping download.</summary>
+internal static class TestFirstPartyClients
+{
+    private static readonly string[] Clients = ["tmdb", "images", "anilist", "anime-mapping"];
+
+    public static string NameOf(string client) => AddonHttpClients.NameOf(ReservedProviders.TmdbAddonId, client);
+
+    /// <summary>Every request of these clients fails at once; a handler set later for a client wins.</summary>
+    public static IServiceCollection AddOfflineFirstPartyClients(this IServiceCollection services)
+    {
+        foreach (var client in Clients)
+            services.AddHttpClient(NameOf(client)).ConfigurePrimaryHttpMessageHandler(() => new OfflineHandler());
+        return services;
+    }
+
+    private sealed class OfflineHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromException<HttpResponseMessage>(new HttpRequestException("Tests reach no network."));
+    }
 }

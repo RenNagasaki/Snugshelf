@@ -3,7 +3,6 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
 using Snugshelf.Metadata.Providers;
-using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.Metadata.Discover;
 

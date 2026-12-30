@@ -58,6 +58,10 @@ internal static class AddonFixtures
         return folder;
     }
 
+    public const string NfoId = "snugshelf.nfo";
+
+    public const string TmdbId = "snugshelf.tmdb";
+
     public const string VideoId = "snugshelf.video";
 
     public const string YouTubeId = "snugshelf.youtube";
@@ -66,7 +70,7 @@ internal static class AddonFixtures
     public const string YouTubeType = "youtube";
 
     /// <summary>The first-party addons every test host loads first, in this order (<c>TestFirstPartyBundle.Default</c>).</summary>
-    public static readonly IReadOnlyList<string> FirstPartyIds = [VideoId, YouTubeId];
+    public static readonly IReadOnlyList<string> FirstPartyIds = [NfoId, TmdbId, VideoId, YouTubeId];
 
     /// <summary>Copies the fixture and writes its state row (enabled unless told otherwise).</summary>
     public static async Task InstallAsync(TestDatabase db, AddonFixture fixture, bool enabled = true, int storeSchemaVersion = 0,

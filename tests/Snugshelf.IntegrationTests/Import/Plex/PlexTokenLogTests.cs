@@ -11,7 +11,7 @@ using Snugshelf.IntegrationTests.Postgres;
 namespace Snugshelf.IntegrationTests.Import.Plex;
 
 /// <summary>
-/// Review M3.5 M-8: Mit echtem Host (Serilog, <c>IHttpClientFactory</c>-Logs) und dem Fake-Plex laufen Test, Accounts,
+/// Review M3.5 M-8: Mit echtem Host (Serilog) und dem Fake-Plex laufen Test, Accounts,
 /// Items und States einmal durch. Kein Token (Owner, aus <c>shared_servers</c>) steht in einem Log-Ereignis oder einer Eigenschaft.
 /// </summary>
 public sealed class PlexTokenLogTests(PostgresFixture postgres)
@@ -54,8 +54,6 @@ public sealed class PlexTokenLogTests(PostgresFixture postgres)
         Assert.Contains(scenario.Server.Requests, r => r.Token == PlexScenario.HomeToken);
         Assert.Contains(scenario.Server.Requests, r => r.Token == PlexScenario.FriendToken);
         var logs = host.Host.Logs.RenderedWithProperties().ToList();
-        // Die Request-Logs von IHttpClientFactory sind dabei (sonst wäre der Test leer), der Hinweis zu plex.tv auch.
-        Assert.Contains(logs, l => l.Contains("plex.test", StringComparison.Ordinal) && l.Contains(PlexSource.HttpClientName, StringComparison.Ordinal));
         Assert.Contains(logs, l => l.Contains("plex.tv did not give the server tokens", StringComparison.Ordinal));
         foreach (var token in new[] { PlexScenario.OwnerToken, PlexScenario.HomeToken, PlexScenario.FriendToken })
             Assert.DoesNotContain(logs, l => l.Contains(token, StringComparison.Ordinal));

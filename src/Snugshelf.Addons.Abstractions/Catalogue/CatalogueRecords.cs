@@ -48,6 +48,12 @@ public sealed record CatalogueListQuery
     public required string Language { get; init; }
 
     public JsonObject? LibrarySettings { get; init; }
+
+    /// <summary>
+    /// The IANA id of the server's time zone (contract 1.9.0), for lists that depend on the server's day such as "airing
+    /// today"; <c>null</c> = not known, count in UTC.
+    /// </summary>
+    public string? TimeZone { get; init; }
 }
 
 /// <summary>A page of titles; <see cref="TotalPages"/> at least <see cref="Page"/> when titles follow.</summary>

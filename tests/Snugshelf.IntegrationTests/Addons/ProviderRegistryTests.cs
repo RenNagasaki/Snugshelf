@@ -35,7 +35,7 @@ public sealed class ProviderRegistryTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Built_ins_come_first_then_addons_in_id_order_and_inactive_or_disabled_providers_are_absent(DatabaseKind kind)
+    public async Task First_party_providers_come_first_then_addons_in_id_order_and_inactive_or_disabled_providers_are_absent(DatabaseKind kind)
     {
         await using var host = await StartAsync(kind);
         var metadata = host.Host.Services.GetRequiredService<IMetadataProviderRegistry>();
@@ -43,9 +43,9 @@ public sealed class ProviderRegistryTests(PostgresFixture postgres)
         var snapshots = host.Host.Services.GetRequiredService<IProviderSnapshots>();
 
         Assert.Equal(
-            [("nfo", (string?)null), ("tmdb", null), ("bookdb", AddonFixture.Library.Id), ("fullmeta", AddonFixture.Full.Id), ("fullfiles", AddonFixture.Full.Id)],
+            [("nfo", AddonFixtures.NfoId), ("tmdb", AddonFixtures.TmdbId), ("bookdb", AddonFixture.Library.Id), ("fullmeta", AddonFixture.Full.Id), ("fullfiles", AddonFixture.Full.Id)],
             metadata.All.Select(p => (p.Id, p.AddonId)));
-        Assert.Equal([("tmdb", (string?)null), ("bookdb", AddonFixture.Library.Id)], catalogue.All.Select(p => (p.Id, p.AddonId)));
+        Assert.Equal([("tmdb", AddonFixtures.TmdbId), ("bookdb", AddonFixture.Library.Id)], catalogue.All.Select(p => (p.Id, p.AddonId)));
         Assert.True((metadata.IsFrozen, catalogue.IsFrozen) == (true, true));
 
         var first = await snapshots.TakeAsync(Ct);

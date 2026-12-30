@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Snugshelf.Addons.Nfo.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The host provides the contract from its default load context, so the package never carries it. -->
+    <ProjectReference Include="../Snugshelf.Addons.Abstractions/Snugshelf.Addons.Abstractions.csproj"
+                      Private="false" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="addon.json;translations/*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

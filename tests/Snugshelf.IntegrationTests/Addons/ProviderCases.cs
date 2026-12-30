@@ -31,13 +31,36 @@ public sealed record MetadataSpec(
     IReadOnlyList<MetadataOrdering>? Orderings = null,
     IReadOnlyList<string>? ImageSizes = null,
     bool Throws = false,
-    string? KeyOwner = null);
+    string? KeyOwner = null,
+    string? PhotoSize = null,
+    bool ReadsFiles = false,
+    string? Failure = null,
+    int FailsFrom = 1);
+
+/// <summary>How <c>GetAsync</c> of a <see cref="MetadataSpec"/> fails from its call <see cref="MetadataSpec.FailsFrom"/> on.</summary>
+public static class CaseFailures
+{
+    public const string Outage = "outage";
+    public const string Throws = "throws";
+
+    /// <summary>Never answers and ignores its cancellation; search too.</summary>
+    public const string Hangs = "hangs";
+}
+
+/// <summary>The <c>GetAsync</c> calls of a case addon, a singleton of the addon.</summary>
+public sealed class CaseCalls
+{
+    private int _calls;
+
+    public int Next() => Interlocked.Increment(ref _calls);
+}
 
 public sealed record CatalogueSpec(
     string Id,
     IReadOnlyList<CatalogueList>? Lists = null,
     string? Attribution = null,
-    IReadOnlyList<string>? ImageSizes = null);
+    IReadOnlyList<string>? ImageSizes = null,
+    string? PhotoSize = null);
 
 public sealed class ProviderCaseAddon : IAddon
 {
@@ -46,6 +69,7 @@ public sealed class ProviderCaseAddon : IAddon
         var spec = JsonSerializer.Deserialize<ProviderCaseSpec>(
             File.ReadAllText(Path.Combine(builder.Context.Folder, ProviderCaseSpec.FileName)), ProviderCaseSpec.Json)!;
         builder.Services.AddSingleton(spec);
+        builder.Services.AddSingleton<CaseCalls>();
         if (spec.Comics)
             builder.AddLibraryType<ComicsType>("comics");
         var metadata = spec.Metadata ?? [];
@@ -65,14 +89,16 @@ public sealed class First;
 
 public sealed class Second;
 
-public sealed class CaseImages(IReadOnlyList<string> sizes) : IProviderImages
+public sealed class CaseImages(IReadOnlyList<string> sizes, string? photoSize) : IProviderImages
 {
     public IReadOnlyList<string> Sizes => sizes;
+
+    public string? PhotoSize => photoSize;
 
     public Task<byte[]?> GetAsync(string key, string size, CancellationToken cancellationToken) => Task.FromResult<byte[]?>(null);
 }
 
-public sealed class CaseMetadataProvider<TSlot>(ProviderCaseSpec spec) : IMetadataProvider
+public sealed class CaseMetadataProvider<TSlot>(ProviderCaseSpec spec, CaseCalls calls) : IMetadataProvider
 {
     private readonly MetadataSpec _spec = spec.Metadata![typeof(TSlot) == typeof(First) ? 0 : 1];
 
@@ -82,13 +108,31 @@ public sealed class CaseMetadataProvider<TSlot>(ProviderCaseSpec spec) : IMetada
 
     public IReadOnlyList<MetadataOrdering> Orderings => _spec.Orderings ?? [];
 
-    public IProviderImages? Images => _spec.ImageSizes is { } sizes ? new CaseImages(sizes) : null;
+    public IProviderImages? Images => _spec.ImageSizes is { } sizes ? new CaseImages(sizes, _spec.PhotoSize) : null;
 
     public string? KeyOwner => _spec.KeyOwner;
 
+    public bool ReadsFiles => _spec.ReadsFiles;
+
     public Task<MetadataMatch?> MatchAsync(MetadataQuery query, CancellationToken cancellationToken) => Task.FromResult<MetadataMatch?>(null);
 
-    public Task<MetadataResult?> GetAsync(MetadataQuery query, CancellationToken cancellationToken) => Task.FromResult<MetadataResult?>(null);
+    public Task<MetadataResult?> GetAsync(MetadataQuery query, CancellationToken cancellationToken)
+    {
+        if (calls.Next() < _spec.FailsFrom)
+            return Task.FromResult<MetadataResult?>(null);
+        return _spec.Failure switch
+        {
+            CaseFailures.Outage => throw new ProviderUnavailableException("The case provider is switched to an outage."),
+            CaseFailures.Throws => throw new InvalidOperationException("The case provider is switched to fail."),
+            CaseFailures.Hangs => new TaskCompletionSource<MetadataResult?>().Task,
+            _ => Task.FromResult<MetadataResult?>(null),
+        };
+    }
+
+    public Task<IReadOnlyList<MetadataCandidate>> SearchAsync(MetadataSearch search, CancellationToken cancellationToken) =>
+        _spec.Failure == CaseFailures.Hangs
+            ? new TaskCompletionSource<IReadOnlyList<MetadataCandidate>>().Task
+            : Task.FromResult<IReadOnlyList<MetadataCandidate>>([]);
 }
 
 public sealed class CaseCatalogueProvider<TSlot>(ProviderCaseSpec spec) : ICatalogueProvider
@@ -99,7 +143,7 @@ public sealed class CaseCatalogueProvider<TSlot>(ProviderCaseSpec spec) : ICatal
 
     public string? AttributionLabelKey => _spec.Attribution;
 
-    public IProviderImages? Images => _spec.ImageSizes is { } sizes ? new CaseImages(sizes) : null;
+    public IProviderImages? Images => _spec.ImageSizes is { } sizes ? new CaseImages(sizes, _spec.PhotoSize) : null;
 
     public Task<CataloguePage?> ListAsync(CatalogueListQuery query, CancellationToken cancellationToken) => Task.FromResult<CataloguePage?>(null);
 

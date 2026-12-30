@@ -15,7 +15,6 @@ using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Social;
 using Snugshelf.IntegrationTests.YouTube;
 using Snugshelf.LibraryTypes.Video;
-using Snugshelf.Metadata.Anime;
 using Snugshelf.Metadata.Playlists;
 using Snugshelf.Metadata.Refresh;
 
@@ -106,7 +105,7 @@ internal sealed class GoldenScene : IAsyncDisposable
             YouTubeHosts.Configure(s, fake, time);
             s.AddSingleton<IHomeSeedSource>(new FixedSeed());
             if (catalogue)
-                GoldenCatalogue.Use(s, GoldenCatalogue.Tmdb(), GoldenCatalogue.AniList(), time);
+                FakeProviders.Use(s, GoldenCatalogue.Tmdb(), aniList: GoldenCatalogue.AniList(), animeMapping: GoldenCatalogue.AnimeMapping());
         });
         var scene = new GoldenScene(host, catalogue);
         try
@@ -276,8 +275,7 @@ internal sealed class GoldenScene : IAsyncDisposable
             await db.People.Where(p => p.Id == Person)
                 .ExecuteUpdateAsync(s => s.SetProperty(p => p.ProviderId, "tmdb").SetProperty(p => p.ProviderKey, GoldenCatalogue.AmyAdamsTmdb), Ct);
         }
-        await Host.Host.Services.GetRequiredService<AnimeMappingStore>()
-            .ReplaceAsync(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(GoldenCatalogue.Mapping)), Ct);
+        await FakeProviders.RunAnimeMappingAsync(Host);
         Ok(await Host.SendAsync(HttpMethod.Put, "/discover/watchlist", new { kind = "show", catalogueId = "tmdb:" + GoldenCatalogue.SeveranceTmdb }, JaneId));
     }
 

@@ -57,7 +57,7 @@ public sealed class ContractCatalogueProviders(
     {
         private readonly IProviderImages? _images = provider.ImageSizes.Count == 0
             ? null
-            : new GuardedProviderImages(provider.ImageSizes, (key, size, ct) => calls.CallAsync<ICatalogueProvider, byte[]?>(addon, provider.ProviderType,
+            : new GuardedProviderImages(provider.ImageSizes, provider.PhotoSize, (key, size, ct) => calls.CallAsync<ICatalogueProvider, byte[]?>(addon, provider.ProviderType,
                 $"images of catalogue provider '{provider.Id}'", RequestTimeout, (p, token) => p.Images is { } images ? images.GetAsync(key, size, token) : Task.FromResult<byte[]?>(null), ct));
 
         public bool IsActive => calls.Run<ICatalogueProvider, bool>(addon, provider.ProviderType, What("IsActive"), p => p.IsActive, false);

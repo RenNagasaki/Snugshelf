@@ -12,6 +12,7 @@ using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Providers;
 using Snugshelf.Server.Addons;
 using Snugshelf.Server.Addons.Registries;
@@ -20,7 +21,7 @@ namespace Snugshelf.IntegrationTests.Addons;
 
 /// <summary>
 /// The provider checks of start step 8a (contract 1.4.0, D169): the Library fixture (<c>bookdb</c> as metadata and
-/// catalogue provider, identity key <c>bookdb</c>) loads first, the test built-ins add <c>nfo</c> and <c>tmdb</c>
+/// catalogue provider, identity key <c>bookdb</c>) loads after the bundled <c>nfo</c> and <c>tmdb</c>
 /// (identity keys <c>tmdb</c>, <c>imdb</c>); <see cref="ProviderCaseAddon"/> is the later addon. Both providers.
 /// </summary>
 public sealed class ProviderLoaderTests(PostgresFixture postgres)
@@ -48,9 +49,9 @@ public sealed class ProviderLoaderTests(PostgresFixture postgres)
 
     private static readonly IReadOnlyDictionary<string, Case> Cases = new Dictionary<string, Case>
     {
-        ["metadata id of a built-in"] = new(new([new MetadataSpec("tmdb")]), "metadata provider 'tmdb' is already registered by a built-in provider."),
-        ["catalogue id of a built-in metadata provider"] = new(new(Catalogue: [new CatalogueSpec("nfo")]),
-            "catalogue provider 'nfo' is already registered by a built-in provider."),
+        ["metadata id of a first-party provider"] = new(new([new MetadataSpec("tmdb")]), "metadata provider 'tmdb' is already registered by addon snugshelf.tmdb."),
+        ["catalogue id of a first-party metadata provider"] = new(new(Catalogue: [new CatalogueSpec("nfo")]),
+            "catalogue provider 'nfo' is already registered by addon snugshelf.nfo."),
         ["catalogue id of an earlier addon"] = new(new(Catalogue: [new CatalogueSpec("bookdb")]),
             "catalogue provider 'bookdb' is already registered by addon org.example.books."),
         ["metadata id of an earlier addon's catalogue provider"] = new(new([new MetadataSpec("bookdb")]),
@@ -80,6 +81,10 @@ public sealed class ProviderLoaderTests(PostgresFixture postgres)
         ["images without size"] = new(new([new MetadataSpec("comicdb", ImageSizes: [])]), "metadata provider 'comicdb': its images name no size."),
         ["image size off pattern"] = new(new(Catalogue: [new CatalogueSpec("comicdb", ImageSizes: ["w.185"])]),
             "catalogue provider 'comicdb': the image size 'w.185' does not match"),
+        ["metadata photo size outside the sizes"] = new(new([new MetadataSpec("comicdb", ImageSizes: ["small"], PhotoSize: "large")]),
+            "metadata provider 'comicdb': the photo size 'large' is none of its image sizes."),
+        ["catalogue photo size outside the sizes"] = new(new(Catalogue: [new CatalogueSpec("comicdb", ImageSizes: ["small"], PhotoSize: "large")]),
+            "catalogue provider 'comicdb': the photo size 'large' is none of its image sizes."),
         ["provider throws while read"] = new(new([new MetadataSpec("comicdb", Throws: true)]),
             "metadata provider 'comicdb': the kinds are not ready."),
         ["list content kind unknown"] = new(new(Catalogue: [new CatalogueSpec("comicdb", [Fresh(contentKind: "comic")])]),
@@ -240,6 +245,23 @@ public sealed class ProviderLoaderTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task The_photo_size_read_at_load_reaches_the_images_of_both_points(DatabaseKind kind)
+    {
+        var spec = new ProviderCaseSpec(
+            [new MetadataSpec("comicdb", ImageSizes: ["small", "large"], PhotoSize: "large"), new MetadataSpec("second", ImageSizes: ["small", "large"])],
+            [new CatalogueSpec("comicdb", ImageSizes: ["thin", "wide"], PhotoSize: "wide")]);
+        var (db, _) = await InstallAsync(kind, spec, Labels);
+
+        await using var host = await AddonFixtures.StartAsync(db);
+
+        var metadata = host.Host.Services.GetRequiredService<IMetadataProviders>();
+        var catalogue = host.Host.Services.GetRequiredService<ICatalogueProviders>();
+        Assert.Equal(("large", null, "wide"),
+            (metadata.Find("comicdb")!.Images!.PhotoSize, metadata.Find("second")!.Images!.PhotoSize, catalogue.Find("comicdb")!.Images!.PhotoSize));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task One_id_for_both_points_an_own_kind_and_a_declared_identity_key_load(DatabaseKind kind)
     {
         var spec = new ProviderCaseSpec(
@@ -263,7 +285,7 @@ public sealed class ProviderLoaderTests(PostgresFixture postgres)
         var metadata = host.Host.Services.GetRequiredService<IMetadataProviderRegistry>();
         Assert.Equal(
             [
-                ("nfo", (string?)null), ("tmdb", null), ("bookdb", AddonFixture.Library.Id), ("comicdb", LoaderContributionTests.AddonId),
+                ("nfo", AddonFixtures.NfoId), ("tmdb", AddonFixtures.TmdbId), ("bookdb", AddonFixture.Library.Id), ("comicdb", LoaderContributionTests.AddonId),
                 ("imdb", LoaderContributionTests.AddonId),
             ],
             metadata.All.Select(p => (p.Id, p.AddonId)));

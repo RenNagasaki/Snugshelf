@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.WebUtilities;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items;
@@ -9,13 +10,12 @@ using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Views;
 using Snugshelf.LibraryTypes.Video;
-using Snugshelf.Metadata.Providers.Tmdb;
 using Snugshelf.Server.Tests;
 
 namespace Snugshelf.IntegrationTests.Catalogue;
 
 /// <summary>
-/// Catalogue providers through the registry (D169 (5), (6), (10)): the built-in TMDB catalogue and the fixture addon's
+/// Catalogue providers through the registry (D169 (5), (6), (10)): the bundled TMDB catalogue and the fixture addon's
 /// primitive-only <c>bookdb</c> answer Discover lists, titles, details, wishes, person titles, similar titles and the
 /// Discover and Stoebern views; without any active provider the ADDONS.md 9.2 row applies, and a provider that is not
 /// active answers 404. Both providers.
@@ -31,6 +31,37 @@ public sealed class CatalogueProviderTests(PostgresFixture postgres)
             {"page": 1, "total_pages": 1, "results": [
               {"id": 550, "title": "Fight Club", "release_date": "1999-10-15", "poster_path": "/fight.jpg"}]}
             """);
+
+    /// <summary>Every TMDB list in the order of the views, with the triple its old URLs carry.</summary>
+    private static readonly (string Key, string Category, string List, string Kind)[] TmdbLists =
+    [
+        ("movies.trending.movie", "movies", "trending", "movie"),
+        ("movies.popular.movie", "movies", "popular", "movie"),
+        ("movies.top-rated.movie", "movies", "topRated", "movie"),
+        ("movies.now-playing.movie", "movies", "nowPlaying", "movie"),
+        ("movies.upcoming.movie", "movies", "upcoming", "movie"),
+        ("shows.trending.series", "shows", "trending", "show"),
+        ("shows.popular.series", "shows", "popular", "show"),
+        ("shows.top-rated.series", "shows", "topRated", "show"),
+        ("shows.now-playing.series", "shows", "nowPlaying", "show"),
+        ("shows.on-the-air.series", "shows", "onTheAir", "show"),
+        ("shows.airing-today.series", "shows", "airingToday", "show"),
+        ("shows.upcoming.series", "shows", "upcoming", "show"),
+        ("anime.trending.series", "anime", "trending", "show"),
+        ("anime.popular.series", "anime", "popular", "show"),
+        ("anime.top-rated.series", "anime", "topRated", "show"),
+        ("anime.now-playing.series", "anime", "nowPlaying", "show"),
+        ("anime.on-the-air.series", "anime", "onTheAir", "show"),
+        ("anime.airing-today.series", "anime", "airingToday", "show"),
+        ("anime.upcoming.series", "anime", "upcoming", "show"),
+        ("anime.current-season.series", "anime", "currentSeason", "show"),
+        ("anime.trending.movie", "anime", "trending", "movie"),
+        ("anime.popular.movie", "anime", "popular", "movie"),
+        ("anime.top-rated.movie", "anime", "topRated", "movie"),
+        ("anime.now-playing.movie", "anime", "nowPlaying", "movie"),
+        ("anime.upcoming.movie", "anime", "upcoming", "movie"),
+        ("anime.current-season.movie", "anime", "currentSeason", "movie"),
+    ];
 
     private async Task<ItemHost> StartAsync(DatabaseKind kind, bool withTmdb)
     {
@@ -109,24 +140,48 @@ public sealed class CatalogueProviderTests(PostgresFixture postgres)
             bookdb.ToJsonString());
 
         var tmdb = providers[0]!["lists"]!.AsArray();
-        Assert.Equal(TmdbCatalogueLists.All.Count, tmdb.Count);
+        Assert.Equal(TmdbLists, tmdb.Select(l => (l!["key"]!.GetValue<string>(), l["legacy"]!["category"]!.GetValue<string>(),
+            l["legacy"]!["list"]!.GetValue<string>(), l["legacy"]!["kind"]!.GetValue<string>())));
         Assert.Equal(
             """{"key":"movies.trending.movie","label":"Trending","group":"movies","groupLabel":"Movies","contentKind":"movie","places":["discover","library"],"libraryCondition":{"settingKey":"Anime","value":false},"legacy":{"category":"movies","list":"trending","kind":"movie"}}""",
             tmdb[0]!.ToJsonString());
         var season = tmdb.Single(l => l!["key"]!.GetValue<string>() == "anime.current-season.series")!;
         Assert.Equal(("""{"settingKey":"Anime","value":true}""", """["library"]""", """{"category":"anime","list":"currentSeason","kind":"show"}"""),
             (season["libraryCondition"]!.ToJsonString(), season["places"]!.ToJsonString(), season["legacy"]!.ToJsonString()));
-        // Every TMDB list carries a distinct legacy triple that maps back to its own key, so old URLs need no table of their own.
-        var triples = tmdb.Select(l => l!["legacy"]!.ToJsonString()).ToList();
-        Assert.Equal(triples.Count, triples.Distinct().Count());
-        Assert.All(tmdb, l => Assert.Equal(l!["key"]!.GetValue<string>(), TmdbCatalogueLists.KeyOf(
-            Enum.Parse<DiscoverCategory>(l["legacy"]!["category"]!.GetValue<string>(), true),
-            Enum.Parse<DiscoverList>(l["legacy"]!["list"]!.GetValue<string>(), true),
-            Enum.Parse<DiscoverKind>(l["legacy"]!["kind"]!.GetValue<string>(), true))));
 
         var de = await GetJsonAsync(host, "/discover/lists", "de");
         Assert.Equal("Neue Bücher", de["providers"]![1]!["lists"]![0]!["label"]!.GetValue<string>());
         Assert.Equal(("Im Trend", "Filme"), (de["providers"]![0]!["lists"]![0]!["label"]!.GetValue<string>(), de["providers"]![0]!["lists"]![0]!["groupLabel"]!.GetValue<string>()));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Every_old_tmdb_list_url_answers_the_same_titles_as_its_key(DatabaseKind kind)
+    {
+        var aniList = new FakeWeb().Json("/", """
+            {"data": {"Page": {"pageInfo": {"hasNextPage": false}, "media": [
+              {"id": 1, "format": "TV", "title": {"english": "Season Show", "romaji": null}, "startDate": {"year": 2026}},
+              {"id": 2, "format": "MOVIE", "title": {"english": "Season Movie", "romaji": null}, "startDate": {"year": 2026}}
+            ]}}}
+            """);
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, new EchoTmdb(), aniList: aniList));
+
+        var answered = new List<(string Title, string ListKey)>();
+        foreach (var (key, category, list, contentKind) in TmdbLists)
+        {
+            var byTriple = await TitleAsync($"/discover?category={category}&list={list}&kind={contentKind}");
+            Assert.Equal((key, byTriple), (key, await TitleAsync($"/discover?provider=tmdb&list={key}")));
+            answered.Add((byTriple, key));
+        }
+        // TMDB has one list for both keys of these pairs; every other key asks for its own.
+        Assert.Equal(
+        [
+            "shows.now-playing.series, shows.on-the-air.series",
+            "anime.trending.series, anime.popular.series",
+            "anime.trending.movie, anime.popular.movie",
+        ], answered.GroupBy(a => a.Title, a => a.ListKey).Where(g => g.Count() > 1).Select(g => string.Join(", ", g)));
+
+        async Task<string> TitleAsync(string url) => Assert.Single((await GetJsonAsync(host, url))["items"]!.AsArray())!["title"]!.GetValue<string>();
     }
 
     [Theory]
@@ -343,5 +398,25 @@ public sealed class CatalogueProviderTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.NotFound, discover.StatusCode);
         var browse = await kit.GetAsync($"library/{library.Id}/browse", KitCatalogue.Full, admin, "en");
         Assert.Contains($"library/{library.Id}/start", browse["redirect"]!.ToJsonString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Answers every list with one title named after the request, and every search with the searched title.</summary>
+    private sealed class EchoTmdb : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var uri = request.RequestUri!;
+            var name = QueryHelpers.ParseQuery(uri.Query).TryGetValue("query", out var searched) ? searched.ToString() : uri.PathAndQuery;
+            var page = new JsonObject
+            {
+                ["page"] = 1,
+                ["total_pages"] = 1,
+                ["results"] = new JsonArray(new JsonObject
+                {
+                    ["id"] = 1, ["title"] = name, ["name"] = name, ["release_date"] = "2026-01-01", ["first_air_date"] = "2026-01-01",
+                }),
+            };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(page.ToJsonString()) });
+        }
     }
 }

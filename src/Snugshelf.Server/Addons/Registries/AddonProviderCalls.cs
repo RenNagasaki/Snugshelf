@@ -8,12 +8,18 @@ namespace Snugshelf.Server.Addons.Registries;
 /// time limit on the injected clock that also ends a provider ignoring its token, and <see cref="AddonFailureGuard"/>.
 /// <see cref="ProviderUnavailableException"/> passes without a report; any other failure or the time limit is reported
 /// (<c>addon.handler_failed</c>) and surfaces as <see cref="ProviderUnavailableException"/>, so a consumer treats both
-/// as an outage. Cancellation of the caller's token passes.
+/// as an outage. Cancellation of the caller's token passes. Inside an open core transaction the caller passes a
+/// collection that takes the notice of the failure and runs it once the transaction ended (D177 (13)).
 /// </summary>
 public sealed class AddonProviderCalls(AddonFailureGuard guard, TimeProvider time)
 {
-    public async Task<T> CallAsync<TProvider, T>(LoadedAddon addon, Type providerType, string what, TimeSpan timeout,
+    public Task<T> CallAsync<TProvider, T>(LoadedAddon addon, Type providerType, string what, TimeSpan timeout,
         Func<TProvider, CancellationToken, Task<T>> call, CancellationToken cancellationToken)
+        where TProvider : class =>
+        CallAsync(addon, providerType, what, timeout, call, null, cancellationToken);
+
+    public async Task<T> CallAsync<TProvider, T>(LoadedAddon addon, Type providerType, string what, TimeSpan timeout,
+        Func<TProvider, CancellationToken, Task<T>> call, ICollection<Action>? afterTransaction, CancellationToken cancellationToken)
         where TProvider : class
     {
         ArgumentNullException.ThrowIfNull(addon);
@@ -38,7 +44,10 @@ public sealed class AddonProviderCalls(AddonFailureGuard guard, TimeProvider tim
         catch (Exception e)
 #pragma warning restore CA1031
         {
-            guard.Report(addon.Id, what, e);
+            if (afterTransaction is null)
+                guard.Report(addon.Id, what, e);
+            else if (await guard.RunInTransactionAsync(addon.Id, what, () => Task.FromException(e), CancellationToken.None).ConfigureAwait(false) is { } notice)
+                afterTransaction.Add(notice.Committed);
             throw new ProviderUnavailableException($"Addon {addon.Id} failed in {what}.", e);
         }
     }
@@ -57,11 +66,13 @@ public sealed class AddonProviderCalls(AddonFailureGuard guard, TimeProvider tim
     }
 }
 
-/// <summary>The images of an addon provider through <see cref="AddonProviderCalls"/>: sizes read at load, every fetch guarded.</summary>
-internal sealed class GuardedProviderImages(IReadOnlyList<string> sizes, Func<string, string, CancellationToken, Task<byte[]?>> fetch)
+/// <summary>The images of an addon provider through <see cref="AddonProviderCalls"/>: sizes and photo size read at load, every fetch guarded.</summary>
+internal sealed class GuardedProviderImages(IReadOnlyList<string> sizes, string? photoSize, Func<string, string, CancellationToken, Task<byte[]?>> fetch)
     : IProviderImages
 {
     public IReadOnlyList<string> Sizes { get; } = sizes;
+
+    public string? PhotoSize { get; } = photoSize;
 
     public Task<byte[]?> GetAsync(string key, string size, CancellationToken cancellationToken) => fetch(key, size, cancellationToken);
 }

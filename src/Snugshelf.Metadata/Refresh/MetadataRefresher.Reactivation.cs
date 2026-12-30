@@ -11,7 +11,6 @@ using Snugshelf.Data.Items;
 using Snugshelf.Data.Social;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Providers;
-using Snugshelf.Metadata.Providers.Nfo;
 
 namespace Snugshelf.Metadata.Refresh;
 
@@ -22,7 +21,14 @@ public sealed record RefreshNotice(AdminNoticeSeverity Severity, string Code, st
 /// Wie der Job den Refresh eines Items aufruft: <see cref="Explicit"/> bei <c>TargetType=Item</c> (manueller Refresh,
 /// Fix-Match), <see cref="HeldLocks"/> = die schon gehaltenen Lock-Schlüssel (immer <c>scan:{lib}</c>).
 /// </summary>
-public sealed record RefreshRequest(bool Explicit, IReadOnlySet<string> HeldLocks);
+public sealed record RefreshRequest(bool Explicit, IReadOnlySet<string> HeldLocks)
+{
+    /// <summary>
+    /// Set while the refresh runs in the caller's transaction: what the caller runs once that transaction ended, committed
+    /// or rolled back (<see cref="IDefersFailureNotices"/>).
+    /// </summary>
+    public ICollection<Action>? AfterTransaction { get; init; }
+}
 
 /// <summary>
 /// Zusammenführen beim Match (D67, DATA_MODEL „Entfernte Items“): Das neue Item (Quelle) geht im entfernten oder
@@ -237,7 +243,7 @@ public sealed partial class MetadataRefresher
         if (present.Count > 0)
         {
             var isSeries = kinds.Is(other.Kind, ItemKindRole.Series);
-            var folder = isSeries ? LocalFiles.ShowFolder(present) : null;
+            var folder = isSeries ? ShowFolders.ShowFolder(present) : null;
             foreach (var entry in run.Entries.Where(e => e.ReadsFiles && e.Info.Serves(other.Kind.Value)))
             {
                 if (isSeries && folder is null)

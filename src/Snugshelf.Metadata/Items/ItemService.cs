@@ -699,7 +699,8 @@ public sealed partial class ItemService(
 
     /// <summary>
     /// The item's match target: <c>null</c> when it does not exist. Refused with 400 for seasons, episodes and kinds no
-    /// provider of the list serves, with 409 <c>metadata.no_provider</c> when none of them is active (D169 (5)).
+    /// provider of the list serves, with 409 <c>metadata.no_provider</c> when none of them is active (D169 (5)) or
+    /// registered at this start.
     /// </summary>
     private async Task<MatchTarget?> MatchTargetAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -713,7 +714,9 @@ public sealed partial class ItemService(
         var serving = providerRegistry.EffectiveList(row.Library.Type, settings).Where(p => p.Serves(row.Kind.Value)).ToList();
         var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
         ItemResult<object>? refusal = null;
-        if (kinds.RoleOf(row.Kind) is not { } role || !role.IsTopLevel() || serving.Count == 0)
+        // A first-party provider that is off is not registered after a restart: the library has a provider, none is active.
+        var absent = serving.Count == 0 && providerRegistry.AbsentReserved(row.Library.Type, settings).Count > 0;
+        if (kinds.RoleOf(row.Kind) is not { } role || !role.IsTopLevel() || (serving.Count == 0 && !absent))
             refusal = ItemResult<object>.Fail(StatusCodes.Status400BadRequest, ItemErrors.MatchInvalid, "No metadata provider of the library matches this item.",
                 ProblemText.Of("problems.item.match_invalid.no_matching_provider"));
         else if (!serving.Any(p => snapshot.IsMetadataActive(p.Id)))

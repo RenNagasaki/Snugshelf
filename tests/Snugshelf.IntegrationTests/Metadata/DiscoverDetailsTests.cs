@@ -9,7 +9,6 @@ using Microsoft.Extensions.Logging;
 using SkiaSharp;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Items;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Browse;
@@ -17,8 +16,6 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Images;
-using Snugshelf.Metadata.Items;
-using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.IntegrationTests.Metadata;
 
@@ -76,6 +73,9 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
 
     private static Task<HttpResponseMessage> DetailsAsync(ItemHost host, string path, Guid user) =>
         host.SendAsync(HttpMethod.Get, $"/discover/{path}/details", userId: user);
+
+    private static async Task<DiscoverDetailsView> MatrixAsync(ItemHost host, Guid user) =>
+        await host.ReadAsync<DiscoverDetailsView>(await DetailsAsync(host, "movie/tmdb:603", user));
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
@@ -320,29 +320,25 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
                 sp.GetRequiredService<IDatabaseProvider>(), sp.GetRequiredService<ILoggerFactory>(), b => b.AddInterceptors(new ForbiddenSqlGuard(), writes)));
         });
 
-    private static async Task<ItemViewer> ViewerAsync(ItemHost host, Guid user) =>
-        (await host.Host.Services.GetRequiredService<ItemService>().ViewerAsync(user, false, Ct))!;
-
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task A_repeat_view_within_a_day_writes_nothing_and_a_day_later_stamps_again(DatabaseKind kind)
     {
         var writes = new PersonWrites();
         await using var host = await StartAsync(kind, Web(), writes);
-        var discover = host.Host.Services.GetRequiredService<DiscoverService>();
-        var viewer = await ViewerAsync(host, await host.AddUserAsync());
+        var user = await host.AddUserAsync();
 
-        Assert.Equal(200, (await discover.DetailsAsync(viewer, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), Ct)).Status);
+        await MatrixAsync(host, user);
         var afterFirst = writes.Count;
         Assert.True(afterFirst > 0);
-        Assert.Equal(200, (await discover.DetailsAsync(viewer, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), Ct)).Status);
+        await MatrixAsync(host, user);
         Assert.Equal(afterFirst, writes.Count);
 
         var old = DateTimeOffset.UtcNow.AddDays(-2);
         await using (var db = await host.ContextAsync())
             await db.People.ExecuteUpdateAsync(s => s.SetProperty(p => p.CatalogueSeenAt, old), Ct);
         var before = writes.Count;
-        Assert.Equal(200, (await discover.DetailsAsync(viewer, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), Ct)).Status);
+        await MatrixAsync(host, user);
         Assert.Equal(before + 1, writes.Count);
         await using (var db = await host.ContextAsync())
             Assert.All(await db.People.Select(p => p.CatalogueSeenAt).ToListAsync(Ct), seen => Assert.True(seen > old.AddDays(1)));
@@ -368,16 +364,15 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
             },
         };
         await using var host = await StartAsync(kind, Web(), writes);
-        var discover = host.Host.Services.GetRequiredService<DiscoverService>();
-        var first = await ViewerAsync(host, await host.AddUserAsync());
-        var second = await ViewerAsync(host, await host.AddUserAsync());
+        var first = await host.AddUserAsync();
+        var second = await host.AddUserAsync();
 
         var views = await Task.WhenAll(
-            Task.Run(() => discover.DetailsAsync(first, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), Ct), Ct),
-            Task.Run(() => discover.DetailsAsync(second, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), Ct), Ct));
+            Task.Run(() => MatrixAsync(host, first), Ct),
+            Task.Run(() => MatrixAsync(host, second), Ct));
 
-        Assert.Equal([200, 200], views.Select(v => v.Status));
-        Assert.Equal(views[0].Value!.Cast.Select(c => c.PersonId), views[1].Value!.Cast.Select(c => c.PersonId));
+        Assert.Equal(["Keanu Reeves", "Carrie-Anne Moss"], views[0].Cast.Select(c => c.Name));
+        Assert.Equal(views[0].Cast.Select(c => c.PersonId), views[1].Cast.Select(c => c.PersonId));
         await using var db = await host.ContextAsync();
         Assert.Equal(
             [("530", 1), ("6384", 1), ("9340", 1)],
@@ -397,12 +392,11 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
             db.People.Add(other);
             await db.SaveChangesAsync(Ct);
         };
-        var viewer = await ViewerAsync(host, await host.AddUserAsync());
+        var user = await host.AddUserAsync();
 
-        var view = await host.Host.Services.GetRequiredService<DiscoverService>().DetailsAsync(viewer, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), Ct);
+        var view = await MatrixAsync(host, user);
 
-        Assert.Equal(200, view.Status);
-        Assert.Equal(other.Id, view.Value!.Cast[0].PersonId);
+        Assert.Equal(other.Id, view.Cast[0].PersonId);
         await using var context = await host.ContextAsync();
         Assert.Equal(["530", "6384", "9340"], await context.People.OrderBy(p => p.ProviderKey).Select(p => p.ProviderKey!).ToListAsync(Ct));
     }
@@ -419,9 +413,8 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
     {
         var writes = new PersonWrites { HookOn = StampPattern() };
         await using var host = await StartAsync(kind, Web(), writes);
-        var discover = host.Host.Services.GetRequiredService<DiscoverService>();
-        var viewer = await ViewerAsync(host, await host.AddUserAsync());
-        Assert.Equal(200, (await discover.DetailsAsync(viewer, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), Ct)).Status);
+        var user = await host.AddUserAsync();
+        await MatrixAsync(host, user);
         await using (var db = await host.ContextAsync())
             await db.People.ExecuteUpdateAsync(s => s.SetProperty(p => p.CatalogueSeenAt, DateTimeOffset.UtcNow.AddDays(-2)), Ct);
         writes.Hook = async () =>
@@ -430,10 +423,9 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
             await db.People.Where(p => p.ProviderKey == "9340").ExecuteDeleteAsync(Ct);
         };
 
-        var view = await discover.DetailsAsync(viewer, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), Ct);
+        var view = await MatrixAsync(host, user);
 
-        Assert.Equal(200, view.Status);
-        var lana = Assert.Single(view.Value!.Crew);
+        var lana = Assert.Single(view.Crew);
         await using var context = await host.ContextAsync();
         var row = await context.People.AsNoTracking().SingleAsync(p => p.ProviderKey == "9340", Ct);
         Assert.Equal((lana.PersonId, "Lana Wachowski", "/lana.jpg"), (row.Id, row.Name, row.ProfilePath));
@@ -466,7 +458,7 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
         {
             (TmdbImageKind.Backdrop, "w300"), (TmdbImageKind.Backdrop, "w780"), (TmdbImageKind.Backdrop, "w1280"),
             (TmdbImageKind.Poster, "w185"), (TmdbImageKind.Poster, "w780"), (TmdbImageKind.Profile, "w185"),
-        }.Select(u => (u.Size, Url: posters.DiscoverUrlFor(user, 0, TmdbIds.ProviderId, "/img.jpg", u.Kind, u.Size)!)).ToList();
+        }.Select(u => (u.Size, Url: posters.DiscoverUrlFor(user, 0, TransitionalCatalogue.TmdbProviderId, "/img.jpg", u.Kind, u.Size)!)).ToList();
         foreach (var (size, url) in urls)
         {
             var (status, body, _) = await GetAsync(url);
@@ -491,11 +483,11 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
         Assert.Equal((HttpStatusCode.Unauthorized, "media.token_invalid"), (otherSize.Status, otherSize.Code));
         var unknownSize = await GetAsync(w780.Replace("size=w780", "size=w500", StringComparison.Ordinal));
         Assert.Equal((HttpStatusCode.BadRequest, "image.path_invalid"), (unknownSize.Status, unknownSize.Code));
-        Assert.Throws<ArgumentOutOfRangeException>(() => posters.DiscoverUrlFor(user, 0, TmdbIds.ProviderId, "/img.jpg", TmdbImageKind.Profile, "w780"));
-        Assert.Throws<ArgumentOutOfRangeException>(() => posters.DiscoverUrlFor(user, 0, TmdbIds.ProviderId, "/img.jpg", TmdbImageKind.Backdrop, "w185"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => posters.DiscoverUrlFor(user, 0, TransitionalCatalogue.TmdbProviderId, "/img.jpg", TmdbImageKind.Profile, "w780"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => posters.DiscoverUrlFor(user, 0, TransitionalCatalogue.TmdbProviderId, "/img.jpg", TmdbImageKind.Backdrop, "w185"));
 
         // An image above the entry limit is served but not kept, the cache stays within its bound.
-        var bigUrl = posters.DiscoverUrlFor(user, 0, TmdbIds.ProviderId, "/big.jpg", TmdbImageKind.Backdrop, "w1280")!;
+        var bigUrl = posters.DiscoverUrlFor(user, 0, TransitionalCatalogue.TmdbProviderId, "/big.jpg", TmdbImageKind.Backdrop, "w1280")!;
         calls = web.Calls;
         Assert.Equal(big.Length, (await GetAsync(bigUrl)).Body!.Length);
         Assert.Equal(big.Length, (await GetAsync(bigUrl)).Body!.Length);

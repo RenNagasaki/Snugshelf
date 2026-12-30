@@ -37,6 +37,7 @@ public class SnugshelfFactory : WebApplicationFactory<Program>
             s.AddSingleton<ILogEventSink>(Logs);
             s.AddFastPasswordHashing();
             s.UseFirstPartyBundle(TestFirstPartyBundle.Default);
+            s.AddOfflineFirstPartyClients();
             ConfigureTestServices(s);
         });
     }

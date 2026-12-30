@@ -1,10 +1,12 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
+using Snugshelf.Core.Entities;
+using Snugshelf.Core.Jobs;
+using Snugshelf.IntegrationTests.Addons;
+using Snugshelf.IntegrationTests.Database;
 using Snugshelf.Metadata.Http;
-using Snugshelf.Metadata.Providers;
-using Snugshelf.Metadata.Providers.Tmdb;
-using Snugshelf.Metadata.Refresh;
+using Snugshelf.Tests.Shared.FirstParty;
 
 namespace Snugshelf.IntegrationTests.Metadata;
 
@@ -93,24 +95,47 @@ internal sealed class FakeWeb : HttpMessageHandler
     }
 }
 
-/// <summary>Backoff ohne Warten.</summary>
-internal sealed class NoDelayTime : TimeProvider
-{
-    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
-        base.CreateTimer(callback, state, dueTime == Timeout.InfiniteTimeSpan ? dueTime : TimeSpan.Zero, period);
-}
-
-internal sealed class FakeTmdbProvider(TmdbClient? client) : ITmdbClientProvider
-{
-    public TmdbClient? Client => client;
-}
-
+/// <summary>
+/// The only place that knows how TMDB, AniList and the anime mapping reach the network: through the named HTTP clients and
+/// the settings of the bundled addon <c>snugshelf.tmdb</c>. Everything else checks behaviour through HTTP and stored data.
+/// </summary>
 internal static class FakeProviders
 {
-    /// <summary>TMDB und Bild-Downloads gehen an <paramref name="web"/>, ohne Netz.</summary>
-    public static void Use(IServiceCollection services, FakeWeb web, bool withTmdb = true)
+    public const string TmdbKey = "test-key";
+
+    public const string KeySetting = "Addons:" + AddonFixtures.TmdbId + ":api-key";
+    public const string RetryDelaySetting = "Addons:" + AddonFixtures.TmdbId + ":retry-delay";
+
+    /// <summary>The job of the addon that loads the anime mapping.</summary>
+    public const string AnimeMappingJobKind = AddonFixtures.TmdbId + ":anime-mapping";
+
+    /// <summary>
+    /// TMDB and every image download go to <paramref name="web"/>, without a network and without waits between two tries.
+    /// TMDB has a key only with <paramref name="withTmdb"/>, its images reach <paramref name="web"/> either way.
+    /// <paramref name="aniList"/> and <paramref name="animeMapping"/> answer the season list and the mapping download.
+    /// </summary>
+    public static void Use(IServiceCollection services, HttpMessageHandler web, bool withTmdb = true,
+        HttpMessageHandler? aniList = null, HttpMessageHandler? animeMapping = null)
     {
-        services.AddSingleton<ITmdbClientProvider>(new FakeTmdbProvider(withTmdb ? new TmdbClient(new HttpClient(web), "test-key", new NoDelayTime()) : null));
+        services.AddSingleton(new TestHostSetting(KeySetting, withTmdb ? TmdbKey : null));
+        services.AddSingleton(new TestHostSetting(RetryDelaySetting, "00:00:00"));
         services.AddSingleton(new SafeDownloader(web, DownloadLimits.Default));
+        Answer(services, "tmdb", web);
+        Answer(services, "images", web);
+        if (aniList is not null)
+            Answer(services, "anilist", aniList);
+        if (animeMapping is not null)
+            Answer(services, "anime-mapping", animeMapping);
+    }
+
+    private static void Answer(IServiceCollection services, string client, HttpMessageHandler handler) =>
+        services.AddHttpClient(TestFirstPartyClients.NameOf(client)).ConfigurePrimaryHttpMessageHandler(() => handler);
+
+    /// <summary>Runs the anime mapping job once and waits until it ends in <paramref name="expected"/>.</summary>
+    public static async Task<Job> RunAnimeMappingAsync(ItemHost host, JobState expected = JobState.Succeeded)
+    {
+        var job = await host.Host.Services.GetRequiredService<IJobScheduler>()
+            .EnqueueAsync(new JobRequest(AnimeMappingJobKind), TestContext.Current.CancellationToken);
+        return await host.WaitForJobAsync(job.JobId, expected);
     }
 }

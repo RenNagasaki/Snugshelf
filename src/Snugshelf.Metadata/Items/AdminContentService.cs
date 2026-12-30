@@ -41,7 +41,7 @@ public enum AdminContentSort
 /// <summary>
 /// One row of the admin content overview. <see cref="Poster"/> is signed like item images (relative to <c>Http:BaseUrl</c>),
 /// <c>null</c> without a poster; <see cref="CatalogueId"/> (D166, D169 (10)) is the item's catalogue id from the external ids of
-/// the first registered catalogue provider with a valid key, <c>null</c> without one.
+/// the first provider of <see cref="ICatalogueProviderRegistry.ItemIdProviders"/> with a valid key, <c>null</c> without one.
 /// </summary>
 public sealed record AdminContentRow(
     Guid Id, Guid LibraryId, ItemKind Kind, string Title, int? Year, ItemImageView? Poster, AdminMatchState MatchState, CatalogueId? CatalogueId,
@@ -95,7 +95,7 @@ public sealed class AdminContentService(
 
         var identity = await IdentityAsync(db, cancellationToken).ConfigureAwait(false);
         var marker = LockedExternalIds;
-        var providers = catalogue.All.Select(p => p.Id).ToList();
+        var providers = catalogue.ItemIdProviders;
         var position = RegistryPosition(providers);
         Expression<Func<Item, bool, Row>> template = (i, hasIdentity) => new Row
         {
@@ -141,7 +141,7 @@ public sealed class AdminContentService(
             .Select(g => (g.Select(l => l.Id).ToList(), g.First().Keys))];
     }
 
-    /// <summary>The position of an external id's provider in <paramref name="providers"/> (registry order), as one SQL <c>CASE</c>.</summary>
+    /// <summary>The position of an external id's provider in <paramref name="providers"/> (<see cref="ICatalogueProviderRegistry.ItemIdProviders"/>), as one SQL <c>CASE</c>.</summary>
     private static Expression<Func<ExternalId, int>> RegistryPosition(IReadOnlyList<string> providers)
     {
         var id = Expression.Parameter(typeof(ExternalId), "e");
@@ -178,7 +178,7 @@ public sealed class AdminContentService(
     {
         AdminContentSort.Year => Then(rows.OrderBy(r => r.Item.Year == null), r => r.Item.Year, desc).ThenBy(r => r.Item.SortKey).ThenBy(r => r.Item.Id),
         AdminContentSort.MatchState => First(rows, r => r.HasIdentity ? (r.Locked ? 2 : 1) : 0, desc).ThenBy(r => r.Item.SortKey).ThenBy(r => r.Item.Id),
-        // By the key of the first catalogue provider in registry order with an id, like the shown catalogue id (a key the provider
+        // By the key of the first item id provider with an id, like the shown catalogue id (a key the provider
         // refuses still sorts); numeric keys sort by number when shorter ones come first, without parsing in SQL.
         AdminContentSort.CatalogueId => Then(Then(rows.OrderBy(r => r.CatalogueKey == null), r => r.CatalogueKey!.Length, desc), r => r.CatalogueKey, desc).ThenBy(r => r.Item.SortKey).ThenBy(r => r.Item.Id),
         AdminContentSort.AddedAt => First(rows, r => r.Item.AddedAt, desc).ThenBy(r => r.Item.SortKey).ThenBy(r => r.Item.Id),

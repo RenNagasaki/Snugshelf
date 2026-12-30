@@ -1,5 +1,4 @@
 using Snugshelf.Metadata.Images;
-using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.Metadata.Tests;
 
@@ -31,16 +30,16 @@ public sealed class ProviderImageKeysTests
     {
         Assert.True(ProviderImageKeys.IsPersonPhoto("bookdb", new string('k', 100)));
         Assert.False(ProviderImageKeys.IsPersonPhoto("bookdb", new string('k', 101)));
-        Assert.True(ProviderImageKeys.IsPersonPhoto(TmdbIds.ProviderId, "/abc.jpg"));
-        Assert.False(ProviderImageKeys.IsPersonPhoto(TmdbIds.ProviderId, "abc.jpg"));
+        Assert.True(ProviderImageKeys.IsPersonPhoto(TmdbPassThrough.ProviderId, "/abc.jpg"));
+        Assert.False(ProviderImageKeys.IsPersonPhoto(TmdbPassThrough.ProviderId, "abc.jpg"));
     }
 
     [Fact]
     public void Cache_sources_keep_tmdb_paths_and_prefix_other_keys_with_the_provider()
     {
-        Assert.Equal(("/abc.jpg", "bookdb:p1.png"), (ProviderImageKeys.CacheSource(TmdbIds.ProviderId, "/abc.jpg"), ProviderImageKeys.CacheSource("bookdb", "p1.png")));
-        Assert.Equal(("w185/abc.jpg", "bookdb:normal:p1.png"), (CandidatePosters.CacheKey(TmdbIds.ProviderId, "w185", "/abc.jpg"), CandidatePosters.CacheKey("bookdb", "normal", "p1.png")));
-        Assert.Equal(ImageStore.PersonPhotoPathFor("bookdb", "p1.png"), ImageStore.PersonPhotoPathFor(TmdbIds.ProviderId, "bookdb:p1.png"));
+        Assert.Equal(("/abc.jpg", "bookdb:p1.png"), (ProviderImageKeys.CacheSource(TmdbPassThrough.ProviderId, "/abc.jpg"), ProviderImageKeys.CacheSource("bookdb", "p1.png")));
+        Assert.Equal(("w185/abc.jpg", "bookdb:normal:p1.png"), (CandidatePosters.CacheKey(TmdbPassThrough.ProviderId, "w185", "/abc.jpg"), CandidatePosters.CacheKey("bookdb", "normal", "p1.png")));
+        Assert.Equal(ImageStore.PersonPhotoPathFor("bookdb", "p1.png"), ImageStore.PersonPhotoPathFor(TmdbPassThrough.ProviderId, "bookdb:p1.png"));
         Assert.NotEqual(ImageStore.PersonPhotoPathFor("bookdb", "p1.png"), ImageStore.PersonPhotoPathFor("otherdb", "p1.png"));
     }
 }

@@ -99,6 +99,7 @@ public sealed partial class ManagerLiterals
     [InlineData("src/Snugshelf.Core/Catalogue/CatalogueId.cs", true)]
     [InlineData("src/Snugshelf.Integrations/Requests/HeldTitles.cs", true)]
     [InlineData("src/Snugshelf.Metadata/Discover/DiscoverTitles.cs", true)]
+    [InlineData("src/Snugshelf.Server/Api/DiscoverEndpoints.cs", true)]
     [InlineData("src/Snugshelf.Import/Watchlists/WatchlistApplier.cs", true)]
     [InlineData("src/Snugshelf.Integrations/Arr/ArrHoldings.cs", false)]
     [InlineData(TransitionalCatalogueFile, false)]

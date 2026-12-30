@@ -1,0 +1,19 @@
+{
+  "id": "snugshelf.nfo",
+  "version": "0.1.0",
+  "contract": ">=1.8 <2",
+  "minServerVersion": "0.0.1",
+  "entry": { "assembly": "Snugshelf.Addons.Nfo.dll", "type": "Snugshelf.Addons.Nfo.NfoAddon" },
+  "publisher": "Snugshelf",
+  "license": "AGPL-3.0-only",
+  "source": "https://github.com/RenNagasaki/Snugshelf",
+  "names": { "en": "NFO files", "de": "NFO-Dateien" },
+  "descriptions": {
+    "en": "Metadata from the NFO files and images next to your media.",
+    "de": "Metadaten aus den NFO-Dateien und Bildern neben deinen Medien."
+  },
+  "contributes": {
+    "metadataProviders": ["nfo"]
+  },
+  "storeSchemaVersion": 0
+}

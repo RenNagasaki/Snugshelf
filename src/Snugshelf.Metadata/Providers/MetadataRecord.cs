@@ -62,7 +62,7 @@ public sealed class MetadataRecord
 
     public int? Episode { get; set; }
 
-    /// <summary>Nur Serien, aus TMDB <c>status</c> (<see cref="TmdbClient.SeriesStatusOf"/>, Lösch-Regeln, M4).</summary>
+    /// <summary>Nur Serien, aus dem <c>status</c> des Anbieters (Lösch-Regeln, M4).</summary>
     public SeriesStatus? SeriesStatus { get; set; }
 
     /// <summary>

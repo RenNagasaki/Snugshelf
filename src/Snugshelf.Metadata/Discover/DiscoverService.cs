@@ -22,7 +22,6 @@ using Snugshelf.Metadata.AgeRatings;
 using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Metadata.Providers;
-using Snugshelf.Metadata.Providers.Tmdb;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.Metadata.Discover;
@@ -99,7 +98,7 @@ public sealed partial class DiscoverService(
 
     /// <summary>The legacy triple of a TMDB list (<c>GET /discover?category=&amp;list=&amp;kind=</c>), <c>null</c> for every other list.</summary>
     public static LegacyDiscoverList? LegacyOf(string providerId, string listKey) =>
-        providerId == TmdbCatalogueProvider.ProviderId ? TmdbCatalogueLists.Find(listKey)?.Legacy : null;
+        providerId == TmdbPassThrough.ProviderId ? LegacyDiscoverLists.Of(listKey) : null;
 
     /// <summary>The lists of every active catalogue provider in registry order (built-ins first, then addons in load order).</summary>
     public async Task<IReadOnlyList<DiscoverProviderLists>> ListsAsync(CancellationToken cancellationToken)
@@ -109,19 +108,19 @@ public sealed partial class DiscoverService(
     }
 
     /// <summary>
-    /// A list by its legacy triple (<c>GET /discover?category=&amp;list=&amp;kind=</c>), answered by the built-in TMDB
+    /// A list by its legacy triple (<c>GET /discover?category=&amp;list=&amp;kind=</c>), answered by the TMDB
     /// catalogue; a triple TMDB has no list for answers an empty page.
     /// </summary>
     public async Task<ItemResult<DiscoverView>> ListAsync(
         ItemViewer viewer, DiscoverCategory category, DiscoverList list, DiscoverKind animeKind, int page, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(viewer);
-        if (TmdbCatalogueLists.KeyOf(category, list, animeKind) is { } key)
-            return await ListAsync(viewer, TmdbCatalogueProvider.ProviderId, key, page, cancellationToken).ConfigureAwait(false);
+        if (LegacyDiscoverLists.KeyOf(category, list, animeKind) is { } key)
+            return await ListAsync(viewer, TmdbPassThrough.ProviderId, key, page, cancellationToken).ConfigureAwait(false);
         var snapshot = await catalogue.SnapshotAsync(cancellationToken).ConfigureAwait(false);
         if (!catalogue.Registry.AnyActive(snapshot))
             return Fail<DiscoverView>(CatalogueAccess.FeatureOff);
-        if (catalogue.ActiveProvider(snapshot, TmdbCatalogueProvider.ProviderId) is null)
+        if (catalogue.ActiveProvider(snapshot, TmdbPassThrough.ProviderId) is null)
             return ListNotFound<DiscoverView>("No active catalogue provider has this list.");
         return new ItemResult<DiscoverView>(new DiscoverView([], 1, 0), StatusCodes.Status200OK);
     }
@@ -154,7 +153,8 @@ public sealed partial class DiscoverService(
             CataloguePage? found;
             try
             {
-                found = await provider.ListAsync(new CatalogueListQuery { ListKey = listKey, Page = page, Language = language }, cancellationToken).ConfigureAwait(false);
+                found = await provider.ListAsync(new CatalogueListQuery { ListKey = listKey, Page = page, Language = language, TimeZone = zone.Id }, cancellationToken)
+                    .ConfigureAwait(false);
             }
             catch (ProviderUnavailableException)
             {

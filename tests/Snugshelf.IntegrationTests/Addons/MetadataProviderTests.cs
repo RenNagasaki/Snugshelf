@@ -1,17 +1,21 @@
 using System.Data.Common;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Snugshelf.Addons.Abstractions.Metadata;
+using Snugshelf.Addons.Abstractions.Providers;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Metadata;
+using Snugshelf.Core.Notices;
 using Snugshelf.Data;
+using Snugshelf.Data.Notices;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Images;
 using Snugshelf.IntegrationTests.Metadata;
@@ -23,14 +27,13 @@ using Snugshelf.Metadata.Refresh;
 using Snugshelf.Server.Addons;
 using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Api;
-using Snugshelf.Server.Localization;
 
 namespace Snugshelf.IntegrationTests.Addons;
 
 /// <summary>
 /// Metadata providers in the refresh, the fix-match and the person photos (D169): the books acceptance with the
 /// <c>bookdb</c> fixture and with it disabled, the fill order of the effective list with <c>nfo</c>, <c>tmdb</c> and the
-/// <c>fullmeta</c> fixture, provider failures, the time limit and outages, no provider call inside the refresh transaction, local image paths, and the built-in labels.
+/// <c>fullmeta</c> fixture, provider failures, the time limit and outages, no provider call inside the refresh transaction, and local image paths.
 /// Both providers.
 /// </summary>
 public sealed class MetadataProviderTests(PostgresFixture postgres)
@@ -371,6 +374,74 @@ public sealed class MetadataProviderTests(PostgresFixture postgres)
         Assert.Equal("Summary from fullmeta.", (await ItemAsync(host, movie.Id)).Summary);
     }
 
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_file_provider_that_fails_only_in_the_write_pass_raises_its_notice_after_the_transaction(DatabaseKind kind)
+    {
+        // The first call is the one of the prefetch, the second runs inside the refresh transaction.
+        var spec = new ProviderCaseSpec([new MetadataSpec("casefiles", ReadsFiles: true, Failure: CaseFailures.Throws, FailsFrom: 2)]);
+        var (db, addon) = await LoaderContributionTests.InstallCaseAsync(postgres, kind, typeof(ProviderCaseAddon),
+            new JsonObject { ["metadataProviders"] = new JsonArray("casefiles") },
+            new Dictionary<string, string> { ["en"] = """{ "metadataProviders.casefiles": "Case files" }""" }, ">=1.4 <2");
+        await File.WriteAllTextAsync(Path.Combine(AddonFixtures.Folder(db, addon), ProviderCaseSpec.FileName),
+            JsonSerializer.Serialize(spec, ProviderCaseSpec.Json), Ct);
+        var probe = new RefreshTransactionProbe { Observer = new IgnoringObserver() };
+        NoticeTimes? notices = null;
+        await using var host = await AddonFixtures.StartAsync(db, s =>
+        {
+            s.AddSingleton<IDbContextFactory<SnugshelfDbContext>>(sp => new SnugshelfDbContextFactory(
+                sp.GetRequiredService<IDatabaseProvider>(), sp.GetRequiredService<ILoggerFactory>(),
+                b => b.AddInterceptors(new ForbiddenSqlGuard(), probe), sp.GetRequiredService<TimeProvider>()));
+            s.AddSingleton<IAdminNotices>(sp => notices = new NoticeTimes(ActivatorUtilities.CreateInstance<AdminNoticeService>(sp), probe));
+        });
+        var root = host.Folder("movies");
+        var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, root, new { metadataProviders = new[] { "casefiles" } });
+        var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Film", file: Path.Combine(root, "Film.mkv"), folderId: library.Folders[0].Id);
+
+        await RefreshAsync(host, movie.Id);
+
+        Assert.True(probe.Opened > 0);
+        var (code, scope, inTransaction, written) = Assert.Single(notices!.Raised);
+        Assert.Equal((AddonErrors.HandlerFailed, addon.Id, false), (code, scope, inTransaction));
+        await written;
+        Assert.Equal($"Addon {addon.Id} failed in data of metadata provider 'casefiles': InvalidOperationException: The case provider is switched to fail.",
+            Assert.Single(await host.NoticesAsync(AddonErrors.HandlerFailed)).Message);
+    }
+
+    [Fact]
+    public async Task A_file_read_ends_after_10_seconds_a_network_call_after_30_and_a_search_after_5()
+    {
+        var clock = new FakeTimeProvider(SnugshelfDbContext.TruncateToMicroseconds(DateTimeOffset.UtcNow));
+        var spec = new ProviderCaseSpec(
+            [new MetadataSpec("casefiles", ReadsFiles: true, Failure: CaseFailures.Hangs), new MetadataSpec("casenet", Failure: CaseFailures.Hangs)]);
+        var (db, addon) = await LoaderContributionTests.InstallCaseAsync(postgres, DatabaseKind.Sqlite, typeof(ProviderCaseAddon),
+            new JsonObject { ["metadataProviders"] = new JsonArray("casefiles", "casenet") },
+            new Dictionary<string, string> { ["en"] = """{ "metadataProviders.casefiles": "Case files", "metadataProviders.casenet": "Case net" }""" }, ">=1.4 <2");
+        await File.WriteAllTextAsync(Path.Combine(AddonFixtures.Folder(db, addon), ProviderCaseSpec.FileName),
+            JsonSerializer.Serialize(spec, ProviderCaseSpec.Json), Ct);
+        await using var host = await AddonFixtures.StartAsync(db, s => s.AddSingleton<TimeProvider>(clock));
+        var providers = host.Host.Services.GetRequiredService<Snugshelf.Metadata.Providers.IMetadataProviders>();
+        var query = new MetadataQuery { Kind = "movie", Title = "Film", Language = "en-US", RatingCountry = "US" };
+        var moment = TimeSpan.FromMilliseconds(1);
+
+        var files = providers.Find("casefiles")!.GetAsync(query, Ct);
+        var network = providers.Find("casenet")!.GetAsync(query, Ct);
+        var search = providers.Find("casenet")!.SearchAsync(new MetadataSearch { Kind = "movie", Text = "Film", Language = "en-US" }, Ct);
+
+        clock.Advance(TimeSpan.FromSeconds(5) - moment);
+        Assert.False(search.IsCompleted);
+        clock.Advance(moment);
+        await Assert.ThrowsAsync<ProviderUnavailableException>(() => search);
+        clock.Advance(TimeSpan.FromSeconds(5) - moment);
+        Assert.False(files.IsCompleted);
+        clock.Advance(moment);
+        await Assert.ThrowsAsync<ProviderUnavailableException>(() => files);
+        clock.Advance(TimeSpan.FromSeconds(20) - moment);
+        Assert.False(network.IsCompleted);
+        clock.Advance(moment);
+        await Assert.ThrowsAsync<ProviderUnavailableException>(() => network);
+    }
+
     /// <summary>
     /// A show "Harbor" with season 1 and episode 1x1 below <c>Harbor/Season 01</c>; the show and the episode carry stored
     /// <c>fullfiles</c> ids, the show a stored title too. The library lists only <paramref name="providers"/>.
@@ -538,40 +609,6 @@ public sealed class MetadataProviderTests(PostgresFixture postgres)
         Assert.Equal(downloads, art.Downloads);
     }
 
-    [Fact]
-    public async Task Every_built_in_provider_ordering_and_catalogue_label_has_a_german_and_an_english_text()
-    {
-        await using var host = await StartAsync(DatabaseKind.Sqlite, new FakeWeb());
-        var services = host.Host.Services;
-        var texts = services.GetRequiredService<IServerTexts>();
-        var metadata = services.GetRequiredService<Core.Metadata.Providers.IMetadataProviderRegistry>();
-        var providers = services.GetRequiredService<Snugshelf.Metadata.Providers.IMetadataProviders>();
-        var catalogue = services.GetRequiredService<Core.Catalogue.Providers.ICatalogueProviderRegistry>();
-        var catalogueProviders = services.GetRequiredService<Snugshelf.Metadata.Discover.ICatalogueProviders>();
-
-        var keys = new List<string>();
-        foreach (var info in metadata.All.Where(p => p.AddonId is null))
-        {
-            keys.Add(TextKeys.MetadataProviderLabel(info.Id));
-            keys.AddRange(providers.Find(info.Id)!.Orderings.Select(o => TextKeys.MetadataOrderingLabel(info.Id, o.LabelKey)));
-        }
-        foreach (var info in catalogue.All.Where(p => p.AddonId is null))
-        {
-            var provider = catalogueProviders.Find(info.Id)!;
-            keys.Add(TextKeys.CatalogueProviderLabel(info.Id));
-            if (provider.AttributionLabelKey is { } attribution)
-                keys.Add(TextKeys.CatalogueProviderLabel(info.Id, attribution));
-            keys.AddRange(provider.Lists.Select(l => TextKeys.CatalogueListLabel(info.Id, l.LabelKey)));
-            keys.AddRange(provider.Lists.Where(l => l.GroupKey is not null).Select(l => TextKeys.CatalogueGroupLabel(info.Id, l.GroupKey!)));
-        }
-
-        Assert.Contains(TextKeys.MetadataProvidersTmdbAired, keys);
-        Assert.Equal([], keys.Where(k => !texts.Contains("de", k) || !texts.Contains("en", k)).ToList());
-        var metadataTexts = ServerTextCatalogue.FromAssembly(typeof(ServerTextCatalogue).Assembly).Texts.Values
-            .SelectMany(t => t.Keys).Where(k => k.StartsWith("metadata_providers.", StringComparison.Ordinal)).Distinct().Order(StringComparer.Ordinal);
-        Assert.Equal(metadataTexts, keys.Where(k => k.StartsWith("metadata_providers.", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
-    }
-
     /// <summary>Tells the <c>fullmeta</c> fixture while a transaction the metadata refresh opened is open.</summary>
     private sealed class RefreshTransactionProbe : DbTransactionInterceptor
     {
@@ -581,6 +618,8 @@ public sealed class MetadataProviderTests(PostgresFixture postgres)
         public IObserver<bool>? Observer { get; set; }
 
         public int Opened => Volatile.Read(ref _opened);
+
+        public bool IsOpen => !_open.IsEmpty;
 
         // The refresh job opens its per-item transaction directly, so its handler is on the stack of the start.
         private void Started(DbTransaction transaction)
@@ -633,6 +672,35 @@ public sealed class MetadataProviderTests(PostgresFixture postgres)
         {
             Ended(transaction);
             return Task.CompletedTask;
+        }
+    }
+
+    private sealed class IgnoringObserver : IObserver<bool>
+    {
+        public void OnNext(bool value)
+        {
+        }
+
+        public void OnCompleted()
+        {
+        }
+
+        public void OnError(Exception error)
+        {
+        }
+    }
+
+    /// <summary>The real notices with, per notice, whether a refresh transaction was open when it was raised and its write.</summary>
+    private sealed class NoticeTimes(IAdminNotices inner, RefreshTransactionProbe probe) : IAdminNotices
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<(string Code, string Scope, bool InTransaction, Task Written)> Raised { get; } = new();
+
+        public Task<AdminNoticeView> RaiseAsync(AdminNoticeSeverity severity, string code, string scope, string message, CancellationToken cancellationToken)
+        {
+            var open = probe.IsOpen;
+            var written = inner.RaiseAsync(severity, code, scope, message, cancellationToken);
+            Raised.Enqueue((code, scope, open, written));
+            return written;
         }
     }
 

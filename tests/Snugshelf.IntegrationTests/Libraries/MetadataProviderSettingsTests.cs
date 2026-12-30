@@ -50,15 +50,15 @@ public sealed class MetadataProviderSettingsTests(PostgresFixture postgres)
 
         Assert.Equal(["nfo", "tmdb", "bookdb", "fullmeta", "fullfiles"], en.Providers.Select(p => p.Id));
         var nfo = en.Providers[0];
-        Assert.Equal(((string?)null, "NFO files", false, true), (nfo.AddonId, nfo.Label, nfo.Search, nfo.Active));
+        Assert.Equal((AddonFixtures.NfoId, "NFO files", false, true), (nfo.AddonId, nfo.Label, nfo.Search, nfo.Active));
         Assert.Equal(["movie", "show", "season", "episode"], nfo.Kinds);
         Assert.Empty(nfo.Orderings);
         Assert.Empty(nfo.ImageSizes);
         var tmdb = en.Providers[1];
-        Assert.Equal(("TMDB", true, false), (tmdb.Label, tmdb.Search, tmdb.Active));
+        Assert.Equal((AddonFixtures.TmdbId, "TMDB", true, false), (tmdb.AddonId, tmdb.Label, tmdb.Search, tmdb.Active));
         Assert.Equal(["tmdb", "imdb", "tvdb"], tmdb.IdentityKeys);
         Assert.Equal([new MetadataOrderingView("tmdb.aired", "TMDB, aired order")], tmdb.Orderings);
-        Assert.Equal(["w185", "w300", "w780", "w1280"], tmdb.ImageSizes);
+        Assert.Equal(["w185", "w300", "w780", "w1280", "h632"], tmdb.ImageSizes);
         var bookdb = en.Providers[2];
         Assert.Equal((AddonFixture.Library.Id, "BookDB", true, true), (bookdb.AddonId, bookdb.Label, bookdb.Search, bookdb.Active));
         Assert.Equal(["bookdb"], bookdb.IdentityKeys);

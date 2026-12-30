@@ -2,8 +2,11 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using Snugshelf.Addons.Abstractions;
 using Snugshelf.Addons.Abstractions.Building;
+using Snugshelf.Addons.Abstractions.Catalogue;
 using Snugshelf.Addons.Abstractions.Http;
+using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Addons.Abstractions.Lifecycle;
+using Snugshelf.Addons.Abstractions.Providers;
 using Snugshelf.Addons.Abstractions.Store;
 
 namespace Snugshelf.Addons.Abstractions.Tests;
@@ -41,12 +44,12 @@ public sealed class BaselineTests
     }
 
     [Fact]
-    public void Contract_version_is_1_8_0_independent_of_the_server()
+    public void Contract_version_is_1_9_0_independent_of_the_server()
     {
         var assembly = typeof(ContractInfo).Assembly;
 
         Assert.Equal(
-            (new Version(1, 8, 0, 0), "1.8.0"),
+            (new Version(1, 9, 0, 0), "1.9.0"),
             (assembly.GetName().Version, assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]));
     }
 
@@ -55,7 +58,7 @@ public sealed class BaselineTests
     {
         var informational = typeof(ContractInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
 
-        Assert.Equal(("1.8.0", "1.8.0"), (ContractInfo.Version, informational));
+        Assert.Equal(("1.9.0", "1.9.0"), (ContractInfo.Version, informational));
     }
 
     [Fact]
@@ -66,6 +69,31 @@ public sealed class BaselineTests
         var housekeeping = typeof(AddonHousekeepingContext).GetConstructor([typeof(DateTimeOffset), typeof(IAddonStore)]);
 
         Assert.Equal((typeof(AddonResult), typeof(void), true), (problem?.ReturnType, timer?.ReturnType, housekeeping?.IsPublic));
+    }
+
+    [Fact]
+    public void Members_an_addon_built_for_1_8_calls_or_implements_keep_their_signature()
+    {
+        var list = typeof(ILibraryQuery).GetMethod(nameof(ILibraryQuery.ListAsync), [typeof(AddonViewer), typeof(CancellationToken)]);
+        var get = typeof(ILibraryQuery).GetMethod(nameof(ILibraryQuery.GetAsync), [typeof(AddonViewer), typeof(Guid), typeof(CancellationToken)]);
+        var image = typeof(IProviderImages).GetMethod(nameof(IProviderImages.GetAsync), [typeof(string), typeof(string), typeof(CancellationToken)]);
+        var page = typeof(ICatalogueProvider).GetMethod(nameof(ICatalogueProvider.ListAsync), [typeof(CatalogueListQuery), typeof(CancellationToken)]);
+
+        Assert.Equal(
+            (typeof(Task<IReadOnlyList<LibrarySummary>>), typeof(Task<LibrarySummary?>), typeof(Task<byte[]?>), typeof(Task<CataloguePage?>)),
+            (list?.ReturnType, get?.ReturnType, image?.ReturnType, page?.ReturnType));
+        Assert.Equal(
+            [("Language", typeof(string)), ("LibrarySettings", typeof(JsonObject)), ("ListKey", typeof(string)), ("Page", typeof(int)), ("TimeZone", typeof(string))],
+            typeof(CatalogueListQuery).GetProperties().Select(p => (p.Name, p.PropertyType)).OrderBy(p => p.Name, StringComparer.Ordinal));
+        Assert.NotNull(typeof(CatalogueListQuery).GetConstructor([]));
+    }
+
+    [Fact]
+    public void An_images_type_built_for_1_8_implements_every_member_without_a_default()
+    {
+        var required = typeof(IProviderImages).GetMethods().Where(m => m.IsAbstract).Select(m => m.Name).Order(StringComparer.Ordinal);
+
+        Assert.Equal(["GetAsync", "get_Sizes"], required);
     }
 
     [Fact]

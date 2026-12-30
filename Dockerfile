@@ -25,10 +25,12 @@ COPY Directory.Build.props Directory.Packages.props global.json nuget.config ./
 COPY --from=restore-files /out/ ./
 # The first-party addons are no project references of the server (D175), so their lock files are checked by their own restore.
 RUN dotnet restore src/Snugshelf.Server/Snugshelf.Server.csproj --locked-mode \
+ && dotnet restore src/Snugshelf.Addons.Nfo/Snugshelf.Addons.Nfo.csproj --locked-mode \
+ && dotnet restore src/Snugshelf.Addons.Tmdb/Snugshelf.Addons.Tmdb.csproj --locked-mode \
  && dotnet restore src/Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj --locked-mode \
  && dotnet restore src/Snugshelf.Addons.YouTube/Snugshelf.Addons.YouTube.csproj --locked-mode
 COPY src/ src/
-ARG VERSION=0.0.0-local
+ARG VERSION=0.1.0-local
 ARG SOURCE_REVISION=
 # Quellcode-Link für „Über“ und /system/info (AGPL §13). Leer = Standard aus Snugshelf.Server.csproj. Nur gesetzt
 # übergeben, denn eine leere globale Eigenschaft ließe sich im csproj nicht mehr überschreiben).
@@ -86,7 +88,7 @@ EXPOSE 8420
 
 # Erst nach dem letzten RUN: Buildkit gibt ein ARG an jeden folgenden RUN weiter, der Wert ändert sich je Pipeline und
 # baute sonst die ffmpeg-Installation jedes Mal neu (unter QEMU für arm64 über 3 min). tools/verify/dockerfile-cache.test.mjs
-ARG VERSION=0.0.0-local
+ARG VERSION=0.1.0-local
 ARG SOURCE_REVISION=
 LABEL org.opencontainers.image.title="Snugshelf" \
       org.opencontainers.image.description="Self-hosted media server" \

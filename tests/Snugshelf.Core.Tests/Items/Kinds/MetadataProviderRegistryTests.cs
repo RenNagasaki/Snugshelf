@@ -117,6 +117,63 @@ public sealed class MetadataProviderRegistryTests
         Assert.Equal("tmdb.aired", registry.DefaultOrdering(new Library { Name = "Shows", Type = "shows", Settings = """{"MetadataProviders":["tmdb"]}""" }));
     }
 
+    /// <summary>A start without <c>nfo</c> and <c>tmdb</c>; <c>papers</c> is a type without content kinds.</summary>
+    private static MetadataProviderRegistry WithoutReserved()
+    {
+        var types = new LibraryTypeRegistry();
+        types.Freeze(
+        [
+            new Handler("shows", ["nfo", "tmdb", "missing"], Show, Episode),
+            new Handler("papers", ["tmdb"], new ItemKindDescriptor(ItemKind.Parse("paper"), ItemKindRole.Standalone, ItemKindFlags.Listed, null)),
+        ]);
+        var registry = new MetadataProviderRegistry(types);
+        registry.Freeze([new("absolute", "org.example.a", [Episode.Kind.Value], ["imdb", "absolute"], ["absolute"], false)]);
+        return registry;
+    }
+
+    [Fact]
+    public void A_listed_reserved_provider_that_is_not_registered_keeps_its_ordering_and_identity_keys_and_stays_off_the_effective_list()
+    {
+        var registry = WithoutReserved();
+
+        Assert.Empty(registry.EffectiveList("shows", null));
+        Assert.Equal(["nfo", "tmdb"], registry.AbsentReserved("shows", null).Select(p => p.Id));
+        Assert.Equal(["tmdb", "imdb", "tvdb"], registry.IdentityKeys("shows", null));
+        Assert.Equal("tmdb.aired", registry.DefaultOrdering("shows", null));
+        Assert.Equal(["imdb", "absolute", "tmdb", "tvdb"], registry.IdentityKeys("shows", Providers("absolute", "tmdb")));
+        Assert.Equal(("absolute.absolute", "tmdb.aired"),
+            (registry.DefaultOrdering("shows", Providers("absolute", "tmdb")), registry.DefaultOrdering("shows", Providers("tmdb", "absolute"))));
+    }
+
+    [Fact]
+    public void A_reserved_provider_the_library_does_not_list_or_that_never_serves_its_type_adds_nothing()
+    {
+        var registry = WithoutReserved();
+
+        foreach (var (type, settings) in new[] { ("shows", Providers("nfo", "missing")), ("shows", Providers()), ("papers", null), ("gone", Providers("tmdb")) })
+        {
+            Assert.Empty(registry.IdentityKeys(type, settings));
+            Assert.Equal(EpisodeOrderingRules.File, registry.DefaultOrdering(type, settings));
+        }
+        Assert.Empty(registry.AbsentReserved("papers", null));
+        Assert.Empty(Frozen().AbsentReserved("shows", null));
+    }
+
+    [Fact]
+    public void The_key_order_is_the_registry_order_and_absent_reserved_keys_lead_it()
+    {
+        Assert.Equal(["tmdb", "imdb", "tvdb"], Frozen().KeyOrder);
+        Assert.Equal(["tmdb", "imdb", "tvdb", "absolute"], WithoutReserved().KeyOrder);
+    }
+
+    [Fact]
+    public void Built_ins_are_first_party_and_an_addon_only_when_the_host_says_so()
+    {
+        MetadataProviderInfo addon = new("absolute", "org.example.a", ["episode"], [], [], false);
+
+        Assert.Equal((true, false, true), (Frozen().Find("tmdb")!.FirstParty, addon.FirstParty, (addon with { FirstParty = true }).FirstParty));
+    }
+
     [Fact]
     public void Core_keys_are_canonical_for_every_type_and_other_keys_only_for_built_in_types()
     {

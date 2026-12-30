@@ -455,6 +455,12 @@
           "Microsoft.Extensions.Options": "[10.0.0, )"
         }
       },
+      "snugshelf.addons.nfo": {
+        "type": "Project"
+      },
+      "snugshelf.addons.tmdb": {
+        "type": "Project"
+      },
       "snugshelf.addons.video": {
         "type": "Project"
       },

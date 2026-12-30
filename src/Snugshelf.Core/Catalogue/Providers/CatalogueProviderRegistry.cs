@@ -44,8 +44,16 @@ public interface ICatalogueProviderRegistry
     bool ServesTitle(CatalogueId id);
 
     /// <summary>
-    /// The catalogue id of an item (D169 (10)): its external id of the first registered catalogue provider (registry
-    /// order) it has a valid id of, independent of activity; <c>null</c> without one.
+    /// The provider ids whose external ids can be the catalogue id of an item, in the order <see cref="CatalogueIdOf"/> asks
+    /// them: the reserved providers with a catalogue that are not registered, which lead the registry order when they are,
+    /// then <see cref="All"/>.
+    /// </summary>
+    IReadOnlyList<string> ItemIdProviders { get; }
+
+    /// <summary>
+    /// The catalogue id of an item (D169 (10)): its external id of the first provider of <see cref="ItemIdProviders"/> it
+    /// has a valid id of, independent of activity; <c>null</c> without one. A reserved provider that is not registered
+    /// counts with its own key rule, so an item keeps its id meanwhile.
     /// </summary>
     CatalogueId? CatalogueIdOf(IEnumerable<KeyValuePair<string, string>> externalIds);
 }
@@ -89,16 +97,29 @@ public sealed class CatalogueProviderRegistry : ICatalogueProviderRegistry
 
     public bool ServesTitle(CatalogueId id) => CheckTitle(id) == CatalogueTitleCheck.Served;
 
+    public IReadOnlyList<string> ItemIdProviders
+    {
+        get
+        {
+            var state = State;
+            return [.. ReservedProviders.All.Where(p => p.CatalogueKeyRule is not null && !state.ById.ContainsKey(p.Id)).Select(p => p.Id)
+                .Concat(state.Providers.Select(p => p.Id))];
+        }
+    }
+
     public CatalogueId? CatalogueIdOf(IEnumerable<KeyValuePair<string, string>> externalIds)
     {
         ArgumentNullException.ThrowIfNull(externalIds);
         var state = State;
         var ids = externalIds.ToList();
-        foreach (var provider in state.Providers)
+        foreach (var providerId in ItemIdProviders)
         {
+            Func<string, bool> isValidKey = state.ById.TryGetValue(providerId, out var provider)
+                ? provider.IsValidKey
+                : key => ReservedProviders.Find(providerId)?.IsCatalogueKey(key) == true;
             foreach (var (key, value) in ids)
             {
-                if (key == provider.Id && provider.IsValidKey(value) && CatalogueId.TryCreate(key, value, out var id))
+                if (key == providerId && isValidKey(value) && CatalogueId.TryCreate(key, value, out var id))
                     return id;
             }
         }

@@ -7,7 +7,8 @@ namespace Snugshelf.Addons.Fixtures.FirstParty;
 
 /// <summary>
 /// Answers <c>GET ping</c> with the loaded version and <c>GET problem</c> with the asked problem; refuses to configure while a file <see cref="FailMarker"/> lies in
-/// the addon folder, so tests can make one packed version fail. Operations of the server: <see cref="FixtureOperations"/>.
+/// the addon folder, so tests can make one packed version fail. Operations of the server: <see cref="FixtureOperations"/>,
+/// a catalogue provider on request: <see cref="ShelfCatalogue"/>.
 /// Two CSP sources apply while a library of <see cref="ShelvesLibraryType"/> exists.
 /// </summary>
 public sealed class FirstPartyAddon : IAddon
@@ -25,6 +26,7 @@ public sealed class FirstPartyAddon : IAddon
             .Produces<Ping>();
         builder.MapGet("problem", AddonEndpointPolicy.Api, AddonRateLimit.Api, FixtureOperations.GetProblemAsync);
         FixtureOperations.Register(builder);
+        ShelfCatalogue.Register(builder);
 
         builder.AddLibraryType<ShelvesLibraryType>(ShelvesLibraryType.Name);
         var firstParty = (IFirstPartyBuilder)builder;

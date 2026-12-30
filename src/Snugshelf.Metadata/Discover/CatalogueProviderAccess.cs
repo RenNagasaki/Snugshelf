@@ -12,8 +12,8 @@ using Snugshelf.Metadata.Refresh;
 namespace Snugshelf.Metadata.Discover;
 
 /// <summary>
-/// A built-in catalogue provider of this module (D169 (1)): the contract provider plus its id, registered as a singleton
-/// through <see cref="CatalogueProviderServices"/> in registry order. Built-ins run without the addon guard.
+/// A built-in catalogue provider (D169 (1)): the contract provider plus its id, registered as a singleton in registry
+/// order. Production registers none, tests do. Built-ins run without the addon guard.
 /// </summary>
 public interface IBuiltInCatalogueProvider : ICatalogueProvider
 {

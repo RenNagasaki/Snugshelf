@@ -8,14 +8,9 @@ namespace Snugshelf.ArchitectureTests;
 /// IL of a non-test Snugshelf assembly. A default problem text <c>problems.&lt;code&gt;</c> is looked up by code
 /// (<c>LocalizedProblems</c>), so it counts as used when its code is a line of <c>ProblemCodes.inventory.txt</c> and itself
 /// a literal; any other <c>problems.</c> key (a site key, <c>problems.http</c>) only as the complete literal (D173).
-/// Provider label keys (<c>metadata_providers.</c>, <c>catalogue_providers.</c>, <c>catalogue_lists.</c>, <c>catalogue_groups.</c>)
-/// are composed at run time from a built-in provider's id and the label keys it declares (D169), so the IL scan cannot
-/// see them and skips them.
 /// </summary>
 public sealed class ServerTextUsageTests
 {
-    private static readonly string[] ProviderLabelPrefixes = ["metadata_providers.", "catalogue_providers.", "catalogue_lists.", "catalogue_groups."];
-
     [Fact]
     public void Every_server_text_key_is_used()
     {
@@ -50,7 +45,7 @@ public sealed class ServerTextUsageTests
 
     private static List<string> UnusedKeys(IEnumerable<string> keys, IReadOnlySet<string> literals, IReadOnlySet<string> inventory) =>
         [.. keys.Distinct(StringComparer.Ordinal)
-            .Where(key => !ProviderLabelPrefixes.Any(p => key.StartsWith(p, StringComparison.Ordinal)) && !IsUsed(key, literals, inventory))
+            .Where(key => !IsUsed(key, literals, inventory))
             .Order(StringComparer.Ordinal)];
 
     private static bool IsUsed(string key, IReadOnlySet<string> literals, IReadOnlySet<string> inventory)

@@ -5,6 +5,8 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Providers;
+using Snugshelf.Metadata.Refresh;
+using Snugshelf.Server.Addons.FirstParty;
 using Snugshelf.Server.Addons.Hosting;
 
 namespace Snugshelf.Server.Addons.Registries;
@@ -14,7 +16,7 @@ namespace Snugshelf.Server.Addons.Registries;
 /// after the library types (built-ins in registration order, then addon providers in load order)
 /// and serves the providers as contract instances. A built-in is its own singleton and runs unguarded; an addon
 /// provider is wrapped per call (<see cref="AddonProviderCalls"/>, <see cref="RefreshTimeout"/> for match, data and
-/// seasons (also from files), <see cref="RequestTimeout"/> for search and images). Library type defaults naming a provider that is not
+/// seasons, <see cref="FileTimeout"/> for those of a provider that reads files, <see cref="RequestTimeout"/> for search and images). Library type defaults naming a provider that is not
 /// registered or serves none of the type's kinds are logged once at freeze; the registry leaves them out. A kind no library
 /// type provides at this start is left out of a provider's kinds, for an addon provider with a warning. Addon providers
 /// with an unknown key owner were left out by the loader (<see cref="AddonRegistry.RefusedMetadataProviders"/>); a built-in
@@ -29,7 +31,8 @@ public sealed partial class ContractMetadataProviders(
     AddonProviderCalls calls,
     ILogger<ContractMetadataProviders> logger) : IMetadataProviders
 {
-    public static readonly TimeSpan RefreshTimeout = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan RefreshTimeout = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan FileTimeout = TimeSpan.FromSeconds(10);
     public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(5);
 
     private IReadOnlyDictionary<string, IMetadataProvider>? _byId;
@@ -51,11 +54,12 @@ public sealed partial class ContractMetadataProviders(
                 LogKindAbsent(logger, addon.Id, registered.Id, kind);
             var provider = registered with { Kinds = [.. registered.Kinds.Where(IsProvided)] };
             infos.Add(new MetadataProviderInfo(provider.Id, addon.Id, provider.Kinds, provider.IdentityKeys,
-                [.. provider.Orderings.Select(o => o.Name)], provider.SupportsSearch));
+                [.. provider.Orderings.Select(o => o.Name)], provider.SupportsSearch) { FirstParty = FirstPartyBundleContents.IsFirstPartyId(addon.Id) });
             if (!byId.TryAdd(provider.Id, new GuardedMetadataProvider(addon, provider, calls)))
                 throw new InvalidOperationException($"Metadata provider '{provider.Id}' of addon {addon.Id} is registered twice.");
         }
         var owners = byId.Keys.Concat(catalogueBuiltIns.Select(p => p.Id)).Concat(addons.CatalogueProviders.Select(p => p.Provider.Id))
+            .Concat(ReservedProviders.All.Select(p => p.Id))
             .ToHashSet(StringComparer.Ordinal);
         foreach (var provider in builtIns)
         {
@@ -94,12 +98,17 @@ public sealed partial class ContractMetadataProviders(
         Message = "Library type {LibraryType} names the default metadata provider {ProviderId}, which is not registered or serves none of its kinds; it is left out")]
     private static partial void LogDefaultDropped(ILogger logger, string libraryType, string providerId);
 
-    private sealed class GuardedMetadataProvider(LoadedAddon addon, AddonMetadataProvider provider, AddonProviderCalls calls) : IMetadataProvider
+    private sealed class GuardedMetadataProvider(
+        LoadedAddon addon, AddonMetadataProvider provider, AddonProviderCalls calls, ICollection<Action>? afterTransaction = null) : IMetadataProvider, IDefersFailureNotices
     {
+        private readonly TimeSpan _refreshLimit = provider.ReadsFiles ? FileTimeout : RefreshTimeout;
+
         private readonly IProviderImages? _images = provider.ImageSizes.Count == 0
             ? null
-            : new GuardedProviderImages(provider.ImageSizes, (key, size, ct) => calls.CallAsync<IMetadataProvider, byte[]?>(addon, provider.ProviderType,
+            : new GuardedProviderImages(provider.ImageSizes, provider.PhotoSize, (key, size, ct) => calls.CallAsync<IMetadataProvider, byte[]?>(addon, provider.ProviderType,
                 $"images of metadata provider '{provider.Id}'", RequestTimeout, (p, token) => p.Images is { } images ? images.GetAsync(key, size, token) : Task.FromResult<byte[]?>(null), ct));
+
+        public IMetadataProvider InTransaction(ICollection<Action> afterTransaction) => new GuardedMetadataProvider(addon, provider, calls, afterTransaction);
 
         public IReadOnlyList<string> Kinds => provider.Kinds;
 
@@ -121,24 +130,23 @@ public sealed partial class ContractMetadataProviders(
             calls.Run<IMetadataProvider, bool>(addon, provider.ProviderType, What("IsValidId"), p => p.IsValidId(key, value), false);
 
         public Task<MetadataMatch?> MatchAsync(MetadataQuery query, CancellationToken cancellationToken) =>
-            calls.CallAsync<IMetadataProvider, MetadataMatch?>(addon, provider.ProviderType, What("match"), RefreshTimeout,
-                (p, ct) => p.MatchAsync(query, ct), cancellationToken);
+            Refresh<MetadataMatch?>("match", (p, ct) => p.MatchAsync(query, ct), cancellationToken);
 
         public Task<MetadataResult?> GetAsync(MetadataQuery query, CancellationToken cancellationToken) =>
-            calls.CallAsync<IMetadataProvider, MetadataResult?>(addon, provider.ProviderType, What("data"), RefreshTimeout,
-                (p, ct) => p.GetAsync(query, ct), cancellationToken);
+            Refresh<MetadataResult?>("data", (p, ct) => p.GetAsync(query, ct), cancellationToken);
 
         public Task<MetadataSeason?> GetSeasonAsync(MetadataSeasonQuery query, CancellationToken cancellationToken) =>
-            calls.CallAsync<IMetadataProvider, MetadataSeason?>(addon, provider.ProviderType, What("season"), RefreshTimeout,
-                (p, ct) => p.GetSeasonAsync(query, ct), cancellationToken);
+            Refresh<MetadataSeason?>("season", (p, ct) => p.GetSeasonAsync(query, ct), cancellationToken);
 
         public Task<MetadataResult?> GetSeasonFromFilesAsync(MetadataQuery query, int seasonNumber, CancellationToken cancellationToken) =>
-            calls.CallAsync<IMetadataProvider, MetadataResult?>(addon, provider.ProviderType, What("season from files"), RefreshTimeout,
-                (p, ct) => p.GetSeasonFromFilesAsync(query, seasonNumber, ct), cancellationToken);
+            Refresh<MetadataResult?>("season from files", (p, ct) => p.GetSeasonFromFilesAsync(query, seasonNumber, ct), cancellationToken);
 
         public async Task<IReadOnlyList<MetadataCandidate>> SearchAsync(MetadataSearch search, CancellationToken cancellationToken) =>
             await calls.CallAsync<IMetadataProvider, IReadOnlyList<MetadataCandidate>?>(addon, provider.ProviderType, What("search"), RequestTimeout,
                 async (p, ct) => await p.SearchAsync(search, ct).ConfigureAwait(false), cancellationToken).ConfigureAwait(false) ?? [];
+
+        private Task<T> Refresh<T>(string member, Func<IMetadataProvider, CancellationToken, Task<T>> call, CancellationToken cancellationToken) =>
+            calls.CallAsync(addon, provider.ProviderType, What(member), _refreshLimit, call, afterTransaction, cancellationToken);
 
         private string What(string member) => $"{member} of metadata provider '{provider.Id}'";
     }

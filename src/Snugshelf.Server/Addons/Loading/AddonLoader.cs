@@ -306,7 +306,7 @@ public sealed partial class AddonLoader(
                 throw new AddonLoadException($"Configure threw {e.GetType().Name}: {e.Message}", e);
             }
 
-            var values = AddonContributionValidator.ReadSettings(builder.Contributions.Settings, resolved.GetSection("Addons:" + manifest.Id));
+            var values = AddonContributionValidator.ReadSettings(builder.Contributions.Settings, AddonSettingFallbacks.Section(resolved, manifest.Id));
             var store = providers.CreateStore(manifest.Id);
             builder.Services.AddSingleton<IAddonTexts>(texts);
             services = providers.Build(builder, store, values);

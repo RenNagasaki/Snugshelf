@@ -1,6 +1,6 @@
 using System.Globalization;
 using Snugshelf.Core.Import;
-using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Metadata.Providers;
 
 namespace Snugshelf.Import.Plex;
 
@@ -99,7 +99,7 @@ public static class PlexMapping
     /// </summary>
     public static string? Ordering(string? seasonType) => seasonType switch
     {
-        "tmdbAiring" => EpisodeOrderingRules.TmdbAired,
+        "tmdbAiring" => ReservedProviders.TmdbAiredOrdering,
         "aired" or "tvdbAiring" => "tvdb.aired",
         "tvdbDvd" => "tvdb.dvd",
         "tvdbAbsolute" => "tvdb.absolute",

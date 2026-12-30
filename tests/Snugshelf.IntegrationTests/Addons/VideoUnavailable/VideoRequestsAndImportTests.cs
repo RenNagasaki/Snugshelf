@@ -18,7 +18,7 @@ namespace Snugshelf.IntegrationTests.Addons.VideoUnavailable;
 
 /// <summary>
 /// ADDONS.md 9.2, what does not depend on the bundled <c>snugshelf.video</c> while it is disabled: Discover and requests
-/// through the built-in TMDB and *arr, and an import run of a source that is still there. Both providers.
+/// through TMDB and *arr, and an import run of a source that is still there. Both providers.
 /// </summary>
 public sealed class VideoRequestsAndImportTests(PostgresFixture postgres)
 {

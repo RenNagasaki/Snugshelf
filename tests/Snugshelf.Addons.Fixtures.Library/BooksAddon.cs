@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Addons.Abstractions;
 using Snugshelf.Addons.Abstractions.Building;
 using Snugshelf.Addons.Abstractions.Items;
@@ -43,6 +44,7 @@ public sealed class BooksAddon : IAddon
         builder.AddSettingsTab<BooksSettingsTab>(SettingsTab);
         builder.AddNotificationKind<NewBookDetails>(NewBook);
         builder.AddMetadataProvider<BookDbMetadataProvider>(BookDb.ProviderId);
+        builder.Services.AddSingleton<BookDbListCalls>();
         builder.AddCatalogueProvider<BookDbCatalogueProvider>(BookDb.ProviderId);
 
         BooksEndpoints.Map(builder);

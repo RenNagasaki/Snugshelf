@@ -2,7 +2,6 @@ using Snugshelf.Addons.Abstractions.Providers;
 using Snugshelf.Core.Security;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Providers;
-using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.Metadata.Images;
 
@@ -38,11 +37,11 @@ public sealed class ProviderImageUrls(IMediaUrlSigner signer, ProviderImageSourc
     public string? UrlFor(Guid userId, long tokenGeneration, string providerId, string? key, string? size = null)
     {
         ArgumentNullException.ThrowIfNull(providerId);
-        if (providerId == TmdbIds.ProviderId)
+        if (providerId == TmdbPassThrough.ProviderId)
         {
             size ??= TmdbImageSizes.W185;
             return TmdbImageSizes.IsKnown(size) && ProviderImageKeys.StoredOf(providerId, key) is { } path
-                ? CandidatePosters.TmdbUrl(signer, userId, tokenGeneration, path, size)
+                ? TmdbPassThrough.DiscoverUrl(signer, userId, tokenGeneration, path, size)
                 : null;
         }
         if (!ProviderRules.IsValidImageKey(key) || sources.Find(providerId) is not { Sizes: { Count: > 0 } sizes })

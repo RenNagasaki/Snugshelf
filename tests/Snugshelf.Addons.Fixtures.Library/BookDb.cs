@@ -127,8 +127,16 @@ public sealed class BookDbMetadataProvider : IMetadataProvider
     }
 }
 
+/// <summary>The last list query <c>bookdb</c> got, reported by <c>GET list-query</c>.</summary>
+public sealed class BookDbListCalls
+{
+    private volatile string? _timeZone;
+
+    public string? TimeZone { get => _timeZone; set => _timeZone = value; }
+}
+
 /// <summary>The catalogue provider <c>bookdb</c>: the list <c>new-books</c> in Discover and the library, person <c>p1</c>.</summary>
-public sealed class BookDbCatalogueProvider : ICatalogueProvider
+public sealed class BookDbCatalogueProvider(BookDbListCalls calls) : ICatalogueProvider
 {
     public IReadOnlyList<CatalogueList> Lists { get; } =
         [new(BookDb.NewBooks, BookDb.NewBooks, CatalogueContentKinds.Series, [CataloguePlaces.Discover, CataloguePlaces.Library])];
@@ -140,6 +148,7 @@ public sealed class BookDbCatalogueProvider : ICatalogueProvider
     public Task<CataloguePage?> ListAsync(CatalogueListQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
+        calls.TimeZone = query.TimeZone;
         if (query.ListKey != BookDb.NewBooks)
             return Task.FromResult<CataloguePage?>(null);
         IReadOnlyList<CatalogueTitle> titles = query.Page == 1

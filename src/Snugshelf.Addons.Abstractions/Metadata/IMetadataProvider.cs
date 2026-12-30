@@ -5,14 +5,15 @@ namespace Snugshelf.Addons.Abstractions.Metadata;
 /// <summary>
 /// A metadata provider (contract 1.4.0, ADDONS.md 1.1), registered with <c>IAddonBuilder.AddMetadataProvider</c> under a
 /// provider id (<see cref="ProviderRules.IdPattern"/>) and listed in the manifest's <c>contributes.metadataProviders</c>;
-/// the built-in NFO and TMDB providers implement it too. A library lists its providers in order (library setting
+/// NFO and TMDB come from first-party addons. A library lists its providers in order (library setting
 /// <c>MetadataProviders</c>, else <c>ILibraryType.DefaultMetadataProviders</c>): the refresh asks each registered and
 /// active provider that serves the item's kind, an earlier provider wins and a later one fills only empty fields.
 /// <para>The host reads <see cref="Kinds"/>, <see cref="IdentityKeys"/>, <see cref="Orderings"/>, <see cref="SupportsSearch"/>,
 /// <see cref="Images"/>, <see cref="ReadsFiles"/> and <see cref="KeyOwner"/> once at load; they are fixed for the start. The label is the translation
 /// <c>metadataProviders.&lt;id&gt;</c> (<c>en</c> required), an ordering's label <c>metadataProviders.&lt;id&gt;.&lt;labelKey&gt;</c>.
-/// Resolved from the addon's provider in a scope per call. Calls run outside core transactions with a time limit (10 s per
-/// refresh call, 5 s per search and image call); <see cref="ProviderUnavailableException"/> signals an outage, any other
+/// Resolved from the addon's provider in a scope per call. Calls run outside core transactions with a time limit (30 s
+/// per refresh call for the match, the data or a season, 10 s when the provider reads files (<see cref="ReadsFiles"/>), 5 s
+/// per search and image call); <see cref="ProviderUnavailableException"/> signals an outage, any other
 /// exception or the time limit counts as a failure of the provider for that item and raises <c>addon.handler_failed</c>.</para>
 /// </summary>
 public interface IMetadataProvider
@@ -50,8 +51,8 @@ public interface IMetadataProvider
 
     /// <summary>
     /// The provider whose person, collection, photo and image keys the results carry; <c>null</c> (default) = this provider.
-    /// It must name a provider id registered at this start (built-in, this addon or another addon), else the host refuses
-    /// the provider at the freeze. The built-in NFO provider names <c>tmdb</c>, whose ids its files carry.
+    /// It must name a provider id registered at this start or one reserved for a first-party addon, else the host refuses
+    /// the provider at the freeze. The NFO provider names <c>tmdb</c>, whose ids its files carry.
     /// </summary>
     string? KeyOwner => null;
 
@@ -73,7 +74,7 @@ public interface IMetadataProvider
     /// <summary>
     /// A season of a series from the library's files: <see cref="MetadataQuery.Folders"/> holds the series folder and, when
     /// there is one, the season folder; <c>null</c> (default) when the provider has nothing. Asked only when
-    /// <see cref="ReadsFiles"/> is true, with the time limit of a season (10 s).
+    /// <see cref="ReadsFiles"/> is true, with the time limit of file reads (10 s).
     /// </summary>
     Task<MetadataResult?> GetSeasonFromFilesAsync(MetadataQuery query, int seasonNumber, CancellationToken cancellationToken) =>
         Task.FromResult<MetadataResult?>(null);

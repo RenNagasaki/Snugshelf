@@ -3,12 +3,13 @@ using Snugshelf.Addons.Abstractions.Catalogue;
 using Snugshelf.Addons.Abstractions.Metadata;
 using Snugshelf.Addons.Abstractions.Providers;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Metadata.Providers;
 
 namespace Snugshelf.Server.Addons.Hosting;
 
 /// <summary>
 /// A metadata provider of an addon as read at load (contract 1.4.0): its static members, fixed for the start.
-/// <see cref="ImageSizes"/> is empty without images; <see cref="KeyOwner"/> is the effective owner (the own id when the
+/// <see cref="ImageSizes"/> is empty without images; <see cref="PhotoSize"/> is one of them or <c>null</c> (contract 1.9.0); <see cref="KeyOwner"/> is the effective owner (the own id when the
 /// provider names none), checked against the registered ids once every addon is loaded (<see cref="AddonContributionValidator.KeyOwnerRefusals"/>).
 /// </summary>
 public sealed record AddonMetadataProvider(
@@ -19,6 +20,7 @@ public sealed record AddonMetadataProvider(
     IReadOnlyList<MetadataOrdering> Orderings,
     bool SupportsSearch,
     IReadOnlyList<string> ImageSizes,
+    string? PhotoSize,
     bool ReadsFiles,
     string KeyOwner);
 
@@ -34,7 +36,8 @@ public sealed record AddonCatalogueProvider(
     Type ProviderType,
     IReadOnlyList<CatalogueList> Lists,
     string? AttributionLabelKey,
-    IReadOnlyList<string> ImageSizes);
+    IReadOnlyList<string> ImageSizes,
+    string? PhotoSize);
 
 public static partial class AddonContributionValidator
 {
@@ -58,12 +61,13 @@ public static partial class AddonContributionValidator
     private static partial Regex SettingKeyRegex();
 
     private static (List<AddonMetadataProvider> Metadata, List<AddonCatalogueProvider> Catalogue) CheckProviders(
-        AddonContributions contributions, IServiceProvider services, AddonTexts texts, AddonTakenNames taken)
+        string addonId, AddonContributions contributions, IServiceProvider services, AddonTexts texts, AddonTakenNames taken)
     {
         var builtIns = taken.BuiltIns;
         var earlierMetadata = taken.Earlier.SelectMany(a => a.Named.MetadataProviders.Select(p => (Owner: "addon " + a.Id, Provider: p))).ToList();
         var earlierCatalogue = taken.Earlier.SelectMany(a => a.Named.CatalogueProviders.Select(p => (Owner: "addon " + a.Id, p.Id))).ToList();
-        var earlierIdentityKeys = builtIns.IdentityKeys.Concat(earlierMetadata.SelectMany(e => e.Provider.IdentityKeys)).ToHashSet(StringComparer.Ordinal);
+        var earlierIdentityKeys = builtIns.IdentityKeys.Concat(earlierMetadata.SelectMany(e => e.Provider.IdentityKeys))
+            .Concat(ReservedProviders.All.Where(p => p.AddonId != addonId).SelectMany(p => p.IdentityKeys)).ToHashSet(StringComparer.Ordinal);
 
         string? TakenBy(string id)
         {
@@ -74,8 +78,8 @@ public static partial class AddonContributionValidator
             return earlierCatalogue.FirstOrDefault(e => e.Id == id) is { Owner: { } catalogueOwner } ? catalogueOwner : null;
         }
 
-        CheckProviderIds("metadata provider", contributions.MetadataProviders.Select(p => p.Id), TakenBy);
-        CheckProviderIds("catalogue provider", contributions.CatalogueProviders.Select(p => p.Id), TakenBy);
+        CheckProviderIds("metadata provider", contributions.MetadataProviders.Select(p => p.Id), addonId, TakenBy);
+        CheckProviderIds("catalogue provider", contributions.CatalogueProviders.Select(p => p.Id), addonId, TakenBy);
 
         var metadata = new List<AddonMetadataProvider>();
         foreach (var registration in contributions.MetadataProviders)
@@ -129,7 +133,8 @@ public static partial class AddonContributionValidator
 
     /// <summary>
     /// The addon metadata providers whose key owner names no provider id registered at this start (a built-in id of either
-    /// point, or a metadata or catalogue provider of a loaded addon), in addon id and registration order. A refused
+    /// point, or a metadata or catalogue provider of a loaded addon) and no reserved one (<see cref="ReservedProviders"/>,
+    /// whose addon may be off), in addon id and registration order. A refused
     /// provider's id no longer counts, so a provider naming it is refused too.
     /// </summary>
     public static IReadOnlyList<AddonKeyOwnerRefusal> KeyOwnerRefusals(IReadOnlySet<string> builtInIds, IReadOnlyList<LoadedAddon> addons)
@@ -142,7 +147,7 @@ public static partial class AddonContributionValidator
         while (true)
         {
             var kept = metadata.Where(m => !refused.Contains((m.Addon, m.Provider.Id))).ToList();
-            var registered = builtInIds.Concat(catalogueIds).Concat(kept.Select(m => m.Provider.Id)).ToHashSet(StringComparer.Ordinal);
+            var registered = builtInIds.Concat(ReservedProviders.All.Select(p => p.Id)).Concat(catalogueIds).Concat(kept.Select(m => m.Provider.Id)).ToHashSet(StringComparer.Ordinal);
             var next = kept.Where(m => !registered.Contains(m.Provider.KeyOwner)).ToList();
             if (next.Count == 0)
                 break;
@@ -153,7 +158,7 @@ public static partial class AddonContributionValidator
             .Select(m => new AddonKeyOwnerRefusal(m.Addon, m.Provider.Id, m.Provider.KeyOwner))];
     }
 
-    private static void CheckProviderIds(string what, IEnumerable<string> ids, Func<string, string?> takenBy)
+    private static void CheckProviderIds(string what, IEnumerable<string> ids, string addonId, Func<string, string?> takenBy)
     {
         var list = ids.ToList();
         foreach (var id in list)
@@ -164,6 +169,8 @@ public static partial class AddonContributionValidator
                 Fail($"{what} '{id}': the id is reserved for the file numbering.");
             if (takenBy(id) is { } owner)
                 Fail($"{what} '{id}' is already registered by {owner}.");
+            if (ReservedProviders.Find(id) is { } reserved && reserved.AddonId != addonId)
+                Fail($"{what} '{id}': the id is reserved for {reserved.AddonId}.");
         }
         Unique(what, list);
     }
@@ -197,7 +204,9 @@ public static partial class AddonContributionValidator
 
     private static AddonMetadataProvider ReadMetadataProvider(AddonMetadataProviderRegistration registration, IServiceProvider services) =>
         ReadProvider("metadata provider", registration.Id, registration.ProviderType, services, (IMetadataProvider provider) =>
-            new AddonMetadataProvider(
+        {
+            var (sizes, photoSize) = ReadImages(provider.Images);
+            return new AddonMetadataProvider(
                 registration.Id,
                 registration.ProviderType,
                 [.. provider.Kinds ?? throw new InvalidOperationException("its kinds are null.")],
@@ -205,23 +214,29 @@ public static partial class AddonContributionValidator
                 [.. (provider.Orderings ?? throw new InvalidOperationException("its orderings are null."))
                     .Select(o => o ?? throw new InvalidOperationException("it lists a null ordering."))],
                 provider.SupportsSearch,
-                ImageSizes(provider.Images),
+                sizes,
+                photoSize,
                 provider.ReadsFiles,
-                provider.KeyOwner ?? registration.Id));
+                provider.KeyOwner ?? registration.Id);
+        });
 
     private static AddonCatalogueProvider ReadCatalogueProvider(AddonCatalogueProviderRegistration registration, IServiceProvider services) =>
         ReadProvider("catalogue provider", registration.Id, registration.ProviderType, services, (ICatalogueProvider provider) =>
-            new AddonCatalogueProvider(
+        {
+            var (sizes, photoSize) = ReadImages(provider.Images);
+            return new AddonCatalogueProvider(
                 registration.Id,
                 registration.ProviderType,
                 [.. provider.Lists ?? throw new InvalidOperationException("its lists are null.")],
                 provider.AttributionLabelKey,
-                ImageSizes(provider.Images)));
+                sizes,
+                photoSize);
+        });
 
-    private static List<string> ImageSizes(IProviderImages? images)
+    private static (IReadOnlyList<string> Sizes, string? PhotoSize) ReadImages(IProviderImages? images)
     {
         if (images is null)
-            return [];
+            return ([], null);
         List<string> sizes = [.. images.Sizes ?? throw new InvalidOperationException("its image sizes are null.")];
         if (sizes.Count == 0)
             throw new InvalidOperationException("its images name no size.");
@@ -229,7 +244,10 @@ public static partial class AddonContributionValidator
             throw new InvalidOperationException($"the image size '{bad}' does not match {ProviderRules.NamePattern}.");
         if (sizes.Distinct(StringComparer.Ordinal).Count() != sizes.Count)
             throw new InvalidOperationException("an image size is listed twice.");
-        return sizes;
+        var photoSize = images.PhotoSize;
+        if (photoSize is not null && !sizes.Contains(photoSize, StringComparer.Ordinal))
+            throw new InvalidOperationException($"the photo size '{photoSize}' is none of its image sizes.");
+        return (sizes, photoSize);
     }
 
     private static TResult ReadProvider<TProvider, TResult>(string what, string id, Type type, IServiceProvider services, Func<TProvider, TResult> read)

@@ -5,10 +5,6 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
 using Snugshelf.IntegrationTests.Metadata;
-using Snugshelf.Metadata.Http;
-using Snugshelf.Metadata.Providers;
-using Snugshelf.Metadata.Providers.Tmdb;
-using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.IntegrationTests.Benchmarks;
 
@@ -34,11 +30,7 @@ internal sealed class SlowTmdb(TimeSpan apiDelay, TimeSpan imageDelay, int episo
     public int ApiCalls => Calls - Downloads;
 
     /// <summary>TMDB-Client und Downloader gehen an diesen Handler, ohne Netz.</summary>
-    public void Use(IServiceCollection services)
-    {
-        services.AddSingleton<ITmdbClientProvider>(new FakeTmdbProvider(new TmdbClient(new HttpClient(this), "test-key", new NoDelayTime())));
-        services.AddSingleton(new SafeDownloader(this, DownloadLimits.Default));
-    }
+    public void Use(IServiceCollection services) => FakeProviders.Use(services, this);
 
     protected override TimeSpan DelayFor(HttpRequestMessage request)
     {

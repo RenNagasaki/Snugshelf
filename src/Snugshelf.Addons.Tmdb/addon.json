@@ -1,0 +1,23 @@
+{
+  "id": "snugshelf.tmdb",
+  "version": "0.1.0",
+  "contract": ">=1.9 <2",
+  "minServerVersion": "0.0.1",
+  "entry": { "assembly": "Snugshelf.Addons.Tmdb.dll", "type": "Snugshelf.Addons.Tmdb.TmdbAddon" },
+  "publisher": "Snugshelf",
+  "license": "AGPL-3.0-only",
+  "source": "https://github.com/RenNagasaki/Snugshelf",
+  "names": { "en": "TMDB", "de": "TMDB" },
+  "descriptions": {
+    "en": "Metadata, images and lists of current titles from TMDB.",
+    "de": "Metadaten, Bilder und Listen aktueller Titel von TMDB."
+  },
+  "contributes": {
+    "settings": ["api-key", "retry-delay"],
+    "metadataProviders": ["tmdb"],
+    "catalogueProviders": ["tmdb"],
+    "jobs": ["anime-mapping"],
+    "timers": ["anime-mapping"]
+  },
+  "storeSchemaVersion": 0
+}

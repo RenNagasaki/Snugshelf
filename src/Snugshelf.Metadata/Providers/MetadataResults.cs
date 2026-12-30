@@ -6,46 +6,12 @@ using Snugshelf.Metadata.Images;
 namespace Snugshelf.Metadata.Providers;
 
 /// <summary>
-/// Converts between the contract's <see cref="MetadataResult"/> and the refresh's merge model <see cref="MetadataRecord"/>
+/// Converts the contract's <see cref="MetadataResult"/> to the refresh's merge model <see cref="MetadataRecord"/>
 /// (D169 (2)). <c>keyOwner</c> is the provider the person, photo, collection and image keys of a result belong to
-/// (the provider itself; the built-in NFO provider names TMDB, whose ids its files carry).
+/// (the provider itself unless it names another one: <c>nfo</c> names <c>tmdb</c>, whose ids its files carry).
 /// </summary>
 public static class MetadataResults
 {
-    public static MetadataResult ToResult(MetadataRecord record, string keyOwner)
-    {
-        ArgumentNullException.ThrowIfNull(record);
-        ArgumentNullException.ThrowIfNull(keyOwner);
-        return new MetadataResult
-        {
-            Title = record.Title,
-            OriginalTitle = record.OriginalTitle,
-            SortTitle = record.SortTitle,
-            Year = record.Year,
-            ReleaseDate = record.ReleaseDate,
-            Summary = record.Summary,
-            Rating = record.Rating,
-            ContentRating = record.ContentRating,
-            Runtime = record.Runtime,
-            Genres = [.. record.Genres],
-            Tags = [.. record.Tags],
-            Collection = record.CollectionName is { } name ? new MetadataCollection(name, record.CollectionKey) : null,
-            Credits = [.. record.Credits.Select(c => new MetadataCredit(c.Name, CreditKindName(c.Kind), c.Role, c.Order, c.PersonKey,
-                c.Photo is null ? null : ProviderImageKeys.KeyOf(keyOwner, c.Photo)))],
-            ExternalIds = new Dictionary<string, string>(record.ExternalIds, StringComparer.Ordinal),
-            Images = [.. record.Images.Select(ImageOf).OfType<MetadataImage>()],
-            SeasonNumber = record.Season,
-            EpisodeNumber = record.Episode,
-            SeriesStatus = record.SeriesStatus switch
-            {
-                Core.Entities.SeriesStatus.Continuing => MetadataSeriesStatuses.Continuing,
-                Core.Entities.SeriesStatus.Ended => MetadataSeriesStatuses.Ended,
-                _ => null,
-            },
-            OriginalLanguage = record.OriginalLanguage,
-        };
-    }
-
     /// <summary>
     /// The merge model of a provider result. Unknown image and credit kinds, invalid external ids and keys the provider
     /// cannot own are dropped; <paramref name="keyOwner"/> becomes the provider of credits, collections and image keys.
@@ -104,22 +70,6 @@ public static class MetadataResults
         return record;
     }
 
-    private static MetadataImage? ImageOf(ImageCandidate candidate)
-    {
-        var kind = candidate.Kind switch
-        {
-            ImageKind.Poster => MetadataImageKinds.Poster,
-            ImageKind.Backdrop => MetadataImageKinds.Backdrop,
-            ImageKind.Logo => MetadataImageKinds.Logo,
-            _ => MetadataImageKinds.Thumb,
-        };
-        if (candidate.LocalPath is { } path)
-            return Path.IsPathFullyQualified(path) ? new MetadataImage(kind, localPath: path) : null;
-        if (candidate.Url is { IsAbsoluteUri: true } url && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps))
-            return new MetadataImage(kind, url: url);
-        return ProviderRules.IsValidImageKey(candidate.Key) ? new MetadataImage(kind, key: candidate.Key) : null;
-    }
-
     private static ImageKind? ImageKindOf(string? kind) => kind switch
     {
         MetadataImageKinds.Poster => ImageKind.Poster,
@@ -127,14 +77,6 @@ public static class MetadataResults
         MetadataImageKinds.Logo => ImageKind.Logo,
         MetadataImageKinds.Thumb => ImageKind.Thumb,
         _ => null,
-    };
-
-    private static string CreditKindName(CreditKind kind) => kind switch
-    {
-        CreditKind.Director => MetadataCreditKinds.Director,
-        CreditKind.Writer => MetadataCreditKinds.Writer,
-        CreditKind.Producer => MetadataCreditKinds.Producer,
-        _ => MetadataCreditKinds.Actor,
     };
 
     private static CreditKind? CreditKindOf(string? kind) => kind switch

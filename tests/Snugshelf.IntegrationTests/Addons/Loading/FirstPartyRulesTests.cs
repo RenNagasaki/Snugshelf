@@ -44,13 +44,20 @@ public sealed class FirstPartyRulesTests(PostgresFixture postgres)
         """{ "libraryTypes.reels": "Reels", "problems.speed_unknown": "This speed is not known." }""",
         """{ "libraryTypes.reels": "Filmrollen", "problems.speed_unknown": "Dieses Tempo ist nicht bekannt." }""");
 
-    private static string Bundle(FirstPartyHost first, string id, Type entry, JsonObject contributes, string english, string german)
+    /// <summary>
+    /// A bundle with <paramref name="entry"/> of this assembly as addon <paramref name="id"/>; <paramref name="alone"/> leaves out the
+    /// rest of the default bundle, <paramref name="providers"/> is the spec of a <see cref="ProviderCaseAddon"/>.
+    /// </summary>
+    internal static string Bundle(FirstPartyHost first, string id, Type entry, JsonObject contributes, string english, string german,
+        ProviderCaseSpec? providers = null, bool alone = false)
     {
         var folder = Path.Combine(first.Db.Root, "bundled-source");
         Directory.CreateDirectory(Path.Combine(folder, "translations"));
         File.Copy(entry.Assembly.Location, Path.Combine(folder, "Snugshelf.IntegrationTests.dll"));
         File.WriteAllText(Path.Combine(folder, "translations", "en.json"), english);
         File.WriteAllText(Path.Combine(folder, "translations", "de.json"), german);
+        if (providers is not null)
+            File.WriteAllText(Path.Combine(folder, ProviderCaseSpec.FileName), JsonSerializer.Serialize(providers, ProviderCaseSpec.Json));
         File.WriteAllText(Path.Combine(folder, "addon.json"), new JsonObject
         {
             ["id"] = id,
@@ -64,11 +71,15 @@ public sealed class FirstPartyRulesTests(PostgresFixture postgres)
         var options = new TestPackageOptions { SigningKey = FirstPartyHost.BundleKey };
         return first.Bundle(FirstPartyHost.BundleKey,
             [("bundled.snugaddon", TestPackages.Build(folder, options)),
-                .. BundledAddonPaths.All.Select((addon, i) => ($"default-{i}.snugaddon", TestPackages.Build(addon, options)))]);
+                .. (alone ? [] : TestFirstPartyBundle.FoldersWithout(id)).Select((addon, i) => ($"default-{i}.snugaddon", TestPackages.Build(addon, options)))]);
     }
 
     /// <summary>The Library fixture and <paramref name="entry"/> as <c>org.example.contrib</c> in a fresh database.</summary>
-    private async Task<FirstPartyHost> InstallAsync(DatabaseKind kind, Type entry, JsonObject contributes, string english)
+    private Task<FirstPartyHost> InstallAsync(DatabaseKind kind, Type entry, JsonObject contributes, string english) =>
+        InstallAsync(postgres, kind, entry, contributes, english, ReelProvider);
+
+    internal static async Task<FirstPartyHost> InstallAsync(PostgresFixture postgres, DatabaseKind kind, Type entry, JsonObject contributes, string english,
+        ProviderCaseSpec providers)
     {
         var first = await FirstPartyHost.CreateAsync(kind, postgres);
         await AddonFixtures.InstallAsync(first.Db, AddonFixture.Library);
@@ -76,7 +87,7 @@ public sealed class FirstPartyRulesTests(PostgresFixture postgres)
         Directory.CreateDirectory(Path.Combine(folder, "translations"));
         File.Copy(entry.Assembly.Location, Path.Combine(folder, "Snugshelf.IntegrationTests.dll"));
         await File.WriteAllTextAsync(Path.Combine(folder, "translations", "en.json"), english, Ct);
-        await File.WriteAllTextAsync(Path.Combine(folder, ProviderCaseSpec.FileName), JsonSerializer.Serialize(ReelProvider, ProviderCaseSpec.Json), Ct);
+        await File.WriteAllTextAsync(Path.Combine(folder, ProviderCaseSpec.FileName), JsonSerializer.Serialize(providers, ProviderCaseSpec.Json), Ct);
         await File.WriteAllTextAsync(Path.Combine(folder, "addon.json"), new JsonObject
         {
             ["id"] = ContribId,
@@ -114,7 +125,7 @@ public sealed class FirstPartyRulesTests(PostgresFixture postgres)
         await using var host = await first.StartAsync(ReelsBundle(first));
 
         Assert.Empty(await host.NoticesAsync(AddonErrors.LoadFailed));
-        Assert.Equal([ReelsId, .. AddonFixtures.FirstPartyIds, AddonFixture.Library.Id, ContribId], host.Host.Services.GetRequiredService<AddonRegistry>().Addons.Select(a => a.Id));
+        Assert.Equal([AddonFixtures.NfoId, ReelsId, AddonFixtures.TmdbId, AddonFixtures.VideoId, AddonFixtures.YouTubeId, AddonFixture.Library.Id, ContribId], host.Host.Services.GetRequiredService<AddonRegistry>().Addons.Select(a => a.Id));
         Assert.Equal(
             [("reels", ReelsId), ("movies", AddonFixtures.VideoId), ("shows", AddonFixtures.VideoId), ("clips", AddonFixtures.VideoId), ("youtube", AddonFixtures.YouTubeId), ("books", AddonFixture.Library.Id)],
             await TypesAsync(host));
@@ -232,7 +243,7 @@ public sealed class FirstPartyRulesTests(PostgresFixture postgres)
 
         Assert.Equal((AddonStatus.Failed, reason), ((await first.StateAsync(ContribId)).Status, (await first.StateAsync(ContribId)).Reason));
         Assert.Equal(ContribId, Assert.Single(await host.NoticesAsync(AddonErrors.LoadFailed)).Scope);
-        Assert.Equal([ReelsId, .. AddonFixtures.FirstPartyIds, AddonFixture.Library.Id], host.Host.Services.GetRequiredService<AddonRegistry>().Addons.Select(a => a.Id));
+        Assert.Equal([AddonFixtures.NfoId, ReelsId, AddonFixtures.TmdbId, AddonFixtures.VideoId, AddonFixtures.YouTubeId, AddonFixture.Library.Id], host.Host.Services.GetRequiredService<AddonRegistry>().Addons.Select(a => a.Id));
     }
 }
 

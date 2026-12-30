@@ -10,7 +10,6 @@ using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Metadata.Http;
 using Snugshelf.Metadata.Images;
-using Snugshelf.Metadata.Providers.Tmdb;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.Metadata.People;
@@ -103,7 +102,7 @@ public sealed partial class PersonPhotoService(
 
     public void Dispose() => _downloads.Dispose();
 
-    private static string PhotoProvider(string? providerId) => providerId ?? TmdbIds.ProviderId;
+    private static string PhotoProvider(string? providerId) => providerId ?? TmdbPassThrough.ProviderId;
 
     private static string FlightKey(string providerId, string profilePath) => ImageStore.PersonPhotoPathFor(providerId, profilePath);
 

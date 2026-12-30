@@ -5,6 +5,7 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
+using Snugshelf.Core.Metadata.Providers;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.Import.Matching;
 using Snugshelf.Import.Runs;
@@ -85,7 +86,7 @@ public sealed class ImportMatchingAndSyncTests(PostgresFixture postgres)
         Assert.Equal((shows.Episodes[(1, 11)], ImportMatcher.ByPath), (byPath.ItemId, byPath.By));
 
         // Eigene ID mit passender Ordnung und passendem Anbieter trifft; übersprungene IDs ohne weiteren Treffer → Konflikt.
-        var own = await Match(Episode(99, null, EpisodeOrderingRules.TmdbAired, new() { ["tmdb"] = "e23" }));
+        var own = await Match(Episode(99, null, ReservedProviders.TmdbAiredOrdering, new() { ["tmdb"] = "e23" }));
         Assert.Equal((shows.Episodes[(1, 23)], ImportMatcher.ByExternalId), (own.ItemId, own.By));
         var skipped = await Match(Episode(5, EpisodeOrderingRules.File, "tvdb.dvd", new() { ["tvdb"] = "297999" }));
         Assert.Equal(ImportMatchStatus.Conflict, skipped.Status);

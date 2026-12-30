@@ -17,6 +17,9 @@ public sealed record MetadataProviderInfo(
     IReadOnlyList<string> Orderings,
     bool SupportsSearch)
 {
+    /// <summary>Whether the provider ships with the server: a built-in, or one of a first-party addon (the host says so).</summary>
+    public bool FirstParty { get; init; } = AddonId is null;
+
     public bool Serves(string kind) => Kinds.Contains(kind, StringComparer.Ordinal);
 
     /// <summary>The stored ordering value <c>&lt;id&gt;.&lt;name&gt;</c> of one of <see cref="Orderings"/>.</summary>
@@ -24,8 +27,8 @@ public sealed record MetadataProviderInfo(
 }
 
 /// <summary>
-/// The metadata providers of this start (D169 (4), (8)): built-ins first (<c>nfo</c>, <c>tmdb</c>), then addon providers by
-/// addon id and registration order. Frozen once right after start step 8a; every member throws
+/// The metadata providers of this start (D169 (4), (8)): built-ins first (production has none), then addon
+/// providers in load order (first-party addons first). Frozen once right after start step 8a; every member throws
 /// <see cref="InvalidOperationException"/> before that, so a consumer reads it on use, never in a constructor.
 /// </summary>
 public interface IMetadataProviderRegistry
@@ -45,14 +48,30 @@ public interface IMetadataProviderRegistry
     /// </summary>
     IReadOnlyList<MetadataProviderInfo> EffectiveList(string libraryType, JsonObject? settings);
 
-    /// <summary>The identity keys of <see cref="EffectiveList"/> in list order, each once.</summary>
+    /// <summary>
+    /// The reserved providers the library's list names that are not registered at this start, in list order; none for a
+    /// type without content kinds, whose items they never serve.
+    /// </summary>
+    IReadOnlyList<ReservedProvider> AbsentReserved(string libraryType, JsonObject? settings);
+
+    /// <summary>
+    /// The identity keys of the listed providers (<see cref="EffectiveList"/> and <see cref="AbsentReserved"/>) in list
+    /// order, each once.
+    /// </summary>
     IReadOnlyList<string> IdentityKeys(string libraryType, JsonObject? settings);
 
     /// <summary>
-    /// The episode ordering of a series without a stored value: the first ordering of the first provider of
-    /// <see cref="EffectiveList"/> that reports one, else <see cref="EpisodeOrderingRules.File"/>; independent of activity.
+    /// The episode ordering of a series without a stored value: the first ordering of the first listed provider
+    /// (<see cref="EffectiveList"/> and <see cref="AbsentReserved"/>) that has one, else
+    /// <see cref="EpisodeOrderingRules.File"/>; independent of activity.
     /// </summary>
     string DefaultOrdering(string libraryType, JsonObject? settings);
+
+    /// <summary>
+    /// Every identity key of this start, each once: those of the reserved providers that are not registered, which lead
+    /// the registry order when they are, then those of <see cref="All"/> in order.
+    /// </summary>
+    IReadOnlyList<string> KeyOrder { get; }
 }
 
 /// <summary>Library overloads of <see cref="IMetadataProviderRegistry"/>.</summary>
@@ -70,6 +89,13 @@ public static class MetadataProviderRegistryExtensions
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(library);
         return registry.IdentityKeys(library.Type, CoreLibrarySettings.Parse(library.Settings));
+    }
+
+    public static IReadOnlyList<ReservedProvider> AbsentReserved(this IMetadataProviderRegistry registry, Library library)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(library);
+        return registry.AbsentReserved(library.Type, CoreLibrarySettings.Parse(library.Settings));
     }
 
     public static string DefaultOrdering(this IMetadataProviderRegistry registry, Library library)
@@ -101,7 +127,13 @@ public sealed class MetadataProviderRegistry(ILibraryTypeRegistry libraryTypes) 
         return [.. State.Providers.Where(p => snapshot.IsMetadataActive(p.Id))];
     }
 
-    public IReadOnlyList<MetadataProviderInfo> EffectiveList(string libraryType, JsonObject? settings)
+    public IReadOnlyList<MetadataProviderInfo> EffectiveList(string libraryType, JsonObject? settings) =>
+        [.. ListOf(libraryType, settings).Select(l => l.Registered).OfType<MetadataProviderInfo>()];
+
+    public IReadOnlyList<ReservedProvider> AbsentReserved(string libraryType, JsonObject? settings) =>
+        [.. ListOf(libraryType, settings).Select(l => l.Absent).OfType<ReservedProvider>()];
+
+    private List<Listed> ListOf(string libraryType, JsonObject? settings)
     {
         ArgumentNullException.ThrowIfNull(libraryType);
         var state = State;
@@ -109,22 +141,38 @@ public sealed class MetadataProviderRegistry(ILibraryTypeRegistry libraryTypes) 
             return [];
         var kinds = type.Kinds.Select(k => k.Kind.Value).ToHashSet(StringComparer.Ordinal);
         var ids = CoreLibrarySettings.ReadProviders(settings) ?? type.DefaultMetadataProviders;
-        var result = new List<MetadataProviderInfo>();
+        var hasContent = type.Kinds.Any(k => k.ContentKind is not null);
+        var result = new List<Listed>();
         foreach (var id in ids.Distinct(StringComparer.Ordinal))
         {
-            if (state.ById.GetValueOrDefault(id) is { } provider && provider.Kinds.Any(kinds.Contains))
-                result.Add(provider);
+            if (state.ById.GetValueOrDefault(id) is { } provider)
+            {
+                if (provider.Kinds.Any(kinds.Contains))
+                    result.Add(new Listed(provider, null));
+            }
+            else if (hasContent && ReservedProviders.Find(id) is { } absent)
+            {
+                result.Add(new Listed(null, absent));
+            }
         }
         return result;
     }
 
     public IReadOnlyList<string> IdentityKeys(string libraryType, JsonObject? settings) =>
-        [.. EffectiveList(libraryType, settings).SelectMany(p => p.IdentityKeys).Distinct(StringComparer.Ordinal)];
+        [.. ListOf(libraryType, settings).SelectMany(l => l.IdentityKeys).Distinct(StringComparer.Ordinal)];
 
     public string DefaultOrdering(string libraryType, JsonObject? settings) =>
-        EffectiveList(libraryType, settings).FirstOrDefault(p => p.Orderings.Count > 0) is { } provider
-            ? provider.OrderingValue(provider.Orderings[0])
-            : EpisodeOrderingRules.File;
+        ListOf(libraryType, settings).Select(l => l.DefaultOrdering).FirstOrDefault(o => o is not null) ?? EpisodeOrderingRules.File;
+
+    public IReadOnlyList<string> KeyOrder
+    {
+        get
+        {
+            var state = State;
+            return [.. ReservedProviders.All.Where(p => !state.ById.ContainsKey(p.Id)).SelectMany(p => p.IdentityKeys)
+                .Concat(state.Providers.SelectMany(p => p.IdentityKeys)).Distinct(StringComparer.Ordinal)];
+        }
+    }
 
     /// <summary>Fixes the providers of this start; throws for an id registered twice and when called twice.</summary>
     public void Freeze(IReadOnlyList<MetadataProviderInfo> providers)
@@ -143,6 +191,15 @@ public sealed class MetadataProviderRegistry(ILibraryTypeRegistry libraryTypes) 
 
     private Frozen State => Volatile.Read(ref _frozen)
         ?? throw new InvalidOperationException("The metadata providers are read before start step 8a froze them.");
+
+    /// <summary>An entry of a library's provider list: a registered provider or a reserved one that is not registered.</summary>
+    private readonly record struct Listed(MetadataProviderInfo? Registered, ReservedProvider? Absent)
+    {
+        public IReadOnlyList<string> IdentityKeys => Registered?.IdentityKeys ?? Absent?.IdentityKeys ?? [];
+
+        public string? DefaultOrdering => Registered is null ? Absent?.DefaultOrdering
+            : Registered.Orderings.Count == 0 ? null : Registered.OrderingValue(Registered.Orderings[0]);
+    }
 
     private sealed record Frozen(IReadOnlyList<MetadataProviderInfo> Providers, IReadOnlyDictionary<string, MetadataProviderInfo> ById);
 }

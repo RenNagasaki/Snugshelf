@@ -1,19 +1,16 @@
 using Snugshelf.Addons.Abstractions.Providers;
 using Snugshelf.Metadata.Http;
-using Snugshelf.Metadata.Providers.Tmdb;
 
 namespace Snugshelf.Metadata.Images;
 
 /// <summary>
 /// Person photos in the image cache (D162): downloaded once per stored photo and stored content-addressed by
-/// <see cref="ImageStore.PersonPhotoPathFor"/>. TMDB photos come in <see cref="TmdbSize"/> from TMDB, photos of another
-/// provider from its <see cref="IProviderImages"/> in its default size (D169 (13)). Used by the refresh prefetch and the
-/// lazy photo route.
+/// <see cref="ImageStore.PersonPhotoPathFor"/>. The bytes come from the provider's <see cref="IProviderImages"/> in
+/// its <see cref="IProviderImages.PhotoSize"/>, else in its first size (D169 (13)), also while the provider is inactive.
+/// Used by the refresh prefetch and the lazy photo route.
 /// </summary>
-public sealed class PersonPhotoFiles(ImageStore store, SafeDownloader downloader, ProviderImageSources sources)
+public sealed class PersonPhotoFiles(ImageStore store, ProviderImageSources sources)
 {
-    public const string TmdbSize = "h632";
-
     /// <summary>A stored photo of <paramref name="providerId"/> that fits <c>Person.ProfilePath</c>.</summary>
     public static bool IsProfilePath(string providerId, string? stored) => ProviderImageKeys.IsPersonPhoto(providerId, stored);
 
@@ -32,32 +29,27 @@ public sealed class PersonPhotoFiles(ImageStore store, SafeDownloader downloader
 
     /// <summary>
     /// Downloads the photo and stores it; <c>null</c> when the provider delivered no readable image.
-    /// Throws <see cref="DownloadRejectedException"/> when the download fails or the provider is unavailable.
+    /// Throws <see cref="DownloadRejectedException"/> when the provider is unavailable or serves no images at this start.
     /// </summary>
     public async Task<StoredImage?> DownloadAsync(string providerId, string stored, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(providerId);
         ArgumentNullException.ThrowIfNull(stored);
+        if (ProviderImageKeys.KeyOf(providerId, stored) is not { } key)
+            return null;
+        if (sources.Find(providerId) is not { Sizes: { Count: > 0 } sizes } images)
+            throw new DownloadRejectedException($"Provider {providerId} serves no images at this start.");
         byte[]? data;
-        if (providerId == TmdbIds.ProviderId)
+        try
         {
-            data = await downloader.DownloadAsync(new Uri(CandidatePosters.BaseUri, TmdbSize + stored), cancellationToken).ConfigureAwait(false);
+            data = await images.GetAsync(key, images.PhotoSize ?? sizes[0], cancellationToken).ConfigureAwait(false);
         }
-        else
+        catch (ProviderUnavailableException e)
         {
-            if (ProviderImageKeys.KeyOf(providerId, stored) is not { } key || sources.Find(providerId) is not { Sizes: { Count: > 0 } sizes } images)
-                return null;
-            try
-            {
-                data = await images.GetAsync(key, sizes[0], cancellationToken).ConfigureAwait(false);
-            }
-            catch (ProviderUnavailableException e)
-            {
-                throw new DownloadRejectedException($"Provider {providerId} did not deliver the photo.", e);
-            }
-            if (data is null)
-                return null;
+            throw new DownloadRejectedException($"Provider {providerId} did not deliver the photo: {e.Message}", e);
         }
+        if (data is null)
+            return null;
         return await store.StorePersonPhotoAsync(providerId, stored, data, cancellationToken).ConfigureAwait(false);
     }
 }

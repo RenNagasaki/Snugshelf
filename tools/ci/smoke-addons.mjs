@@ -1,11 +1,13 @@
 // CI job smoke:image pipes this into a node container that shares the network of the started image:
 //   node --input-type=module - <base url> <admin user> < tools/ci/smoke-addons.mjs   (password in SMOKE_ADMIN_PASSWORD)
-// Exit 0 when every bundled first-party addon is loaded and provides its library types, 1 with one line per problem.
+// Exit 0 when every bundled first-party addon is loaded and the library types are the expected ones, 1 with one line per problem.
 import { fileURLToPath } from 'node:url';
 
+const NFO_ADDON = 'snugshelf.nfo';
+const TMDB_ADDON = 'snugshelf.tmdb';
 const VIDEO_ADDON = 'snugshelf.video';
 const YOUTUBE_ADDON = 'snugshelf.youtube';
-export const FIRST_PARTY_ADDONS = [VIDEO_ADDON, YOUTUBE_ADDON];
+export const FIRST_PARTY_ADDONS = [NFO_ADDON, TMDB_ADDON, VIDEO_ADDON, YOUTUBE_ADDON];
 export const LIBRARY_TYPES = [['movies', VIDEO_ADDON], ['shows', VIDEO_ADDON], ['clips', VIDEO_ADDON], ['youtube', YOUTUBE_ADDON]];
 
 const REQUEST_TIMEOUT_MS = 60_000;

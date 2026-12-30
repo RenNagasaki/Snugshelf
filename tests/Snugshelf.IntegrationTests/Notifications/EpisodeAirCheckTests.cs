@@ -19,7 +19,6 @@ using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Notifications;
-using Snugshelf.Metadata.Providers.Tmdb;
 using Snugshelf.Metadata.Refresh;
 
 namespace Snugshelf.IntegrationTests.Notifications;
@@ -291,5 +290,38 @@ public sealed class EpisodeAirCheckTests(PostgresFixture postgres)
         var again = await job.CheckAsync(Ct);
         Assert.Equal(0, again["notifications"]);
         Assert.Equal(1, await db.UserNotifications.CountAsync(Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task While_tmdb_is_not_registered_a_show_keeps_its_tmdb_id_and_is_not_asked_of_another_provider(DatabaseKind kind)
+    {
+        var database = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        await AddonFixtures.InstallAsync(database, AddonFixture.Library);
+        await using var host = await AddonFixtures.StartAsync(database, AbsentReservedProviderTests.WithoutTmdb);
+        var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
+        var both = await host.AddItemAsync(library.Id, VideoKinds.Show, "Both");
+        var bookdbOnly = await host.AddItemAsync(library.Id, VideoKinds.Show, "Bookdb only");
+        var watcher = await host.AddUserAsync();
+        await using (var seed = await host.ContextAsync())
+        {
+            seed.ExternalIds.AddRange(
+                new ExternalId { ItemId = both.Id, Provider = "tmdb", Value = "95396" },
+                new ExternalId { ItemId = both.Id, Provider = "bookdb", Value = "long-road" },
+                new ExternalId { ItemId = bookdbOnly.Id, Provider = "bookdb", Value = "long-road" });
+            seed.UserLibraryAccess.Add(new UserLibraryAccess { UserId = watcher, LibraryId = library.Id });
+            seed.UserItemStates.AddRange(
+                new UserItemState { UserId = watcher, ItemId = both.Id, WatchlistAddedAt = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero) },
+                new UserItemState { UserId = watcher, ItemId = bookdbOnly.Id, WatchlistAddedAt = new DateTimeOffset(2026, 12, 2, 9, 0, 0, TimeSpan.Zero) });
+            await seed.SaveChangesAsync(Ct);
+        }
+        await SetCheckedThroughAsync(host, new DateOnly(2026, 12, 8));
+
+        var counters = await Job(host, new FakeTimeProvider(Now), "Europe/Berlin").CheckAsync(Ct);
+
+        Assert.Equal((1L, 1L), (counters["shows"], counters["notifications"]));
+        await using var db = await host.ContextAsync();
+        var row = Assert.Single(await db.UserNotifications.AsNoTracking().ToListAsync(Ct));
+        Assert.Equal(("aired:bookdb:long-road:1x1", (Guid?)bookdbOnly.Id), (row.DedupeKey, row.TargetItemId));
     }
 }

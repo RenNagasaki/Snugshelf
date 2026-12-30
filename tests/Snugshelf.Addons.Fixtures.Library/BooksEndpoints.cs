@@ -13,7 +13,8 @@ namespace Snugshelf.Addons.Fixtures.Library;
 /// <summary>
 /// The endpoints below <c>/api/v1/addons/org.example.books/</c>: <c>GET info</c> (load-context probe like the conflict
 /// fixtures), the named <c>details</c> (a section source) and <c>notify</c> (publishes <c>new-book</c>), <c>shelf</c>
-/// (a problem without detail, so the host fills it from the translations) and the behaviour switches.
+/// (a problem without detail, so the host fills it from the translations), <c>GET list-query</c> (the server zone
+/// <c>bookdb</c> got with its last list query, contract 1.9.0) and the behaviour switches.
 /// </summary>
 public static class BooksEndpoints
 {
@@ -36,6 +37,9 @@ public static class BooksEndpoints
         builder.MapPost("books/shelf", AddonEndpointPolicy.Api, AddonRateLimit.Api, _ => Task.FromResult(AddonResult.Problem(ShelfFull, 409)));
         builder.MapPut("switches/{name}", AddonEndpointPolicy.Admin, AddonRateLimit.Api, SetSwitchAsync);
         builder.MapDelete("switches/{name}", AddonEndpointPolicy.Admin, AddonRateLimit.Api, ClearSwitchAsync);
+        builder.MapGet("list-query", AddonEndpointPolicy.Admin, AddonRateLimit.Api,
+            request => Task.FromResult(AddonResult.Json(new ListQueryInfo(request.Services.GetRequiredService<BookDbListCalls>().TimeZone))))
+            .Produces<ListQueryInfo>();
     }
 
     /// <summary>The text the <c>stats</c> route shows, written by the private Humanizer.</summary>
@@ -105,3 +109,5 @@ public sealed record BookDetails(Guid Id, string Summary);
 public sealed record NotifyRequest(Guid UserId, Guid ItemId, string Title, string DedupeKey);
 
 public sealed record NotifyResult(bool Created);
+
+public sealed record ListQueryInfo(string? TimeZone);

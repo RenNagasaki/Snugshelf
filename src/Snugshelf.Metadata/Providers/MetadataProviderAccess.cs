@@ -4,10 +4,9 @@ using Snugshelf.Core.Metadata.Providers;
 namespace Snugshelf.Metadata.Providers;
 
 /// <summary>
-/// A built-in metadata provider of this module (D169 (1)): the contract provider plus its id. Registered as a singleton
-/// through <see cref="MetadataProviderServices"/>; the registration order is the registry order of the built-ins
-/// (<c>nfo</c>, then <c>tmdb</c>). Built-ins run without the addon guard and its time limit; every other member is the
-/// contract's.
+/// A built-in metadata provider (D169 (1)): the contract provider plus its id. Registered as a singleton; the
+/// registration order is the registry order of the built-ins. Production registers none, tests do. Built-ins run
+/// without the addon guard and its time limit; every other member is the contract's.
 /// </summary>
 public interface IBuiltInMetadataProvider : IMetadataProvider
 {

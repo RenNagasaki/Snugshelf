@@ -22,7 +22,10 @@
       "trickplay": "Vorschaubilder erzeugen",
       "channel-schedule": "Sendeplan berechnen",
       "addon-update-check": "Addon-Updates suchen",
-      "addon-delete-data": "Addon-Daten löschen"
+      "addon-delete-data": "Addon-Daten löschen",
+      "snugshelf": {
+        "tmdb:anime-mapping": "Anime-Zuordnungen aktualisieren"
+      }
     },
     "result": {
       "reactivate-ambiguous": "Nicht eindeutig zusammenführbar",
@@ -148,6 +151,11 @@
     },
     "nightly": {
       "housekeeping_skipped": "Das nächtliche Aufräumen wurde ausgesetzt, weil das Backup gescheitert ist."
+    },
+    "snugshelf": {
+      "tmdb": {
+        "download_failed": "Die Anime-Zuordnungen ließen sich nicht herunterladen. Vorhandene bleiben erhalten, der nächste Versuch startet von selbst."
+      }
     },
     "trickplay": {
       "ffmpeg_unavailable": "FFmpeg ist nicht verfügbar, Vorschaubilder lassen sich nicht erzeugen."

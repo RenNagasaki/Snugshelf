@@ -34,7 +34,7 @@ const both = ['discover', 'library'];
 const discoverOnly = ['discover'];
 const libraryOnly = ['library'];
 
-/** The answer of `GET /discover/lists` with the built-in TMDB catalogue in English, in the server's order. */
+/** The answer of `GET /discover/lists` with the TMDB catalogue in English, in the server's order. */
 export const tmdbProvider: CatalogueProvider = {
   id: 'tmdb',
   label: 'TMDB',

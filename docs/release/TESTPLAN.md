@@ -596,7 +596,7 @@ Mixed states:
 - [ ] Lifecycle: `Purge/ItemThemeParticipantTests` (purge removes the item's rows, merge drops the source's rows and keeps the target's) green on both providers
 - [ ] User language: `Users/UserLanguageTests` (stored, reset and returned; 400 for other values and a missing body; event to the own user only; admin lists without language; invited user unset, export with the stored value; effective language from the server language; `decide` without `uiLanguage` uses the effective language for forced subtitles), `Core.Tests/UiLanguagesTests`, `Server.Tests/EventFormatTests` and `EventHubTests`, web `i18n/userLanguage.test.ts` and `pages/account.test.tsx`, E2E `admin.spec.ts` (setup admin stores `en` before the D120 case)
 - [ ] Person photos: `Metadata/PersonPhotoTests` (prefetch outside the transaction, changed path, no download for a stored path, guest stars only through the route, widths and formats, token and visibility, single download for parallel requests and the 10 min failure memory, refetch after a lost file), `Metadata/CastTests`, `Housekeeping/PersonPhotoStepTests`, `Metadata.Tests/ImageStoreTests` green on both providers
-- [ ] Original language: `Metadata/OriginalLanguageTests` (ISO 639-1 only, no `ItemIdentityChanged`, a refresh without it keeps it), `Metadata.Tests/TmdbClientTests` green on both providers
+- [ ] Original language: `Metadata/OriginalLanguageTests` (ISO 639-1 only, no `ItemIdentityChanged`, a refresh without it keeps it), `Addons.Tmdb.Tests/Client/TmdbMetadataTests` green on both providers
 - [ ] Theme languages and selection: `Metadata/ThemeTests` (one row per language, the scan sees an added language file, a local language row suppresses downloads of that language, `ThemeDownload` off removes downloaded rows, the route serves the variant each user selects and `v` follows the option and the file), `Metadata.Tests/ThemeSelectionTests`, `ThemeFilesTests`, `Scanning.Tests/ThemeFileDetectionTests` green on both providers
 - [ ] Theme sources (contract 1.1.0): `Addons/ThemeSourceTests` (addon source for movies and shows, throwing source keeps its rows, a disabled addon loses them without a restart, longest addon id and source name fit), `Addons/LoaderContributionTests` (unlisted theme source refused), `Addons.Abstractions.Tests/BaselineTests` (version 1.1.0) green
 - [ ] Theme option: `Users/ThemeLanguageTests` (stored and returned, 400 without a value, event to the own user only, admin lists without the option), web `pages/account.test.tsx` (switch disabled while theme music is off, payload, event, invalidation) and `ui/ThemeMusic.test.tsx` (another `v` is another file)
@@ -1214,3 +1214,41 @@ Items per acceptance criterion of the work package. The named tests ran green lo
 - [x] WebUI: `youtube.spec.ts`, notification web tests
 - [x] By hand before the push, on a copy of an existing `/config` with a linked account: the new image shows subscriptions and new videos without a new consent and no open notice; the previous image on the same copy afterwards does too. Nobody unlinks on the copy, that revokes the real token. Ran on 2026-12-29 on a copy of a real library (Postgres, 531 subscriptions, 9 muted channels, 9,898 seen ids, 548 notifications): new image, previous image (built from the same source as the live one), new image again; no error in any log, one feed run succeeded per start
 - [x] By hand on the first `:edge`: `/admin/addons` shows `snugshelf.youtube` as loaded and built in, no open notice; the linked account shows its subscriptions; the next `snugshelf.youtube:feeds` run succeeds; unlink and link once. Ran on 2026-12-29: data copied, first feed run with 12 new and no duplicate notification; the unlink cleared the old rows, the new link got its feed run at once
+
+## 43. First-party addons `snugshelf.tmdb` and `snugshelf.nfo` (plan `2026-12-29-m8-tmdb-nfo-addons`, D179)
+
+Goes live with `:edge`: the image carries four addon packages. The first start installs and loads the two new ones; the
+built-in TMDB, NFO and AniList code is gone. No migration, no data copy, no new problem code. Public values that change:
+D179 "Changed public values".
+
+| Who meets whom | Result | Evidence |
+|---|---|---|
+| New image, `/config` of the previous image | key, ids, items, wishes, requests, orderings and photos work unchanged, no request for known images; the mapping is loaded again within minutes | `Addons/TmdbNfoUpgrade`; the real previous image by hand (below) |
+| A queued `anime-mapping` at the update | fails once with `jobs.no_handler`, the addon's timer queues its own | `Addons/TmdbNfoUpgrade` |
+| Rollback to the previous image | its code finds every row it knows and ignores the addon rows; a queued `snugshelf.tmdb:anime-mapping` fails once | rows: `Addons/TmdbNfoUpgrade`; the whole image by hand (below) |
+| Rollback with only `Addons:snugshelf.tmdb:api-key` set | TMDB is inactive until `Metadata:TmdbApiKey` is set, stored data stays | read in the code only; advice in DEPLOYMENT.md |
+| Forward again after a rollback | as the first row | `Addons/TmdbNfoUpgrade` |
+| Restore of an older backup | nothing special, there is no data step | none needed |
+| An open WebUI tab or app of the old image | same paths, parameters and codes; the new job kind shows its raw name until a reload | `openapi:breaking` without an allowlist entry |
+| One or both addons disabled | stored values, ids, numbers and images stay; Discover is off without `snugshelf.tmdb` | `Addons/TmdbNfoUnavailable` |
+| Third-party addon built for contract 1.8 | loads, its images and lists work | `OlderContractAddonTests` |
+
+**Rollback procedure:** start the previous image on the same `/config`, with the key under `Metadata:TmdbApiKey` or its
+`_FILE` (DEPLOYMENT.md "Rollback to an image without `snugshelf.tmdb` and `snugshelf.nfo`").
+
+Items per acceptance criterion of the work package; an item is ticked when its tests are green in the origin/main pipeline
+of the merge:
+
+- [ ] Layering and names: `ArchitectureTests` (`Layering`, `MetadataProviderMentions`)
+- [ ] Contract 1.9.0 additive: `Addons.Abstractions.Tests` (`BaselineTests`), `OlderContractAddonTests`
+- [ ] API: `openapi:check`, `openapi:breaking` without an allowlist entry
+- [ ] Metadata, Discover, NFO, anime and images on the addons: `IntegrationTests/Metadata`, `Images`, unit `Addons.Tmdb.Tests`, `Addons.Nfo.Tests`
+- [ ] Key: old name, new name, `_FILE`, none, never in a log or answer: `Metadata/TmdbAddonTests` and `Addons.Tmdb.Tests`
+- [ ] A TMDB that does not answer, a slow current season, a series with 40 seasons, a redirect of the image host, a broken body: `IntegrationTests/Metadata`, `Addons.Tmdb.Tests`
+- [ ] Reserved ids and identity keys: `Addons/Loading/ReservedProviderTests`
+- [ ] Upgrade, rollback row state, upgrade again: `Addons/TmdbNfoUpgrade`
+- [ ] ADDONS.md 9.2 with TMDB off, NFO off, both off: `Addons/TmdbNfoUnavailable`
+- [ ] Views: `Views/Golden/GoldenViewTests` (only `addons-changed` and addon ids changed)
+- [ ] Build and image: `tools/verify/first-party-pack.test.mjs`, `smoke-addons.test.mjs`; `smoke:image` on amd64 and arm64 with four addons
+- [x] By hand before the merge, on a copy of an existing `/config` with a TMDB key: the new image shows Discover with posters, title details, a person page, the current season of an anime library and a refresh without open notices; the previous image on the same copy afterwards too. Ran on 2026-12-30 over the API on a copy of a real library (Postgres, 46,075 items), outgoing traffic only to TMDB, AniList and the mapping file: all 26 lists with posters, current season 36 shows and 5 films, first load 7.9 s, 8,324 mapping pairs with the largest row at 11 KB; six refreshed titles kept ids, credits, images and children, only an empty original language was filled and one rating followed TMDB; no new notice. Previous image (built from the same source as the live one) and the new image again: the same, the two addons show as `missing` in between
+- [ ] By hand on the first `:edge`: `/admin/addons` shows four built-in addons as loaded, no open notice; Discover, one refresh per library type and the first `snugshelf.tmdb:anime-mapping` run succeed

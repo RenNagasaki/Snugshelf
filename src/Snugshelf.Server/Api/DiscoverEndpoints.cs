@@ -6,7 +6,6 @@ using Snugshelf.Core.Problems;
 using Snugshelf.Core.Requests;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.Metadata.Items;
-using Snugshelf.Metadata.Providers.Tmdb;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Localization;
@@ -32,7 +31,7 @@ public static class DiscoverEndpoints
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         discover.MapGet("/lists", ListsAsync)
             .WithName("listDiscoverLists")
-            .WithSummary("The lists of every active catalogue provider (D169 (6)), built-in providers first, then addon providers by id: per provider its id and label, per list its key, label, group key and label, content kind (movie|series), places (discover|library), library condition and, for TMDB lists, the legacy triple of GET /discover?category=&list=&kind=.")
+            .WithSummary("The lists of every active catalogue provider (D169 (6)), in load order of their addons, first-party addons first: per provider its id and label, per list its key, label, group key and label, content kind (movie|series), places (discover|library), library condition and, for TMDB lists, the legacy triple of GET /discover?category=&list=&kind=.")
             .WithDescription("Labels in the request language. libraryCondition: the list belongs to a library only when the library setting settingKey has the boolean value (an absent setting counts as false); null = every library of the content kind. A list with place discover belongs to the Discover page when its condition holds without any setting. No active provider answers an empty providers list.");
         discover.MapGet("/{kind}/{catalogueId}", TitleAsync)
             .WithName("discoverTitle")

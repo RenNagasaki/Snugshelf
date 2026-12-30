@@ -235,8 +235,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The metadata providers registered at this start, built-in and of addons, with localized label, item kinds, identity keys, search, episode orderings, image sizes and whether each is active.
-         * @description Built-in providers first (nfo, tmdb), then addon providers in load order (first-party addons first). A library lists its providers in the setting MetadataProviders (absent: the type's defaultMetadataProviders from GET /library-types); EpisodeOrdering takes file or the value of an ordering of an active provider in that list. Image URLs are never listed here.
+         * The metadata providers registered at this start with their addon (addonId), localized label, item kinds, identity keys, search, episode orderings, image sizes and whether each is active.
+         * @description In load order of their addons, first-party addons first (nfo of snugshelf.nfo, tmdb of snugshelf.tmdb); the provider of a disabled or missing addon is absent. A library lists its providers in the setting MetadataProviders (absent: the type's defaultMetadataProviders from GET /library-types); EpisodeOrdering takes file or the value of an ordering of an active provider in that list. Image URLs are never listed here.
          */
         get: operations["listMetadataProviders"];
         put?: never;
@@ -331,7 +331,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Top-level items of the library without an external id of an identity key of its metadata providers (built-in tmdb: tmdb, imdb, tvdb), for fix-match. */
+        /** Top-level items of the library without an external id of an identity key of its metadata providers (provider tmdb: tmdb, imdb, tvdb), for fix-match. */
         get: operations["listUnmatchedItems"];
         put?: never;
         post?: never;
@@ -2429,7 +2429,7 @@ export interface paths {
         put?: never;
         /**
          * Fix-match: replace the external IDs by the given one and lock them, then refresh. 202 { jobId }.
-         * @description provider is a metadata provider of the library's effective list (GET /metadata-providers) or one of its identity keys (built-in tmdb: tmdb, imdb, tvdb); the provider validates the value. 400 item.match_invalid (unknown provider, invalid value, season or episode). 409 library.deleting, metadata.no_provider (no metadata provider of the library is active).
+         * @description provider is a metadata provider of the library's effective list (GET /metadata-providers) or one of its identity keys (provider tmdb: tmdb, imdb, tvdb); the provider validates the value. 400 item.match_invalid (unknown provider, invalid value, season or episode). 409 library.deleting, metadata.no_provider (no metadata provider of the library is active).
          */
         post: operations["matchItem"];
         delete?: never;
@@ -2712,7 +2712,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The lists of every active catalogue provider (D169 (6)), built-in providers first, then addon providers by id: per provider its id and label, per list its key, label, group key and label, content kind (movie|series), places (discover|library), library condition and, for TMDB lists, the legacy triple of GET /discover?category=&list=&kind=.
+         * The lists of every active catalogue provider (D169 (6)), in load order of their addons, first-party addons first: per provider its id and label, per list its key, label, group key and label, content kind (movie|series), places (discover|library), library condition and, for TMDB lists, the legacy triple of GET /discover?category=&list=&kind=.
          * @description Labels in the request language. libraryCondition: the list belongs to a library only when the library setting settingKey has the boolean value (an absent setting counts as false); null = every library of the content kind. A list with place discover belongs to the Discover page when its condition holds without any setting. No active provider answers an empty providers list.
          */
         get: operations["listDiscoverLists"];

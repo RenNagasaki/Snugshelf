@@ -14,7 +14,7 @@
   without a catalogue id (`ICatalogueProviderRegistry.CatalogueIdOf`), a provider that is not active or fails give an
   empty 200 (logged, never 500). Ranked trailers, gallery signed per provider, the provider's rating.
 - **Web:** one detail layout for library and Discover titles in `web/src/detail/` (see `web/src/item/CLAUDE.md`).
-- **Tests:** `Metadata.Tests/TmdbTitleDetailsTests` (ranking, second call), `IntegrationTests` `DiscoverDetailsTests`
+- **Tests:** `Addons.Tmdb.Tests` (`TmdbTitleDetailsTests`) (ranking, second call), `IntegrationTests` `DiscoverDetailsTests`
   (shared call per language set), `ItemExtrasTests` (extras, outage and missing key).
 
 ## Requests: titles, availability, auto watchlist (M7, plan `m7-requests` T4, D146)
@@ -23,9 +23,9 @@
 - Held titles (D148, decision 7 of `m8-ext-requests-managers`): `DiscoverService` reads them through Core `IHeldTitles` (implemented by `Integrations/Requests/HeldTitles`, registered with `AddHeldTitles()`): cards and wishes via `HeldAsync` (catalogue id only), the detail via `HeldForTitleAsync` with the title's alternate ids. Only holdings of active request-backend services count; an alternate id matches only for a provider the service's backend declares for the content kind; the quality is the backend's `HoldingQuality`; lists are ordered by entry key (ordinal), then service id. The row queries are `Data/Requests/HoldingQueries` (`ExternalHoldingCatalogueId` rows, D167). `DiscoverStates` takes them as required `held` (per season only rows whose seasons contain it). Host tests seed `ExternalHolding` rows directly (`Arr/ArrRows`); hosts with request targets freeze the library sync.
 - `Discover/DiscoverStates` (pure): card state, and for `GET /discover/{kind}/{catalogueId}` the title over seasons > 0 with aired episodes plus each season with only the requests that list it. Shared instance rule and precedence come from Core `RequestAvailability.Of`.
 - `DiscoverService`: `DiscoverEntry.Availability` on list pages and wishes (test `A_discover_page_of_30_titles_runs_as_many_queries_as_a_page_of_3`), `TitleAsync` (detail with `RequestRightsView`: rights from `RequestRights` with the effective role, quota remaining from the user's requests, default request target per (content kind, quality) across services), and `IWatchlistWriter.AddAsync` on the D127 paths (item mark or wish, an existing one stays). Public `AnnotateAsync` (itemId, watchlist, availability, signed poster) is the one annotation for lists, details and person titles.
-- Discover details (D149): `Providers/TmdbClient.DiscoverDetails.cs` (one call with images, videos, credits, certifications, translations), `Discover/DiscoverService.Details.cs` (`DetailsAsync` over `ICatalogueProvider.GetTitleDetailsAsync`, 30 min cache, adult -> 404), `Discover/DiscoverPeople.cs` (insert missing people by (title provider, person key) in `ProviderId`/`ProviderKey`, stamp `CatalogueSeenAt` at most once a day, race -> re-read and row-by-row insert). Image sizes per kind in `Images/CandidatePosters` (`tmdb-discover:<size>:<path>`, `size=` in the URL), byte-bounded cache `Images/TmdbImageCache` (32 MiB, no entry above 4 MiB). Person titles: `Providers/TmdbClient.PersonCredits.cs`, served by `People/PersonService.TitlesAsync` (details in `People/CLAUDE.md`). Housekeeping keeps credit-less people seen by Discover for 30 days (`HousekeepingPeriods.DiscoverPeople`).
+- Discover details (D149): one provider call with images, videos, credits, certifications, translations, `Discover/DiscoverService.Details.cs` (`DetailsAsync` over `ICatalogueProvider.GetTitleDetailsAsync`, 30 min cache, adult -> 404), `Discover/DiscoverPeople.cs` (insert missing people by (title provider, person key) in `ProviderId`/`ProviderKey`, stamp `CatalogueSeenAt` at most once a day, race -> re-read and row-by-row insert). Image sizes per kind in `Images/CandidatePosters` (`tmdb-discover:<size>:<path>`, `size=` in the URL), byte-bounded cache `Images/TmdbImageCache` (32 MiB, no entry above 4 MiB). Person titles: served by `People/PersonService.TitlesAsync` (details in `People/CLAUDE.md`). Housekeeping keeps credit-less people seen by Discover for 30 days (`HousekeepingPeriods.DiscoverPeople`).
 - `Discover/RequestAvailabilityCheck` (`IRequestAvailabilityCheck`): a `null` viewer is the system view `VisibleItemsFor(ItemViewer.Admin(Guid.Empty))` (every library not being deleted), so it needs no row in `ItemVisibilityTests`.
-- Registered in `MetadataModule` together with `IDiscoverPosterUrls` (`Discover/DiscoverPosterUrls`, poster URL signing for the request views of Integrations), `IRequestDownloads` comes from Integrations. Tests `Metadata.Tests/DiscoverStatesTests`, `DiscoverTitleTmdbTests`, `IntegrationTests/Metadata/DiscoverTests` (both providers).
+- Registered in `MetadataModule` together with `IDiscoverPosterUrls` (`Discover/DiscoverPosterUrls`, poster URL signing for the request views of Integrations), `IRequestDownloads` comes from Integrations. Tests `Metadata.Tests/DiscoverStatesTests`, `IntegrationTests/Metadata/DiscoverTests` (both providers).
 
 ## Catalogue providers (D169 (5), (6), (10), (11), plan `m8-ext-metadata-catalogue` T3)
 - Every Discover-backed operation asks `ICatalogueProvider`s through `Discover/CatalogueProviderAccess.cs`:
@@ -34,14 +34,11 @@
   (404), `Invalid` (400), `Unavailable` (503). Order: malformed id 400, no active provider at all 409, provider of the id
   not registered or not active 404. `CatalogueContent` maps `DiscoverKind` and content kinds, `RegionOf`, `Passes`
   (library condition, absent setting = false).
-- Built-in `tmdb`: `Providers/Tmdb/TmdbCatalogueProvider.cs` (`IBuiltInCatalogueProvider`, active with a client, key rule
-  `IsTmdbKey`, `TmdbUnavailableException`/`AniListUnavailableException` -> `ProviderUnavailableException`, `Images` null
-  because `/images/tmdb/` serves them) and `TmdbCatalogueProvider.Lists.cs` (`TmdbCatalogueLists`: the one table from the
-  legacy triple to the key `<category>.<list>.<kind>`, groups movies/shows/anime, `Anime` library condition; the order is
-  the order of the views). Registered in `CatalogueProviderServices.cs`.
+- `tmdb` comes from `snugshelf.tmdb` (`src/Snugshelf.Addons.Tmdb/CLAUDE.md`). `DiscoverListNames.cs` and `LegacyDiscoverLists.cs` hold the
+  legacy triple of `GET /discover?category=&list=&kind=` and its table to the key `<category>.<list>.<kind>`: part of the public API, so it stays in the core.
 - `DiscoverService`: `ListsAsync` (active providers in registry order), `ListAsync(provider, key, page)` (cache per
   provider, list, page, language, server zone and day; `MaxPage` 500), the legacy `ListAsync(category, list, kind)` maps
-  through `TmdbCatalogueLists.KeyOf` (an unmapped triple answers an empty page), `LegacyOf` for `listDiscoverLists`,
+  through `LegacyDiscoverLists.KeyOf` (an unmapped triple answers an empty page), `LegacyOf` for `listDiscoverLists`,
   `TryParseTitle`. `DiscoverFound` is the neutral list entry; wishes and posters are signed per provider.
 - Requests: a title is requestable when an active request backend serves its catalogue provider and content kind
   (`Core/Requests` `RequestableTitles`, `DiscoverTitleView.Requestable`); the views drop the request action otherwise.
