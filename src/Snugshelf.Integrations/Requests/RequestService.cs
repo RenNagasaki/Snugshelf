@@ -14,7 +14,6 @@ using Snugshelf.Core.Problems;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
 using Snugshelf.Data.Requests;
-using Snugshelf.Integrations.Registries;
 
 namespace Snugshelf.Integrations.Requests;
 
@@ -860,8 +859,8 @@ internal sealed partial class RequestService(
     /// <summary>
     /// Decision 4: the advanced fields packed into one JSON object and validated and normalized by the target's backend; no
     /// field gives a <c>null</c> column without asking it, a normalized empty object too. A backend without advanced options
-    /// answers 400 <c>media_request.advanced_unsupported</c>; a refusal is 400 with the backend's code (an addon's prefixed
-    /// with its addon id).
+    /// answers 400 <c>media_request.advanced_unsupported</c>; a refusal is 400 with the backend's code (<see cref="AddonRefusal"/>
+    /// for an addon's).
     /// </summary>
     private static (string? Column, RequestResult<bool>? Error) Overrides(ActiveRequestBackend backend, RequestAdvancedFields overrides)
     {
@@ -877,12 +876,27 @@ internal sealed partial class RequestService(
         var validation = backend.Backend.ValidateOverrides(overrides.Write());
         if (!validation.IsValid)
         {
-            var code = backend.Info.BuiltIn || validation.Code == GuardFailedCode ? validation.Code! : backend.Info.AddonId + "." + validation.Code;
-            var refusal = backend.Info.BuiltIn && backend.Backend is IBuiltInRequestBackend builtIn ? builtIn.ExplainOverrides(overrides.Write()) : null;
-            return (null, Fail<bool>(StatusCodes.Status400BadRequest, code, validation.Message ?? "The request backend refused the overrides.",
-                refusal?.Text, refusal?.Field is { } field ? [field] : null));
+            if (!backend.Info.BuiltIn && validation.Code != GuardFailedCode)
+                return (null, AddonRefusal(backend.Info.AddonId, validation));
+            return (null, Fail<bool>(StatusCodes.Status400BadRequest, validation.Code!, validation.Message ?? OverridesRefused));
         }
         return (IsEmptyObject(validation.NormalizedJson!) ? null : validation.NormalizedJson, null);
+    }
+
+    private const string OverridesRefused = "The request backend refused the overrides.";
+
+    /// <summary>
+    /// An addon's refusal: its code with the addon id in front, and its text <c>problems.&lt;code&gt;[.&lt;variant&gt;]</c> as detail and
+    /// at the field, formatted by the host in the request language; without a text the English message.
+    /// </summary>
+    private static RequestResult<bool> AddonRefusal(string addonId, RequestValidation validation)
+    {
+        var code = addonId + "." + validation.Code;
+        var message = validation.Message ?? OverridesRefused;
+        var key = "problems." + validation.Code + (validation.Variant is { } variant ? "." + variant : "");
+        var text = new ProblemText(key, validation.Arguments);
+        return Fail<bool>(StatusCodes.Status400BadRequest, code, message, text,
+            validation.Field is { } field ? [new ProblemField(field, text, code, message)] : null);
     }
 
     private static bool IsEmptyObject(string json)

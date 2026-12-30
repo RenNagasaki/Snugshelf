@@ -97,7 +97,7 @@ export function RuleEditor({ rule, vocabulary }: { readonly rule: CleanupRuleVie
   const client = useQueryClient();
   const ruleState = useRuleState();
   const libraries = useLibraries();
-  const coverage = useArrCoverage();
+  const { coverage, off: arrOff } = useArrCoverage();
   const types = useLibraryTypes();
   const users = useUsers();
   const [base, setBase] = useState(rule);
@@ -191,7 +191,7 @@ export function RuleEditor({ rule, vocabulary }: { readonly rule: CleanupRuleVie
           onChange={(v) => { set('scope', v as CleanupScope); }}
           error={fieldError('scope')}
         />
-        <ActionField draft={draft} libraries={selected} coverage={coverage} blocked={blocked} onChange={(v) => { set('action', v); }} error={fieldError('action')} />
+        <ActionField draft={draft} libraries={selected} coverage={coverage} arrOff={arrOff} blocked={blocked} onChange={(v) => { set('action', v); }} error={fieldError('action')} />
 
         <fieldset>
           <legend>{t('admin.cleanup.tree.title')}</legend>
@@ -391,6 +391,7 @@ export function ActionField({
   draft,
   libraries,
   coverage,
+  arrOff,
   blocked,
   onChange,
   error,
@@ -399,6 +400,7 @@ export function ActionField({
   readonly draft: Pick<RuleDraft, 'action' | 'conditions'>;
   readonly libraries: readonly LibraryView[];
   readonly coverage: ArrCoverage | undefined;
+  readonly arrOff: boolean;
   readonly blocked: string | null;
   readonly onChange: (action: RuleDraft['action']) => void;
   readonly error?: ReactNode;
@@ -425,6 +427,11 @@ export function ActionField({
       {arrUnknown(draft.action, libraries, coverage) && (
         <p className="hint" role="note">
           {t('admin.cleanup.editor.actionNotes.arrUnknown')}
+        </p>
+      )}
+      {arrOff && (
+        <p className="hint" role="note">
+          {t('admin.cleanup.editor.actionNotes.arrOff')}
         </p>
       )}
       {suggested != null && suggested !== draft.action && <p className="hint">{t('admin.cleanup.editor.actionNotes.template', { action: t(`admin.cleanup.actions.${suggested}`) })}</p>}

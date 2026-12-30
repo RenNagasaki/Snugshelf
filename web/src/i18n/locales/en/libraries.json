@@ -72,6 +72,7 @@
       "mayView": "{{user}} may see {{library}}",
       "saved": "Library {{name}} saved.",
       "none": "No libraries yet.",
+      "arrOff": "The addon for Sonarr and Radarr is disabled or missing. Until it is active again, their webhooks start no scans.",
       "status": "Status",
       "actions": "Actions",
       "trickplay": "Build previews",

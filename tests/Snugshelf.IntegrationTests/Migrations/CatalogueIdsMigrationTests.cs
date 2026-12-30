@@ -13,7 +13,6 @@ using Snugshelf.Data;
 using Snugshelf.Data.Sqlite.Search;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Migrations;
@@ -137,7 +136,7 @@ public sealed class CatalogueIdsMigrationTests(PostgresFixture postgres)
             Assert.Equal([("Matrix Collection", CollectionKind.Provider, "tmdb", "2344"), ("Mine", CollectionKind.Manual, null, null), ("Nfo Set", CollectionKind.Provider, null, null)],
                 (await check.Collections.AsNoTracking().OrderBy(c => c.Name).ToListAsync(Ct)).Select(c => (c.Name, c.Kind, c.ProviderId, c.ProviderKey)));
             var items = await check.Items.AsNoTracking().ToDictionaryAsync(i => i.Title, Ct);
-            Assert.Equal((AddedAtSource.Provider, ArrAddon.AddonId), (items["Matrix"].AddedAtSource, items["Matrix"].AddedAtProvider));
+            Assert.Equal((AddedAtSource.Provider, "snugshelf.arr"), (items["Matrix"].AddedAtSource, items["Matrix"].AddedAtProvider));
             Assert.Equal((AddedAtSource.Provider, AddedAtProviders.Nfo), (items["Heat"].AddedAtSource, items["Heat"].AddedAtProvider));
             Assert.Equal((AddedAtSource.Scan, (string?)null, "dune|2021", T0), (items["Dune"].AddedAtSource, items["Dune"].AddedAtProvider, items["Dune"].MatchKey, items["Dune"].UpdatedAt));
             // The migration time comes from the database clock, which may run a little apart from this machine's.
@@ -215,7 +214,7 @@ public sealed class CatalogueIdsMigrationTests(PostgresFixture postgres)
         var request = new MediaRequest
         {
             UserId = user.Id, Kind = DiscoverKind.Movie, Title = "Matrix", CreatedAt = T0, CatalogueKey = "603",
-            CatalogueProvider = foreign == "request" ? "other" : TransitionalCatalogue.TmdbProviderId,
+            CatalogueProvider = foreign == "request" ? "other" : "tmdb",
         };
         DateTimeOffset stamped;
         await using (var db = contexts.CreateDbContext())

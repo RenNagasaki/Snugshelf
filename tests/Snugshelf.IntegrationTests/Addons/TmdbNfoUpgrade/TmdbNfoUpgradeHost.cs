@@ -16,10 +16,10 @@ using Snugshelf.Tests.Shared.FirstParty;
 namespace Snugshelf.IntegrationTests.Addons.TmdbNfoUpgrade;
 
 /// <summary>
-/// One database started by a row of images with the settings of the previous one (only <c>Metadata:TmdbApiKey</c>): the new
-/// image with the real bundle, or the previous one, simulated by the bundle without <c>snugshelf.tmdb</c> and
-/// <c>snugshelf.nfo</c>. The simulation knows none of the previous image's built-in provider code, so it shows only what
-/// becomes of rows. Every start has a clock that stands until the test moves it.
+/// One database started by a row of images with the settings of the previous one (only <c>Metadata:TmdbApiKey</c>): the
+/// image that brought <c>snugshelf.tmdb</c> and <c>snugshelf.nfo</c> (no later first-party addon), or the previous one,
+/// simulated by the bundle without these two. The simulation knows none of the previous image's built-in provider code, so
+/// it shows only what becomes of rows. Every start has a clock that stands until the test moves it.
 /// </summary>
 internal sealed class TmdbNfoUpgradeHost : IDisposable
 {
@@ -28,8 +28,10 @@ internal sealed class TmdbNfoUpgradeHost : IDisposable
     /// <summary>When the first new image starts, a day after <see cref="OldTmdbData.StoredAt"/>.</summary>
     public static readonly DateTimeOffset Start = OldTmdbData.StoredAt.AddDays(1);
 
-    private static readonly TestFirstPartyBundle PreviousBundle =
-        new([.. TestFirstPartyBundle.FoldersWithout(AddonFixtures.TmdbId).Intersect(TestFirstPartyBundle.FoldersWithout(AddonFixtures.NfoId))]);
+    private static readonly TestFirstPartyBundle NewBundle = new(TestFirstPartyBundle.FoldersWithout(AddonFixtures.ArrId));
+
+    private static readonly TestFirstPartyBundle PreviousBundle = new([.. TestFirstPartyBundle.FoldersWithout(AddonFixtures.ArrId)
+        .Intersect(TestFirstPartyBundle.FoldersWithout(AddonFixtures.TmdbId)).Intersect(TestFirstPartyBundle.FoldersWithout(AddonFixtures.NfoId))]);
 
     private ArmedClock _clock = new(Start);
 
@@ -61,7 +63,7 @@ internal sealed class TmdbNfoUpgradeHost : IDisposable
         return (host, await OldTmdbData.SeedAsync(host.Db));
     }
 
-    public Task<T> StartNewAsync<T>(DateTimeOffset at, Func<ItemHost, Task<T>> read) => StartAsync(TestFirstPartyBundle.Default, at, read);
+    public Task<T> StartNewAsync<T>(DateTimeOffset at, Func<ItemHost, Task<T>> read) => StartAsync(NewBundle, at, read);
 
     public Task<T> StartPreviousAsync<T>(DateTimeOffset at, Func<ItemHost, Task<T>> read) => StartAsync(PreviousBundle, at, read);
 

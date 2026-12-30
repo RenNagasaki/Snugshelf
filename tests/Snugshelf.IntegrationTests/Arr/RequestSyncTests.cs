@@ -10,7 +10,6 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Events;
 using Snugshelf.Core.Items;
 using Snugshelf.Core.Requests;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.Data;
 using Snugshelf.Integrations.Sync;
 using Snugshelf.IntegrationTests.Database;
@@ -20,7 +19,7 @@ namespace Snugshelf.IntegrationTests.Arr;
 
 /// <summary>
 /// The request sync (D146, timer <c>request-sync</c>) against <see cref="FakeArrHandler"/> with an injected clock. The request
-/// service is a test double that runs the real sender for <see cref="IRequestService.ResendAsync"/> (the real service is T3's);
+/// service is a test double that runs the real *arr backend for <see cref="IRequestService.ResendAsync"/> (the real service is T3's);
 /// local presence and TMDB titles are test doubles.
 /// </summary>
 public sealed class RequestSyncTests(PostgresFixture postgres)
@@ -60,8 +59,8 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         }
     }
 
-    /// <summary>Only <see cref="ResendAsync"/>: the sending protocol's resend branch with the real sender, without locks.</summary>
-    private sealed class ResendingRequests(IDbContextFactory<SnugshelfDbContext> contexts, ArrRequestSender sender) : IRequestService
+    /// <summary>Only <see cref="ResendAsync"/>: the sending protocol's resend branch with the real backend, without locks.</summary>
+    private sealed class ResendingRequests(IDbContextFactory<SnugshelfDbContext> contexts, IServiceProvider services) : IRequestService
     {
         public async Task<MediaRequestStatus?> ResendAsync(Guid requestId, CancellationToken cancellationToken)
         {
@@ -70,9 +69,10 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
             if (request is null || request.Status != MediaRequestStatus.Approved)
                 return request?.Status;
             var target = await db.ExternalServiceTargets.AsNoTracking().SingleAsync(t => t.Id == request.TargetId, cancellationToken);
-            var result = await sender.SendAsync(ArrRequestSenderTests.SendContext(request, target, "admin", anime: false), cancellationToken);
+            var app = request.Kind == DiscoverKind.Movie ? ArrApp.Radarr : ArrApp.Sonarr;
+            var result = await services.ArrBackend(app).SendAsync(await services.ArrSendContextAsync(request, target, "admin", anime: false), cancellationToken);
             request.Status = result.Success ? MediaRequestStatus.Sent : MediaRequestStatus.Failed;
-            (request.ServiceId, request.ExternalEntryKey, request.FailureCode) = (result.ServiceId, result.EntryKey, result.FailureCode);
+            (request.ServiceId, request.ExternalEntryKey, request.FailureCode) = (result.Success ? target.ServiceId : null, result.EntryKey, result.Code);
             await db.SaveChangesAsync(cancellationToken);
             return request.Status;
         }
@@ -143,8 +143,8 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
 
         public FakeArrScenario Scenario(string host) => Arr.Scenarios.GetOrAdd(host, _ => new FakeArrScenario("requests"));
 
-        /// <summary>An instance with a standard target, so the built-in backend of its kind is active (decision 15).</summary>
-        public async Task<Guid> InstanceAsync(ArrKind kind, string host)
+        /// <summary>An instance with a standard target, so the backend of its kind is active (decision 15).</summary>
+        public async Task<Guid> InstanceAsync(ArrApp kind, string host)
         {
             Scenario(host);
             var id = (await Running.CreateInstanceAtAsync(kind, host)).Instance.Id;
@@ -156,7 +156,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         {
             var request = new MediaRequest
             {
-                UserId = Running.AdminId, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "1", Title = "Title", Status = MediaRequestStatus.Sent,
+                UserId = Running.AdminId, Kind = DiscoverKind.Movie, CatalogueProvider = "tmdb", CatalogueKey = "1", Title = "Title", Status = MediaRequestStatus.Sent,
                 CreatedAt = Clock.GetUtcNow(), SentAt = Clock.GetUtcNow(),
             };
             setup(request);
@@ -202,7 +202,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
     public async Task Sync_reports_downloads_turns_present_requests_available_and_fails_gone_entries(DatabaseKind kind)
     {
         await using var rig = await Rig.StartAsync(postgres, kind);
-        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
+        var radarr = await rig.InstanceAsync(ArrApp.Radarr, "radarr.test");
         var scenario = rig.Scenario("radarr.test");
         scenario.Movies.Add(MovieEntry(31, 1001, hasFile: false));
         scenario.Movies.Add(MovieEntry(32, 1002, hasFile: true));
@@ -259,7 +259,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
     public async Task An_unreachable_instance_keeps_its_snapshot_for_ten_minutes_and_changes_no_status()
     {
         await using var rig = await Rig.StartAsync(postgres);
-        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
+        var radarr = await rig.InstanceAsync(ArrApp.Radarr, "radarr.test");
         rig.Scenario("radarr.test").Movies.Add(MovieEntry(31, 1001, hasFile: false));
         rig.Scenario("radarr.test").Queue.Add(new JsonObject { ["movieId"] = 31, ["size"] = 200, ["sizeleft"] = 50 });
         var request = await rig.AddAsync(r => (r.CatalogueKey, r.ServiceId, r.ExternalEntryKey) = ("1001", radarr, "31"));
@@ -285,7 +285,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
     public async Task A_series_turns_available_only_when_every_requested_season_has_aired_episodes_present(DatabaseKind kind)
     {
         await using var rig = await Rig.StartAsync(postgres, kind);
-        var sonarr = await rig.InstanceAsync(ArrKind.Sonarr, "sonarr.test");
+        var sonarr = await rig.InstanceAsync(ArrApp.Sonarr, "sonarr.test");
         var scenario = rig.Scenario("sonarr.test");
         scenario.Series.Add(SeriesEntry(41, 81189, (1, 2, 2), (2, 0, 0)));
         var request = await rig.AddAsync(r =>
@@ -296,7 +296,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
         });
         var allSeasons = new TitlePresence(LocalPresence.Full, new Dictionary<int, LocalPresence> { [1] = LocalPresence.Full, [2] = LocalPresence.Full }, null);
         rig.Presence.Titles[("1399", false)] = allSeasons;
-        rig.Titles.Shows["1399"] = new DiscoverTitle(DiscoverKind.Show, TransitionalCatalogue.Tmdb("1399"), "Show", 2021, null, null, new Dictionary<string, string> { ["tvdb"] = "81189" }, false,
+        rig.Titles.Shows["1399"] = new DiscoverTitle(DiscoverKind.Show, CatalogueId.Create("tmdb", "1399"), "Show", 2021, null, null, new Dictionary<string, string> { ["tvdb"] = "81189" }, false,
             [new DiscoverSeason(1, null, 2, null, [1, 2]), new DiscoverSeason(2, null, 8, null, [])]);
 
         // Season 2 has no aired episode: TMDB is asked once a day, the request stays sent.
@@ -330,8 +330,8 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
     public async Task An_approved_request_left_over_from_a_restart_is_sent_with_a_lookup_first_and_only_once(DatabaseKind kind)
     {
         await using var rig = await Rig.StartAsync(postgres, kind);
-        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
-        var target = await rig.Running.ReadAsync<ArrRequestTargetView>(await rig.Running.SendAsync(HttpMethod.Post, $"/integrations/arr/{radarr}/targets",
+        var radarr = await rig.InstanceAsync(ArrApp.Radarr, "radarr.test");
+        var target = await rig.Running.ReadAsync<ArrTargetData>(await rig.Running.SendAsync(HttpMethod.Post, $"/integrations/arr/{radarr}/targets",
             new { name = "Default", isDefault = true, qualityProfileId = 6, rootFolderPath = "/movies" }), HttpStatusCode.Created);
         var request = await rig.AddAsync(r =>
         {
@@ -359,9 +359,9 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
     public async Task A_service_whose_backend_is_not_active_is_skipped_and_its_requests_keep_their_state(DatabaseKind kind)
     {
         await using var rig = await Rig.StartAsync(postgres, kind);
-        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
+        var radarr = await rig.InstanceAsync(ArrApp.Radarr, "radarr.test");
         rig.Scenario("sonarr.test").Series.Add(SeriesEntry(41, 81189, (1, 2, 2)));
-        var sonarr = (await rig.Running.CreateInstanceAtAsync(ArrKind.Sonarr, "sonarr.test")).Instance.Id;
+        var sonarr = (await rig.Running.CreateInstanceAtAsync(ArrApp.Sonarr, "sonarr.test")).Instance.Id;
         rig.Scenario("radarr.test").Movies.Add(MovieEntry(31, 1001, hasFile: true));
         var movie = await rig.AddAsync(r => (r.CatalogueKey, r.ServiceId, r.ExternalEntryKey) = ("1001", radarr, "31"));
         var show = await rig.AddAsync(r =>
@@ -387,7 +387,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
     public async Task Without_open_requests_the_sync_makes_no_call()
     {
         await using var rig = await Rig.StartAsync(postgres);
-        await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
+        await rig.InstanceAsync(ArrApp.Radarr, "radarr.test");
         await rig.AddAsync(r => r.Status = MediaRequestStatus.Available);
         rig.Arr.Log.Clear();
         Assert.Equal(RequestSyncResult.Idle, await rig.Sync.RunAsync(Ct));
@@ -399,7 +399,7 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
     public async Task The_grab_webhook_triggers_a_run_before_the_timer_interval(DatabaseKind kind)
     {
         await using var rig = await Rig.StartAsync(postgres, kind, loop: true);
-        var created = await rig.Running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr.test");
+        var created = await rig.Running.CreateInstanceAtAsync(ArrApp.Radarr, "radarr.test");
         rig.Scenario("radarr.test").Movies.Add(MovieEntry(31, 1001, hasFile: false));
         await rig.AddAsync(r => (r.CatalogueKey, r.ServiceId, r.ExternalEntryKey) = ("1001", created.Instance.Id, "31"));
         var service = rig.Running.Host.Services.GetRequiredService<RequestSyncService>();
@@ -447,8 +447,8 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
     public async Task Benchmark_500_open_requests_on_two_instances_use_one_bulk_call_and_the_queue_pages_per_instance()
     {
         await using var rig = await Rig.StartAsync(postgres);
-        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
-        var sonarr = await rig.InstanceAsync(ArrKind.Sonarr, "sonarr.test");
+        var radarr = await rig.InstanceAsync(ArrApp.Radarr, "radarr.test");
+        var sonarr = await rig.InstanceAsync(ArrApp.Sonarr, "sonarr.test");
         var movies = rig.Scenario("radarr.test");
         var shows = rig.Scenario("sonarr.test");
         for (var i = 1; i <= 250; i++)
@@ -467,12 +467,12 @@ public sealed class RequestSyncTests(PostgresFixture postgres)
             {
                 context.MediaRequests.Add(new MediaRequest
                 {
-                    UserId = rig.Running.AdminId, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = (10_000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    UserId = rig.Running.AdminId, Kind = DiscoverKind.Movie, CatalogueProvider = "tmdb", CatalogueKey = (10_000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture),
                     Title = "M", Status = MediaRequestStatus.Sent, ServiceId = radarr, ExternalEntryKey = ArrRows.EntryKey(i), CreatedAt = rig.Clock.GetUtcNow(),
                 });
                 context.MediaRequests.Add(new MediaRequest
                 {
-                    UserId = rig.Running.AdminId, Kind = DiscoverKind.Show, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = (30_000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    UserId = rig.Running.AdminId, Kind = DiscoverKind.Show, CatalogueProvider = "tmdb", CatalogueKey = (30_000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture),
                     AlternateIds = new Dictionary<string, string> { ["tvdb"] = (20_000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture) }, Seasons = [1],
                     AiredEpisodes = new Dictionary<int, List<int>> { [1] = [.. Enumerable.Range(1, 10)] }, Title = "S", Status = MediaRequestStatus.Sent,
                     ServiceId = sonarr, ExternalEntryKey = ArrRows.EntryKey(i), CreatedAt = rig.Clock.GetUtcNow(),

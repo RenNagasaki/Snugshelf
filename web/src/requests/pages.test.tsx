@@ -109,6 +109,22 @@ describe('My requests', () => {
   });
 });
 
+describe('failure texts of the addon snugshelf.arr', () => {
+  it.each([
+    ['snugshelf.arr.unreachable', 'Sonarr or Radarr cannot be reached.'],
+    ['snugshelf.arr.refused', 'Sonarr or Radarr refused the request.'],
+    ['snugshelf.arr.season_unknown', 'Sonarr does not know a requested season. TVDB may number it differently.'],
+    ['snugshelf.arr.instance_gone', 'The service of this request was deleted.'],
+    ['media_request.arr_unreachable', 'Sonarr or Radarr cannot be reached.'],
+    ['media_request.arr_refused', 'Sonarr or Radarr refused the request.'],
+    ['media_request.season_unknown', 'Sonarr does not know a requested season. TVDB may number it differently.'],
+    ['media_request.arr_instance_gone', 'The service of this request was deleted.'],
+  ])('%s', async (failureCode, text) => {
+    renderWith(MyRequestsPage, { routes: { '/api/v1/requests': page([requestView({ title: 'Failed Movie', status: 'failed', failureCode })]) } });
+    expect(within(await rowOf('Failed Movie')).getByText(text)).toBeDefined();
+  });
+});
+
 describe('admin queue', () => {
   it('lists pending requests by default with the requester and filters by status', async () => {
     const pending = requestView({ id: 'r1', title: 'Pending Movie', userName: null, targetFallback: true });
@@ -165,6 +181,21 @@ describe('admin queue', () => {
       expect(screen.queryByRole('dialog', { name: 'Approve Game of Thrones' })).toBeNull();
     });
     expect(calls.find((c) => c.path === '/api/v1/requests/options')?.search).toBe('?kind=show&is4K=false');
+  });
+
+  it('says what to choose again when the addon refuses the overrides, and keeps the dialog open', async () => {
+    renderWith(Admin, {
+      role: 'admin',
+      path: '/admin/requests',
+      routePath: '/admin/requests',
+      handler: adminList({ pending: page([requestView({ id: 'r1', title: 'Pending Movie' })]) }, (call) =>
+        call.method === 'POST' ? json({ status: 400, code: 'snugshelf.arr.overrides_invalid', title: 'Bad Request' }, 400) : undefined,
+      ),
+    });
+    fireEvent.click(within(await rowOf('Pending Movie')).getByRole('button', { name: 'Approve the request for Pending Movie' }));
+    const form = await screen.findByRole('dialog', { name: 'Approve Pending Movie' });
+    fireEvent.click(within(form).getByRole('button', { name: 'Approve and send' }));
+    expect(await within(form).findByText('The quality profile, root folder or tags do not fit. Choose them again from the list.')).toBeDefined();
   });
 
   it('keeps the approval open with the conflict text when another admin decided first', async () => {

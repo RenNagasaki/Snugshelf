@@ -1,4 +1,3 @@
-using Snugshelf.Core.Catalogue;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
@@ -16,7 +15,6 @@ using Snugshelf.Core.Events;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.Integrations.Registries;
 using Snugshelf.Integrations.Sync;
 using Snugshelf.IntegrationTests.Arr;
@@ -116,23 +114,23 @@ internal sealed class RequestRig : IAsyncDisposable
 
     public FakeArrScenario Scenario(string host) => Arr.Scenarios.GetOrAdd(host, _ => new FakeArrScenario("requests"));
 
-    public async Task<Guid> InstanceAsync(ArrKind kind, string host)
+    public async Task<Guid> InstanceAsync(ArrApp kind, string host)
     {
         Scenario(host);
         return (await Running.CreateInstanceAtAsync(kind, host)).Instance.Id;
     }
 
     public async Task<Guid> TargetAsync(Guid instance, object body) =>
-        (await Running.ReadAsync<ArrRequestTargetView>(await Running.SendAsync(HttpMethod.Post, $"/integrations/arr/{instance}/targets", body), HttpStatusCode.Created)).Id;
+        (await Running.ReadAsync<ArrTargetData>(await Running.SendAsync(HttpMethod.Post, $"/integrations/arr/{instance}/targets", body), HttpStatusCode.Created)).Id;
 
     /// <summary>A Radarr instance at <paramref name="host"/> with a standard default target (profile 6, root <c>/movies</c>, tag 3).</summary>
     public async Task<(Guid Instance, Guid Target)> RadarrAsync(string host = "radarr.test", bool tagUser = false)
     {
-        var instance = await InstanceAsync(ArrKind.Radarr, host);
+        var instance = await InstanceAsync(ArrApp.Radarr, host);
         var target = await TargetAsync(instance, new
         {
             name = "HD", isDefault = true, qualityProfileId = 6, rootFolderPath = "/movies", tags = new[] { 3 },
-            minimumAvailability = ArrMinimumAvailability.InCinemas, searchOnAdd = true, tagRequestsWithUser = tagUser,
+            minimumAvailability = ArrAvailability.InCinemas, searchOnAdd = true, tagRequestsWithUser = tagUser,
         });
         return (instance, target);
     }
@@ -140,7 +138,7 @@ internal sealed class RequestRig : IAsyncDisposable
     /// <summary>A Sonarr instance at <paramref name="host"/> with a default target (profile 4, root <c>/tv</c>) in the quality.</summary>
     public async Task<(Guid Instance, Guid Target)> SonarrAsync(string host = "sonarr.test", bool is4K = false)
     {
-        var instance = await InstanceAsync(ArrKind.Sonarr, host);
+        var instance = await InstanceAsync(ArrApp.Sonarr, host);
         var target = await TargetAsync(instance, new { name = is4K ? "UHD" : "HD", is4K, isDefault = true, qualityProfileId = is4K ? 8 : 4, rootFolderPath = "/tv", searchOnAdd = true });
         return (instance, target);
     }
@@ -276,7 +274,7 @@ internal sealed class RequestRig : IAsyncDisposable
     /// <summary>A request row written directly (history for quotas, states the API reaches only through *arr).</summary>
     public async Task<MediaRequest> AddRowAsync(Guid user, Action<MediaRequest> setup)
     {
-        var request = new MediaRequest { UserId = user, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "1", Title = "Row", Status = MediaRequestStatus.Pending, CreatedAt = Clock.GetUtcNow() };
+        var request = new MediaRequest { UserId = user, Kind = DiscoverKind.Movie, CatalogueProvider = "tmdb", CatalogueKey = "1", Title = "Row", Status = MediaRequestStatus.Pending, CreatedAt = Clock.GetUtcNow() };
         setup(request);
         await using var db = await ContextAsync();
         db.MediaRequests.Add(request);

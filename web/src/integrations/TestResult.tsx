@@ -4,13 +4,15 @@ import { unwrap } from '../api/client';
 import { useServices } from '../app/context';
 import { Tag } from '../ui/blocks';
 import { ErrorText } from '../ui/forms';
-import type { ArrTestResult } from './arrInstances';
+import { useReloadWhenArrOff, type ArrTestResult } from './arrInstances';
 
 /** `POST /integrations/arr/{id}/test`: always 200 with `success`/`code`, may take long (two calls to the instance). */
 export function useConnectionTest(id: string) {
   const { api } = useServices();
+  const onError = useReloadWhenArrOff();
   return useMutation({
     mutationFn: async () => unwrap(await api.POST('/api/v1/integrations/arr/{id}/test', { params: { path: { id } } })),
+    onError,
   });
 }
 

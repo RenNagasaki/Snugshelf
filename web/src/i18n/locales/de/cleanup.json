@@ -158,6 +158,7 @@
           "trashDiskFree": "Der Papierkorb gibt keinen Platz frei und passt deshalb nicht zum Auslöser „Freier Platz“.",
           "arrReload": "Sonarr/Radarr verwaltet eine gewählte Bibliothek: es lädt die Datei sonst neu, außer beim Löschen über Sonarr/Radarr.",
           "arrUnknown": "Eine Sonarr/Radarr-Instanz hat nicht geantwortet, deshalb ist offen, ob sie jede gewählte Bibliothek abdeckt. Beim Scharfschalten wird es erneut geprüft.",
+          "arrOff": "Das Addon für Sonarr und Radarr ist deaktiviert oder fehlt. Regeln mit „Über Sonarr/Radarr löschen“ lassen sich erst wieder scharf schalten, wenn es aktiv ist.",
           "template": "Die Vorlage schlägt vor: {{action}}."
         },
         "users": {

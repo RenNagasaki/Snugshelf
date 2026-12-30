@@ -10,7 +10,6 @@ using Snugshelf.Core.Entities;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using static Snugshelf.IntegrationTests.Cleanup.Rules.RuleHostExtensions;
 
 namespace Snugshelf.IntegrationTests.Cleanup.ArrDelete;
@@ -29,6 +28,13 @@ public sealed class DeleteViaArrOwnershipTests(PostgresFixture postgres)
         [.. CleanupFiles.Read(row.FilesDeleted).Select(f => (f.MediaFileId, Num(f.FileKey), f.ServiceId, Num(f.EntryKey))).OrderBy(f => f.Item2)];
 
     private static int? Num(string? key) => key is null ? null : int.Parse(key, System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The <paramref name="snapshot"/> first requests, which ask the instances at once, by host and per host in their order; the
+    /// rest as it came.
+    /// </summary>
+    private static List<string> ByInstance(int snapshot, IReadOnlyList<string> requests) =>
+        [.. requests.Take(snapshot).OrderBy(r => r.Split(' ', '/')[1], StringComparer.Ordinal), .. requests.Skip(snapshot)];
 
     private static string? Instance(CleanupAuditEntry audit) => (string?)JsonNode.Parse(audit.Detail)!["arrInstanceId"];
 
@@ -49,7 +55,7 @@ public sealed class DeleteViaArrOwnershipTests(PostgresFixture postgres)
             "GET radarr4k.test/api/v3/moviefile?movieId=61", "GET radarr4k.test/api/v3/moviefile?movieId=61",
             "DELETE radarr4k.test/api/v3/moviefile/611",
             "GET radarr4k.test/api/v3/movie/61", "PUT radarr4k.test/api/v3/movie/61?moveFiles=false",
-        ], h.Requests());
+        ], ByInstance(2, h.Requests()));
         Assert.True(File.Exists(h.Files[511].Path));
         Assert.False(File.Exists(h.Files[611].Path));
         Assert.Single(h.Of("radarr.test").MovieFiles);
@@ -97,15 +103,20 @@ public sealed class DeleteViaArrOwnershipTests(PostgresFixture postgres)
         await h.SetRemoveEntryAsync(h.RadarrId);
         await h.SetRemoveEntryAsync(h.Radarr4KId);
         var candidate = await h.CandidateAsync("dune", CleanupScope.Movie);
+        // Only the end of the caller leaves a call into an addon; the guard turns a throw into an outage.
+        using var server = new CancellationTokenSource();
         var crash = true;
         h.Of("radarr4k.test").Intercept = r =>
         {
             if (crash && r.Method == HttpMethod.Delete && r.Path == "/api/v3/movie/61")
-                throw new IOException("power cut after Radarr removed its entry");
+            {
+                server.Cancel();
+                throw new OperationCanceledException(server.Token);
+            }
             return null;
         };
 
-        await Assert.ThrowsAsync<IOException>(() => h.RunAsync(candidate, CleanupScope.Movie));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.RunAsync(candidate, CleanupScope.Movie, cancellationToken: server.Token));
 
         Assert.Equal(
         [
@@ -164,8 +175,8 @@ public sealed class DeleteViaArrOwnershipTests(PostgresFixture postgres)
         // Snapshot with the tie's episode files once per instance, the plan per instance, then each delete re-checks only its instance.
         Assert.Equal(
         [
-            "GET sonarr.test/api/v3/series", "GET sonarr4k.test/api/v3/series",
-            "GET sonarr.test/api/v3/episodefile?seriesId=71", "GET sonarr4k.test/api/v3/episodefile?seriesId=81",
+            "GET sonarr.test/api/v3/series", "GET sonarr.test/api/v3/episodefile?seriesId=71",
+            "GET sonarr4k.test/api/v3/series", "GET sonarr4k.test/api/v3/episodefile?seriesId=81",
             "GET sonarr.test/api/v3/episodefile?seriesId=71", "GET sonarr4k.test/api/v3/episodefile?seriesId=81",
             "GET sonarr.test/api/v3/episodefile?seriesId=71", "DELETE sonarr.test/api/v3/episodefile/711",
             "GET sonarr.test/api/v3/episodefile?seriesId=71", "DELETE sonarr.test/api/v3/episodefile/712",
@@ -173,7 +184,7 @@ public sealed class DeleteViaArrOwnershipTests(PostgresFixture postgres)
             "GET sonarr4k.test/api/v3/episodefile?seriesId=81", "DELETE sonarr4k.test/api/v3/episodefile/822",
             "GET sonarr.test/api/v3/series/71", "PUT sonarr.test/api/v3/series/71?moveFiles=false",
             "GET sonarr4k.test/api/v3/series/81", "PUT sonarr4k.test/api/v3/series/81?moveFiles=false",
-        ], h.Requests());
+        ], ByInstance(4, h.Requests()));
         var row = await h.CandidateRowAsync(candidate);
         Assert.Equal((CleanupCandidateState.Deleted, CleanupStep.Done, (string?)null), (row.State, row.Step, row.LastError));
         Assert.Equal(
@@ -182,7 +193,7 @@ public sealed class DeleteViaArrOwnershipTests(PostgresFixture postgres)
             (h.Files[821].FileId, 821, h.Sonarr4KId, 81), (h.Files[822].FileId, 822, h.Sonarr4KId, 81),
         ], Deleted(row));
         var open = Assert.Single(await h.DutiesAsync());
-        Assert.Equal((h.Sonarr4KId, ArrUnmonitorKind.Series, new ArrUnmonitorIds(SeriesId: 81).Write()), (open.ServiceId, ArrActionKinds.TryParse(open.ActionKind, out var openKind) ? openKind : (ArrUnmonitorKind?)null, open.Payload));
+        Assert.Equal((h.Sonarr4KId, ArrRows.UnmonitorSeries, """{"seriesId":81}"""), (open.ServiceId, open.ActionKind, open.Payload));
         var audit = Assert.Single(await h.AuditAsync(CleanupAuditAction.Unmonitored));
         Assert.Equal((h.SonarrId.ToString("D"), "Series"), (Instance(audit), (string?)JsonNode.Parse(audit.Detail)!["kind"]));
         Assert.False((bool)h.Of("sonarr.test").Series[0]!["monitored"]!);
@@ -207,7 +218,7 @@ public sealed class DeleteViaArrOwnershipTests(PostgresFixture postgres)
 
         // 511 is Radarr's by an exact file match, but the snapshot is incomplete: never act on it (D145).
         Assert.Equal((false, CleanupErrors.ArrUnavailable), (result.Succeeded, result.FailedCode));
-        Assert.Equal(["GET radarr.test/api/v3/movie", "GET radarr4k.test/api/v3/movie"], h.Requests());
+        Assert.Equal(["GET radarr.test/api/v3/movie", "GET radarr4k.test/api/v3/movie"], ByInstance(2, h.Requests()));
         Assert.DoesNotContain(h.Arr.Log, r => r.Method == HttpMethod.Delete);
         Assert.True(File.Exists(h.Files[511].Path));
         var row = await h.CandidateRowAsync(candidate);

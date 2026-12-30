@@ -3,6 +3,7 @@
        ProjectReference with FirstPartyBundle="true" is packed into TestFirstPartyBundle.Default:
        <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/<Addon>/<Addon>.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" /> -->
   <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Snugshelf.Addons.Arr/Snugshelf.Addons.Arr.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Snugshelf.Addons.Nfo/Snugshelf.Addons.Nfo.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Snugshelf.Addons.Tmdb/Snugshelf.Addons.Tmdb.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" />

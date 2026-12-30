@@ -18,8 +18,8 @@ using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.Data.LiveTv;
 using Snugshelf.Data.Security;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.Server.Addons.FirstParty;
+using Snugshelf.Server.Api.Arr;
 using Snugshelf.Server.Configuration;
 using Snugshelf.Server.Http;
 
@@ -466,8 +466,15 @@ public sealed partial class LibraryService(
         isAdmin ? library.DeletingAt : null,
         isAdmin && deleteJobs.TryGetValue(library.Id, out var jobId) ? jobId : null,
         ParseSettings(library.Settings) ?? [],
-        ArrKinds.ForContent(libraryTypes.ContentKindOf(library.Type)),
+        ArrKindOf(libraryTypes.ContentKindOf(library.Type)),
         libraryTypes.IsRegistered(library.Type));
+
+    private static ArrKind? ArrKindOf(ContentKind? content) => content switch
+    {
+        ContentKind.Movie => ArrKind.Radarr,
+        ContentKind.Series => ArrKind.Sonarr,
+        _ => null,
+    };
 
     [GeneratedRegex("^[A-Z]{2}$")]
     private static partial Regex CountryPattern();

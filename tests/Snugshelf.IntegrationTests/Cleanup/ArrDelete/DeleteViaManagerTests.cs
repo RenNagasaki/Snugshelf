@@ -8,7 +8,6 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.Server.Api;
 
 namespace Snugshelf.IntegrationTests.Cleanup.ArrDelete;
@@ -120,11 +119,10 @@ public sealed class DeleteViaManagerTests(PostgresFixture postgres)
         var duties = (await h.DutiesAsync()).OrderBy(d => d.Payload, StringComparer.Ordinal).ToList();
         Assert.Equal(
             [
-                (h.SonarrId, "unmonitor-episode", new ArrUnmonitorIds(SeriesId: 41, EpisodeIds: [4101])),
-                (h.SonarrId, "unmonitor-episode", new ArrUnmonitorIds(SeriesId: 41, EpisodeIds: [4201])),
+                (h.SonarrId, "unmonitor-episode", """{"seriesId":41,"episodeIds":[4101]}"""),
+                (h.SonarrId, "unmonitor-episode", """{"seriesId":41,"episodeIds":[4201]}"""),
             ],
-            duties.Select(d => (d.ServiceId, d.ActionKind, ArrUnmonitorIds.Parse(d.Payload))),
-            UnmonitorComparer.Instance);
+            duties.Select(d => (d.ServiceId, d.ActionKind, d.Payload)));
         Assert.Equal(candidates.Select(c => (Guid?)c.Id).Order(), duties.Select(d => d.CandidateId).Order());
 
         // The next unmonitor succeeds: the duties go, the audit names the old kind.
@@ -138,16 +136,5 @@ public sealed class DeleteViaManagerTests(PostgresFixture postgres)
             ((string?)JsonNode.Parse(a.Detail)!["arrInstanceId"], (string?)JsonNode.Parse(a.Detail)!["kind"])));
         Assert.DoesNotContain(h.Writes(), w => w.StartsWith("radarr", StringComparison.Ordinal));
         ArrD20.AssertNeverDeletesEntriesWithFiles(h.Arr.Log);
-    }
-
-    private sealed class UnmonitorComparer : IEqualityComparer<(Guid, string, ArrUnmonitorIds?)>
-    {
-        public static readonly UnmonitorComparer Instance = new();
-
-        public bool Equals((Guid, string, ArrUnmonitorIds?) x, (Guid, string, ArrUnmonitorIds?) y) =>
-            x.Item1 == y.Item1 && x.Item2 == y.Item2 && x.Item3 is { } a && y.Item3 is { } b
-            && (a.MovieId, a.SeriesId, a.SeasonNumber) == (b.MovieId, b.SeriesId, b.SeasonNumber) && (a.EpisodeIds ?? []).SequenceEqual(b.EpisodeIds ?? []);
-
-        public int GetHashCode((Guid, string, ArrUnmonitorIds?) obj) => HashCode.Combine(obj.Item1, obj.Item2);
     }
 }

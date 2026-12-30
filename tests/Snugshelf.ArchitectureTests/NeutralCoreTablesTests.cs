@@ -52,7 +52,7 @@ public sealed partial class NeutralCoreTablesTests
 
     [Theory]
     [InlineData("src/Snugshelf.Core/Entities/ExternalService.cs", true)]
-    [InlineData("src/Snugshelf.Integrations/Arr/ArrSecrets.cs", true)]
+    [InlineData("src/Snugshelf.Integrations/Sync/HoldingsSync.cs", true)]
     [InlineData("src/Snugshelf.Data.Postgres/Migrations/20261218164900_NeutralCoreTables.cs", false)]
     [InlineData("src/Snugshelf.Data.Sqlite/Migrations/SnugshelfDbContextModelSnapshot.cs", false)]
     [InlineData("src/Snugshelf.Server/obj/Debug/net10.0/Generated.cs", false)]

@@ -59,6 +59,7 @@
   <!-- First-party bundle (D175): FirstPartyAddon items are packed into addons/first-party/ of the build and publish
        output. An addon project is listed here and never referenced as a project. -->
   <ItemGroup>
+    <FirstPartyAddon Include="../Snugshelf.Addons.Arr/Snugshelf.Addons.Arr.csproj" />
     <FirstPartyAddon Include="../Snugshelf.Addons.Nfo/Snugshelf.Addons.Nfo.csproj" />
     <FirstPartyAddon Include="../Snugshelf.Addons.Tmdb/Snugshelf.Addons.Tmdb.csproj" />
     <FirstPartyAddon Include="../Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj" />

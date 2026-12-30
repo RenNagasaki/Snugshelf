@@ -176,8 +176,8 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
                 new ItemCollection { ItemId = movie.Id, CollectionId = personal.Id, AddedByUserId = gone });
             db.ItemReviews.AddRange(Review(gone, movie.Id, "gone", DateTimeOffset.UtcNow), Review(other, movie.Id, "stays", DateTimeOffset.UtcNow));
             db.Recommendations.AddRange(
-                new Recommendation { FromUserId = gone, ToUserId = other, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "1", CreatedAt = DateTimeOffset.UtcNow },
-                new Recommendation { FromUserId = other, ToUserId = gone, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "2", CreatedAt = DateTimeOffset.UtcNow });
+                new Recommendation { FromUserId = gone, ToUserId = other, Kind = DiscoverKind.Movie, CatalogueProvider = "tmdb", CatalogueKey = "1", CreatedAt = DateTimeOffset.UtcNow },
+                new Recommendation { FromUserId = other, ToUserId = gone, Kind = DiscoverKind.Movie, CatalogueProvider = "tmdb", CatalogueKey = "2", CreatedAt = DateTimeOffset.UtcNow });
             db.UserNotifications.AddRange(
                 new UserNotification { UserId = gone, Kind = "recommendation", DedupeKey = "a", CreatedAt = DateTimeOffset.UtcNow },
                 new UserNotification { UserId = other, Kind = "recommendation", DedupeKey = "a", CreatedAt = DateTimeOffset.UtcNow });
@@ -233,7 +233,7 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
         var youtube = await CreateYouTubeLibraryAsync(host);
         var user = await host.AddUserAsync();
         await AddLinkRowsAsync(host, user);
-        var tmdb = new Collection { Name = "Saga", NameKey = "saga", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "10" };
+        var tmdb = new Collection { Name = "Saga", NameKey = "saga", ProviderId = "tmdb", ProviderKey = "10" };
         var manual = new Collection { Name = "Manual", NameKey = "manual", Kind = CollectionKind.Manual, LibraryId = library.Id, CreatedAt = DateTimeOffset.UtcNow };
         var smart = new Collection { Name = "Smart", NameKey = "smart", Kind = CollectionKind.Smart, LibraryId = library.Id, FilterJson = "{}", CreatedAt = DateTimeOffset.UtcNow };
         var elsewhere = new Collection { Name = "Elsewhere", NameKey = "elsewhere", Kind = CollectionKind.Manual, LibraryId = other.Id, CreatedAt = DateTimeOffset.UtcNow };
@@ -278,12 +278,12 @@ public sealed class SocialRowsTests(PostgresFixture postgres)
             db.Collections.AddRange(mine, theirs);
             db.ItemCollections.Add(new ItemCollection { ItemId = movie.Id, CollectionId = mine.Id, Position = 1 });
             db.ItemReviews.AddRange(Review(user, movie.Id, "mine", DateTimeOffset.UtcNow), Review(other, movie.Id, "theirs", DateTimeOffset.UtcNow));
-            db.Recommendations.Add(new Recommendation { FromUserId = other, ToUserId = user, Kind = DiscoverKind.Show, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "603", CreatedAt = DateTimeOffset.UtcNow });
+            db.Recommendations.Add(new Recommendation { FromUserId = other, ToUserId = user, Kind = DiscoverKind.Show, CatalogueProvider = "tmdb", CatalogueKey = "603", CreatedAt = DateTimeOffset.UtcNow });
             db.UserNotifications.AddRange(
                 new UserNotification
                 {
                     UserId = user, Kind = "recommendation", DedupeKey = "a", CreatedAt = DateTimeOffset.UtcNow, TargetKind = DiscoverKind.Movie,
-                    TargetCatalogueProvider = TransitionalCatalogue.TmdbProviderId, TargetCatalogueKey = "603",
+                    TargetCatalogueProvider = "tmdb", TargetCatalogueKey = "603",
                 },
                 new UserNotification { UserId = user, Kind = "request-available", DedupeKey = "c", CreatedAt = DateTimeOffset.UtcNow.AddSeconds(1) },
                 new UserNotification { UserId = user, Kind = "recommendation", DedupeKey = "b", CreatedAt = DateTimeOffset.UtcNow, DeletedAt = DateTimeOffset.UtcNow },

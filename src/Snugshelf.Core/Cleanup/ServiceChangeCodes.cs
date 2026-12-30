@@ -4,8 +4,8 @@ namespace Snugshelf.Core.Cleanup;
 public static class ServiceChangeCodes
 {
     /// <summary>
-    /// The service cannot be deleted while an <c>Executing</c> candidate has a file deleted through it. The stored value
-    /// stays the *arr code until the first-party plan renames it.
+    /// The service cannot be deleted while an <c>Executing</c> candidate has a file deleted through it. The value is a
+    /// public code of the *arr operations and stays.
     /// </summary>
     public const string InstanceBusy = "arr.instance_busy";
 }

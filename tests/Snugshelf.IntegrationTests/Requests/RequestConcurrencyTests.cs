@@ -129,7 +129,7 @@ public sealed class RequestConcurrencyTests(PostgresFixture postgres)
         rig.Arr.Log.Clear();
 
         var failed = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(user, Movie("603")));
-        Assert.Equal((MediaRequestStatus.Failed, RequestErrors.ArrUnreachable), (failed.Status, failed.FailureCode));
+        Assert.Equal((MediaRequestStatus.Failed, ArrSeam.SendUnreachable), (failed.Status, failed.FailureCode));
 
         rig.Arr.DownHosts.Clear();
         scenario.Intercept = null;

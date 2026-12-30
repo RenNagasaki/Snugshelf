@@ -142,6 +142,21 @@ test('Edit: rename with an empty API key field keeps the instance and its mappin
   await again.getByRole('button', { name: 'Cancel' }).click();
 });
 
+test('Addon off: the page says so without an error and offers no new instance', async () => {
+  const list = '**/api/v1/integrations/arr';
+  await page.route(list, (route) =>
+    route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ status: 404, code: 'addon.not_found', title: 'Not Found' }) }),
+  );
+  await page.reload();
+  await expect(page.getByText('The addon for Sonarr and Radarr is disabled or missing.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add instance' })).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expectNoAxeViolations(page);
+  await page.unroute(list);
+  await page.reload();
+  await expect(page.getByRole('article', { name: renamed, exact: true })).toBeVisible();
+});
+
 test('Delete: confirmed, the card is gone after a reload', async () => {
   await page.getByRole('button', { name: `Delete: ${renamed}`, exact: true }).click();
   await saved(page, () => page.getByRole('button', { name: `Delete ${renamed} for good`, exact: true }).click());

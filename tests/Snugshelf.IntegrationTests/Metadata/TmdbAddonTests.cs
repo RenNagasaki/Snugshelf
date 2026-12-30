@@ -52,7 +52,7 @@ public sealed class TmdbAddonTests(PostgresFixture postgres)
         var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var movie = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Film");
         await using var db = await host.ContextAsync();
-        db.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = TransitionalCatalogue.TmdbProviderId, Value = "603" });
+        db.ExternalIds.Add(new ExternalId { ItemId = movie.Id, Provider = "tmdb", Value = "603" });
         await db.SaveChangesAsync(Ct);
         return (library.Id, movie);
     }

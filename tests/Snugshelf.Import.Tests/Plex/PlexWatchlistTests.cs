@@ -37,7 +37,7 @@ public sealed class PlexWatchlistTests
     private static CatalogueProviderRegistry TmdbCatalogue()
     {
         var registry = new CatalogueProviderRegistry();
-        registry.Freeze([new CatalogueProviderInfo(TransitionalCatalogue.TmdbProviderId, null, key => key.All(char.IsAsciiDigit))]);
+        registry.Freeze([new CatalogueProviderInfo("tmdb", null, key => key.All(char.IsAsciiDigit))]);
         return registry;
     }
 
@@ -101,7 +101,7 @@ public sealed class PlexWatchlistTests
         var show = read.Entries[1];
         Assert.Equal(DiscoverKind.Show, show.Kind);
         Assert.Equal(["9001", "9002"], show.ExternalIds.Where(i => i.Provider == "tvdb").Select(i => i.Value));
-        Assert.Equal(TransitionalCatalogue.Tmdb("902"), show.CatalogueId(Catalogue));
+        Assert.Equal(CatalogueId.Create("tmdb", "902"), show.CatalogueId(Catalogue));
         Assert.Null(show.AddedAt);
         Assert.All(server.Requests.Where(r => r.Host != PlexFakeServer.Url.Host), r => Assert.Equal(OwnerToken, r.Token));
     }

@@ -67,12 +67,13 @@ flowchart LR
 - **Metadata** (`src/Snugshelf.Metadata/`): refresh and Discover over the providers of the addons, images, items API, hard deletion, age rating, home hubs.
 - **Streaming** (`src/Snugshelf.Streaming/`): playback decision, sessions, remux/transcode to HLS, subtitles, progress, trickplay.
 - **Cleanup** (`src/Snugshelf.Cleanup/`): deletion rules, candidates, runs, keep marks, trash, deletion via Sonarr/Radarr.
-- **Integrations** (`src/Snugshelf.Integrations/`): Sonarr/Radarr instances, request targets, webhook, path mapping, requests (service, sender, sync timers `request-sync` and `arr-library-sync`, D148).
+- **Integrations** (`src/Snugshelf.Integrations/`): requests (service, sync timers `request-sync` and `arr-library-sync`, D148), path mapping, manager events, feed flow.
 - **Import** (`src/Snugshelf.Import/`): watch history import from sources behind `IWatchHistorySource` (Plex first), matching, merge.
 - **Addon contract** (`src/Snugshelf.Addons.Abstractions/`): the contract addons build against (D159, created by D160), own version, no reference into the solution; tables `AddonState`/`AddonData` in Data.
 - **Video addon** (`src/Snugshelf.Addons.Video/`): first-party addon `snugshelf.video` with the library types movies, shows and clips, their name parsers, item views and the theme source tvthemes (D176); references only the addon contract, packed into the image by the server build.
 - **YouTube addon** (`src/Snugshelf.Addons.YouTube/`): first-party addon `snugshelf.youtube` with the library type `youtube`, the per-user account link, live reads, views, feed job and notifications (D164, D178); same packaging.
 - **TMDB addon** (`src/Snugshelf.Addons.Tmdb/`): first-party addon `snugshelf.tmdb`, the TMDB metadata and catalogue provider with the AniList season list and its id mapping job; **NFO addon** (`src/Snugshelf.Addons.Nfo/`): first-party addon `snugshelf.nfo`, metadata and artwork from local files.
+- **Sonarr and Radarr addon** (`src/Snugshelf.Addons.Arr/`): first-party addon `snugshelf.arr`, request backends and media managers for Sonarr and Radarr with instances, request targets, ownership, deletion, added dates and webhook (D180).
 - **Server** (`src/Snugshelf.Server/`): ASP.NET host with endpoints, auth, keys, SSE, jobs, backup/restore, CLI, the built WebUI.
 - **WebUI** (`web/`): React and TypeScript app on the public API, areas per route, German and English locales.
 - **Tests** (`tests/`): one test project per source project, `Snugshelf.IntegrationTests` on both databases, `Snugshelf.ArchitectureTests` for layering.
@@ -108,8 +109,8 @@ flowchart LR
 | TMDB (metadata, catalogue lists), NFO files | `src/Snugshelf.Addons.Tmdb/`, `src/Snugshelf.Addons.Nfo/` |
 | Playback decision, sessions, transcode, progress | `src/Snugshelf.Streaming/` |
 | Deletion rules, candidates, actions | `src/Snugshelf.Cleanup/` |
-| Sonarr/Radarr | `src/Snugshelf.Integrations/Arr/` |
-| Requests: service, sending, sync | `src/Snugshelf.Integrations/Requests/`, `src/Snugshelf.Integrations/Arr/ArrRequestSender.cs`, `src/Snugshelf.Integrations/Sync/` |
+| Sonarr/Radarr | `src/Snugshelf.Addons.Arr/`, declared operations `src/Snugshelf.Server/Api/Arr/` |
+| Requests: service, sending, sync | `src/Snugshelf.Integrations/Requests/`, `src/Snugshelf.Addons.Arr/Requests/ArrRequestSender.cs`, `src/Snugshelf.Integrations/Sync/` |
 | Request rules and contracts | `src/Snugshelf.Core/Requests/` |
 | Discover detail, availability per quality, request titles | `src/Snugshelf.Metadata/Discover/` |
 | Request endpoints | `src/Snugshelf.Server/Api/RequestEndpoints.cs` |

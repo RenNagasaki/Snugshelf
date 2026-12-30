@@ -2,37 +2,24 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Paths;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data.Integrations;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.Integrations.Feeds.Fetch;
 using Snugshelf.Integrations.Feeds.Follows;
+using Snugshelf.Integrations.Paths;
 using Snugshelf.Integrations.Requests;
 using Snugshelf.Integrations.Sync;
 
 namespace Snugshelf.Integrations;
 
 /// <summary>
-/// DI of the module <c>Integrations</c>: *arr instances and API client, <see cref="IPathMapper"/>, <see cref="IArrDateAdded"/>,
-/// the built-in request backend and media manager, request and holdings sync, the *arr webhook and the feed flow
-/// (contract 1.6.0; the guarded feed sources <c>Feeds/Registries/IFeedSources</c> come from the addon host). The endpoints live in
-/// <c>Server/Api/ArrEndpoints</c>; the webhook reports through <c>IServiceEventsFactory</c> and the partial scan debouncer,
-/// both registered by the addon host (decision 9).
+/// DI of the module <c>Integrations</c>: <see cref="IPathMapper"/> (the watch history import maps paths with it), the request
+/// workflow, request and holdings sync and the feed flow (contract 1.6.0). Request backends, media managers and feed sources
+/// come from addons through the addon host.
 /// </summary>
 public static class IntegrationsModule
 {
     public static IServiceCollection AddSnugshelfIntegrations(this IServiceCollection services)
     {
-        services.AddHttpClient(ArrApi.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(100));
-        services.AddSingleton<IPathMapper, ArrPathMapper>();
-        services.AddSingleton<ArrSecrets>();
-        services.AddSingleton<ArrApi>();
-        services.AddSingleton<ArrInstanceConnections>();
-        services.AddSingleton<ArrLibraryFolders>();
-        services.AddSingleton<ArrEntryLoader>();
-        services.AddSingleton<IArrOwnership, ArrOwnershipService>();
-        services.AddSingleton<ArrInstanceService>();
-        services.AddSingleton<IArrDateAdded, ArrDateAdded>();
-        services.AddSingleton<IArrClient, ArrClient>();
-        services.AddSingleton<ArrWebhookReceiver>();
+        services.AddSingleton<IPathMapper, PathMapper>();
         services.AddSnugshelfRequestSending();
         services.AddSnugshelfLibrarySync();
         services.AddFeedFollows();
@@ -41,7 +28,7 @@ public static class IntegrationsModule
     }
 
     /// <summary>
-    /// Requests (D146): the request service, sender, queue downloads and the timer <c>request-sync</c>.
+    /// Requests (D146): the request service, queue downloads and the timer <c>request-sync</c>.
     /// </summary>
     private static IServiceCollection AddSnugshelfRequestSending(this IServiceCollection services)
     {
@@ -51,8 +38,6 @@ public static class IntegrationsModule
         services.AddRequestBackendStates();
         services.AddHeldTitles();
         services.AddOptions<RequestSyncOptions>();
-        services.AddArrRequestBackend();
-        services.AddArrMediaManager();
         services.AddSingleton<RequestDownloadStore>();
         services.AddSingleton<IRequestDownloads>(sp => sp.GetRequiredService<RequestDownloadStore>());
         services.AddSingleton<RequestSync>();

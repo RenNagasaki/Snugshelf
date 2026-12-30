@@ -22,11 +22,6 @@ public sealed class RequestSyncOptions
 
     /// <summary>TMDB refresh of aired episodes for a season without any.</summary>
     public TimeSpan AiredRefresh { get; set; } = TimeSpan.FromDays(1);
-
-    public int QueuePageSize { get; set; } = 100;
-
-    /// <summary>Up to this many entry ids go into the queue filter; above it the whole queue is read.</summary>
-    public int QueueFilterLimit { get; set; } = 100;
 }
 
 /// <summary>

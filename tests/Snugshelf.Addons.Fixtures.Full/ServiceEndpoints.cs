@@ -10,7 +10,8 @@ namespace Snugshelf.Addons.Fixtures.Full;
 
 /// <summary>
 /// Registers <c>bookshop</c> and <c>vault</c> and the admin endpoints the service tests drive: services and targets through
-/// <see cref="IAddonServices"/> (a refusal answers its <see cref="AddonServiceCodes"/> code), the webhook secret, and
+/// <see cref="IAddonServices"/> (a refusal answers its <see cref="AddonServiceCodes"/> code, with the refused code and the
+/// pending actions in the detail), the webhook secret (with <c>?audited=true</c> under the addon's own audit kind), and
 /// <c>PUT state</c>, which replaces each part of <see cref="ServiceStateWrite"/> present in the body.
 /// </summary>
 public static class ServiceEndpoints
@@ -18,11 +19,12 @@ public static class ServiceEndpoints
     internal static void Register(IAddonBuilder builder)
     {
         builder.Services.AddSingleton<ServiceModes>();
+        builder.Services.AddSingleton(BookshopOptions.Of(builder.Context.Folder));
         builder.AddRequestBackend<BookshopBackend>(BookshopBackend.Kind);
         builder.AddMediaManager<VaultManager>(VaultManager.Kind);
 
         builder.MapPost("services", AddonEndpointPolicy.Admin, AddonRateLimit.Api, CreateServiceAsync)
-            .Accepts<ServiceCreate>().Produces<ServiceRecord>(201);
+            .Accepts<ServiceCreate>().Produces<ServiceCreatedView>(201);
         builder.MapPost("services/{id}/targets", AddonEndpointPolicy.Admin, AddonRateLimit.Api, CreateTargetAsync)
             .Accepts<ServiceTargetCreate>().Produces<ServiceTargetRecord>(201);
         builder.MapPost("services/{id}/webhook-secret", AddonEndpointPolicy.Admin, AddonRateLimit.Api, IssueWebhookSecretAsync)
@@ -32,13 +34,24 @@ public static class ServiceEndpoints
 
     private static IAddonServices Services(AddonRequest request) => request.Services.GetRequiredService<IAddonServices>();
 
+    private static ServiceSecretAudit Audit(AddonRequest request) => new(FullAddon.ServiceSecretAuditKind, request.UserId);
+
     private static async Task<AddonResult> CreateServiceAsync(AddonRequest request)
     {
         var body = await request.ReadJsonAsync<ServiceCreate>();
         if (body is null)
             return AddonResult.Problem("invalid_request", 400, "A body { kind, name, baseUrl, settings, secret } is required.");
-        return await GuardAsync(async () => AddonResult.Json(await Services(request).CreateAsync(
-            new ServiceInput(body.Kind, body.Name, body.BaseUrl, body.Settings.GetRawText(), body.Secret), request.RequestAborted), 201));
+        var input = new ServiceInput(body.Kind, body.Name, body.BaseUrl, body.Settings.GetRawText(), body.Secret);
+        return await GuardAsync(async () =>
+        {
+            if (!body.WithWebhookSecret)
+            {
+                var service = await Services(request).CreateAsync(input, request.RequestAborted);
+                return AddonResult.Json(new ServiceCreatedView(service.Id, service, null), 201);
+            }
+            var created = await Services(request).CreateAsync(input, Audit(request), request.RequestAborted);
+            return AddonResult.Json(new ServiceCreatedView(created.Service.Id, created.Service, created.WebhookSecret), 201);
+        });
     }
 
     private static async Task<AddonResult> CreateTargetAsync(AddonRequest request)
@@ -56,8 +69,9 @@ public static class ServiceEndpoints
     {
         if (!Guid.TryParse(request.RouteValues["id"], out var serviceId))
             return AddonResult.Problem("invalid_request", 400, "The service id is not a GUID.");
-        return await GuardAsync(async () =>
-            AddonResult.Json(new WebhookSecretIssued(await Services(request).IssueWebhookSecretAsync(serviceId, request.RequestAborted))));
+        return await GuardAsync(async () => AddonResult.Json(new WebhookSecretIssued(request.GetQuery("audited") == "true"
+            ? await Services(request).IssueWebhookSecretAsync(serviceId, Audit(request), request.RequestAborted)
+            : await Services(request).IssueWebhookSecretAsync(serviceId, request.RequestAborted))));
     }
 
     private static async Task<AddonResult> PutStateAsync(AddonRequest request)
@@ -107,7 +121,7 @@ public static class ServiceEndpoints
             return "The progress lies outside 0 to 1.";
         if (write.Modes?.FirstOrDefault(m => !ServiceModes.Allows(m.Key, m.Value)) is { Key: not null } mode)
             return $"'{mode.Key}' -> '{mode.Value}' is not a member ({string.Join(", ", ServiceModes.Members.Order(StringComparer.Ordinal))}) "
-                + $"with a mode ({string.Join(", ", ServiceModes.ModeNames.Order(StringComparer.Ordinal))}; "
+                + $"with a mode ({string.Join(", ", ServiceModes.ModeNames.Order(StringComparer.Ordinal))}, {ServiceModes.AfterPrefix}<seconds>; "
                 + $"{ServiceModes.BadEngine} only on {FullFeedSource.PlayMember}, {ServiceModes.Invalid} only on {FullFeedSource.ResolveMember}).";
         return null;
     }
@@ -126,14 +140,19 @@ public static class ServiceEndpoints
                 AddonServiceCodes.Conflict or AddonServiceCodes.Busy => 409,
                 _ => 400,
             };
-            return AddonResult.Problem(e.Code, status, e.Message);
+            var refused = e.RefusedCode is { } code ? $" [{code}{(e.PendingActions is { } pending ? $": {pending}" : "")}]" : "";
+            return AddonResult.Problem(e.Code, status, e.Message + refused);
         }
     }
 }
 
 /// <param name="Settings">The service settings JSON (<c>bookshop</c>: any object; <c>vault</c>: <c>{ "roots": [...], "removeEntry": bool }</c>).</param>
 /// <param name="Secret">The service secret, stored encrypted by the host.</param>
-public sealed record ServiceCreate(string Kind, string Name, string BaseUrl, JsonElement Settings, string? Secret);
+/// <param name="WithWebhookSecret">Creates the webhook secret and its audit entry in the same transaction.</param>
+public sealed record ServiceCreate(string Kind, string Name, string BaseUrl, JsonElement Settings, string? Secret, bool WithWebhookSecret = false);
+
+/// <param name="WebhookSecret">The webhook secret in plain text when it was asked for, else <c>null</c>.</param>
+public sealed record ServiceCreatedView(Guid Id, ServiceRecord Service, string? WebhookSecret);
 
 /// <param name="Settings">The target settings JSON, for <c>bookshop</c> <c>{ "shelf": "&lt;name&gt;" }</c>.</param>
 public sealed record ServiceTargetCreate(string ContentKind, string Name, string Quality, bool IsDefault, JsonElement Settings);

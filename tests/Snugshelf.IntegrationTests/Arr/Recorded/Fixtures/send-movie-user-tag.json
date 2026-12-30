@@ -1,0 +1,53 @@
+{
+  "radarr.test": [
+    {
+      "method": "GET",
+      "path": "/api/v3/movie",
+      "query": "?tmdbId=438631",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/tag",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v3/tag",
+      "query": "",
+      "body": {
+        "label": "snugshelf-jane-doe-0000c0de"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/movie/lookup/tmdb",
+      "query": "?tmdbId=438631",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v3/movie",
+      "query": "",
+      "body": {
+        "title": "Movie 438631",
+        "tmdbId": 438631,
+        "year": 2020,
+        "titleSlug": "438631",
+        "images": [],
+        "qualityProfileId": 6,
+        "rootFolderPath": "/movies",
+        "tags": [
+          3,
+          6
+        ],
+        "minimumAvailability": "inCinemas",
+        "monitored": true,
+        "addOptions": {
+          "searchForMovie": true
+        }
+      }
+    }
+  ]
+}

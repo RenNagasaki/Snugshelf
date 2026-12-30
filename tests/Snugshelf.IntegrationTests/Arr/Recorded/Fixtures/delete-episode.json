@@ -1,0 +1,51 @@
+{
+  "sonarr.test": [
+    {
+      "method": "GET",
+      "path": "/api/v3/series",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/episodefile",
+      "query": "?seriesId=41",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/episode",
+      "query": "?seriesId=41",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/episodefile",
+      "query": "?seriesId=41",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/episode",
+      "query": "?seriesId=41",
+      "body": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v3/episodefile/411",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v3/episode/monitor",
+      "query": "",
+      "body": {
+        "episodeIds": [
+          4101
+        ],
+        "monitored": false
+      }
+    }
+  ]
+}

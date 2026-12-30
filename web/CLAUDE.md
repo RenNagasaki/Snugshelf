@@ -61,3 +61,4 @@ In `e2e/CLAUDE.md` > "E2E on the item data" (moved 2026-12-18, size budget).
 ## Cross-cutting
 
 - Core rules of the project (API-first, D16, names D5, secrets hook): `src/CLAUDE.md`, read before any work.
+- **Addon off (D180):** `isAddonOff(error)` in `src/api/problem.ts` is the one check for 404 `addon.not_found`; apply it to a query's `failureReason`, so the state shows before the retry. Every other error stays an error.

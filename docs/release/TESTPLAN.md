@@ -320,7 +320,7 @@ Who reads and writes what from the rollout on. There is no Snugshelf "old" (empt
 | Snugshelf -> media | all library folders (scan, ffprobe, playback) | nothing: mounts read-only, file actions cannot be armed there | `LibraryFileSystemTests.Arming_checks_every_folder_for_both_file_actions` | First scan and ffprobe read from the same disks as Plex: start the first scan outside peak hours |
 | Snugshelf -> Plex | libraries, history, `/status/sessions`, accounts via plex.tv, only `GET` | nothing | `PlexReadOnlyTests` (section 5, not yet run on the state) | The Plex token has full rights, Snugshelf stores it. Before creating the source the test must be green in the pipeline of the candidate |
 | Plex -> media | as before | as before | - | `.snugshelf-trash` appears only with `MoveToTrash`, never in DryRun |
-| Snugshelf -> Sonarr/Radarr | `dateAdded`, files, `monitored`, one bulk list per instance for ownership (D145), profiles, root folders and tags for request targets, lookup and the download queue for requests (D146) | `DeleteViaArr` and unmonitor (`Cleanup/Actions/DeleteViaManager` through the built-in *arr media manager, D170) through the owning instance, never in DryRun; for approved requests only: add, field-level monitor/profile edits (`movie/editor`, `series/editor`, `seasonpass`, `episode/monitor`), searches and tags (`ArrRequestSender`) | `ArrTests.Client_reads_files_monitored_state_and_finds_entries_without_writing`, `ArrRequestSenderTests` and `RequestConcurrencyTests` (exact request logs per send), `CleanupRunnerTests.A_dry_run_records_run_items_and_creates_no_candidate`, `DeleteViaArrOwnershipTests.A_version_in_a_shared_folder_is_deleted_and_unmonitored_only_through_its_owner` | Arming is one click. After every rollout check that all rules are in DryRun (section 6) |
+| Snugshelf -> Sonarr/Radarr | `dateAdded`, files, `monitored`, one bulk list per instance for ownership (D145), profiles, root folders and tags for request targets, lookup and the download queue for requests (D146) | `DeleteViaArr` and unmonitor (`Cleanup/Actions/DeleteViaManager` through the media manager of the addon `snugshelf.arr`, D170, D180) through the owning instance, never in DryRun; for approved requests only: add, field-level monitor/profile edits (`movie/editor`, `series/editor`, `seasonpass`, `episode/monitor`), searches and tags (`ArrRequestSender`) | `ArrTests.Files_and_monitored_states_of_an_entry_are_read_without_writing`, `ArrRequestSenderTests` and `RequestConcurrencyTests` (exact request logs per send), `CleanupRunnerTests.A_dry_run_records_run_items_and_creates_no_candidate`, `DeleteViaArrOwnershipTests.A_version_in_a_shared_folder_is_deleted_and_unmonitored_only_through_its_owner` | Arming is one click. After every rollout check that all rules are in DryRun (section 6) |
 | Sonarr/Radarr -> Snugshelf | - | webhook (in addition to the Plex connector) | `ArrTests.Twenty_webhooks_become_one_partial_scan_and_paths_outside_are_ignored` | If Snugshelf is not reachable, *arr reports the connector as faulty. This does not touch the Plex connector (check by hand when creating it) |
 | existing deletion tool -> media | - | keeps deleting | Scan: `CleanupScanTests.Self_deleted_files_are_removed_at_once_without_mass_loss`, `ScanTests.Mass_loss_aborts_the_scan_without_any_change` | Snugshelf sees deletions as `MissingSince`. A large wave of deletions can trigger the mass-loss protection (scan aborts without change, admin notice) |
 | GPU | - | NVENC sessions | by hand only (section 4) | Shared session limit: Snugshelf falls back to software and then occupies CPU that Plex lacks. Set `MaxTranscodes` low |
@@ -896,7 +896,7 @@ Items per acceptance criterion of the work package:
 - [ ] Loader: `Addons/ServiceLoaderTests`, `Addons/ServiceRegistryTests` green on both providers on the plan branch
 - [ ] `IAddonServices`: `Addons/AddonServicesTests` (own rows only, points, secret, participants, default targets, delete refused with pending actions) green on both providers on the plan branch
 - [ ] Webhook route: `Addons/AddonWebhookTests`, `Addons/MediaManagerTests.The_vault_webhook_hands_the_body_to_the_addon_and_queues_one_debounced_partial_scan`, `Addons/MediaManagerTests.Webhook_refusals_of_the_vault_answer_their_codes_and_a_throwing_handler_answers_204_with_one_notice` green on both providers on the plan branch
-- [ ] No core consumer uses an *arr type: `ArchitectureTests/ManagerLiterals` (with negative control), `ArchitectureTests/Layering` green on the plan branch
+- [ ] No core consumer uses an *arr type: `ArchitectureTests/ManagerLiterals` (`ManagerMentions` since D180) (with negative control), `ArchitectureTests/Layering` green on the plan branch
 - [ ] Migration: `Migrations/ManagerEntryKeysMigrationTests` green on both providers on the plan branch
 - [ ] *arr through the contract: `IntegrationTests` `Arr`, `Cleanup` (with `ArrDelete`), `Requests`, `Metadata/DiscoverTests`, `Scanning`, `Views/Routes/Browse/DiscoverViewTests`, `Integrations.Tests`, `Cleanup.Tests` green on both providers on the plan branch; the changed expectations listed in D170
 - [ ] Fixture backend `bookshop`: `Addons/RequestBackendTests` green on both providers on the plan branch
@@ -964,7 +964,7 @@ Items per acceptance criterion of the work package:
 - [ ] Feed retention, export, user deletion: `Feeds/FeedFetchTests` retention cases, `Feeds/FeedUserDataTests` green on both providers on the plan branch
 - [ ] Feed 9.2 row: `Addons/ImportFeedUnavailableTests` (feed cases) green on both providers on the plan branch
 - [ ] Core feed view: `Views/FeedViewTests` (golden files in all four catalogues) green on both providers on the plan branch
-- [ ] Literal rules: `ArchitectureTests/ImportLiterals` (with negative control), `ArchitectureTests/ManagerLiterals`, `ArchitectureTests/Layering` green on the plan branch
+- [ ] Literal rules: `ArchitectureTests/ImportLiterals` (with negative control), `ArchitectureTests/ManagerLiterals` (`ManagerMentions` since D180), `ArchitectureTests/Layering` green on the plan branch
 - [ ] API and texts: `docs/api/openapi.json` exported, `npm run api:check`, breaking report against `10f73ae3` with additions only, `web/src/i18n/i18n.test.ts`, `NotificationPrefsSection.test.tsx`, `Server.Tests/Localization/NotificationTextsTests` green
 - [ ] The whole chain (`test:server:pg18`, `test:web`, `e2e`, `openapi:breaking`) green in the origin/main pipeline after the push
 - [ ] By hand on the first `:edge` with this migration: the start applies `WidenImportSourceType`; the existing Plex source, its library mappings, account mappings and schedule look as before in the admin import area
@@ -1252,3 +1252,41 @@ of the merge:
 - [x] Build and image: `tools/verify/first-party-pack.test.mjs`, `smoke-addons.test.mjs`; `smoke:image` on amd64 and arm64 with four addons
 - [x] By hand before the merge, on a copy of an existing `/config` with a TMDB key: the new image shows Discover with posters, title details, a person page, the current season of an anime library and a refresh without open notices; the previous image on the same copy afterwards too. Ran on 2026-12-30 over the API on a copy of a real library (Postgres, 46,075 items), outgoing traffic only to TMDB, AniList and the mapping file: all 26 lists with posters, current season 36 shows and 5 films, first load 7.9 s, 8,324 mapping pairs with the largest row at 11 KB; six refreshed titles kept ids, credits, images and children, only an empty original language was filled and one rating followed TMDB; no new notice. Previous image (built from the same source as the live one) and the new image again: the same, the two addons show as `missing` in between
 - [x] By hand on the first `:edge`: `/admin/addons` shows four built-in addons as loaded, no open notice; Discover, one refresh per library type and the first `snugshelf.tmdb:anime-mapping` run succeed. Ran on 2026-12-30: four addons loaded, no error in the log, no failed job; Discover lists and title details answered 200; refreshes of the movie library and both show libraries succeeded with `noProvider` 0; current season after switching the anime setting on 7.8 s, then 8 ms; first mapping run stored 8,324 pairs. Two notices `metadata.versions_unconfirmed` are open (one from before the update, one for a second copy of a film added that day), both the known behaviour of D75
+
+## 44. First-party addon `snugshelf.arr` (plan `2026-12-30-m8-arr-addon`, D180)
+
+Goes live with `:edge`: the image carries five addon packages. The first start installs and loads the new one; the
+built-in Sonarr and Radarr code is gone. No migration, no data copy. Public values that change: D180 "Changed public
+values".
+
+| Who meets whom | Result | Evidence |
+|---|---|---|
+| New image, `/config` of the previous image | instances, keys, webhook addresses and secrets, targets, requests, held titles and armed rules unchanged; an interrupted deletion and open unmonitors finish with the same requests to Radarr and Sonarr | `Addons/ArrUpgrade` (`The_upgrade_installs_and_loads_the_addon_and_changes_no_other_row`, `After_the_upgrade_...`) |
+| Rollback to the previous image | reads every row, armed rules stay armed, the row `snugshelf.arr` is `missing`; a request failed in the new image shows its code without a text | `Addons/ArrUpgrade` (`On_the_previous_image_the_row_is_missing_everything_else_stays_and_armed_rules_stay_armed`, `What_the_new_image_stores_...`, `A_request_that_failed_on_the_new_image_...`); the whole image by hand (below) |
+| "Delete data" on that `missing` row | deletes every instance the previous image uses, sent requests fail, dependent rules go to DryRun; can stop halfway | `Addons/ArrUpgrade` (`Delete_data_of_the_missing_row_...`); warning below and in DEPLOYMENT.md |
+| Forward again after a rollback | as the first row | `Addons/ArrUpgrade` (`The_new_image_after_the_previous_one_...`) |
+| The addon disabled or not loaded | rules that need it go to DryRun, nothing is deleted directly, requests wait, operations 404 `addon.not_found`, webhook 401 or 404 | `Addons/ArrUnavailable` |
+| Sonarr or Radarr of any version supported today | the same requests as before, call by call | `Arr/Recorded` |
+| An open WebUI tab or app of the old image | same paths, schemas and `arr.*` codes; a new send failure shows its raw code until a reload | `openapi:breaking` without an allowlist entry |
+| Third-party addon built for contract 1.9 | loads, its backend and manager work and may take longer | `OlderContractAddonTests` |
+
+**Rollback procedure:** start the previous image on the same `/config`. **Never use "Delete data" on the `missing` row
+`snugshelf.arr`** (DEPLOYMENT.md "Rollback to an image without `snugshelf.arr`").
+
+Items per acceptance criterion of the work package; an item is ticked when its tests are green in the origin/main pipeline
+of the merge:
+
+- [ ] Layering and names: `ArchitectureTests` (`Layering`, `ManagerMentions` with its negative control)
+- [ ] Contract 1.10.0 additive: `Addons.Abstractions.Tests` (`BaselineTests`), `OlderContractAddonTests`
+- [ ] API: `openapi:check`, `openapi:breaking` without an allowlist entry
+- [ ] *arr, request, cleanup and scan behaviour on the addon, both providers: `IntegrationTests/Arr`, `Requests`, `Cleanup`, `Scanning`; unit `Addons.Arr.Tests`
+- [ ] Requests to Sonarr and Radarr unchanged, never `deleteFiles=true` on `/movie` or `/series`: `Arr/Recorded`
+- [ ] Refusals with their texts, audit entry and secrets: `Arr/ArrInstanceChangeTests`, `ArrTargetTests`, `ArrProblemTextTests`, `ArrAddonHostTests`
+- [ ] A slow, silent or broken instance: nothing deleted, no `addon.handler_failed`, dates of finished series kept: `Addons.Arr.Tests`, `Arr/ArrAddonHostTests`, `Scanning/PartialArrDatesScanTests`
+- [ ] Upgrade, rollback, upgrade again: `Addons/ArrUpgrade`
+- [ ] ADDONS.md 9.2 with the addon off: `Addons/ArrUnavailable`
+- [ ] Build and image: `tools/verify/first-party-pack.test.mjs`, `smoke-addons.test.mjs`; `smoke:image` on amd64 and arm64 with five addons
+- [x] Speed before and after on one machine (2026-12-30, medians): cleanup preview SQLite 655 and 648 ms, Postgres 924 and 911 ms; holdings sync into an empty table 156 and 144 ms, 430 and 396 ms, unchanged 62 and 63 ms, 101 and 106 ms; Discover page of held titles 1.6 and 1.5 ms, 11.9 and 10.2 ms
+- [x] Added dates in one scan (B7, SQLite, 2 s per call, two instances per kind, developer machine, 2026-12-30): Sonarr 50,000 files of 100 series in 363 s with 202 requests, Radarr 50,000 files in 300 s with 2 requests, every file with its date
+- [x] By hand before the merge (2026-12-30, Postgres copy of a running instance with two Sonarr and two Radarr instances, sparse files as media, a proxy that lets only GET through; the copy had no rule, so one *arr rule for movies and one for episodes was created in DryRun; preview, all added dates and held titles equal on both images after the same number of scans), on a copy of a real `/config` with every rule set to DryRun before the first start and no approval of requests: connection test, library coverage, one scan and one holdings sync succeed, the DryRun preview of one *arr rule lists the same titles on the previous and the new image, the added dates load without errors in Sonarr (4 calls at once); the previous image starts on the same copy afterwards
+- [ ] By hand on the first `:edge`: `/admin/addons` shows five built-in addons as loaded, no open notice, armed rules are still armed; the connection test of each instance succeeds; one webhook event starts a partial scan; one request and one deletion through Sonarr or Radarr, each of a title the operator chooses

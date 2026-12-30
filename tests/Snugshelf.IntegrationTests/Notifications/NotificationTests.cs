@@ -30,7 +30,7 @@ public sealed class NotificationTests(PostgresFixture postgres)
 
     private static NotificationDraft Draft(Guid user, string key, string kind = NotificationKinds.RequestAvailable, Guid? item = null, Guid? library = null,
         string? tmdbId = null, int? ageRating = null) =>
-        new(user, kind, key, TargetItemId: item, TargetLibraryId: library, TargetKind: tmdbId is null ? null : DiscoverKind.Movie, TargetCatalogueId: tmdbId is null ? null : TransitionalCatalogue.Tmdb(tmdbId),
+        new(user, kind, key, TargetItemId: item, TargetLibraryId: library, TargetKind: tmdbId is null ? null : DiscoverKind.Movie, TargetCatalogueId: tmdbId is null ? null : CatalogueId.Create("tmdb", tmdbId),
             TargetAgeRating: ageRating);
 
     private static async Task<NotificationPage> ListAsync(ItemHost host, Guid user, string query = "") =>

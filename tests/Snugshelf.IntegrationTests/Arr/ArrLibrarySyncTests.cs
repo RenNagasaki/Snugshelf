@@ -8,7 +8,6 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.Integrations.Sync;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
@@ -16,7 +15,7 @@ using Snugshelf.IntegrationTests.Postgres;
 namespace Snugshelf.IntegrationTests.Arr;
 
 /// <summary>
-/// The holdings sync (D148, decision 7, timer <c>arr-library-sync</c>) through the built-in *arr request backend against <see cref="FakeArrHandler"/> with the fixtures of
+/// The holdings sync (D148, decision 7, timer <c>arr-library-sync</c>) through the request backends of <c>snugshelf.arr</c> against <see cref="FakeArrHandler"/> with the fixtures of
 /// <c>tests/fixtures/arr/library</c> and an injected clock. The request sync loop is frozen; tests call it directly.
 /// </summary>
 public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
@@ -77,7 +76,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
         public FakeArrScenario Scenario(string host) => Arr.Scenarios[host];
 
         /// <summary>An instance at <paramref name="host"/> answering from the library fixtures, with a target unless told otherwise.</summary>
-        public async Task<Guid> InstanceAsync(ArrKind kind, string host, bool target = true)
+        public async Task<Guid> InstanceAsync(ArrApp kind, string host, bool target = true)
         {
             Arr.Scenarios[host] = new FakeArrScenario("library");
             var created = await Running.CreateInstanceAtAsync(kind, host);
@@ -88,7 +87,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
             return id;
         }
 
-        public Task<Guid> TargetAsync(Guid instanceId, ArrKind kind) => Running.CreateTargetAsync(instanceId, kind);
+        public Task<Guid> TargetAsync(Guid instanceId, ArrApp kind) => Running.CreateTargetAsync(instanceId, kind);
 
         public async Task<List<Row>> RowsAsync()
         {
@@ -135,9 +134,9 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
     public async Task A_run_writes_the_held_entries_of_every_instance_with_a_target_and_diffs_them_on_the_next(DatabaseKind kind)
     {
         await using var rig = await Rig.StartAsync(postgres, kind);
-        await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
-        await rig.InstanceAsync(ArrKind.Sonarr, "sonarr.test");
-        var untargeted = await rig.InstanceAsync(ArrKind.Radarr, "radarr2.test", target: false);
+        await rig.InstanceAsync(ArrApp.Radarr, "radarr.test");
+        await rig.InstanceAsync(ArrApp.Sonarr, "sonarr.test");
+        var untargeted = await rig.InstanceAsync(ArrApp.Radarr, "radarr2.test", target: false);
         await rig.SeedAsync(untargeted, 900);
         rig.Arr.Log.Clear();
 
@@ -199,7 +198,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
     public async Task A_series_keeps_one_holding_whose_catalogue_id_rows_follow_the_ids_of_its_entry(DatabaseKind kind)
     {
         await using var rig = await Rig.StartAsync(postgres, kind);
-        await rig.InstanceAsync(ArrKind.Sonarr, "sonarr.test");
+        await rig.InstanceAsync(ArrApp.Sonarr, "sonarr.test");
         var series = rig.Scenario("sonarr.test").Series;
         series.Clear();
         series.Add(HeldSeries(10, 1399, 121361));
@@ -233,8 +232,8 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
     public async Task A_failing_instance_keeps_its_rows_and_rows_of_an_instance_whose_last_target_goes_are_deleted(DatabaseKind kind)
     {
         await using var rig = await Rig.StartAsync(postgres, kind);
-        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
-        var sonarr = await rig.InstanceAsync(ArrKind.Sonarr, "sonarr.test");
+        var radarr = await rig.InstanceAsync(ArrApp.Radarr, "radarr.test");
+        var sonarr = await rig.InstanceAsync(ArrApp.Sonarr, "sonarr.test");
         await rig.Sync.RunAsync(Ct);
 
         rig.Arr.DownHosts["radarr.test"] = true;
@@ -265,8 +264,8 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
     public async Task An_instance_deleted_between_load_and_write_is_skipped_and_the_others_are_written(DatabaseKind kind)
     {
         await using var rig = await Rig.StartAsync(postgres, kind);
-        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
-        var sonarr = await rig.InstanceAsync(ArrKind.Sonarr, "sonarr.test");
+        var radarr = await rig.InstanceAsync(ArrApp.Radarr, "radarr.test");
+        var sonarr = await rig.InstanceAsync(ArrApp.Sonarr, "sonarr.test");
         var contexts = rig.Running.Host.Services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>();
         rig.Scenario("radarr.test").Intercept = request =>
         {
@@ -287,7 +286,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
     public async Task An_instance_changed_between_load_and_write_rewrites_no_row(DatabaseKind kind)
     {
         await using var rig = await Rig.StartAsync(postgres, kind);
-        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
+        var radarr = await rig.InstanceAsync(ArrApp.Radarr, "radarr.test");
         await rig.Sync.RunAsync(Ct);
         var contexts = rig.Running.Host.Services.GetRequiredService<IDbContextFactory<SnugshelfDbContext>>();
         var scenario = rig.Scenario("radarr.test");
@@ -316,8 +315,8 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
     public async Task An_ownership_change_deletes_the_rows_of_its_instance_a_rename_keeps_them_and_a_delete_cascades(DatabaseKind kind)
     {
         await using var rig = await Rig.StartAsync(postgres, kind);
-        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
-        var sonarr = await rig.InstanceAsync(ArrKind.Sonarr, "sonarr.test");
+        var radarr = await rig.InstanceAsync(ArrApp.Radarr, "radarr.test");
+        var sonarr = await rig.InstanceAsync(ArrApp.Sonarr, "sonarr.test");
         await rig.Sync.RunAsync(Ct);
         var held = Held(Start);
         async Task Put(Guid id, string name, string url) => Assert.Equal(HttpStatusCode.OK,
@@ -339,7 +338,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
     public async Task The_timer_runs_at_start_and_the_first_target_triggers_a_debounced_run(DatabaseKind kind)
     {
         await using var rig = await Rig.StartAsync(postgres, kind, loop: true);
-        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test", target: false);
+        var radarr = await rig.InstanceAsync(ArrApp.Radarr, "radarr.test", target: false);
         var service = rig.Running.Host.Services.GetRequiredService<HoldingsSyncService>();
         var results = new ConcurrentQueue<HoldingsSyncResult>();
         var ran = new SemaphoreSlim(0);
@@ -355,7 +354,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
         Assert.Empty(rig.Arr.Log);
         Assert.False(service.TriggerPending);
 
-        await rig.TargetAsync(radarr, ArrKind.Radarr);
+        await rig.TargetAsync(radarr, ArrApp.Radarr);
         Assert.True(service.TriggerPending);
         rig.Arr.Log.Clear();
         var waited = await AdvanceUntilRunAsync(rig.Clock, ran, options.PollInterval);
@@ -387,8 +386,8 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
     {
         var counter = new CountingLibrarySync();
         await using var rig = await Rig.StartAsync(postgres, kind, configure: s => s.AddSingleton<IHoldingsSync>(counter));
-        await rig.InstanceAsync(ArrKind.Radarr, "radarr.test", target: false);
-        await rig.InstanceAsync(ArrKind.Sonarr, "sonarr.test", target: false);
+        await rig.InstanceAsync(ArrApp.Radarr, "radarr.test", target: false);
+        await rig.InstanceAsync(ArrApp.Sonarr, "sonarr.test", target: false);
         var seen = new List<(string Event, int Triggers)>();
         foreach (var (host, eventType) in new[]
         {
@@ -411,7 +410,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Unauthorized, (await rig.Running.HookAsync(Guid.CreateVersion7(), rig.Secrets["radarr.test"], """{"eventType":"MovieAdded"}""")).StatusCode);
         Assert.Equal(8, counter.Triggers);
 
-        await rig.TargetAsync(rig.Ids["radarr.test"], ArrKind.Radarr);
+        await rig.TargetAsync(rig.Ids["radarr.test"], ArrApp.Radarr);
         Assert.Equal(9, counter.Triggers);
     }
 
@@ -421,7 +420,7 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
     {
         var counter = new CountingLibrarySync();
         await using var rig = await Rig.StartAsync(postgres, kind, configure: s => s.AddSingleton<IHoldingsSync>(counter));
-        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test", target: false);
+        var radarr = await rig.InstanceAsync(ArrApp.Radarr, "radarr.test", target: false);
         async Task Put(string name, string url) => Assert.Equal(HttpStatusCode.OK,
             (await rig.Running.SendAsync(HttpMethod.Put, $"/integrations/arr/{radarr}", new { name, baseUrl = url, pathMappings = Array.Empty<ArrMapping>() })).StatusCode);
 
@@ -438,8 +437,8 @@ public sealed class ArrLibrarySyncTests(PostgresFixture postgres)
     public async Task A_held_entry_in_the_queue_shows_its_download_without_any_request_and_drops_with_its_row(DatabaseKind kind)
     {
         await using var rig = await Rig.StartAsync(postgres, kind);
-        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
-        var untargeted = await rig.InstanceAsync(ArrKind.Radarr, "radarr2.test", target: false);
+        var radarr = await rig.InstanceAsync(ArrApp.Radarr, "radarr.test");
+        var untargeted = await rig.InstanceAsync(ArrApp.Radarr, "radarr2.test", target: false);
         var scenario = rig.Scenario("radarr.test");
         scenario.Queue.Add(new JsonObject { ["id"] = 1, ["movieId"] = 101, ["size"] = 1000, ["sizeleft"] = 580, ["estimatedCompletionTime"] = "2026-12-09T13:00:00Z" });
         scenario.Queue.Add(new JsonObject { ["id"] = 2, ["movieId"] = 103, ["size"] = 1000, ["sizeleft"] = 10 });

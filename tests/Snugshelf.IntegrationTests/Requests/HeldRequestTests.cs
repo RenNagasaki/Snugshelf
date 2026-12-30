@@ -5,7 +5,6 @@ using Snugshelf.Core.Requests;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Arr;
-using Snugshelf.Integrations.Arr;
 
 namespace Snugshelf.IntegrationTests.Requests;
 
@@ -41,7 +40,7 @@ public sealed class HeldRequestTests(PostgresFixture postgres)
         await using var rig = await RequestRig.StartAsync(kind, postgres);
         var movies = await rig.LibraryAsync(RequestRig.Movies);
         var (radarr, _) = await rig.RadarrAsync();
-        var radarr4K = await rig.InstanceAsync(ArrKind.Radarr, "radarr4k.test");
+        var radarr4K = await rig.InstanceAsync(ArrApp.Radarr, "radarr4k.test");
         var uhd = await rig.TargetAsync(radarr4K, new { name = "UHD", is4K = true, isDefault = true, qualityProfileId = 9, rootFolderPath = "/movies", searchOnAdd = false });
         var user = await rig.UserAsync("jane", u => (u.AutoApprove, u.CanRequest4K, u.AutoApprove4K) = (true, true, true));
         await rig.MovieItemAsync(movies, "603", Hd);

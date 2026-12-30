@@ -1,0 +1,56 @@
+{
+  "sonarr.test": [
+    {
+      "method": "GET",
+      "path": "/api/v3/series",
+      "query": "?tvdbId=81189",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/series/lookup",
+      "query": "?term=tvdb:81189",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v3/series",
+      "query": "",
+      "body": {
+        "title": "Series 81189",
+        "tvdbId": 81189,
+        "year": 2020,
+        "titleSlug": "81189",
+        "images": [],
+        "seasons": [
+          {
+            "seasonNumber": 0,
+            "monitored": false
+          },
+          {
+            "seasonNumber": 1,
+            "monitored": true
+          },
+          {
+            "seasonNumber": 2,
+            "monitored": true
+          }
+        ],
+        "qualityProfileId": 4,
+        "rootFolderPath": "/tv",
+        "tags": [
+          7
+        ],
+        "seasonFolder": true,
+        "seriesType": "standard",
+        "monitored": true,
+        "addOptions": {
+          "ignoreEpisodesWithFiles": true,
+          "ignoreEpisodesWithoutFiles": false,
+          "searchForMissingEpisodes": true,
+          "searchForCutoffUnmetEpisodes": false
+        }
+      }
+    }
+  ]
+}

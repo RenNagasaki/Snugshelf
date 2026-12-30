@@ -9,13 +9,14 @@ namespace Snugshelf.Addons.Fixtures.Full;
 
 /// <summary>
 /// The request backend <c>bookshop</c> (contract 1.5.0, plan decision 16): takes <c>bookdb</c> titles (the catalogue of
-/// <c>Fixtures.Library</c>) of both content kinds, without alternate ids and without advanced options. State lives in the
+/// <c>Fixtures.Library</c>) of both content kinds, without alternate ids. A file
+/// <see cref="BookshopOptions.AdvancedFile"/> in the addon folder turns the advanced options on (read at load). State lives in the
 /// addon store (<see cref="ServiceState"/>) and is shared by every bookshop service: a send adds the entry <c>b-&lt;n&gt;</c>
 /// once per catalogue id, the switch <see cref="ShopDownSwitch"/> makes sends fail with <see cref="ShopDownCode"/>, entry
 /// states come from the entry list, the queue reports <see cref="ServiceState.BookshopProgress"/> for every known entry,
 /// holdings are the list a test writes. Target settings are exactly <c>{ "shelf": "&lt;name&gt;" }</c>.
 /// </summary>
-public sealed class BookshopBackend(IAddonStore store, ServiceModes modes, TimeProvider time) : IRequestBackend
+public sealed class BookshopBackend(IAddonStore store, ServiceModes modes, TimeProvider time, BookshopOptions options) : IRequestBackend
 {
     public const string Kind = "bookshop";
     public const string CatalogueProvider = "bookdb";
@@ -24,10 +25,17 @@ public sealed class BookshopBackend(IAddonStore store, ServiceModes modes, TimeP
     public const string ShopDownCode = "shop_down";
     public const string TargetInvalidCode = "target_invalid";
     public const string OverridesUnsupportedCode = "overrides_unsupported";
+    public const string OverridesInvalidCode = "overrides_invalid";
+    public const string TagsEmptyCode = "tags_empty";
     public const string QualityUhd = "uhd";
+    public const string RootFolder = "/books";
+    public const int MaxProfile = 3;
 
     /// <summary>Counter (<c>count:</c>) and last call (<c>last:</c>) of the sends that reached the shop.</summary>
     public const string SendCounter = "bookshop-send";
+
+    /// <summary>Counter (<c>count:</c>) of the webhook calls.</summary>
+    public const string WebhookCounter = "bookshop-webhook";
 
     public const string ValidateTargetMember = "bookshop.validate-target";
     public const string ValidateOverridesMember = "bookshop.validate-overrides";
@@ -37,6 +45,8 @@ public sealed class BookshopBackend(IAddonStore store, ServiceModes modes, TimeP
     public const string QueueMember = "bookshop.queue";
     public const string HoldingsMember = "bookshop.holdings";
     public const string HoldingQualityMember = "bookshop.holding-quality";
+    public const string AdvancedOptionsMember = "bookshop.advanced-options";
+    public const string WebhookMember = "bookshop.webhook";
 
     public IReadOnlyList<string> ContentKinds { get; } = [ServiceRules.Movie, ServiceRules.Series];
 
@@ -45,6 +55,8 @@ public sealed class BookshopBackend(IAddonStore store, ServiceModes modes, TimeP
         new(ServiceRules.Movie, [CatalogueProvider], [], []),
         new(ServiceRules.Series, [CatalogueProvider], [], []),
     ];
+
+    public bool SupportsAdvancedOptions => options.Advanced;
 
     public RequestValidation ValidateTargetSettings(string settingsJson)
     {
@@ -70,11 +82,48 @@ public sealed class BookshopBackend(IAddonStore store, ServiceModes modes, TimeP
         {
             if (string.IsNullOrWhiteSpace(overridesJson) || JsonNode.Parse(overridesJson) is JsonObject { Count: 0 })
                 return RequestValidation.Valid("{}");
+            if (options.Advanced && JsonNode.Parse(overridesJson) is JsonObject overrides)
+                return Refusal(overrides) ?? RequestValidation.Valid(overridesJson);
         }
         catch (JsonException)
         {
         }
         return RequestValidation.Invalid(OverridesUnsupportedCode, "The bookshop takes no overrides.");
+    }
+
+    /// <summary>
+    /// One refusal per way a text is found: a variant with its argument, a variant without a text, a variant whose argument
+    /// is missing, and a code without any text.
+    /// </summary>
+    private static RequestValidation? Refusal(JsonObject overrides)
+    {
+        if (overrides["qualityProfileId"]?.GetValue<int>() is < 1 or > MaxProfile)
+        {
+            return RequestValidation.Invalid(OverridesInvalidCode, "The bookshop has no such profile.", "qualityProfileId", "profile",
+                new Dictionary<string, object?> { ["max"] = MaxProfile });
+        }
+        if (overrides["rootFolderPath"]?.GetValue<string>() is { } root && root != RootFolder)
+            return RequestValidation.Invalid(OverridesInvalidCode, "The bookshop has no such shelf.", "rootFolderPath", "untranslated", null);
+        if (overrides["tags"] is not JsonArray tags)
+            return null;
+        if (tags.Count == 0)
+            return RequestValidation.Invalid(TagsEmptyCode, "The bookshop needs at least one tag.", "tags", null, null);
+        return tags.Count > 1 ? RequestValidation.Invalid(OverridesInvalidCode, "The bookshop takes one tag.", "tags", "tags", null) : null;
+    }
+
+    public async Task<RequestCallResult<RequestAdvancedOptions>?> GetAdvancedOptionsAsync(ServiceRecord service, string contentKind,
+        CancellationToken cancellationToken)
+    {
+        await modes.BehaveAsync(AdvancedOptionsMember, time, cancellationToken);
+        return options.Advanced
+            ? RequestCallResult<RequestAdvancedOptions>.Ok(new RequestAdvancedOptions([new RequestOption(1, "Paperback")], [RootFolder], [new RequestOption(3, "Signed")]))
+            : null;
+    }
+
+    public async Task HandleWebhookAsync(ServiceRecord service, ServiceWebhook webhook, CancellationToken cancellationToken)
+    {
+        await modes.BehaveAsync(WebhookMember, time, cancellationToken);
+        await FixtureState.IncrementAsync(store, WebhookCounter, cancellationToken);
     }
 
     public bool IsActive(IReadOnlyList<RequestServiceState> services)
@@ -167,6 +216,15 @@ public sealed class BookshopBackend(IAddonStore store, ServiceModes modes, TimeP
     private static int Number(string entryKey) =>
         entryKey.StartsWith(EntryPrefix, StringComparison.Ordinal)
         && int.TryParse(entryKey.AsSpan(EntryPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
+}
+
+/// <summary>Whether <c>bookshop</c> has advanced options.</summary>
+public sealed record BookshopOptions(bool Advanced)
+{
+    /// <summary>An empty file of this name in the addon folder turns them on.</summary>
+    public const string AdvancedFile = "bookshop-advanced";
+
+    public static BookshopOptions Of(string addonFolder) => new(File.Exists(Path.Combine(addonFolder, AdvancedFile)));
 }
 
 /// <summary>The last send that reached the shop (<c>last:bookshop-send</c>).</summary>

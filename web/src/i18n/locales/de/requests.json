@@ -167,6 +167,15 @@
       "arr_entry_gone": "Der Eintrag dieser Anfrage wurde bei ihrem Dienst gelöscht.",
       "arr_instance_gone": "Der Dienst dieser Anfrage wurde gelöscht.",
       "send_failed": "Eine Anfrage ließ sich nicht senden. Sieh unter Anfragen nach."
+    },
+    "snugshelf": {
+      "arr": {
+        "unreachable": "Sonarr oder Radarr ist nicht erreichbar.",
+        "refused": "Sonarr oder Radarr hat die Anfrage abgelehnt.",
+        "season_unknown": "Sonarr kennt eine angefragte Staffel nicht. TVDB nummeriert sie vielleicht anders.",
+        "instance_gone": "Der Dienst dieser Anfrage wurde gelöscht.",
+        "overrides_invalid": "Qualitätsprofil, Stammordner oder Tags passen nicht. Wähl sie neu aus der Liste."
+      }
     }
   }
 }

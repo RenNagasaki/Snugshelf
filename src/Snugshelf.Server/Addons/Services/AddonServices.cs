@@ -21,6 +21,9 @@ public sealed class AddonServices(AddonContext context, AddonServiceStore store)
     public Task<ServiceRecord> CreateAsync(ServiceInput input, CancellationToken cancellationToken) =>
         Writing().CreateAsync(AddonId, input, cancellationToken);
 
+    public Task<ServiceCreated> CreateAsync(ServiceInput input, ServiceSecretAudit audit, CancellationToken cancellationToken) =>
+        Writing().CreateAsync(AddonId, input, audit, cancellationToken);
+
     public Task<ServiceRecord> UpdateAsync(Guid id, ServiceInput input, long expectedVersion, CancellationToken cancellationToken) =>
         Writing().UpdateAsync(AddonId, id, input, expectedVersion, cancellationToken);
 
@@ -30,6 +33,11 @@ public sealed class AddonServices(AddonContext context, AddonServiceStore store)
 
     public Task<string> IssueWebhookSecretAsync(Guid id, CancellationToken cancellationToken) =>
         Writing().IssueWebhookSecretAsync(AddonId, id, cancellationToken);
+
+    public Task<string> IssueWebhookSecretAsync(Guid id, ServiceSecretAudit audit, CancellationToken cancellationToken) =>
+        Writing().IssueWebhookSecretAsync(AddonId, id, audit, cancellationToken);
+
+    public Task<IReadOnlyList<ServiceLibrary>> ListLibrariesAsync(CancellationToken cancellationToken) => store.ListLibrariesAsync(cancellationToken);
 
     public Task<IReadOnlyList<ServiceTargetRecord>> ListTargetsAsync(Guid serviceId, CancellationToken cancellationToken) =>
         store.ListTargetsAsync(AddonId, serviceId, cancellationToken);

@@ -8,6 +8,7 @@
       "lead": "Connect Sonarr and Radarr: their webhooks start partial scans, and deletion rules delete through them.",
       "add": "Add instance",
       "none": "No Sonarr or Radarr instance yet.",
+      "off": "The addon for Sonarr and Radarr is disabled or missing. Enable it under Addons to use the instances and request targets again. They are kept until then.",
       "saved": "“{{name}}” saved.",
       "createTitle": "New instance",
       "editTitle": "Edit {{name}}",

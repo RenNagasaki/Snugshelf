@@ -88,6 +88,9 @@ const cleanupSources = (): { name: string; text: string }[] => {
     .map((e) => ({ name: e.name, text: readFileSync(new URL(e.name, dir), 'utf8') }));
 };
 
+/** Request codes of the addon `snugshelf.arr` (`ArrSendFailures`, `ArrErrors.OverridesInvalid`); the fixture holds host codes only. */
+const arrRequestCodes = ['unreachable', 'refused', 'season_unknown', 'instance_gone', 'overrides_invalid'].map((code) => `snugshelf.arr.${code}`);
+
 const stripPlayback = (code: string): string => code.slice('playback.'.length);
 
 describe.each(languages)('locale %s against the backend contract', (language) => {
@@ -117,10 +120,10 @@ describe.each(languages)('locale %s against the backend contract', (language) =>
     expect(exactKeys(child(child(player, 'playback'), 'reasons'), contract.playback.reasons)).toEqual([]);
   });
 
-  it('requests.json holds exactly the media_request codes, the send notice and addon.data_deleted', () => {
+  it('requests.json holds exactly the media_request codes, the send notice, addon.data_deleted and the codes of snugshelf.arr', () => {
     const codes = [...contract.requests.errors, ...contract.requests.notices];
     expect(codes.every((code) => code.startsWith('media_request.') || code === 'addon.data_deleted')).toBe(true);
-    expect(exactCodes(child(locale(language, 'requests.json'), 'errors'), codes)).toEqual([]);
+    expect(exactCodes(child(locale(language, 'requests.json'), 'errors'), [...codes, ...arrRequestCodes])).toEqual([]);
   });
 
   it('addons.json holds exactly the addon codes and notices, addon.data_deleted stays with requests.json', () => {

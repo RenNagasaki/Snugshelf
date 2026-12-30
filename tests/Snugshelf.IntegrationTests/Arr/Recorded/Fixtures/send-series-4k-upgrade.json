@@ -1,0 +1,83 @@
+{
+  "sonarr.test": [
+    {
+      "method": "GET",
+      "path": "/api/v3/series",
+      "query": "?tvdbId=81189",
+      "body": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v3/series/editor",
+      "query": "",
+      "body": {
+        "seriesIds": [
+          41
+        ],
+        "qualityProfileId": 8,
+        "moveFiles": false
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v3/seasonpass",
+      "query": "",
+      "body": {
+        "series": [
+          {
+            "id": 41,
+            "monitored": true,
+            "seasons": [
+              {
+                "seasonNumber": 1,
+                "monitored": true
+              },
+              {
+                "seasonNumber": 2,
+                "monitored": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/episode",
+      "query": "?seriesId=41",
+      "body": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v3/episode/monitor",
+      "query": "",
+      "body": {
+        "episodeIds": [
+          4102,
+          4201
+        ],
+        "monitored": true
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v3/command",
+      "query": "",
+      "body": {
+        "name": "SeasonSearch",
+        "seriesId": 41,
+        "seasonNumber": 1
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v3/command",
+      "query": "",
+      "body": {
+        "name": "SeasonSearch",
+        "seriesId": 41,
+        "seasonNumber": 2
+      }
+    }
+  ]
+}

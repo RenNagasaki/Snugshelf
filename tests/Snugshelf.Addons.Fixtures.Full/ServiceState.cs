@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text.Json;
 using Snugshelf.Addons.Abstractions.Store;
 
@@ -119,7 +120,8 @@ public sealed record VaultFile(
 /// The failure modes of the service, import and feed members, an addon singleton set through <c>PUT state</c> (<c>modes</c>,
 /// member to mode; the whole set is replaced). <see cref="Throw"/> throws, <see cref="Slow"/> waits on the injected clock past
 /// the host's limit (asynchronous members only), <see cref="BadKey"/> returns an invalid value (an invalid key where the member
-/// returns one). <see cref="BadEngine"/> (only <c>fullfeed.play</c>) returns an engine the manifest does not declare,
+/// returns one), <see cref="AfterPrefix"/> plus a number of seconds waits that long on the injected clock and then answers
+/// normally. <see cref="BadEngine"/> (only <c>fullfeed.play</c>) returns an engine the manifest does not declare,
 /// <see cref="Invalid"/> (only <c>fullfeed.resolve</c>) returns <c>Invalid("bad-input")</c>. Kept in memory, so a restart
 /// clears them.
 /// </summary>
@@ -131,13 +133,15 @@ public sealed class ServiceModes
     public const string BadEngine = "badEngine";
     public const string Invalid = "invalid";
 
+    public const string AfterPrefix = "after:";
+
     /// <summary>An entry or file key outside the contract's key rule.</summary>
     public const string InvalidKey = "bad key!";
 
     /// <summary>An import key outside every <c>ImportRules</c> key rule (a control character).</summary>
     public const string InvalidImportKey = "bad\u0007key";
 
-    public static readonly TimeSpan SlowDelay = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan SlowDelay = TimeSpan.FromHours(1);
 
     public static IReadOnlySet<string> ModeNames { get; } = new HashSet<string>(StringComparer.Ordinal) { Throw, Slow, BadKey, BadEngine, Invalid };
 
@@ -152,7 +156,7 @@ public sealed class ServiceModes
     [
         BookshopBackend.ValidateTargetMember, BookshopBackend.ValidateOverridesMember, BookshopBackend.IsActiveMember,
         BookshopBackend.SendMember, BookshopBackend.EntryStatesMember, BookshopBackend.QueueMember, BookshopBackend.HoldingsMember,
-        BookshopBackend.HoldingQualityMember,
+        BookshopBackend.HoldingQualityMember, BookshopBackend.AdvancedOptionsMember, BookshopBackend.WebhookMember,
         VaultManager.OwnershipChangeMember, VaultManager.CoverageMember, VaultManager.SnapshotMember, VaultManager.ResolveMember,
         VaultManager.MonitoredMember, VaultManager.MonitoredRefsMember, VaultManager.EntryFilesMember, VaultManager.DeleteMember,
         VaultManager.ActionMember, VaultManager.RemoveEntryMember, VaultManager.DateAddedMember, VaultManager.WebhookMember,
@@ -162,7 +166,13 @@ public sealed class ServiceModes
 
     /// <summary>Whether <paramref name="mode"/> may be set on <paramref name="member"/>.</summary>
     public static bool Allows(string member, string mode) =>
-        Members.Contains(member) && ModeNames.Contains(mode) && (!OnlyFor.TryGetValue(mode, out var only) || only == member);
+        Members.Contains(member) && (ModeNames.Contains(mode) || Delay(mode) is not null) && (!OnlyFor.TryGetValue(mode, out var only) || only == member);
+
+    private static TimeSpan? Delay(string? mode) =>
+        mode?.StartsWith(AfterPrefix, StringComparison.Ordinal) == true
+        && int.TryParse(mode.AsSpan(AfterPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
+            ? TimeSpan.FromSeconds(seconds)
+            : null;
 
     private readonly ConcurrentDictionary<string, string> _modes = new(StringComparer.Ordinal);
 
@@ -192,6 +202,9 @@ public sealed class ServiceModes
                 throw new InvalidOperationException($"{member} is switched to fail.");
             case Slow:
                 await Task.Delay(SlowDelay, time, cancellationToken);
+                return null;
+            case { } mode when Delay(mode) is { } delay:
+                await Task.Delay(delay, time, cancellationToken);
                 return null;
             case { } mode:
                 return mode;

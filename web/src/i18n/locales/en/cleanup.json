@@ -158,6 +158,7 @@
           "trashDiskFree": "The trash frees no space, so it cannot follow the free disk space trigger.",
           "arrReload": "Sonarr/Radarr manages a chosen library: it downloads the file again unless you delete via Sonarr/Radarr.",
           "arrUnknown": "A Sonarr/Radarr instance did not answer, so it is open whether it covers every chosen library. Arming checks it again.",
+          "arrOff": "The addon for Sonarr and Radarr is disabled or missing. Rules with “Delete via Sonarr/Radarr” can only be armed again once it is active.",
           "template": "The template suggests: {{action}}."
         },
         "users": {

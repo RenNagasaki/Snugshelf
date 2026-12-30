@@ -19,6 +19,7 @@ import {
   type ArrInstanceView,
   type MappingRow,
   useArrInstances,
+  useReloadWhenArrOff,
 } from './arrInstances';
 import { TargetSection } from './TargetEditor';
 import { TestButton, TestResult, useConnectionTest } from './TestResult';
@@ -120,6 +121,7 @@ export function InstanceForm({
     setDraft((d) => ({ ...d, ...patch }));
     test.reset();
   };
+  const onError = useReloadWhenArrOff();
   const save = useMutation({
     mutationFn: async () => {
       const body = toArrInput(draft, instance !== undefined);
@@ -131,6 +133,7 @@ export function InstanceForm({
       if ('created' in result) onCreated(result.created);
       else onSaved(result.saved);
     },
+    onError,
   });
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();

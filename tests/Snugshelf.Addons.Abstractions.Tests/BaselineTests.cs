@@ -6,7 +6,10 @@ using Snugshelf.Addons.Abstractions.Catalogue;
 using Snugshelf.Addons.Abstractions.Http;
 using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Addons.Abstractions.Lifecycle;
+using Snugshelf.Addons.Abstractions.Managers;
 using Snugshelf.Addons.Abstractions.Providers;
+using Snugshelf.Addons.Abstractions.Requests;
+using Snugshelf.Addons.Abstractions.Services;
 using Snugshelf.Addons.Abstractions.Store;
 
 namespace Snugshelf.Addons.Abstractions.Tests;
@@ -44,12 +47,12 @@ public sealed class BaselineTests
     }
 
     [Fact]
-    public void Contract_version_is_1_9_0_independent_of_the_server()
+    public void Contract_version_is_1_10_0_independent_of_the_server()
     {
         var assembly = typeof(ContractInfo).Assembly;
 
         Assert.Equal(
-            (new Version(1, 9, 0, 0), "1.9.0"),
+            (new Version(1, 10, 0, 0), "1.10.0"),
             (assembly.GetName().Version, assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]));
     }
 
@@ -58,7 +61,7 @@ public sealed class BaselineTests
     {
         var informational = typeof(ContractInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
 
-        Assert.Equal(("1.9.0", "1.9.0"), (ContractInfo.Version, informational));
+        Assert.Equal(("1.10.0", "1.10.0"), (ContractInfo.Version, informational));
     }
 
     [Fact]
@@ -95,6 +98,58 @@ public sealed class BaselineTests
 
         Assert.Equal(["GetAsync", "get_Sizes"], required);
     }
+
+    [Fact]
+    public void Service_members_an_addon_built_for_1_9_calls_keep_their_signature()
+    {
+        Type token = typeof(CancellationToken), id = typeof(Guid), input = typeof(ServiceInput), target = typeof(ServiceTargetInput);
+        (string Name, Type Returns, Type[] Parameters)[] members =
+        [
+            (nameof(IAddonServices.ListAsync), typeof(Task<IReadOnlyList<ServiceRecord>>), [typeof(string), token]),
+            (nameof(IAddonServices.GetAsync), typeof(Task<ServiceRecord?>), [id, token]),
+            (nameof(IAddonServices.CreateAsync), typeof(Task<ServiceRecord>), [input, token]),
+            (nameof(IAddonServices.UpdateAsync), typeof(Task<ServiceRecord>), [id, input, typeof(long), token]),
+            (nameof(IAddonServices.DeleteAsync), typeof(Task), [id, token]),
+            (nameof(IAddonServices.ReadSecretAsync), typeof(Task<string?>), [id, token]),
+            (nameof(IAddonServices.IssueWebhookSecretAsync), typeof(Task<string>), [id, token]),
+            (nameof(IAddonServices.ListTargetsAsync), typeof(Task<IReadOnlyList<ServiceTargetRecord>>), [id, token]),
+            (nameof(IAddonServices.CreateTargetAsync), typeof(Task<ServiceTargetRecord>), [id, target, token]),
+            (nameof(IAddonServices.UpdateTargetAsync), typeof(Task<ServiceTargetRecord>), [id, id, target, typeof(long), token]),
+            (nameof(IAddonServices.DeleteTargetAsync), typeof(Task), [id, id, token]),
+        ];
+
+        Assert.All(members, m => Assert.Equal(m.Returns, typeof(IAddonServices).GetMethod(m.Name, m.Parameters)?.ReturnType));
+        Assert.Equal(members.Select(m => m.Name).Order(StringComparer.Ordinal), Required(typeof(IAddonServices)));
+        Assert.NotNull(typeof(ServiceRecord).GetConstructor([id, typeof(string), typeof(string), typeof(string), typeof(string),
+            typeof(IReadOnlyList<string>), typeof(bool), typeof(bool), typeof(long)]));
+        Assert.NotNull(typeof(ServiceTargetRecord).GetConstructor([id, id, typeof(string), typeof(string), typeof(string), typeof(bool), typeof(string),
+            typeof(long)]));
+        Assert.Equal((9, 8), (Deconstructed(typeof(ServiceRecord)), Deconstructed(typeof(ServiceTargetRecord))));
+        Assert.All<Type[]>([[], [typeof(string)], [typeof(string), typeof(Exception)], [typeof(string), typeof(string), typeof(Exception)]],
+            p => Assert.NotNull(typeof(AddonServiceException).GetConstructor(p)));
+
+        static int Deconstructed(Type record) => record.GetMethod("Deconstruct")!.GetParameters().Length;
+    }
+
+    [Fact]
+    public void A_backend_and_a_manager_built_for_1_9_implement_every_member_without_a_default()
+    {
+        Assert.Equal(
+            ["GetEntryStatesAsync", "GetQueueAsync", "HoldingQuality", "ListHoldingsAsync", "SendAsync", "ValidateOverrides", "ValidateTargetSettings",
+                "get_CatalogueSupport", "get_ContentKinds"],
+            Required(typeof(IRequestBackend)));
+        Assert.Equal(
+            ["DeleteFileAsync", "GetCoverageAsync", "GetEntryFilesAsync", "LoadSnapshotAsync", "RemoveEntryAfterDeleteAsync", "RunActionAsync",
+                "get_ActionKinds", "get_ContentKinds"],
+            Required(typeof(IMediaManager)));
+        Assert.Equal(["GetMonitoredAsync", "IsMonitored", "ResolveAsync", "get_Complete", "get_Services"], Required(typeof(IOwnershipSnapshot)));
+        Assert.Equal((typeof(RequestValidation), typeof(RequestValidation)),
+            (typeof(RequestValidation).GetMethod(nameof(RequestValidation.Valid), [typeof(string)])?.ReturnType,
+                typeof(RequestValidation).GetMethod(nameof(RequestValidation.Invalid), [typeof(string), typeof(string)])?.ReturnType));
+    }
+
+    private static IEnumerable<string> Required(Type contract) =>
+        contract.GetMethods().Where(m => m.IsAbstract).Select(m => m.Name).Order(StringComparer.Ordinal);
 
     [Fact]
     public void References_no_server_data_or_web_assembly()

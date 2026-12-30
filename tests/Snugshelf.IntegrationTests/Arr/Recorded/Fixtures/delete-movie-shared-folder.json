@@ -1,0 +1,154 @@
+{
+  "radarr.test": [
+    {
+      "method": "GET",
+      "path": "/api/v3/movie",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/moviefile",
+      "query": "?movieId=51",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/moviefile",
+      "query": "?movieId=51",
+      "body": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v3/moviefile/511",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/movie/51",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v3/movie/51",
+      "query": "?moveFiles=false",
+      "body": {
+        "id": 51,
+        "title": "Dune",
+        "originalTitle": "Dune",
+        "sortTitle": "dune",
+        "status": "released",
+        "year": 2021,
+        "path": "/movies/Dune (2021)",
+        "qualityProfileId": 6,
+        "hasFile": true,
+        "movieFileId": 511,
+        "monitored": false,
+        "minimumAvailability": "released",
+        "isAvailable": true,
+        "tmdbId": 438631,
+        "imdbId": "tt1160419",
+        "titleSlug": "438631",
+        "rootFolderPath": "/movies/",
+        "tags": [],
+        "added": "2022-01-04T10:00:00Z"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/movie/51",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/moviefile",
+      "query": "?movieId=51",
+      "body": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v3/movie/51",
+      "query": "?deleteFiles=false&addImportExclusion=true",
+      "body": null
+    }
+  ],
+  "radarr4k.test": [
+    {
+      "method": "GET",
+      "path": "/api/v3/movie",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/moviefile",
+      "query": "?movieId=61",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/moviefile",
+      "query": "?movieId=61",
+      "body": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v3/moviefile/611",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/movie/61",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v3/movie/61",
+      "query": "?moveFiles=false",
+      "body": {
+        "id": 61,
+        "title": "Dune",
+        "originalTitle": "Dune",
+        "sortTitle": "dune",
+        "status": "released",
+        "year": 2021,
+        "path": "/movies/Dune (2021)",
+        "qualityProfileId": 9,
+        "hasFile": true,
+        "movieFileId": 611,
+        "monitored": false,
+        "minimumAvailability": "released",
+        "isAvailable": true,
+        "tmdbId": 438631,
+        "imdbId": "tt1160419",
+        "titleSlug": "438631",
+        "rootFolderPath": "/movies/",
+        "tags": [],
+        "added": "2023-01-31T10:00:00Z"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/movie/61",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/moviefile",
+      "query": "?movieId=61",
+      "body": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v3/movie/61",
+      "query": "?deleteFiles=false&addImportExclusion=true",
+      "body": null
+    }
+  ]
+}

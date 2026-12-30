@@ -1,0 +1,84 @@
+{
+  "sonarr.test": [
+    {
+      "method": "GET",
+      "path": "/api/v3/series",
+      "query": "?tvdbId=81189",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/tag",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v3/tag",
+      "query": "",
+      "body": {
+        "label": "snugshelf-jane-doe-0000c0de"
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v3/series/editor",
+      "query": "",
+      "body": {
+        "seriesIds": [
+          41
+        ],
+        "tags": [
+          8
+        ],
+        "applyTags": "add"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v3/seasonpass",
+      "query": "",
+      "body": {
+        "series": [
+          {
+            "id": 41,
+            "monitored": true,
+            "seasons": [
+              {
+                "seasonNumber": 3,
+                "monitored": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/episode",
+      "query": "?seriesId=41",
+      "body": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v3/episode/monitor",
+      "query": "",
+      "body": {
+        "episodeIds": [
+          4302
+        ],
+        "monitored": true
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v3/command",
+      "query": "",
+      "body": {
+        "name": "SeasonSearch",
+        "seriesId": 41,
+        "seasonNumber": 3
+      }
+    }
+  ]
+}

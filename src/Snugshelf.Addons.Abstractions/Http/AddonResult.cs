@@ -19,6 +19,18 @@ public abstract class AddonResult
         return new AddonJsonResult(value, CheckStatus(statusCode));
     }
 
+    /// <summary>
+    /// 201 with <paramref name="value"/> as JSON and a <c>Location</c> header that names the new resource (contract 1.10.0):
+    /// <paramref name="path"/> on this server; the host adds the base path. The path is sent as given, so percent-encode
+    /// everything outside ASCII.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="path"/> breaks the rule of <see cref="AddonServerPath"/>.</exception>
+    public static AddonResult Created(string path, object value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return new AddonCreatedResult(AddonServerPath.Checked(path), value);
+    }
+
     /// <summary>A bare status code without a body.</summary>
     public static AddonResult Status(int statusCode) => new AddonStatusResult(CheckStatus(statusCode));
 
@@ -45,10 +57,8 @@ public abstract class AddonResult
     public static AddonResult Problem(string code, int statusCode, string? variant, IReadOnlyDictionary<string, object?>? arguments)
     {
         CheckProblem(code, statusCode);
-        if (variant is not null && (variant.Length == 0 || variant.Any(char.IsWhiteSpace)))
-            throw new ArgumentException("A text variant is not empty and contains no whitespace.", nameof(variant));
-        return new AddonProblemResult(code, statusCode, null, variant,
-            arguments is null ? null : new Dictionary<string, object?>(arguments, StringComparer.Ordinal));
+        CheckVariant(variant);
+        return new AddonProblemResult(code, statusCode, null, variant, CopyArguments(arguments));
     }
 
     /// <summary>
@@ -78,6 +88,15 @@ public abstract class AddonResult
         return new AddonImageResult(content, contentType, inputs);
     }
 
+    internal static void CheckVariant(string? variant)
+    {
+        if (variant is not null && (variant.Length == 0 || variant.Any(char.IsWhiteSpace)))
+            throw new ArgumentException("A text variant is not empty and contains no whitespace.", nameof(variant));
+    }
+
+    internal static IReadOnlyDictionary<string, object?>? CopyArguments(IReadOnlyDictionary<string, object?>? arguments) =>
+        arguments is null ? null : new Dictionary<string, object?>(arguments, StringComparer.Ordinal);
+
     private static void CheckProblem(string code, int statusCode)
     {
         ArgumentException.ThrowIfNullOrEmpty(code);
@@ -106,6 +125,21 @@ public sealed class AddonJsonResult : AddonResult
     public object Value { get; }
 
     public int StatusCode { get; }
+}
+
+/// <summary>A created resource with its path on this server (contract 1.10.0).</summary>
+public sealed class AddonCreatedResult : AddonResult
+{
+    internal AddonCreatedResult(string path, object value)
+    {
+        Path = path;
+        Value = value;
+    }
+
+    /// <summary>The checked path without the server's base path.</summary>
+    public string Path { get; }
+
+    public object Value { get; }
 }
 
 public sealed class AddonStatusResult : AddonResult

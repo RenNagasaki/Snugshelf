@@ -10,7 +10,6 @@ using Snugshelf.Data.Cleanup;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.IntegrationTests.Arr;
 
@@ -302,8 +301,8 @@ public sealed class CleanupContractTests(PostgresFixture postgres)
         var s = await AddShowAsync(f);
         var rule = Rule("Arr", 7, CleanupAction.DeleteViaManager);
         await SaveAsync(host, rule);
-        var arr = ArrRows.Service(ArrKind.Sonarr, "sonarr", "http://sonarr:8989", T0);
-        var arr4K = ArrRows.Service(ArrKind.Sonarr, "sonarr4k", "http://sonarr4k:8989", T0);
+        var arr = ArrRows.Service(ArrApp.Sonarr, "sonarr", "http://sonarr:8989", T0);
+        var arr4K = ArrRows.Service(ArrApp.Sonarr, "sonarr4k", "http://sonarr4k:8989", T0);
         await SaveAsync(host, arr, arr4K);
         var candidates = f.Get<ICleanupCandidates>();
         await InTransactionAsync(host, db => candidates.CreateOrMergeAsync(db, rule, [Match(f, s.Episode)], T0, Ct));
@@ -318,8 +317,8 @@ public sealed class CleanupContractTests(PostgresFixture postgres)
             // One duty per candidate and instance (D145): recording again adds none.
             await removals.RecordAsync(db, candidateId, [file],
                 [
-                    ArrRows.Unmonitor(arr.Id, ArrUnmonitorKind.Episode, "{\"episodeIds\":[5]}"),
-                    ArrRows.Unmonitor(arr4K.Id, ArrUnmonitorKind.Episode, "{\"episodeIds\":[7]}"),
+                    ArrRows.Unmonitor(arr.Id, ArrRows.UnmonitorEpisode, "{\"episodeIds\":[5]}"),
+                    ArrRows.Unmonitor(arr4K.Id, ArrRows.UnmonitorEpisode, "{\"episodeIds\":[7]}"),
                 ], T0, Ct);
             await db.SaveChangesAsync(Ct);
         }
@@ -337,7 +336,7 @@ public sealed class CleanupContractTests(PostgresFixture postgres)
 
         var delete = await host.SendAsync(HttpMethod.Delete, $"/integrations/arr/{arr.Id}");
         Assert.Equal(HttpStatusCode.Conflict, delete.StatusCode);
-        Assert.Equal(Snugshelf.Integrations.Arr.ArrErrors.UnmonitorPending, await ItemHost.CodeAsync(delete));
+        Assert.Equal(ArrCodes.UnmonitorPending, await ItemHost.CodeAsync(delete));
     }
 
     [Theory]

@@ -36,6 +36,11 @@ export class ApiError extends Error {
   }
 }
 
+/** Whether an operation of an addon says that its addon is not loaded on this server (disabled, missing or failed to load). */
+export function isAddonOff(error: unknown): boolean {
+  return error instanceof ApiError && error.problem.code === 'addon.not_found';
+}
+
 /** Liest code, title, detail und Erweiterungen aus einer Fehlerantwort; ohne problem+json bleibt nur der Status. */
 export async function readProblem(response: Response): Promise<Problem> {
   try {

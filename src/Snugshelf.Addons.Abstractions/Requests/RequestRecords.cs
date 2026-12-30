@@ -1,3 +1,4 @@
+using Snugshelf.Addons.Abstractions.Http;
 using Snugshelf.Addons.Abstractions.Services;
 
 namespace Snugshelf.Addons.Abstractions.Requests;
@@ -15,15 +16,20 @@ public sealed record RequestCatalogueSupport(
 
 /// <summary>
 /// The answer of a validation: <see cref="NormalizedJson"/> to store when valid, else a local <see cref="Code"/>
-/// (<see cref="ServiceRules.FailureCodePattern"/>) with an optional message for the caller.
+/// (<see cref="ServiceRules.FailureCodePattern"/>) with an optional message for the caller, and since contract 1.10.0 the
+/// refused field and the variant and arguments of the text <c>problems.&lt;code&gt;</c>.
 /// </summary>
 public sealed record RequestValidation
 {
-    private RequestValidation(string? normalizedJson, string? code, string? message)
+    private RequestValidation(string? normalizedJson, string? code, string? message, string? field = null, string? variant = null,
+        IReadOnlyDictionary<string, object?>? arguments = null)
     {
         NormalizedJson = normalizedJson;
         Code = code;
         Message = message;
+        Field = field;
+        Variant = variant;
+        Arguments = arguments;
     }
 
     public string? NormalizedJson { get; }
@@ -31,6 +37,15 @@ public sealed record RequestValidation
     public string? Code { get; }
 
     public string? Message { get; }
+
+    /// <summary>The field of the request body the refusal is about, <c>null</c> when it concerns no single one (contract 1.10.0).</summary>
+    public string? Field { get; }
+
+    /// <summary>The variant of the text <c>problems.&lt;code&gt;.&lt;variant&gt;</c>, <c>null</c> for the text of the code (contract 1.10.0).</summary>
+    public string? Variant { get; }
+
+    /// <summary>The ICU arguments of the text, <c>null</c> without any (contract 1.10.0).</summary>
+    public IReadOnlyDictionary<string, object?>? Arguments { get; }
 
     public bool IsValid => Code is null;
 
@@ -44,6 +59,23 @@ public sealed record RequestValidation
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
         return new RequestValidation(null, code, message);
+    }
+
+    /// <summary>
+    /// A refusal with a text in the request language (contract 1.10.0): the addon's <c>problems.&lt;code&gt;.&lt;variant&gt;</c>, or
+    /// <c>problems.&lt;code&gt;</c> when <paramref name="variant"/> is <c>null</c> or has no text, formatted with the ICU
+    /// <paramref name="arguments"/>, also at <paramref name="field"/> of the request body. <paramref name="message"/> is the
+    /// English answer without such a text. Never pass ids, paths or exception texts as arguments.
+    /// </summary>
+    /// <exception cref="ArgumentException">The code or the field is blank, or the variant is empty or contains whitespace.</exception>
+    public static RequestValidation Invalid(string code, string? message, string? field, string? variant,
+        IReadOnlyDictionary<string, object?>? arguments)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        if (field is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(field);
+        AddonResult.CheckVariant(variant);
+        return new RequestValidation(null, code, message, field, variant, AddonResult.CopyArguments(arguments));
     }
 }
 

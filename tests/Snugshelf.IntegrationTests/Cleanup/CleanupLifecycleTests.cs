@@ -9,7 +9,6 @@ using Snugshelf.Data.Lifecycle;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.IntegrationTests.Arr;
 
@@ -64,11 +63,11 @@ public sealed class CleanupLifecycleTests(PostgresFixture postgres)
         await using var db = await host.ContextAsync();
         var instance = new ExternalService
         {
-            AddonId = ArrAddon.AddonId, Kind = ArrAddon.Radarr, Name = "r", BaseUrl = "http://radarr.test/", SecretEncrypted = "x",
+            AddonId = ArrSeam.AddonId, Kind = ArrApp.Radarr.KindKey(), Name = "r", BaseUrl = "http://radarr.test/", SecretEncrypted = "x",
             WebhookSecretHash = "x", CreatedAt = T0, Points = "request-backend,media-manager",
         };
         db.ExternalServices.Add(instance);
-        db.ExternalPendingActions.Add(new ExternalPendingAction { ServiceId = instance.Id, ActionKind = ArrActionKinds.UnmonitorMovie, CreatedAt = T0 });
+        db.ExternalPendingActions.Add(new ExternalPendingAction { ServiceId = instance.Id, ActionKind = ArrRows.UnmonitorMovie, CreatedAt = T0 });
         await db.SaveChangesAsync(Ct);
     }
 

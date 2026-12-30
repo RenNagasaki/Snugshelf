@@ -108,7 +108,7 @@ public sealed class RequestProblemTextTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task CreateRequest_names_a_root_folder_the_built_in_backend_refuses(DatabaseKind kind)
+    public async Task CreateRequest_names_a_root_folder_the_radarr_backend_refuses(DatabaseKind kind)
     {
         await using var rig = await RequestRig.StartAsync(kind, postgres);
         await rig.RadarrAsync();
@@ -117,7 +117,7 @@ public sealed class RequestProblemTextTests(PostgresFixture postgres)
         var problem = await SendAsync(rig, HttpMethod.Post, "/requests", new { kind = "movie", catalogueId = "tmdb:603", is4K = false, rootFolderPath = "   " }, user);
 
         const string expected = "The root folder is empty or longer than 2048 characters. Choose one from the list.";
-        Assert.Equal((HttpStatusCode.BadRequest, "request.invalid", expected), (problem.Status, problem.Code, problem.Detail));
+        Assert.Equal((HttpStatusCode.BadRequest, ArrSeam.OverridesInvalid, expected), (problem.Status, problem.Code, problem.Detail));
         Assert.Equal(new Dictionary<string, string> { ["rootFolderPath"] = expected }, problem.Errors);
         Assert.Empty(await rig.RowsAsync());
     }

@@ -2,6 +2,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap, type ApiClient } from '../api/client';
+import { isAddonOff } from '../api/problem';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
 import { providersKey, storedProviders } from '../metadata/providers';
@@ -44,11 +45,19 @@ export function arrCoverageQuery(api: ApiClient) {
   });
 }
 
-/** `undefined` while loading or after an error: then nothing is known about *arr. */
-export function useArrCoverage(): ArrCoverage | undefined {
+export interface ArrCoverageState {
+  /** `undefined` while loading, after an error or while the addon is off: then nothing is known about *arr. */
+  readonly coverage: ArrCoverage | undefined;
+  /** The addon `snugshelf.arr` is not loaded on this server. */
+  readonly off: boolean;
+}
+
+export function useArrCoverage(): ArrCoverageState {
   const { api } = useServices();
-  const coverage = useQuery(arrCoverageQuery(api));
-  return useMemo(() => (coverage.data === undefined ? undefined : new Map(coverage.data.map((c) => [c.libraryId, c]))), [coverage.data]);
+  const { data, failureReason } = useQuery(arrCoverageQuery(api));
+  const off = isAddonOff(failureReason);
+  const coverage = useMemo(() => (data === undefined || off ? undefined : new Map(data.map((c) => [c.libraryId, c]))), [data, off]);
+  return { coverage, off };
 }
 
 export type ArrManaged = 'managed' | 'unmanaged' | 'unknown';

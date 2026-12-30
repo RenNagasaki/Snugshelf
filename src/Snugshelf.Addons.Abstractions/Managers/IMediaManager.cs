@@ -8,14 +8,15 @@ namespace Snugshelf.Addons.Abstractions.Managers;
 /// A media manager (contract 1.5.0, ADDONS.md 1.1): owns library files by path, deletes them file by file, runs its own
 /// follow-up actions (unmonitor) and answers the deletion rule condition "monitored" (D12, D20, D145). Registered with
 /// <c>IAddonBuilder.AddMediaManager</c> under a kind (<see cref="ServiceRules.KindPattern"/>), listed in the manifest's
-/// <c>contributes.mediaManagers</c>, label <c>mediaManagers.&lt;kind&gt;</c> in <c>en</c>; the built-in Sonarr and Radarr
-/// code implements it too. A service row of the addon and kind with the point <see cref="ServiceRules.MediaManager"/> is
+/// <c>contributes.mediaManagers</c>, label <c>mediaManagers.&lt;kind&gt;</c> in <c>en</c>; Sonarr and Radarr come from
+/// the first-party addon <c>snugshelf.arr</c>. A service row of the addon and kind with the point <see cref="ServiceRules.MediaManager"/> is
 /// one of its services. Deletion stays file level after the host's path and size comparison, never a fallback to direct
 /// deletion.
 /// <para>The host reads <see cref="ContentKinds"/> and <see cref="ActionKinds"/> once at load. Calls run outside core
-/// transactions in a scope per call with a time limit (15 s for the coverage, a snapshot load,
-/// <see cref="IOwnershipSnapshot.ResolveAsync"/> and <see cref="IOwnershipSnapshot.GetMonitoredAsync"/>; 10 s for a file
-/// list, a delete, an action, an entry removal and a webhook; 5 s otherwise). An outage of a service is a result
+/// transactions in a scope per call with a time limit (2 min for a snapshot load,
+/// <see cref="IOwnershipSnapshot.ResolveAsync"/>, <see cref="IOwnershipSnapshot.GetMonitoredAsync"/>, a file list, a delete,
+/// an action and an entry removal; 15 min for the added dates; 15 s for the coverage; 10 s for a webhook). A manager ends
+/// its own calls shortly before the limit, so a slow service is an outage. An outage of a service is a result
 /// (<see cref="ManagerCallResult{T}.Unavailable"/>, a service state that did not answer), never an exception. An exception,
 /// the time limit or an invalid returned value (a key outside <see cref="ServiceRules.KeyPattern"/>, an undeclared action
 /// kind, a payload over 20000 characters) counts as the service not answering and raises <c>addon.handler_failed</c>.</para>

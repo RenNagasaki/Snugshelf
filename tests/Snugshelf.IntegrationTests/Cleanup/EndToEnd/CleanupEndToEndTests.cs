@@ -244,6 +244,72 @@ public sealed class CleanupEndToEndTests(PostgresFixture postgres)
         ArrD20.AssertNeverDeletesEntriesWithFiles(h.Arr.Log);
     }
 
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_delete_arr_carries_out_without_answering_is_finished_by_the_retry_without_a_second_delete_request(DatabaseKind kind)
+    {
+        var h = await ArrDeleteHost.StartAsync(kind, postgres);
+        await using var _ = h;
+        var conditions = And(Leaf(CleanupConditionFields.SizeGb, CleanupConditionOps.Greater, 0));
+        var movies = await ArmedRuleAsync(h, h.MovieLibrary, CleanupScope.Movie, conditions);
+        var episodes = await ArmedRuleAsync(h, h.ShowLibrary, CleanupScope.Episode, conditions);
+        h.Scenario.Intercept = r =>
+        {
+            if (r.Method != HttpMethod.Delete || r.Path is not ("/api/v3/moviefile/311" or "/api/v3/episodefile/411"))
+                return null;
+            using var lost = h.Scenario.Handle(r);
+            throw new TaskCanceledException("Timeout after delete", new TimeoutException());
+        };
+
+        await h.Host.WaitForJobAsync((await EnqueueRunAsync(h, movies)).JobId);
+        await h.Host.WaitForJobAsync((await EnqueueRunAsync(h, episodes)).JobId);
+
+        var (movie, episode) = (await CandidateOfAsync(h, "movie"), await CandidateOfAsync(h, "s1e1"));
+        foreach (var failed in new[] { movie, episode })
+        {
+            Assert.Equal((CleanupCandidateState.Failed, CleanupErrors.ArrUnavailable, CleanupStep.FilesDeleting, "[]", 1),
+                (failed.State, failed.LastError, failed.Step, failed.FilesDeleted, failed.Attempts));
+        }
+        Assert.False(File.Exists(h.Files[311].Path));
+        Assert.True(File.Exists(h.Files[312].Path));
+        Assert.False(File.Exists(h.Files[411].Path));
+        Assert.Single(h.Writes(), "radarr DELETE /api/v3/moviefile/311");
+        Assert.Single(h.Writes(), "sonarr DELETE /api/v3/episodefile/411");
+        ArrD20.AssertNeverDeletesEntriesWithFiles(h.Arr.Log);
+        Assert.Empty(await h.DutiesAsync());
+
+        await using (var db = await h.Host.ContextAsync())
+        {
+            await db.CleanupCandidates.Where(c => c.State == CleanupCandidateState.Failed)
+                .ExecuteUpdateAsync(u => u.SetProperty(c => c.NextAttemptAt, DateTimeOffset.UtcNow.AddMinutes(-1)), Ct);
+        }
+        h.Arr.Log.Clear();
+        await h.Host.WaitForJobAsync((await EnqueueRunAsync(h, movies)).JobId);
+        await h.Host.WaitForJobAsync((await EnqueueRunAsync(h, episodes)).JobId);
+
+        Assert.Equal(["radarr DELETE /api/v3/moviefile/312", "radarr PUT /api/v3/movie/31?moveFiles=false", "sonarr PUT /api/v3/episode/monitor"], h.Writes());
+        var (movieDone, episodeDone) = (await h.CandidateRowAsync(movie.Id), await h.CandidateRowAsync(episode.Id));
+        Assert.Equal((CleanupCandidateState.Deleted, CleanupStep.Done, (string?)null, 2, 4100000001L + 18200000002L),
+            (movieDone.State, movieDone.Step, movieDone.LastError, movieDone.Attempts, movieDone.Bytes));
+        Assert.Equal((CleanupCandidateState.Deleted, CleanupStep.Done, (string?)null, 2, 1500000011L),
+            (episodeDone.State, episodeDone.Step, episodeDone.LastError, episodeDone.Attempts, episodeDone.Bytes));
+        Assert.Equal([(h.Files[311].FileId, (string?)null), (h.Files[312].FileId, "312")],
+            CleanupFiles.Read(movieDone.FilesDeleted).Select(f => (f.MediaFileId, f.FileKey)));
+        Assert.Equal([(h.Files[411].FileId, (string?)null)], CleanupFiles.Read(episodeDone.FilesDeleted).Select(f => (f.MediaFileId, f.FileKey)));
+        Assert.False(File.Exists(h.Files[312].Path));
+        Assert.False((bool)h.Scenario.Movies.Single(m => (int)m!["id"]! == 31)!["monitored"]!);
+        Assert.False((bool)h.Scenario.Episodes.Single(e => (int)e!["id"]! == 4101)!["monitored"]!);
+        Assert.Empty(await h.DutiesAsync());
+        ArrD20.AssertNeverDeletesEntriesWithFiles(h.Arr.Log);
+    }
+
+    private static async Task<CleanupCandidate> CandidateOfAsync(ArrDeleteHost h, string item)
+    {
+        var itemId = h.Items[item];
+        await using var db = await h.Host.ContextAsync();
+        return await db.CleanupCandidates.AsNoTracking().SingleAsync(c => c.ItemId == itemId, Ct);
+    }
+
     private static async Task<Guid> ArmedRuleAsync(ArrDeleteHost h, Guid libraryId, CleanupScope scope, CleanupConditionNode conditions)
     {
         var now = DateTimeOffset.UtcNow;

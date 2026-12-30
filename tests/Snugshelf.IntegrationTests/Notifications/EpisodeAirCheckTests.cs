@@ -85,7 +85,7 @@ public sealed class EpisodeAirCheckTests(PostgresFixture postgres)
         // 23:30 UTC on the 11th is the 12th in Berlin: the episode of the 11th aired before this wish.
         db.WatchlistWishes.Add(new WatchlistWish
         {
-            UserId = wisher, Kind = DiscoverKind.Show, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "200", Title = "Wished", AddedAt = new DateTimeOffset(2026, 12, 11, 23, 30, 0, TimeSpan.Zero),
+            UserId = wisher, Kind = DiscoverKind.Show, CatalogueProvider = "tmdb", CatalogueKey = "200", Title = "Wished", AddedAt = new DateTimeOffset(2026, 12, 11, 23, 30, 0, TimeSpan.Zero),
         });
         await db.SaveChangesAsync(Ct);
         return (show.Id, library.Id, watcher, wisher);

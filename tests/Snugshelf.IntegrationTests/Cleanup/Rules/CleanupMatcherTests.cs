@@ -1,8 +1,11 @@
 using System.Data.Common;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Snugshelf.Addons.Abstractions.Managers;
+using Snugshelf.Addons.Abstractions.Services;
 using Snugshelf.Cleanup.Rules;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
@@ -10,10 +13,12 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Playback;
 using Snugshelf.Data;
+using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
+using Snugshelf.Integrations.Registries;
+using Snugshelf.Integrations.Sync;
 using Snugshelf.LibraryTypes.Video;
 using static Snugshelf.IntegrationTests.Cleanup.Rules.RuleHostExtensions;
 
@@ -54,102 +59,18 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
         public ActiveSession? Find(Guid sessionId) => Open.FirstOrDefault(s => s.SessionId == sessionId);
     }
 
-    /// <summary>*arr-Fake: Listen aus dem Test, zählt Aufrufe je Methode. Schreibende Methoden braucht der Matcher nie.</summary>
-    private sealed class FakeArr : IArrClient
+    private sealed record Harness(ItemHost Host, QueryCounter Queries, FakeSessions Sessions, FakeArrHandler Arr) : IAsyncDisposable
     {
-        public List<ArrEntryIds> Entries { get; } = [];
+        public FakeArrScenario Scenario => Arr.Scenario!;
 
-        public Dictionary<int, List<ArrEpisodeInfo>> Episodes { get; } = [];
-
-        public bool Down { get; set; }
-
-        public Dictionary<string, int> Calls { get; } = [];
-
-        private void Count(string name)
+        /// <summary>The *arr requests since the last call, in ordinal order.</summary>
+        public List<string> TakeArrRequests()
         {
-            lock (Calls)
-                Calls[name] = Calls.GetValueOrDefault(name) + 1;
+            List<string> requests = [.. Arr.Log.Select(r => r.WithHost).Order(StringComparer.Ordinal)];
+            Arr.Log.Clear();
+            return requests;
         }
 
-        public Task<ArrCallResult<IReadOnlyList<ArrEntryIds>>> ListEntriesAsync(Guid instanceId, CancellationToken cancellationToken)
-        {
-            Count(nameof(ListEntriesAsync));
-            return Task.FromResult(Down ? ArrCallResult<IReadOnlyList<ArrEntryIds>>.Fail(ArrCallStatus.Unreachable, "arr.unreachable")
-                : ArrCallResult<IReadOnlyList<ArrEntryIds>>.Ok(Entries));
-        }
-
-        public Task<ArrCallResult<IReadOnlyList<ArrEpisodeInfo>>> GetEpisodesAsync(Guid instanceId, int seriesId, CancellationToken cancellationToken)
-        {
-            Count(nameof(GetEpisodesAsync));
-            return Task.FromResult(ArrCallResult<IReadOnlyList<ArrEpisodeInfo>>.Ok(Episodes.GetValueOrDefault(seriesId, [])));
-        }
-
-        public Task<ArrCallResult<IReadOnlyList<ArrMonitorState>>> GetMonitoredAsync(Guid instanceId, IReadOnlyList<ArrEntryRef> entries, CancellationToken cancellationToken)
-        {
-            Count(nameof(GetMonitoredAsync));
-            return Task.FromResult(ArrCallResult<IReadOnlyList<ArrMonitorState>>.Ok([.. entries.Select(e => new ArrMonitorState(e, e.SeasonNumber == 1))]));
-        }
-
-        public Task<ArrCallResult<ArrEntry>> FindAsync(Guid instanceId, IReadOnlyDictionary<string, string> externalIds, CancellationToken cancellationToken)
-        {
-            Count(nameof(FindAsync));
-            throw new InvalidOperationException("The matcher must not look up items one by one.");
-        }
-
-        public Task<ArrCallResult<IReadOnlyList<ArrFile>>> GetMovieFilesAsync(Guid instanceId, int movieId, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<ArrCallResult<IReadOnlyList<ArrFile>>> GetEpisodeFilesAsync(Guid instanceId, int seriesId, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<ArrCallResult<bool>> DeleteMovieFileAsync(Guid instanceId, int movieFileId, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<ArrCallResult<bool>> DeleteEpisodeFileAsync(Guid instanceId, int episodeFileId, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<ArrCallResult<bool>> SetMovieMonitoredAsync(Guid instanceId, int movieId, bool monitored, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<ArrCallResult<bool>> SetEpisodesMonitoredAsync(Guid instanceId, IReadOnlyList<int> episodeIds, bool monitored, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<ArrCallResult<bool>> SetSeasonMonitoredAsync(Guid instanceId, int seriesId, int seasonNumber, bool monitored, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<ArrCallResult<bool>> SetSeriesMonitoredAsync(Guid instanceId, int seriesId, bool monitored, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<ArrCallResult<bool>> RemoveMovieAsync(Guid instanceId, int movieId, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<ArrCallResult<bool>> RemoveSeriesAsync(Guid instanceId, int seriesId, CancellationToken cancellationToken) => throw new NotSupportedException();
-    }
-
-    /// <summary>
-    /// Ownership fake (system boundary, D145): files listed in <see cref="Owners"/> are owned, every other file is <c>None</c>,
-    /// or everything is <c>Unknown</c> while <see cref="Unknown"/> is set. Counts the snapshots.
-    /// </summary>
-    private sealed class FakeOwnership : IArrOwnership
-    {
-        public Dictionary<string, ArrOwnership> Owners { get; } = new(StringComparer.Ordinal);
-
-        public bool Unknown { get; set; }
-
-        /// <summary>Monitored flag per (instance, entry) as the snapshot's bulk call reports it.</summary>
-        public Dictionary<(Guid Instance, int Entry), bool> Monitored { get; } = [];
-
-        public int Loads { get; private set; }
-
-        public Task<IArrOwnershipSnapshot> LoadAsync(ContentKind content, CancellationToken cancellationToken)
-        {
-            Loads++;
-            return Task.FromResult<IArrOwnershipSnapshot>(new Snapshot(this, content));
-        }
-
-        public Task<IReadOnlyList<ArrLibraryCoverage>> GetLibraryCoverageAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        private sealed class Snapshot(FakeOwnership owner, ContentKind content) : IArrOwnershipSnapshot
-        {
-            public ContentKind Content => content;
-
-            public bool Complete => !owner.Unknown;
-
-            public IReadOnlyList<ArrOwnershipInstanceInfo> Instances =>
-                [.. owner.Owners.Values.Select(o => o.InstanceId).OfType<Guid>().Distinct().Select(i => new ArrOwnershipInstanceInfo(i, "fake", ArrInstanceState.Ok))];
-
-            public bool? IsMonitored(Guid instanceId, int entryId) =>
-                owner.Monitored.TryGetValue((instanceId, entryId), out var monitored) ? monitored : null;
-
-            public Task<IReadOnlyList<ArrOwnership>> ResolveAsync(IReadOnlyList<ArrOwnershipQuery> queries, CancellationToken cancellationToken) =>
-                Task.FromResult<IReadOnlyList<ArrOwnership>>([.. queries.Select(q => owner.Unknown ? ArrOwnership.Unknown : owner.Owners.GetValueOrDefault(q.LocalPath, ArrOwnership.None))]);
-        }
-    }
-
-    private sealed record Harness(ItemHost Host, QueryCounter Queries, FakeSessions Sessions, FakeArr Arr, FakeOwnership Ownership) : IAsyncDisposable
-    {
         public ValueTask DisposeAsync() => Host.DisposeAsync();
     }
 
@@ -157,27 +78,37 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
     {
         var queries = new QueryCounter();
         var sessions = new FakeSessions();
-        var arr = new FakeArr();
-        var ownership = new FakeOwnership();
+        var arr = new FakeArrHandler { Scenario = new FakeArrScenario("none") };
         var host = await ItemHost.StartAsync(kind, postgres, s =>
         {
             s.AddSingleton<IDbContextFactory<SnugshelfDbContext>>(sp => new SnugshelfDbContextFactory(sp.GetRequiredService<IDatabaseProvider>(),
                 sp.GetRequiredService<ILoggerFactory>(), b => b.AddInterceptors(new ForbiddenSqlGuard(), queries)));
             s.AddSingleton<IActiveSessions>(sessions);
-            s.AddSingleton<IArrClient>(arr);
-            s.AddSingleton<IArrOwnership>(ownership);
+            s.UseArr(arr);
+            s.Configure<ArrLibrarySyncOptions>(o => o.PollInterval = TimeSpan.FromDays(40));
         });
-        return new Harness(host, queries, sessions, arr, ownership);
+        return new Harness(host, queries, sessions, arr);
     }
 
-    /// <summary>A service row with the point <c>media-manager</c>; the built-in *arr manager answers for it through the fakes.</summary>
-    private static async Task<Guid> ManagerRowAsync(ItemHost host, string addonId, string kind)
+    /// <summary>A service row with the point <c>media-manager</c> of an addon that is not loaded.</summary>
+    private static Task<Guid> GoneManagerRowAsync(ItemHost host) => AddRowAsync(host, new ExternalService
     {
-        var row = new ExternalService
-        {
-            AddonId = addonId, Kind = kind, Name = kind, BaseUrl = $"http://{kind}.test/", SecretEncrypted = "x", Points = "media-manager",
-            CreatedAt = DateTimeOffset.UtcNow,
-        };
+        AddonId = "org.example.gone", Kind = "vault", Name = "vault", BaseUrl = "http://vault.test/", SecretEncrypted = "x", Points = "media-manager",
+        CreatedAt = DateTimeOffset.UtcNow,
+    });
+
+    /// <summary>An *arr row at <c>http://{kind}.test</c> with the point <c>media-manager</c> and one path mapping.</summary>
+    private static Task<Guid> ArrRowAsync(ItemHost host, ArrApp app, string from, string to)
+    {
+        var row = ArrRows.Service(app, app.KindKey(), $"http://{app.KindKey()}.test/", DateTimeOffset.UtcNow,
+            ArrRows.ProtectApiKey(host.Host.Services, FakeArrHandler.ApiKey));
+        row.Points = "media-manager";
+        row.Settings = ArrRows.ServiceSettings(false, new ArrMapping(from, to));
+        return AddRowAsync(host, row);
+    }
+
+    private static async Task<Guid> AddRowAsync(ItemHost host, ExternalService row)
+    {
         await using var db = await host.ContextAsync();
         db.ExternalServices.Add(row);
         await db.SaveChangesAsync(Ct);
@@ -259,7 +190,7 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
         var host = harness.Host;
         var folder = host.Folder("shows");
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, folder);
-        var instance = await ManagerRowAsync(host, ArrAddon.AddonId, ArrAddon.Sonarr);
+        await ArrRowAsync(host, ArrApp.Sonarr, "/tv", folder);
         var episodes = new List<Item>();
         foreach (var (title, tvdb, arrId) in new[] { ("A", "100", 1), ("B", "200", 2) })
         {
@@ -269,14 +200,23 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
             {
                 var file = Path.Combine(folder, title, $"{title} E{n}.mkv");
                 episodes.Add(await host.AddItemAsync(shows.Id, VideoKinds.Episode, $"{title} E{n}", season.Id, file, index: n));
-                harness.Ownership.Owners[file] = ArrOwnership.Owned(instance, arrId);
             }
             await using var db = await host.ContextAsync();
             db.ExternalIds.Add(new ExternalId { ItemId = show.Id, Provider = "tvdb", Value = tvdb });
             await db.SaveChangesAsync(Ct);
-            harness.Arr.Entries.Add(new ArrEntryIds(ArrEntryKind.Series, arrId, true, null, int.Parse(tvdb, System.Globalization.CultureInfo.InvariantCulture), null));
-            // Nur Episode 2 jeder Serie ist noch überwacht.
-            harness.Arr.Episodes[arrId] = [.. Enumerable.Range(1, 3).Select(e => new ArrEpisodeInfo(arrId * 10 + e, 1, e, null, e == 2))];
+            harness.Scenario.Series.Add(new JsonObject
+            {
+                ["id"] = arrId, ["title"] = title, ["path"] = $"/tv/{title}", ["tvdbId"] = int.Parse(tvdb, System.Globalization.CultureInfo.InvariantCulture),
+                ["monitored"] = true, ["seasons"] = new JsonArray(new JsonObject { ["seasonNumber"] = 1, ["monitored"] = true }),
+            });
+            // Only episode 2 of each series is still monitored.
+            for (var n = 1; n <= 3; n++)
+            {
+                harness.Scenario.Episodes.Add(new JsonObject
+                {
+                    ["id"] = arrId * 10 + n, ["seriesId"] = arrId, ["seasonNumber"] = 1, ["episodeNumber"] = n, ["episodeFileId"] = 0, ["monitored"] = n == 2,
+                });
+            }
         }
         await using (var db = await host.ContextAsync())
         {
@@ -288,23 +228,119 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
 
         var matches = await host.Matcher().MatchAsync(rule, null, Ct);
         Assert.Equal(episodes.Where(e => !e.Title.EndsWith("E2", StringComparison.Ordinal)).Select(e => e.Id).Order(), matches.Select(m => m.ItemId).Order());
-        Assert.Equal(1, harness.Ownership.Loads);
-        Assert.Equal(2, harness.Arr.Calls[nameof(IArrClient.GetEpisodesAsync)]);
-        Assert.False(harness.Arr.Calls.ContainsKey(nameof(IArrClient.ListEntriesAsync)));
-        Assert.False(harness.Arr.Calls.ContainsKey(nameof(IArrClient.FindAsync)));
+        // One bulk call and one episode list per series, no lookup of a single title.
+        Assert.Equal(
+            ["GET sonarr.test/api/v3/episode?seriesId=1", "GET sonarr.test/api/v3/episode?seriesId=2", "GET sonarr.test/api/v3/series"],
+            harness.TakeArrRequests());
 
-        // Staffeln: Monitored-Stand über GetMonitoredAsync, one call for both series of the instance (Fake: Staffel 1 überwacht → kein Treffer).
+        // Season flags come from the series resource, one request per series; season 1 is monitored, so nothing matches.
         var seasons = await host.Matcher().MatchAsync(new CleanupRule { Id = rule.Id, Name = "s", NameKey = "S", Scope = CleanupScope.Season, Conditions = rule.Conditions }, null, Ct);
         Assert.Empty(seasons);
-        Assert.Equal(1, harness.Arr.Calls[nameof(IArrClient.GetMonitoredAsync)]);
+        Assert.Equal(["GET sonarr.test/api/v3/series", "GET sonarr.test/api/v3/series/1", "GET sonarr.test/api/v3/series/2"], harness.TakeArrRequests());
 
         // Owner cannot be told (instance not reachable): unbekannt, kein Treffer.
-        harness.Ownership.Unknown = true;
+        harness.Arr.DownHosts["sonarr.test"] = true;
         Assert.Empty(await host.Matcher().MatchAsync(rule, null, Ct));
         // No file owned at all: not monitored, every episode matches.
-        harness.Ownership.Unknown = false;
-        harness.Ownership.Owners.Clear();
+        harness.Arr.DownHosts.Clear();
+        harness.Scenario.Series.Clear();
         Assert.Equal(episodes.Select(e => e.Id).Order(), (await host.Matcher().MatchAsync(rule, null, Ct)).Select(m => m.ItemId).Order());
+    }
+
+    /// <summary>Owns every file below <c>/{service name}/{entry}/</c>, monitors episode 2 only and keeps the asked references per call.</summary>
+    private sealed class ShelfManager : IBuiltInMediaManager
+    {
+        public const string Addon = "org.example.shelf";
+
+        public List<(Guid ServiceId, IReadOnlyList<ManagerMonitorRef> References)> Asked { get; } = [];
+
+        public string AddonId => Addon;
+
+        public string Kind => "shelf";
+
+        public IReadOnlyList<string> ContentKinds => [ServiceRules.Series];
+
+        public IReadOnlyList<ManagerActionKind> ActionKinds => [];
+
+        public Task<IReadOnlyList<ManagerCoverage>> GetCoverageAsync(IReadOnlyList<ServiceRecord> services, string contentKind, IReadOnlyList<ManagerLibrary> libraries,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IOwnershipSnapshot> LoadSnapshotAsync(IReadOnlyList<ServiceRecord> services, string contentKind, CancellationToken cancellationToken) =>
+            Task.FromResult<IOwnershipSnapshot>(new ShelfSnapshot(services, Asked));
+
+        public Task<ManagerCallResult<ManagerEntryFiles>> GetEntryFilesAsync(ServiceRecord service, string entryKey, ManagerScope scope, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<ManagerCallResult<bool>> DeleteFileAsync(ServiceRecord service, string entryKey, string fileKey, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<ManagerCallResult<bool>> RunActionAsync(ServiceRecord service, string actionKind, string payloadJson, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<ManagerCallResult<ManagerEntryRemoval>> RemoveEntryAfterDeleteAsync(ServiceRecord service, string entryKey, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class ShelfSnapshot(IReadOnlyList<ServiceRecord> services, List<(Guid ServiceId, IReadOnlyList<ManagerMonitorRef> References)> asked) : IOwnershipSnapshot
+    {
+        public bool Complete => true;
+
+        public IReadOnlyList<ManagerServiceState> Services { get; } = [.. services.Select(s => new ManagerServiceState(s.Id, true))];
+
+        public Task<IReadOnlyList<OwnershipResult>> ResolveAsync(IReadOnlyList<OwnershipQuery> queries, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<OwnershipResult>>([.. queries.Select(q => q.LocalPath.Split('/')).Select(p =>
+                OwnershipResult.Owned(services.Single(s => s.Name == p[^3]).Id, p[^2]))]);
+
+        public bool? IsMonitored(Guid serviceId, string entryKey) => throw new NotSupportedException();
+
+        public Task<ManagerCallResult<IReadOnlyList<ManagerMonitorState>>> GetMonitoredAsync(Guid serviceId, IReadOnlyList<ManagerMonitorRef> references,
+            CancellationToken cancellationToken)
+        {
+            asked.Add((serviceId, references));
+            return Task.FromResult(ManagerCallResult<IReadOnlyList<ManagerMonitorState>>.Ok([.. references.Select(r => new ManagerMonitorState(r, r.EpisodeNumber == 2))]));
+        }
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_run_asks_a_manager_once_per_service_for_the_episodes_of_every_series(DatabaseKind kind)
+    {
+        var manager = new ShelfManager();
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => s.AddSingleton<IBuiltInMediaManager>(manager));
+        var folder = host.Folder("shows");
+        var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, folder);
+        var services = new Dictionary<string, Guid>();
+        foreach (var name in new[] { "left", "right" })
+        {
+            services[name] = await AddRowAsync(host, new ExternalService
+            {
+                AddonId = ShelfManager.Addon, Kind = "shelf", Name = name, BaseUrl = $"http://{name}.test/", SecretEncrypted = "x", Points = "media-manager",
+                CreatedAt = DateTimeOffset.UtcNow,
+            });
+        }
+        var unmonitored = new List<Guid>();
+        foreach (var (service, entry) in new[] { ("left", "a"), ("left", "b"), ("left", "c"), ("right", "d") })
+        {
+            var show = await host.AddItemAsync(shows.Id, VideoKinds.Show, entry);
+            var season = await host.AddItemAsync(shows.Id, VideoKinds.Season, entry + " S1", show.Id, index: 1);
+            for (var n = 1; n <= 2; n++)
+            {
+                var episode = await host.AddItemAsync(shows.Id, VideoKinds.Episode, $"{entry} E{n}", season.Id, Path.Combine(folder, service, entry, $"E{n}.mkv"), index: n);
+                if (n == 1)
+                    unmonitored.Add(episode.Id);
+            }
+        }
+        var rule = await StoreAsync(host, Rule(CleanupScope.Episode, Leaf(CleanupConditionFields.ManagerMonitored, CleanupConditionOps.Equal, false)), shows.Id);
+
+        var matches = await host.Matcher().MatchAsync(rule, null, Ct);
+
+        Assert.Equal(unmonitored.Order(), matches.Select(m => m.ItemId).Order());
+        Assert.Equal(
+            new[] { ("left", "a-1-1 a-1-2 b-1-1 b-1-2 c-1-1 c-1-2"), ("right", "d-1-1 d-1-2") },
+            manager.Asked.Select(a => (services.Single(s => s.Value == a.ServiceId).Key, References(a.References))).Order());
+
+        static string References(IEnumerable<ManagerMonitorRef> references) =>
+            string.Join(' ', references.Select(r => $"{r.EntryKey}-{r.SeasonNumber}-{r.EpisodeNumber}").Order(StringComparer.Ordinal));
     }
 
     [Theory]
@@ -313,11 +349,15 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
     {
         await using var harness = await StartAsync(kind, postgres);
         var host = harness.Host;
-        var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
-        var films = await host.AddMoviesAsync(movies.Id, 2);
-        var radarr = await ManagerRowAsync(host, ArrAddon.AddonId, ArrAddon.Radarr);
-        harness.Ownership.Owners[$"/media/{films[0].Title}.mkv"] = ArrOwnership.Owned(radarr, 1);
-        harness.Ownership.Monitored[(radarr, 1)] = false;
+        var folder = host.Folder("movies");
+        var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, folder);
+        var films = await host.AddMoviesAsync(movies.Id, 2, folder: folder);
+        await ArrRowAsync(host, ArrApp.Radarr, "/movies", folder);
+        harness.Scenario.Movies.Add(new JsonObject
+        {
+            ["id"] = 1, ["title"] = films[0].Title, ["path"] = $"/movies/{films[0].Title}", ["hasFile"] = true, ["movieFileId"] = 11, ["monitored"] = false,
+        });
+        harness.Scenario.MovieFiles.Add(new JsonObject { ["id"] = 11, ["movieId"] = 1, ["path"] = $"/movies/{films[0].Title}.mkv", ["size"] = 1_000 });
         var notMonitored = await StoreAsync(host, Rule(conditions: And(AddedOver(30), Leaf(CleanupConditionFields.ManagerMonitored, CleanupConditionOps.Equal, false))),
             movies.Id);
         var monitoredRule = Rule(conditions: And(AddedOver(30), Leaf(CleanupConditionFields.ManagerMonitored, CleanupConditionOps.Equal, true)));
@@ -327,18 +367,17 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
 
         // The owned film is not monitored, the other one is owned by nobody: both match.
         Assert.Equal(films.Select(f => f.Id).Order(), (await host.Matcher().MatchAsync(notMonitored, null, Ct)).Select(m => m.ItemId).Order());
-        Assert.Equal(1, harness.Ownership.Loads);
+        Assert.Equal(["GET radarr.test/api/v3/movie"], harness.TakeArrRequests());
 
         // A media manager row of an addon that is not loaded: every film is unknown, even the one radarr owns.
-        await ManagerRowAsync(host, "org.example.gone", "vault");
+        await GoneManagerRowAsync(host);
         Assert.Empty(await host.Matcher().MatchAsync(notMonitored, null, Ct));
         Assert.Empty(await host.Matcher().MatchAsync(monitored, null, Ct));
         var preview = await host.Matcher().EvaluateAsync(new CleanupRuleShape(notMonitored, CleanupConditions.Parse(notMonitored.Conditions), [movies.Id], []),
             null, _ => true, Ct);
         Assert.Equal(films.Select(f => (f.Id, true, false)).Order(), preview.Select(e => (e.Unit.Item.Id, e.Verdict.Unknown, e.Verdict.Matched)).Order());
         // No snapshot is loaded for a content kind that cannot be told.
-        Assert.Equal(1, harness.Ownership.Loads);
-        Assert.Empty(harness.Arr.Calls);
+        Assert.Empty(harness.TakeArrRequests());
     }
 
     [Theory]
@@ -348,9 +387,10 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
         const int Items = 5_000;
         await using var harness = await StartAsync(kind, postgres);
         var host = harness.Host;
-        var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var folder = host.Folder("movies");
+        var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, folder);
         var films = await host.AddMoviesAsync(movies.Id, Items);
-        await ManagerRowAsync(host, ArrAddon.AddonId, ArrAddon.Radarr);
+        await ArrRowAsync(host, ArrApp.Radarr, "/movies", folder);
         var users = new List<Guid>();
         for (var n = 0; n < 10; n++)
             users.Add(await host.AddActiveUserAsync(movies.Id));
@@ -369,7 +409,6 @@ public sealed class CleanupMatcherTests(PostgresFixture postgres)
         var batches = (Items + CleanupMatcher.BatchSize - 1) / CleanupMatcher.BatchSize;
         Assert.InRange(harness.Queries.Count, batches, 15 * batches + 30);
         // One snapshot for the whole call, no call per item and no monitored list without an owner.
-        Assert.Equal(1, harness.Ownership.Loads);
-        Assert.Empty(harness.Arr.Calls);
+        Assert.Equal(["GET radarr.test/api/v3/movie"], harness.TakeArrRequests());
     }
 }

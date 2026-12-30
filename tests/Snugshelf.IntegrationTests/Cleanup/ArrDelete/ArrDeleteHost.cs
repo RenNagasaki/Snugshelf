@@ -9,7 +9,6 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data.Cleanup;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
@@ -75,8 +74,8 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
         var running = new ArrDeleteHost(host, arr) { Movies = host.Folder("movies"), Tv = host.Folder("tv") };
         running.Scenario.Mappings["/movies"] = running.Movies;
         running.Scenario.Mappings["/tv"] = running.Tv;
-        running.RadarrId = await running.CreateInstanceAsync(ArrKind.Radarr, "http://radarr.test", "/movies", running.Movies);
-        running.SonarrId = await running.CreateInstanceAsync(ArrKind.Sonarr, "http://sonarr.test/base", "/tv", running.Tv);
+        running.RadarrId = await running.CreateInstanceAsync(ArrApp.Radarr, "http://radarr.test", "/movies", running.Movies);
+        running.SonarrId = await running.CreateInstanceAsync(ArrApp.Sonarr, "http://sonarr.test/base", "/tv", running.Tv);
         running.MovieLibrary = await running.CreateLibraryAsync(ItemHost.Movies, running.Movies);
         running.ShowLibrary = await running.CreateLibraryAsync(ItemHost.Shows, running.Tv);
         await running.SeedAsync(movieTmdb);
@@ -90,21 +89,26 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
     /// 1080p version (file 511, Radarr) and the 2160p version (file 611, Radarr 4K); <c>onepiece</c> (tvdb 81797) with
     /// <c>s1</c>/<c>s1e1</c>/<c>s1e2</c> (files 711/712, Sonarr) and <c>s2</c>/<c>s2e1</c>/<c>s2e2</c> (files 821/822, Sonarr 4K).
     /// </summary>
-    public static async Task<ArrDeleteHost> StartSharedAsync(DatabaseKind kind, PostgresFixture postgres)
+    public static async Task<ArrDeleteHost> StartSharedAsync(DatabaseKind kind, PostgresFixture postgres, TimeProvider? clock = null)
     {
         var arr = new FakeArrHandler();
         arr.UseSharedFolderFixtures();
-        var host = await ItemHost.StartAsync(kind, postgres, Services(arr));
+        var host = await ItemHost.StartAsync(kind, postgres, s =>
+        {
+            Services(arr)(s);
+            if (clock is not null)
+                s.AddSingleton(clock);
+        });
         var running = new ArrDeleteHost(host, arr) { Movies = host.Folder("movies"), Tv = host.Folder("tv") };
         foreach (var scenario in arr.Scenarios.Values)
         {
             scenario.Mappings["/movies"] = running.Movies;
             scenario.Mappings["/tv"] = running.Tv;
         }
-        running.RadarrId = await running.CreateInstanceAsync(ArrKind.Radarr, "http://radarr.test", "/movies", running.Movies, "Radarr");
-        running.Radarr4KId = await running.CreateInstanceAsync(ArrKind.Radarr, "http://radarr4k.test", "/movies", running.Movies, "Radarr 4K");
-        running.SonarrId = await running.CreateInstanceAsync(ArrKind.Sonarr, "http://sonarr.test", "/tv", running.Tv, "Sonarr");
-        running.Sonarr4KId = await running.CreateInstanceAsync(ArrKind.Sonarr, "http://sonarr4k.test", "/tv", running.Tv, "Sonarr 4K");
+        running.RadarrId = await running.CreateInstanceAsync(ArrApp.Radarr, "http://radarr.test", "/movies", running.Movies, "Radarr");
+        running.Radarr4KId = await running.CreateInstanceAsync(ArrApp.Radarr, "http://radarr4k.test", "/movies", running.Movies, "Radarr 4K");
+        running.SonarrId = await running.CreateInstanceAsync(ArrApp.Sonarr, "http://sonarr.test", "/tv", running.Tv, "Sonarr");
+        running.Sonarr4KId = await running.CreateInstanceAsync(ArrApp.Sonarr, "http://sonarr4k.test", "/tv", running.Tv, "Sonarr 4K");
         running.MovieLibrary = await running.CreateLibraryAsync(ItemHost.Movies, running.Movies);
         running.ShowLibrary = await running.CreateLibraryAsync(ItemHost.Shows, running.Tv);
         await running.SeedSharedAsync();
@@ -116,7 +120,7 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
 
     private static Action<IServiceCollection> Services(FakeArrHandler arr) => s =>
     {
-        s.AddHttpClient(ArrApi.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => arr);
+        s.UseArr(arr);
         s.AddSingleton<IJobHandler>(new NoJob(JobKinds.Scan));
         s.AddSingleton<IJobHandler>(new NoJob(JobKinds.MetadataRefresh));
     };
@@ -124,7 +128,7 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
     /// <summary>Neustart auf derselben DB mit demselben *arr (Startschritt 12, Wiederaufnahme der Jobs).</summary>
     public async Task RestartAsync() => Host = await Host.RestartAsync(Services(Arr));
 
-    private async Task<Guid> CreateInstanceAsync(ArrKind kind, string url, string from, string to, string? name = null)
+    private async Task<Guid> CreateInstanceAsync(ArrApp kind, string url, string from, string to, string? name = null)
     {
         // Guid.CreateVersion7 is random within one millisecond: the next instance id is only
         // greater than the last one once the clock has left that id's millisecond.
@@ -136,7 +140,7 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
         }
         var response = await Host.SendAsync(HttpMethod.Post, "/integrations/arr",
             new { kind = kind.ToString().ToLowerInvariant(), name = name ?? kind.ToString(), baseUrl = url, apiKey = FakeArrHandler.ApiKey, pathMappings = new[] { new { from, to } } });
-        var id = (await Host.ReadAsync<ArrInstanceCreated>(response, HttpStatusCode.Created)).Instance.Id;
+        var id = (await Host.ReadAsync<ArrCreatedData>(response, HttpStatusCode.Created)).Instance.Id;
         if (_lastInstanceId is { } previous && id.CompareTo(previous) <= 0)
             throw new InvalidOperationException($"Instance {id} ({name ?? kind.ToString()}) does not sort after {previous}: the tests rely on creation order = id order.");
         _lastInstanceId = id;
@@ -309,12 +313,14 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
     /// Abgleich und Schritt-Schleife ab dem gespeicherten Stand, wie der Lauf es tut: one <see cref="CleanupRunCache"/> per call,
     /// so the ownership snapshot is loaded once per call and kind (a new call is a new run).
     /// </summary>
-    public async Task<CleanupStepLoopResult> RunAsync(Guid candidateId, CleanupScope scope, ICleanupAction? action = null)
+    public async Task<CleanupStepLoopResult> RunAsync(Guid candidateId, CleanupScope scope, ICleanupAction? action = null,
+        CancellationToken? cancellationToken = null)
     {
+        var token = cancellationToken ?? Ct;
         action ??= Action;
         var execution = (await ExecutionAsync(candidateId, scope)) with { Cache = new CleanupRunCache() };
-        var plan = await action.PrepareAsync(execution, Ct);
-        return await Host.Host.Services.GetRequiredService<CleanupStepLoop>().ExecuteAsync(action, execution, plan, Ct);
+        var plan = await action.PrepareAsync(execution, token);
+        return await Host.Host.Services.GetRequiredService<CleanupStepLoop>().ExecuteAsync(action, execution, plan, token);
     }
 
     public async Task<CleanupCandidate> CandidateRowAsync(Guid candidateId)
@@ -339,8 +345,7 @@ internal sealed class ArrDeleteHost : IAsyncDisposable
     {
         await using var db = await Host.ContextAsync();
         var instance = await db.ExternalServices.SingleAsync(a => a.Id == instanceId, Ct);
-        var settings = ArrServiceSettings.Parse(instance.Settings) ?? new ArrServiceSettings();
-        instance.Settings = (settings with { RemoveEntryAfterDelete = true }).Write();
+        instance.Settings = ArrRows.WithRemoveEntry(instance.Settings);
         await db.SaveChangesAsync(Ct);
     }
 

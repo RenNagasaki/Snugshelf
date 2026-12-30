@@ -6,7 +6,6 @@ using Snugshelf.Cleanup.Api;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Benchmarks;
 using Snugshelf.IntegrationTests.Database;
@@ -84,7 +83,7 @@ public sealed class CleanupPreviewBenchmark(PostgresFixture postgres)
         Bench.SkipUnlessEnabled();
         var arr = new FakeArrHandler();
         await using var host = await ItemHost.StartAsync(kind, postgres,
-            s => s.AddHttpClient(ArrApi.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => arr));
+            s => s.UseArr(arr));
         var tv = host.Folder("tv");
         var library = await host.CreateLibraryAsync("Shows", ItemHost.Shows, tv);
         var seed = Stopwatch.StartNew();

@@ -6,7 +6,6 @@ using Snugshelf.Core.Requests;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.Server.Tests;
 
 namespace Snugshelf.IntegrationTests.Requests;
@@ -78,7 +77,7 @@ public sealed class RequestRightsTests(PostgresFixture postgres)
         await using var rig = await RequestRig.StartAsync(kind, postgres);
         var (radarr, standard) = await rig.RadarrAsync();
         var other = await rig.TargetAsync(radarr, new { name = "Archive", qualityProfileId = 9, rootFolderPath = "/movies", tags = new[] { 5 } });
-        var down = await rig.InstanceAsync(ArrKind.Radarr, "radarrdown.test");
+        var down = await rig.InstanceAsync(ArrApp.Radarr, "radarrdown.test");
         var offline = await rig.TargetAsync(down, new { name = "Offline", qualityProfileId = 6, rootFolderPath = "/movies" });
         await rig.TargetAsync(radarr, new { name = "UHD", is4K = true, isDefault = true, qualityProfileId = 9, rootFolderPath = "/movies" });
         rig.Arr.DownHosts["radarrdown.test"] = true;

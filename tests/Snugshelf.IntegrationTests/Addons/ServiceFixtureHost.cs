@@ -42,7 +42,7 @@ internal sealed class ServiceFixtureHost : IAsyncDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private ServiceFixtureHost(TestDatabase db, ItemHost host, FakeTimeProvider clock, Action<IServiceCollection>? extra) =>
+    private ServiceFixtureHost(TestDatabase db, ItemHost host, TimerClock clock, Action<IServiceCollection>? extra) =>
         (Db, Host, Clock, _extra) = (db, host, clock, extra);
 
     private readonly Action<IServiceCollection>? _extra;
@@ -51,16 +51,19 @@ internal sealed class ServiceFixtureHost : IAsyncDisposable
 
     public ItemHost Host { get; private set; }
 
-    public FakeTimeProvider Clock { get; }
+    public TimerClock Clock { get; }
 
     public IServiceProvider Services => Host.Host.Services;
 
-    public static async Task<ServiceFixtureHost> StartAsync(DatabaseKind kind, PostgresFixture postgres, Action<IServiceCollection>? extra = null)
+    public static async Task<ServiceFixtureHost> StartAsync(DatabaseKind kind, PostgresFixture postgres, Action<IServiceCollection>? extra = null,
+        bool advancedBookshop = false)
     {
         var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
         await AddonFixtures.InstallAsync(db, AddonFixture.Library);
         await AddonFixtures.InstallAsync(db, AddonFixture.Full);
-        var clock = new FakeTimeProvider(SnugshelfDbContext.TruncateToMicroseconds(DateTimeOffset.UtcNow));
+        if (advancedBookshop)
+            await File.WriteAllTextAsync(Path.Combine(AddonFixtures.Folder(db, AddonFixture.Full), "bookshop-advanced"), "", Ct);
+        var clock = new TimerClock(SnugshelfDbContext.TruncateToMicroseconds(DateTimeOffset.UtcNow));
         var host = await AddonFixtures.StartAsync(db, Configure(clock, extra), ("Library:FileWatcher", "false"));
         return new ServiceFixtureHost(db, host, clock, extra);
     }
@@ -162,6 +165,48 @@ internal sealed class ServiceFixtureHost : IAsyncDisposable
     }
 
     public Task<IReadOnlyDictionary<string, int>> CountersAsync() => Host.CountersAsync();
+
+    /// <summary>The failure or delay <paramref name="mode"/> of one member, replacing every mode set before.</summary>
+    public Task ModeAsync(string member, string mode) => StateAsync(new { modes = new Dictionary<string, string> { [member] = mode } });
+
+    public Task NoModesAsync() => StateAsync(new { modes = new Dictionary<string, string>() });
+
+    /// <summary>
+    /// The time limit of an asynchronous member on the host's clock: one second below it the answer of
+    /// <paramref name="call"/> comes, at the limit the call ends without the addon's answer, and a cancelled caller gets its
+    /// cancellation at once. The three results: the late answer, the answer at the limit, whether the cancellation passed.
+    /// </summary>
+    public async Task<(T Late, T AtLimit, bool Cancelled)> LimitAsync<T>(string member, int limitSeconds, Func<CancellationToken, Task<T>> call)
+    {
+        await ModeAsync(member, $"after:{limitSeconds - 1}");
+        var late = call(Ct);
+        Clock.Advance(TimeSpan.FromSeconds(limitSeconds - 1) - TimeSpan.FromMilliseconds(1));
+        Assert.False(late.IsCompleted, $"{member} answered before its delay.");
+        Clock.Advance(TimeSpan.FromMilliseconds(1));
+        var lateAnswer = await late.WaitAsync(ItemHost.Wait, Ct);
+
+        await ModeAsync(member, $"after:{limitSeconds + 1}");
+        var over = call(Ct);
+        Clock.Advance(TimeSpan.FromSeconds(limitSeconds) - TimeSpan.FromMilliseconds(1));
+        Assert.False(over.IsCompleted, $"{member} ended before its limit.");
+        Clock.Advance(TimeSpan.FromMilliseconds(1));
+        var overAnswer = await over.WaitAsync(ItemHost.Wait, Ct);
+
+        using var caller = new CancellationTokenSource();
+        var cancelled = call(caller.Token);
+        await caller.CancelAsync();
+        var passed = false;
+        try
+        {
+            await cancelled.WaitAsync(ItemHost.Wait, Ct);
+        }
+        catch (OperationCanceledException)
+        {
+            passed = true;
+        }
+        await NoModesAsync();
+        return (lateAnswer, overAnswer, passed);
+    }
 
     public Task SwitchAsync(string name, bool on = true) => Host.SwitchAsync(name, on);
 
@@ -333,4 +378,23 @@ internal sealed class ServiceFixtureHost : IAsyncDisposable
         await Host.StopAsync();
         Db.Dispose();
     }
+}
+
+/// <summary>A fake clock that tells when code waits on it for a given time (a slow addon member, a time limit).</summary>
+internal sealed class TimerClock(DateTimeOffset start) : FakeTimeProvider(start)
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<TimeSpan, TaskCompletionSource> _waits = new();
+
+    /// <summary>Completes once a timer of exactly <paramref name="due"/> exists or existed.</summary>
+    public Task WaitedForAsync(TimeSpan due) => Signal(due).Task.WaitAsync(ItemHost.Wait, TestContext.Current.CancellationToken);
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var timer = base.CreateTimer(callback, state, dueTime, period);
+        Signal(dueTime).TrySetResult();
+        return timer;
+    }
+
+    private TaskCompletionSource Signal(TimeSpan due) =>
+        _waits.GetOrAdd(due, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
 }

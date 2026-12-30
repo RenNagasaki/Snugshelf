@@ -924,79 +924,6 @@
         }
       }
     },
-    "/api/v1/hooks/arr/{instanceId}": {
-      "post": {
-        "tags": [
-          "Integrations"
-        ],
-        "summary": "Webhook of the Sonarr/Radarr webhook connection (On Grab, On Import, On Rename, On Delete incl. file deletes, On Movie Added / On Series Add). HTTP Basic: any user name, the webhook secret as password.",
-        "description": "Queues a partial scan of the affected folders, debounced per folder (30 s). Grab and Download events also trigger the request sync; add, download and delete events trigger the library sync (D148). Paths outside the folders of every library of the instance's kind are ignored. 401 arr.webhook_unauthorized, 400 arr.webhook_payload_invalid, 429 auth.too_many_attempts.",
-        "operationId": "arrWebhook",
-        "parameters": [
-          {
-            "name": "instanceId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/JsonElement"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArrWebhookOutcome"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/hooks/addon/{serviceId}": {
       "post": {
         "tags": [
@@ -3661,6 +3588,89 @@
           },
           "409": {
             "description": "catalogue.unknown: the Snugshelf-Catalogue hash is not registered; register again and retry once.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hooks/arr/{instanceId}": {
+      "post": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Webhook of the Sonarr/Radarr webhook connection (On Grab, On Import, On Rename, On Delete incl. file deletes, On Movie Added / On Series Add). HTTP Basic: any user name, the webhook secret as password.",
+        "description": "Queues a partial scan of the affected folders, debounced per folder (30 s). Grab and Download events also trigger the request sync; add, download and delete events trigger the library sync (D148). Paths outside the folders of every library of the instance's kind are ignored. 401 arr.webhook_unauthorized, 400 arr.webhook_payload_invalid, 429 auth.too_many_attempts. With the right secret 404 addon.not_found while the addon snugshelf.arr is not loaded.",
+        "operationId": "arrWebhook",
+        "parameters": [
+          {
+            "name": "instanceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArrWebhookOutcome"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10263,756 +10273,6 @@
         }
       }
     },
-    "/api/v1/integrations/arr": {
-      "get": {
-        "tags": [
-          "Integrations"
-        ],
-        "summary": "Sonarr/Radarr instances. The API key never leaves the server, the webhook secret only on creation or renewal.",
-        "operationId": "listArrInstances",
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ArrInstanceView"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Integrations"
-        ],
-        "summary": "Add a Sonarr/Radarr instance. The answer carries the webhook secret once (password of the *arr webhook connection).",
-        "description": "400 arr.kind_invalid, arr.name_invalid, arr.url_invalid, arr.api_key_required, arr.path_mapping_invalid.",
-        "operationId": "createArrInstance",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ArrInstanceInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArrInstanceCreated"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integrations/arr/{id}": {
-      "get": {
-        "tags": [
-          "Integrations"
-        ],
-        "operationId": "getArrInstance",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArrInstanceView"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Integrations"
-        ],
-        "summary": "Change an instance. An empty apiKey keeps the stored one, pathMappings is the complete new list, kind is fixed.",
-        "description": "Errors as for create, plus 404 arr.not_found. A change of baseUrl, pathMappings or removeEntryAfterDelete is an ownership change (D145): 409 cleanup.run_in_progress while a cleanup run holds its lock, or 409 with the code of a module that refuses it.",
-        "operationId": "updateArrInstance",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ArrInstanceInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArrInstanceView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Integrations"
-        ],
-        "summary": "Remove an instance.",
-        "description": "Its request targets go with it. 409 arr.unmonitor_pending while items deleted through it still have to be unmonitored, 409 cleanup.run_in_progress while a cleanup run holds its lock, 409 arr.instance_busy while a deletion through it is executing.",
-        "operationId": "deleteArrInstance",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "No Content"
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integrations/arr/{id}/test": {
-      "post": {
-        "tags": [
-          "Integrations"
-        ],
-        "summary": "Connection test: version, kind, root folders with their mapped Snugshelf path, quality profiles, tags and the ownership summary (entries, entries under a library folder of the kind, entries without a fitting mapping).",
-        "description": "Problems of the instance come back as success=false with code arr.unreachable, arr.unauthorized, arr.bad_response, arr.kind_mismatch or arr.api_key_unreadable.",
-        "operationId": "testArrInstance",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArrTestResult"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integrations/arr/{id}/webhook-secret": {
-      "post": {
-        "tags": [
-          "Integrations"
-        ],
-        "summary": "Create a new webhook secret. The old one stops working at once.",
-        "operationId": "renewArrWebhookSecret",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArrWebhookSecret"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integrations/arr/libraries": {
-      "get": {
-        "tags": [
-          "Integrations"
-        ],
-        "summary": "Per library with an *arr kind: the instances whose mapped root folders lie under or contain one of its folders (D145). A library without any is not *arr-managed.",
-        "description": "complete=false when an instance of the kind did not answer (its coverage is then unknown). Clips libraries have kind null and no instances.",
-        "operationId": "listArrLibraryCoverage",
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ArrLibraryCoverageView"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integrations/arr/{id}/targets": {
-      "post": {
-        "tags": [
-          "Integrations"
-        ],
-        "summary": "Add a request target (quality profile, root folder, tags, standard or 4K) to an instance (D145).",
-        "description": "The profile, root folder and tags (the anime ones too) are checked live against the instance. Omitted values: minimumAvailability released, seriesType standard, seasonFolders and searchOnAdd true, tagRequestsWithUser false (true: requests sent through this target get the tag snugshelf-<user>-<id> of the requesting user, D146). A new default replaces the previous default of the same kind and quality. 400 arr.target_name_invalid, arr.target_name_taken, arr.target_profile_invalid, arr.target_root_invalid, arr.target_tag_invalid, arr.target_field_invalid (a field of the other kind); 404 arr.not_found; 409 arr.target_conflict; 502 arr.unreachable, arr.unauthorized, arr.bad_response, arr.api_key_unreadable. A root folder outside all library folders of the kind is accepted with the warning arr.target_root_outside_libraries.",
-        "operationId": "createArrRequestTarget",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ArrRequestTargetInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArrRequestTargetView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "Bad Gateway",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integrations/arr/targets/{targetId}": {
-      "put": {
-        "tags": [
-          "Integrations"
-        ],
-        "summary": "Change a request target. version is required.",
-        "description": "The body is the complete target, checked as for create. 404 arr.target_not_found, 409 item.conflict for a stale version, other errors as for create.",
-        "operationId": "updateArrRequestTarget",
-        "parameters": [
-          {
-            "name": "targetId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ArrRequestTargetInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArrRequestTargetView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "Bad Gateway",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Integrations"
-        ],
-        "summary": "Remove a request target.",
-        "description": "404 arr.target_not_found.",
-        "operationId": "deleteArrRequestTarget",
-        "parameters": [
-          {
-            "name": "targetId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "204": {
-            "description": "No Content"
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/discover": {
       "get": {
         "tags": [
@@ -11678,7 +10938,7 @@
           "Requests"
         ],
         "summary": "Request a catalogue title in standard or 4K (today only TMDB titles can be requested). Shows list the seasons (season 0 only when listed). With the auto-approve right of the quality it is sent at once, otherwise it waits for approval.",
-        "description": "Request target, profile, root folder and tags need the advanced right; otherwise the default request target of kind and quality decides. Seasons present, already requested or already held by Sonarr in the quality are dropped, the answer lists the requested ones. Presence counts every library, also those the requester cannot see; a movie present in the quality is already available, otherwise a movie Radarr already holds in the quality (monitored or with a file) is a duplicate. A standard request for a title with a sent or available 4K request on the same instance, or that the instance holds in 4K, is already available. The title goes on the requester's watchlist. Quotas count movie requests and show seasons of the last days in pending, approved, sent and available; the problem names the remaining count. A failed send answers 200 with status failed and failureCode. 400 request.invalid, media_request.season_invalid, media_request.advanced_unsupported (advanced fields for a target whose request backend offers none), a refusal code of the target's request backend; 403 media_request.forbidden, media_request.advanced_forbidden; 404 discover.not_found (also a provider that is not active); 409 feature.unavailable (no catalogue provider or no request backend is active, or the chosen target's service is not active, ADDONS.md 9.2; an unconfigured TMDB answered 503 before D169), media_request.quota_exceeded, media_request.duplicate, media_request.already_available, media_request.no_tvdb, media_request.no_target (also a title of a catalogue no request target serves, D169 (5)), media_request.target_invalid; 503 metadata.provider_unavailable.",
+        "description": "Request target, profile, root folder and tags need the advanced right; otherwise the default request target of kind and quality decides. Seasons present, already requested or already held by Sonarr in the quality are dropped, the answer lists the requested ones. Presence counts every library, also those the requester cannot see; a movie present in the quality is already available, otherwise a movie Radarr already holds in the quality (monitored or with a file) is a duplicate. A standard request for a title with a sent or available 4K request on the same instance, or that the instance holds in 4K, is already available. The title goes on the requester's watchlist. Quotas count movie requests and show seasons of the last days in pending, approved, sent and available; the problem names the remaining count. A failed send answers 200 with status failed and failureCode (the code of the target's request backend, for Sonarr and Radarr snugshelf.arr.unreachable, snugshelf.arr.refused, snugshelf.arr.season_unknown or snugshelf.arr.instance_gone). 400 request.invalid, media_request.season_invalid, media_request.advanced_unsupported (advanced fields for a target whose request backend offers none), a refusal code of the target's request backend (snugshelf.arr.overrides_invalid for Sonarr and Radarr); 403 media_request.forbidden, media_request.advanced_forbidden; 404 discover.not_found (also a provider that is not active); 409 feature.unavailable (no catalogue provider or no request backend is active, or the chosen target's service is not active, ADDONS.md 9.2; an unconfigured TMDB answered 503 before D169), media_request.quota_exceeded, media_request.duplicate, media_request.already_available, media_request.no_tvdb, media_request.no_target (also a title of a catalogue no request target serves, D169 (5)), media_request.target_invalid; 503 metadata.provider_unavailable.",
         "operationId": "createRequest",
         "parameters": [
           {
@@ -11977,7 +11237,7 @@
           "Requests"
         ],
         "summary": "Approve a pending or failed request, optionally with another request target, profile, root folder, tags or seasons, and send it. version is required.",
-        "description": "A deleted request target falls back to the default of the quality without the overrides (targetFallback). Changed seasons must not overlap another open request of the quality. 400 request.invalid, media_request.season_invalid; 404 media_request.not_found, discover.not_found; 409 item.conflict (stale version or a parallel decision), feature.unavailable (changed seasons of a show while no catalogue provider is active, without a season change the stored request data is used, D169 (5); or the request's service is not active), media_request.invalid_state, media_request.no_target, media_request.target_invalid, media_request.duplicate, media_request.already_available; 503 metadata.provider_unavailable (shows need the TMDB title). A failed send answers 200 with status failed and failureCode and raises the admin notice media_request.send_failed.",
+        "description": "A deleted request target falls back to the default of the quality without the overrides (targetFallback). Changed seasons must not overlap another open request of the quality. 400 request.invalid, media_request.season_invalid, media_request.advanced_unsupported (advanced fields for a target whose request backend offers none), a refusal code of the target's request backend (snugshelf.arr.overrides_invalid for Sonarr and Radarr); 404 media_request.not_found, discover.not_found; 409 item.conflict (stale version or a parallel decision), feature.unavailable (changed seasons of a show while no catalogue provider is active, without a season change the stored request data is used, D169 (5); or the request's service is not active), media_request.invalid_state, media_request.no_target, media_request.target_invalid, media_request.duplicate, media_request.already_available; 503 metadata.provider_unavailable (shows need the TMDB title). A failed send answers 200 with status failed and failureCode (the code of the target's request backend, for Sonarr and Radarr snugshelf.arr.unreachable, snugshelf.arr.refused, snugshelf.arr.season_unknown or snugshelf.arr.instance_gone) and raises the admin notice media_request.send_failed.",
         "operationId": "approveRequest",
         "parameters": [
           {
@@ -12179,7 +11439,7 @@
           "Requests"
         ],
         "summary": "Send a failed request again.",
-        "description": "Sends exactly once more; the lookup finds an entry a timed-out send created. Without an active catalogue provider the stored request is sent (the anime rule of a show unknown, D169 (5)). 404 media_request.not_found, discover.not_found; 409 item.conflict, feature.unavailable (the request's service is not active), media_request.invalid_state, media_request.no_target, media_request.already_available; 503 metadata.provider_unavailable. A failed send answers 200 with status failed.",
+        "description": "Sends exactly once more; the lookup finds an entry a timed-out send created. Without an active catalogue provider the stored request is sent (the anime rule of a show unknown, D169 (5)). 404 media_request.not_found, discover.not_found; 409 item.conflict, feature.unavailable (the request's service is not active), media_request.invalid_state, media_request.no_target, media_request.already_available; 503 metadata.provider_unavailable. A failed send answers 200 with status failed and failureCode (the code of the target's request backend, for Sonarr and Radarr snugshelf.arr.unreachable, snugshelf.arr.refused, snugshelf.arr.season_unknown or snugshelf.arr.instance_gone).",
         "operationId": "retryRequest",
         "parameters": [
           {
@@ -21735,6 +20995,799 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/arr": {
+      "get": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Sonarr/Radarr instances. The API key never leaves the server, the webhook secret only on creation or renewal.",
+        "description": "404 addon.not_found while the addon snugshelf.arr is not loaded.",
+        "operationId": "listArrInstances",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ArrInstanceView"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Add a Sonarr/Radarr instance. The answer carries the webhook secret once (password of the *arr webhook connection).",
+        "description": "400 arr.kind_invalid, arr.name_invalid, arr.url_invalid, arr.api_key_required, arr.path_mapping_invalid. 404 addon.not_found while the addon snugshelf.arr is not loaded.",
+        "operationId": "createArrInstance",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArrInstanceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArrInstanceCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/arr/{id}": {
+      "get": {
+        "tags": [
+          "Integrations"
+        ],
+        "description": "404 arr.not_found. 404 addon.not_found while the addon snugshelf.arr is not loaded.",
+        "operationId": "getArrInstance",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArrInstanceView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Change an instance. An empty apiKey keeps the stored one, pathMappings is the complete new list, kind is fixed.",
+        "description": "Errors as for create, plus 404 arr.not_found. A change of baseUrl, pathMappings or removeEntryAfterDelete is an ownership change (D145): 409 cleanup.run_in_progress while a cleanup run holds its lock, or 409 with the code of a module that refuses it. 409 item.conflict when other changes of the instance keep coming in between. 404 addon.not_found while the addon snugshelf.arr is not loaded.",
+        "operationId": "updateArrInstance",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArrInstanceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArrInstanceView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Remove an instance.",
+        "description": "Its request targets go with it. 409 arr.unmonitor_pending while items deleted through it still have to be unmonitored, 409 cleanup.run_in_progress while a cleanup run holds its lock, 409 arr.instance_busy while a deletion through it is executing. 404 arr.not_found. 404 addon.not_found while the addon snugshelf.arr is not loaded.",
+        "operationId": "deleteArrInstance",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/arr/{id}/test": {
+      "post": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Connection test: version, kind, root folders with their mapped Snugshelf path, quality profiles, tags and the ownership summary (entries, entries under a library folder of the kind, entries without a fitting mapping).",
+        "description": "Problems of the instance come back as success=false with code arr.unreachable, arr.unauthorized, arr.bad_response, arr.kind_mismatch or arr.api_key_unreadable. 404 arr.not_found. 404 addon.not_found while the addon snugshelf.arr is not loaded.",
+        "operationId": "testArrInstance",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArrTestResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/arr/{id}/webhook-secret": {
+      "post": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Create a new webhook secret. The old one stops working at once.",
+        "description": "404 arr.not_found. 409 item.conflict when other changes of the instance keep coming in between. 404 addon.not_found while the addon snugshelf.arr is not loaded.",
+        "operationId": "renewArrWebhookSecret",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArrWebhookSecret"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/arr/libraries": {
+      "get": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Per library with an *arr kind: the instances whose mapped root folders lie under or contain one of its folders (D145). A library without any is not *arr-managed.",
+        "description": "complete=false when an instance of the kind did not answer (its coverage is then unknown). Clips libraries have kind null and no instances. 404 addon.not_found while the addon snugshelf.arr is not loaded.",
+        "operationId": "listArrLibraryCoverage",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ArrLibraryCoverageView"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/arr/{id}/targets": {
+      "post": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Add a request target (quality profile, root folder, tags, standard or 4K) to an instance (D145).",
+        "description": "The profile, root folder and tags (the anime ones too) are checked live against the instance. Omitted values: minimumAvailability released, seriesType standard, seasonFolders and searchOnAdd true, tagRequestsWithUser false (true: requests sent through this target get the tag snugshelf-<user>-<id> of the requesting user, D146). A new default replaces the previous default of the same kind and quality. 400 arr.target_name_invalid, arr.target_name_taken, arr.target_profile_invalid, arr.target_root_invalid, arr.target_tag_invalid, arr.target_field_invalid (a field of the other kind); 404 arr.not_found; 409 arr.target_conflict; 502 arr.unreachable, arr.unauthorized, arr.bad_response, arr.api_key_unreadable. A root folder outside all library folders of the kind is accepted with the warning arr.target_root_outside_libraries. 404 addon.not_found while the addon snugshelf.arr is not loaded.",
+        "operationId": "createArrRequestTarget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArrRequestTargetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArrRequestTargetView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/arr/targets/{targetId}": {
+      "put": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Change a request target. version is required.",
+        "description": "The body is the complete target, checked as for create. 404 arr.target_not_found, 409 item.conflict for a stale version, other errors as for create. 404 addon.not_found while the addon snugshelf.arr is not loaded.",
+        "operationId": "updateArrRequestTarget",
+        "parameters": [
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArrRequestTargetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArrRequestTargetView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Remove a request target.",
+        "description": "404 arr.target_not_found. 404 addon.not_found while the addon snugshelf.arr is not loaded.",
+        "operationId": "deleteArrRequestTarget",
+        "parameters": [
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {

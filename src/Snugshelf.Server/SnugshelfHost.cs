@@ -37,6 +37,7 @@ using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Http;
 using Snugshelf.Server.Addons.Legacy;
 using Snugshelf.Server.Api;
+using Snugshelf.Server.Api.Arr;
 using Snugshelf.Server.Api.YouTube;
 using Snugshelf.Server.Appearance;
 using Snugshelf.Server.Auth;
@@ -169,6 +170,7 @@ public static class SnugshelfHost
         services.AddYouTubeDataCopy();
         services.AddSingleton<IYouTubeOldRowsCheck, YouTubeOldRowsCheck>();
         services.AddSingleton<ILegacyEndpoints, YouTubeLegacyEndpoints>();
+        services.AddSingleton<ILegacyEndpoints, ArrLegacyEndpoints>();
         services.AddSnugshelfAddonAdmin();
         services.AddSnugshelfRestart();
 
@@ -255,7 +257,6 @@ public static class SnugshelfHost
         api.MapLibraryScanEndpoints();
         api.MapLibraryDeleteEndpoints();
         api.MapItemEndpoints();
-        api.MapArrEndpoints();
         api.MapAddonWebhook();
         // Andockstellen der M2-Pläne (Welle 0b), jede in eigener Datei.
         api.MapHomeEndpoints();

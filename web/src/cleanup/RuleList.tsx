@@ -133,7 +133,7 @@ export function CreateRuleDialog({
   const [name, setName] = useState(template === null ? '' : t(`admin.cleanup.templates.${template.key}`, { defaultValue: template.key }));
   const [libraryIds, setLibraryIds] = useState<string[]>([]);
   const [scope, setScope] = useState<CleanupScope>(template?.rule.scope ?? 'movie');
-  const coverage = useArrCoverage();
+  const { coverage, off: arrOff } = useArrCoverage();
   const types = useLibraryTypes();
   const [action, setAction] = useState<CleanupAction>(() => defaultAction([], undefined, disk));
   const selected = libraries.filter((l) => libraryIds.includes(l.id));
@@ -194,6 +194,7 @@ export function CreateRuleDialog({
           draft={{ action, conditions }}
           libraries={selected}
           coverage={coverage}
+          arrOff={arrOff}
           blocked={blocked}
           suggested={template?.rule.action ?? null}
           onChange={setAction}

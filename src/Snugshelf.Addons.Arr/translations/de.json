@@ -1,0 +1,11 @@
+{
+  "requestBackends.sonarr": "Sonarr",
+  "requestBackends.radarr": "Radarr",
+  "mediaManagers.sonarr": "Sonarr",
+  "mediaManagers.radarr": "Radarr",
+  "problems.overrides_invalid": "Etwas an den Eingaben stimmt nicht. Prüf sie und versuch es noch einmal.",
+  "problems.overrides_invalid.json": "Die App hat die weiteren Angaben in einer Form geschickt, die der Server nicht lesen kann. Aktualisiere die App.",
+  "problems.overrides_invalid.profile": "Dieses Qualitätsprofil gibt es nicht. Wähl eines aus der Liste.",
+  "problems.overrides_invalid.root_folder": "Der Stammordner ist leer oder länger als {max} Zeichen. Wähl einen aus der Liste.",
+  "problems.overrides_invalid.tags": "Wähl höchstens {max} Tags aus der Liste."
+}

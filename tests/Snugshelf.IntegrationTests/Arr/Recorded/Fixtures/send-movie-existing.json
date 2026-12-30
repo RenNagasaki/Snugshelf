@@ -1,0 +1,32 @@
+{
+  "radarr.test": [
+    {
+      "method": "GET",
+      "path": "/api/v3/movie",
+      "query": "?tmdbId=438631",
+      "body": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v3/movie/editor",
+      "query": "",
+      "body": {
+        "movieIds": [
+          77
+        ],
+        "monitored": true
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v3/command",
+      "query": "",
+      "body": {
+        "name": "MoviesSearch",
+        "movieIds": [
+          77
+        ]
+      }
+    }
+  ]
+}

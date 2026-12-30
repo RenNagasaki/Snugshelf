@@ -7,9 +7,7 @@ namespace Snugshelf.Server.Addons.Registries;
 
 /// <summary>
 /// An addon's media manager through <see cref="AddonServiceCalls"/> (decision 6): static members as read at load, every
-/// call guarded with its time limit (<see cref="SnapshotTimeout"/> for the coverage, a snapshot load and the snapshot's
-/// I/O, <see cref="CallTimeout"/> for files, a delete, an action, an entry removal and a webhook,
-/// <see cref="RequestTimeout"/> otherwise) and its value check. A failure answers as the service not answering
+/// call guarded with its time limit of <see cref="ServiceCallLimits"/> and its value check. A failure answers as the service not answering
 /// (<see cref="ManagerCallStatus.Unavailable"/>, an incomplete snapshot or coverage, <c>Unknown</c> ownership).
 /// </summary>
 internal sealed class GuardedMediaManager(
@@ -20,10 +18,6 @@ internal sealed class GuardedMediaManager(
     IReadOnlyList<ManagerActionKind> actionKinds,
     AddonServiceCalls calls) : IMediaManager
 {
-    public static readonly TimeSpan SnapshotTimeout = TimeSpan.FromSeconds(15);
-    public static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(10);
-    public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(5);
-
     private const string Failed = AddonErrors.HandlerFailed;
 
     private readonly HashSet<string> _actionKinds = actionKinds.Select(a => a.Kind).ToHashSet(StringComparer.Ordinal);
@@ -41,7 +35,7 @@ internal sealed class GuardedMediaManager(
     {
         var serviceIds = services.Select(s => s.Id).ToHashSet();
         var libraryIds = libraries.Select(l => l.Id).ToHashSet();
-        return Call(What("coverage"), SnapshotTimeout, (m, ct) => m.GetCoverageAsync(services, contentKind, libraries, ct),
+        return Call(What("coverage"), ServiceCallLimits.Page, (m, ct) => m.GetCoverageAsync(services, contentKind, libraries, ct),
             coverage => Coverage(coverage, libraryIds, serviceIds),
             () => [.. libraries.Select(l => new ManagerCoverage(l.Id, [], false))], cancellationToken);
     }
@@ -49,7 +43,7 @@ internal sealed class GuardedMediaManager(
     public async Task<IOwnershipSnapshot> LoadSnapshotAsync(IReadOnlyList<ServiceRecord> services, string contentKind, CancellationToken cancellationToken)
     {
         var unanswered = new UnansweredSnapshot([.. services.Select(s => new ManagerServiceState(s.Id, false, Failed))]);
-        var snapshot = await Call(What("snapshot"), SnapshotTimeout, (m, ct) => m.LoadSnapshotAsync(services, contentKind, ct),
+        var snapshot = await Call(What("snapshot"), ServiceCallLimits.Service, (m, ct) => m.LoadSnapshotAsync(services, contentKind, ct),
             s => s is null ? "no snapshot." : null, () => unanswered, cancellationToken).ConfigureAwait(false);
         if (ReferenceEquals(snapshot, unanswered))
             return unanswered;
@@ -62,31 +56,31 @@ internal sealed class GuardedMediaManager(
 
     public Task<ManagerCallResult<ManagerEntryFiles>> GetEntryFilesAsync(ServiceRecord service, string entryKey, ManagerScope scope,
         CancellationToken cancellationToken) =>
-        Call(What("entry files"), CallTimeout, (m, ct) => m.GetEntryFilesAsync(service, entryKey, scope, ct), EntryFiles,
+        Call(What("entry files"), ServiceCallLimits.Service, (m, ct) => m.GetEntryFilesAsync(service, entryKey, scope, ct), EntryFiles,
             () => ManagerCallResult<ManagerEntryFiles>.Unavailable(Failed), cancellationToken);
 
     public Task<ManagerCallResult<bool>> DeleteFileAsync(ServiceRecord service, string entryKey, string fileKey, CancellationToken cancellationToken) =>
-        Call(What("file delete"), CallTimeout, (m, ct) => m.DeleteFileAsync(service, entryKey, fileKey, ct), NotNull,
+        Call(What("file delete"), ServiceCallLimits.Service, (m, ct) => m.DeleteFileAsync(service, entryKey, fileKey, ct), NotNull,
             () => ManagerCallResult<bool>.Unavailable(Failed), cancellationToken);
 
     public Task<ManagerCallResult<bool>> RunActionAsync(ServiceRecord service, string actionKind, string payloadJson, CancellationToken cancellationToken) =>
-        Call(What("action " + actionKind), CallTimeout, (m, ct) => m.RunActionAsync(service, actionKind, payloadJson, ct), NotNull,
+        Call(What("action " + actionKind), ServiceCallLimits.Service, (m, ct) => m.RunActionAsync(service, actionKind, payloadJson, ct), NotNull,
             () => ManagerCallResult<bool>.Unavailable(Failed), cancellationToken);
 
     public Task<ManagerCallResult<ManagerEntryRemoval>> RemoveEntryAfterDeleteAsync(ServiceRecord service, string entryKey,
         CancellationToken cancellationToken) =>
-        Call(What("entry removal"), CallTimeout, (m, ct) => m.RemoveEntryAfterDeleteAsync(service, entryKey, ct),
+        Call(What("entry removal"), ServiceCallLimits.Service, (m, ct) => m.RemoveEntryAfterDeleteAsync(service, entryKey, ct),
             r => r is null ? "no result." : r.IsOk && !Enum.IsDefined(r.Value) ? $"the removal {(int)r.Value} is not defined." : null,
             () => ManagerCallResult<ManagerEntryRemoval>.Unavailable(Failed), cancellationToken);
 
     public Task<IReadOnlyDictionary<string, DateTimeOffset>?> GetDateAddedAsync(IReadOnlyList<ServiceRecord> services, string contentKind,
         IReadOnlyList<string> folders, CancellationToken cancellationToken) =>
-        Call(What("date added"), RequestTimeout, (m, ct) => m.GetDateAddedAsync(services, contentKind, folders, ct),
+        Call(What("date added"), ServiceCallLimits.DateAdded, (m, ct) => m.GetDateAddedAsync(services, contentKind, folders, ct),
             dates => dates is not null && dates.Keys.Any(string.IsNullOrEmpty) ? "a date added has no path." : null,
             () => null, cancellationToken);
 
     public Task HandleWebhookAsync(ServiceRecord service, ServiceWebhook webhook, CancellationToken cancellationToken) =>
-        Call(What("webhook"), CallTimeout, async (m, ct) =>
+        Call(What("webhook"), ServiceCallLimits.Webhook, async (m, ct) =>
         {
             await m.HandleWebhookAsync(service, webhook, ct).ConfigureAwait(false);
             return true;
@@ -157,7 +151,7 @@ internal sealed class GuardedMediaManager(
 /// <summary>
 /// An addon's ownership snapshot: <see cref="Services"/> read once after the load, <see cref="Complete"/> and
 /// <see cref="IsMonitored"/> guarded synchronously, <see cref="ResolveAsync"/> and <see cref="GetMonitoredAsync"/> with
-/// the snapshot time limit. A resolution must answer every query, and an owner must be a service of the snapshot with
+/// <see cref="ServiceCallLimits.Service"/>. A resolution must answer every query, and an owner must be a service of the snapshot with
 /// valid keys; otherwise every query is <c>Unknown</c>.
 /// </summary>
 internal sealed class GuardedOwnershipSnapshot(string addonId, string what, IOwnershipSnapshot inner, IReadOnlyList<ManagerServiceState> services,
@@ -170,7 +164,7 @@ internal sealed class GuardedOwnershipSnapshot(string addonId, string what, IOwn
     public IReadOnlyList<ManagerServiceState> Services => services;
 
     public Task<IReadOnlyList<OwnershipResult>> ResolveAsync(IReadOnlyList<OwnershipQuery> queries, CancellationToken cancellationToken) =>
-        calls.CallAsync(addonId, what + " resolve", GuardedMediaManager.SnapshotTimeout, ct => inner.ResolveAsync(queries, ct),
+        calls.CallAsync(addonId, what + " resolve", ServiceCallLimits.Service, ct => inner.ResolveAsync(queries, ct),
             results => Resolution(results, queries.Count),
             () => [.. queries.Select(_ => OwnershipResult.Unknown)], cancellationToken);
 
@@ -179,7 +173,7 @@ internal sealed class GuardedOwnershipSnapshot(string addonId, string what, IOwn
 
     public Task<ManagerCallResult<IReadOnlyList<ManagerMonitorState>>> GetMonitoredAsync(Guid serviceId, IReadOnlyList<ManagerMonitorRef> references,
         CancellationToken cancellationToken) =>
-        calls.CallAsync(addonId, what + " monitored", GuardedMediaManager.SnapshotTimeout, ct => inner.GetMonitoredAsync(serviceId, references, ct),
+        calls.CallAsync(addonId, what + " monitored", ServiceCallLimits.Service, ct => inner.GetMonitoredAsync(serviceId, references, ct),
             r => r is null ? "no result." : r.IsOk && r.Value!.Count != references.Count ? $"{r.Value.Count} monitored states for {references.Count} references." : null,
             () => ManagerCallResult<IReadOnlyList<ManagerMonitorState>>.Unavailable(AddonErrors.HandlerFailed), cancellationToken);
 

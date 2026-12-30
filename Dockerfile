@@ -25,6 +25,7 @@ COPY Directory.Build.props Directory.Packages.props global.json nuget.config ./
 COPY --from=restore-files /out/ ./
 # The first-party addons are no project references of the server (D175), so their lock files are checked by their own restore.
 RUN dotnet restore src/Snugshelf.Server/Snugshelf.Server.csproj --locked-mode \
+ && dotnet restore src/Snugshelf.Addons.Arr/Snugshelf.Addons.Arr.csproj --locked-mode \
  && dotnet restore src/Snugshelf.Addons.Nfo/Snugshelf.Addons.Nfo.csproj --locked-mode \
  && dotnet restore src/Snugshelf.Addons.Tmdb/Snugshelf.Addons.Tmdb.csproj --locked-mode \
  && dotnet restore src/Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj --locked-mode \

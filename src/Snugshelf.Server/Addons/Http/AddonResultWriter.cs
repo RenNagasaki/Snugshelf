@@ -70,9 +70,10 @@ public sealed class AddonResultWriter(
         ArgumentNullException.ThrowIfNull(texts);
         return result switch
         {
-            AddonJsonResult value => new Written(http => WriteJsonAsync(http, value)),
+            AddonJsonResult value => new Written(http => WriteJsonAsync(http, value.Value, value.StatusCode)),
+            AddonCreatedResult created => Created(context.Request, created),
             AddonStatusResult status => TypedResults.StatusCode(status.StatusCode),
-            AddonRedirectResult redirect => Redirect(context.Request, redirect),
+            AddonRedirectResult redirect => TypedResults.Redirect(Location(context.Request, redirect.Path)),
             AddonProblemResult problem => await ProblemAsync(context, addonId, texts, legacy, problem).ConfigureAwait(false),
             AddonStoreLimitResult => ApiProblem.Create(StatusCodes.Status409Conflict, AddonStoreErrors.StoreLimit, "The addon's store limit is reached.",
                 text: ProblemText.Of("problems.addon.store_limit"), extensions: AddonErrors.Concerning(addonId)),
@@ -81,18 +82,28 @@ public sealed class AddonResultWriter(
         };
     }
 
-    private Task WriteJsonAsync(HttpContext context, AddonJsonResult value)
+    private Task WriteJsonAsync(HttpContext context, object value, int statusCode)
     {
-        context.Response.StatusCode = value.StatusCode;
-        return context.Response.WriteAsJsonAsync(value.Value, value.Value.GetType(), json.Value.SerializerOptions, context.RequestAborted);
+        context.Response.StatusCode = statusCode;
+        return context.Response.WriteAsJsonAsync(value, value.GetType(), json.Value.SerializerOptions, context.RequestAborted);
     }
 
-    private IResult Redirect(HttpRequest request, AddonRedirectResult redirect)
+    private Written Created(HttpRequest request, AddonCreatedResult created)
+    {
+        var location = Location(request, created.Path);
+        return new Written(http =>
+        {
+            http.Response.Headers.Location = location;
+            return WriteJsonAsync(http, created.Value, StatusCodes.Status201Created);
+        });
+    }
+
+    private string Location(HttpRequest request, string path)
     {
         // Kestrel refuses such a Location header only when it is written, too late to blame the addon.
-        if (!Ascii.IsValid(redirect.Path))
-            throw new InvalidOperationException("The path of a redirect has to be percent-encoded outside ASCII.");
-        return TypedResults.Redirect(ServerUrls.BasePath(request, settings.Settings?.Http.BaseUrl) + redirect.Path);
+        if (!Ascii.IsValid(path))
+            throw new InvalidOperationException("The path of a redirect or a created resource has to be percent-encoded outside ASCII.");
+        return ServerUrls.BasePath(request, settings.Settings?.Http.BaseUrl) + path;
     }
 
     private async Task<IResult> ProblemAsync(HttpContext context, string addonId, AddonTexts texts, bool legacy, AddonProblemResult problem)

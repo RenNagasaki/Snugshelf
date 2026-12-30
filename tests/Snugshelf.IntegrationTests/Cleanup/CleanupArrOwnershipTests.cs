@@ -11,7 +11,6 @@ using Snugshelf.Data.Cleanup;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.LibraryTypes.Video;
 using static Snugshelf.IntegrationTests.Cleanup.Rules.RuleHostExtensions;
 
@@ -113,7 +112,7 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
         var showRules = new[] { rules.ShowDelete, rules.ShowMonitored }.Order().ToList();
         async Task Put(Guid id, object body) => Assert.Equal(HttpStatusCode.OK, (await running.SendAsync(HttpMethod.Put, $"/integrations/arr/{id}", body)).StatusCode);
 
-        var radarr = (await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr.test", new ArrMapping("/movies", rig.Movies))).Instance.Id;
+        var radarr = (await running.CreateInstanceAtAsync(ArrApp.Radarr, "radarr.test", new ArrMapping("/movies", rig.Movies))).Instance.Id;
         Assert.Equal(movieRules, await ResetAndRearmAsync(rig, rules));
 
         await Put(radarr, Body("Radarr", "http://radarr.test:7878", "/movies", rig.Movies));
@@ -126,7 +125,7 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
         await Put(radarr, Body("Radarr HD", "http://radarr.test:7878", "/films", rig.Movies, removeEntry: true));
         Assert.Empty(await ResetAndRearmAsync(rig, rules));
 
-        var sonarr = (await running.CreateInstanceAtAsync(ArrKind.Sonarr, "sonarr.test", new ArrMapping("/tv", rig.Tv))).Instance.Id;
+        var sonarr = (await running.CreateInstanceAtAsync(ArrApp.Sonarr, "sonarr.test", new ArrMapping("/tv", rig.Tv))).Instance.Id;
         Assert.Equal(showRules, await ResetAndRearmAsync(rig, rules));
         Assert.Equal(HttpStatusCode.NoContent, (await running.SendAsync(HttpMethod.Delete, $"/integrations/arr/{sonarr}")).StatusCode);
         Assert.Equal(showRules, await ResetAndRearmAsync(rig, rules));
@@ -153,8 +152,8 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
         await using var rig = await StartAsync(kind);
         var running = rig.Running;
         var rules = await AddRulesAsync(rig);
-        var sonarr = (await running.CreateInstanceAtAsync(ArrKind.Sonarr, "sonarr.test", new ArrMapping("/tv", rig.Tv))).Instance.Id;
-        var radarr = (await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr.test", new ArrMapping("/movies", rig.Movies))).Instance.Id;
+        var sonarr = (await running.CreateInstanceAtAsync(ArrApp.Sonarr, "sonarr.test", new ArrMapping("/tv", rig.Tv))).Instance.Id;
+        var radarr = (await running.CreateInstanceAtAsync(ArrApp.Radarr, "radarr.test", new ArrMapping("/movies", rig.Movies))).Instance.Id;
         await ResetAndRearmAsync(rig, rules);
         var series = ArrRows.Holding(sonarr, 7, DiscoverKind.Show, "1399", "121361", 4, [1], T0);
         var tvdbOnly = ArrRows.Holding(sonarr, 8, DiscoverKind.Show, null, "999", 4, [1], T0);
@@ -195,7 +194,7 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
             await db.SaveChangesAsync(Ct);
             candidateId = candidate.Id;
         }
-        Assert.Equal((HttpStatusCode.Conflict, ArrInstanceCodes.InstanceBusy),
+        Assert.Equal((HttpStatusCode.Conflict, ArrCodes.InstanceBusy),
             await ArrTestHost.ProblemAsync(await running.SendAsync(HttpMethod.Delete, $"/integrations/arr/{sonarr}")));
         Assert.Empty(await ResetAndRearmAsync(rig, rules));
         await using (var db = await running.ContextAsync())
@@ -211,8 +210,8 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
     {
         await using var rig = await StartAsync(kind);
         var running = rig.Running;
-        var radarr = (await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr.test", new ArrMapping("/movies", rig.Movies))).Instance.Id;
-        var radarr4K = (await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr4k.test", new ArrMapping("/movies", rig.Movies))).Instance.Id;
+        var radarr = (await running.CreateInstanceAtAsync(ArrApp.Radarr, "radarr.test", new ArrMapping("/movies", rig.Movies))).Instance.Id;
+        var radarr4K = (await running.CreateInstanceAtAsync(ArrApp.Radarr, "radarr4k.test", new ArrMapping("/movies", rig.Movies))).Instance.Id;
         var rules = await AddRulesAsync(rig);
         Guid candidateId;
         await using (var db = await running.ContextAsync())
@@ -233,7 +232,7 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
             candidateId = candidate.Id;
         }
 
-        Assert.Equal((HttpStatusCode.Conflict, ArrInstanceCodes.InstanceBusy),
+        Assert.Equal((HttpStatusCode.Conflict, ArrCodes.InstanceBusy),
             await ArrTestHost.ProblemAsync(await running.SendAsync(HttpMethod.Delete, $"/integrations/arr/{radarr4K}")));
         // Refused: nothing saved, the armed rules stay armed.
         Assert.Empty(await ResetAndRearmAsync(rig, rules));
@@ -260,7 +259,7 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
         Assert.Equal((HttpStatusCode.Conflict, CleanupErrors.RuleArrMissing), await ArmAsync());
         // A Radarr whose root folder (/movies) maps elsewhere covers nothing here.
         var elsewhere = running.Folder("elsewhere");
-        var radarr = (await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr.test", new ArrMapping("/movies", elsewhere))).Instance.Id;
+        var radarr = (await running.CreateInstanceAtAsync(ArrApp.Radarr, "radarr.test", new ArrMapping("/movies", elsewhere))).Instance.Id;
         Assert.Equal((HttpStatusCode.Conflict, CleanupErrors.RuleArrMissing), await ArmAsync());
         // Not covered while the only Radarr is down: cannot tell.
         running.Arr.DownHosts["radarr.test"] = true;
@@ -280,7 +279,7 @@ public sealed class CleanupArrOwnershipTests(PostgresFixture postgres)
         var running = rig.Running;
         running.Arr.UseSharedFolderFixtures();
         // Radarr 4K knows Dune (movie 61, not monitored) under /movies, but its only mapping is for /films.
-        var radarr4K = (await running.CreateInstanceAtAsync(ArrKind.Radarr, "radarr4k.test", new ArrMapping("/films", rig.Movies))).Instance.Id;
+        var radarr4K = (await running.CreateInstanceAtAsync(ArrApp.Radarr, "radarr4k.test", new ArrMapping("/films", rig.Movies))).Instance.Id;
         var rule = Rule("Trash unmonitored", CleanupAction.MoveToTrash, CleanupScope.Movie, Monitored(false));
         Guid itemId;
         await using (var db = await running.ContextAsync())

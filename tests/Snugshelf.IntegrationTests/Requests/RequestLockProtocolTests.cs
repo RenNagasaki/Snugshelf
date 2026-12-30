@@ -5,8 +5,8 @@ using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Requests;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.Integrations.Requests;
+using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 
@@ -42,7 +42,7 @@ public sealed class RequestLockProtocolTests(PostgresFixture postgres)
     private static async Task<Services> TwoRadarrsAsync(RequestRig rig)
     {
         var (a, targetA) = await rig.RadarrAsync();
-        var b = await rig.InstanceAsync(ArrKind.Radarr, "radarr2.test");
+        var b = await rig.InstanceAsync(ArrApp.Radarr, "radarr2.test");
         var targetB = await rig.TargetAsync(b, new { name = "B HD", qualityProfileId = 6, rootFolderPath = "/movies" });
         return new Services(a, targetA, b, targetB);
     }

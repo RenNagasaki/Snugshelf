@@ -1,7 +1,7 @@
 {
   "id": "org.example.full",
   "version": "1.2.0",
-  "contract": ">=1.6 <2",
+  "contract": ">=1.10 <2",
   "minServerVersion": "0.0.1",
   "entry": { "assembly": "Snugshelf.Addons.Fixtures.Full.dll", "type": "Snugshelf.Addons.Fixtures.Full.FullAddon" },
   "publisher": "Example",
@@ -14,7 +14,7 @@
     "timers": ["tick"],
     "locks": ["work-lock"],
     "clientEvents": ["ping"],
-    "auditKinds": ["checked"],
+    "auditKinds": ["checked", "service-secret"],
     "settings": ["greeting", "limit"],
     "csp": ["img-src images.example.org"],
     "hubs": ["newest"],

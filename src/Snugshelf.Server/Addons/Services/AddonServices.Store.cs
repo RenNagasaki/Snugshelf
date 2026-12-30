@@ -8,11 +8,13 @@ using Snugshelf.Cleanup.Managers;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Integrations.Registries;
 using Snugshelf.Core.Items.Kinds;
+using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Integrations;
 using Snugshelf.Data.Security;
 using Snugshelf.Integrations.Registries;
+using Snugshelf.Server.Addons.Registries;
 
 namespace Snugshelf.Server.Addons.Services;
 
@@ -21,8 +23,8 @@ namespace Snugshelf.Server.Addons.Services;
 /// targets of one addon id per call. A kind counts only when the addon registered it at this start; the points of a new
 /// row are the ones the addon registers for the kind. Create, delete and an update that changes the base URL or (by the
 /// kind's media manager) the ownership run <see cref="ExternalServiceChanges"/>; a held lock or a refusing participant
-/// answers <see cref="AddonServiceCodes.Busy"/>. Addon code (target validation, <c>IsOwnershipChange</c>) runs guarded
-/// and before any transaction.
+/// answers <see cref="AddonServiceCodes.Busy"/> with its <see cref="AddonServiceException.RefusedCode"/>. Addon code (target
+/// validation, <c>IsOwnershipChange</c>) runs guarded and before any transaction.
 /// </summary>
 public sealed partial class AddonServiceStore(
     IDbContextFactory<SnugshelfDbContext> contexts,
@@ -32,9 +34,12 @@ public sealed partial class AddonServiceStore(
     IMediaManagers managers,
     IDataProtectionProvider protection,
     ExternalServiceChanges changes,
+    ILibraryTypeRegistry libraryTypes,
+    AddonRegistry addons,
+    IHttpContextAccessor http,
     TimeProvider time)
 {
-    // The purpose of the built-in *arr API keys, so a service row reads the same whichever code wrote its secret.
+    // The purpose the *arr API keys were stored with before the addons, so older rows and a rolled back image stay readable.
     public const string SecretPurpose = ServiceSecretProtection.Purpose;
 
     private readonly IDataProtector _protector = protection.CreateProtector(SecretPurpose);
@@ -56,7 +61,41 @@ public sealed partial class AddonServiceStore(
         return row is null ? null : ServiceRecords.Of(row);
     }
 
-    public async Task<ServiceRecord> CreateAsync(string addonId, ServiceInput input, CancellationToken cancellationToken)
+    /// <summary>Every library without <c>DeletingAt</c>, ordered by id, folders ordered ordinally.</summary>
+    public async Task<IReadOnlyList<ServiceLibrary>> ListLibrariesAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var libraries = await db.Libraries.AsNoTracking().Where(l => l.DeletingAt == null).Select(l => new { l.Id, l.Type })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var folders = await db.LibraryFolders.AsNoTracking().Where(f => db.Libraries.Any(l => l.Id == f.LibraryId && l.DeletingAt == null))
+            .Select(f => new { f.LibraryId, f.Path }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var byLibrary = folders.ToLookup(f => f.LibraryId, f => f.Path);
+        return
+        [
+            .. libraries.OrderBy(l => l.Id).Select(l => new ServiceLibrary(l.Id,
+                libraryTypes.ContentKindOf(l.Type) is { } kind ? ExternalContentKinds.ToKey(kind) : null,
+                [.. byLibrary[l.Id].Order(StringComparer.Ordinal)])),
+        ];
+    }
+
+    public Task<ServiceRecord> CreateAsync(string addonId, ServiceInput input, CancellationToken cancellationToken) =>
+        CreateAsync(addonId, input, (_, _) => { }, cancellationToken);
+
+    public async Task<ServiceCreated> CreateAsync(string addonId, ServiceInput input, ServiceSecretAudit audit, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        var kind = AuditKind(addonId, audit);
+        var issued = ServiceWebhookSecrets.Issue();
+        var created = await CreateAsync(addonId, input, (context, row) =>
+        {
+            row.WebhookSecretHash = issued.Hash;
+            AddAudit(context, kind, row.Id, renewed: false, audit.ActorId);
+        }, cancellationToken).ConfigureAwait(false);
+        return new ServiceCreated(created, issued.Plain);
+    }
+
+    private async Task<ServiceRecord> CreateAsync(string addonId, ServiceInput input, Action<SnugshelfDbContext, ExternalService> complete,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
         var registration = Registration(addonId, input.Kind) ?? throw new AddonServiceException(AddonServiceCodes.KindUnknown,
@@ -69,12 +108,15 @@ public sealed partial class AddonServiceStore(
             BaseUrl = string.Empty,
             SecretEncrypted = string.Empty,
             Points = ServicePoints.Format(registration.Points),
-            CreatedAt = time.GetUtcNow(),
+            CreatedAt = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow()),
         };
         Apply(row, input);
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var outcome = await changes.CommitAsync(db, Change(ExternalServiceChangeKind.Created, row), context => context.ExternalServices.Add(row),
-            cancellationToken).ConfigureAwait(false);
+        var outcome = await changes.CommitAsync(db, Change(ExternalServiceChangeKind.Created, row), context =>
+        {
+            context.ExternalServices.Add(row);
+            complete(context, row);
+        }, cancellationToken).ConfigureAwait(false);
         ThrowIfRefused(outcome);
         return ServiceRecords.Of(row);
     }
@@ -111,11 +153,34 @@ public sealed partial class AddonServiceStore(
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var row = await FindAsync(db, addonId, id, cancellationToken).ConfigureAwait(false);
-        if (await db.ExternalPendingActions.AnyAsync(a => a.ServiceId == id, cancellationToken).ConfigureAwait(false))
-            throw new AddonServiceException(AddonServiceCodes.Busy, "Actions deleted through this service are still pending.");
-        var outcome = await changes.CommitAsync(db, Change(ExternalServiceChangeKind.Deleted, row), context => context.ExternalServices.Remove(row),
-            cancellationToken).ConfigureAwait(false);
-        ThrowIfRefused(outcome);
+        await ThrowIfActionsPendingAsync(db, id, null, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfRefused(await changes.CommitAsync(db, Change(ExternalServiceChangeKind.Deleted, row), context => context.ExternalServices.Remove(row),
+                cancellationToken).ConfigureAwait(false));
+        }
+        catch (DbUpdateConcurrencyException e)
+        {
+            throw Conflict(e);
+        }
+        catch (DbUpdateException e)
+        {
+            // A cleanup run that ended after the first count may have left an action; its foreign key refuses the delete.
+            db.ChangeTracker.Clear();
+            await ThrowIfActionsPendingAsync(db, id, e, cancellationToken).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private static async Task ThrowIfActionsPendingAsync(SnugshelfDbContext db, Guid serviceId, Exception? inner, CancellationToken cancellationToken)
+    {
+        var pending = await db.ExternalPendingActions.CountAsync(a => a.ServiceId == serviceId, cancellationToken).ConfigureAwait(false);
+        if (pending > 0)
+            throw new AddonServiceException(AddonServiceCodes.Busy, "Actions deleted through this service are still pending.", inner)
+            {
+                RefusedCode = AddonServiceRefusals.ActionsPending,
+                PendingActions = pending,
+            };
     }
 
     public async Task<string?> ReadSecretAsync(string addonId, Guid id, CancellationToken cancellationToken)
@@ -135,14 +200,25 @@ public sealed partial class AddonServiceStore(
         }
     }
 
-    public async Task<string> IssueWebhookSecretAsync(string addonId, Guid id, CancellationToken cancellationToken)
+    public Task<string> IssueWebhookSecretAsync(string addonId, Guid id, CancellationToken cancellationToken) =>
+        IssueWebhookSecretAsync(addonId, id, db => SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.ServiceWebhookSecretIssued,
+            new JsonObject { ["addonId"] = addonId, ["serviceId"] = id.ToString() }), time.GetUtcNow()), cancellationToken);
+
+    public async Task<string> IssueWebhookSecretAsync(string addonId, Guid id, ServiceSecretAudit audit, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        var kind = AuditKind(addonId, audit);
+        return await IssueWebhookSecretAsync(addonId, id, db => AddAudit(db, kind, id, renewed: true, audit.ActorId), cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<string> IssueWebhookSecretAsync(string addonId, Guid id, Action<SnugshelfDbContext> addAudit, CancellationToken cancellationToken)
     {
         await using var db = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var row = await FindAsync(db, addonId, id, cancellationToken).ConfigureAwait(false);
         var issued = ServiceWebhookSecrets.Issue();
         row.WebhookSecretHash = issued.Hash;
-        SecurityAuditService.Add(db, new SecurityAuditEntry(SecurityAuditKind.ServiceWebhookSecretIssued,
-            new JsonObject { ["addonId"] = addonId, ["serviceId"] = row.Id.ToString() }), time.GetUtcNow());
+        addAudit(db);
         try
         {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -153,6 +229,17 @@ public sealed partial class AddonServiceStore(
         }
         return issued.Plain;
     }
+
+    private SecurityAuditKind AuditKind(string addonId, ServiceSecretAudit audit)
+    {
+        if (addons.Find(addonId)?.Contributions.AuditKinds.Contains(audit.Kind, StringComparer.Ordinal) != true)
+            throw new ArgumentException($"Audit kind '{audit.Kind}' is not registered by addon {addonId}.", nameof(audit));
+        return SecurityAuditKind.From(addonId + ":" + audit.Kind);
+    }
+
+    private void AddAudit(SnugshelfDbContext db, SecurityAuditKind kind, Guid serviceId, bool renewed, Guid? actorId) =>
+        SecurityAuditService.Add(db, new SecurityAuditEntry(kind, new JsonObject { ["serviceId"] = serviceId.ToString(), ["renewed"] = renewed },
+            ActorId: actorId, Ip: http.HttpContext?.Connection.RemoteIpAddress?.ToString()), time.GetUtcNow());
 
     private static IQueryable<ExternalService> Own(IQueryable<ExternalService> services, string addonId) => services.Where(s => s.AddonId == addonId);
 
@@ -227,13 +314,18 @@ public sealed partial class AddonServiceStore(
         }
     }
 
-
     private static void ThrowIfRefused(ExternalServiceChangeOutcome outcome)
     {
         if (outcome.Locked)
-            throw new AddonServiceException(AddonServiceCodes.Busy, "A cleanup run uses the services; try again when it has finished.");
+            throw new AddonServiceException(AddonServiceCodes.Busy, "A cleanup run uses the services; try again when it has finished.")
+            {
+                RefusedCode = AddonServiceRefusals.RunInProgress,
+            };
         if (outcome.RefusedCode is { } code)
-            throw new AddonServiceException(AddonServiceCodes.Busy, $"The change was refused because the service is in use ({code}).");
+            throw new AddonServiceException(AddonServiceCodes.Busy, $"The change was refused because the service is in use ({code}).")
+            {
+                RefusedCode = code,
+            };
     }
 
     private static AddonServiceException NotFound() => new(AddonServiceCodes.NotFound, "The service or target is unknown.");

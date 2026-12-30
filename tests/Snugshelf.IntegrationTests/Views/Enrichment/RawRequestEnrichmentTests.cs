@@ -1,4 +1,3 @@
-using Snugshelf.Core.Catalogue;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -9,7 +8,6 @@ using Microsoft.Extensions.Options;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Requests;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Requests;
@@ -42,11 +40,11 @@ public sealed partial class RawRequestEnrichmentTests(PostgresFixture postgres)
     private static async Task<Scene> StartAsync(DatabaseKind kind, PostgresFixture postgres)
     {
         var rig = await RequestRig.StartAsync(kind, postgres);
-        var instance = await rig.InstanceAsync(ArrKind.Radarr, "radarr4k.test");
+        var instance = await rig.InstanceAsync(ArrApp.Radarr, "radarr4k.test");
         var target = await rig.TargetAsync(instance, new
         {
             name = "UHD", is4K = true, isDefault = true, qualityProfileId = 6, rootFolderPath = "/movies", tags = new[] { 3 },
-            minimumAvailability = ArrMinimumAvailability.InCinemas, searchOnAdd = true,
+            minimumAvailability = ArrAvailability.InCinemas, searchOnAdd = true,
         });
         var movies = await rig.LibraryAsync(RequestRig.Movies);
         var user = await rig.UserAsync("jane", u => (u.CanRequest4K, u.AutoApprove4K, u.CanRequestAdvanced) = (true, true, true), movies);
@@ -57,7 +55,7 @@ public sealed partial class RawRequestEnrichmentTests(PostgresFixture postgres)
         var row = await rig.RowAsync(request.Id);
         rig.Scenario("radarr4k.test").Queue.Add(new JsonObject { ["id"] = 1, ["movieId"] = ArrRows.EntryOf(row), ["size"] = 1000, ["sizeleft"] = 600 });
         await rig.Sync.RunAsync(Ct);
-        var person = new Person { Name = "Keanu", NameKey = "keanu", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "500", CatalogueSeenAt = RequestRig.Start };
+        var person = new Person { Name = "Keanu", NameKey = "keanu", ProviderId = "tmdb", ProviderKey = "500", CatalogueSeenAt = RequestRig.Start };
         await using (var db = await rig.ContextAsync())
         {
             db.People.Add(person);

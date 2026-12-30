@@ -10,7 +10,6 @@ using Snugshelf.Data.Cleanup;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 
 namespace Snugshelf.IntegrationTests.Cleanup.ArrDelete;
 
@@ -140,8 +139,8 @@ public sealed class DeleteViaArrTests(PostgresFixture postgres)
         var saved = await h.CandidateRowAsync(candidate);
         Assert.Equal((CleanupCandidateState.Executing, CleanupStep.FilesDeleted), (saved.State, saved.Step));
         var duty = Assert.Single(await h.DutiesAsync());
-        Assert.Equal((h.SonarrId, ArrUnmonitorKind.Episode, candidate), (duty.ServiceId, ArrActionKinds.TryParse(duty.ActionKind, out var dutyKind) ? dutyKind : (ArrUnmonitorKind?)null, duty.CandidateId));
-        Assert.Equal(new ArrUnmonitorIds(SeriesId: 41, EpisodeIds: [4101]).Write(), duty.Payload);
+        Assert.Equal((h.SonarrId, ArrRows.UnmonitorEpisode, candidate), (duty.ServiceId, duty.ActionKind, duty.CandidateId));
+        Assert.Equal("""{"seriesId":41,"episodeIds":[4101]}""", duty.Payload);
 
         // Der nächste Lauf arbeitet zuerst die offenen Pflichten ab (ICleanupUnmonitors), dann setzt er den Kandidaten fort.
         var outcome = await h.Unmonitors.ProcessPendingAsync(Ct);
@@ -354,7 +353,7 @@ public sealed class DeleteViaArrTests(PostgresFixture postgres)
         Assert.Equal(["radarr DELETE /api/v3/moviefile/312", "radarr PUT /api/v3/movie/31?moveFiles=false"], h.Writes());
         Assert.True(File.Exists(h.Files[311].Path));
         Assert.False(File.Exists(h.Files[312].Path));
-        Assert.Equal(ArrUnmonitorKind.Movie.ToString(), (string?)JsonNode.Parse(Assert.Single(await h.AuditAsync(CleanupAuditAction.Unmonitored)).Detail)!["kind"]);
+        Assert.Equal("Movie", (string?)JsonNode.Parse(Assert.Single(await h.AuditAsync(CleanupAuditAction.Unmonitored)).Detail)!["kind"]);
         return [.. h.Arr.Log];
     }
 
@@ -367,8 +366,8 @@ public sealed class DeleteViaArrTests(PostgresFixture postgres)
         {
             // Pflicht ohne Kandidat (Kandidat hart gelöscht) und eine mit Film, dessen PUT scheitert.
             db.ExternalPendingActions.AddRange(
-                new ExternalPendingAction { ServiceId = h.SonarrId, ActionKind = ArrActionKinds.UnmonitorSeason, Payload = new ArrUnmonitorIds(SeriesId: 41, SeasonNumber: 2, EpisodeIds: [4201, 4202]).Write(), CreatedAt = DateTimeOffset.UtcNow },
-                new ExternalPendingAction { ServiceId = h.RadarrId, ActionKind = ArrActionKinds.UnmonitorMovie, Payload = new ArrUnmonitorIds(MovieId: 31).Write(), CreatedAt = DateTimeOffset.UtcNow.AddSeconds(1) });
+                new ExternalPendingAction { ServiceId = h.SonarrId, ActionKind = ArrRows.UnmonitorSeason, Payload = """{"seriesId":41,"seasonNumber":2,"episodeIds":[4201,4202]}""", CreatedAt = DateTimeOffset.UtcNow },
+                new ExternalPendingAction { ServiceId = h.RadarrId, ActionKind = ArrRows.UnmonitorMovie, Payload = """{"movieId":31}""", CreatedAt = DateTimeOffset.UtcNow.AddSeconds(1) });
             await db.SaveChangesAsync(Ct);
         }
         h.Scenario.Intercept = r => r.App == "radarr" && r.Method == HttpMethod.Put ? new HttpResponseMessage(HttpStatusCode.InternalServerError) : null;

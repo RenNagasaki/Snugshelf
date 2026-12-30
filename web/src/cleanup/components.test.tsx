@@ -128,6 +128,55 @@ describe('Bereich cleanup: Seiten (m4-web)', () => {
     });
   });
 
+  describe('addon for Sonarr and Radarr off', () => {
+    const offText = 'The addon for Sonarr and Radarr is disabled or missing. Rules with \u201cDelete via Sonarr/Radarr\u201d can only be armed again once it is active.';
+    const coveragePath = '/api/v1/integrations/arr/libraries';
+    const answer = (response: () => Response): Handler => (request) => (route(request, 'GET', coveragePath) ? response() : undefined);
+
+    it('the create dialog says so for addon.not_found, shows no error and still suggests the trash', async () => {
+      setup(answer(() => problem('addon.not_found', 404)), <CreateRuleDialog template={null} libraries={[arrMovies]} onClose={vi.fn()} />);
+      expect((await screen.findByRole('note')).textContent).toBe(offText);
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Radarr movies' }));
+      expect(screen.getByLabelText<HTMLSelectElement>('Action').value).toBe('moveToTrash');
+      expect(screen.getAllByRole('note').map((n) => n.textContent)).toEqual([offText]);
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('the editor of a rule that deletes via Sonarr/Radarr says so next to the action', async () => {
+      const handler: Handler = (request) =>
+        route(request, 'GET', coveragePath)
+          ? problem('addon.not_found', 404)
+          : route(request, 'GET', '/api/v1/libraries')
+            ? json([arrMovies])
+            : undefined;
+      setup(handler, <RuleEditor rule={rule({ action: 'deleteViaArr', libraryIds: [arrMovies.id] })} vocabulary={vocabulary} />);
+      expect((await screen.findByText(offText)).getAttribute('role')).toBe('note');
+      expect(screen.getByLabelText<HTMLSelectElement>('Action').value).toBe('deleteViaArr');
+    });
+
+    it('a cached coverage no longer counts once the addon is off', async () => {
+      let off = false;
+      const { client } = setup(answer(() => (off ? problem('addon.not_found', 404) : json(coverageList))), <CreateRuleDialog template={null} libraries={[arrMovies]} onClose={vi.fn()} />);
+      await waitFor(() => {
+        expect(client.getQueryData(arrCoverageKey)).toEqual(coverageList);
+      });
+      expect(screen.queryByRole('note')).toBeNull();
+      off = true;
+      await client.invalidateQueries({ queryKey: arrCoverageKey });
+      expect((await screen.findByRole('note')).textContent).toBe(offText);
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Radarr movies' }));
+      expect(screen.getByLabelText<HTMLSelectElement>('Action').value).toBe('moveToTrash');
+    });
+
+    it('another error of the coverage does not say that the addon is off', async () => {
+      const { client } = setup(answer(() => problem('server.internal_error', 500)), <CreateRuleDialog template={null} libraries={[arrMovies]} onClose={vi.fn()} />);
+      await waitFor(() => {
+        expect(client.getQueryState(arrCoverageKey)?.status).toBe('error');
+      });
+      expect(screen.queryByRole('note')).toBeNull();
+    });
+  });
+
   describe('Bedingungsbaum', () => {
     function Tree({ initial, scope = 'movie', errors = [], suggestions }: { initial: DraftGroup; scope?: CleanupScope; errors?: TreeError[]; suggestions?: ReadonlyMap<string, readonly string[]> }) {
       const [root, setRoot] = useState(initial);

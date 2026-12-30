@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
@@ -13,7 +12,6 @@ using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.LibraryTypes.Video;
 
 namespace Snugshelf.IntegrationTests.Migrations;
@@ -72,7 +70,7 @@ public sealed class ManagerEntryKeysMigrationTests(PostgresFixture postgres)
     {
         using var database = await TestDatabase.CreateAsync(kind, postgres, Ct);
         var contexts = database.CreateContexts();
-        var arr = ArrRows.Service(ArrKind.Radarr, "Radarr", "http://radarr.test", T0);
+        var arr = ArrRows.Service(ArrApp.Radarr, "Radarr", "http://radarr.test", T0);
         var library = new Library { Name = "Movies", Type = VideoTypeNames.Movies, CreatedAt = T0 };
         var items = Enumerable.Range(0, 4).Select(i => NewItem(library.Id, $"Movie {i}")).ToList();
         var (first, second, third) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
@@ -153,7 +151,7 @@ public sealed class ManagerEntryKeysMigrationTests(PostgresFixture postgres)
         user = new User { Name = "Anna", NameKey = "ANNA", CreatedAt = T0 };
         return new MediaRequest
         {
-            UserId = user.Id, Kind = DiscoverKind.Movie, Title = "Dune", CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "438631",
+            UserId = user.Id, Kind = DiscoverKind.Movie, Title = "Dune", CatalogueProvider = "tmdb", CatalogueKey = "438631",
             CreatedAt = T0,
         };
     }
@@ -183,7 +181,7 @@ public sealed class ManagerEntryKeysMigrationTests(PostgresFixture postgres)
     {
         using var database = await TestDatabase.CreateAsync(kind, postgres, Ct);
         var contexts = database.CreateContexts();
-        var arr = ArrRows.Service(ArrKind.Radarr, "Radarr", "http://radarr.test", T0);
+        var arr = ArrRows.Service(ArrApp.Radarr, "Radarr", "http://radarr.test", T0);
         var other = new ExternalService
         {
             AddonId = "org.example.shop", Kind = "shop", Name = "Shop", BaseUrl = "http://shop.test", SecretEncrypted = "x", CreatedAt = T0,

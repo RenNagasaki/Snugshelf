@@ -14,7 +14,6 @@ using Snugshelf.Data;
 using Snugshelf.Data.Items;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Libraries;
@@ -196,8 +195,8 @@ public sealed class LibraryTests(PostgresFixture postgres)
             var update = await running.SendAsync(HttpMethod.Put, $"/libraries/{moviesId}",
                 new { name = "Movies", folders = new[] { running.Folder("movies") } });
             Assert.Equal(HttpStatusCode.OK, update.StatusCode);
-            var view = (await update.Content.ReadFromJsonAsync<LibraryView>(Json, Ct))!;
-            Assert.Equal(("Movies", ArrKind.Radarr), (view.Name, view.ArrKind));
+            var view = await update.Content.ReadFromJsonAsync<JsonElement>(Ct);
+            Assert.Equal(("Movies", "radarr"), (view.GetProperty("name").GetString(), view.GetProperty("arrKind").GetString()));
         }
     }
 

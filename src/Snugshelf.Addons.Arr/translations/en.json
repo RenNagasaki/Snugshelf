@@ -1,0 +1,11 @@
+{
+  "requestBackends.sonarr": "Sonarr",
+  "requestBackends.radarr": "Radarr",
+  "mediaManagers.sonarr": "Sonarr",
+  "mediaManagers.radarr": "Radarr",
+  "problems.overrides_invalid": "Something in the input is not right. Check it and try again.",
+  "problems.overrides_invalid.json": "The app sent the further choices in a form the server cannot read. Update the app.",
+  "problems.overrides_invalid.profile": "This quality profile does not exist. Choose one from the list.",
+  "problems.overrides_invalid.root_folder": "The root folder is empty or longer than {max} characters. Choose one from the list.",
+  "problems.overrides_invalid.tags": "Choose at most {max} tags from the list."
+}

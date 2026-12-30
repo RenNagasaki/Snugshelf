@@ -6,13 +6,14 @@ namespace Snugshelf.Addons.Abstractions.Requests;
 /// A request backend (contract 1.5.0, ADDONS.md 1.1): takes approved requests for a service kind, reports their state,
 /// the download queue and the titles its services already hold (D146, D148). Registered with
 /// <c>IAddonBuilder.AddRequestBackend</c> under a kind (<see cref="ServiceRules.KindPattern"/>), listed in the manifest's
-/// <c>contributes.requestBackends</c>, label <c>requestBackends.&lt;kind&gt;</c> in <c>en</c>; the built-in Sonarr and
-/// Radarr code implements it too. A service row of the addon and kind with the point
+/// <c>contributes.requestBackends</c>, label <c>requestBackends.&lt;kind&gt;</c> in <c>en</c>; Sonarr and Radarr
+/// come from the first-party addon <c>snugshelf.arr</c>. A service row of the addon and kind with the point
 /// <see cref="ServiceRules.RequestBackend"/> is one of its services. The request workflow, rights, quotas, duplicate and
 /// presence checks, locks, states, events and notices stay in the host.
 /// <para>The host reads <see cref="ContentKinds"/>, <see cref="CatalogueSupport"/> and <see cref="SupportsAdvancedOptions"/>
-/// once at load. Calls run outside core transactions in a scope per call with a time limit (10 s for a send and a webhook,
-/// 15 s for the holdings list, 5 s otherwise). An exception, the time limit or an invalid returned value (a key outside
+/// once at load. Calls run outside core transactions in a scope per call with a time limit (2 min for a send, entry states,
+/// the queue and the holdings list; 15 s for the advanced options; 10 s for a webhook). A backend ends its own calls shortly
+/// before the limit, so a slow service is an outage. An exception, the time limit or an invalid returned value (a key outside
 /// <see cref="ServiceRules.KeyPattern"/>, a failure code outside <see cref="ServiceRules.FailureCodePattern"/>, JSON over
 /// its column) counts as the service not answering and raises <c>addon.handler_failed</c>; report an outage of the
 /// service itself through the result types instead.</para>

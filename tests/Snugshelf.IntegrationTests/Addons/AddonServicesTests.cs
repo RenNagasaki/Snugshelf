@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Addons.Abstractions.Services;
@@ -12,11 +13,13 @@ using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Cleanup;
 using Snugshelf.Data.Integrations;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Database;
+using Snugshelf.IntegrationTests.Http;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Addons.Registries;
+using Snugshelf.Server.Tests;
 using static Snugshelf.IntegrationTests.Cleanup.Rules.RuleHostExtensions;
 
 namespace Snugshelf.IntegrationTests.Addons;
@@ -26,7 +29,8 @@ namespace Snugshelf.IntegrationTests.Addons;
 /// points from the registries, the secret under the *arr purpose, the hashed webhook secret, the change protocol shared
 /// with the *arr service (participants by point), target validation through the backend and the delete refusal. Addons
 /// are <see cref="RegistryCaseAddon"/> installed in the test: <c>shop</c> both points, <c>feed</c> request backend only,
-/// <c>vault</c> media manager only, all for movies. Both providers.
+/// <c>vault</c> media manager only, all for movies; the audited members and the libraries run in the fixture <c>Full</c>, which
+/// registers an audit kind. Both providers.
 /// </summary>
 public sealed class AddonServicesTests(PostgresFixture postgres)
 {
@@ -36,16 +40,21 @@ public sealed class AddonServicesTests(PostgresFixture postgres)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private const string Full = ServiceFixtureHost.FullId;
+    private const string FullAudit = "service-secret";
+
     private sealed class RecordingParticipant : IExternalServiceChangeParticipant
     {
         public List<ExternalServiceChange> Applied { get; } = [];
+
+        public string? Refuse { get; set; }
 
         public IReadOnlyList<string> LockKeys(ExternalServiceChange change) => [];
 
         public Task<string?> ApplyAsync(SnugshelfDbContext db, ExternalServiceChange change, DateTimeOffset now, CancellationToken cancellationToken)
         {
             Applied.Add(change);
-            return Task.FromResult<string?>(null);
+            return Task.FromResult(Refuse);
         }
     }
 
@@ -79,7 +88,7 @@ public sealed class AddonServicesTests(PostgresFixture postgres)
         await AddonFixtures.AddStateAsync(db, addonId, "1.0.0");
     }
 
-    private async Task<ItemHost> StartAsync(DatabaseKind kind, RecordingParticipant? participant = null, string mode = "ok")
+    private async Task<ItemHost> StartAsync(DatabaseKind kind, RecordingParticipant? participant = null, string mode = "ok", ServiceWriteRace? race = null)
     {
         var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
         await InstallAsync(db, A, new RegistryCaseSpec(["shop", "feed"], ["shop", "vault"]), mode);
@@ -88,6 +97,7 @@ public sealed class AddonServicesTests(PostgresFixture postgres)
         {
             if (participant is not null)
                 s.AddSingleton<IExternalServiceChangeParticipant>(participant);
+            race?.Use(s);
         });
     }
 
@@ -98,6 +108,15 @@ public sealed class AddonServicesTests(PostgresFixture postgres)
         string? secret = null) => new(kind, name, baseUrl, settings, secret);
 
     private static async Task<string> RefusedAsync(Func<Task> call) => (await Assert.ThrowsAsync<AddonServiceException>(call)).Code;
+
+    private static async Task<(string Code, string? RefusedCode, int? Pending)> RefusalAsync(Func<Task> call)
+    {
+        var refused = await Assert.ThrowsAsync<AddonServiceException>(call);
+        return (refused.Code, refused.RefusedCode, refused.PendingActions);
+    }
+
+    private static ServiceTargetInput Target(string name, bool isDefault = false) =>
+        new(ServiceRules.Movie, name, ServiceRules.Standard, isDefault, "{}");
 
     private static async Task<ExternalService> RowAsync(ItemHost host, Guid id)
     {
@@ -171,7 +190,8 @@ public sealed class AddonServicesTests(PostgresFixture postgres)
             ((await RowAsync(host, shop.Id)).Points, (await RowAsync(host, feed.Id)).Points, (await RowAsync(host, vault.Id)).Points));
         var stored = await RowAsync(host, shop.Id);
         Assert.NotEqual("s3cret", stored.SecretEncrypted);
-        Assert.Equal("s3cret", host.Host.Services.GetRequiredService<ArrSecrets>().UnprotectApiKey(stored.SecretEncrypted));
+        Assert.Equal("s3cret", host.Host.Services.GetRequiredService<IDataProtectionProvider>()
+            .CreateProtector(ServiceSecretProtection.Purpose).Unprotect(stored.SecretEncrypted));
         Assert.Equal((false, null), (feed.HasSecret, await a.ReadSecretAsync(feed.Id, Ct)));
         Assert.Equal(["Feed", "Shop", "Vault"], (await a.ListAsync(null, Ct)).Select(s => s.Name));
 
@@ -323,7 +343,7 @@ public sealed class AddonServicesTests(PostgresFixture postgres)
             string settings = """{"profile":1}""") => new(content, name, quality, isDefault, settings);
         var arr = new ExternalService
         {
-            AddonId = ArrAddon.AddonId, Kind = ArrAddon.Radarr, Name = "Radarr", BaseUrl = "http://radarr.example.org",
+            AddonId = "snugshelf.arr", Kind = "radarr", Name = "Radarr", BaseUrl = "http://radarr.example.org",
             SecretEncrypted = string.Empty, Points = "request-backend,media-manager", CreatedAt = T0,
         };
         var arrTarget = new ExternalServiceTarget
@@ -409,5 +429,240 @@ public sealed class AddonServicesTests(PostgresFixture postgres)
         Assert.Null(await a.GetAsync(shop.Id, Ct));
         await using (var db = await host.ContextAsync())
             Assert.False(await db.ExternalServiceTargets.AnyAsync(t => t.ServiceId == shop.Id, Ct));
+    }
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_running_cleanup_and_an_executing_deletion_refuse_a_change_with_their_own_codes(DatabaseKind kind)
+    {
+        await using var host = await StartAsync(kind);
+        var a = ServicesOf(host, A);
+        var vault = await a.CreateAsync(Input("vault"), Ct);
+        var library = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
+        var locks = host.Host.Services.GetRequiredService<IJobLock>();
+
+        await using (await locks.AcquireAsync(JobLockKeys.CleanupRun, Ct))
+        {
+            var running = (AddonServiceCodes.Busy, "cleanup.run_in_progress", (int?)null);
+            Assert.Equal(running, await RefusalAsync(() => a.CreateAsync(Input("vault", name: "Second"), Ct)));
+            Assert.Equal(running, await RefusalAsync(() => a.UpdateAsync(vault.Id, Input("vault", baseUrl: "http://moved.example.org"), vault.Version, Ct)));
+            Assert.Equal(running, await RefusalAsync(() => a.DeleteAsync(vault.Id, Ct)));
+        }
+        Assert.Equal([("Shop", "http://shop.example.org")], (await a.ListAsync(null, Ct)).Select(s => (s.Name, s.BaseUrl)));
+
+        await using (var db = await host.ContextAsync())
+        {
+            var item = new Item
+            {
+                LibraryId = library.Id, Kind = VideoKinds.Movie, Title = "Dune", SortTitle = "Dune", AddedAt = T0, AddedAtSource = AddedAtSource.Scan,
+                CreatedAt = T0, UpdatedAt = T0,
+            };
+            db.AddRange(item, new CleanupCandidate
+            {
+                ItemId = item.Id, LibraryId = library.Id, State = CleanupCandidateState.Executing, Action = CleanupAction.DeleteViaManager,
+                Step = CleanupStep.FilesDeleting, DeleteAt = T0, CreatedAt = T0, ChangedAt = T0,
+                FilesDeleted = CleanupFiles.Write([new CleanupDeletedFile(Guid.CreateVersion7(), Path.Combine(host.Folder("movies"), "Dune.mkv"), 5, "f-1", vault.Id, "42")]),
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+        Assert.Equal((AddonServiceCodes.Busy, "arr.instance_busy", null), await RefusalAsync(() => a.DeleteAsync(vault.Id, Ct)));
+        Assert.Equal(vault.Version, (await a.GetAsync(vault.Id, Ct))!.Version);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_delete_names_the_number_of_open_actions_also_when_they_appear_during_the_delete(DatabaseKind kind)
+    {
+        var race = new ServiceWriteRace();
+        await using var host = await StartAsync(kind, race: race);
+        var a = ServicesOf(host, A);
+        var shop = await a.CreateAsync(Input("shop"), Ct);
+        async Task AddActionsAsync(int count)
+        {
+            await using var db = await host.ContextAsync();
+            for (var i = 0; i < count; i++)
+                db.ExternalPendingActions.Add(new ExternalPendingAction { ServiceId = shop.Id, ActionKind = "unmonitor", Payload = "{}", CreatedAt = T0 });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        race.BeforeTransaction(() => AddActionsAsync(2));
+        Assert.Equal((AddonServiceCodes.Busy, "service.actions_pending", 2), await RefusalAsync(() => a.DeleteAsync(shop.Id, Ct)));
+        await AddActionsAsync(1);
+        Assert.Equal((AddonServiceCodes.Busy, "service.actions_pending", 3), await RefusalAsync(() => a.DeleteAsync(shop.Id, Ct)));
+        Assert.Equal("Shop", (await a.GetAsync(shop.Id, Ct))!.Name);
+
+        await using (var db = await host.ContextAsync())
+            await db.ExternalPendingActions.ExecuteDeleteAsync(Ct);
+        race.BeforeTransaction(async () =>
+        {
+            await using var db = await host.ContextAsync();
+            (await db.ExternalServices.SingleAsync(s => s.Id == shop.Id, Ct)).Name = "Renamed";
+            await db.SaveChangesAsync(Ct);
+        });
+        Assert.Equal((AddonServiceCodes.Conflict, null, null), await RefusalAsync(() => a.DeleteAsync(shop.Id, Ct)));
+        Assert.Equal("Renamed", (await a.GetAsync(shop.Id, Ct))!.Name);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_taken_target_name_a_parallel_default_and_a_stale_version_are_told_apart(DatabaseKind kind)
+    {
+        var race = new ServiceWriteRace();
+        await using var host = await StartAsync(kind, race: race);
+        var a = ServicesOf(host, A);
+        var shop = await a.CreateAsync(Input("shop"), Ct);
+        var other = await a.CreateAsync(Input("shop", name: "Other"), Ct);
+        var main = await a.CreateTargetAsync(shop.Id, Target("Main"), Ct);
+        ExternalServiceTarget Rival(Guid serviceId, string name, bool isDefault) => new()
+        {
+            ServiceId = serviceId, ContentKind = "movie", Name = name, Quality = "standard", IsDefault = isDefault, CreatedAt = T0,
+        };
+        var taken = (AddonServiceCodes.Invalid, "service.target_name_taken", (int?)null);
+
+        Assert.Equal(taken, await RefusalAsync(() => a.CreateTargetAsync(shop.Id, Target("Main"), Ct)));
+        race.BeforeTransaction(async () =>
+        {
+            await using var db = await host.ContextAsync();
+            db.ExternalServiceTargets.Add(Rival(shop.Id, "Second", false));
+            await db.SaveChangesAsync(Ct);
+        });
+        Assert.Equal(taken, await RefusalAsync(() => a.CreateTargetAsync(shop.Id, Target("Second", true), Ct)));
+
+        race.BeforeSave(db =>
+        {
+            db.Add(Rival(other.Id, "Rival", true));
+            return Task.CompletedTask;
+        });
+        Assert.Equal((AddonServiceCodes.Conflict, "service.target_default_conflict", null),
+            await RefusalAsync(() => a.UpdateTargetAsync(shop.Id, main.Id, Target("Main", true), main.Version, Ct)));
+
+        Assert.Equal((AddonServiceCodes.Conflict, null, null),
+            await RefusalAsync(() => a.UpdateTargetAsync(shop.Id, main.Id, Target("Main", true), main.Version + 1, Ct)));
+        Assert.Equal([("Main", false), ("Second", false)], (await a.ListTargetsAsync(shop.Id, Ct)).Select(t => (t.Name, t.IsDefault)));
+        Assert.Empty(await a.ListTargetsAsync(other.Id, Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Services_and_targets_carry_the_time_they_were_created(DatabaseKind kind)
+    {
+        await using var host = await ServiceFixtureHost.StartAsync(kind, postgres);
+        var services = ServicesOf(host.Host, Full);
+        var createdAt = host.Clock.GetUtcNow();
+        var shop = await services.CreateAsync(Input("bookshop"), Ct);
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        var target = await services.CreateTargetAsync(shop.Id, Target("Main") with { SettingsJson = ServiceFixtureHost.Shelf }, Ct);
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        await services.UpdateAsync(shop.Id, Input("bookshop", name: "Renamed"), shop.Version, Ct);
+
+        Assert.Equal((createdAt, createdAt.AddHours(1)), (shop.CreatedAt, target.CreatedAt));
+        Assert.Equal((createdAt, createdAt.AddHours(1)),
+            ((await services.GetAsync(shop.Id, Ct))!.CreatedAt, Assert.Single(await services.ListTargetsAsync(shop.Id, Ct)).CreatedAt));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task An_audited_create_and_renewal_write_one_entry_each_with_actor_and_address(DatabaseKind kind)
+    {
+        await using var host = await ServiceFixtureHost.StartAsync(kind, postgres, ClientAddressFilter.AddHeaderOnlyTo);
+        async Task<JsonNode> PostAsync(string path, object? body, HttpStatusCode expected)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/addons/{Full}/{path}");
+            request.Headers.Authorization = TestAuth.Admin(host.Host.AdminId);
+            ClientAddressFilter.SetOn(request, IPAddress.Parse("203.0.113.7"));
+            request.Content = body is null ? null : System.Net.Http.Json.JsonContent.Create(body);
+            using var response = await host.Host.Client.SendAsync(request, Ct);
+            return await ServiceFixtureHost.JsonAsync(response, expected);
+        }
+
+        var created = await PostAsync("services", new
+        {
+            kind = "bookshop", name = "Shop", baseUrl = "http://shop.example.org", settings = new { }, secret = "s3cret", withWebhookSecret = true,
+        }, HttpStatusCode.Created);
+        var id = created["id"]!.GetValue<Guid>();
+        var first = (string)created["webhookSecret"]!;
+        var firstHash = (await RowAsync(host.Host, id)).WebhookSecretHash;
+        var second = (string)(await PostAsync($"services/{id}/webhook-secret?audited=true", null, HttpStatusCode.OK))["secret"]!;
+
+        Assert.Equal((true, "Shop"), ((bool)created["service"]!["hasWebhookSecret"]!, (string)created["service"]!["name"]!));
+        Assert.Equal((ServiceWebhookSecrets.Hash(first), ServiceWebhookSecrets.Hash(second)), (firstHash, (await RowAsync(host.Host, id)).WebhookSecretHash));
+        await using var db = await host.ContextAsync();
+        var kindOf = SecurityAuditKind.From(Full + ":" + FullAudit);
+        var entries = await db.SecurityAudits.AsNoTracking().Where(x => x.Kind == kindOf).ToListAsync(Ct);
+        Assert.Equal(
+            [
+                ($$"""{"serviceId":"{{id}}","renewed":false}""", (Guid?)host.Host.AdminId, (Guid?)null, "203.0.113.7"),
+                ($$"""{"serviceId":"{{id}}","renewed":true}""", host.Host.AdminId, null, "203.0.113.7"),
+            ],
+            entries.OrderBy(x => x.Id).Select(x => (x.Detail, x.ActorId, x.UserId, x.Ip)));
+        Assert.False(await db.SecurityAudits.AnyAsync(x => x.Kind == SecurityAuditKind.ServiceWebhookSecretIssued, Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_failing_audit_write_stores_no_service_and_keeps_the_old_webhook_secret(DatabaseKind kind)
+    {
+        var participant = new RecordingParticipant();
+        await using var host = await ServiceFixtureHost.StartAsync(kind, postgres, s => s.AddSingleton<IExternalServiceChangeParticipant>(participant));
+        var services = ServicesOf(host.Host, Full);
+        var unknownActor = new ServiceSecretAudit(FullAudit, Guid.CreateVersion7());
+        var unknownKind = new ServiceSecretAudit("not-registered", null);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => services.CreateAsync(Input("vault"), unknownKind, Ct));
+        Assert.Empty(participant.Applied);
+        await Assert.ThrowsAsync<DbUpdateException>(() => services.CreateAsync(Input("vault"), unknownActor, Ct));
+        Assert.Single(participant.Applied);
+        Assert.Empty(await services.ListAsync(null, Ct));
+
+        participant.Refuse = "case.busy";
+        Assert.Equal((AddonServiceCodes.Busy, "case.busy", null),
+            await RefusalAsync(() => services.CreateAsync(Input("vault"), new ServiceSecretAudit(FullAudit, null), Ct)));
+        Assert.Empty(await services.ListAsync(null, Ct));
+        participant.Refuse = null;
+
+        var created = await services.CreateAsync(Input("vault"), new ServiceSecretAudit(FullAudit, null), Ct);
+        await Assert.ThrowsAsync<ArgumentException>(() => services.IssueWebhookSecretAsync(created.Service.Id, unknownKind, Ct));
+        await Assert.ThrowsAsync<DbUpdateException>(() => services.IssueWebhookSecretAsync(created.Service.Id, unknownActor, Ct));
+
+        Assert.Equal(ServiceWebhookSecrets.Hash(created.WebhookSecret), (await RowAsync(host.Host, created.Service.Id)).WebhookSecretHash);
+        await using var db = await host.ContextAsync();
+        var kindOf = SecurityAuditKind.From(Full + ":" + FullAudit);
+        Assert.Equal($$"""{"serviceId":"{{created.Service.Id}}","renewed":false}""",
+            Assert.Single(await db.SecurityAudits.AsNoTracking().Where(x => x.Kind == kindOf).ToListAsync(Ct)).Detail);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Libraries_come_with_their_content_kind_and_folders_without_the_ones_being_deleted(DatabaseKind kind)
+    {
+        await using var host = await ServiceFixtureHost.StartAsync(kind, postgres);
+        static Library Row(string name, string type, DateTimeOffset? deletingAt, params string[] folders)
+        {
+            var library = new Library { Name = name, Type = type, CreatedAt = T0, DeletingAt = deletingAt };
+            library.Folders.AddRange(folders.Select(f => new LibraryFolder { LibraryId = library.Id, Path = f }));
+            return library;
+        }
+        Library[] rows =
+        [
+            Row("Movies", VideoTypeNames.Movies, null, "/media/b", "/media/a", "/media/B"),
+            Row("Shows", VideoTypeNames.Shows, null, "/media/shows"),
+            Row("Clips", VideoTypeNames.Clips, null, "/media/clips"),
+            Row("Unknown", "gone", null),
+            Row("Leaving", VideoTypeNames.Movies, T0, "/media/leaving"),
+        ];
+        await using (var db = await host.ContextAsync())
+        {
+            db.Libraries.AddRange(rows);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var libraries = (await ServiceFixtureHost.JsonAsync(await host.FullAsync(HttpMethod.Get, "libraries?folders=true"))).AsArray();
+
+        (Guid, string?, string)[] expected =
+        [
+            (rows[0].Id, "movie", "/media/B|/media/a|/media/b"), (rows[1].Id, "series", "/media/shows"), (rows[2].Id, null, "/media/clips"),
+            (rows[3].Id, null, ""),
+        ];
+        Assert.Equal(expected.OrderBy(e => e.Item1),
+            libraries.Select(l => (l!["id"]!.GetValue<Guid>(), (string?)l["contentKind"], string.Join('|', l["folders"]!.AsArray().Select(f => (string)f!)))));
     }
 }

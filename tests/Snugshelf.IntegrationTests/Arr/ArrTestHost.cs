@@ -9,7 +9,6 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.Integrations.Sync;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
@@ -84,7 +83,7 @@ internal sealed class ArrTestHost : IAsyncDisposable
         var host = await db.StartHostAsync(services =>
         {
             services.AddTestAuth();
-            services.AddHttpClient(ArrApi.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => arr);
+            services.UseArr(arr);
             if (!librarySync)
                 services.Configure<ArrLibrarySyncOptions>(o => o.PollInterval = TimeSpan.FromDays(40));
             configure?.Invoke(services);
@@ -108,10 +107,12 @@ internal sealed class ArrTestHost : IAsyncDisposable
         return path;
     }
 
-    public Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body = null, Guid? userId = null)
+    public Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body = null, Guid? userId = null, string? language = null)
     {
         var request = new HttpRequestMessage(method, "/api/v1" + url) { Content = body is null ? null : JsonContent.Create(body, options: Json) };
         request.Headers.Authorization = userId is { } id ? TestAuth.User(id) : TestAuth.Admin(AdminId);
+        if (language is not null)
+            request.Headers.AcceptLanguage.ParseAdd(language);
         return Client.SendAsync(request, Ct);
     }
 
@@ -142,27 +143,27 @@ internal sealed class ArrTestHost : IAsyncDisposable
         return Client.SendAsync(request, Ct);
     }
 
-    public Task<ArrInstanceCreated> CreateInstanceAsync(ArrKind kind, params ArrMapping[] mappings) =>
-        CreateInstanceAtAsync(kind, kind == ArrKind.Sonarr ? "sonarr.test" : "radarr.test", mappings);
+    public Task<ArrCreatedData> CreateInstanceAsync(ArrApp kind, params ArrMapping[] mappings) =>
+        CreateInstanceAtAsync(kind, kind == ArrApp.Sonarr ? "sonarr.test" : "radarr.test", mappings);
 
     /// <summary>An instance at <c>http://{host}</c> (Sonarr under the URL prefix <c>/base</c> when the host is <c>sonarr.test</c>).</summary>
-    public async Task<ArrInstanceCreated> CreateInstanceAtAsync(ArrKind kind, string host, params ArrMapping[] mappings)
+    public async Task<ArrCreatedData> CreateInstanceAtAsync(ArrApp kind, string host, params ArrMapping[] mappings)
     {
         var url = host == "sonarr.test" ? "http://sonarr.test/base" : $"http://{host}";
-        return await ReadAsync<ArrInstanceCreated>(await SendAsync(HttpMethod.Post, "/integrations/arr",
+        return await ReadAsync<ArrCreatedData>(await SendAsync(HttpMethod.Post, "/integrations/arr",
             new { kind, name = host, baseUrl = url, apiKey = FakeArrHandler.ApiKey, pathMappings = mappings }), HttpStatusCode.Created);
     }
 
     /// <summary>
     /// A standard request target on the profile and root folder of the top-level fixtures (Radarr 6 and <c>/movies</c>,
-    /// Sonarr 4 and <c>/tv</c>); a target makes the built-in request backend of the kind active (decision 15).
+    /// Sonarr 4 and <c>/tv</c>); a target makes the request backend of the kind active (decision 15).
     /// </summary>
-    public async Task<Guid> CreateTargetAsync(Guid instanceId, ArrKind kind)
+    public async Task<Guid> CreateTargetAsync(Guid instanceId, ArrApp kind)
     {
-        object body = kind == ArrKind.Radarr
+        object body = kind == ArrApp.Radarr
             ? new { name = "HD", qualityProfileId = 6, rootFolderPath = "/movies" }
             : new { name = "HD", qualityProfileId = 4, rootFolderPath = "/tv" };
-        return (await ReadAsync<ArrRequestTargetView>(await SendAsync(HttpMethod.Post, $"/integrations/arr/{instanceId}/targets", body), HttpStatusCode.Created)).Id;
+        return (await ReadAsync<ArrTargetData>(await SendAsync(HttpMethod.Post, $"/integrations/arr/{instanceId}/targets", body), HttpStatusCode.Created)).Id;
     }
 
     /// <summary>A library without any *arr link (D145): instances find it through the kind of its type.</summary>
@@ -197,6 +198,3 @@ internal sealed class ArrTestHost : IAsyncDisposable
             db.Dispose();
     }
 }
-
-/// <summary>A path mapping as the API takes it (<c>From</c> = *arr path, <c>To</c> = Snugshelf path).</summary>
-internal sealed record ArrMapping(string From, string To);

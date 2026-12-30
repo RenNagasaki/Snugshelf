@@ -1,14 +1,15 @@
 # Requests from Discover into Sonarr/Radarr
 
 > Part of [../ARCHITECTURE.md](../ARCHITECTURE.md). Decision D146 in [../OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md), request
-> targets and instance ownership in D145, the library sync in D148, request backends on the addon contract in D170. Modules
-> `Snugshelf.Integrations` (service, sync, the built-in *arr backend) and `Snugshelf.Metadata` (titles, availability,
+> targets and instance ownership in D145, the library sync in D148, request backends on the addon contract in D170, Sonarr
+> and Radarr as the addon `snugshelf.arr` in D180. Modules `Snugshelf.Integrations` (service, sync), `Snugshelf.Addons.Arr`
+> (sending) and `Snugshelf.Metadata` (titles, availability,
 > watchlist).
 
-Since contract 1.5.0 (D170) a request goes to a **request backend** (ADDONS.md 1.1): the built-in Sonarr/Radarr backend
-or an addon's. The workflow below (rights, quotas, duplicate and presence checks, locks, states, events, notices) is
+Since contract 1.5.0 (D170) a request goes to a **request backend** (ADDONS.md 1.1): Sonarr and Radarr of the
+first-party addon `snugshelf.arr` (D180) or another addon's. The workflow below (rights, quotas, duplicate and presence checks, locks, states, events, notices) is
 core and the same for every backend; the backend sends, reports entry states, the download queue and the titles its
-services hold. Where this document names Sonarr/Radarr, it describes the built-in backend.
+services hold. Where this document names Sonarr/Radarr, it describes the backend of `snugshelf.arr`.
 
 Users request movies and series from Discover, or from the page of a title already on the shelf (the same request
 button, offering the quality or seasons the shelf lacks). A request goes to the default request target of its kind and quality, or waits in the
@@ -46,7 +47,7 @@ approval queue when the user lacks the auto-approve right. Every title shows its
    before D169); a provider of this id that is not active 404 `discover.not_found`; the provider down: 503
    `metadata.provider_unavailable`.
 3. Requestable (D169 (5), D170 (10), `RequestableTitles`): only active request backends count (ADDONS.md 9.2: the
-   row has the point, the addon is available, the kind is registered, `IsActive`; the built-in *arr backend is active
+   row has the point, the addon is available, the kind is registered, `IsActive`; the *arr backend is active
    while a `sonarr`/`radarr` service with a target of the content kind exists). Without any active backend 409
    `feature.unavailable`; with backends but none whose catalogue support accepts the title's catalogue provider for its
    content kind (*arr: `tmdb` for movies and series) 409 `media_request.no_target`. Discover titles carry the
@@ -58,11 +59,12 @@ approval queue when the user lacks the auto-approve right. Every title shows its
    active backends that serve the kind and the title's catalogue provider. None: 409 `media_request.no_target`; a
    chosen one of another kind or quality, or of a backend not serving the title: 409 `media_request.target_invalid`; a
    chosen one on a service that is not active: 409 `feature.unavailable`. A title without an alternate id the target's
-   backend requires (built-in Sonarr: `tvdb`): 409 `media_request.no_tvdb` (the generic "required alternate id missing"
+   backend requires (Sonarr: `tvdb`): 409 `media_request.no_tvdb` (the generic "required alternate id missing"
    answer keeps today's code). Advanced fields (`qualityProfileId`, `rootFolderPath`, `tags`) are packed into one JSON
    object the target's backend validates and normalizes (stored in `TargetSettings`); a backend without advanced
-   options answers 400 `media_request.advanced_unsupported`, a refusal of the backend 400 with its code (an addon's
-   prefixed `<addonId>.`).
+   options answers 400 `media_request.advanced_unsupported`, a refusal of the backend 400 with its code prefixed
+   `<addonId>.` and its text at the refused field (Sonarr and Radarr: `snugshelf.arr.overrides_invalid`, D180;
+   `request.invalid` before).
 6. Duplicates and presence per quality, over every library (a title in a library the requester cannot see is not
    downloaded again):
    - movies: an open request (`Pending`, `Approved`, `Sent`) of the same quality: 409 `media_request.duplicate`; a
@@ -158,10 +160,10 @@ entry with its entry key; *arr: the entry exists and is monitored), `Available`,
 
 ## Sending to Sonarr/Radarr
 
-The built-in request backend (`Snugshelf.Integrations/Arr/ArrRequestBackend`, kinds `sonarr` and `radarr`). Every
+The request backend of `snugshelf.arr` (`Snugshelf.Addons.Arr/Requests`, kinds `sonarr` and `radarr`). Every
 backend's send is idempotent: it looks the title up first and never adds it twice, so a repeat after a lost answer
 returns the same entry key. Supported: Sonarr v4 and Radarr v5 (API v3). Sonarr v3 refuses `POST series` without a language profile; the request
-then fails with `media_request.arr_refused`.
+then fails with `snugshelf.arr.refused`.
 
 Every route and field was checked against the `openapi.json` and the controllers and services of branch `develop`
 (D34): Radarr `68dd818a7a`, Sonarr `5c6c271fda`, checked 2026-12-07.
@@ -181,12 +183,17 @@ Every route and field was checked against the `openapi.json` and the controllers
 - Sonarr, existing series: the requested seasons are monitored through `seasonpass`; `seasonpass` leaves the episodes
   as they are, so the unmonitored episodes of those seasons are monitored through `PUT episode/monitor`. Then a
   `SeasonSearch` per newly monitored season with "search on add". The series keeps its series type. A season Sonarr does not know (TVDB
-  numbering differs from TMDB) fails with `media_request.season_unknown` before any write.
+  numbering differs from TMDB) fails with `snugshelf.arr.season_unknown` before any write.
 - Shared instance (one instance with a standard and a 4K request target, D145): a 4K request for an entry on the
   standard profile raises the profile to the 4K one (`moveFiles=false`, the root folder never moves). The change goes
   only upward; a standard request for a title with a sent or available 4K request on the same instance answers `media_request.already_available` (judged from the requests, not from the entry's profile in *arr). A title the library sync holds as 4K on that instance answers the same (D148).
-- Errors: unreachable or 5xx `media_request.arr_unreachable`, refused (4xx) `media_request.arr_refused`. A failed
+- Errors (D180, stored with the addon's prefix): unreachable or 5xx `snugshelf.arr.unreachable`, refused (4xx)
+  `snugshelf.arr.refused`, target's service gone `snugshelf.arr.instance_gone`. Requests that failed before D180 keep
+  `media_request.arr_unreachable`, `.arr_refused`, `.season_unknown` and `.arr_instance_gone` with their texts. A failed
   request raises the admin notice `media_request.send_failed` until an admin dismisses it.
+- Time limit: 2 minutes per send. An approval in a web request can wait that long for its send plus the sends before it; an
+  aborted one leaves the request `Approved` and the sync sends it. An entry *arr added after the limit is found by the
+  lookup of the retry, never added twice.
 
 ### User tag
 
@@ -245,7 +252,7 @@ request tool or an operator added them directly in Sonarr or Radarr.
   A service that does not answer keeps its rows, an inactive one is not asked and its rows are ignored on read.
   Holdings match a title by (provider, key) of its catalogue id and of the alternate ids the service's backend declares
   for the content kind; the quality is the backend's `HoldingQuality` on read. A held title answers like the rules
-  below. The bullets below are the rules of the built-in *arr backend.
+  below. The bullets below are the rules of the *arr backend.
 
 - **Held:** a movie that is monitored or has a file. A season when series and season are monitored, or when it is
   complete (`totalEpisodeCount > 0` and `episodeFileCount >= totalEpisodeCount`). A show when at least one season is
@@ -271,7 +278,7 @@ request tool or an operator added them directly in Sonarr or Radarr.
 - **Webhook setup:** for the triggers above the *arr webhook needs On Grab, On Import, On Rename, On Delete (with the file
   deletes) and On Movie Added / On Series Add. Without them changes show up with the next timer run.
 - **Known limits:** season numbers are Sonarr's (TVDB numbering), where TMDB numbers differently the per-season state can
-  be off, like `media_request.season_unknown`. A 4K profile that neither a target nor a request names counts as standard
+  be off, like `snugshelf.arr.season_unknown`. A 4K profile that neither a target nor a request names counts as standard
   on a shared instance. Changing only the monitored flag in *arr sends no webhook, the change shows with the next run.
 
 ## Errors
@@ -288,6 +295,10 @@ any active catalogue provider or without any active request backend `createReque
 data without a catalogue provider, and the request sync skips its title lookups; approve and retry of a request whose
 service is not active answer 409 `feature.unavailable`. Users API: `user.quota_invalid`,
 `user.guest_no_requests`. `request.*` stays the generic HTTP layer.
+Since D180 the addon `snugshelf.arr` stores `snugshelf.arr.unreachable`, `.refused`, `.season_unknown` and
+`.instance_gone`; of the codes above only `arr_entry_gone` and `arr_instance_gone` are still written, by the core sync. A
+retry of a request whose target was deleted has no service it belongs to: while no backend is active it answers 409
+`media_request.no_target` and writes nothing.
 
 ## Data, export and deletion
 

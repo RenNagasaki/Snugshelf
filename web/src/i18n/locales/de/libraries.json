@@ -72,6 +72,7 @@
       "mayView": "{{user}} darf {{library}} sehen",
       "saved": "Bibliothek {{name}} gespeichert.",
       "none": "Noch keine Bibliotheken.",
+      "arrOff": "Das Addon für Sonarr und Radarr ist deaktiviert oder fehlt. Bis es wieder aktiv ist, starten ihre Webhooks keine Scans.",
       "status": "Status",
       "actions": "Aktionen",
       "trickplay": "Vorschaubilder erzeugen",

@@ -15,9 +15,8 @@ public sealed record ExternalServiceChangeOutcome(bool Locked, string? RefusedCo
 }
 
 /// <summary>
-/// The one change protocol of service rows (D145, decision 1 of plan <c>m8-ext-requests-managers</c>), for the built-in
-/// *arr service and for addon services alike. For a change that affects ownership the lock keys of every
-/// <see cref="IExternalServiceChangeParticipant"/> are taken in <see cref="JobLockKeys"/> order without waiting before
+/// The one change protocol of service rows (D145, decision 1 of plan <c>m8-ext-requests-managers</c>). For a change that
+/// affects ownership the lock keys of every <see cref="IExternalServiceChangeParticipant"/> are taken in <see cref="JobLockKeys"/> order without waiting before
 /// the transaction and held until after the commit; inside the transaction the caller's change runs, then every
 /// participant, then the save. Any other change only saves in a transaction.
 /// </summary>

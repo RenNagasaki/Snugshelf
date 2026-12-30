@@ -9,6 +9,7 @@ using Snugshelf.Addons.Abstractions.Http;
 using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Addons.Abstractions.Jobs;
 using Snugshelf.Addons.Abstractions.Security;
+using Snugshelf.Addons.Abstractions.Services;
 using Snugshelf.Addons.Abstractions.Settings;
 using Snugshelf.Addons.Abstractions.Store;
 
@@ -206,8 +207,10 @@ public static class FullEndpoints
         return AddonResult.Json(await items.ListAsync(request.Viewer, libraryId, request.GetQuery("kind"), offset, limit, request.RequestAborted));
     }
 
-    private static async Task<AddonResult> ListLibrariesAsync(AddonRequest request) =>
-        AddonResult.Json(await request.Services.GetRequiredService<ILibraryQuery>().ListAsync(request.Viewer, request.RequestAborted));
+    /// <summary>The caller's libraries, or for an admin with <c>?folders=true</c> every library as the services see it.</summary>
+    private static async Task<AddonResult> ListLibrariesAsync(AddonRequest request) => request.IsAdmin && request.GetQuery("folders") == "true"
+        ? AddonResult.Json(await request.Services.GetRequiredService<IAddonServices>().ListLibrariesAsync(request.RequestAborted))
+        : AddonResult.Json(await request.Services.GetRequiredService<ILibraryQuery>().ListAsync(request.Viewer, request.RequestAborted));
 
     private static Task<AddonResult> DescribeLock(AddonRequest request)
     {

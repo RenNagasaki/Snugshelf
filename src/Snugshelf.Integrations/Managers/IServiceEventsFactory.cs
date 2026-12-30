@@ -8,7 +8,7 @@ public sealed record AddonServiceEvents(string AddonId, IMediaManagerEvents Medi
 
 /// <summary>
 /// Creates the media manager and request backend events bound to one addon id (decision 9, a host singleton): the host
-/// gives each addon its own, the built-in *arr code asks with its addon id. A folder change maps to libraries of the
+/// gives each addon its own. A folder change maps to libraries of the
 /// service's content kinds and goes to <see cref="ManagerScanDebouncer"/>; a queue change triggers the request sync, a
 /// holdings change the holdings sync.
 /// </summary>

@@ -1,5 +1,6 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unwrap, type ApiClient } from '../api/client';
+import { isAddonOff } from '../api/problem';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
 
@@ -28,6 +29,14 @@ export function arrInstancesQuery(api: ApiClient) {
 export function useArrInstances() {
   const { api } = useServices();
   return useQuery(arrInstancesQuery(api));
+}
+
+/** `onError` of a write: a refusal because the addon is off reloads the list, which then says so. */
+export function useReloadWhenArrOff(): (error: unknown) => void {
+  const queries = useQueryClient();
+  return (error) => {
+    if (isAddonOff(error)) void queries.invalidateQueries({ queryKey: arrInstancesKey });
+  };
 }
 
 export interface MappingRow {

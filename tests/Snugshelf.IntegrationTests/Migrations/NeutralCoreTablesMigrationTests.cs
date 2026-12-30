@@ -3,14 +3,11 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Core.Paths;
 using Snugshelf.Data;
 using Snugshelf.Data.Integrations;
 using Snugshelf.Data.Sqlite;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
@@ -20,8 +17,7 @@ namespace Snugshelf.IntegrationTests.Migrations;
 
 /// <summary>
 /// Migration <c>NeutralCoreTables</c> (work package criterion 2) on both providers: every *arr and YouTube row moves to the
-/// neutral tables with its id, settings JSON whose parsed value equals the typed record, catalogue id rows from the TMDB
-/// and TVDB ids, keys as decimal text and the request's target and service kept; <c>Down</c> restores the old rows
+/// neutral tables with its id, settings JSON equal to the stored literals, catalogue id rows from the TMDB and TVDB ids, keys as decimal text and the request's target and service kept; <c>Down</c> restores the old rows
 /// exactly and refuses, before any change, every row the old schema cannot hold. On SQLite the hand-built
 /// <c>MediaRequest</c> table equals the one a fresh database gets from the model.
 /// </summary>
@@ -70,28 +66,23 @@ public sealed class NeutralCoreTablesMigrationTests(PostgresFixture postgres)
             Assert.Equal(new[] { harness.RadarrId, harness.SonarrId }.Order(), services.Keys.Order());
             var (sonarr, radarr) = (services[harness.SonarrId], services[harness.RadarrId]);
             Assert.Equal(
-                (ArrAddon.AddonId, "sonarr", "Sonarr", "http://sonarr.test/base", harness.ApiKeyEncrypted, ServiceWebhookSecrets.Hash(NeutralCoreTablesHarness.WebhookSecret), T0, 3L),
+                ("snugshelf.arr", "sonarr", "Sonarr", "http://sonarr.test/base", harness.ApiKeyEncrypted, ServiceWebhookSecrets.Hash(NeutralCoreTablesHarness.WebhookSecret), T0, 3L),
                 (sonarr.AddonId, sonarr.Kind, sonarr.Name, sonarr.BaseUrl, sonarr.SecretEncrypted, sonarr.WebhookSecretHash, sonarr.CreatedAt, sonarr.Version));
             Assert.Equal(
                 ("snugshelf.arr", "radarr", "Radarr", "http://radarr.test", harness.ApiKeyEncrypted, (string?)null, T0, 1L),
                 (radarr.AddonId, radarr.Kind, radarr.Name, radarr.BaseUrl, radarr.SecretEncrypted, radarr.WebhookSecretHash, radarr.CreatedAt, radarr.Version));
-            AssertJson(harness.SonarrSettings.Write(), sonarr.Settings);
-            AssertJson(harness.RadarrSettings.Write(), radarr.Settings);
-            var sonarrSettings = ArrServiceSettings.Parse(sonarr.Settings)!;
-            Assert.Equal(harness.SonarrMappings, sonarrSettings.PathMappings);
-            Assert.Equal("/media/Kinderfilme & Maerchen", sonarrSettings.PathMappings[1].From);
-            Assert.Equal("/srv/Animé", sonarrSettings.PathMappings[2].To);
-            Assert.True(sonarrSettings.RemoveEntryAfterDelete);
-            var radarrSettings = ArrServiceSettings.Parse(radarr.Settings)!;
-            Assert.Equal(harness.RadarrMappings, radarrSettings.PathMappings);
-            Assert.False(radarrSettings.RemoveEntryAfterDelete);
+            AssertJson(harness.SonarrSettings, sonarr.Settings);
+            AssertJson(harness.RadarrSettings, radarr.Settings);
+            var sonarrMappings = JsonNode.Parse(sonarr.Settings)!["pathMappings"]!;
+            Assert.Equal("/media/Kinderfilme & Maerchen", sonarrMappings[1]!["from"]!.GetValue<string>());
+            Assert.Equal("/srv/Animé", sonarrMappings[2]!["to"]!.GetValue<string>());
 
             var targets = await check.ExternalServiceTargets.AsNoTracking().ToDictionaryAsync(t => t.Id, Ct);
             var expectedTargets = new[]
             {
-                (Id: harness.SonarrStandardTargetId, Service: harness.SonarrId, Content: "series", Name: "Sonarr HD", Quality: "standard", Version: 2L, Settings: NeutralCoreTablesHarness.SonarrStandardSettings),
-                (Id: harness.Sonarr4KTargetId, Service: harness.SonarrId, Content: "series", Name: "Sonarr 4K", Quality: "uhd", Version: 1L, Settings: NeutralCoreTablesHarness.Sonarr4KSettings),
-                (Id: harness.RadarrTargetId, Service: harness.RadarrId, Content: "movie", Name: "Radarr HD", Quality: ExternalQuality.Standard, Version: 5L, Settings: NeutralCoreTablesHarness.RadarrTargetSettings),
+                (Id: harness.SonarrStandardTargetId, Service: harness.SonarrId, Content: "series", Name: "Sonarr HD", Quality: "standard", Version: 2L, Settings: NeutralCoreTablesHarness.SonarrStandardTarget.Settings),
+                (Id: harness.Sonarr4KTargetId, Service: harness.SonarrId, Content: "series", Name: "Sonarr 4K", Quality: "uhd", Version: 1L, Settings: NeutralCoreTablesHarness.Sonarr4KTarget.Settings),
+                (Id: harness.RadarrTargetId, Service: harness.RadarrId, Content: "movie", Name: "Radarr HD", Quality: ExternalQuality.Standard, Version: 5L, Settings: NeutralCoreTablesHarness.RadarrTarget.Settings),
             };
             Assert.Equal(expectedTargets.Select(t => t.Id).Order(), targets.Keys.Order());
             foreach (var expected in expectedTargets)
@@ -99,13 +90,7 @@ public sealed class NeutralCoreTablesMigrationTests(PostgresFixture postgres)
                 var target = targets[expected.Id];
                 Assert.Equal((expected.Service, expected.Content, expected.Name, expected.Quality, true, T0, expected.Version),
                     (target.ServiceId, target.ContentKind, target.Name, target.Quality, target.IsDefault, target.CreatedAt, target.Version));
-                AssertJson(expected.Settings.Write(), target.Settings);
-                var parsed = ArrTargetSettings.Parse(target.Settings)!;
-                Assert.Equal(expected.Settings.Write(), parsed.Write());
-                Assert.Equal(expected.Settings.Tags, parsed.Tags);
-                Assert.Equal(expected.Settings.AnimeTags, parsed.AnimeTags);
-                Assert.Equal((expected.Settings.MinimumAvailability, expected.Settings.SeriesType, expected.Settings.SeasonFolders, expected.Settings.AnimeQualityProfileId),
-                    (parsed.MinimumAvailability, parsed.SeriesType, parsed.SeasonFolders, parsed.AnimeQualityProfileId));
+                AssertJson(expected.Settings, target.Settings);
             }
             Assert.Equal("inCinemas", JsonNode.Parse(targets[harness.RadarrTargetId].Settings)!["minimumAvailability"]!.GetValue<string>());
             Assert.Null(JsonNode.Parse(targets[harness.RadarrTargetId].Settings)!.AsObject()["seasonFolders"]);
@@ -134,10 +119,10 @@ public sealed class NeutralCoreTablesMigrationTests(PostgresFixture postgres)
             var pending = await check.ExternalPendingActions.AsNoTracking().ToDictionaryAsync(p => p.Id, Ct);
             var expectedPending = new[]
             {
-                (Id: harness.MoviePendingId, Service: harness.RadarrId, Kind: "unmonitor-movie", Ids: NeutralCoreTablesHarness.MovieUnmonitor, Library: (Guid?)harness.MoviesLibraryId, Attempts: 0, Error: (string?)null),
-                (Id: harness.EpisodePendingId, Service: harness.SonarrId, Kind: "unmonitor-episode", Ids: NeutralCoreTablesHarness.EpisodeUnmonitor, Library: (Guid?)harness.ShowsLibraryId, Attempts: 2, Error: (string?)"timeout"),
-                (Id: harness.SeasonPendingId, Service: harness.SonarrId, Kind: "unmonitor-season", Ids: NeutralCoreTablesHarness.SeasonUnmonitor, Library: (Guid?)harness.ShowsLibraryId, Attempts: 0, Error: (string?)null),
-                (Id: harness.SeriesPendingId, Service: harness.SonarrId, Kind: "unmonitor-series", Ids: NeutralCoreTablesHarness.SeriesUnmonitor, Library: (Guid?)null, Attempts: 1, Error: (string?)null),
+                (Id: harness.MoviePendingId, Service: harness.RadarrId, Kind: "unmonitor-movie", Payload: NeutralCoreTablesHarness.MovieUnmonitor, Library: (Guid?)harness.MoviesLibraryId, Attempts: 0, Error: (string?)null),
+                (Id: harness.EpisodePendingId, Service: harness.SonarrId, Kind: "unmonitor-episode", Payload: NeutralCoreTablesHarness.EpisodeUnmonitor, Library: (Guid?)harness.ShowsLibraryId, Attempts: 2, Error: (string?)"timeout"),
+                (Id: harness.SeasonPendingId, Service: harness.SonarrId, Kind: "unmonitor-season", Payload: NeutralCoreTablesHarness.SeasonUnmonitor, Library: (Guid?)harness.ShowsLibraryId, Attempts: 0, Error: (string?)null),
+                (Id: harness.SeriesPendingId, Service: harness.SonarrId, Kind: "unmonitor-series", Payload: NeutralCoreTablesHarness.SeriesUnmonitor, Library: (Guid?)null, Attempts: 1, Error: (string?)null),
             };
             Assert.Equal(expectedPending.Select(p => p.Id).Order(), pending.Keys.Order());
             foreach (var expected in expectedPending)
@@ -145,21 +130,17 @@ public sealed class NeutralCoreTablesMigrationTests(PostgresFixture postgres)
                 var action = pending[expected.Id];
                 Assert.Equal((expected.Service, expected.Kind, expected.Library, (Guid?)null, T0, expected.Attempts, expected.Error),
                     (action.ServiceId, action.ActionKind, action.LibraryId, action.CandidateId, action.CreatedAt, action.Attempts, action.LastError));
-                AssertJson(expected.Ids.Write(), action.Payload);
-                Assert.Equal(expected.Ids.Write(), ArrUnmonitorIds.Parse(action.Payload)!.Write());
+                AssertJson(expected.Payload, action.Payload);
             }
 
             var requests = await check.MediaRequests.AsNoTracking().ToDictionaryAsync(r => r.Id, Ct);
             var withOverrides = requests[harness.OverridesRequestId];
             Assert.Equal((harness.RadarrTargetId, (Guid?)harness.RadarrId, "42", MediaRequestStatus.Sent, 2L, "603"),
                 (withOverrides.TargetId, withOverrides.ServiceId, withOverrides.ExternalEntryKey, withOverrides.Status, withOverrides.Version, withOverrides.CatalogueKey));
-            AssertJson(NeutralCoreTablesHarness.Overrides.Write(), withOverrides.TargetSettings);
-            var overrides = ArrRequestOverrides.Parse(withOverrides.TargetSettings)!;
-            Assert.Equal((9, "/movies4k"), (overrides.QualityProfileId, overrides.RootFolderPath));
-            Assert.Equal([3], overrides.Tags!);
+            AssertJson(NeutralCoreTablesHarness.Overrides, withOverrides.TargetSettings);
             var plain = requests[harness.PlainRequestId];
             Assert.Equal((harness.SonarrStandardTargetId, (Guid?)null, (string?)null, (string?)null, "121361"),
-                (plain.TargetId, plain.ServiceId, plain.ExternalEntryKey, plain.TargetSettings, plain.AlternateIds?.GetValueOrDefault(TransitionalCatalogue.TvdbProviderId)));
+                (plain.TargetId, plain.ServiceId, plain.ExternalEntryKey, plain.TargetSettings, plain.AlternateIds?.GetValueOrDefault("tvdb")));
 
             var states = await check.FeedEntryStates.AsNoTracking().OrderBy(s => s.ExternalId).ToListAsync(Ct);
             Assert.Equal(
@@ -286,18 +267,18 @@ public sealed class NeutralCoreTablesMigrationTests(PostgresFixture postgres)
         var user = new User { Name = "Anna", NameKey = "ANNA", CreatedAt = T0 };
         var library = new Library { Name = "Shows", Type = VideoTypeNames.Shows, CreatedAt = T0 };
         db.AddRange(user, library);
-        var service = ArrRows.Service(ArrKind.Sonarr, "Sonarr", "http://sonarr.test", T0);
-        service.Settings = new ArrServiceSettings().Write();
+        var service = ArrRows.Service(ArrApp.Sonarr, "Sonarr", "http://sonarr.test", T0);
+        service.Settings = ArrRows.ServiceSettings(false);
         db.ExternalServices.Add(service);
-        var target = ArrRows.Target(service.Id, ArrKind.Sonarr, "Sonarr HD", 4, "/tv", T0);
+        var target = ArrRows.Target(service.Id, ArrApp.Sonarr, "Sonarr HD", 4, "/tv", T0);
         var holding = ArrRows.Holding(service.Id, 7, DiscoverKind.Show, "1399", "121361", 4, [1], T0);
         var request = new MediaRequest
         {
-            UserId = user.Id, Kind = DiscoverKind.Show, Title = "Thrones", CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "1399",
+            UserId = user.Id, Kind = DiscoverKind.Show, Title = "Thrones", CatalogueProvider = "tmdb", CatalogueKey = "1399",
             TargetId = target.Id, ServiceId = service.Id, CreatedAt = T0,
         };
         var source = new FeedSource { AddonId = "x.y", ExternalId = "channel", Title = "Channel" };
-        var longPath = "/" + new string('p', ArrTargetSettings.MaxRootFolderLength);
+        var longPath = "/" + new string('p', 2048);
         var manyTags = Enumerable.Range(1000, 1000).ToList();
         switch (branch)
         {
@@ -308,10 +289,8 @@ public sealed class NeutralCoreTablesMigrationTests(PostgresFixture postgres)
                 service.Kind = "lidarr";
                 break;
             case "service-mappings-length":
-                service.Settings = new ArrServiceSettings
-                {
-                    PathMappings = [.. Enumerable.Range(0, 60).Select(i => new PathMapping($"/media/{i:D3}/" + new string('a', 60), $"/srv/{i:D3}/" + new string('b', 60)))],
-                }.Write();
+                service.Settings = ArrRows.ServiceSettings(false,
+                    [.. Enumerable.Range(0, 60).Select(i => new ArrMapping($"/media/{i:D3}/" + new string('a', 60), $"/srv/{i:D3}/" + new string('b', 60)))]);
                 Assert.InRange(service.Settings.Length, 8100, ExternalService.MaxSettingsLength);
                 break;
             case "service-unknown-key":
@@ -330,10 +309,10 @@ public sealed class NeutralCoreTablesMigrationTests(PostgresFixture postgres)
                 target.Settings = """{"qualityProfileId":4,"tags":[]}""";
                 break;
             case "target-root-folder-length":
-                target.Settings = new ArrTargetSettings { QualityProfileId = 4, RootFolderPath = longPath }.Write();
+                target.Settings = ArrRows.TargetSettings(4, longPath);
                 break;
             case "target-tags-length":
-                target.Settings = new ArrTargetSettings { QualityProfileId = 4, RootFolderPath = "/tv", Tags = manyTags }.Write();
+                target.Settings = $$"""{"qualityProfileId":4,"rootFolderPath":"/tv","tags":[{{string.Join(',', manyTags)}}],"animeTags":[],"searchOnAdd":true,"tagRequestsWithUser":false}""";
                 break;
             case "target-unknown-value":
                 target.Settings = """{"qualityProfileId":4,"rootFolderPath":"/tv","seriesType":"weekly"}""";
@@ -342,7 +321,7 @@ public sealed class NeutralCoreTablesMigrationTests(PostgresFixture postgres)
                 target.Settings = """{"qualityProfileId":4,"rootFolderPath":"/tv","languageProfileId":1}""";
                 break;
             case "request-root-folder-length":
-                request.TargetSettings = new ArrRequestOverrides { RootFolderPath = longPath }.Write();
+                request.TargetSettings = $$"""{"rootFolderPath":"{{longPath}}"}""";
                 break;
             case "request-unknown-key":
                 request.TargetSettings = """{"qualityProfileId":9,"x":1}""";

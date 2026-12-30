@@ -212,7 +212,8 @@ public sealed class ServiceLoaderTests(PostgresFixture postgres)
         var registry = host.Host.Services.GetRequiredService<AddonRegistry>();
         Assert.Equal(
             [
-                .. AddonFixtures.FirstPartyIds.Select(id => (id, "", "")),
+                (AddonFixtures.ArrId, "sonarr,radarr", "sonarr,radarr"),
+                .. AddonFixtures.FirstPartyIds.Where(id => id != AddonFixtures.ArrId).Select(id => (id, "", "")),
                 (AddonFixture.Library.Id, "", ""),
                 (LoaderContributionTests.AddonId, "shop", "shop"),
                 (SecondId, "shop", "shop"),

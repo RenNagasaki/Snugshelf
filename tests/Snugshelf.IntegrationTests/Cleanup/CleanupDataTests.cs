@@ -14,7 +14,6 @@ using Snugshelf.Data.Lifecycle;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.IntegrationTests.Arr;
 
@@ -69,7 +68,7 @@ public sealed class CleanupDataTests(PostgresFixture postgres)
     private static async Task<Guid> ArrInstanceAsync(ItemHost host)
     {
         await using var db = await host.ContextAsync();
-        var arr = ArrRows.Service(ArrKind.Radarr, "radarr", "http://radarr:7878", T0);
+        var arr = ArrRows.Service(ArrApp.Radarr, "radarr", "http://radarr:7878", T0);
         db.ExternalServices.Add(arr);
         await db.SaveChangesAsync(Ct);
         return arr.Id;
@@ -133,7 +132,7 @@ public sealed class CleanupDataTests(PostgresFixture postgres)
         var arr = await ArrInstanceAsync(host);
         var executing = Candidate(f, movie.Id, CleanupCandidateState.Executing);
         var audit = new CleanupAuditEntry { CandidateId = executing.Id, Action = CleanupAuditAction.Deleted, At = T0 };
-        var pending = new ExternalPendingAction { ServiceId = arr, ActionKind = ArrActionKinds.UnmonitorMovie, CandidateId = executing.Id, CreatedAt = T0 };
+        var pending = new ExternalPendingAction { ServiceId = arr, ActionKind = ArrRows.UnmonitorMovie, CandidateId = executing.Id, CreatedAt = T0 };
         var rule = Rule("Old movies");
         await SaveAsync(host, rule, Keep(episode.Id, host.AdminId, locked: true), executing, audit, pending, Trash(f.FolderId, executing.Id),
             Keep(movie.Id, host.AdminId), new CleanupCandidateRule { CandidateId = executing.Id, RuleId = rule.Id });
@@ -173,7 +172,7 @@ public sealed class CleanupDataTests(PostgresFixture postgres)
             new CleanupRuleLibrary { RuleId = both.Id, LibraryId = f.LibraryId },
             new CleanupRuleLibrary { RuleId = both.Id, LibraryId = other.Id },
             Keep(movie.Id, host.AdminId, locked: true), candidate, Trash(f.FolderId, candidate.Id),
-            new ExternalPendingAction { ServiceId = arr, ActionKind = ArrActionKinds.UnmonitorMovie, LibraryId = f.LibraryId, CandidateId = candidate.Id, CreatedAt = T0 });
+            new ExternalPendingAction { ServiceId = arr, ActionKind = ArrRows.UnmonitorMovie, LibraryId = f.LibraryId, CandidateId = candidate.Id, CreatedAt = T0 });
         await using (var db = await host.ContextAsync())
             await db.Libraries.Where(l => l.Id == f.LibraryId).ExecuteUpdateAsync(u => u.SetProperty(l => l.DeletingAt, T0), Ct);
 

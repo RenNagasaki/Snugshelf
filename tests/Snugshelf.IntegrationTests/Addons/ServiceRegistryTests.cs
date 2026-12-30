@@ -23,6 +23,7 @@ using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Addons;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Registries;
+using Snugshelf.Tests.Shared.FirstParty;
 
 namespace Snugshelf.IntegrationTests.Addons;
 
@@ -35,6 +36,8 @@ public sealed class ServiceRegistryTests(PostgresFixture postgres)
 {
     private const string A = "org.example.svc-a";
     private const string B = "org.example.svc-b";
+
+    private static readonly TestFirstPartyBundle WithoutArr = new(TestFirstPartyBundle.FoldersWithout(AddonFixtures.ArrId));
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -242,13 +245,13 @@ public sealed class ServiceRegistryTests(PostgresFixture postgres)
 
         await SetModeAsync(host, A, "slow");
         var slowSend = backend.SendAsync(Send(), Ct);
-        clock.Advance(GuardedRequestBackend.SendTimeout);
+        clock.Advance(ServiceCallLimits.Service);
         var slowHoldings = backend.ListHoldingsAsync(Service, Ct);
-        clock.Advance(GuardedRequestBackend.HoldingsTimeout);
+        clock.Advance(ServiceCallLimits.Service);
         var slowFiles = manager.GetEntryFilesAsync(Service, "42", ManagerScope.Entry, Ct);
-        clock.Advance(GuardedMediaManager.CallTimeout);
+        clock.Advance(ServiceCallLimits.Service);
         var slowSnapshot = manager.LoadSnapshotAsync([Service], ServiceRules.Movie, Ct);
-        clock.Advance(GuardedMediaManager.SnapshotTimeout);
+        clock.Advance(ServiceCallLimits.Service);
 
         await SetModeAsync(host, A, "badkey");
         var badKeySend = await backend.SendAsync(Send(), Ct);
@@ -337,9 +340,10 @@ public sealed class ServiceRegistryTests(PostgresFixture postgres)
             stored.Select(s => (s.AddonId, s.Kind, s.Points)).OrderBy(s => s.AddonId, StringComparer.Ordinal).ThenBy(s => s.Kind, StringComparer.Ordinal));
     }
 
-    /// <summary>Replaces the real built-in services with the given fake, so the expectations name only that one.</summary>
+    /// <summary>An image without <c>snugshelf.arr</c>, whose kinds the fake takes, and with no other built-in service.</summary>
     private static void OnlyBuiltIn(IServiceCollection services, IBuiltInRequestBackend backend)
     {
+        services.UseFirstPartyBundle(WithoutArr);
         services.RemoveAll<IBuiltInRequestBackend>();
         services.RemoveAll<IBuiltInMediaManager>();
         services.AddSingleton(backend);

@@ -1,4 +1,3 @@
-using Snugshelf.Core.Catalogue;
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +18,7 @@ public sealed class RequestExportTests(PostgresFixture postgres)
 
     private static MediaRequest Movie(Guid user, string title, DateTimeOffset createdAt) => new()
     {
-        UserId = user, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "603", Title = title, Year = 1999, Is4K = true,
+        UserId = user, Kind = DiscoverKind.Movie, CatalogueProvider = "tmdb", CatalogueKey = "603", Title = title, Year = 1999, Is4K = true,
         Status = MediaRequestStatus.Sent, ExternalEntryKey = "77", TargetSettings = """{"qualityProfileId":9,"rootFolderPath":"/movies4k"}""", CreatedAt = createdAt,
     };
 
@@ -35,7 +34,7 @@ public sealed class RequestExportTests(PostgresFixture postgres)
             db.MediaRequests.Add(Movie(user, "The Matrix", T0));
             db.MediaRequests.Add(new MediaRequest
             {
-                UserId = user, Kind = DiscoverKind.Show, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "1399", AlternateIds = new Dictionary<string, string> { ["tvdb"] = "121361" }, Title = "Thrones", Seasons = [1, 2],
+                UserId = user, Kind = DiscoverKind.Show, CatalogueProvider = "tmdb", CatalogueKey = "1399", AlternateIds = new Dictionary<string, string> { ["tvdb"] = "121361" }, Title = "Thrones", Seasons = [1, 2],
                 Status = MediaRequestStatus.Declined, DecidedByUserId = host.AdminId, DecidedAt = T0.AddHours(2), DeclineReason = "no",
                 CreatedAt = T0.AddHours(1),
             });

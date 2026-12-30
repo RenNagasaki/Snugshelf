@@ -8,7 +8,7 @@ import { Tag } from '../ui/blocks';
 import { ConfirmButton } from '../ui/ConfirmButton';
 import { ErrorText } from '../ui/forms';
 import { IconButton } from '../ui/IconButton';
-import { arrInstancesKey, instanceKind, type ArrInstanceView, type ArrTestResult } from './arrInstances';
+import { arrInstancesKey, instanceKind, useReloadWhenArrOff, type ArrInstanceView, type ArrTestResult } from './arrInstances';
 import {
   badgeKey,
   fieldOfTargetCode,
@@ -139,6 +139,7 @@ function TargetForm({
   const set = (patch: Partial<TargetDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
   };
+  const onError = useReloadWhenArrOff();
   const save = useMutation({
     mutationFn: async () => {
       if (target === undefined) {
@@ -152,6 +153,7 @@ function TargetForm({
       await queries.invalidateQueries({ queryKey: arrInstancesKey });
       onDone();
     },
+    onError,
   });
   const serverField = fieldOfTargetCode(save.error instanceof ApiError ? save.error.problem.code : null);
   const fieldError = (field: TargetField): ReactNode => {

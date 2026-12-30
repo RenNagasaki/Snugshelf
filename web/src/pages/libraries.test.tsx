@@ -6,6 +6,7 @@ import { ServicesProvider, type AppServices } from '../app/context';
 import type { AuthSession } from '../auth/session';
 import type { EventHub } from '../events/eventHub';
 import { initI18n } from '../i18n';
+import { arrInstancesKey } from '../integrations/arrInstances';
 import { iconPaths } from '../ui/icons';
 import type { LibraryView } from '../ui/libraries';
 import { AdminLibrariesPage } from './libraries';
@@ -46,7 +47,7 @@ const libraries = [
   }),
 ];
 
-function renderPage(list: readonly LibraryView[] = libraries, posts: unknown[] = [], providers: readonly MetadataProviderView[] = allMetadataProviders) {
+function renderPage(list: readonly LibraryView[] = libraries, posts: unknown[] = [], providers: readonly MetadataProviderView[] = allMetadataProviders, arr: () => Response = () => json([])) {
   const fetch = async (request: Request) => {
     const path = new URL(request.url).pathname;
     if (path === '/api/v1/libraries' && request.method === 'POST') {
@@ -61,18 +62,21 @@ function renderPage(list: readonly LibraryView[] = libraries, posts: unknown[] =
     }
     if (path === '/api/v1/libraries') return Promise.resolve(json(list));
     if (path === '/api/v1/libraries/rating-countries') return Promise.resolve(json({ countries: [{ code: 'US' }, { code: 'DE' }] }));
+    if (path === '/api/v1/integrations/arr') return Promise.resolve(arr());
     if (path === '/api/v1/users') return Promise.resolve(json([]));
     return Promise.resolve(json({}, 501));
   };
   const events = { subscribe: () => () => undefined } as unknown as EventHub;
   const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch, allLibraryTypes, providers) }), events };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <ServicesProvider services={services}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={client}>
         <AdminLibrariesPage />
       </QueryClientProvider>
     </ServicesProvider>,
   );
+  return client;
 }
 
 /** "Add library" waits for the library types; the form opens once they are there. */
@@ -92,6 +96,30 @@ beforeAll(async () => {
 
 afterEach(() => {
   cleanup();
+});
+
+describe('addon for Sonarr and Radarr off', () => {
+  const offText = 'The addon for Sonarr and Radarr is disabled or missing. Until it is active again, their webhooks start no scans.';
+  const refused = (code: string, status: number) => () => json({ status, code, title: code }, status);
+
+  it('says so above the unchanged list for addon.not_found, without an error', async () => {
+    renderPage(libraries, [], allMetadataProviders, refused('addon.not_found', 404));
+    expect((await screen.findByRole('note')).textContent).toBe(offText);
+    expect((await screen.findByRole<HTMLButtonElement>('button', { name: 'Edit Movies' })).disabled).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([
+    ['with the addon loaded', () => json([]), 'success'],
+    ['for another error', refused('server.internal_error', 500), 'error'],
+  ])('says nothing %s', async (_, arr, status) => {
+    const client = renderPage(libraries, [], allMetadataProviders, arr);
+    await screen.findByRole('button', { name: 'Edit Movies' });
+    await waitFor(() => {
+      expect(client.getQueryState(arrInstancesKey)?.status).toBe(status);
+    });
+    expect(screen.queryByRole('note')).toBeNull();
+  });
 });
 
 describe('clips libraries in the admin libraries page', () => {

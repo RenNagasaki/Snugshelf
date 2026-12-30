@@ -7,9 +7,9 @@ using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Playback;
 using Snugshelf.Core.Requests;
 using Snugshelf.Data.Cleanup;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.Server.Addons;
 using Snugshelf.Server.Addons.Install;
+using Snugshelf.Server.Api.Arr;
 using Snugshelf.Server.Libraries;
 
 namespace Snugshelf.ArchitectureTests;
@@ -39,16 +39,16 @@ public sealed class WebContractTests
     // The integrations page shows these through libraries.json, the owner of `arr.*` texts (web/CLAUDE.md).
     private static readonly string[] ArrTargetErrors =
     [
-        ArrErrors.TargetNotFound,
-        ArrErrors.TargetNameInvalid,
-        ArrErrors.TargetNameTaken,
-        ArrErrors.TargetProfileInvalid,
-        ArrErrors.TargetRootInvalid,
-        ArrErrors.TargetTagInvalid,
-        ArrErrors.TargetFieldInvalid,
-        ArrErrors.TargetConflict,
-        ArrErrors.TargetRootOutsideLibraries,
-        ArrErrors.InstanceBusy,
+        ArrProblemCodes.TargetNotFound,
+        ArrProblemCodes.TargetNameInvalid,
+        ArrProblemCodes.TargetNameTaken,
+        ArrProblemCodes.TargetProfileInvalid,
+        ArrProblemCodes.TargetRootInvalid,
+        ArrProblemCodes.TargetTagInvalid,
+        ArrProblemCodes.TargetFieldInvalid,
+        ArrProblemCodes.TargetConflict,
+        ArrProblemCodes.TargetRootOutsideLibraries,
+        ArrProblemCodes.InstanceBusy,
     ];
 
     private static object Contract() => new
@@ -57,7 +57,7 @@ public sealed class WebContractTests
         {
             Errors = Sorted(CleanupErrors.All.Append(CleanupDataErrors.TrashLeft).Append(CleanupDryRunReasons.LibraryTypeUnavailable).Distinct()),
             MetadataErrors = Sorted([CleanupDataErrors.ItemProtected]),
-            LibrariesErrors = Sorted([ArrErrors.UnmonitorPending, ArrErrors.EntryNotFound, "library.busy", LibraryService.TypeUnavailableCode, .. ArrTargetErrors]),
+            LibrariesErrors = Sorted([ArrProblemCodes.UnmonitorPending, ArrProblemCodes.EntryNotFound, "library.busy", LibraryService.TypeUnavailableCode, .. ArrTargetErrors]),
         },
         // metadata.json owns the item.* and metadata.* texts of the fix-match dialog (D169 (5)).
         Metadata = new { Errors = Sorted([ItemErrors.NoProvider]) },

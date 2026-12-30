@@ -125,7 +125,7 @@ public sealed class FirstPartyRulesTests(PostgresFixture postgres)
         await using var host = await first.StartAsync(ReelsBundle(first));
 
         Assert.Empty(await host.NoticesAsync(AddonErrors.LoadFailed));
-        Assert.Equal([AddonFixtures.NfoId, ReelsId, AddonFixtures.TmdbId, AddonFixtures.VideoId, AddonFixtures.YouTubeId, AddonFixture.Library.Id, ContribId], host.Host.Services.GetRequiredService<AddonRegistry>().Addons.Select(a => a.Id));
+        Assert.Equal([AddonFixtures.ArrId, AddonFixtures.NfoId, ReelsId, AddonFixtures.TmdbId, AddonFixtures.VideoId, AddonFixtures.YouTubeId, AddonFixture.Library.Id, ContribId], host.Host.Services.GetRequiredService<AddonRegistry>().Addons.Select(a => a.Id));
         Assert.Equal(
             [("reels", ReelsId), ("movies", AddonFixtures.VideoId), ("shows", AddonFixtures.VideoId), ("clips", AddonFixtures.VideoId), ("youtube", AddonFixtures.YouTubeId), ("books", AddonFixture.Library.Id)],
             await TypesAsync(host));
@@ -243,7 +243,7 @@ public sealed class FirstPartyRulesTests(PostgresFixture postgres)
 
         Assert.Equal((AddonStatus.Failed, reason), ((await first.StateAsync(ContribId)).Status, (await first.StateAsync(ContribId)).Reason));
         Assert.Equal(ContribId, Assert.Single(await host.NoticesAsync(AddonErrors.LoadFailed)).Scope);
-        Assert.Equal([AddonFixtures.NfoId, ReelsId, AddonFixtures.TmdbId, AddonFixtures.VideoId, AddonFixtures.YouTubeId, AddonFixture.Library.Id], host.Host.Services.GetRequiredService<AddonRegistry>().Addons.Select(a => a.Id));
+        Assert.Equal([AddonFixtures.ArrId, AddonFixtures.NfoId, ReelsId, AddonFixtures.TmdbId, AddonFixtures.VideoId, AddonFixtures.YouTubeId, AddonFixture.Library.Id], host.Host.Services.GetRequiredService<AddonRegistry>().Addons.Select(a => a.Id));
     }
 }
 

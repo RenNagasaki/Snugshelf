@@ -8,6 +8,7 @@
       "lead": "Sonarr und Radarr verbinden: Ihre Webhooks starten Teil-Scans, Lösch-Regeln löschen über sie.",
       "add": "Instanz hinzufügen",
       "none": "Noch keine Sonarr- oder Radarr-Instanz.",
+      "off": "Das Addon für Sonarr und Radarr ist deaktiviert oder fehlt. Aktiviere es unter Addons, um Instanzen und Anfrageziele wieder zu nutzen. Sie bleiben bis dahin erhalten.",
       "saved": "„{{name}}“ gespeichert.",
       "createTitle": "Neue Instanz",
       "editTitle": "{{name}} bearbeiten",

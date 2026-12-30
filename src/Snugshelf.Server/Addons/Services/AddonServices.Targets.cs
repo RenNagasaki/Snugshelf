@@ -35,7 +35,7 @@ public sealed partial class AddonServiceStore
             ContentKind = string.Empty,
             Name = string.Empty,
             Quality = string.Empty,
-            CreatedAt = time.GetUtcNow(),
+            CreatedAt = SnugshelfDbContext.TruncateToMicroseconds(time.GetUtcNow()),
         };
         await ApplyTargetAsync(db, service, target, input, cancellationToken).ConfigureAwait(false);
         db.ExternalServiceTargets.Add(target);
@@ -131,11 +131,16 @@ public sealed partial class AddonServiceStore
             if (await db.ExternalServiceTargets.AnyAsync(t => t.ServiceId == target.ServiceId && t.Name == target.Name && t.Id != target.Id,
                 cancellationToken).ConfigureAwait(false))
                 throw NameTaken(e);
+            if (!target.IsDefault)
+                throw Conflict(e);
             throw new AddonServiceException(AddonServiceCodes.Conflict,
-                "Another default of this content kind and quality was saved at the same time. Try again.", e);
+                "Another default of this content kind and quality was saved at the same time. Try again.", e)
+            {
+                RefusedCode = AddonServiceRefusals.TargetDefaultConflict,
+            };
         }
     }
 
     private static AddonServiceException NameTaken(Exception? inner = null) =>
-        new(AddonServiceCodes.Invalid, "Another target of this service has this name.", inner);
+        new(AddonServiceCodes.Invalid, "Another target of this service has this name.", inner) { RefusedCode = AddonServiceRefusals.TargetNameTaken };
 }

@@ -5,5 +5,8 @@
   "mediaManagers.vault": "Tresor",
   "libraryTypes.casts": "Casts",
   "importSources.fullimport": "Full-Import",
-  "feedSources.fullfeed": "Full-Feeds"
+  "feedSources.fullfeed": "Full-Feeds",
+  "problems.overrides_invalid": "Der Buchladen nimmt diese Auswahl nicht an.",
+  "problems.overrides_invalid.profile": "Der Buchladen kennt die Profile 1 bis {max}.",
+  "problems.overrides_invalid.tags": "Der Buchladen nimmt höchstens {max} Tags."
 }

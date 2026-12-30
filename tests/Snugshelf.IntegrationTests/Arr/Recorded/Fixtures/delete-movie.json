@@ -1,0 +1,98 @@
+{
+  "radarr.test": [
+    {
+      "method": "GET",
+      "path": "/api/v3/movie",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/moviefile",
+      "query": "?movieId=31",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/moviefile",
+      "query": "?movieId=31",
+      "body": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v3/moviefile/311",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/moviefile",
+      "query": "?movieId=31",
+      "body": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v3/moviefile/312",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v3/movie/31",
+      "query": "",
+      "body": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v3/movie/31",
+      "query": "?moveFiles=false",
+      "body": {
+        "id": 31,
+        "title": "Paper Lanterns",
+        "originalTitle": "Paper Lanterns",
+        "sortTitle": "paper lanterns",
+        "sizeOnDisk": 22300000003,
+        "status": "released",
+        "year": 2020,
+        "path": "/movies/Paper Lanterns (2020)",
+        "qualityProfileId": 6,
+        "hasFile": true,
+        "movieFileId": 311,
+        "monitored": false,
+        "minimumAvailability": "released",
+        "isAvailable": true,
+        "folderName": "/movies/Paper Lanterns (2020)",
+        "runtime": 104,
+        "tmdbId": 800031,
+        "imdbId": "tt8000031",
+        "titleSlug": "800031",
+        "rootFolderPath": "/movies/",
+        "genres": [
+          "Drama"
+        ],
+        "tags": [
+          3
+        ],
+        "added": "2023-05-01T10:00:00Z",
+        "collection": {
+          "title": "Lantern Collection",
+          "tmdbId": 990031
+        },
+        "statistics": {
+          "movieFileCount": 2,
+          "sizeOnDisk": 22300000003,
+          "releaseGroups": [
+            "GRP"
+          ]
+        },
+        "ratings": {
+          "tmdb": {
+            "votes": 120,
+            "value": 7.1,
+            "type": "user"
+          }
+        }
+      }
+    }
+  ]
+}

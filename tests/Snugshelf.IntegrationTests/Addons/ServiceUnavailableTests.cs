@@ -388,7 +388,7 @@ public sealed class ServiceUnavailableTests(PostgresFixture postgres)
 }
 
 /// <summary>
-/// A built-in request backend (unwrapped like the *arr one) for movies of the <c>tmdb</c> catalogue whose holdings list always
+/// A built-in request backend (unwrapped, unlike one of an addon) for movies of the <c>tmdb</c> catalogue whose holdings list always
 /// fails with its own code: a built-in failure counts as not answering and raises no addon notice.
 /// </summary>
 internal sealed class FailingBuiltInBackend : IBuiltInRequestBackend

@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Requests;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Requests;
@@ -31,11 +30,11 @@ public sealed class DiscoverViewTests(PostgresFixture postgres)
     private static async Task<Scene> StartAsync(DatabaseKind kind, PostgresFixture postgres)
     {
         var rig = await RequestRig.StartAsync(kind, postgres);
-        var instance = await rig.InstanceAsync(ArrKind.Radarr, "radarr4k.test");
+        var instance = await rig.InstanceAsync(ArrApp.Radarr, "radarr4k.test");
         await rig.TargetAsync(instance, new
         {
             name = "UHD", is4K = true, isDefault = true, qualityProfileId = 6, rootFolderPath = "/movies", tags = new[] { 3 },
-            minimumAvailability = ArrMinimumAvailability.InCinemas, searchOnAdd = true,
+            minimumAvailability = ArrAvailability.InCinemas, searchOnAdd = true,
         });
         await rig.RadarrAsync();
         var movies = await rig.LibraryAsync(RequestRig.Movies);

@@ -130,7 +130,7 @@ public sealed class RequestCatalogueIdTests(PostgresFixture postgres)
         {
             db.WatchlistWishes.Add(new WatchlistWish
             {
-                UserId = user, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "603", Title = "Again", AddedAt = RequestRig.Start,
+                UserId = user, Kind = DiscoverKind.Movie, CatalogueProvider = "tmdb", CatalogueKey = "603", Title = "Again", AddedAt = RequestRig.Start,
             });
             await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync(Ct));
         }
@@ -141,7 +141,7 @@ public sealed class RequestCatalogueIdTests(PostgresFixture postgres)
         {
             db.WatchlistWishes.AddRange(
                 new WatchlistWish { UserId = user, Kind = DiscoverKind.Movie, CatalogueProvider = "other", CatalogueKey = "603", Title = "Other", AddedAt = RequestRig.Start },
-                new WatchlistWish { UserId = other, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "603", Title = "Joe's", AddedAt = RequestRig.Start });
+                new WatchlistWish { UserId = other, Kind = DiscoverKind.Movie, CatalogueProvider = "tmdb", CatalogueKey = "603", Title = "Joe's", AddedAt = RequestRig.Start });
             await db.SaveChangesAsync(Ct);
         }
         await using (var db = await rig.ContextAsync())

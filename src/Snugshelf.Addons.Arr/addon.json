@@ -1,0 +1,35 @@
+{
+  "id": "snugshelf.arr",
+  "version": "0.1.0",
+  "contract": ">=1.10 <2",
+  "minServerVersion": "0.0.1",
+  "entry": { "assembly": "Snugshelf.Addons.Arr.dll", "type": "Snugshelf.Addons.Arr.ArrAddon" },
+  "publisher": "Snugshelf",
+  "license": "AGPL-3.0-only",
+  "source": "https://github.com/RenNagasaki/Snugshelf",
+  "names": { "en": "Sonarr and Radarr", "de": "Sonarr und Radarr" },
+  "descriptions": {
+    "en": "Sends requests to Sonarr and Radarr and deletes files through them.",
+    "de": "Schickt Anfragen an Sonarr und Radarr und l\u00f6scht Dateien \u00fcber sie."
+  },
+  "contributes": {
+    "requestBackends": ["sonarr", "radarr"],
+    "mediaManagers": ["sonarr", "radarr"],
+    "auditKinds": ["webhook-secret-issued"],
+    "legacyOperations": [
+      "listArrInstances",
+      "getArrInstance",
+      "createArrInstance",
+      "updateArrInstance",
+      "deleteArrInstance",
+      "testArrInstance",
+      "renewArrWebhookSecret",
+      "listArrLibraryCoverage",
+      "createArrRequestTarget",
+      "updateArrRequestTarget",
+      "deleteArrRequestTarget",
+      "arrWebhook"
+    ]
+  },
+  "storeSchemaVersion": 0
+}

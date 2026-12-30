@@ -8,8 +8,7 @@ namespace Snugshelf.Server.Addons.Registries;
 
 /// <summary>
 /// An addon's request backend through <see cref="AddonServiceCalls"/> (decision 6): static members as read at load, every
-/// call guarded with its time limit (<see cref="SendTimeout"/> for a send and a webhook, <see cref="HoldingsTimeout"/> for
-/// the holdings list, <see cref="RequestTimeout"/> otherwise) and its value check. A send failure code is returned as
+/// call guarded with its time limit of <see cref="ServiceCallLimits"/> and its value check. A send failure code is returned as
 /// <c>&lt;addonId&gt;.&lt;code&gt;</c>; a failing send answers <c>addon.handler_failed</c>.
 /// </summary>
 internal sealed class GuardedRequestBackend(
@@ -21,10 +20,6 @@ internal sealed class GuardedRequestBackend(
     bool supportsAdvancedOptions,
     AddonServiceCalls calls) : IRequestBackend
 {
-    public static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(10);
-    public static readonly TimeSpan HoldingsTimeout = TimeSpan.FromSeconds(15);
-    public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(5);
-
     /// <summary>The longest send failure message accepted (the length of an admin notice message).</summary>
     public const int MaxMessageLength = AddonNoticeText.MaxLength;
 
@@ -46,7 +41,7 @@ internal sealed class GuardedRequestBackend(
 
     public Task<RequestCallResult<RequestAdvancedOptions>?> GetAdvancedOptionsAsync(ServiceRecord service, string contentKind,
         CancellationToken cancellationToken) =>
-        Call<RequestCallResult<RequestAdvancedOptions>?>(What("advanced options"), RequestTimeout,
+        Call<RequestCallResult<RequestAdvancedOptions>?>(What("advanced options"), ServiceCallLimits.Page,
             (b, ct) => b.GetAdvancedOptionsAsync(service, contentKind, ct), _ => null, () => RequestCallResult<RequestAdvancedOptions>.Unavailable(Failed),
             cancellationToken);
 
@@ -55,23 +50,23 @@ internal sealed class GuardedRequestBackend(
 
     public async Task<RequestSendOutcome> SendAsync(RequestSendContext context, CancellationToken cancellationToken)
     {
-        var outcome = await Call(What("send"), SendTimeout, (b, ct) => b.SendAsync(context, ct), ServiceValueChecks.SendOutcome,
+        var outcome = await Call(What("send"), ServiceCallLimits.Service, (b, ct) => b.SendAsync(context, ct), ServiceValueChecks.SendOutcome,
             () => RequestSendOutcome.Failed(Failed, $"The request backend of addon {addon.Id} failed."), cancellationToken).ConfigureAwait(false);
         return outcome.Success || outcome.Code == Failed ? outcome : RequestSendOutcome.Failed(addon.Id + "." + outcome.Code, outcome.Message ?? "");
     }
 
     public Task<RequestCallResult<IReadOnlyDictionary<RequestEntryQuery, RequestEntryState>>> GetEntryStatesAsync(ServiceRecord service,
         IReadOnlyList<RequestEntryQuery> entries, CancellationToken cancellationToken) =>
-        Call(What("entry states"), RequestTimeout, (b, ct) => b.GetEntryStatesAsync(service, entries, ct), ServiceValueChecks.EntryStates,
+        Call(What("entry states"), ServiceCallLimits.Service, (b, ct) => b.GetEntryStatesAsync(service, entries, ct), ServiceValueChecks.EntryStates,
             () => RequestCallResult<IReadOnlyDictionary<RequestEntryQuery, RequestEntryState>>.Unavailable(Failed), cancellationToken);
 
     public Task<RequestCallResult<IReadOnlyList<RequestQueueEntry>>> GetQueueAsync(ServiceRecord service, IReadOnlyList<string> entryKeys,
         CancellationToken cancellationToken) =>
-        Call(What("queue"), RequestTimeout, (b, ct) => b.GetQueueAsync(service, entryKeys, ct), ServiceValueChecks.Queue,
+        Call(What("queue"), ServiceCallLimits.Service, (b, ct) => b.GetQueueAsync(service, entryKeys, ct), ServiceValueChecks.Queue,
             () => RequestCallResult<IReadOnlyList<RequestQueueEntry>>.Unavailable(Failed), cancellationToken);
 
     public Task<RequestCallResult<IReadOnlyList<RequestHolding>>> ListHoldingsAsync(ServiceRecord service, CancellationToken cancellationToken) =>
-        Call(What("holdings"), HoldingsTimeout, (b, ct) => b.ListHoldingsAsync(service, ct), ServiceValueChecks.Holdings,
+        Call(What("holdings"), ServiceCallLimits.Service, (b, ct) => b.ListHoldingsAsync(service, ct), ServiceValueChecks.Holdings,
             () => RequestCallResult<IReadOnlyList<RequestHolding>>.Unavailable(Failed), cancellationToken);
 
     public string? HoldingQuality(HoldingQualityInput input) =>
@@ -79,7 +74,7 @@ internal sealed class GuardedRequestBackend(
             q => q is null || ServiceRules.IsQuality(q) ? null : $"the quality '{q}' is neither '{ServiceRules.Standard}' nor '{ServiceRules.Uhd}'.", null);
 
     public Task HandleWebhookAsync(ServiceRecord service, ServiceWebhook webhook, CancellationToken cancellationToken) =>
-        Call(What("webhook"), SendTimeout, async (b, ct) =>
+        Call(What("webhook"), ServiceCallLimits.Webhook, async (b, ct) =>
         {
             await b.HandleWebhookAsync(service, webhook, ct).ConfigureAwait(false);
             return true;
@@ -95,6 +90,10 @@ internal sealed class GuardedRequestBackend(
 /// <summary>The value checks of decision 6 on what a request backend or media manager returned; <c>null</c> = valid.</summary>
 internal static class ServiceValueChecks
 {
+    public const int MaxFieldLength = 200;
+
+    public const int MaxVariantLength = 64;
+
     public static string? Key(string? key, string name) =>
         ServiceRules.IsValidKey(key) ? null : $"the {name} '{key}' does not match {ServiceRules.KeyPattern}.";
 
@@ -103,7 +102,13 @@ internal static class ServiceValueChecks
         if (validation is null)
             return "no validation result.";
         if (!validation.IsValid)
-            return ServiceRules.IsValidFailureCode(validation.Code) ? null : $"the code '{validation.Code}' does not match {ServiceRules.FailureCodePattern}.";
+        {
+            if (!ServiceRules.IsValidFailureCode(validation.Code))
+                return $"the code '{validation.Code}' does not match {ServiceRules.FailureCodePattern}.";
+            if (validation.Field is { } field && (field.Length > MaxFieldLength || field.Any(char.IsControl)))
+                return $"the field of the refusal is longer than {MaxFieldLength} characters or has control characters.";
+            return validation.Variant is { Length: > MaxVariantLength } ? $"the text variant is longer than {MaxVariantLength} characters." : null;
+        }
         return validation.NormalizedJson!.Length <= maxLength ? null : $"the normalized JSON is longer than {maxLength} characters.";
     }
 

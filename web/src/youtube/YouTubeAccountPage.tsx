@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isAddonOff } from '../api/problem';
 import { PageHeader } from '../ui/blocks';
 import { ConfirmButton } from '../ui/ConfirmButton';
 import { ErrorText } from '../ui/forms';
 import { useStartYouTubeLink, useUnlinkYouTube, useYouTubeAccount, type YouTubeAccountView } from './api';
-import { isYouTubeOff } from './model';
 import type { YouTubeAccountSearch } from './search';
 import './youtube.css';
 
@@ -37,7 +37,7 @@ export const YouTubeAccountPage: (props: { readonly search: YouTubeAccountSearch
   const start = useStartYouTubeLink();
   const unlink = useUnlinkYouTube();
   const linkError = search.linkError !== undefined && knownReason.test(search.linkError) ? search.linkError : undefined;
-  if ([account.error, start.error, unlink.error].some(isYouTubeOff)) {
+  if ([account.error, start.error, unlink.error].some(isAddonOff)) {
     return (
       <section className="youtube-account">
         <PageHeader title={t('youtube.account.title')} />

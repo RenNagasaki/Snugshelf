@@ -1,7 +1,5 @@
 /** Pure helpers of the YouTube library (D155 (i), D164): the list a video was opened from, the embed URL and the player's postMessage protocol. */
 
-import { ApiError } from '../api/problem';
-
 export const playerOrigin = 'https://www.youtube-nocookie.com';
 
 /** Share of the duration after which a video counts as watched. */
@@ -20,11 +18,6 @@ export const nextCountdownSeconds = 5;
 
 /** An autoplayed embed that is not playing after this long shows the normal start state (the browser refused autoplay). */
 export const autoplayFallbackMs = 3000;
-
-/** Whether an operation says that YouTube is switched off: the addon `snugshelf.youtube` is not loaded on this server. */
-export function isYouTubeOff(error: unknown): boolean {
-  return error instanceof ApiError && error.problem.code === 'addon.not_found';
-}
 
 /** The list a video was opened from: `feed`, `channel:<id>` or `playlist:<id>` with the entry's position. */
 export interface VideoSource {

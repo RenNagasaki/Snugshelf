@@ -15,9 +15,10 @@ using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Data;
 using Snugshelf.IntegrationTests.Addons;
+using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
+using Snugshelf.Integrations.Sync;
 using Snugshelf.Scanning;
 using Snugshelf.Scanning.Probing;
 using Snugshelf.Server.Addons.Services;
@@ -47,30 +48,6 @@ internal sealed class FakeProbe : IMediaProbe
     }
 }
 
-/// <summary>
-/// *arr-<c>dateAdded</c>-Ersatz: records each lookup by content kind with its folders, one per scan. Like
-/// <c>ArrDateAdded</c> it answers nothing for a content kind without an instance (<see cref="Served"/>).
-/// </summary>
-internal sealed class FakeArrDates : IArrDateAdded
-{
-    public ConcurrentDictionary<string, DateTimeOffset> Dates { get; } = new(StringComparer.Ordinal);
-
-    public ConcurrentDictionary<ContentKind, bool> Served { get; } = new();
-
-    public ConcurrentQueue<(ContentKind Content, string[] Folders)> Calls { get; } = new();
-
-    public Task<IReadOnlyDictionary<string, DateTimeOffset>> GetByPathAsync(
-        ContentKind content, IReadOnlyList<string> libraryFolders, CancellationToken cancellationToken)
-    {
-        Calls.Enqueue((content, [.. libraryFolders]));
-        if (!Served.ContainsKey(content))
-            return Task.FromResult<IReadOnlyDictionary<string, DateTimeOffset>>(new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal));
-        return Task.FromResult<IReadOnlyDictionary<string, DateTimeOffset>>(new Dictionary<string, DateTimeOffset>(
-            Dates.Where(d => libraryFolders.Any(f => d.Key.StartsWith(f + Path.DirectorySeparatorChar, StringComparison.Ordinal))),
-            StringComparer.Ordinal));
-    }
-}
-
 /// <summary>Echter Host mit Fake-Uhr, Fake-ffprobe und ohne Watcher. Scans laufen direkt über <see cref="LibraryScanner"/>.</summary>
 internal sealed class ScanHarness : IAsyncDisposable
 {
@@ -80,7 +57,7 @@ internal sealed class ScanHarness : IAsyncDisposable
     private readonly IDisposable _subscription;
     private readonly IDisposable _removedSubscription;
 
-    private ScanHarness(TestDatabase db, TestHost host, FakeTimeProvider time, FakeProbe probe, FakeArrDates arr)
+    private ScanHarness(TestDatabase db, TestHost host, FakeTimeProvider time, FakeProbe probe, FakeArrHandler arr)
     {
         _db = db;
         Host = host;
@@ -97,7 +74,7 @@ internal sealed class ScanHarness : IAsyncDisposable
 
     public FakeProbe Probe { get; }
 
-    public FakeArrDates Arr { get; }
+    public FakeArrHandler Arr { get; }
 
     internal TestDatabase Db => _db;
 
@@ -124,13 +101,14 @@ internal sealed class ScanHarness : IAsyncDisposable
             await install(db);
         var time = new FakeTimeProvider(Start);
         var probe = new FakeProbe();
-        var arr = new FakeArrDates();
+        var arr = new FakeArrHandler { Scenario = new FakeArrScenario("none") };
         var host = await db.StartHostAsync(s =>
         {
             s.AddTestAuth();
             s.AddSingleton<TimeProvider>(time);
             s.AddSingleton<IMediaProbe>(probe);
-            s.AddSingleton<IArrDateAdded>(arr);
+            s.UseArr(arr);
+            s.Configure<ArrLibrarySyncOptions>(o => o.PollInterval = TimeSpan.FromDays(40));
         }, Ct, [("Library:FileWatcher", "false"), .. settings]);
         Assert.True(host.ExitCode == ExitCodes.Ok, host.Messages);
         return new ScanHarness(db, host, time, probe, arr);
@@ -176,6 +154,18 @@ internal sealed class ScanHarness : IAsyncDisposable
         return path;
     }
 
+    /// <summary>Radarr reports a movie with the file <paramref name="path"/> (same mounts, no mapping) added at <paramref name="added"/>.</summary>
+    public void ReportMovie(string path, DateTimeOffset added)
+    {
+        var id = Arr.Scenario!.Movies.Count + 1;
+        Arr.Scenario.Movies.Add(new JsonObject
+        {
+            ["id"] = id, ["title"] = Path.GetFileNameWithoutExtension(path), ["path"] = Path.GetDirectoryName(path), ["hasFile"] = true, ["movieFileId"] = id,
+            ["monitored"] = true,
+        });
+        Arr.Scenario.MovieFiles.Add(new JsonObject { ["id"] = id, ["movieId"] = id, ["path"] = path, ["size"] = 5, ["dateAdded"] = added });
+    }
+
     public async Task<Library> CreateLibraryAsync(string type, params string[] folders)
     {
         await using var db = await ContextAsync();
@@ -203,7 +193,7 @@ internal sealed class ScanHarness : IAsyncDisposable
 /// <summary>
 /// A media manager addon for the scanner's date added (kind <see cref="Kind"/>, movies): its dates come from
 /// <c>dates.json</c> in its addon folder (path to date), read on every call, restricted to the asked folders; every call
-/// appends the asked content kind and the names of the services it got to <c>calls.txt</c>.
+/// appends the asked content kind, the names of the services it got and the asked folders to <c>calls.txt</c>.
 /// </summary>
 public sealed class DateCaseAddon : IAddon
 {
@@ -263,7 +253,7 @@ public sealed class DateCaseManager(DateCaseFolder folder) : IMediaManager
     public Task<IReadOnlyDictionary<string, DateTimeOffset>?> GetDateAddedAsync(IReadOnlyList<ServiceRecord> services, string contentKind,
         IReadOnlyList<string> folders, CancellationToken cancellationToken)
     {
-        File.AppendAllLines(Path.Combine(folder.Path, DateCaseAddon.CallsFile), [contentKind + ":" + string.Join(",", services.Select(s => s.Name))]);
+        File.AppendAllLines(Path.Combine(folder.Path, DateCaseAddon.CallsFile), [contentKind + ":" + string.Join(",", services.Select(s => s.Name)) + ":" + string.Join(",", folders)]);
         var file = Path.Combine(folder.Path, DateCaseAddon.DatesFile);
         var dates = File.Exists(file) ? JsonSerializer.Deserialize<Dictionary<string, DateTimeOffset>>(File.ReadAllText(file))! : [];
         return Task.FromResult<IReadOnlyDictionary<string, DateTimeOffset>?>(

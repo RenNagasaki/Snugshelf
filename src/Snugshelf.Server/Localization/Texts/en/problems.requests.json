@@ -69,11 +69,7 @@
   "problems.request.invalid.requests_kind": "The app asked for an unknown kind of title. Update the app.",
   "problems.request.invalid.requests_list": "The app asked for the requests in a way the server does not know. Reload the page.",
   "problems.request.invalid.requests_movie_seasons": "A movie has no seasons. Request it without seasons.",
-  "problems.request.invalid.requests_overrides_json": "The app sent the further choices in a form the server cannot read. Update the app.",
-  "problems.request.invalid.requests_profile": "This quality profile does not exist. Choose one from the list.",
-  "problems.request.invalid.requests_root_folder": "The root folder is empty or longer than {max} characters. Choose one from the list.",
   "problems.request.invalid.requests_status": "The app asked for an unknown request status. Reload the page.",
-  "problems.request.invalid.requests_tags": "Choose at most {max} tags from the list.",
   "problems.request.invalid.requests_title_required": "The app did not say which title to request. Update the app.",
   "problems.user.guest_no_requests": "Guests cannot get request rights. Make the guest a user first.",
   "problems.user.quota_invalid": "The quota is invalid. Enter a number and a number of days in the allowed range."

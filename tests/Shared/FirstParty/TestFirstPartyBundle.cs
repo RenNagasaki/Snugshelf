@@ -85,18 +85,20 @@ internal static class FirstPartyBundleServices
         services.Replace(ServiceDescriptor.Singleton(bundle));
 }
 
-/// <summary>The HTTP clients of <c>snugshelf.tmdb</c> that call TMDB, AniList and the anime mapping download.</summary>
+/// <summary>The HTTP clients of <c>snugshelf.tmdb</c> (TMDB, AniList, the anime mapping download) and <c>snugshelf.arr</c> (Sonarr, Radarr).</summary>
 internal static class TestFirstPartyClients
 {
-    private static readonly string[] Clients = ["tmdb", "images", "anilist", "anime-mapping"];
+    private static readonly string[] TmdbClients = ["tmdb", "images", "anilist", "anime-mapping"];
+
+    public static readonly string Arr = AddonHttpClients.NameOf("snugshelf.arr", "arr");
 
     public static string NameOf(string client) => AddonHttpClients.NameOf(ReservedProviders.TmdbAddonId, client);
 
     /// <summary>Every request of these clients fails at once; a handler set later for a client wins.</summary>
     public static IServiceCollection AddOfflineFirstPartyClients(this IServiceCollection services)
     {
-        foreach (var client in Clients)
-            services.AddHttpClient(NameOf(client)).ConfigurePrimaryHttpMessageHandler(() => new OfflineHandler());
+        foreach (var client in TmdbClients.Select(NameOf).Append(Arr))
+            services.AddHttpClient(client).ConfigurePrimaryHttpMessageHandler(() => new OfflineHandler());
         return services;
     }
 

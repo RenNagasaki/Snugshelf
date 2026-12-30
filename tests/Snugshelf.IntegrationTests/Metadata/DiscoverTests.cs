@@ -17,7 +17,6 @@ using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Browse;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.Integrations.Sync;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Discover;
@@ -56,9 +55,9 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var movie = (await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Speed", Year: 1994)))[0];
         var user = await BrowseSeed.UserAsync(host, movies.Id);
-        var reeves = new Person { Name = "Keanu Reeves", NameKey = "keanu reeves", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "6384" };
+        var reeves = new Person { Name = "Keanu Reeves", NameKey = "keanu reeves", ProviderId = "tmdb", ProviderKey = "6384" };
         var local = new Person { Name = "Local Actor", NameKey = "local actor" };
-        var gone = new Person { Name = "Gone", NameKey = "gone", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "999" };
+        var gone = new Person { Name = "Gone", NameKey = "gone", ProviderId = "tmdb", ProviderKey = "999" };
         await using (var db = await host.ContextAsync())
         {
             db.People.AddRange(reeves, local, gone);
@@ -278,7 +277,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         return show.Id;
     }
 
-    private static async Task<Guid> InstanceAsync(ItemHost host, ArrKind kind)
+    private static async Task<Guid> InstanceAsync(ItemHost host, ArrApp kind)
     {
         await using var db = await host.ContextAsync();
         var instance = ArrRows.Service(kind, kind.ToString(), "http://arr.example.org", DateTimeOffset.UtcNow);
@@ -291,7 +290,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
     private static void FreezeLibrarySync(IServiceCollection services) =>
         services.Configure<ArrLibrarySyncOptions>(o => o.PollInterval = TimeSpan.FromDays(40));
 
-    private static async Task TargetAsync(ItemHost host, Guid instance, ArrKind kind, bool is4K = false, int profile = 1)
+    private static async Task TargetAsync(ItemHost host, Guid instance, ArrApp kind, bool is4K = false, int profile = 1)
     {
         await using var db = await host.ContextAsync();
         db.ExternalServiceTargets.Add(ArrRows.Target(instance, kind, is4K ? "UHD" : "HD", profile, "/media", DateTimeOffset.UtcNow, is4K));
@@ -313,7 +312,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         Guid? instance = null, int? entry = null, List<int>? seasons = null) =>
         new()
         {
-            UserId = userId, Kind = kind, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = tmdbId, Title = "T" + tmdbId, Is4K = is4K, Status = status, CreatedAt = createdAt,
+            UserId = userId, Kind = kind, CatalogueProvider = "tmdb", CatalogueKey = tmdbId, Title = "T" + tmdbId, Is4K = is4K, Status = status, CreatedAt = createdAt,
             ServiceId = instance, ExternalEntryKey = ArrRows.EntryKey(entry), Seasons = seasons,
         };
 
@@ -339,7 +338,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
             FakeProviders.Use(s, web);
             s.AddSingleton<IRequestDownloads>(new FixedDownloads(() => [new RequestDownload(instance, "7", 0.42, null)]));
         });
-        instance = await InstanceAsync(host, ArrKind.Radarr);
+        instance = await InstanceAsync(host, ArrApp.Radarr);
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var hidden = await host.CreateLibraryAsync("Hidden", ItemHost.Movies, host.Folder("hidden"));
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
@@ -398,8 +397,8 @@ public sealed class DiscoverTests(PostgresFixture postgres)
             FreezeLibrarySync(s);
             s.AddSingleton<IRequestDownloads>(new FixedDownloads(() => [new RequestDownload(radarr, "302", 0.42, null), new RequestDownload(radarr, "999", 0.9, null)]));
         });
-        radarr = await InstanceAsync(host, ArrKind.Radarr);
-        await TargetAsync(host, radarr, ArrKind.Radarr);
+        radarr = await InstanceAsync(host, ArrApp.Radarr);
+        await TargetAsync(host, radarr, ArrApp.Radarr);
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var hidden = await host.CreateLibraryAsync("Hidden", ItemHost.Movies, host.Folder("hidden"));
         await MovieAsync(host, movies.Id, "33", Hd);
@@ -436,9 +435,9 @@ public sealed class DiscoverTests(PostgresFixture postgres)
             FakeProviders.Use(s, web);
             FreezeLibrarySync(s);
         });
-        var sonarr = await InstanceAsync(host, ArrKind.Sonarr);
-        await TargetAsync(host, sonarr, ArrKind.Sonarr, profile: 4);
-        await TargetAsync(host, sonarr, ArrKind.Sonarr, is4K: true, profile: 7);
+        var sonarr = await InstanceAsync(host, ArrApp.Sonarr);
+        await TargetAsync(host, sonarr, ArrApp.Sonarr, profile: 4);
+        await TargetAsync(host, sonarr, ArrApp.Sonarr, is4K: true, profile: 7);
         await HoldAsync(host, Held(sonarr, 41, DiscoverKind.Show, "1399", tvdbId: "121361", profile: 9));
         var other = await host.AddUserAsync();
         MediaRequest request;
@@ -469,8 +468,8 @@ public sealed class DiscoverTests(PostgresFixture postgres)
             FakeProviders.Use(s, web);
             FreezeLibrarySync(s);
         });
-        var sonarr = await InstanceAsync(host, ArrKind.Sonarr);
-        await TargetAsync(host, sonarr, ArrKind.Sonarr, is4K: true, profile: 8);
+        var sonarr = await InstanceAsync(host, ArrApp.Sonarr);
+        await TargetAsync(host, sonarr, ArrApp.Sonarr, is4K: true, profile: 8);
         var shows = await host.CreateLibraryAsync("Shows", ItemHost.Shows, host.Folder("shows"));
         await ShowAsync(host, shows.Id, "1399", (1, 1, [Uhd]), (1, 2, [Uhd]), (2, 1, [Hd]));
         var user = await BrowseSeed.UserAsync(host, shows.Id);
@@ -549,15 +548,15 @@ public sealed class DiscoverTests(PostgresFixture postgres)
             FakeProviders.Use(s, new FakeWeb());
             FreezeLibrarySync(s);
         });
-        var radarr = await InstanceAsync(host, ArrKind.Radarr);
-        await TargetAsync(host, radarr, ArrKind.Radarr);
+        var radarr = await InstanceAsync(host, ArrApp.Radarr);
+        await TargetAsync(host, radarr, ArrApp.Radarr);
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var user = await BrowseSeed.UserAsync(host, movies.Id);
         var ids = Enumerable.Range(1, 1200).Select(i => (100000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
         var start = DateTimeOffset.UtcNow.AddDays(-1);
         await using (var db = await host.ContextAsync())
         {
-            db.WatchlistWishes.AddRange(ids.Select((id, i) => new WatchlistWish { UserId = user, Kind = DiscoverKind.Movie, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = id, Title = "T" + id, AddedAt = start.AddSeconds(i) }));
+            db.WatchlistWishes.AddRange(ids.Select((id, i) => new WatchlistWish { UserId = user, Kind = DiscoverKind.Movie, CatalogueProvider = "tmdb", CatalogueKey = id, Title = "T" + id, AddedAt = start.AddSeconds(i) }));
             db.MediaRequests.Add(RequestRow(user, DiscoverKind.Movie, ids[0], true, MediaRequestStatus.Pending, start));
             await db.SaveChangesAsync(Ct);
         }
@@ -643,10 +642,10 @@ public sealed class DiscoverTests(PostgresFixture postgres)
             await MovieAsync(host, movies.Id, id.ToString(System.Globalization.CultureInfo.InvariantCulture), Hd, Uhd);
             await ShowAsync(host, shows.Id, id.ToString(System.Globalization.CultureInfo.InvariantCulture), (1, 1, [Hd]), (1, 2, [Uhd]), (2, 1, [Hd]));
         }
-        var radarr = await InstanceAsync(host, ArrKind.Radarr);
-        var sonarr = await InstanceAsync(host, ArrKind.Sonarr);
-        await TargetAsync(host, radarr, ArrKind.Radarr);
-        await TargetAsync(host, sonarr, ArrKind.Sonarr);
+        var radarr = await InstanceAsync(host, ArrApp.Radarr);
+        var sonarr = await InstanceAsync(host, ArrApp.Sonarr);
+        await TargetAsync(host, radarr, ArrApp.Radarr);
+        await TargetAsync(host, sonarr, ArrApp.Sonarr);
         await HoldAsync(host, [.. heldOnly.SelectMany(id => new[]
         {
             Held(radarr, id, DiscoverKind.Movie, id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
@@ -713,12 +712,12 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         var showId = await ShowAsync(host, shows.Id, "1399", (1, 1, [Hd, Uhd]), (1, 2, [Hd]), (2, 1, [NoSize]), (3, 1, [Hd]));
         var user = await BrowseSeed.UserAsync(host, shows.Id);
         var other = await host.AddUserAsync();
-        var sonarr = await InstanceAsync(host, ArrKind.Sonarr);
+        var sonarr = await InstanceAsync(host, ArrApp.Sonarr);
         await using (var db = await host.ContextAsync())
         {
             var row = await db.Users.SingleAsync(u => u.Id == user, Ct);
             (row.CanRequest, row.CanRequest4K, row.AutoApprove, row.ShowQuotaLimit, row.ShowQuotaDays) = (true, true, true, 5, 7);
-            db.ExternalServiceTargets.Add(ArrRows.Target(sonarr, ArrKind.Sonarr, "Shows", 1, "/tv", DateTimeOffset.UtcNow, isDefault: true));
+            db.ExternalServiceTargets.Add(ArrRows.Target(sonarr, ArrApp.Sonarr, "Shows", 1, "/tv", DateTimeOffset.UtcNow, isDefault: true));
             var now = DateTimeOffset.UtcNow;
             db.MediaRequests.AddRange(
                 RequestRow(user, DiscoverKind.Show, "77", false, MediaRequestStatus.Sent, now.AddDays(-1), seasons: [1, 2]),
@@ -798,19 +797,19 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         var viewer = await host.Host.Services.GetRequiredService<ItemService>().ViewerAsync(user, false, Ct);
         var aired = new Dictionary<int, IReadOnlyCollection<int>> { [1] = [1, 2], [2] = [1, 2] };
 
-        var mine = await check.PresenceAsync(viewer, DiscoverKind.Show, TransitionalCatalogue.Tmdb("1399"), true, aired, Ct);
-        var system = await check.PresenceAsync(null, DiscoverKind.Show, TransitionalCatalogue.Tmdb("1399"), true, aired, Ct);
-        var systemStandard = await check.PresenceAsync(null, DiscoverKind.Show, TransitionalCatalogue.Tmdb("1399"), false, aired, Ct);
-        var card = await check.PresenceAsync(viewer, DiscoverKind.Show, TransitionalCatalogue.Tmdb("1399"), false, null, Ct);
+        var mine = await check.PresenceAsync(viewer, DiscoverKind.Show, CatalogueId.Create("tmdb", "1399"), true, aired, Ct);
+        var system = await check.PresenceAsync(null, DiscoverKind.Show, CatalogueId.Create("tmdb", "1399"), true, aired, Ct);
+        var systemStandard = await check.PresenceAsync(null, DiscoverKind.Show, CatalogueId.Create("tmdb", "1399"), false, aired, Ct);
+        var card = await check.PresenceAsync(viewer, DiscoverKind.Show, CatalogueId.Create("tmdb", "1399"), false, null, Ct);
 
         Assert.Equal((LocalPresence.None, visibleShow), (mine.Title, mine.ItemId!.Value));
         Assert.Equal((LocalPresence.Partial, LocalPresence.Full, LocalPresence.Partial), (system.Title, system.Seasons[1], system.Seasons[2]));
         Assert.Equal((LocalPresence.Partial, LocalPresence.Full, LocalPresence.None), (systemStandard.Title, systemStandard.Seasons[1], systemStandard.Seasons[2]));
         Assert.Equal((LocalPresence.Full, LocalPresence.Full), (card.Title, card.Seasons[1]));
-        Assert.Equal(LocalPresence.None, (await check.PresenceAsync(viewer, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), false, null, Ct)).Title);
-        Assert.Equal(LocalPresence.Full, (await check.PresenceAsync(null, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), false, null, Ct)).Title);
-        Assert.Equal(LocalPresence.None, (await check.PresenceAsync(null, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), true, null, Ct)).Title);
-        Assert.Equal(TitlePresence.None.Title, (await check.PresenceAsync(null, DiscoverKind.Show, TransitionalCatalogue.Tmdb("603"), false, null, Ct)).Title);
+        Assert.Equal(LocalPresence.None, (await check.PresenceAsync(viewer, DiscoverKind.Movie, CatalogueId.Create("tmdb", "603"), false, null, Ct)).Title);
+        Assert.Equal(LocalPresence.Full, (await check.PresenceAsync(null, DiscoverKind.Movie, CatalogueId.Create("tmdb", "603"), false, null, Ct)).Title);
+        Assert.Equal(LocalPresence.None, (await check.PresenceAsync(null, DiscoverKind.Movie, CatalogueId.Create("tmdb", "603"), true, null, Ct)).Title);
+        Assert.Equal(TitlePresence.None.Title, (await check.PresenceAsync(null, DiscoverKind.Show, CatalogueId.Create("tmdb", "603"), false, null, Ct)).Title);
     }
 
     [Theory]
@@ -823,10 +822,10 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         var user = await BrowseSeed.UserAsync(host, movies.Id);
         var writer = host.Host.Services.GetRequiredService<IWatchlistWriter>();
         var viewer = (await host.Host.Services.GetRequiredService<ItemService>().ViewerAsync(user, false, Ct))!;
-        var wishTitle = new DiscoverTitle(DiscoverKind.Show, TransitionalCatalogue.Tmdb("1399"), "Game of Thrones", 2011, null, "/got.jpg", new Dictionary<string, string> { ["tvdb"] = "121361" }, false, []);
+        var wishTitle = new DiscoverTitle(DiscoverKind.Show, CatalogueId.Create("tmdb", "1399"), "Game of Thrones", 2011, null, "/got.jpg", new Dictionary<string, string> { ["tvdb"] = "121361" }, false, []);
 
         await writer.AddAsync(viewer, wishTitle, Ct);
-        await writer.AddAsync(viewer, new DiscoverTitle(DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), "The Matrix", 1999, null, null, null, false, []), Ct);
+        await writer.AddAsync(viewer, new DiscoverTitle(DiscoverKind.Movie, CatalogueId.Create("tmdb", "603"), "The Matrix", 1999, null, null, null, false, []), Ct);
         DateTimeOffset wishedAt, markedAt;
         await using (var db = await host.ContextAsync())
         {
@@ -837,7 +836,7 @@ public sealed class DiscoverTests(PostgresFixture postgres)
         }
 
         await writer.AddAsync(viewer, wishTitle with { Title = "Renamed" }, Ct);
-        await writer.AddAsync(viewer, new DiscoverTitle(DiscoverKind.Movie, TransitionalCatalogue.Tmdb("603"), "The Matrix", 1999, null, null, null, false, []), Ct);
+        await writer.AddAsync(viewer, new DiscoverTitle(DiscoverKind.Movie, CatalogueId.Create("tmdb", "603"), "The Matrix", 1999, null, null, null, false, []), Ct);
         await using (var db = await host.ContextAsync())
         {
             var wish = await db.WatchlistWishes.AsNoTracking().SingleAsync(Ct);

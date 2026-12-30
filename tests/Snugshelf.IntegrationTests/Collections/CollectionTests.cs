@@ -1,4 +1,3 @@
-using Snugshelf.Core.Catalogue;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,7 +35,7 @@ public sealed class CollectionTests(PostgresFixture postgres)
     private static async Task<Collection> AddTmdbCollectionAsync(ItemHost host, string name, params Guid[] itemIds)
     {
         await using var db = await host.ContextAsync();
-        var collection = new Collection { Name = name, NameKey = MetadataLinks.Key(name), ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "77" + itemIds.Length };
+        var collection = new Collection { Name = name, NameKey = MetadataLinks.Key(name), ProviderId = "tmdb", ProviderKey = "77" + itemIds.Length };
         db.Collections.Add(collection);
         db.ItemCollections.AddRange(itemIds.Select(id => new ItemCollection { ItemId = id, CollectionId = collection.Id }));
         await db.SaveChangesAsync(Ct);
@@ -194,7 +193,7 @@ public sealed class CollectionTests(PostgresFixture postgres)
                 .OrderBy(c => c.Item1, StringComparer.Ordinal));
         await using var check = await host.ContextAsync();
         var tmdb = await check.Collections.SingleAsync(c => c.Name == "Alien Collection", Ct);
-        Assert.Equal((CollectionKind.Provider, TransitionalCatalogue.TmdbProviderId, "8091"), (tmdb.Kind, tmdb.ProviderId, tmdb.ProviderKey));
+        Assert.Equal((CollectionKind.Provider, "tmdb", "8091"), (tmdb.Kind, tmdb.ProviderId, tmdb.ProviderKey));
         var page = await host.ReadAsync<CollectionPage>(await host.SendAsync(HttpMethod.Get, $"/collections/{tmdb.Id}"));
         Assert.Equal((CollectionKind.Provider, "tmdb"), (page.Collection.Kind, page.Collection.Provider));
         Assert.Equal((CollectionKind.Manual, (string?)null), (manual.Kind, manual.Provider));

@@ -59,6 +59,17 @@ internal sealed class FakeArrHandler : HttpMessageHandler
     /// <summary>Hosts that refuse connections while the others answer.</summary>
     public ConcurrentDictionary<string, bool> DownHosts { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Hosts that take a request and never finish the answer, until the caller gives up.</summary>
+    public ConcurrentDictionary<string, ArrStall> Stalls { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Awaited before the answer, with the token of the caller; <c>null</c> = answer at once.</summary>
+    public Func<ArrRequest, CancellationToken, Task>? Delay { get; set; }
+
+    private readonly TaskCompletionSource _stalled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Completes once a caller waits for a host of <see cref="Stalls"/>.</summary>
+    public Task StalledAsync() => _stalled.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
     /// <summary>
     /// The four instances of the shared-folder fixtures (<c>tests/fixtures/arr/shared</c>): Radarr and Radarr 4K share
     /// <c>/movies/Dune (2021)</c> (1080p file 511, 2160p file 611), Sonarr and Sonarr 4K share <c>/tv/One Piece</c>
@@ -88,6 +99,19 @@ internal sealed class FakeArrHandler : HttpMessageHandler
             throw new HttpRequestException("Connection refused");
         if (!request.Headers.TryGetValues("X-Api-Key", out var keys) || keys.Single() != ApiKey)
             return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        if (Stalls.TryGetValue(uri.Host, out var stall))
+        {
+            if (stall == ArrStall.Body)
+            {
+                var endless = new StreamContent(new StalledStream(_stalled));
+                endless.Headers.ContentType = new("application/json");
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = endless };
+            }
+            _stalled.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        }
+        if (Delay is { } delay)
+            await delay(logged, cancellationToken);
         if (path == "/api/v3/tag" && string.IsNullOrEmpty(uri.Query))
             return TagsOf(uri.Host, app).Handle(logged);
         var hostScenario = Scenarios.TryGetValue(uri.Host, out var own) ? own : Scenario;
@@ -130,7 +154,7 @@ internal sealed class FakeArrHandler : HttpMessageHandler
         ["/api/v3/system/status", "/api/v3/rootfolder", "/api/v3/qualityprofile", "/api/v3/tag"];
 
     /// <summary>
-    /// Antworten, die sich aus den Listen-Fixtures ergeben (<c>IArrClient</c>, M4): <c>movie/{id}</c>, <c>series/{id}</c>,
+    /// Antworten, die sich aus den Listen-Fixtures ergeben (M4): <c>movie/{id}</c>, <c>series/{id}</c>,
     /// <c>movie?tmdbId=</c>, <c>series?tvdbId=</c> und <c>moviefile?movieId=</c> (aus <c>movieFile</c> des Films).
     /// Unbekannte IDs → 404 bzw. leere Liste wie die Quelle.
     /// </summary>
@@ -155,6 +179,57 @@ internal sealed class FakeArrHandler : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(answer.ToJsonString(), Encoding.UTF8, "application/json") };
     }
+}
+
+/// <summary>Where a host of <see cref="FakeArrHandler.Stalls"/> stops answering.</summary>
+internal enum ArrStall
+{
+    Headers,
+    Body,
+}
+
+/// <summary>Sends the start of a JSON list, then nothing more.</summary>
+internal sealed class StalledStream(TaskCompletionSource stalled) : Stream
+{
+    private bool _started;
+
+    public override bool CanRead => true;
+
+    public override bool CanSeek => false;
+
+    public override bool CanWrite => false;
+
+    public override long Length => throw new NotSupportedException();
+
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        if (!_started)
+        {
+            _started = true;
+            buffer.Span[0] = (byte)'[';
+            return 1;
+        }
+        stalled.TrySetResult();
+        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        return 0;
+    }
+
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+        ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException("Read asynchronously.");
+
+    public override void Flush()
+    {
+    }
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }
 
 /// <summary>Eine protokollierte Anfrage an den Fake (Pfad ohne URL-Präfix, Query mit <c>?</c>).</summary>

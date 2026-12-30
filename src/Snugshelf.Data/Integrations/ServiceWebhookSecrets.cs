@@ -8,7 +8,7 @@ public sealed record IssuedWebhookSecret(string Plain, string Hash);
 
 /// <summary>
 /// Webhook secrets of service rows (<c>ExternalService.WebhookSecretHash</c>): 256 random bits as base64url, stored as
-/// base64 SHA-256 and compared in constant time. The same format as the *arr secrets, so either code verifies either row.
+/// base64 SHA-256 and compared in constant time.
 /// </summary>
 public static class ServiceWebhookSecrets
 {

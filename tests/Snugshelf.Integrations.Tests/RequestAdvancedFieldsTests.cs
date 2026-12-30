@@ -1,21 +1,19 @@
-using Snugshelf.Integrations.Arr;
 using Snugshelf.Integrations.Requests;
 
 namespace Snugshelf.Integrations.Tests;
 
 /// <summary>
-/// The advanced request fields the core packs (decision 4): the *arr backend reads exactly this JSON as its overrides, so
-/// both write the same text for the same values and read each other's.
+/// The advanced request fields the core packs (decision 4): stored requests of the kinds <c>sonarr</c> and
+/// <c>radarr</c> hold exactly this JSON as their overrides.
 /// </summary>
 public sealed class RequestAdvancedFieldsTests
 {
     [Fact]
-    public void The_packed_fields_are_the_json_the_arr_backend_writes_for_its_overrides()
+    public void The_packed_fields_are_the_json_a_backend_validates_and_stores_as_overrides()
     {
         var fields = new RequestAdvancedFields { QualityProfileId = 4, RootFolderPath = "/tv", Tags = [7, 2] };
 
         Assert.Equal("""{"qualityProfileId":4,"rootFolderPath":"/tv","tags":[7,2]}""", fields.Write());
-        Assert.Equal(new ArrRequestOverrides { QualityProfileId = 4, RootFolderPath = "/tv", Tags = [7, 2] }.Write(), fields.Write());
         Assert.Equal("""{"tags":[]}""", new RequestAdvancedFields { Tags = [] }.Write());
     }
 

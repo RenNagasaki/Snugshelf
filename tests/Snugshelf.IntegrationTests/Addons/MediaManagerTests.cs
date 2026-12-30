@@ -2,11 +2,15 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Addons.Abstractions.Managers;
+using Snugshelf.Addons.Abstractions.Services;
+using Snugshelf.Cleanup.Managers;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Integrations.Managers;
+using Snugshelf.Integrations.Registries;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Scanning;
@@ -23,6 +27,8 @@ namespace Snugshelf.IntegrationTests.Addons;
 /// </summary>
 public sealed class MediaManagerTests(PostgresFixture postgres)
 {
+    private const string HandlerFailed = "addon.handler_failed";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static object File(string path, string entryKey, string fileKey, bool monitored = true, DateTimeOffset? dateAdded = null, long? size = null) =>
@@ -121,6 +127,59 @@ public sealed class MediaManagerTests(PostgresFixture postgres)
         Assert.Equal((AddedAtSource.MTime, (string?)null), (items["Heat"].AddedAtSource, items["Heat"].AddedAtProvider));
         var view = await ServiceFixtureHost.JsonAsync(await host.SendAsync(HttpMethod.Get, $"/items/{items["Dune"].Id}"));
         Assert.Equal(("provider", ServiceFixtureHost.FullId), (view["addedAtSource"]!.GetValue<string>(), view["addedAtProvider"]!.GetValue<string>()));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Each_vault_member_answers_below_its_time_limit_and_counts_as_not_answering_at_it(DatabaseKind kind)
+    {
+        await using var host = await ServiceFixtureHost.StartAsync(kind, postgres);
+        var (library, folder) = await MoviesAsync(host);
+        var vault = await host.ServiceAsync(ServiceFixtureHost.Vault, new { roots = new[] { folder }, removeEntry = true });
+        var film = await host.MovieAsync(library, "Film (2020)");
+        var gone = await host.MovieAsync(library, "Gone (2021)");
+        var added = host.Clock.GetUtcNow().AddDays(-3);
+        await host.StateAsync(new { vaultFiles = new[] { File(film.Path, "e-1", "f-1", dateAdded: added), File(gone.Path, "e-2", "f-2") } });
+        ServiceRecord service;
+        await using (var db = await host.ContextAsync())
+            service = ServiceRecords.Of(await db.ExternalServices.AsNoTracking().SingleAsync(s => s.Id == vault, Ct));
+        var manager = host.Services.GetRequiredService<IMediaManagers>().For(ServiceFixtureHost.FullId, ServiceFixtureHost.Vault)!;
+        var snapshot = await manager.LoadSnapshotAsync([service], "movie", Ct);
+        var query = new OwnershipQuery(film.Path, new Dictionary<string, string>());
+        static string? Of<T>(ManagerCallResult<T> result, Func<T, string> value) => result.IsOk ? value(result.Value!) : result.Code ?? result.Status.ToString();
+        (string Member, int Seconds, string? Late, string? AtLimit, Func<CancellationToken, Task<string?>> Call)[] members =
+        [
+            ("vault.snapshot", 120, "True", "False", async ct => (await manager.LoadSnapshotAsync([service], "movie", ct)).Complete.ToString()),
+            ("vault.resolve", 120, "Owned", "Unknown", async ct => Assert.Single(await snapshot.ResolveAsync([query], ct)).Status.ToString()),
+            ("vault.monitored-refs", 120, "True", HandlerFailed, async ct =>
+                Of(await snapshot.GetMonitoredAsync(vault, [new ManagerMonitorRef("e-1", 1)], ct), states => Assert.Single(states).Monitored.ToString()!)),
+            ("vault.entry-files", 120, "f-1", HandlerFailed, async ct =>
+                Of(await manager.GetEntryFilesAsync(service, "e-1", ManagerScope.Entry, ct), files => Assert.Single(files.Files).FileKey)),
+            ("vault.delete", 120, "True", HandlerFailed, async ct => Of(await manager.DeleteFileAsync(service, "e-2", "f-2", ct), deleted => deleted.ToString())),
+            ("vault.action", 120, "True", HandlerFailed, async ct =>
+                Of(await manager.RunActionAsync(service, "forget", """{"entryKey":"e-1"}""", ct), done => done.ToString())),
+            ("vault.remove-entry", 120, "Removed", HandlerFailed, async ct =>
+                Of(await manager.RemoveEntryAfterDeleteAsync(service, "e-2", ct), removal => removal.ToString())),
+            ("vault.date-added", 900, added.ToString("O"), null, async ct =>
+                (await manager.GetDateAddedAsync([service], "movie", [folder], ct))?[film.Path].ToUniversalTime().ToString("O")),
+            ("vault.coverage", 15, "True", "False", async ct =>
+                Assert.Single(await manager.GetCoverageAsync([service], "movie", [new ManagerLibrary(library, [folder])], ct)).Complete.ToString()),
+        ];
+
+        foreach (var (member, seconds, late, atLimit, call) in members)
+        {
+            var limit = await host.LimitAsync(member, seconds, call);
+            Assert.Equal((member, late, atLimit, true), (member, limit.Late, limit.AtLimit, limit.Cancelled));
+        }
+
+        var webhook = await host.LimitAsync("vault.webhook", 10, async ct =>
+        {
+            await manager.HandleWebhookAsync(service, new ServiceWebhook("{}"u8.ToArray(), "application/json"), ct);
+            return (await host.CountersAsync()).GetValueOrDefault("vault-webhook");
+        });
+        Assert.Equal((1, 1, true), webhook);
+        Assert.Equal(1, (await host.CountersAsync())["vault-webhook"]);
+        Assert.Equal(ServiceFixtureHost.FullId, Assert.Single(await host.WaitForNoticesAsync(HandlerFailed)).Scope);
     }
 
     [Theory]

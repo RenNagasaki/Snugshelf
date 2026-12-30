@@ -69,11 +69,7 @@
   "problems.request.invalid.requests_kind": "Die App hat nach einer unbekannten Art von Titel gefragt. Aktualisiere die App.",
   "problems.request.invalid.requests_list": "Die App hat die Anfragen auf eine Weise abgerufen, die der Server nicht kennt. Lade die Seite neu.",
   "problems.request.invalid.requests_movie_seasons": "Ein Film hat keine Staffeln. Frag ihn ohne Staffeln an.",
-  "problems.request.invalid.requests_overrides_json": "Die App hat die weiteren Angaben in einer Form geschickt, die der Server nicht lesen kann. Aktualisiere die App.",
-  "problems.request.invalid.requests_profile": "Dieses Qualitätsprofil gibt es nicht. Wähl eines aus der Liste.",
-  "problems.request.invalid.requests_root_folder": "Der Stammordner ist leer oder länger als {max} Zeichen. Wähl einen aus der Liste.",
   "problems.request.invalid.requests_status": "Die App hat nach einem unbekannten Status gefragt. Lade die Seite neu.",
-  "problems.request.invalid.requests_tags": "Wähl höchstens {max} Tags aus der Liste.",
   "problems.request.invalid.requests_title_required": "Die App hat nicht gesagt, welcher Titel angefragt werden soll. Aktualisiere die App.",
   "problems.user.guest_no_requests": "Gäste können keine Anfragerechte bekommen. Mach den Gast erst zum Benutzer.",
   "problems.user.quota_invalid": "Das Kontingent ist ungültig. Gib eine Anzahl und eine Zahl von Tagen im erlaubten Bereich ein."

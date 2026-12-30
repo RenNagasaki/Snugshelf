@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.IntegrationTests.Database;
@@ -16,7 +15,7 @@ public sealed class ProviderLinkTests(PostgresFixture postgres)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private const string Tmdb = TransitionalCatalogue.TmdbProviderId;
+    private const string Tmdb = "tmdb";
 
     private const string MatrixJson = """
         {"id":603,"title":"The Matrix","release_date":"1999-03-30","overview":"From TMDB.",

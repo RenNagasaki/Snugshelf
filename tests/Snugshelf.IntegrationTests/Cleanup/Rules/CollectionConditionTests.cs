@@ -1,4 +1,3 @@
-using Snugshelf.Core.Catalogue;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
@@ -39,7 +38,7 @@ public sealed class CollectionConditionTests(PostgresFixture postgres)
         var collection = new Collection
         {
             Name = name, NameKey = MetadataLinks.Key(name), Kind = kind, LibraryId = libraryId, OwnerUserId = ownerId, FilterJson = filterJson,
-            ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = kind == CollectionKind.Provider ? "10" : null,
+            ProviderId = "tmdb", ProviderKey = kind == CollectionKind.Provider ? "10" : null,
         };
         db.Collections.Add(collection);
         db.ItemCollections.AddRange(itemIds.Select(id => new ItemCollection { ItemId = id, CollectionId = collection.Id }));

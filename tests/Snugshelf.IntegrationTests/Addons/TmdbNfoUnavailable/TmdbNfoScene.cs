@@ -13,7 +13,6 @@ using Snugshelf.Core.Requests;
 using Snugshelf.Import;
 using Snugshelf.Import.Plex;
 using Snugshelf.Import.Tests.Plex;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.Integrations.Sync;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Browse;
@@ -149,7 +148,7 @@ internal sealed class TmdbNfoScene : IAsyncDisposable
         services.AddSingleton<TimeProvider>(clock);
         services.AddSingleton<IMediaProbe>(new FakeProbe());
         FakeProviders.Use(services, web);
-        services.AddHttpClient(ArrApi.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => arr);
+        services.UseArr(arr);
         services.AddHttpClient(Snugshelf.Import.Plex.PlexSource.HttpClientName).ConfigurePrimaryHttpMessageHandler(plex.Server.CreateHandler);
         // The hosted loops never run on their own: a test calls the sync itself.
         services.Configure<ArrLibrarySyncOptions>(o => o.PollInterval = TimeSpan.FromDays(40));
@@ -370,8 +369,8 @@ internal sealed class TmdbNfoScene : IAsyncDisposable
 
     private async Task AddRequestsAsync()
     {
-        await TargetAsync(ArrKind.Radarr, "radarr.test", "http://radarr.test", new { name = "HD", isDefault = true, qualityProfileId = 6, rootFolderPath = "/movies", searchOnAdd = true });
-        await TargetAsync(ArrKind.Sonarr, "sonarr.test", "http://sonarr.test/base", new { name = "HD", isDefault = true, qualityProfileId = 4, rootFolderPath = "/tv", searchOnAdd = true });
+        await TargetAsync(ArrApp.Radarr, "radarr.test", "http://radarr.test", new { name = "HD", isDefault = true, qualityProfileId = 6, rootFolderPath = "/movies", searchOnAdd = true });
+        await TargetAsync(ArrApp.Sonarr, "sonarr.test", "http://sonarr.test/base", new { name = "HD", isDefault = true, qualityProfileId = 4, rootFolderPath = "/tv", searchOnAdd = true });
         PendingMovie = (await RequestAsync(new { kind = "movie", catalogueId = "tmdb:550", is4K = false }, Reader, MediaRequestStatus.Pending)).Id;
         PendingShow = (await RequestAsync(new { kind = "show", catalogueId = "tmdb:1500", is4K = false, seasons = new[] { 2 } }, Reader, MediaRequestStatus.Pending)).Id;
         Arr.DownHosts["radarr.test"] = true;
@@ -384,7 +383,7 @@ internal sealed class TmdbNfoScene : IAsyncDisposable
         await RecommendAsync(new { kind = "movie", catalogueId = "tmdb:550", userIds = new[] { Reader } });
     }
 
-    private async Task TargetAsync(ArrKind kind, string name, string url, object target)
+    private async Task TargetAsync(ArrApp kind, string name, string url, object target)
     {
         Arr.Scenarios.GetOrAdd(name, _ => new FakeArrScenario("requests"));
         var created = await Host.ReadAsync<JsonNode>(await Host.SendAsync(HttpMethod.Post, "/integrations/arr",

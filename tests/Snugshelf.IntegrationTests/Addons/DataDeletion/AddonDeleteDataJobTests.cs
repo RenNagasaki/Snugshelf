@@ -10,7 +10,6 @@ using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Notifications;
 using Snugshelf.Core.Requests;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
@@ -45,7 +44,7 @@ public sealed class AddonDeleteDataJobTests(PostgresFixture postgres)
         var movie = Movie(movies.Id, "Movie");
         var goneService = Service(Gone, "shop", T0);
         var otherService = Service(Other, "shop", T0);
-        var arrService = ArrRows.Service(ArrKind.Radarr, "Radarr", "http://radarr.test", T0);
+        var arrService = ArrRows.Service(ArrApp.Radarr, "Radarr", "http://radarr.test", T0);
         var (goneTarget, otherTarget, arrTarget) = (Target(goneService.Id), Target(otherService.Id), Target(arrService.Id));
         var sent = Request(reader.Id, "1", MediaRequestStatus.Sent, goneService.Id, goneTarget.Id);
         var unsent = Request(reader.Id, "2", MediaRequestStatus.Pending, null, goneTarget.Id);

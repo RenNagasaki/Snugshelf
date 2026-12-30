@@ -20,6 +20,7 @@ public sealed class FullAddon : IAddon
     public const int LockRank = 150;
     public const string ClientEvent = "ping";
     public const string AuditKind = "checked";
+    public const string ServiceSecretAuditKind = "service-secret";
     public const string Notice = "attention";
     public const string Hub = "newest";
     public const int HubOrder = 150;
@@ -47,6 +48,7 @@ public sealed class FullAddon : IAddon
         builder.OnItemIdentityChanged<ItemIdentityChangedHandler>();
 
         builder.AddAuditKind(AuditKind);
+        builder.AddAuditKind(ServiceSecretAuditKind);
         builder.AddCspSource(AddonCspDirective.ImgSrc, CspHost);
         builder.AddSetting(GreetingSetting, "hello");
         builder.AddSetting(LimitSetting, 10, v => v is >= 1 and <= 100 ? null : "limit must be between 1 and 100");

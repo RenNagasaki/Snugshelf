@@ -86,7 +86,7 @@ public static class AddonWebhookEndpoints
         }
         throttle.RecordSuccess(key);
 
-        if (await ReadBodyAsync(context.Request, cancellationToken) is not { } body)
+        if (await LimitedBody.ReadAsync(context.Request, MaxWebhookBytes, cancellationToken) is not { } body)
             return ApiProblem.Create(StatusCodes.Status413PayloadTooLarge, WebhookPayloadTooLargeCode, "The payload is too large.");
         if (await store.GetAsync(row!.AddonId, serviceId, cancellationToken) is not { } service)
             return TypedResults.NoContent();
@@ -96,23 +96,6 @@ public static class AddonWebhookEndpoints
         if (backendPoint && backends.For(row.AddonId, row.Kind) is { } backend)
             await backend.HandleWebhookAsync(service, webhook, cancellationToken);
         return TypedResults.NoContent();
-    }
-
-    /// <summary>The body, or <c>null</c> when it is larger than <see cref="MaxWebhookBytes"/>.</summary>
-    private static async Task<byte[]?> ReadBodyAsync(HttpRequest request, CancellationToken cancellationToken)
-    {
-        if (request.ContentLength > MaxWebhookBytes)
-            return null;
-        using var limited = new MemoryStream();
-        var buffer = new byte[16 * 1024];
-        int read;
-        while ((read = await request.Body.ReadAsync(buffer, cancellationToken)) > 0)
-        {
-            if (limited.Length + read > MaxWebhookBytes)
-                return null;
-            limited.Write(buffer, 0, read);
-        }
-        return limited.ToArray();
     }
 
     private sealed record ServiceRow(string AddonId, string Kind, string Points, string? WebhookSecretHash);

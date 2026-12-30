@@ -10,7 +10,6 @@ using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Metadata.Discover;
 
@@ -53,7 +52,7 @@ public sealed class VideoRequestsAndImportTests(PostgresFixture postgres)
 
         await using var arr = await ArrTestHost.StartOnAsync(first.Db, s => FakeProviders.Use(s, Tmdb()), ownsDatabase: true);
         arr.Arr.Scenarios.GetOrAdd("radarr.test", _ => new FakeArrScenario("requests"));
-        var radarr = (await arr.CreateInstanceAtAsync(ArrKind.Radarr, "radarr.test")).Instance.Id;
+        var radarr = (await arr.CreateInstanceAtAsync(ArrApp.Radarr, "radarr.test")).Instance.Id;
         Assert.Equal(HttpStatusCode.Created, (await arr.SendAsync(HttpMethod.Post, $"/integrations/arr/{radarr}/targets",
             new { name = "HD", isDefault = true, qualityProfileId = 6, rootFolderPath = "/movies", searchOnAdd = true })).StatusCode);
 

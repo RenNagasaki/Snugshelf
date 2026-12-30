@@ -14,7 +14,6 @@ using Snugshelf.Data.Cleanup;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.IntegrationTests.Arr;
 
@@ -96,7 +95,7 @@ public sealed class CleanupStepLoopTests(PostgresFixture postgres)
 
     private static async Task<ExternalService> AddArrAsync(ItemHost host)
     {
-        var arr = ArrRows.Service(ArrKind.Radarr, "radarr", "http://radarr:7878", T0);
+        var arr = ArrRows.Service(ArrApp.Radarr, "radarr", "http://radarr:7878", T0);
         await using var db = await host.ContextAsync();
         db.ExternalServices.Add(arr);
         await db.SaveChangesAsync(Ct);
@@ -124,7 +123,7 @@ public sealed class CleanupStepLoopTests(PostgresFixture postgres)
         var action = new ScriptedAction(CleanupAction.DeleteViaManager,
             _ => Task.FromResult(new CleanupStepResult(CleanupStep.FilesDeleted, [f.File])
             {
-                Unmonitor = [ArrRows.Unmonitor(arr.Id, ArrUnmonitorKind.Movie, "{\"movieId\":21}")],
+                Unmonitor = [ArrRows.Unmonitor(arr.Id, ArrRows.UnmonitorMovie, "{\"movieId\":21}")],
             }),
             async _ =>
             {
@@ -288,7 +287,7 @@ public sealed class CleanupStepLoopTests(PostgresFixture postgres)
             await shutdown.CancelAsync();
             return new CleanupStepResult(CleanupStep.FilesDeleted, [f.File])
             {
-                Unmonitor = [ArrRows.Unmonitor(arr.Id, ArrUnmonitorKind.Movie, "{\"movieId\":21}")],
+                Unmonitor = [ArrRows.Unmonitor(arr.Id, ArrRows.UnmonitorMovie, "{\"movieId\":21}")],
             };
         });
 

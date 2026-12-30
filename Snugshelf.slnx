@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Snugshelf.Addons.Abstractions/Snugshelf.Addons.Abstractions.csproj" />
+    <Project Path="src/Snugshelf.Addons.Arr/Snugshelf.Addons.Arr.csproj" />
     <Project Path="src/Snugshelf.Addons.Nfo/Snugshelf.Addons.Nfo.csproj" />
     <Project Path="src/Snugshelf.Addons.Tmdb/Snugshelf.Addons.Tmdb.csproj" />
     <Project Path="src/Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj" />
@@ -19,6 +20,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Snugshelf.Addons.Abstractions.Tests/Snugshelf.Addons.Abstractions.Tests.csproj" />
+    <Project Path="tests/Snugshelf.Addons.Arr.Tests/Snugshelf.Addons.Arr.Tests.csproj" />
     <Project Path="tests/Snugshelf.Addons.Fixtures.FirstParty/Snugshelf.Addons.Fixtures.FirstParty.csproj" />
     <Project Path="tests/Snugshelf.Addons.Fixtures.Full/Snugshelf.Addons.Fixtures.Full.csproj" />
     <Project Path="tests/Snugshelf.Addons.Fixtures.Future/Snugshelf.Addons.Fixtures.Future.csproj" />

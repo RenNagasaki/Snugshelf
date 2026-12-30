@@ -10,9 +10,9 @@ using Snugshelf.Core.Items.Kinds;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
+using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Scanning;
 using Snugshelf.Server.Api;
@@ -220,32 +220,32 @@ public sealed class ScanTests(PostgresFixture postgres)
         var withArr = ScanHarness.Write(root, "Dune (2021)/Dune (2021).mkv");
         ScanHarness.Write(root, "Heat (1995)/Heat (1995).mkv");
         var today = ScanHarness.Start.AddHours(-2);
-        h.Arr.Dates[withArr] = today;
+        h.ReportMovie(withArr, today);
         var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
-        await AddInstancesAsync(h, ArrKind.Radarr);
+        await AddInstancesAsync(h, ArrApp.Radarr);
 
         await h.ScanAsync(library.Id);
 
-        Assert.Equal([(ContentKind.Movie, new[] { root })], h.Arr.Calls.Select(c => (c.Content, c.Folders)));
+        Assert.Equal(["GET radarr.test/api/v3/movie"], h.Arr.Log.Select(r => r.WithHost));
         await using (var db = await h.ContextAsync())
         {
             var items = await db.Items.Where(i => i.LibraryId == library.Id).ToDictionaryAsync(i => i.Title, Ct);
-            Assert.Equal((today, AddedAtSource.Provider, ArrAddon.AddonId), (items["Dune"].AddedAt, items["Dune"].AddedAtSource, items["Dune"].AddedAtProvider));
+            Assert.Equal((today, AddedAtSource.Provider, ArrSeam.AddonId), (items["Dune"].AddedAt, items["Dune"].AddedAtSource, items["Dune"].AddedAtProvider));
             Assert.Equal((MTime2019, AddedAtSource.MTime, (string?)null), (items["Heat"].AddedAt, items["Heat"].AddedAtSource, items["Heat"].AddedAtProvider));
             using var client = h.Host.CreateClient();
             using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/items/{items["Dune"].Id}");
             request.Headers.Authorization = TestAuth.Admin(Guid.CreateVersion7());
             var view = System.Text.Json.JsonDocument.Parse(await (await client.SendAsync(request, Ct)).Content.ReadAsStringAsync(Ct)).RootElement;
-            Assert.Equal(("provider", "snugshelf.arr"), (view.GetProperty("addedAtSource").GetString(), view.GetProperty("addedAtProvider").GetString()));
+            Assert.Equal(("provider", ArrSeam.AddonId), (view.GetProperty("addedAtSource").GetString(), view.GetProperty("addedAtProvider").GetString()));
         }
 
         // *arr kennt die Datei später: der nächste Voll-Scan ersetzt die MTime (Rangfolge neu angewandt).
-        h.Arr.Dates[Path.Combine(root, "Heat (1995)", "Heat (1995).mkv")] = today;
+        h.ReportMovie(Path.Combine(root, "Heat (1995)", "Heat (1995).mkv"), today);
         await h.ScanAsync(library.Id);
         await using (var db = await h.ContextAsync())
         {
             var heat = await db.Items.SingleAsync(i => i.LibraryId == library.Id && i.Title == "Heat", Ct);
-            Assert.Equal((today, AddedAtSource.Provider, ArrAddon.AddonId), (heat.AddedAt, heat.AddedAtSource, heat.AddedAtProvider));
+            Assert.Equal((today, AddedAtSource.Provider, ArrSeam.AddonId), (heat.AddedAt, heat.AddedAtSource, heat.AddedAtProvider));
         }
     }
 
@@ -258,19 +258,19 @@ public sealed class ScanTests(PostgresFixture postgres)
         var clips = h.Folder("clips");
         var movie = ScanHarness.Write(movies, "Dune (2021)/Dune (2021).mkv");
         var clip = ScanHarness.Write(clips, "idents/logo.mkv");
-        h.Arr.Dates[movie] = ScanHarness.Start.AddHours(-2);
-        h.Arr.Dates[clip] = ScanHarness.Start.AddHours(-2);
+        h.ReportMovie(movie, ScanHarness.Start.AddHours(-2));
+        h.ReportMovie(clip, ScanHarness.Start.AddHours(-2));
         var moviesLibrary = await h.CreateLibraryAsync(VideoTypeNames.Movies, movies);
         var clipsLibrary = await h.CreateLibraryAsync(VideoTypeNames.Clips, clips);
-        await AddInstancesAsync(h, ArrKind.Sonarr);
+        await AddInstancesAsync(h, ArrApp.Sonarr);
 
         await h.ScanAsync(moviesLibrary.Id);
-        Assert.Empty(h.Arr.Calls);
+        Assert.Empty(h.Arr.Log);
 
-        await AddInstancesAsync(h, ArrKind.Radarr);
+        await AddInstancesAsync(h, ArrApp.Radarr);
         await h.ScanAsync(clipsLibrary.Id);
 
-        Assert.Empty(h.Arr.Calls);
+        Assert.Empty(h.Arr.Log);
         await using var db = await h.ContextAsync();
         var added = await db.Items.Where(i => i.LibraryId == moviesLibrary.Id || i.LibraryId == clipsLibrary.Id)
             .Select(i => new { i.Title, i.AddedAtSource }).ToListAsync(Ct);
@@ -289,9 +289,9 @@ public sealed class ScanTests(PostgresFixture postgres)
         var alien = ScanHarness.Write(root, "Alien (1979)/Alien (1979).mkv");
         var brazil = ScanHarness.Write(root, "Brazil (1985)/Brazil (1985).mkv");
         var start = ScanHarness.Start;
-        h.Arr.Dates[dune] = start.AddHours(-2);
-        h.Arr.Dates[heat] = start.AddHours(-5);
-        h.Arr.Dates[brazil] = start.AddHours(-6);
+        h.ReportMovie(dune, start.AddHours(-2));
+        h.ReportMovie(heat, start.AddHours(-5));
+        h.ReportMovie(brazil, start.AddHours(-6));
         DateCaseAddon.WriteDates(h.Db, new Dictionary<string, DateTimeOffset>
         {
             [dune] = start.AddHours(-3),
@@ -300,22 +300,22 @@ public sealed class ScanTests(PostgresFixture postgres)
             [brazil] = new(1985, 1, 1, 0, 0, 0, TimeSpan.Zero),
         });
         var library = await h.CreateLibraryAsync(VideoTypeNames.Movies, root);
-        await AddInstancesAsync(h, ArrKind.Radarr);
+        await AddInstancesAsync(h, ArrApp.Radarr);
         await AddDateServicesAsync(h);
 
         await h.ScanAsync(library.Id);
 
-        Assert.Equal(["movie:dates-a"], DateCaseAddon.Calls(h.Db));
-        Assert.Equal([ContentKind.Movie], h.Arr.Calls.Select(c => c.Content));
+        Assert.Equal(["movie:dates-a:" + root], DateCaseAddon.Calls(h.Db));
+        Assert.Equal(["GET radarr.test/api/v3/movie"], h.Arr.Log.Select(r => r.WithHost));
         await using (var db = await h.ContextAsync())
         {
             var items = await db.Items.Where(i => i.LibraryId == library.Id).ToDictionaryAsync(i => i.Title, Ct);
             Assert.Equal(
                 [
                     ("Alien", start.AddHours(-4), AddedAtSource.Provider, DateCaseAddon.Id),
-                    ("Brazil", start.AddHours(-6), AddedAtSource.Provider, ArrAddon.AddonId),
+                    ("Brazil", start.AddHours(-6), AddedAtSource.Provider, ArrSeam.AddonId),
                     ("Dune", start.AddHours(-3), AddedAtSource.Provider, DateCaseAddon.Id),
-                    ("Heat", start.AddHours(-5), AddedAtSource.Provider, ArrAddon.AddonId),
+                    ("Heat", start.AddHours(-5), AddedAtSource.Provider, ArrSeam.AddonId),
                 ],
                 items.Values.OrderBy(i => i.Title, StringComparer.Ordinal).Select(i => (i.Title, i.AddedAt, i.AddedAtSource, i.AddedAtProvider)));
         }
@@ -333,7 +333,7 @@ public sealed class ScanTests(PostgresFixture postgres)
 
         await h.ScanAsync(library.Id);
 
-        Assert.Equal(["movie:dates-a"], DateCaseAddon.Calls(h.Db));
+        Assert.Equal(["movie:dates-a:" + root], DateCaseAddon.Calls(h.Db));
         await using (var db = await h.ContextAsync())
         {
             var added = await db.Items.SingleAsync(i => i.LibraryId == library.Id && i.Title == "Ran", Ct);
@@ -356,19 +356,11 @@ public sealed class ScanTests(PostgresFixture postgres)
         await db.SaveChangesAsync(Ct);
     }
 
-    private static async Task AddInstancesAsync(ScanHarness h, params ArrKind[] kinds)
+    internal static async Task AddInstancesAsync(ScanHarness h, params ArrApp[] apps)
     {
+        var secret = ArrRows.ProtectApiKey(h.Host.Services, FakeArrHandler.ApiKey);
         await using var db = await h.ContextAsync();
-        foreach (var arrKind in kinds)
-        {
-            db.ExternalServices.Add(new ExternalService
-            {
-                AddonId = ArrAddon.AddonId, Kind = ArrKinds.ToKey(arrKind), Name = arrKind.ToString().ToLowerInvariant(),
-                BaseUrl = "http://" + arrKind.ToString().ToLowerInvariant() + ":7878", SecretEncrypted = "x", CreatedAt = ScanHarness.Start,
-                Points = "request-backend,media-manager",
-            });
-            h.Arr.Served[ArrKinds.ContentOf(arrKind)] = true;
-        }
+        db.ExternalServices.AddRange(apps.Select(app => ArrRows.Service(app, app.KindKey(), $"http://{app.KindKey()}.test", ScanHarness.Start, secret)));
         await db.SaveChangesAsync(Ct);
     }
 

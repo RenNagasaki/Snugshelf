@@ -167,6 +167,15 @@
       "arr_entry_gone": "The entry of this request was deleted at its service.",
       "arr_instance_gone": "The service of this request was deleted.",
       "send_failed": "A request could not be sent. Check it under Requests."
+    },
+    "snugshelf": {
+      "arr": {
+        "unreachable": "Sonarr or Radarr cannot be reached.",
+        "refused": "Sonarr or Radarr refused the request.",
+        "season_unknown": "Sonarr does not know a requested season. TVDB may number it differently.",
+        "instance_gone": "The service of this request was deleted.",
+        "overrides_invalid": "The quality profile, root folder or tags do not fit. Choose them again from the list."
+      }
     }
   }
 }

@@ -12,7 +12,6 @@ using Snugshelf.Core.Libraries;
 using Snugshelf.Core.Paths;
 using Snugshelf.Data;
 using Snugshelf.Data.Integrations;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
@@ -122,37 +121,42 @@ internal sealed class NeutralCoreTablesHarness : IDisposable
 
     public IReadOnlyList<PathMapping> RadarrMappings { get; }
 
-    public ArrServiceSettings SonarrSettings => new() { PathMappings = SonarrMappings, RemoveEntryAfterDelete = true };
+    /// <summary>The <c>ExternalService.Settings</c> JSON the migration writes for the Sonarr service.</summary>
+    public string SonarrSettings => ArrRows.ServiceSettings(true, Mappings(SonarrMappings));
 
-    public ArrServiceSettings RadarrSettings => new() { PathMappings = RadarrMappings, RemoveEntryAfterDelete = false };
+    public string RadarrSettings => ArrRows.ServiceSettings(false, Mappings(RadarrMappings));
 
-    public static ArrTargetSettings SonarrStandardSettings { get; } = new()
+    public static OldTarget SonarrStandardTarget { get; } = new(
+        4, "/tv", "[1,2]", AnimeTags: "[5]", SearchOnAdd: true, TagRequestsWithUser: true,
+        """{"qualityProfileId":4,"rootFolderPath":"/tv","tags":[1,2],"seriesType":"standard","seasonFolders":true,"animeQualityProfileId":9,"animeRootFolderPath":"/anime","animeTags":[5],"searchOnAdd":true,"tagRequestsWithUser":true}""")
     {
-        QualityProfileId = 4, RootFolderPath = "/tv", Tags = [1, 2], SeriesType = ArrSeriesType.Standard, SeasonFolders = true,
-        AnimeQualityProfileId = 9, AnimeRootFolderPath = "/anime", AnimeTags = [5], SearchOnAdd = true, TagRequestsWithUser = true,
+        SeriesType = "Standard", SeasonFolders = true, AnimeQualityProfileId = 9, AnimeRootFolderPath = "/anime",
     };
 
-    public static ArrTargetSettings Sonarr4KSettings { get; } = new()
+    public static OldTarget Sonarr4KTarget { get; } = new(
+        7, "/media/Kinderfilme & Maerchen", "[]", AnimeTags: "[]", SearchOnAdd: false, TagRequestsWithUser: false,
+        """{"qualityProfileId":7,"rootFolderPath":"/media/Kinderfilme & Maerchen","tags":[],"seriesType":"daily","seasonFolders":false,"animeTags":[],"searchOnAdd":false,"tagRequestsWithUser":false}""")
     {
-        QualityProfileId = 7, RootFolderPath = "/media/Kinderfilme & Maerchen", Tags = [], SeriesType = ArrSeriesType.Daily, SeasonFolders = false,
-        AnimeTags = [], SearchOnAdd = false, TagRequestsWithUser = false,
+        SeriesType = "Daily", SeasonFolders = false,
     };
 
-    public static ArrTargetSettings RadarrTargetSettings { get; } = new()
+    public static OldTarget RadarrTarget { get; } = new(
+        6, "/movies", "[3]", AnimeTags: "[]", SearchOnAdd: true, TagRequestsWithUser: false,
+        """{"qualityProfileId":6,"rootFolderPath":"/movies","tags":[3],"minimumAvailability":"inCinemas","animeTags":[],"searchOnAdd":true,"tagRequestsWithUser":false}""")
     {
-        QualityProfileId = 6, RootFolderPath = "/movies", Tags = [3], MinimumAvailability = ArrMinimumAvailability.InCinemas, AnimeTags = [],
-        SearchOnAdd = true,
+        MinimumAvailability = "InCinemas",
     };
 
-    public static ArrRequestOverrides Overrides { get; } = new() { QualityProfileId = 9, RootFolderPath = "/movies4k", Tags = [3] };
+    /// <summary>The <c>MediaRequest.TargetSettings</c> JSON the migration writes for <see cref="OverridesRequestId"/>.</summary>
+    public const string Overrides = """{"qualityProfileId":9,"rootFolderPath":"/movies4k","tags":[3]}""";
 
-    public static ArrUnmonitorIds MovieUnmonitor { get; } = new(MovieId: 42);
+    public const string MovieUnmonitor = """{"movieId":42}""";
 
-    public static ArrUnmonitorIds EpisodeUnmonitor { get; } = new(SeriesId: 7, EpisodeIds: [70, 71]);
+    public const string EpisodeUnmonitor = """{"seriesId":7,"episodeIds":[70,71]}""";
 
-    public static ArrUnmonitorIds SeasonUnmonitor { get; } = new(SeriesId: 7, SeasonNumber: 2, EpisodeIds: [72]);
+    public const string SeasonUnmonitor = """{"seriesId":7,"seasonNumber":2,"episodeIds":[72]}""";
 
-    public static ArrUnmonitorIds SeriesUnmonitor { get; } = new(SeriesId: 8);
+    public const string SeriesUnmonitor = """{"seriesId":8}""";
 
     /// <summary>The old *arr and YouTube tables and the request table, as the old schema holds them.</summary>
     public static IReadOnlyList<string> OldTables { get; } =
@@ -251,7 +255,7 @@ internal sealed class NeutralCoreTablesHarness : IDisposable
         await using (var host = await Database.StartHostAsync(Ct))
         {
             Assert.True(host.ExitCode == ExitCodes.Ok, host.Messages);
-            ApiKeyEncrypted = host.Services.GetRequiredService<ArrSecrets>().ProtectApiKey(FakeArrHandler.ApiKey);
+            ApiKeyEncrypted = ArrRows.ProtectApiKey(host.Services, FakeArrHandler.ApiKey);
         }
 
         await RollBackAsync();
@@ -287,9 +291,9 @@ internal sealed class NeutralCoreTablesHarness : IDisposable
             ["PathMappings"] = JsonSerializer.Serialize(RadarrMappings, OldJson), ["RemoveEntryAfterDelete"] = false, ["CreatedAt"] = T0,
             ["Version"] = 1L,
         });
-        await InsertTargetAsync(db, SonarrStandardTargetId, SonarrId, "Sonarr", "Sonarr HD", is4K: false, SonarrStandardSettings, version: 2L);
-        await InsertTargetAsync(db, Sonarr4KTargetId, SonarrId, "Sonarr", "Sonarr 4K", is4K: true, Sonarr4KSettings, version: 1L);
-        await InsertTargetAsync(db, RadarrTargetId, RadarrId, "Radarr", "Radarr HD", is4K: false, RadarrTargetSettings, version: 5L);
+        await InsertTargetAsync(db, SonarrStandardTargetId, SonarrId, "Sonarr", "Sonarr HD", is4K: false, SonarrStandardTarget, version: 2L);
+        await InsertTargetAsync(db, Sonarr4KTargetId, SonarrId, "Sonarr", "Sonarr 4K", is4K: true, Sonarr4KTarget, version: 1L);
+        await InsertTargetAsync(db, RadarrTargetId, RadarrId, "Radarr", "Radarr HD", is4K: false, RadarrTarget, version: 5L);
 
         await InsertHoldingAsync(db, MovieHoldingId, RadarrId, 42, "Movie", "603", null, 6, null);
         await InsertHoldingAsync(db, ShowHoldingId, SonarrId, 7, "Show", "1399", "121361", 4, "[1,2]");
@@ -304,8 +308,8 @@ internal sealed class NeutralCoreTablesHarness : IDisposable
         {
             ["Id"] = OverridesRequestId, ["UserId"] = UserId, ["Kind"] = "Movie", ["CatalogueProvider"] = "tmdb", ["CatalogueKey"] = "603",
             ["Title"] = "Matrix", ["Year"] = 1999, ["Is4K"] = false, ["Status"] = "Sent", ["TargetId"] = RadarrTargetId,
-            ["QualityProfileId"] = Overrides.QualityProfileId!.Value, ["RootFolderPath"] = Overrides.RootFolderPath!,
-            ["Tags"] = JsonSerializer.Serialize(Overrides.Tags), ["ArrInstanceId"] = RadarrId, ["ArrEntryId"] = 42, ["CreatedAt"] = T0,
+            ["QualityProfileId"] = 9, ["RootFolderPath"] = "/movies4k",
+            ["Tags"] = "[3]", ["ArrInstanceId"] = RadarrId, ["ArrEntryId"] = 42, ["CreatedAt"] = T0,
             ["SentAt"] = T0, ["Version"] = 2L,
         });
         await InsertAsync(db, "MediaRequest", new()
@@ -326,24 +330,24 @@ internal sealed class NeutralCoreTablesHarness : IDisposable
         });
     }
 
-    private Task InsertTargetAsync(SnugshelfDbContext db, Guid id, Guid instanceId, string kind, string name, bool is4K, ArrTargetSettings settings, long version)
+    private Task InsertTargetAsync(SnugshelfDbContext db, Guid id, Guid instanceId, string kind, string name, bool is4K, OldTarget target, long version)
     {
         var values = new Dictionary<string, object>
         {
             ["Id"] = id, ["ArrInstanceId"] = instanceId, ["Kind"] = kind, ["Name"] = name, ["Is4K"] = is4K, ["IsDefault"] = true,
-            ["QualityProfileId"] = settings.QualityProfileId, ["RootFolderPath"] = settings.RootFolderPath, ["Tags"] = JsonSerializer.Serialize(settings.Tags),
-            ["AnimeTags"] = JsonSerializer.Serialize(settings.AnimeTags), ["SearchOnAdd"] = settings.SearchOnAdd,
-            ["TagRequestsWithUser"] = settings.TagRequestsWithUser, ["CreatedAt"] = T0, ["Version"] = version,
+            ["QualityProfileId"] = target.QualityProfileId, ["RootFolderPath"] = target.RootFolderPath, ["Tags"] = target.Tags,
+            ["AnimeTags"] = target.AnimeTags, ["SearchOnAdd"] = target.SearchOnAdd,
+            ["TagRequestsWithUser"] = target.TagRequestsWithUser, ["CreatedAt"] = T0, ["Version"] = version,
         };
-        if (settings.MinimumAvailability is { } availability)
-            values["MinimumAvailability"] = availability.ToString();
-        if (settings.SeriesType is { } seriesType)
-            values["SeriesType"] = seriesType.ToString();
-        if (settings.SeasonFolders is { } seasonFolders)
+        if (target.MinimumAvailability is { } availability)
+            values["MinimumAvailability"] = availability;
+        if (target.SeriesType is { } seriesType)
+            values["SeriesType"] = seriesType;
+        if (target.SeasonFolders is { } seasonFolders)
             values["SeasonFolders"] = seasonFolders;
-        if (settings.AnimeQualityProfileId is { } animeProfile)
+        if (target.AnimeQualityProfileId is { } animeProfile)
             values["AnimeQualityProfileId"] = animeProfile;
-        if (settings.AnimeRootFolderPath is { } animeRoot)
+        if (target.AnimeRootFolderPath is { } animeRoot)
             values["AnimeRootFolderPath"] = animeRoot;
         return InsertAsync(db, "ArrRequestTarget", values);
     }
@@ -366,11 +370,11 @@ internal sealed class NeutralCoreTablesHarness : IDisposable
     }
 
     private Task InsertPendingAsync(
-        SnugshelfDbContext db, Guid id, Guid instanceId, string kind, ArrUnmonitorIds ids, Guid? libraryId, int attempts, string? lastError)
+        SnugshelfDbContext db, Guid id, Guid instanceId, string kind, string payload, Guid? libraryId, int attempts, string? lastError)
     {
         var values = new Dictionary<string, object>
         {
-            ["Id"] = id, ["ArrInstanceId"] = instanceId, ["Kind"] = kind, ["ArrIds"] = ids.Write(), ["CreatedAt"] = T0, ["Attempts"] = attempts,
+            ["Id"] = id, ["ArrInstanceId"] = instanceId, ["Kind"] = kind, ["ArrIds"] = payload, ["CreatedAt"] = T0, ["Attempts"] = attempts,
         };
         if (libraryId is { } library)
             values["LibraryId"] = library;
@@ -382,5 +386,25 @@ internal sealed class NeutralCoreTablesHarness : IDisposable
     private Task InsertAsync(SnugshelfDbContext db, string table, Dictionary<string, object> values) =>
         OldSchemaRows.InsertAsync(db, Kind, table, values, Ct);
 
+    private static ArrMapping[] Mappings(IReadOnlyList<PathMapping> mappings) => [.. mappings.Select(m => new ArrMapping(m.From, m.To))];
+
     public void Dispose() => Database.Dispose();
+}
+
+/// <summary>
+/// The columns of an old <c>ArrRequestTarget</c> row, tags as their JSON text, with <paramref name="Settings"/>, the
+/// <c>ExternalServiceTarget.Settings</c> JSON the migration writes for it.
+/// </summary>
+internal sealed record OldTarget(
+    int QualityProfileId, string RootFolderPath, string Tags, string AnimeTags, bool SearchOnAdd, bool TagRequestsWithUser, string Settings)
+{
+    public string? MinimumAvailability { get; init; }
+
+    public string? SeriesType { get; init; }
+
+    public bool? SeasonFolders { get; init; }
+
+    public int? AnimeQualityProfileId { get; init; }
+
+    public string? AnimeRootFolderPath { get; init; }
 }

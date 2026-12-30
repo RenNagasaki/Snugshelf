@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- The addon keeps the contract to itself (PrivateAssets), so the tests reference it too. -->
+    <ProjectReference Include="../../src/Snugshelf.Addons.Abstractions/Snugshelf.Addons.Abstractions.csproj" />
+    <ProjectReference Include="../../src/Snugshelf.Addons.Arr/Snugshelf.Addons.Arr.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Answers and payloads of Sonarr and Radarr, shared with the other *arr tests. -->
+    <None Include="../fixtures/arr/**/*.json" LinkBase="fixtures/arr" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

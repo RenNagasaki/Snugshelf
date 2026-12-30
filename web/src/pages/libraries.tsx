@@ -3,7 +3,9 @@ import { PageHeader, Tag } from '../ui/blocks';
 import { useCallback, useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap, type UserView } from '../api/client';
+import { isAddonOff } from '../api/problem';
 import { useServices } from '../app/context';
+import { useArrInstances } from '../integrations/arrInstances';
 import { formatDate } from '../ui/format';
 import { ErrorText, Field, Notice } from '../ui/forms';
 import { IconButton } from '../ui/IconButton';
@@ -428,6 +430,8 @@ export function AdminLibrariesPage() {
   const libraries = useLibraries();
   const types = useLibraryTypes();
   const providers = useMetadataProviders();
+  // The instance list and not the coverage: the coverage asks every Sonarr and Radarr live.
+  const arrOff = isAddonOff(useArrInstances().failureReason);
   const [editing, setEditing] = useState<LibraryView | 'new' | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   // Scan (erster Scan je Ordner) und library-delete ändern die Liste: nach dem Ende neu laden.
@@ -453,6 +457,11 @@ export function AdminLibrariesPage() {
       )}
       {saved !== null && <Notice>{t('admin.libraries.saved', { name: saved })}</Notice>}
       <ErrorText error={libraries.error ?? types.error ?? providers.error} />
+      {arrOff && (
+        <p className="hint" role="note">
+          {t('admin.libraries.arrOff')}
+        </p>
+      )}
       {libraries.data?.length === 0 && <p>{t('admin.libraries.none')}</p>}
       {libraries.data !== undefined && libraries.data.length > 0 && (
         <table>

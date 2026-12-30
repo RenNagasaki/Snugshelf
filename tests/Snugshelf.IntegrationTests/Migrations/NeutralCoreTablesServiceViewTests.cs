@@ -1,11 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
-using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
@@ -29,29 +27,29 @@ public sealed class NeutralCoreTablesServiceViewTests(PostgresFixture postgres)
         using var harness = await NeutralCoreTablesHarness.MigratedAsync(kind, postgres);
         await using var running = await harness.StartHostAsync();
 
-        var view = await running.ReadAsync<ArrInstanceView>(await running.SendAsync(HttpMethod.Get, $"/integrations/arr/{harness.SonarrId}"), HttpStatusCode.OK);
+        var view = await running.ReadAsync<ArrInstanceData>(await running.SendAsync(HttpMethod.Get, $"/integrations/arr/{harness.SonarrId}"), HttpStatusCode.OK);
 
-        Assert.Equal((harness.SonarrId, ArrKind.Sonarr, "Sonarr", "http://sonarr.test/base", true, true, NeutralCoreTablesHarness.T0),
+        Assert.Equal((harness.SonarrId, ArrApp.Sonarr, "Sonarr", "http://sonarr.test/base", true, true, NeutralCoreTablesHarness.T0),
             (view.Id, view.Kind, view.Name, view.BaseUrl, view.RemoveEntryAfterDelete, view.HasWebhookSecret, view.CreatedAt));
         Assert.Equal(harness.SonarrMappings, view.PathMappings);
         var targets = view.Targets.OrderBy(t => t.Is4K).ToList();
         Assert.Equal(
             [
-                (harness.SonarrStandardTargetId, "Sonarr HD", false, true, 4, "/tv", (int?)9, "/anime", ArrSeriesType.Standard, (bool?)true, true, true, 2L),
-                (harness.Sonarr4KTargetId, "Sonarr 4K", true, true, 7, "/media/Kinderfilme & Maerchen", null, null, ArrSeriesType.Daily, false, false, false, 1L),
+                (harness.SonarrStandardTargetId, "Sonarr HD", false, true, 4, "/tv", (int?)9, "/anime", ArrSeriesKind.Standard, (bool?)true, true, true, 2L),
+                (harness.Sonarr4KTargetId, "Sonarr 4K", true, true, 7, "/media/Kinderfilme & Maerchen", null, null, ArrSeriesKind.Daily, false, false, false, 1L),
             ],
             targets.Select(t => (t.Id, t.Name, t.Is4K, t.IsDefault, t.QualityProfileId, t.RootFolderPath, t.AnimeQualityProfileId, t.AnimeRootFolderPath,
                 t.SeriesType ?? default, t.SeasonFolders, t.SearchOnAdd, t.TagRequestsWithUser, t.Version)));
         Assert.Equal([1, 2], targets[0].Tags);
         Assert.Equal([5], targets[0].AnimeTags);
         Assert.Empty(targets[1].Tags);
-        Assert.All(targets, t => Assert.Equal((harness.SonarrId, ArrKind.Sonarr, (ArrMinimumAvailability?)null), (t.InstanceId, t.Kind, t.MinimumAvailability)));
+        Assert.All(targets, t => Assert.Equal((harness.SonarrId, ArrApp.Sonarr, (ArrAvailability?)null), (t.InstanceId, t.Kind, t.MinimumAvailability)));
 
-        var radarr = await running.ReadAsync<ArrInstanceView>(await running.SendAsync(HttpMethod.Get, $"/integrations/arr/{harness.RadarrId}"), HttpStatusCode.OK);
+        var radarr = await running.ReadAsync<ArrInstanceData>(await running.SendAsync(HttpMethod.Get, $"/integrations/arr/{harness.RadarrId}"), HttpStatusCode.OK);
         var radarrTarget = Assert.Single(radarr.Targets);
-        Assert.Equal((ArrKind.Radarr, false), (radarr.Kind, radarr.RemoveEntryAfterDelete));
+        Assert.Equal((ArrApp.Radarr, false), (radarr.Kind, radarr.RemoveEntryAfterDelete));
         Assert.Equal(harness.RadarrMappings, radarr.PathMappings);
-        Assert.Equal((harness.RadarrTargetId, 6, "/movies", ArrMinimumAvailability.InCinemas, (ArrSeriesType?)null, (bool?)null, 5L),
+        Assert.Equal((harness.RadarrTargetId, 6, "/movies", ArrAvailability.InCinemas, (ArrSeriesKind?)null, (bool?)null, 5L),
             (radarrTarget.Id, radarrTarget.QualityProfileId, radarrTarget.RootFolderPath, radarrTarget.MinimumAvailability, radarrTarget.SeriesType,
                 radarrTarget.SeasonFolders, radarrTarget.Version));
         Assert.Equal([3], radarrTarget.Tags);
@@ -64,7 +62,7 @@ public sealed class NeutralCoreTablesServiceViewTests(PostgresFixture postgres)
         using var harness = await NeutralCoreTablesHarness.MigratedAsync(kind, postgres);
         await using var running = await harness.StartHostAsync();
 
-        var test = await running.ReadAsync<ArrTestResult>(await running.SendAsync(HttpMethod.Post, $"/integrations/arr/{harness.SonarrId}/test"), HttpStatusCode.OK);
+        var test = await running.ReadAsync<ArrTestData>(await running.SendAsync(HttpMethod.Post, $"/integrations/arr/{harness.SonarrId}/test"), HttpStatusCode.OK);
         Assert.True(test.Success, test.Code + " " + test.Message);
         Assert.Equal(("Sonarr", (string?)null), (test.AppName, test.Code));
         Assert.Contains("sonarr.test/base/api/v3/system/status", running.Arr.Requests);
@@ -73,7 +71,7 @@ public sealed class NeutralCoreTablesServiceViewTests(PostgresFixture postgres)
         Assert.Equal(HttpStatusCode.Unauthorized, (await running.HookAsync(harness.SonarrId, "wrong", payload)).StatusCode);
         var hook = await running.HookAsync(harness.SonarrId, NeutralCoreTablesHarness.WebhookSecret, payload);
         Assert.Equal(HttpStatusCode.OK, hook.StatusCode);
-        Assert.Equal(0, (await hook.Content.ReadFromJsonAsync<ArrWebhookOutcome>(ArrTestHost.Json, Ct))!.Folders);
+        Assert.Equal(0, (await hook.Content.ReadFromJsonAsync<ArrWebhookData>(ArrTestHost.Json, Ct))!.Folders);
     }
 
     [Theory]
@@ -83,7 +81,7 @@ public sealed class NeutralCoreTablesServiceViewTests(PostgresFixture postgres)
         using var harness = await NeutralCoreTablesHarness.MigratedAsync(kind, postgres);
         await using var running = await harness.StartHostAsync();
 
-        var renamed = await running.ReadAsync<ArrInstanceView>(await running.SendAsync(HttpMethod.Put, $"/integrations/arr/{harness.SonarrId}", new
+        var renamed = await running.ReadAsync<ArrInstanceData>(await running.SendAsync(HttpMethod.Put, $"/integrations/arr/{harness.SonarrId}", new
         {
             name = "Sonarr main",
             baseUrl = "http://sonarr.test/base",
@@ -104,8 +102,8 @@ public sealed class NeutralCoreTablesServiceViewTests(PostgresFixture postgres)
         Assert.Equal(
             new[]
             {
-                (harness.ShowHoldingId, TransitionalCatalogue.TmdbProviderId, "1399"), (harness.ShowHoldingId, TransitionalCatalogue.TvdbProviderId, "121361"),
-                (harness.TvdbOnlyHoldingId, TransitionalCatalogue.TvdbProviderId, "999"),
+                (harness.ShowHoldingId, "tmdb", "1399"), (harness.ShowHoldingId, "tvdb", "121361"),
+                (harness.TvdbOnlyHoldingId, "tvdb", "999"),
             }.Order(),
             ids.Select(i => (i.HoldingId, i.Provider, i.Key)).Order());
     }

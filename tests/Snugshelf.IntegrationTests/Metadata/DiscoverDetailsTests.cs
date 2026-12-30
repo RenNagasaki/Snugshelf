@@ -1,4 +1,3 @@
-using Snugshelf.Core.Catalogue;
 using System.Data.Common;
 using System.Net;
 using System.Text.RegularExpressions;
@@ -86,8 +85,8 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var matrix = (await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("Matrix (local)", Year: 1999)))[0];
         var user = await BrowseSeed.UserAsync(host, movies.Id);
-        var keanu = new Person { Name = "K. Reeves", NameKey = "k reeves", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "6384" };
-        var carrie = new Person { Name = "Carrie-Anne Moss", NameKey = "carrie anne moss", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "530", ProfilePath = "/old.jpg" };
+        var keanu = new Person { Name = "K. Reeves", NameKey = "k reeves", ProviderId = "tmdb", ProviderKey = "6384" };
+        var carrie = new Person { Name = "Carrie-Anne Moss", NameKey = "carrie anne moss", ProviderId = "tmdb", ProviderKey = "530", ProfilePath = "/old.jpg" };
         await using (var db = await host.ContextAsync())
         {
             db.ExternalIds.Add(new ExternalId { ItemId = matrix.Id, Provider = "tmdb", Value = "603" });
@@ -385,7 +384,7 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
     {
         var writes = new PersonWrites { HookOn = ReadPattern(), HookAfter = true };
         await using var host = await StartAsync(kind, Web(), writes);
-        var other = new Person { Name = "Keanu Reeves", NameKey = "keanu reeves", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "6384" };
+        var other = new Person { Name = "Keanu Reeves", NameKey = "keanu reeves", ProviderId = "tmdb", ProviderKey = "6384" };
         writes.Hook = async () =>
         {
             await using var db = await host.ContextAsync();
@@ -458,7 +457,7 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
         {
             (TmdbImageKind.Backdrop, "w300"), (TmdbImageKind.Backdrop, "w780"), (TmdbImageKind.Backdrop, "w1280"),
             (TmdbImageKind.Poster, "w185"), (TmdbImageKind.Poster, "w780"), (TmdbImageKind.Profile, "w185"),
-        }.Select(u => (u.Size, Url: posters.DiscoverUrlFor(user, 0, TransitionalCatalogue.TmdbProviderId, "/img.jpg", u.Kind, u.Size)!)).ToList();
+        }.Select(u => (u.Size, Url: posters.DiscoverUrlFor(user, 0, "tmdb", "/img.jpg", u.Kind, u.Size)!)).ToList();
         foreach (var (size, url) in urls)
         {
             var (status, body, _) = await GetAsync(url);
@@ -483,11 +482,11 @@ public sealed partial class DiscoverDetailsTests(PostgresFixture postgres)
         Assert.Equal((HttpStatusCode.Unauthorized, "media.token_invalid"), (otherSize.Status, otherSize.Code));
         var unknownSize = await GetAsync(w780.Replace("size=w780", "size=w500", StringComparison.Ordinal));
         Assert.Equal((HttpStatusCode.BadRequest, "image.path_invalid"), (unknownSize.Status, unknownSize.Code));
-        Assert.Throws<ArgumentOutOfRangeException>(() => posters.DiscoverUrlFor(user, 0, TransitionalCatalogue.TmdbProviderId, "/img.jpg", TmdbImageKind.Profile, "w780"));
-        Assert.Throws<ArgumentOutOfRangeException>(() => posters.DiscoverUrlFor(user, 0, TransitionalCatalogue.TmdbProviderId, "/img.jpg", TmdbImageKind.Backdrop, "w185"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => posters.DiscoverUrlFor(user, 0, "tmdb", "/img.jpg", TmdbImageKind.Profile, "w780"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => posters.DiscoverUrlFor(user, 0, "tmdb", "/img.jpg", TmdbImageKind.Backdrop, "w185"));
 
         // An image above the entry limit is served but not kept, the cache stays within its bound.
-        var bigUrl = posters.DiscoverUrlFor(user, 0, TransitionalCatalogue.TmdbProviderId, "/big.jpg", TmdbImageKind.Backdrop, "w1280")!;
+        var bigUrl = posters.DiscoverUrlFor(user, 0, "tmdb", "/big.jpg", TmdbImageKind.Backdrop, "w1280")!;
         calls = web.Calls;
         Assert.Equal(big.Length, (await GetAsync(bigUrl)).Body!.Length);
         Assert.Equal(big.Length, (await GetAsync(bigUrl)).Body!.Length);

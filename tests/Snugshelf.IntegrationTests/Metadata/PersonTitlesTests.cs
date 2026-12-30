@@ -45,7 +45,7 @@ public sealed class PersonTitlesTests(PostgresFixture postgres)
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var matrix = (await BrowseSeed.AddAsync(host, movies.Id, new SeedItem("The Matrix", Year: 1999)))[0];
         var user = await BrowseSeed.UserAsync(host, movies.Id);
-        var person = new Person { Name = "Discover Only", NameKey = "discover only", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "500", CatalogueSeenAt = DateTimeOffset.UtcNow };
+        var person = new Person { Name = "Discover Only", NameKey = "discover only", ProviderId = "tmdb", ProviderKey = "500", CatalogueSeenAt = DateTimeOffset.UtcNow };
         await using (var db = await host.ContextAsync())
         {
             db.People.Add(person);
@@ -87,7 +87,7 @@ public sealed class PersonTitlesTests(PostgresFixture postgres)
         await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
         var movies = await host.CreateLibraryAsync("Movies", ItemHost.Movies, host.Folder("movies"));
         var user = await BrowseSeed.UserAsync(host, movies.Id);
-        var person = new Person { Name = "Discover Only", NameKey = "discover only", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "500", CatalogueSeenAt = DateTimeOffset.UtcNow };
+        var person = new Person { Name = "Discover Only", NameKey = "discover only", ProviderId = "tmdb", ProviderKey = "500", CatalogueSeenAt = DateTimeOffset.UtcNow };
         await using (var db = await host.ContextAsync())
         {
             db.People.Add(person);
@@ -117,7 +117,7 @@ public sealed class PersonTitlesTests(PostgresFixture postgres)
         cast.Append(""",{"id": 5000, "media_type": "movie", "title": "No Year"}""");
         var web = new FakeWeb().Json("/3/person/500/combined_credits", $$"""{"cast": [{{cast}}], "crew": []}""");
         await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web));
-        var person = new Person { Name = "Busy Actor", NameKey = "busy actor", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "500", CatalogueSeenAt = DateTimeOffset.UtcNow };
+        var person = new Person { Name = "Busy Actor", NameKey = "busy actor", ProviderId = "tmdb", ProviderKey = "500", CatalogueSeenAt = DateTimeOffset.UtcNow };
         await using (var db = await host.ContextAsync())
         {
             db.People.Add(person);
@@ -142,7 +142,7 @@ public sealed class PersonTitlesTests(PostgresFixture postgres)
         var user = await BrowseSeed.UserAsync(host, movies.Id);
         var local = new Person { Name = "Local Actor", NameKey = "local actor" };
         var nobody = new Person { Name = "Nobody", NameKey = "nobody", CatalogueSeenAt = DateTimeOffset.UtcNow };
-        var unseen = new Person { Name = "Unseen", NameKey = "unseen", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "600" };
+        var unseen = new Person { Name = "Unseen", NameKey = "unseen", ProviderId = "tmdb", ProviderKey = "600" };
         await using (var db = await host.ContextAsync())
         {
             db.People.AddRange(local, nobody, unseen);
@@ -176,7 +176,7 @@ public sealed class PersonTitlesTests(PostgresFixture postgres)
         {
             var web = new FakeWeb { Down = true };
             await using var host = await ItemHost.StartAsync(kind, postgres, s => FakeProviders.Use(s, web, withTmdb: configured));
-            var person = new Person { Name = "Discover Only", NameKey = "discover only", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "500", CatalogueSeenAt = DateTimeOffset.UtcNow };
+            var person = new Person { Name = "Discover Only", NameKey = "discover only", ProviderId = "tmdb", ProviderKey = "500", CatalogueSeenAt = DateTimeOffset.UtcNow };
             await using (var db = await host.ContextAsync())
             {
                 db.People.Add(person);

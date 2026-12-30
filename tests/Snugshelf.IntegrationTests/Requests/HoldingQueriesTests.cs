@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Addons.Abstractions.Requests;
@@ -9,7 +10,6 @@ using Snugshelf.Core.Requests;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.Integrations.Registries;
 
 namespace Snugshelf.IntegrationTests.Requests;
@@ -42,7 +42,9 @@ public sealed class HoldingQueriesTests(PostgresFixture postgres)
         await using (var db = await rig.Running.ContextAsync())
         {
             var uhdTarget = await db.ExternalServiceTargets.SingleAsync(t => t.Id == uhd, Ct);
-            uhdTarget.Settings = (ArrInstanceService.TargetSettingsOf(uhdTarget) with { QualityProfileId = 6 }).Write();
+            var settings = JsonNode.Parse(uhdTarget.Settings)!.AsObject();
+            settings["qualityProfileId"] = 6;
+            uhdTarget.Settings = settings.ToJsonString();
             await db.SaveChangesAsync(Ct);
         }
 
@@ -57,7 +59,7 @@ public sealed class HoldingQueriesTests(PostgresFixture postgres)
     {
         await using var rig = await RequestRig.StartAsync(kind, postgres);
         var (radarr, _) = await rig.RadarrAsync();
-        var bare = await rig.InstanceAsync(ArrKind.Radarr, "bare.test");
+        var bare = await rig.InstanceAsync(ArrApp.Radarr, "bare.test");
         await SeedAsync(rig,
             Row(radarr, 31, DiscoverKind.Movie, "603", syncedAt: Now - TimeSpan.FromHours(23)),
             Row(radarr, 32, DiscoverKind.Movie, "550", syncedAt: Now - TimeSpan.FromHours(25)),
@@ -167,7 +169,7 @@ public sealed class HoldingQueriesTests(PostgresFixture postgres)
     private static IHeldTitles Held(RequestRig rig) => rig.Running.Host.Services.GetRequiredService<IHeldTitles>();
 
     private static Task<IReadOnlyList<HeldTitle>> ForTitleAsync(RequestRig rig, DiscoverKind kind, string tmdb, string? tvdb) =>
-        Held(rig).HeldForTitleAsync(kind, T(tmdb), tvdb is null ? null : new Dictionary<string, string> { [TransitionalCatalogue.TvdbProviderId] = tvdb }, Ct);
+        Held(rig).HeldForTitleAsync(kind, T(tmdb), tvdb is null ? null : new Dictionary<string, string> { ["tvdb"] = tvdb }, Ct);
 
     private static ArrHoldingSeed Row(
         Guid instance, int entryId, DiscoverKind kind, string? tmdbId, int profile = 6, string? tvdbId = null, List<int>? seasons = null,
@@ -208,7 +210,7 @@ public sealed class HoldingQueriesTests(PostgresFixture postgres)
         await db.SaveChangesAsync(Ct);
     }
 
-    private static CatalogueId T(string key) => TransitionalCatalogue.Tmdb(key);
+    private static CatalogueId T(string key) => CatalogueId.Create("tmdb", key);
 
     /// <summary>
     /// A built-in request backend of addon <see cref="Addon"/>: movies and series of the <c>tmdb</c> catalogue, series looked up

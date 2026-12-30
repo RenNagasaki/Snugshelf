@@ -386,6 +386,58 @@ describe('renew and delete', () => {
   });
 });
 
+describe('addon for Sonarr and Radarr off', () => {
+  const offText = 'The addon for Sonarr and Radarr is disabled or missing. Enable it under Addons to use the instances and request targets again. They are kept until then.';
+  const listPath = '/api/v1/integrations/arr';
+
+  it('says so for addon.not_found instead of an error, offers no new instance and keeps the YouTube card', async () => {
+    renderPage([], (call) => (call.path === listPath ? problem('addon.not_found', 404) : undefined));
+    expect(await screen.findByText(offText)).toBeDefined();
+    expect(await screen.findByRole('form', { name: 'YouTube' })).toBeDefined();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add instance' })).toBeNull();
+    expect(screen.queryByText('No Sonarr or Radarr instance yet.')).toBeNull();
+  });
+
+  it('another error of the list stays an error', async () => {
+    renderPage([], (call) => (call.path === listPath ? problem('server.internal_error', 500) : undefined));
+    expect((await screen.findByRole('alert')).textContent).toBe('An error occurred on the server.');
+    expect(screen.getByRole('button', { name: 'Add instance' })).toBeDefined();
+    expect(screen.queryByText(offText)).toBeNull();
+  });
+
+  it.each([
+    ['the connection test', () => { fireEvent.click(screen.getByRole('button', { name: 'Test connection: Sonarr' })); }],
+    [
+      'a secret renewal',
+      () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Renew secret: Sonarr' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Renew secret of Sonarr' }));
+      },
+    ],
+    [
+      'a save',
+      () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Edit: Sonarr' }));
+        type('Name', 'Sonarr 2');
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      },
+    ],
+  ])('an open page changes to the off state when %s is refused with addon.not_found', async (_, act) => {
+    let off = false;
+    renderPage([instance()], (call) => {
+      if (call.method !== 'GET') off = true;
+      return off && call.path.startsWith(listPath) ? problem('addon.not_found', 404) : undefined;
+    });
+    await screen.findByRole('article', { name: 'Sonarr' });
+    act();
+    expect(await screen.findByText(offText)).toBeDefined();
+    expect(screen.queryByRole('article', { name: 'Sonarr' })).toBeNull();
+    expect(screen.queryByRole('form', { name: 'Edit Sonarr' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('admin guard', () => {
   it('lists the page in the admin navigation for admins only, at 70', () => {
     expect(integrations.nav.map((entry) => [entry.order, entry.group, entry.visible])).toEqual([[70, 'admin', 'admin']]);

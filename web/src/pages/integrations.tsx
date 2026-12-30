@@ -2,8 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
+import { isAddonOff } from '../api/problem';
 import { useServices } from '../app/context';
-import { arrInstancesKey, instanceKind, useArrInstances, type ArrInstanceView } from '../integrations/arrInstances';
+import { arrInstancesKey, instanceKind, useArrInstances, useReloadWhenArrOff, type ArrInstanceView } from '../integrations/arrInstances';
 import { InstanceForm } from '../integrations/InstanceForm';
 import { TargetBadges } from '../integrations/TargetEditor';
 import { defaultWarnings, targetBadges } from '../integrations/targets';
@@ -34,12 +35,14 @@ function InstanceCard({
   const headingId = useId();
   const test = useConnectionTest(instance.id);
   const path = { params: { path: { id: instance.id } } };
+  const onRenewError = useReloadWhenArrOff();
   const renew = useMutation({
     mutationFn: async () => unwrap(await api.POST('/api/v1/integrations/arr/{id}/webhook-secret', path)),
     onSuccess: async (renewed) => {
       onIssued({ id: instance.id, name: instance.name, secret: renewed.webhookSecret });
       await queries.invalidateQueries({ queryKey: arrInstancesKey });
     },
+    onError: onRenewError,
   });
   const remove = useMutation({
     mutationFn: async () => {
@@ -127,6 +130,7 @@ export function AdminIntegrationsPage() {
   const [saved, setSaved] = useState<string | null>(null);
   // The plaintext secret lives only here: the server never returns it again.
   const [issued, setIssued] = useState<IssuedSecret | null>(null);
+  const off = isAddonOff(instances.failureReason);
   const edit = (target: ArrInstanceView | 'new') => {
     setSaved(null);
     setEditing(target);
@@ -141,7 +145,11 @@ export function AdminIntegrationsPage() {
   return (
     <section className="integrations-page">
       <PageHeader title={t('admin.integrations.title')} lead={t('admin.integrations.lead')} />
-      {editing === null ? (
+      {off ? (
+        <div className="card">
+          <p>{t('admin.integrations.off')}</p>
+        </div>
+      ) : editing === null ? (
         add
       ) : (
         <InstanceForm
@@ -158,11 +166,11 @@ export function AdminIntegrationsPage() {
           onCancel={() => { setEditing(null); }}
         />
       )}
-      {saved !== null && <Notice>{t('admin.integrations.saved', { name: saved })}</Notice>}
+      {!off && saved !== null && <Notice>{t('admin.integrations.saved', { name: saved })}</Notice>}
       {issued !== null && <WebhookPanel key={issued.secret} issued={issued} onDone={() => { setIssued(null); }} />}
-      <ErrorText error={instances.error} />
-      {instances.data?.length === 0 && <p>{t('admin.integrations.none')}</p>}
-      {instances.data !== undefined && instances.data.length > 0 && (
+      {!off && <ErrorText error={instances.error} />}
+      {!off && instances.data?.length === 0 && <p>{t('admin.integrations.none')}</p>}
+      {!off && instances.data !== undefined && instances.data.length > 0 && (
         <>
           <DefaultBanners instances={instances.data} />
           <div className="arr-cards">

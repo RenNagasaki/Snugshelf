@@ -5,10 +5,8 @@ using Snugshelf.Core.Cleanup;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Items.Kinds;
-using Snugshelf.Core.Security;
 using Snugshelf.Data;
 using Snugshelf.Data.Integrations;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
 
@@ -57,7 +55,7 @@ public sealed class ArrInstanceChangeTests(PostgresFixture postgres)
 
     private static (ExternalServiceChangeKind, Guid, string, string, string, string, bool, bool) Change(ExternalServiceChangeKind change, Guid id,
         bool baseUrlChanged = false, bool settingsChanged = false) =>
-        (change, id, ArrAddon.AddonId, ArrAddon.Radarr, "request-backend,media-manager", nameof(ContentKind.Movie), baseUrlChanged, settingsChanged);
+        (change, id, ArrSeam.AddonId, "radarr", "request-backend,media-manager", nameof(ContentKind.Movie), baseUrlChanged, settingsChanged);
 
     private static (ExternalServiceChangeKind, Guid, string, string, string, string, bool, bool) Seen(ExternalServiceChange c) =>
         (c.Change, c.ServiceId, c.AddonId, c.Kind, string.Join(',', c.Points), string.Join(',', c.ContentKinds), c.BaseUrlChanged, c.SettingsChanged);
@@ -79,7 +77,7 @@ public sealed class ArrInstanceChangeTests(PostgresFixture postgres)
         await using var _ = running;
         var locks = running.Host.Services.GetRequiredService<IJobLock>();
 
-        var created = (await running.CreateInstanceAsync(ArrKind.Radarr, new ArrMapping("/movies", "/media/movies"))).Instance;
+        var created = (await running.CreateInstanceAsync(ArrApp.Radarr, new ArrMapping("/movies", "/media/movies"))).Instance;
         var id = created.Id;
         async Task Put(object body) =>
             Assert.Equal(HttpStatusCode.OK, (await running.SendAsync(HttpMethod.Put, $"/integrations/arr/{id}", body)).StatusCode);
@@ -110,7 +108,7 @@ public sealed class ArrInstanceChangeTests(PostgresFixture postgres)
         var (running, participant) = await StartAsync(kind);
         await using var _ = running;
         var locks = running.Host.Services.GetRequiredService<IJobLock>();
-        var id = (await running.CreateInstanceAsync(ArrKind.Radarr, new ArrMapping("/movies", "/media/movies"))).Instance.Id;
+        var id = (await running.CreateInstanceAsync(ArrApp.Radarr, new ArrMapping("/movies", "/media/movies"))).Instance.Id;
         participant.Applied.Clear();
         async Task<(HttpStatusCode, string)> Refused(HttpMethod method, string url, object? body = null) =>
             await ArrTestHost.ProblemAsync(await running.SendAsync(method, url, body));
@@ -120,7 +118,7 @@ public sealed class ArrInstanceChangeTests(PostgresFixture postgres)
             var rows = await context.ExternalServices.AsNoTracking().Select(i => i.BaseUrl).ToListAsync(Ct);
             return (rows.Count, rows.FirstOrDefault());
         }
-        var create = new { kind = ArrKind.Radarr, name = "Second", baseUrl = "http://radarr4k.test", apiKey = FakeArrHandler.ApiKey };
+        var create = new { kind = ArrApp.Radarr, name = "Second", baseUrl = "http://radarr4k.test", apiKey = FakeArrHandler.ApiKey };
 
         await using (var run = await locks.TryAcquireAsync(JobLockKeys.CleanupRun, Ct))
         {
@@ -134,14 +132,14 @@ public sealed class ArrInstanceChangeTests(PostgresFixture postgres)
         Assert.Empty(participant.Applied);
         Assert.Equal((1, "http://radarr.test"), await StoredAsync());
 
-        participant.Refuse = ArrErrors.InstanceBusy;
-        Assert.Equal((HttpStatusCode.Conflict, ArrErrors.InstanceBusy), await Refused(HttpMethod.Put, $"/integrations/arr/{id}", Body("Radarr", "http://other.test", "/movies")));
-        Assert.Equal((HttpStatusCode.Conflict, ArrErrors.InstanceBusy), await Refused(HttpMethod.Delete, $"/integrations/arr/{id}"));
-        Assert.Equal((HttpStatusCode.Conflict, ArrErrors.InstanceBusy), await Refused(HttpMethod.Post, "/integrations/arr", create));
+        participant.Refuse = ArrCodes.InstanceBusy;
+        Assert.Equal((HttpStatusCode.Conflict, ArrCodes.InstanceBusy), await Refused(HttpMethod.Put, $"/integrations/arr/{id}", Body("Radarr", "http://other.test", "/movies")));
+        Assert.Equal((HttpStatusCode.Conflict, ArrCodes.InstanceBusy), await Refused(HttpMethod.Delete, $"/integrations/arr/{id}"));
+        Assert.Equal((HttpStatusCode.Conflict, ArrCodes.InstanceBusy), await Refused(HttpMethod.Post, "/integrations/arr", create));
         Assert.Equal(3, participant.Applied.Count);
         Assert.Equal((1, "http://radarr.test"), await StoredAsync());
         await using (var context = await running.ContextAsync())
-            Assert.Equal(1, await context.SecurityAudits.CountAsync(a => a.Kind == SecurityAuditKind.ArrWebhookSecretIssued, Ct));
+            Assert.Equal(id, Assert.Single(await ArrSeam.SecretAuditsAsync(context, Ct)).ServiceId);
         Assert.True(await FreeAsync(locks));
     }
 }

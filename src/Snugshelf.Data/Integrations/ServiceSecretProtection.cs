@@ -1,6 +1,6 @@
 namespace Snugshelf.Data.Integrations;
 
-/// <summary>The Data Protection purpose of <c>ExternalService.SecretEncrypted</c>, shared by the *arr code and the addon services.</summary>
+/// <summary>The Data Protection purpose of <c>ExternalService.SecretEncrypted</c>, shared by the addon services of every addon.</summary>
 public static class ServiceSecretProtection
 {
     /// <summary>Changing it makes every stored service secret unreadable; the value predates the neutral tables.</summary>

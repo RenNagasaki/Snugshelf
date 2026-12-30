@@ -48,7 +48,8 @@ internal static class RuleHostExtensions
     public static CleanupConditionNode WatchedByAll() => Leaf(CleanupConditionFields.WatchedBy, CleanupConditionOps.Equal, "allUsers");
 
     /// <summary>Filme mit je einer Version (eine Datei, <paramref name="bytes"/>) in einem Kontext, hinzugefügt vor <paramref name="addedDaysAgo"/> Tagen.</summary>
-    public static async Task<List<Item>> AddMoviesAsync(this ItemHost host, Guid libraryId, int count, int addedDaysAgo = 400, long bytes = 1_000, string prefix = "Film")
+    public static async Task<List<Item>> AddMoviesAsync(this ItemHost host, Guid libraryId, int count, int addedDaysAgo = 400, long bytes = 1_000, string prefix = "Film",
+        string folder = "/media")
     {
         var now = DateTimeOffset.UtcNow;
         var added = now.AddDays(-addedDaysAgo);
@@ -63,7 +64,7 @@ internal static class RuleHostExtensions
                 CreatedAt = added, UpdatedAt = added,
             };
             var version = new MediaVersion { ItemId = item.Id, Width = 1920, Height = 1080 };
-            db.AddRange(item, version, new MediaFile { MediaVersionId = version.Id, Path = $"/media/{title}.mkv", Size = bytes, MTime = now });
+            db.AddRange(item, version, new MediaFile { MediaVersionId = version.Id, Path = $"{folder}/{title}.mkv", Size = bytes, MTime = now });
             items.Add(item);
         }
         await db.SaveChangesAsync(Ct);

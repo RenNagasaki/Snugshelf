@@ -5,5 +5,8 @@
   "mediaManagers.vault": "Vault",
   "libraryTypes.casts": "Casts",
   "importSources.fullimport": "Full import",
-  "feedSources.fullfeed": "Full feeds"
+  "feedSources.fullfeed": "Full feeds",
+  "problems.overrides_invalid": "The bookshop does not take this choice.",
+  "problems.overrides_invalid.profile": "The bookshop knows the profiles 1 to {max}.",
+  "problems.overrides_invalid.tags": "The bookshop takes at most {max} tags."
 }

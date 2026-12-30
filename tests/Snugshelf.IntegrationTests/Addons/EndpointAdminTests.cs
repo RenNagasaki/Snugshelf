@@ -76,7 +76,7 @@ public sealed class EndpointAdminTests(PostgresFixture postgres)
         Assert.Equal([AddonFixture.Full.Id, MissingId, AddonFixture.Old.Id, .. AddonFixtures.FirstPartyIds], list.Addons.Select(a => a.Id));
         var full = list.Addons[0];
         Assert.Equal(
-            ("1.2.0", AddonStatus.Loaded, (string?)null, true, false, "Example", "AGPL-3.0-or-later", "https://example.org/fixtures/full", ">=1.6 <2"),
+            ("1.2.0", AddonStatus.Loaded, (string?)null, true, false, "Example", "AGPL-3.0-or-later", "https://example.org/fixtures/full", ">=1.10 <2"),
             (full.Version, full.Status, full.Reason, full.Enabled, full.RestartPending, full.Publisher, full.License, full.Source, full.Contract));
         Assert.Equal(new Dictionary<string, string> { ["en"] = "Full fixture", ["de"] = "Voll-Fixture" }, full.Names);
         Assert.Equal(["img-src images.example.org"], full.CspSources);

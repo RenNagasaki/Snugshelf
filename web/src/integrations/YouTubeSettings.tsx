@@ -2,13 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
+import { isAddonOff } from '../api/problem';
 import type { components } from '../api/schema.gen';
 import { useServices } from '../app/context';
 import { Tag } from '../ui/blocks';
 import { ConfirmButton } from '../ui/ConfirmButton';
 import { CopyField, ErrorText, Notice } from '../ui/forms';
 import { IconButton } from '../ui/IconButton';
-import { isYouTubeOff } from '../youtube/model';
 
 export type YouTubeSettingsView = components['schemas']['YouTubeSettingsResponse'];
 export type YouTubeSettingsInput = components['schemas']['YouTubeSettingsInput'];
@@ -44,7 +44,7 @@ function useSaveYouTubeSettings() {
       void queries.invalidateQueries({ queryKey: ['youtube'], predicate: (q) => q.queryKey[1] !== 'settings' });
     },
     onError: (error) => {
-      if (isYouTubeOff(error)) void queries.invalidateQueries({ queryKey: youTubeSettingsKey });
+      if (isAddonOff(error)) void queries.invalidateQueries({ queryKey: youTubeSettingsKey });
     },
   });
 }
@@ -122,7 +122,7 @@ export function YouTubeSettingsCard() {
   const headingId = useId();
   // Lives here: a new client id remounts the form with the stored values.
   const [saved, setSaved] = useState(false);
-  if (settings.isPending || isYouTubeOff(settings.error)) return null;
+  if (settings.isPending || isAddonOff(settings.error)) return null;
   return (
     <section className="card youtube-settings" aria-labelledby={headingId}>
       <div className="arr-card-head">

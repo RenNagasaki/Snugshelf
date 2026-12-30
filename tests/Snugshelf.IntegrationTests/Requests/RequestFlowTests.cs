@@ -8,7 +8,6 @@ using Snugshelf.Core.Requests;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
-using Snugshelf.Integrations.Arr;
 using Snugshelf.Metadata.Discover;
 using Snugshelf.IntegrationTests.Arr;
 using Microsoft.Extensions.DependencyInjection;
@@ -87,7 +86,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
 
         // Separate 4K instance: the 4K request target decides.
         var (radarr, _) = await rig.RadarrAsync();
-        var radarr4K = await rig.InstanceAsync(ArrKind.Radarr, "radarr4k.test");
+        var radarr4K = await rig.InstanceAsync(ArrApp.Radarr, "radarr4k.test");
         var uhdTarget = await rig.TargetAsync(radarr4K, new { name = "UHD", is4K = true, isDefault = true, qualityProfileId = 9, rootFolderPath = "/movies", searchOnAdd = false });
         rig.Arr.Log.Clear();
         var separate = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(uhdUser, Movie("550", is4K: true)));
@@ -211,7 +210,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         // Season 4 exists at TMDB but not in Sonarr (TVDB numbering): the request fails and raises the admin notice.
         rig.Arr.Log.Clear();
         var unknown = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(ben, Show(false, 4)));
-        Assert.Equal((MediaRequestStatus.Failed, RequestErrors.SeasonUnknown), (unknown.Status, unknown.FailureCode));
+        Assert.Equal((MediaRequestStatus.Failed, ArrSeam.SendSeasonUnknown), (unknown.Status, unknown.FailureCode));
         Assert.Empty(rig.Writes());
         Assert.Equal([unknown.Id.ToString("D")], await rig.NoticeScopesAsync());
     }
@@ -245,7 +244,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         var (radarr, _) = await rig.RadarrAsync();
         rig.Arr.DownHosts["radarr.test"] = true;
         var failed = await RequestRig.ReadAsync<RequestView>(await rig.CreateAsync(user, Movie("603")));
-        Assert.Equal((MediaRequestStatus.Failed, RequestErrors.ArrUnreachable), (failed.Status, failed.FailureCode));
+        Assert.Equal((MediaRequestStatus.Failed, ArrSeam.SendUnreachable), (failed.Status, failed.FailureCode));
         Assert.Equal([failed.Id.ToString("D")], await rig.NoticeScopesAsync());
         Assert.Equal((HttpStatusCode.Conflict, RequestErrors.InvalidState),
             await RequestRig.ProblemAsync(await rig.AsAdminAsync(HttpMethod.Post, $"/requests/{(await rig.AddRowAsync(user, r => r.CatalogueKey = "550")).Id}/retry")));
@@ -273,7 +272,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         var user = await rig.UserAsync("ann");
         void Show(MediaRequest r, int season, MediaRequestStatus status) =>
             (r.Kind, r.CatalogueKey, r.Title, r.AlternateIds, r.Seasons, r.Status) =
-            (DiscoverKind.Show, "1399", "Game of Thrones", new() { [TransitionalCatalogue.TvdbProviderId] = "121361" }, [season], status);
+            (DiscoverKind.Show, "1399", "Game of Thrones", new() { ["tvdb"] = "121361" }, [season], status);
         var pending = await rig.AddRowAsync(user, r => Show(r, 1, MediaRequestStatus.Pending));
         var failed = await rig.AddRowAsync(user, r =>
         {
@@ -362,7 +361,7 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         var added = new DateTimeOffset(2026, 11, 1, 8, 0, 0, TimeSpan.Zero);
         await using (var db = await rig.ContextAsync())
         {
-            db.WatchlistWishes.Add(new WatchlistWish { UserId = user, Kind = DiscoverKind.Show, CatalogueProvider = TransitionalCatalogue.TmdbProviderId, CatalogueKey = "1399", Title = "Old title", AddedAt = added });
+            db.WatchlistWishes.Add(new WatchlistWish { UserId = user, Kind = DiscoverKind.Show, CatalogueProvider = "tmdb", CatalogueKey = "1399", Title = "Old title", AddedAt = added });
             await db.SaveChangesAsync(Ct);
         }
 
@@ -434,8 +433,8 @@ public sealed class RequestFlowTests(PostgresFixture postgres)
         Assert.Equal((false, false, false), await TitleAsync("movie", "603"));
 
         // A service without a target keeps the *arr backend inactive (decision 15); a 4K target of Radarr activates movies only.
-        var radarr = await rig.InstanceAsync(ArrKind.Radarr, "radarr.test");
-        await rig.InstanceAsync(ArrKind.Sonarr, "sonarr.test");
+        var radarr = await rig.InstanceAsync(ArrApp.Radarr, "radarr.test");
+        await rig.InstanceAsync(ArrApp.Sonarr, "sonarr.test");
         Assert.Equal((false, false, false), await TitleAsync("movie", "603"));
         Assert.Equal((HttpStatusCode.Conflict, CatalogueErrors.FeatureUnavailable), await RequestRig.ProblemAsync(await rig.CreateAsync(user, Movie("603"))));
         await rig.TargetAsync(radarr, new { name = "UHD", is4K = true, isDefault = true, qualityProfileId = 9, rootFolderPath = "/movies" });

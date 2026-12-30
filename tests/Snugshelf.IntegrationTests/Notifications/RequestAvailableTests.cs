@@ -65,9 +65,9 @@ public sealed class RequestAvailableTests(PostgresFixture postgres)
         var revokedRequest = await rig.AddRowAsync(revoked, r => r.Status = MediaRequestStatus.Available);
         var uhdRequest = await rig.AddRowAsync(uhd, r => { r.Status = MediaRequestStatus.Available; r.Is4K = true; });
 
-        Assert.False(await notifier.NotifyAsync(new RequestBecameAvailable(guestRequest.Id, guest, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("1"), false), Ct));
-        Assert.False(await notifier.NotifyAsync(new RequestBecameAvailable(revokedRequest.Id, revoked, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("1"), false), Ct));
-        Assert.True(await notifier.NotifyAsync(new RequestBecameAvailable(uhdRequest.Id, uhd, DiscoverKind.Movie, TransitionalCatalogue.Tmdb("1"), true), Ct));
+        Assert.False(await notifier.NotifyAsync(new RequestBecameAvailable(guestRequest.Id, guest, DiscoverKind.Movie, CatalogueId.Create("tmdb", "1"), false), Ct));
+        Assert.False(await notifier.NotifyAsync(new RequestBecameAvailable(revokedRequest.Id, revoked, DiscoverKind.Movie, CatalogueId.Create("tmdb", "1"), false), Ct));
+        Assert.True(await notifier.NotifyAsync(new RequestBecameAvailable(uhdRequest.Id, uhd, DiscoverKind.Movie, CatalogueId.Create("tmdb", "1"), true), Ct));
 
         await using var db = await rig.ContextAsync();
         var row = await db.UserNotifications.AsNoTracking().SingleAsync(Ct);

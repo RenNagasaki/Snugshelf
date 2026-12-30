@@ -1,4 +1,3 @@
-using Snugshelf.Core.Catalogue;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -278,10 +277,10 @@ public sealed class HousekeepingTests(PostgresFixture postgres)
         var library = new Library { Name = "Films", Type = VideoTypeNames.Movies, CreatedAt = h.Now };
         var item = new Item { LibraryId = library.Id, Kind = VideoKinds.Movie, Title = "A", SortTitle = "A", AddedAt = h.Now, UpdatedAt = h.Now };
         var cutoff = h.Now - HousekeepingPeriods.DiscoverPeople;
-        var stale = new Person { Name = "Stale", NameKey = "stale", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "1", CatalogueSeenAt = cutoff - Minute };
-        var recent = new Person { Name = "Recent", NameKey = "recent", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "2", CatalogueSeenAt = cutoff + Minute };
-        var credited = new Person { Name = "Credited", NameKey = "credited", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "3", CatalogueSeenAt = cutoff - TimeSpan.FromDays(100) };
-        var never = new Person { Name = "Never", NameKey = "never", ProviderId = TransitionalCatalogue.TmdbProviderId, ProviderKey = "4" };
+        var stale = new Person { Name = "Stale", NameKey = "stale", ProviderId = "tmdb", ProviderKey = "1", CatalogueSeenAt = cutoff - Minute };
+        var recent = new Person { Name = "Recent", NameKey = "recent", ProviderId = "tmdb", ProviderKey = "2", CatalogueSeenAt = cutoff + Minute };
+        var credited = new Person { Name = "Credited", NameKey = "credited", ProviderId = "tmdb", ProviderKey = "3", CatalogueSeenAt = cutoff - TimeSpan.FromDays(100) };
+        var never = new Person { Name = "Never", NameKey = "never", ProviderId = "tmdb", ProviderKey = "4" };
         await h.SeedAsync(db =>
         {
             db.Libraries.Add(library);

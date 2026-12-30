@@ -11,12 +11,15 @@ public static class ServiceRecords
     {
         ArgumentNullException.ThrowIfNull(row);
         return new(row.Id, row.Kind, row.Name, row.BaseUrl, row.Settings, ExternalServiceChange.PointsOf(row.Points),
-            !string.IsNullOrEmpty(row.SecretEncrypted), !string.IsNullOrEmpty(row.WebhookSecretHash), row.Version);
+            !string.IsNullOrEmpty(row.SecretEncrypted), !string.IsNullOrEmpty(row.WebhookSecretHash), row.Version) { CreatedAt = row.CreatedAt };
     }
 
     public static ServiceTargetRecord Of(ExternalServiceTarget target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return new(target.Id, target.ServiceId, target.ContentKind, target.Name, target.Quality, target.IsDefault, target.Settings, target.Version);
+        return new(target.Id, target.ServiceId, target.ContentKind, target.Name, target.Quality, target.IsDefault, target.Settings, target.Version)
+        {
+            CreatedAt = target.CreatedAt,
+        };
     }
 }

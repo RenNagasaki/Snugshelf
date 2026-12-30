@@ -17,7 +17,7 @@ public static class CleanupActions
 
     /// <summary>
     /// The pinned name of an action in stored columns, audit <c>Detail.action</c> and notice texts: <c>DeleteViaArr</c>
-    /// for <see cref="CleanupAction.DeleteViaManager"/> until the arr addon registers it, else the member name.
+    /// for <see cref="CleanupAction.DeleteViaManager"/> (a stored and public value that stays), else the member name.
     /// </summary>
     public static string StoredName(CleanupAction action) =>
         action == CleanupAction.DeleteViaManager ? DeleteViaArrName : action.ToString();

@@ -40,7 +40,7 @@ public static class CleanupConditionFields
     public const string Genre = "genre";
     public const string Tag = "tag";
     public const string Collection = "collection";
-    /// <summary>Whether the owning media manager monitors the item; the field name stays <c>inArrMonitored</c> until the arr addon registers it.</summary>
+    /// <summary>Whether the owning media manager monitors the item; the field name <c>inArrMonitored</c> is stored and public and stays.</summary>
     public const string ManagerMonitored = "inArrMonitored";
 
     /// <summary>Felder, die Historie auswerten: scharf erst nach <c>HistoryBaselineAt</c> (D19).</summary>

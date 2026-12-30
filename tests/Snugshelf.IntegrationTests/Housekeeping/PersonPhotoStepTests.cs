@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Snugshelf.Core.Catalogue;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Data.Lifecycle;
@@ -22,9 +21,9 @@ public sealed class PersonPhotoStepTests(PostgresFixture postgres)
         await using var h = await HousekeepingHost.StartAsync(kind, postgres);
         var store = h.Host.Services.GetRequiredService<ImageStore>();
         var day = PersonPhotoStep.MinAge;
-        var referenced = ImageStore.PersonPhotoPathFor(TransitionalCatalogue.TmdbProviderId, "/kept.jpg");
-        var orphan = ImageStore.PersonPhotoPathFor(TransitionalCatalogue.TmdbProviderId, "/orphan.jpg");
-        var young = ImageStore.PersonPhotoPathFor(TransitionalCatalogue.TmdbProviderId, "/young.jpg");
+        var referenced = ImageStore.PersonPhotoPathFor("tmdb", "/kept.jpg");
+        var orphan = ImageStore.PersonPhotoPathFor("tmdb", "/orphan.jpg");
+        var young = ImageStore.PersonPhotoPathFor("tmdb", "/young.jpg");
         var files = new Dictionary<string, (string Path, TimeSpan Age)>
         {
             ["referenced"] = (referenced, day * 3),

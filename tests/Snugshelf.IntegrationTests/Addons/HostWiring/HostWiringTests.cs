@@ -47,6 +47,7 @@ public sealed class HostWiringTests(PostgresFixture postgres)
         var user = host.AdminId;
         var id = Guid.CreateVersion7();
         var service = new ServiceInput("bookshop", "Shop", "http://shop.example.org", "{}");
+        var audit = new ServiceSecretAudit("checked", user);
         var target = new ServiceTargetInput(ServiceRules.Movie, "Target", ServiceRules.Standard, false, "{}");
         await secrets.SetAsync("kept", "value", Ct);
         List<(string Name, Func<Task> Write)> writes =
@@ -68,9 +69,11 @@ public sealed class HostWiringTests(PostgresFixture postgres)
             ("idle job", () => jobs.EnqueueIfIdleAsync("work", Ct)),
             ("notice", () => services.GetRequiredService<IAddonNotices>().RaiseAsync("wiring", cancellationToken: Ct)),
             ("service create", () => rows.CreateAsync(service, Ct)),
+            ("audited service create", () => rows.CreateAsync(service, audit, Ct)),
             ("service update", () => rows.UpdateAsync(id, service, 0, Ct)),
             ("service delete", () => rows.DeleteAsync(id, Ct)),
             ("webhook secret", () => rows.IssueWebhookSecretAsync(id, Ct)),
+            ("audited webhook secret", () => rows.IssueWebhookSecretAsync(id, audit, Ct)),
             ("target create", () => rows.CreateTargetAsync(id, target, Ct)),
             ("target update", () => rows.UpdateTargetAsync(id, id, target, 0, Ct)),
             ("target delete", () => rows.DeleteTargetAsync(id, id, Ct)),
