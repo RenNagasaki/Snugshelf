@@ -1239,16 +1239,16 @@ D179 "Changed public values".
 Items per acceptance criterion of the work package; an item is ticked when its tests are green in the origin/main pipeline
 of the merge:
 
-- [ ] Layering and names: `ArchitectureTests` (`Layering`, `MetadataProviderMentions`)
-- [ ] Contract 1.9.0 additive: `Addons.Abstractions.Tests` (`BaselineTests`), `OlderContractAddonTests`
-- [ ] API: `openapi:check`, `openapi:breaking` without an allowlist entry
-- [ ] Metadata, Discover, NFO, anime and images on the addons: `IntegrationTests/Metadata`, `Images`, unit `Addons.Tmdb.Tests`, `Addons.Nfo.Tests`
-- [ ] Key: old name, new name, `_FILE`, none, never in a log or answer: `Metadata/TmdbAddonTests` and `Addons.Tmdb.Tests`
-- [ ] A TMDB that does not answer, a slow current season, a series with 40 seasons, a redirect of the image host, a broken body: `IntegrationTests/Metadata`, `Addons.Tmdb.Tests`
-- [ ] Reserved ids and identity keys: `Addons/Loading/ReservedProviderTests`
-- [ ] Upgrade, rollback row state, upgrade again: `Addons/TmdbNfoUpgrade`
-- [ ] ADDONS.md 9.2 with TMDB off, NFO off, both off: `Addons/TmdbNfoUnavailable`
-- [ ] Views: `Views/Golden/GoldenViewTests` (only `addons-changed` and addon ids changed)
-- [ ] Build and image: `tools/verify/first-party-pack.test.mjs`, `smoke-addons.test.mjs`; `smoke:image` on amd64 and arm64 with four addons
+- [x] Layering and names: `ArchitectureTests` (`Layering`, `MetadataProviderMentions`)
+- [x] Contract 1.9.0 additive: `Addons.Abstractions.Tests` (`BaselineTests`), `OlderContractAddonTests`
+- [x] API: `openapi:check`, `openapi:breaking` without an allowlist entry
+- [x] Metadata, Discover, NFO, anime and images on the addons: `IntegrationTests/Metadata`, `Images`, unit `Addons.Tmdb.Tests`, `Addons.Nfo.Tests`
+- [x] Key: old name, new name, `_FILE`, none, never in a log or answer: `Metadata/TmdbAddonTests` and `Addons.Tmdb.Tests`
+- [x] A TMDB that does not answer, a slow current season, a series with 40 seasons, a redirect of the image host, a broken body: `IntegrationTests/Metadata`, `Addons.Tmdb.Tests`
+- [x] Reserved ids and identity keys: `Addons/Loading/ReservedProviderTests`
+- [x] Upgrade, rollback row state, upgrade again: `Addons/TmdbNfoUpgrade`
+- [x] ADDONS.md 9.2 with TMDB off, NFO off, both off: `Addons/TmdbNfoUnavailable`
+- [x] Views: `Views/Golden/GoldenViewTests` (only `addons-changed` and addon ids changed)
+- [x] Build and image: `tools/verify/first-party-pack.test.mjs`, `smoke-addons.test.mjs`; `smoke:image` on amd64 and arm64 with four addons
 - [x] By hand before the merge, on a copy of an existing `/config` with a TMDB key: the new image shows Discover with posters, title details, a person page, the current season of an anime library and a refresh without open notices; the previous image on the same copy afterwards too. Ran on 2026-12-30 over the API on a copy of a real library (Postgres, 46,075 items), outgoing traffic only to TMDB, AniList and the mapping file: all 26 lists with posters, current season 36 shows and 5 films, first load 7.9 s, 8,324 mapping pairs with the largest row at 11 KB; six refreshed titles kept ids, credits, images and children, only an empty original language was filled and one rating followed TMDB; no new notice. Previous image (built from the same source as the live one) and the new image again: the same, the two addons show as `missing` in between
-- [ ] By hand on the first `:edge`: `/admin/addons` shows four built-in addons as loaded, no open notice; Discover, one refresh per library type and the first `snugshelf.tmdb:anime-mapping` run succeed
+- [x] By hand on the first `:edge`: `/admin/addons` shows four built-in addons as loaded, no open notice; Discover, one refresh per library type and the first `snugshelf.tmdb:anime-mapping` run succeed. Ran on 2026-12-30: four addons loaded, no error in the log, no failed job; Discover lists and title details answered 200; refreshes of the movie library and both show libraries succeeded with `noProvider` 0; current season after switching the anime setting on 7.8 s, then 8 ms; first mapping run stored 8,324 pairs. Two notices `metadata.versions_unconfirmed` are open (one from before the update, one for a second copy of a film added that day), both the known behaviour of D75
