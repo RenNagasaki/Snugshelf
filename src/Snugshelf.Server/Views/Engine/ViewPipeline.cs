@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Snugshelf.Addons.Abstractions.Views;
+using Snugshelf.Core.Import.Registry;
 using Snugshelf.Metadata.Items;
 using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Appearance;
@@ -13,7 +14,7 @@ namespace Snugshelf.Server.Views.Engine;
 public sealed record ViewCall(IViewRoute Route, ViewRequest Request);
 
 /// <summary>
-/// Changes every built document or section before the engine defaults (the settings switcher gains the addon tabs).
+/// Changes every built document or section before the engine defaults (the settings switcher follows the available addons).
 /// Answers its input unchanged when it has nothing to add.
 /// </summary>
 public interface IViewDecorator
@@ -37,6 +38,7 @@ public sealed class ViewPipeline(
     ViewUrlGuard guard,
     AppearanceService appearance,
     IAddonAvailability availability,
+    IImportSourceSnapshots importSources,
     IEnumerable<IViewDecorator> decorators)
 {
     private readonly IReadOnlyList<IViewDecorator> _decorators = [.. decorators];
@@ -55,7 +57,7 @@ public sealed class ViewPipeline(
             return null;
         return new ViewCall(match.Route, new ViewRequest(user, userId, isAdmin, viewer, context.Language, context, format, parsed, match.Values)
         {
-            Addons = new ViewAddons(availability),
+            Addons = new ViewAddons(availability, importSources),
         });
     }
 

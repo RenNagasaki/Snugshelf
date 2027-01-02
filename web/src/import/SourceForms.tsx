@@ -10,12 +10,12 @@ import { isBrowsableLibrary, useLibraries, useLibraryTypes } from '../ui/librari
 import {
   draftFromSource,
   importKeys,
-  sourceTypes,
   toSourceUpdate,
   type ImportSourceView,
   type MappingDraft,
   type SourceDraft,
   type SourceLibraryView,
+  type SourceType,
 } from './model';
 
 /** Fehlercode einer API-Antwort oder `null`. */
@@ -27,12 +27,18 @@ export function errorCode(error: unknown): string | null {
  * Schritt 1 (Re-Review R-M8): Typ, Name, URL, Token → `POST /import/sources` (der Server testet dabei, D46). Danach
  * öffnet die Seite die Einstellungen der neuen Quelle (Schritt 2: Test, Bibliotheken, Pfad-Mapping, Zeitplan).
  */
-export function SourceCreateForm({ onDone }: { readonly onDone: (created: ImportSourceView | null) => void }) {
+export function SourceCreateForm({
+  types,
+  onDone,
+}: {
+  readonly types: readonly SourceType[];
+  readonly onDone: (created: ImportSourceView | null) => void;
+}) {
   const { t } = useTranslation();
   const { api } = useServices();
   const queries = useQueryClient();
   const typeId = useId();
-  const [type, setType] = useState<string>(sourceTypes[0]);
+  const [type, setType] = useState<string>(types[0] ?? '');
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [token, setToken] = useState('');
@@ -55,7 +61,7 @@ export function SourceCreateForm({ onDone }: { readonly onDone: (created: Import
       <div className="field">
         <label htmlFor={typeId}>{t('admin.import.type')}</label>
         <select id={typeId} value={type} onChange={(e) => { setType(e.target.value); }}>
-          {sourceTypes.map((s) => (
+          {types.map((s) => (
             <option key={s} value={s}>
               {t(`admin.import.types.${s}`)}
             </option>
@@ -170,7 +176,7 @@ function useSourceTest(source: ImportSourceView) {
   const { api } = useServices();
   return useQuery({
     queryKey: importKeys.test(source.id),
-    enabled: source.archivedAt === null,
+    enabled: source.archivedAt === null && source.typeAvailable,
     retry: false,
     staleTime: Infinity,
     queryFn: async () => unwrap(await api.POST('/api/v1/import/sources/{id}/test', { params: { path: { id: source.id } } })),
@@ -230,19 +236,24 @@ export function SourceSettings({ source, onSaved }: { readonly source: ImportSou
     <form className="card wide-card" onSubmit={submit} aria-label={title}>
       <h3>{title}</h3>
       {archived && <p className="hint">{t('admin.import.archivedReadonly')}</p>}
+      {!source.typeAvailable && <p className="import-warning">{t('errors.import.source_type_unavailable')}</p>}
       {!archived && (
         <>
-          <div className="import-test" role="status">
-            {test.isFetching && <span>{t('admin.import.testing')}</span>}
-            {test.data !== undefined && !test.isFetching && (
-              <span>
-                {t('admin.import.testOk', { version: test.data.version ?? '–', platform: t(`admin.import.platforms.${test.data.platform}`) })}
-              </span>
-            )}
-            {test.data?.instanceMatches === false && <span className="error">{t('admin.import.instanceChanged')}</span>}
-          </div>
-          <ErrorText error={test.error} />
-          <IconButton icon="refresh" label={t('admin.import.test')} onClick={() => void test.refetch()} disabled={test.isFetching} />
+          {source.typeAvailable && (
+            <>
+              <div className="import-test" role="status">
+                {test.isFetching && <span>{t('admin.import.testing')}</span>}
+                {test.data !== undefined && !test.isFetching && (
+                  <span>
+                    {t('admin.import.testOk', { version: test.data.version ?? '–', platform: t(`admin.import.platforms.${test.data.platform}`) })}
+                  </span>
+                )}
+                {test.data?.instanceMatches === false && <span className="error">{t('admin.import.instanceChanged')}</span>}
+              </div>
+              <ErrorText error={test.error} />
+            </>
+          )}
+          <IconButton icon="refresh" label={t('admin.import.test')} onClick={() => void test.refetch()} disabled={test.isFetching || !source.typeAvailable} />
           <Field label={t('admin.import.name')} value={draft.name} required onChange={(e) => { set({ name: e.target.value }); }} />
           <Field label={t('admin.import.url')} value={draft.url} required type="url" onChange={(e) => { set({ url: e.target.value }); }} />
           <Field label={t('admin.import.token')} value={draft.token} type="password" autoComplete="off" onChange={(e) => { set({ token: e.target.value }); }} />

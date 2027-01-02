@@ -93,6 +93,7 @@
   "view.other.self_import.intro": "Bring your own Plex data into your account: your to-watch shelf, and from a server that is set up here also playlists, watched state and ratings.",
   "view.other.self_import.hint": "The Plex sign-in runs in the browser. Confirm it there and start the import.",
   "view.other.self_import.sign_in": "Sign in to Plex",
+  "view.other.self_import.unavailable": "The import from Plex is not available right now. Try again later or ask an admin.",
   "view.other.blocked.hint": "You see no reviews or recommendations from blocked users. They are not told.",
   "view.other.blocked.empty": "You have not blocked anyone.",
   "view.other.blocked.unblock": "Unblock",

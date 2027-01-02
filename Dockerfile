@@ -27,6 +27,7 @@ COPY --from=restore-files /out/ ./
 RUN dotnet restore src/Snugshelf.Server/Snugshelf.Server.csproj --locked-mode \
  && dotnet restore src/Snugshelf.Addons.Arr/Snugshelf.Addons.Arr.csproj --locked-mode \
  && dotnet restore src/Snugshelf.Addons.Nfo/Snugshelf.Addons.Nfo.csproj --locked-mode \
+ && dotnet restore src/Snugshelf.Addons.Plex/Snugshelf.Addons.Plex.csproj --locked-mode \
  && dotnet restore src/Snugshelf.Addons.Tmdb/Snugshelf.Addons.Tmdb.csproj --locked-mode \
  && dotnet restore src/Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj --locked-mode \
  && dotnet restore src/Snugshelf.Addons.YouTube/Snugshelf.Addons.YouTube.csproj --locked-mode

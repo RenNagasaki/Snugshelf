@@ -4,7 +4,6 @@ using Snugshelf.Core.Jobs;
 using Snugshelf.Data.Lifecycle;
 using Snugshelf.Import.Export;
 using Snugshelf.Import.Matching;
-using Snugshelf.Import.Plex;
 using Snugshelf.Import.Rematch;
 using Snugshelf.Import.Runs;
 using Snugshelf.Import.Sources;
@@ -19,7 +18,6 @@ namespace Snugshelf.Import;
 /// Löschschritt liegen in <c>Data/Import</c> (Kontext und Transaktion des Aufrufers), registriert über
 /// <c>AddSnugshelfItemPurge</c> bzw. <c>CoreUserDeletionSteps</c>. Andockstellen der Pläne, hier registrieren:
 /// <list type="bullet">
-/// <item><c>m35-plex</c>: built-in import source <c>plex</c> (<c>IBuiltInImportSource</c>) in <c>Plex/</c>.</item>
 /// <item><c>m35-merge</c>: <c>IImportMatcher</c>, Job <c>import-run</c>, <c>IHistorySync</c>, Zeitplan.</item>
 /// <item><c>m35-sources</c>: Quellen-Dienst, Jobs <c>import-purge</c>, <c>cleanup-import-orphans</c>, <c>rebuild-playcounts</c>, Export.</item>
 /// <item><c>m35-rematch</c> (Welle 2): Job <c>import-rematch</c>, Abo auf <c>ItemIdentityChanged</c>.</item>
@@ -48,7 +46,6 @@ public static class ImportModule
         services.AddSingleton<ImportSourceService>();
         services.AddSingleton<IJobHandler, RebuildPlayCountsJobHandler>();
         services.AddSingleton<ISourceInstanceGuard, SourceInstanceGuard>();
-        services.AddSnugshelfPlexSource();
         services.AddSnugshelfTestImportSource();
         services.AddSingleton<UserExporter>();
         // m35-rematch: Job import-rematch, Abo auf ItemIdentityChanged, manuelle Zuordnung.

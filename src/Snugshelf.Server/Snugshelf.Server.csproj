@@ -61,6 +61,7 @@
   <ItemGroup>
     <FirstPartyAddon Include="../Snugshelf.Addons.Arr/Snugshelf.Addons.Arr.csproj" />
     <FirstPartyAddon Include="../Snugshelf.Addons.Nfo/Snugshelf.Addons.Nfo.csproj" />
+    <FirstPartyAddon Include="../Snugshelf.Addons.Plex/Snugshelf.Addons.Plex.csproj" />
     <FirstPartyAddon Include="../Snugshelf.Addons.Tmdb/Snugshelf.Addons.Tmdb.csproj" />
     <FirstPartyAddon Include="../Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj" />
     <FirstPartyAddon Include="../Snugshelf.Addons.YouTube/Snugshelf.Addons.YouTube.csproj" />

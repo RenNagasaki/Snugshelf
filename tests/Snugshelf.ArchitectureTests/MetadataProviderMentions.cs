@@ -49,10 +49,10 @@ public sealed partial class MetadataProviderMentions
             "src/Snugshelf.Core/Metadata/Providers/ReservedProviders.cs",
             "src/Snugshelf.Server/Addons/Loading/AddonSettingFallbacks.cs",
         ],
-        ["the *arr addon and the Plex code"] =
+        ["the *arr addon and the Plex addon"] =
         [
             "src/Snugshelf.Addons.Arr/",
-            "src/Snugshelf.Import/Plex/",
+            "src/Snugshelf.Addons.Plex/",
         ],
         ["OpenAPI descriptions and examples"] =
         [

@@ -14,6 +14,7 @@ using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.LibraryTypes.Video;
+using Snugshelf.Server.Tests;
 
 namespace Snugshelf.IntegrationTests.Import;
 
@@ -21,7 +22,7 @@ namespace Snugshelf.IntegrationTests.Import;
 /// Self-import of an addon type (decision 5 of plan <c>m8-ext-import-feeds</c>): <c>/self-import/{type}/...</c> with
 /// <c>org.example.full:fullimport</c> as a URL-encoded route value, the watchlist wish keyed by the addon's catalogue
 /// provider <c>bookdb</c> (decision 18), 409 <c>import.source_type_unavailable</c> for a start and a queued job once the
-/// addon is disabled; and the watchlist matching local items only through each library's identity keys. Both providers.
+/// addon is disabled, 429 <c>import.source_rate_limited</c> while the source refuses; and the watchlist matching local items only through each library's identity keys. Both providers.
 /// </summary>
 public sealed class SelfImportAddonTypeTests(PostgresFixture postgres)
 {
@@ -118,6 +119,52 @@ public sealed class SelfImportAddonTypeTests(PostgresFixture postgres)
         Assert.Null(sessions.Peek(user, FullType, queuedToken));
         await using var db = await host.ContextAsync();
         Assert.False(await db.WatchlistWishes.AnyAsync(Ct));
+    }
+
+    private static async Task<(HttpStatusCode Status, string Code, string? Detail)> ProblemInAsync(ItemHost host, HttpMethod method, string route, string language)
+    {
+        using var request = new HttpRequestMessage(method, "/api/v1" + route);
+        request.Headers.Authorization = TestAuth.Admin(host.AdminId);
+        request.Headers.AcceptLanguage.ParseAdd(language);
+        using var response = await host.Client.SendAsync(request, Ct);
+        var problem = JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
+        return (response.StatusCode, (string)problem["code"]!, (string?)problem["detail"]);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_source_that_refuses_for_too_many_requests_answers_429_and_fails_the_job_with_its_code(DatabaseKind kind)
+    {
+        const string RateLimited = "import.source_rate_limited";
+        await using var host = await StartAsync(kind, postgres);
+        var session = await SignInAsync(host);
+        var pin = await host.ReadAsync<JsonObject>(await host.SendAsync(HttpMethod.Post, $"{Route}/pins"));
+        (HttpMethod Method, string Route)[] calls =
+        [
+            (HttpMethod.Post, $"{Route}/pins"),
+            (HttpMethod.Get, $"{Route}/pins/{pin["pinId"]}"),
+            (HttpMethod.Get, $"{Route}/sessions/{session}/servers"),
+        ];
+
+        await host.SwitchAsync("fullimport-rate-limited");
+        foreach (var (method, route) in calls)
+        {
+            Assert.Equal((HttpStatusCode.TooManyRequests, RateLimited, "Die Quelle lehnt weitere Anfragen vorerst ab. Versuch es in ein paar Minuten noch einmal."),
+                await ProblemInAsync(host, method, route, "de"));
+            Assert.Equal((HttpStatusCode.TooManyRequests, RateLimited, "The source refuses further requests for now. Try again in a few minutes."),
+                await ProblemInAsync(host, method, route, "en"));
+        }
+        var accepted = await host.ReadAsync<JsonObject>(
+            await host.SendAsync(HttpMethod.Post, $"{Route}/jobs", new { session, parts = new[] { "watchlist" } }), HttpStatusCode.Accepted);
+        var jobId = Guid.Parse((string)accepted["jobId"]!);
+        await host.WaitForJobAsync(jobId, JobState.Failed);
+        var job = await host.ReadAsync<JsonObject>(await host.SendAsync(HttpMethod.Get, $"/self-import/jobs/{jobId}"));
+        Assert.Equal(("failed", RateLimited), ((string?)job["state"], (string?)job["errorCode"]));
+
+        await host.SwitchAsync("fullimport-unreachable");
+        await host.SwitchAsync("fullimport-rate-limited", on: false);
+        Assert.Equal((HttpStatusCode.BadGateway, "import.source_unreachable", "The source is not answering right now. Try again later."),
+            await ProblemInAsync(host, HttpMethod.Post, $"{Route}/pins", "en"));
     }
 
     [Theory]

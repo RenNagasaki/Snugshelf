@@ -121,7 +121,8 @@ public sealed record VaultFile(
 /// member to mode; the whole set is replaced). <see cref="Throw"/> throws, <see cref="Slow"/> waits on the injected clock past
 /// the host's limit (asynchronous members only), <see cref="BadKey"/> returns an invalid value (an invalid key where the member
 /// returns one), <see cref="AfterPrefix"/> plus a number of seconds waits that long on the injected clock and then answers
-/// normally. <see cref="BadEngine"/> (only <c>fullfeed.play</c>) returns an engine the manifest does not declare,
+/// normally, <see cref="EachPrefix"/> (only <see cref="FullImportSource.Lists"/>) waits that long before every element and
+/// before the end of the list. <see cref="BadEngine"/> (only <c>fullfeed.play</c>) returns an engine the manifest does not declare,
 /// <see cref="Invalid"/> (only <c>fullfeed.resolve</c>) returns <c>Invalid("bad-input")</c>. Kept in memory, so a restart
 /// clears them.
 /// </summary>
@@ -134,6 +135,7 @@ public sealed class ServiceModes
     public const string Invalid = "invalid";
 
     public const string AfterPrefix = "after:";
+    public const string EachPrefix = "each:";
 
     /// <summary>An entry or file key outside the contract's key rule.</summary>
     public const string InvalidKey = "bad key!";
@@ -166,11 +168,13 @@ public sealed class ServiceModes
 
     /// <summary>Whether <paramref name="mode"/> may be set on <paramref name="member"/>.</summary>
     public static bool Allows(string member, string mode) =>
-        Members.Contains(member) && (ModeNames.Contains(mode) || Delay(mode) is not null) && (!OnlyFor.TryGetValue(mode, out var only) || only == member);
+        Members.Contains(member)
+        && (ModeNames.Contains(mode) || Delay(mode, AfterPrefix) is not null || (Delay(mode, EachPrefix) is not null && FullImportSource.Lists.Contains(member)))
+        && (!OnlyFor.TryGetValue(mode, out var only) || only == member);
 
-    private static TimeSpan? Delay(string? mode) =>
-        mode?.StartsWith(AfterPrefix, StringComparison.Ordinal) == true
-        && int.TryParse(mode.AsSpan(AfterPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
+    private static TimeSpan? Delay(string? mode, string prefix) =>
+        mode?.StartsWith(prefix, StringComparison.Ordinal) == true
+        && int.TryParse(mode.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
             ? TimeSpan.FromSeconds(seconds)
             : null;
 
@@ -203,7 +207,7 @@ public sealed class ServiceModes
             case Slow:
                 await Task.Delay(SlowDelay, time, cancellationToken);
                 return null;
-            case { } mode when Delay(mode) is { } delay:
+            case { } mode when (Delay(mode, AfterPrefix) ?? Delay(mode, EachPrefix)) is { } delay:
                 await Task.Delay(delay, time, cancellationToken);
                 return null;
             case { } mode:
@@ -212,6 +216,10 @@ public sealed class ServiceModes
                 return null;
         }
     }
+
+    /// <summary>The wait of <see cref="EachPrefix"/> after an element of a list, read anew each time.</summary>
+    public Task PaceAsync(string member, TimeProvider time, CancellationToken cancellationToken) =>
+        Delay(_modes.GetValueOrDefault(member), EachPrefix) is { } delay ? Task.Delay(delay, time, cancellationToken) : Task.CompletedTask;
 
     /// <summary>Applies the mode of a synchronous member (<see cref="Slow"/> has no effect); <c>true</c> for an invalid value.</summary>
     public bool Behave(string member) => _modes.GetValueOrDefault(member) switch

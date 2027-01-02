@@ -14,7 +14,7 @@ export const json = (body: unknown, status = 200) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 export const problem = (code: string, status: number) => json({ status, code, title: code }, status);
 
-export type Handler = (request: Request, body: unknown) => Response | undefined;
+export type Handler = (request: Request, body: unknown) => Response | Promise<Response> | undefined;
 
 export interface Call {
   readonly method: string;
@@ -29,6 +29,12 @@ export const users = [
 ];
 export const libraries = [{ id: 'lib-1', name: 'Movies', type: 'movies', deletingAt: null }, { id: 'lib-2', name: 'Shows', type: 'shows', deletingAt: null }];
 
+/** Answers of a server with the Plex addon loaded. */
+export const selfImportTypes = [{ type: 'plex', addonId: 'snugshelf.plex', labelKey: 'types.plex' }];
+export const sourceTypes = [{ type: 'plex', addonId: 'snugshelf.plex', labelKey: 'types.plex', capabilities: ['selfImport'] }];
+
+const signedIn = { status: 'signedIn', userId: 'u1', role: 'admin', deviceId: 'd1' } as const;
+
 /** Gemockte API: Handler je Aufruf, sonst Benutzer und Bibliotheken, sonst 501 wie heute der Server. */
 export function setup(handler: Handler, ui: ReactNode) {
   const calls: Call[] = [];
@@ -38,10 +44,12 @@ export function setup(handler: Handler, ui: ReactNode) {
     const text = request.method === 'GET' ? '' : await request.text();
     const body: unknown = text === '' ? undefined : JSON.parse(text);
     calls.push({ method: request.method, path: url.pathname, search: url.search, body });
-    const answer = handler(request, body);
+    const answer = await handler(request, body);
     if (answer !== undefined) return answer;
     if (url.pathname === '/api/v1/users') return json(users);
     if (url.pathname === '/api/v1/libraries') return json(libraries);
+    if (url.pathname === '/api/v1/self-import/types') return json(selfImportTypes);
+    if (url.pathname === '/api/v1/import/source-types') return json(sourceTypes);
     return problem('request.not_implemented', 501);
   };
   const events = {
@@ -50,10 +58,10 @@ export function setup(handler: Handler, ui: ReactNode) {
       return () => listeners.delete(listener);
     },
   } as unknown as EventHub;
-  const services: AppServices = { baseUrl: '', session: {} as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events };
+  const services: AppServices = { baseUrl: '', session: { subscribe: () => () => undefined, getState: () => signedIn } as unknown as AuthSession, api: createApiClient({ baseUrl: 'http://test', fetch: withLibraryTypes(fetch) }), events };
   render(
     <ServicesProvider services={services}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })}>{ui}</QueryClientProvider>
     </ServicesProvider>,
   );
   const send = (type: string, data: unknown) => {

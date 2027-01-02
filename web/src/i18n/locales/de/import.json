@@ -10,6 +10,7 @@
       "sources": "Import-Quellen",
       "none": "Noch keine Import-Quellen.",
       "add": "Quelle hinzufügen",
+      "addUnavailable": "Das Addon für Plex ist deaktiviert oder fehlt. Aktiviere es unter Addons, um eine Quelle hinzuzufügen.",
       "create": "Import-Quelle hinzufügen",
       "createHint": "Schritt 1: Beim Hinzufügen wird der Server getestet. Danach Bibliotheken, Pfade und Zeitplan zuordnen.",
       "createSubmit": "Testen und hinzufügen",
@@ -26,6 +27,7 @@
       "status": "Status",
       "actions": "Aktionen",
       "active": "Aktiv",
+      "unavailable": "Nicht verfügbar",
       "archivedSince": "Archiviert seit {{date}}",
       "lastRun": "Letzter Lauf",
       "lastSuccess": "Zuletzt erfolgreich: {{date}}",
@@ -273,6 +275,7 @@
       "source_unreachable": "Die Quelle ist nicht erreichbar. Prüfe die Adresse.",
       "source_unauthorized": "Die Quelle lehnt die Zugangsdaten ab. Prüfe das Token.",
       "source_bad_response": "Die Quelle hat unerwartet geantwortet. Läuft unter der Adresse der richtige Server?",
+      "source_rate_limited": "Die Quelle lehnt weitere Anfragen vorerst ab. Versuch es in ein paar Minuten noch einmal.",
       "source_exists": "Für diesen Server gibt es schon eine Quelle.",
       "source_archived": "Die Quelle ist archiviert. Reaktiviere sie, statt sie neu anzulegen.",
       "source_archived_readonly": "Bei einer archivierten Quelle lassen sich nur Pfad-Mapping und Bibliotheks-Zuordnung ändern.",
@@ -298,7 +301,13 @@
       "source_item_not_found": "Das Quell-Item gibt es in dieser Quelle nicht.",
       "assignments_skipped": "Einige Zuordnungen wurden übersprungen, weil sich das Item seitdem geändert hat.",
       "account_not_found": "Die Quelle meldet diesen Account nicht.",
-      "account_mapped": "Der Account ist schon einem Benutzer zugeordnet."
+      "account_mapped": "Der Account ist schon einem Benutzer zugeordnet.",
+      "sign_in_expired": "Die Anmeldung ist abgelaufen. Melde dich erneut an.",
+      "sign_in_not_found": "Die Anmeldung ist unbekannt oder abgelaufen. Melde dich erneut an.",
+      "server_not_configured": "Playlists, Gesehen-Status und Bewertungen brauchen einen Server, der hier als Import-Quelle eingerichtet ist.",
+      "account_mapped_elsewhere": "Dieser Account der Quelle ist hier schon einem anderen Benutzer zugeordnet. Frag einen Admin.",
+      "account_skipped": "Ein Admin hat diesen Account der Quelle vom Import ausgenommen.",
+      "account_not_on_server": "Der Server führt deinen Account nicht."
     },
     "plex": {
       "rate_limited": "Plex lehnt weitere Anfragen vorerst ab. Versuch es in ein paar Minuten noch einmal.",
@@ -313,6 +322,7 @@
   "selfImport": {
     "title": "Von Plex übernehmen",
     "intro": "Hol deine eigenen Plex-Daten in dein Konto: dein Merkregal und von einem hier eingerichteten Server auch Playlists, Gesehen-Status und Bewertungen. Die Anmeldedaten bleiben auf dem Server und werden nach dem Import vergessen.",
+    "unavailable": "Der Import von Plex ist gerade nicht verfügbar. Versuch es später noch einmal oder frag einen Admin.",
     "signInTitle": "Bei Plex anmelden",
     "signInHint": "Eine Plex-Seite öffnet sich. Bestätige dort die Anmeldung und komm hierher zurück.",
     "signIn": "Bei Plex anmelden",

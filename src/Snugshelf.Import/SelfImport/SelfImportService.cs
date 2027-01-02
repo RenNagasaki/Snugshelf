@@ -13,6 +13,12 @@ using Snugshelf.Import.Registries;
 
 namespace Snugshelf.Import.SelfImport;
 
+/// <summary>
+/// A type of <c>GET /self-import/types</c>: the stored <see cref="Type"/>, the addon that registers it and the WebUI label
+/// key (<see cref="ReservedImportSources.LabelKey"/>).
+/// </summary>
+public sealed record SelfImportTypeView(string Type, string AddonId, string LabelKey);
+
 /// <summary><c>POST /self-import/{type}/pins</c>: open the <see cref="AuthUrl"/>, then poll the PIN.</summary>
 public sealed record SelfImportPinView(string PinId, string Code, Uri AuthUrl, DateTimeOffset ExpiresAt);
 
@@ -69,6 +75,17 @@ public sealed class SelfImportService(
     SelfImportSessions sessions,
     IJobScheduler scheduler)
 {
+    /// <summary>The types available now with the self-import capability, in registry order; empty when there is none.</summary>
+    public async Task<IReadOnlyList<SelfImportTypeView>> ListTypesAsync(CancellationToken cancellationToken)
+    {
+        var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
+        return
+        [
+            .. registry.Available(snapshot).Where(i => i.Has(ImportSourceCapabilities.SelfImport))
+                .Select(i => new SelfImportTypeView(i.Type, i.AddonId, ReservedImportSources.LabelKey(i))),
+        ];
+    }
+
     public async Task<SelfImportResult<SelfImportPinView>> CreatePinAsync(Guid userId, string type, CancellationToken cancellationToken)
     {
         if (await SourceAsync(type, cancellationToken).ConfigureAwait(false) is not { } source)
@@ -91,7 +108,7 @@ public sealed class SelfImportService(
         if (await SourceAsync(type, cancellationToken).ConfigureAwait(false) is not { } source)
             return UnknownType<SelfImportPinStatus>(type);
         if (!sessions.OwnsPin(userId, type, pinId))
-            return SelfImportResult<SelfImportPinStatus>.Fail(StatusCodes.Status404NotFound, SelfImportErrors.SessionNotFound, "Unknown or expired sign-in.");
+            return SelfImportResult<SelfImportPinStatus>.Fail(StatusCodes.Status404NotFound, SelfImportErrors.SignInNotFound, "Unknown or expired sign-in.");
         try
         {
             var check = await source.CheckPinAsync(pinId, cancellationToken).ConfigureAwait(false);
@@ -119,7 +136,7 @@ public sealed class SelfImportService(
         if (await SourceAsync(type, cancellationToken).ConfigureAwait(false) is not { } source)
             return UnknownType<IReadOnlyList<SelfImportServerView>>(type);
         if (sessions.Peek(userId, type, session) is not { } token)
-            return TokenExpired<IReadOnlyList<SelfImportServerView>>();
+            return SignInExpired<IReadOnlyList<SelfImportServerView>>();
         try
         {
             var servers = await source.GetServersAsync(token, cancellationToken).ConfigureAwait(false);
@@ -139,16 +156,16 @@ public sealed class SelfImportService(
 
     /// <summary>
     /// Starts the job: parts required; anything but the watchlist needs a configured server (400
-    /// <see cref="SelfImportErrors.ServerNotConfigured"/>). A registered self-import type that is not available now is 409
-    /// <see cref="ImportErrors.SourceTypeUnavailable"/> (ADDONS.md 9.2). The token moves to a new one-time id, so a session
-    /// starts one job.
+    /// <see cref="SelfImportErrors.ServerNotConfigured"/>). A registered self-import type that is not available now, and a
+    /// reserved type whose addon did not load at this start, is 409 <see cref="ImportErrors.SourceTypeUnavailable"/>
+    /// (ADDONS.md 9.2). The token moves to a new one-time id, so a session starts one job.
     /// </summary>
     public async Task<SelfImportResult<SelfImportStarted>> StartAsync(Guid userId, string type, SelfImportStart request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (await SourceAsync(type, cancellationToken).ConfigureAwait(false) is null)
         {
-            return registry.Find(type) is { } info && info.Has(ImportSourceCapabilities.SelfImport)
+            return registry.Find(type)?.Has(ImportSourceCapabilities.SelfImport) ?? ReservedImportSources.IsReserved(type)
                 ? SelfImportResult<SelfImportStarted>.Fail(StatusCodes.Status409Conflict, ImportErrors.SourceTypeUnavailable,
                     $"The self-import type '{type}' is not available now.")
                 : UnknownType<SelfImportStarted>(type);
@@ -158,7 +175,7 @@ public sealed class SelfImportService(
             return SelfImportResult<SelfImportStarted>.Fail(StatusCodes.Status400BadRequest, ImportSourceService.BadRequestCode, "Choose at least one part.",
                 ProblemText.Of("problems.request.invalid.import_self_parts"));
         if (string.IsNullOrEmpty(request.Session) || sessions.Peek(userId, type, request.Session) is null)
-            return TokenExpired<SelfImportStarted>();
+            return SignInExpired<SelfImportStarted>();
         Guid? sourceId = null;
         if (parts.Any(p => p != SelfImportPart.Watchlist))
         {
@@ -169,7 +186,7 @@ public sealed class SelfImportService(
             sourceId = id;
         }
         if (sessions.Move(userId, type, request.Session) is not { } tokenId)
-            return TokenExpired<SelfImportStarted>();
+            return SignInExpired<SelfImportStarted>();
         var parameters = new ImportRunJobParameters(DryRun: false, Watchlist: false,
             Self: new SelfImportJobParameters(userId, type, tokenId, parts, sourceId is null ? null : request.MachineIdentifier));
         var job = await scheduler.EnqueueAsync(JobRequest.Create(JobKinds.ImportRun, sourceId is null ? null : JobTargetTypes.ImportSource, sourceId, parameters),
@@ -245,9 +262,9 @@ public sealed class SelfImportService(
     private static SelfImportResult<T> UnknownType<T>(string type)
         where T : class => SelfImportResult<T>.Fail(StatusCodes.Status404NotFound, ImportErrors.SourceTypeUnknown, $"No self-import for type '{type}'.");
 
-    private static SelfImportResult<T> TokenExpired<T>()
-        where T : class => SelfImportResult<T>.Fail(StatusCodes.Status400BadRequest, SelfImportErrors.TokenExpired, "The sign-in expired; sign in again.");
+    private static SelfImportResult<T> SignInExpired<T>()
+        where T : class => SelfImportResult<T>.Fail(StatusCodes.Status400BadRequest, SelfImportErrors.SignInExpired, "The sign-in expired; sign in again.");
 
     private static SelfImportResult<T> Unavailable<T>(SourceUnavailableException e)
-        where T : class => SelfImportResult<T>.Fail(e.Code == SelfImportErrors.RateLimited ? StatusCodes.Status429TooManyRequests : StatusCodes.Status502BadGateway, e.Code, e.Message);
+        where T : class => SelfImportResult<T>.Fail(e.Code == ImportErrors.SourceRateLimited ? StatusCodes.Status429TooManyRequests : StatusCodes.Status502BadGateway, e.Code, e.Message);
 }

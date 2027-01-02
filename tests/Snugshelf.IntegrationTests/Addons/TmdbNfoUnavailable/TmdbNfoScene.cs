@@ -11,8 +11,6 @@ using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Metadata;
 using Snugshelf.Core.Requests;
 using Snugshelf.Import;
-using Snugshelf.Import.Plex;
-using Snugshelf.Import.Tests.Plex;
 using Snugshelf.Integrations.Sync;
 using Snugshelf.IntegrationTests.Arr;
 using Snugshelf.IntegrationTests.Browse;
@@ -26,6 +24,7 @@ using Snugshelf.Metadata.Images;
 using Snugshelf.Metadata.Refresh;
 using Snugshelf.Scanning;
 using Snugshelf.Scanning.Probing;
+using Snugshelf.Tests.Shared.Plex;
 
 namespace Snugshelf.IntegrationTests.Addons.TmdbNfoUnavailable;
 
@@ -149,7 +148,7 @@ internal sealed class TmdbNfoScene : IAsyncDisposable
         services.AddSingleton<IMediaProbe>(new FakeProbe());
         FakeProviders.Use(services, web);
         services.UseArr(arr);
-        services.AddHttpClient(Snugshelf.Import.Plex.PlexSource.HttpClientName).ConfigurePrimaryHttpMessageHandler(plex.Server.CreateHandler);
+        PlexSeams.Use(services, plex.Server.CreateHandler);
         // The hosted loops never run on their own: a test calls the sync itself.
         services.Configure<ArrLibrarySyncOptions>(o => o.PollInterval = TimeSpan.FromDays(40));
         services.Configure<RequestSyncOptions>(o => o.PollInterval = TimeSpan.FromDays(40));
@@ -409,7 +408,7 @@ internal sealed class TmdbNfoScene : IAsyncDisposable
     private async Task AddPlexAsync()
     {
         var source = await Host.ReadAsync<ImportSourceView>(await Host.SendAsync(HttpMethod.Post, "/import/sources",
-            new ImportSourceCreate(Snugshelf.Import.Plex.PlexSource.Type, "Plex", PlexFakeServer.Url.ToString(), PlexScenario.OwnerToken,
+            new ImportSourceCreate(PlexSeams.Type, "Plex", PlexFakeServer.Url.ToString(), PlexScenario.OwnerToken,
                 Libraries: [new ImportSourceLibraryView("1", Movies), new ImportSourceLibraryView("2", Shows), new ImportSourceLibraryView("3", Series)])),
             HttpStatusCode.Created);
         PlexSource = source.Id;

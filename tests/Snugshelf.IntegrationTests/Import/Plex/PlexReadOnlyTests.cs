@@ -5,9 +5,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
-using Snugshelf.Import.Tests.Plex;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Tests.Shared.Plex;
 
 namespace Snugshelf.IntegrationTests.Import.Plex;
 

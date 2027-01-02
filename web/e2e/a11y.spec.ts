@@ -198,6 +198,27 @@ test("Feedback I pages", async ({ browser }) => {
     ]) {
       await expectPage(page, path);
     }
+    await page.goto("account/plex");
+    const signIn = page.getByRole("button", { name: "Sign in to Plex" });
+    const selfImport = page.getByRole("link", { name: "Import from Plex" });
+    await expect(signIn).toBeVisible();
+    await expect(selfImport).toBeVisible();
+    await expectNoAxeViolations(page);
+    // The addon stays on, other specs use the same server: only this page gets the answer of a server without it.
+    const selfImportTypes = "**/api/v1/self-import/types";
+    await page.route(selfImportTypes, (route) => route.fulfill({ json: [] }));
+    await page.reload();
+    await expect(
+      page.getByText("The import from Plex is not available right now."),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "Settings" }),
+    ).toBeVisible();
+    await expect(selfImport).toBeHidden();
+    await expect(signIn).toBeHidden();
+    await expectNoAxeViolations(page);
+    await page.unroute(selfImportTypes);
+
     await page.goto(`library/${movie.libraryId}/browse`);
     await expect(
       page.getByRole("group", { name: "List" }).getByRole("button").first(),

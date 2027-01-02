@@ -77,7 +77,7 @@ PlayEvent (Id, UserId, ItemId?, PlayedAt, DurationTicks?, Origin=Session|Import|
 
 ```
 ImportSource (Id, Type, Name, SourceInstanceKey, ConfigEncrypted?, PathMappings JSON, Platform=Posix|Windows|MacOs (from `TestAsync`, for path normalization without a source), Schedule?,
-              ParallelMode, MaxImportAgeHours (default 6), LastRunAt, LastSuccessAt, ArchivedAt?)   `Type` up to 200 characters (built-in `plex`, `test`; addon types `<addonId>:<name>`; migration `WidenImportSourceType`, D171, 32 before), archived instead of deleted (D44), unique `(Type, SourceInstanceKey)` across all sources, archived ones included, reactivate through it (D46), FK `PlayEvent.ImportSourceId` with `RESTRICT`
+              ParallelMode, MaxImportAgeHours (default 6), LastRunAt, LastSuccessAt, ArchivedAt?)   `Type` up to 200 characters (`plex` of the addon `snugshelf.plex`, built-in `test`; other addon types `<addonId>:<name>`; migration `WidenImportSourceType`, D171, 32 before), archived instead of deleted (D44), unique `(Type, SourceInstanceKey)` across all sources, archived ones included, reactivate through it (D46), FK `PlayEvent.ImportSourceId` with `RESTRICT`
 ImportSourceLibrary (ImportSourceId, LibraryId, SourceLibraryKey)   Library assignment, own table, unique (ImportSourceId, SourceLibraryKey): one source library -> exactly one library, several source libraries may point to the same one. FK `LibraryId` `CASCADE`
 ImportAccountMap (ImportSourceId, SourceAccountKey, UserId?)        null = skip account
 ImportSourceItem (Id, ImportSourceId, SourceItemKey, SourceLibraryKey, Kind, ItemId?, Status=Matched|Unmatched|Conflict, MatchedBy=Auto|Manual,
@@ -262,7 +262,7 @@ snugshelf_restore_pending (State, ArchivedAt, KeepLogins, PreRestoreArchive?, Cr
 User + AvatarFile? (file name below `/config/avatars`, deleted after the commit of a user deletion), NotificationPrefs? (JSON `{ "off": [kinds] }`, null = every kind on; unlimited text since migration `WiderAddonKeys`, D168 (10), 2000 characters before; kinds of addons not available now stay stored)
 Appearance + LogoFile?, LogoAspect? (server logo below `/config/avatars`, width / height)
 ServerSettings + YouTubeOAuthClientId?, YouTubeOAuthClientSecretEncrypted? (Data Protection purpose `youtube-oauth`; read only by the data copy since D178, kept for a rollback of the image; `YouTubeApiKeyEncrypted` dropped with D164),
-                 PlexClientIdentifier? (set once on first use, conditional update), EpisodeAirCheckedThrough? (date the job `episode-air-check` covered)
+                 PlexClientIdentifier? (read only by the data copy into the store of `snugshelf.plex` since D181, kept for an image rollback, dropped later), EpisodeAirCheckedThrough? (date the job `episode-air-check` covered)
 Invitation + PresetName?, PresetAvatarFile?, ImportSourceId? (FK `SET NULL`), SourceAccountKey? (Plex account the invitation takes over)
 Playlist + ImportKey? (source playlist of the own Plex import, unique `(UserId, ImportKey)` when set)
 Collection + Kind=Provider|Manual|Smart (default and existing rows Provider; `Tmdb` before D166), ProviderId? + ProviderKey? (`tmdb` and the TMDB collection id; NFO sets without both, found by `NameKey`), OwnerUserId? (null = shared, FK `CASCADE`), LibraryId? (required for Manual/Smart, FK `CASCADE`),

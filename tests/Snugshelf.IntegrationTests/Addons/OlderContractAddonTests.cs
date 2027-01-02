@@ -7,12 +7,16 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Snugshelf.Addons.Abstractions.Imports;
 using Snugshelf.Addons.Abstractions.Managers;
 using Snugshelf.Addons.Abstractions.Requests;
 using Snugshelf.Addons.Abstractions.Services;
 using Snugshelf.Cleanup.Managers;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Import;
+using Snugshelf.Core.Import.Registry;
+using Snugshelf.Import.Registries;
 using Snugshelf.IntegrationTests.Addons.FirstParty;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
@@ -29,7 +33,8 @@ namespace Snugshelf.IntegrationTests.Addons;
 /// Addons built for older contracts on this server. 1.8: the FirstParty fixture with its catalogue provider <c>shelfdb</c>, whose
 /// assembly references the contract as 1.8.0.0 and names none of the members 1.9 added. 1.9: <see cref="RegistryCaseAddon"/> with a
 /// request backend and a media manager, whose assembly references the contract as 1.9.0.0 and whose types call none of the members
-/// 1.10 added. Both providers.
+/// 1.10 added. 1.10: <see cref="ImportCaseAddon"/> with an import source whose outage names a code only, the constructor before the
+/// reasons of 1.11. Both providers.
 /// </summary>
 public sealed class OlderContractAddonTests(PostgresFixture postgres)
 {
@@ -140,9 +145,54 @@ public sealed class OlderContractAddonTests(PostgresFixture postgres)
         Assert.False(await context.AdminNotices.AnyAsync(n => n.Code == AddonErrors.HandlerFailed, Ct));
     }
 
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task An_import_addon_built_for_1_10_loads_and_its_outage_without_a_reason_keeps_its_own_code(DatabaseKind kind)
+    {
+        const string Id = "org.example.older";
+        var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        var folder = AddonFixtures.Folder(db, new AddonFixture(AppContext.BaseDirectory, Id, "1.0.0"));
+        Directory.CreateDirectory(Path.Combine(folder, "translations"));
+        var assembly = Path.Combine(folder, "Snugshelf.IntegrationTests.dll");
+        await File.WriteAllBytesAsync(assembly,
+            ReferencingContract(await File.ReadAllBytesAsync(typeof(ImportCaseAddon).Assembly.Location, Ct), new Version(1, 10, 0, 0)), Ct);
+        await File.WriteAllTextAsync(Path.Combine(folder, "translations", "en.json"), "{\"importSources.shop\":\"Shop\"}", Ct);
+        await File.WriteAllTextAsync(Path.Combine(folder, ImportCaseSpec.FileName),
+            JsonSerializer.Serialize(new ImportCaseSpec(["shop"], ["shop"]), ImportCaseSpec.Json), Ct);
+        await File.WriteAllTextAsync(Path.Combine(folder, ImportCaseSpec.ModeFile), ImportCaseModes.Own, Ct);
+        await File.WriteAllTextAsync(Path.Combine(folder, "addon.json"), new JsonObject
+        {
+            ["id"] = Id,
+            ["version"] = "1.0.0",
+            ["contract"] = ">=1.10 <2",
+            ["entry"] = new JsonObject { ["assembly"] = "Snugshelf.IntegrationTests.dll", ["type"] = typeof(ImportCaseAddon).FullName },
+            ["license"] = "MIT",
+            ["names"] = new JsonObject { ["en"] = "Older" },
+            ["contributes"] = new JsonObject { ["importSources"] = new JsonArray("shop") },
+        }.ToJsonString(), Ct);
+        await AddonFixtures.AddStateAsync(db, Id, "1.0.0");
+        Assert.Equal(new Version(1, 10, 0, 0), ReadContractUse(assembly).Contract);
+        var used = ContractMembersUsedBy(assembly, typeof(ImportCaseAddon), typeof(ImportCaseSource<>));
+        Assert.Equal([".ctor(String)"], used.Where(u => u.Type == nameof(ImportSourceUnavailableException)).Select(u => u.Member));
+
+        await using var host = await AddonFixtures.StartAsync(db);
+
+        var state = await AddonFixtures.StateAsync(db, Id);
+        Assert.Equal((AddonStatus.Loaded, null), (state.Status, state.Reason));
+        var snapshot = await host.Host.Services.GetRequiredService<IImportSourceSnapshots>().TakeAsync(Ct);
+        Assert.True(host.Host.Services.GetRequiredService<IImportSources>().TryGet($"{Id}:shop", snapshot, out var handle));
+        var connection = new SourceConnection(new Uri("http://shop.example.org"), "token");
+        var test = await Assert.ThrowsAsync<SourceUnavailableException>(() => handle.Source.TestAsync(connection, Ct));
+        var pin = await Assert.ThrowsAsync<SourceUnavailableException>(() => handle.SelfImport!.CreatePinAsync(Ct));
+
+        Assert.Equal((Id + ".offline", "The shop is offline.", Id + ".offline"), (test.Code, test.Message, pin.Code));
+        await using var context = await host.ContextAsync();
+        Assert.False(await context.AdminNotices.AnyAsync(n => n.Code == AddonErrors.HandlerFailed, Ct));
+    }
+
     /// <summary>
     /// The contract members the methods of <paramref name="types"/> and their nested types call: a member counts when its metadata
-    /// token stands in the IL of a method body.
+    /// token stands in the IL of a method body. A constructor carries the type of its first parameter, so overloads differ.
     /// </summary>
     private static HashSet<(string Type, string Member)> ContractMembersUsedBy(string path, params Type[] types)
     {
@@ -163,9 +213,21 @@ public sealed class OlderContractAddonTests(PostgresFixture postgres)
                 continue;
             var token = BitConverter.GetBytes(MetadataTokens.GetToken(handle));
             if (bodies.Any(il => il.AsSpan().IndexOf(token) >= 0))
-                used.Add((metadata.GetString(type.Name), metadata.GetString(member.Name)));
+                used.Add((metadata.GetString(type.Name), NameOf(metadata, member)));
         }
         return used;
+    }
+
+    private static string NameOf(MetadataReader metadata, MemberReference member)
+    {
+        var name = metadata.GetString(member.Name);
+        if (name != ".ctor")
+            return name;
+        var signature = metadata.GetBlobReader(member.Signature);
+        signature.ReadSignatureHeader();
+        var parameters = signature.ReadCompressedInteger();
+        signature.ReadSignatureTypeCode();
+        return parameters == 0 ? ".ctor()" : $".ctor({signature.ReadSignatureTypeCode()})";
     }
 
     private static string OutermostName(MetadataReader metadata, TypeDefinitionHandle handle)

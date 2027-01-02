@@ -6,8 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Avatars;
 using Snugshelf.Core.Entities;
 using Snugshelf.Import;
-using Snugshelf.Import.Plex;
-using Snugshelf.Import.Tests.Plex;
 using Snugshelf.IntegrationTests.Avatars;
 using Snugshelf.Core.Data;
 using Snugshelf.IntegrationTests.Database;
@@ -16,6 +14,7 @@ using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Auth;
 using Snugshelf.Server.Http;
 using Snugshelf.Server.Users;
+using Snugshelf.Tests.Shared.Plex;
 
 namespace Snugshelf.IntegrationTests.Import.Plex;
 
@@ -45,9 +44,9 @@ public sealed class PlexAccountInvitationTests(PostgresFixture postgres)
     private static async Task<(ItemHost Host, Guid SourceId)> StartAsync(DatabaseKind kind, PostgresFixture postgres, PlexScenario scenario)
     {
         var host = await ItemHost.StartAsync(kind, postgres, s =>
-            s.AddHttpClient(PlexSource.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new Base64Images(scenario.Server.CreateHandler())));
+            PlexSeams.Use(s, () => new Base64Images(scenario.Server.CreateHandler())));
         var source = await host.ReadAsync<ImportSourceView>(await host.SendAsync(HttpMethod.Post, "/import/sources",
-            new ImportSourceCreate(PlexSource.Type, "Plex", PlexFakeServer.Url.ToString(), PlexScenario.OwnerToken)), HttpStatusCode.Created);
+            new ImportSourceCreate(PlexSeams.Type, "Plex", PlexFakeServer.Url.ToString(), PlexScenario.OwnerToken)), HttpStatusCode.Created);
         return (host, source.Id);
     }
 
@@ -222,7 +221,7 @@ public sealed class PlexAccountInvitationTests(PostgresFixture postgres)
     }
 
     /// <summary>The fake answers with text; image bodies are stored base64 so the PNG bytes reach the client unchanged.</summary>
-    private sealed class Base64Images(HttpMessageHandler inner) : DelegatingHandler(inner)
+    internal sealed class Base64Images(HttpMessageHandler inner) : DelegatingHandler(inner)
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {

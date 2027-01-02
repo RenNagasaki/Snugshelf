@@ -1,0 +1,20 @@
+{
+  "id": "snugshelf.plex",
+  "version": "0.1.0",
+  "contract": ">=1.11 <2",
+  "minServerVersion": "0.0.1",
+  "entry": { "assembly": "Snugshelf.Addons.Plex.dll", "type": "Snugshelf.Addons.Plex.PlexAddon" },
+  "publisher": "Snugshelf",
+  "license": "AGPL-3.0-only",
+  "source": "https://github.com/RenNagasaki/Snugshelf",
+  "names": { "en": "Plex", "de": "Plex" },
+  "descriptions": {
+    "en": "Imports the watch history, watchlists and playlists from Plex.",
+    "de": "Importiert den Wiedergabeverlauf, Merklisten und Playlists aus Plex."
+  },
+  "contributes": {
+    "importSources": ["plex"],
+    "settings": ["retry-delay"]
+  },
+  "storeSchemaVersion": 1
+}

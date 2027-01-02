@@ -6,6 +6,7 @@
     <!-- The server loads the addons from the bundle and never references them; the rules read their assemblies from here. -->
     <ProjectReference Include="../../src/Snugshelf.Addons.Arr/Snugshelf.Addons.Arr.csproj" />
     <ProjectReference Include="../../src/Snugshelf.Addons.Nfo/Snugshelf.Addons.Nfo.csproj" />
+    <ProjectReference Include="../../src/Snugshelf.Addons.Plex/Snugshelf.Addons.Plex.csproj" />
     <ProjectReference Include="../../src/Snugshelf.Addons.Tmdb/Snugshelf.Addons.Tmdb.csproj" />
     <ProjectReference Include="../../src/Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj" />
     <ProjectReference Include="../../src/Snugshelf.Addons.YouTube/Snugshelf.Addons.YouTube.csproj" />

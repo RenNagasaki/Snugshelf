@@ -964,7 +964,7 @@ Items per acceptance criterion of the work package:
 - [ ] Feed retention, export, user deletion: `Feeds/FeedFetchTests` retention cases, `Feeds/FeedUserDataTests` green on both providers on the plan branch
 - [ ] Feed 9.2 row: `Addons/ImportFeedUnavailableTests` (feed cases) green on both providers on the plan branch
 - [ ] Core feed view: `Views/FeedViewTests` (golden files in all four catalogues) green on both providers on the plan branch
-- [ ] Literal rules: `ArchitectureTests/ImportLiterals` (with negative control), `ArchitectureTests/ManagerLiterals` (`ManagerMentions` since D180), `ArchitectureTests/Layering` green on the plan branch
+- [ ] Literal rules: `ArchitectureTests/ImportLiterals` (with negative control; `PlexMentions` since D181), `ArchitectureTests/ManagerLiterals` (`ManagerMentions` since D180), `ArchitectureTests/Layering` green on the plan branch
 - [ ] API and texts: `docs/api/openapi.json` exported, `npm run api:check`, breaking report against `10f73ae3` with additions only, `web/src/i18n/i18n.test.ts`, `NotificationPrefsSection.test.tsx`, `Server.Tests/Localization/NotificationTextsTests` green
 - [ ] The whole chain (`test:server:pg18`, `test:web`, `e2e`, `openapi:breaking`) green in the origin/main pipeline after the push
 - [ ] By hand on the first `:edge` with this migration: the start applies `WidenImportSourceType`; the existing Plex source, its library mappings, account mappings and schedule look as before in the admin import area
@@ -1291,3 +1291,43 @@ red, on a fake test key):
 - [x] Added dates in one scan (B7, SQLite, 2 s per call, two instances per kind, developer machine, 2026-12-30): Sonarr 50,000 files of 100 series in 363 s with 202 requests, Radarr 50,000 files in 300 s with 2 requests, every file with its date
 - [x] By hand before the merge (2026-12-30, Postgres copy of a running instance with two Sonarr and two Radarr instances, sparse files as media, a proxy that lets only GET through; the copy had no rule, so one *arr rule for movies and one for episodes was created in DryRun; preview, all added dates and held titles equal on both images after the same number of scans), on a copy of a real `/config` with every rule set to DryRun before the first start and no approval of requests: connection test, library coverage, one scan and one holdings sync succeed, the DryRun preview of one *arr rule lists the same titles on the previous and the new image, the added dates load without errors in Sonarr (4 calls at once); the previous image starts on the same copy afterwards
 - [x] By hand on the first `:edge` (2026-12-30): `/admin/addons` shows five built-in addons as loaded and the connection test of each of the four instances succeeds (developer); no new notice after the start; webhook events started partial scans; two movies requested through Radarr were sent; one movie deleted through Radarr by a rule for exactly this title (file gone, audit `Unmonitored` and `DeletedViaArr`). "Armed rules are still armed" was not checkable, the instance had no rule before the update; covered by `Addons/ArrUpgrade`. The first deletion run stopped with `cleanup.mount_missing` because four library folders were empty (the safety net as documented, ROADMAP Backlog)
+
+## 45. First-party addon `snugshelf.plex` (plan `2026-12-30-m8-plex-addon`, D181)
+
+Goes live with `:edge`: the image carries six addon packages. The first start installs and loads the new one; the
+built-in Plex code is gone. No migration; the client identifier is copied into the addon store. Public values that change:
+D181 "Changed public values".
+
+| Who meets whom | Result | Evidence |
+|---|---|---|
+| New image, `/config` of the previous image | sources, tokens, mappings, schedules, records, playlists and the client identifier unchanged; the next run writes no play twice | `Addons/PlexUpgrade` (`The_upgrade_...`, `After_the_upgrade_...`) |
+| Rollback to the previous image | reads every row and uses its column; an identifier first created on the new image is not in it, plex.tv then sees one more device; a job that failed on the new image shows its code without a text | `Addons/PlexUpgrade` (`An_identifier_first_created_...`; the previous image is the new server without the package); the whole image by hand (below) |
+| "Delete data" on the `missing` row | previous image: deletes only the copied identifier, sources stay; new image without the package: 409 `addon.data_in_use` while a Plex source is not archived | `Addons/PlexUpgrade` (`Without_the_package_...`, `With_every_source_archived_...`); previous image by hand (below) |
+| Forward again after a rollback | as the first row, the identifier of the addon store is kept | `Addons/PlexUpgrade` (`The_new_image_after_the_previous_one_...`, `Without_an_addon_row_...`) |
+| Restore of a backup of the previous image | the copy runs again at the next start; queued runs are interrupted as after every restore | `Addons/PlexUpgrade` (`A_restored_backup_...`) |
+| The addon disabled or not loaded | sources stay as not available, runs are refused, nothing is deleted on a missing history, link and tab of the self-import are gone | `Addons/PlexUnavailable` |
+| A Plex server and plex.tv | the same requests as before, call by call; exception: a history sync for more than 200 rating keys | `Import/Plex/Recorded` |
+| API client that reads `plex.*` codes | gets the new code with the same status | D181 (4) |
+| An open WebUI tab of the old image | same paths and schemas; a renamed code shows the general message until a reload | `openapi:breaking` without an allowlist entry |
+| Third-party addon built for contract 1.6 to 1.10 | loads and works, its codes stay, its slow calls may take longer | `OlderContractAddonTests` |
+
+**Rollback procedure:** start the previous image on the same `/config` (DEPLOYMENT.md "Rollback to an image without
+`snugshelf.plex`").
+
+Items per acceptance criterion of the work package; an item is ticked when its tests are green in the origin/main pipeline
+of the merge:
+
+- [ ] Layering and names: `ArchitectureTests` (`FirstPartyAddonReferences`, `PlexMentions`, each with a negative control)
+- [ ] Contract 1.11.0 additive: `Addons.Abstractions.Tests` (`BaselineTests`), `OlderContractAddonTests`
+- [ ] API: `openapi:check`, `openapi:breaking` without an allowlist entry; codes and texts: `Import/ImportProblemTextTests`
+- [ ] Import, watchlists, invitation, self-import and history sync on the addon, both providers: `IntegrationTests/Import`; unit `Addons.Plex.Tests`
+- [ ] Requests to Plex and plex.tv unchanged, nothing but GET, the GraphQL query and the PIN POST: `Import/Plex/Recorded`, `PlexReadOnlyTests`
+- [ ] A slow, silent or broken Plex is an outage without `addon.handler_failed`, a hanging plex.tv leaves the owner: `Addons.Plex.Tests`
+- [ ] Bad entries never fail a run: `Import/Plex/PlexBadEntriesTests`
+- [ ] No token in a log, problem, job, report or store row: `Import/Plex/PlexTokenLogTests`, `PlexTokenFailureTests`
+- [ ] Upgrade, rollback, upgrade again, restore: `Addons/PlexUpgrade`, `Addons/FirstPartyData/PlexDataCopyTests`
+- [ ] ADDONS.md 9.2 and deletion safety with the addon off: `Addons/PlexUnavailable`; WebUI `import.test.tsx`, `adminUnavailable.test.tsx`
+- [ ] Build and image: `tools/verify/first-party-pack.test.mjs`, `smoke-addons.test.mjs`; `smoke:image` on amd64 and arm64 with six addons
+- [x] Speed before and after on one machine (`PlexImportBenchmark`, 40,000 items and 20,000 plays, median of 5, limit 1.2 times): SQLite 14,982 ms (14,897 to 15,314) and 16,049 ms (15,885 to 16,094); Postgres 38,287 ms (36,676 to 39,793) and 38,654 ms (37,630 to 39,272); reading from the source alone 201 and 213 ms, 213 and 241 ms
+- [x] By hand before the merge, on a copy of a real `/config` with every rule set to DryRun before the first start and a proxy that lets only GET and the GraphQL query through to Plex and plex.tv: connection test and account list succeed; a DryRun import gives the same counts of items, unmatched items and new plays on the previous and the new image; the longest time to the first state of an account is at most 5 min; "Delete data" on the previous image leaves the sources; the previous image starts on the same copy afterwards; with the addon switched off in the browser link and tab are gone and the admin page shows the source as not available
+- [ ] By hand on the first `:edge`: `/admin/addons` shows six built-in addons as loaded, no new notice; the connection test of the Plex source succeeds; the next run imports only plays since the last one; one self-import sign-in with the watchlist (developer)

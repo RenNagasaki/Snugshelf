@@ -162,6 +162,9 @@ import.path_mapping_invalid	T9b	src/Snugshelf.Import/ImportErrors.cs
 import.run_active	T9b	src/Snugshelf.Import/ImportErrors.cs
 import.run_not_found	T9b	src/Snugshelf.Import/ImportErrors.cs
 import.schedule_invalid	T9b	src/Snugshelf.Import/ImportErrors.cs
+import.server_not_configured	T9b	src/Snugshelf.Import/SelfImport/SelfImportErrors.cs
+import.sign_in_expired	T9b	src/Snugshelf.Import/SelfImport/SelfImportErrors.cs
+import.sign_in_not_found	T9b	src/Snugshelf.Import/SelfImport/SelfImportErrors.cs
 import.source_archived	T9b	src/Snugshelf.Import/ImportErrors.cs
 import.source_archived_readonly	T9b	src/Snugshelf.Import/ImportErrors.cs
 import.source_bad_response	T9b	src/Snugshelf.Import/ImportErrors.cs
@@ -172,6 +175,7 @@ import.source_item_not_found	T9b	src/Snugshelf.Import/ImportErrors.cs
 import.source_library_mapped	T9b	src/Snugshelf.Import/ImportErrors.cs
 import.source_not_archived	T9b	src/Snugshelf.Import/ImportErrors.cs
 import.source_not_found	T9b	src/Snugshelf.Import/ImportErrors.cs
+import.source_rate_limited	T9b	src/Snugshelf.Import/ImportErrors.cs
 import.source_type_unavailable	T9b	src/Snugshelf.Import/ImportErrors.cs
 import.source_type_unknown	T9b	src/Snugshelf.Import/ImportErrors.cs
 import.source_unauthorized	T9b	src/Snugshelf.Import/ImportErrors.cs
@@ -259,10 +263,6 @@ playlist.entry_not_found	T6	src/Snugshelf.Metadata/Playlists/PlaylistService.cs
 playlist.not_found	T6	src/Snugshelf.Metadata/Playlists/PlaylistService.cs
 playlist.order_invalid	T6	src/Snugshelf.Metadata/Playlists/PlaylistService.cs
 playlist.too_large	T6	src/Snugshelf.Metadata/Playlists/PlaylistService.cs
-plex.rate_limited	T9b	src/Snugshelf.Import/SelfImport/SelfImportErrors.cs
-plex.server_not_configured	T9b	src/Snugshelf.Import/SelfImport/SelfImportErrors.cs
-plex.session_not_found	T9b	src/Snugshelf.Import/SelfImport/SelfImportErrors.cs
-plex.token_expired	T9b	src/Snugshelf.Import/SelfImport/SelfImportErrors.cs
 recommendation.kind_unsupported	T6	src/Snugshelf.Data/Social/SocialResult.cs
 recommendation.no_tmdb_id	T6	src/Snugshelf.Data/Social/SocialResult.cs
 recommendation.not_found	T6	src/Snugshelf.Data/Social/SocialResult.cs

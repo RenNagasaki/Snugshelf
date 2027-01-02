@@ -14,4 +14,12 @@ public static class FirstPartyDataRegistration
         services.AddSingleton<IHousekeepingStep, YouTubeOldRowsStep>();
         return services;
     }
+
+    /// <summary>The data copy of <c>snugshelf.plex</c>.</summary>
+    public static IServiceCollection AddPlexDataCopy(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddSingleton<IFirstPartyDataCopy, PlexDataCopy>();
+        return services;
+    }
 }

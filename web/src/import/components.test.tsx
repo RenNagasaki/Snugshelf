@@ -33,7 +33,7 @@ describe('Import-Seite', () => {
 
   it('legt eine Quelle in Schritt 1 an (Typ, Name, URL, Token)', async () => {
     const done = vi.fn<(created: ImportSourceView | null) => void>();
-    const { calls } = setup((request) => (route(request, 'POST', '/api/v1/import/sources') ? json(source, 201) : undefined), <SourceCreateForm onDone={done} />);
+    const { calls } = setup((request) => (route(request, 'POST', '/api/v1/import/sources') ? json(source, 201) : undefined), <SourceCreateForm types={['plex']} onDone={done} />);
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: ' Plex ' } });
     fireEvent.change(screen.getByLabelText('Server URL'), { target: { value: 'http://plex:32400' } });
     fireEvent.change(screen.getByLabelText('Token'), { target: { value: 't0k' } });
@@ -43,7 +43,7 @@ describe('Import-Seite', () => {
   });
 
   it('zeigt einen Fehler beim Anlegen über ErrorText', async () => {
-    setup((request) => (route(request, 'POST', '/api/v1/import/sources') ? problem('import.source_unreachable', 400) : undefined), <SourceCreateForm onDone={vi.fn()} />);
+    setup((request) => (route(request, 'POST', '/api/v1/import/sources') ? problem('import.source_unreachable', 400) : undefined), <SourceCreateForm types={['plex']} onDone={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Plex' } });
     fireEvent.change(screen.getByLabelText('Server URL'), { target: { value: 'http://plex:32400' } });
     fireEvent.click(screen.getByRole('button', { name: 'Test and add' }));

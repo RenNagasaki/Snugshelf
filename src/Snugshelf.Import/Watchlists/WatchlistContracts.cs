@@ -28,10 +28,7 @@ public sealed record WatchlistEntry(DiscoverKind Kind, string Title, int? Year, 
 }
 
 /// <summary>A read watchlist; <see cref="Private"/> = the source refused it (privacy setting of the account).</summary>
-public sealed record WatchlistRead(IReadOnlyList<WatchlistEntry> Entries, bool Private)
-{
-    public static WatchlistRead Hidden { get; } = new([], true);
-}
+public sealed record WatchlistRead(IReadOnlyList<WatchlistEntry> Entries, bool Private);
 
 /// <summary>
 /// Optional capability of an import source type: the watchlist of an account of a configured source (admin run). Resolved

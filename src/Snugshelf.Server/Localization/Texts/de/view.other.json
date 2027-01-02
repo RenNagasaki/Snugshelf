@@ -93,6 +93,7 @@
   "view.other.self_import.intro": "Hol deine eigenen Plex-Daten in dein Konto: dein Merkregal und von einem hier eingerichteten Server auch Playlists, Gesehen-Status und Bewertungen.",
   "view.other.self_import.hint": "Die Anmeldung bei Plex läuft im Browser. Bestätige sie dort und starte den Import.",
   "view.other.self_import.sign_in": "Bei Plex anmelden",
+  "view.other.self_import.unavailable": "Der Import von Plex ist gerade nicht verfügbar. Versuch es später noch einmal oder frag einen Admin.",
   "view.other.blocked.hint": "Von blockierten Personen siehst du keine Rezensionen und Empfehlungen. Sie erfahren davon nichts.",
   "view.other.blocked.empty": "Du hast niemanden blockiert.",
   "view.other.blocked.unblock": "Blockierung aufheben",

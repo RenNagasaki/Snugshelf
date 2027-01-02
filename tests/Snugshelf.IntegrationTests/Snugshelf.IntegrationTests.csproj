@@ -35,9 +35,7 @@
     <Compile Include="../Snugshelf.Server.Tests/Collectability.cs" Link="Shared/Collectability.cs" />
     <Compile Include="../Snugshelf.Server.Tests/Addons/Packages/TestPackages.cs" Link="Shared/Addons/TestPackages.cs" />
     <Compile Include="../Snugshelf.Server.Tests/Addons/Downloads/AddonDownloadFakes.cs" Link="Shared/Addons/AddonDownloadFakes.cs" />
-    <!-- Fake-Plex aus Snugshelf.Import.Tests (m35-plex), nicht kopiert. -->
-    <Compile Include="../Snugshelf.Import.Tests/Plex/PlexFakeServer.cs" Link="Shared/Plex/PlexFakeServer.cs" />
-    <Compile Include="../Snugshelf.Import.Tests/Plex/PlexScenario.cs" Link="Shared/Plex/PlexScenario.cs" />
+    <Compile Include="../Shared/Plex/*.cs" LinkBase="Shared/Plex" />
     <Compile Include="../Snugshelf.Streaming.Tests/Subtitles/TestFonts.cs" Link="Shared/Subtitles/TestFonts.cs" />
     <Compile Include="../Shared/VideoKinds.cs" Link="Shared/VideoKinds.cs" />
     <!-- The types and parsers of snugshelf.video (internal there), for tests that build registries or test types from them. -->

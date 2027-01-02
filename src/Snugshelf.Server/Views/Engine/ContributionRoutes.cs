@@ -340,9 +340,9 @@ public sealed class AddonViewRoute(ViewDispatch dispatch, ISettingsSwitcher sett
 }
 
 /// <summary>
-/// The switcher every settings view starts with (VIEWS.md 8.3): the built-in tabs, then the settings tabs of the available
-/// addons (in load order, key <c>addon:&lt;addonId&gt;:&lt;key&gt;</c>, labelled with their
-/// document's title), also stale on <c>addons-changed</c> while a loaded addon contributes settings tabs.
+/// The switcher every settings view starts with (VIEWS.md 8.3): the built-in tabs (<c>self-import</c> only while its import
+/// source is available), then the settings tabs of the available addons (in load order, key <c>addon:&lt;addonId&gt;:&lt;key&gt;</c>, labelled with their
+/// document's title), always stale on <c>addons-changed</c>.
 /// </summary>
 public interface ISettingsSwitcher
 {

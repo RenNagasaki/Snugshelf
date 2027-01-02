@@ -1,0 +1,9 @@
+[
+  {"method":"GET","host":"http://plex.test:32400","path":"/accounts","client":"snugshelf-import","token":"owner","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/identity","client":"snugshelf-import","token":"owner","accept":"application/json"},
+  {"method":"GET","host":"https://plex.tv","path":"/api/servers/8a65ef3e7f42e27a47b33e5aeb894562a5e40640/shared_servers","client":"snugshelf-import","token":"owner","accept":"application/xml"},
+  {"method":"GET","host":"https://plex.tv","path":"/api/v2/user","client":"snugshelf-import","token":"owner","accept":"application/json"},
+  {"method":"GET","host":"https://plex.tv","path":"/api/v2/friends","client":"snugshelf-import","token":"owner","accept":"application/json"},
+  {"method":"GET","host":"https://plex.tv","path":"/api/home/users","client":"snugshelf-import","token":"owner","accept":"application/xml"},
+  {"method":"GET","host":"https://plex.tv","path":"/users/friend/avatar.png"}
+]

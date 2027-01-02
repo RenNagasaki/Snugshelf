@@ -6,12 +6,12 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Import;
-using Snugshelf.Import.Plex;
-using Snugshelf.Import.Tests.Plex;
 using Snugshelf.IntegrationTests.Database;
+using Snugshelf.IntegrationTests.Import.Plex;
 using Snugshelf.IntegrationTests.Import.Runs;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Tests.Shared.Plex;
 
 namespace Snugshelf.IntegrationTests.Import;
 
@@ -55,14 +55,14 @@ public sealed class ImportKindValuesTests(PostgresFixture postgres)
     {
         var scenario = new PlexScenario();
         await using var host = await ItemHost.StartAsync(kind, postgres, s =>
-            s.AddHttpClient(PlexSource.HttpClientName).ConfigurePrimaryHttpMessageHandler(scenario.Server.CreateHandler));
+            PlexSeams.Use(s, scenario.Server.CreateHandler));
         var movies = await host.CreateLibraryAsync("Filme", ItemHost.Movies, host.Folder("movies"));
         var shows = await host.CreateLibraryAsync("Serien", ItemHost.Shows, host.Folder("tv"));
         foreach (var library in new[] { movies.Id, shows.Id })
             Assert.Equal(HttpStatusCode.Accepted, (await host.SendAsync(HttpMethod.Post, $"/libraries/{library}/scan")).StatusCode);
         await host.WaitForIdleAsync(JobKinds.Scan);
         var source = await host.ReadAsync<ImportSourceView>(await host.SendAsync(HttpMethod.Post, "/import/sources",
-            new ImportSourceCreate(PlexSource.Type, "Plex", PlexFakeServer.Url.ToString(), PlexScenario.OwnerToken,
+            new ImportSourceCreate(PlexSeams.Type, "Plex", PlexFakeServer.Url.ToString(), PlexScenario.OwnerToken,
                 Libraries: [new ImportSourceLibraryView("1", movies.Id), new ImportSourceLibraryView("2", shows.Id)])), HttpStatusCode.Created);
         Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, $"/import/sources/{source.Id}/accounts",
             new { accounts = new[] { new { sourceAccountKey = "1", userId = (Guid?)host.AdminId } } })).StatusCode);

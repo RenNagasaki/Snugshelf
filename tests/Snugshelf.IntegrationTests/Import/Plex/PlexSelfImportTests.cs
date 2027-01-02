@@ -4,32 +4,31 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
-using Snugshelf.Import.Plex;
 using Snugshelf.Import.SelfImport;
-using Snugshelf.Import.Tests.Plex;
 using Snugshelf.Core.Data;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.LibraryTypes.Video;
+using Snugshelf.Tests.Shared.Plex;
 
 namespace Snugshelf.IntegrationTests.Import.Plex;
 
 /// <summary>
 /// Self-import (D155 (h), (p)) through the API against the fake Plex: PIN sign-in, servers with "configured", the watchlist
 /// without a server, the server parts only on a configured server, playlists found again by import key, the token never
-/// stored, a job without its token failing with <c>plex.token_expired</c>.
+/// stored, a job without its token failing, 429 of plex.tv after three tries, one client identifier per server.
 /// </summary>
 public sealed class PlexSelfImportTests(PostgresFixture postgres)
 {
-    private const string UserToken = "synthetic-self-import-token-77";
+    internal const string UserToken = "synthetic-self-import-token-77";
 
     private const string OtherMachine = "0000000000000000000000000000000000000077";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>plex.tv, discover and metadata answers of the signed-in user (the owner of the scenario server).</summary>
-    private static void SignedInUser(PlexScenario scenario, string pinState = "confirmed")
+    internal static void SignedInUser(PlexScenario scenario, string pinState = "confirmed")
     {
         var s = scenario.Server;
         s.On(r => r.Host == PlexFakeServer.PlexTvHost && r.Path == "api/v2/pins" && r.Method == "POST"
@@ -61,7 +60,25 @@ public sealed class PlexSelfImportTests(PostgresFixture postgres)
             ? new PlexResponse(HttpStatusCode.OK, """{"MediaContainer":{"Metadata":[{"type":"movie","title":"Ohne","Guid":[{"id":"imdb://tt0000001"}]}]}}""") : null);
     }
 
-    private static async Task<string> SignInAsync(ItemHost host, Guid userId)
+    /// <summary>The playlist <c>900</c> of the owner with the films of <paramref name="entries"/> (GUIDs), read at every request.</summary>
+    internal static void Playlist(PlexScenario scenario, IReadOnlyList<string> entries)
+    {
+        scenario.Server.On(r => r.Host == PlexFakeServer.Url.Host && r.Token == PlexScenario.OwnerToken && r.Path == "playlists"
+            ? new PlexResponse(HttpStatusCode.OK, """{"MediaContainer":{"Metadata":[{"ratingKey":"900","title":"Abendprogramm"}]}}""") : null);
+        scenario.Server.On(r => r.Host == PlexFakeServer.Url.Host && r.Token == PlexScenario.OwnerToken && r.Path == "playlists/900/items"
+            ? new PlexResponse(HttpStatusCode.OK, new JsonObject
+            {
+                ["MediaContainer"] = new JsonObject
+                {
+                    ["Metadata"] = new JsonArray([.. entries.Select((g, i) => (JsonNode)new JsonObject
+                    {
+                        ["ratingKey"] = (9000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture), ["guid"] = g, ["librarySectionID"] = 1, ["type"] = "movie",
+                    })]),
+                },
+            }.ToJsonString()) : null);
+    }
+
+    internal static async Task<string> SignInAsync(ItemHost host, Guid userId)
     {
         var pin = await host.ReadAsync<JsonObject>(await host.SendAsync(HttpMethod.Post, "/self-import/plex/pins", null, userId));
         Assert.Equal("ABCD1234", (string?)pin["code"]);
@@ -74,7 +91,7 @@ public sealed class PlexSelfImportTests(PostgresFixture postgres)
     private static async Task<HttpResponseMessage> StartAsync(ItemHost host, Guid userId, string session, string[] parts, string? machine = null) =>
         await host.SendAsync(HttpMethod.Post, "/self-import/plex/jobs", new { session, parts, machineIdentifier = machine }, userId);
 
-    private static async Task<JsonObject> RunAsync(ItemHost host, Guid userId, string session, string[] parts, string? machine = null, JobState expected = JobState.Succeeded)
+    internal static async Task<JsonObject> RunAsync(ItemHost host, Guid userId, string session, string[] parts, string? machine = null, JobState expected = JobState.Succeeded)
     {
         var accepted = await host.ReadAsync<JsonObject>(await StartAsync(host, userId, session, parts, machine), HttpStatusCode.Accepted);
         var jobId = Guid.Parse((string)accepted["jobId"]!);
@@ -89,7 +106,7 @@ public sealed class PlexSelfImportTests(PostgresFixture postgres)
         var scenario = new PlexScenario();
         SignedInUser(scenario);
         await using var host = await ItemHost.StartAsync(kind, postgres, s =>
-            s.AddHttpClient(PlexSource.HttpClientName).ConfigurePrimaryHttpMessageHandler(scenario.Server.CreateHandler));
+            PlexSeams.Use(s, scenario.Server.CreateHandler));
         var library = await host.CreateLibraryAsync("Filme", ItemHost.Movies, host.Folder("movies"));
         var local = await host.AddItemAsync(library.Id, VideoKinds.Movie, "Leuchtturm");
         await using (var db = await host.ContextAsync())
@@ -104,9 +121,9 @@ public sealed class PlexSelfImportTests(PostgresFixture postgres)
         Assert.Equal([("Anderswo", false), ("Wohnzimmer", false)], servers.Select(s => (s.Name, s.Configured)));
 
         using (var watched = await StartAsync(host, user, session, ["watchlist", "watched"]))
-            Assert.Equal((HttpStatusCode.BadRequest, PlexErrors.ServerNotConfigured), (watched.StatusCode, await ItemHost.CodeAsync(watched)));
+            Assert.Equal((HttpStatusCode.BadRequest, PlexSeams.ServerNotConfigured), (watched.StatusCode, await ItemHost.CodeAsync(watched)));
         using (var notConfigured = await StartAsync(host, user, session, ["ratings"], PlexScenario.MachineIdentifier))
-            Assert.Equal((HttpStatusCode.BadRequest, PlexErrors.ServerNotConfigured), (notConfigured.StatusCode, await ItemHost.CodeAsync(notConfigured)));
+            Assert.Equal((HttpStatusCode.BadRequest, PlexSeams.ServerNotConfigured), (notConfigured.StatusCode, await ItemHost.CodeAsync(notConfigured)));
 
         var job = await RunAsync(host, user, session, ["watchlist"]);
 
@@ -123,7 +140,7 @@ public sealed class PlexSelfImportTests(PostgresFixture postgres)
 
         // The session was used up by the job; a second sign-in imports again without a duplicate.
         using (var reused = await StartAsync(host, user, session, ["watchlist"]))
-            Assert.Equal((HttpStatusCode.BadRequest, PlexErrors.TokenExpired), (reused.StatusCode, await ItemHost.CodeAsync(reused)));
+            Assert.Equal((HttpStatusCode.BadRequest, PlexSeams.SignInExpired), (reused.StatusCode, await ItemHost.CodeAsync(reused)));
         var again = await RunAsync(host, user, await SignInAsync(host, user), ["watchlist"]);
         Assert.Equal((0, 0, 2), ((long)again["result"]!["self.watchlist-on-shelf"]!, (long)again["result"]!["self.watchlist-wishes"]!,
             (long)again["result"]!["self.watchlist-unchanged"]!));
@@ -143,19 +160,7 @@ public sealed class PlexSelfImportTests(PostgresFixture postgres)
         var scenario = new PlexScenario(realLibrary: true);
         SignedInUser(scenario);
         var entries = new List<string> { "plex://1000000", "plex://1000004", "plex://unknown" };
-        scenario.Server.On(r => r.Host == PlexFakeServer.Url.Host && r.Token == PlexScenario.OwnerToken && r.Path == "playlists"
-            ? new PlexResponse(HttpStatusCode.OK, """{"MediaContainer":{"Metadata":[{"ratingKey":"900","title":"Abendprogramm"}]}}""") : null);
-        scenario.Server.On(r => r.Host == PlexFakeServer.Url.Host && r.Token == PlexScenario.OwnerToken && r.Path == "playlists/900/items"
-            ? new PlexResponse(HttpStatusCode.OK, new JsonObject
-            {
-                ["MediaContainer"] = new JsonObject
-                {
-                    ["Metadata"] = new JsonArray([.. entries.Select((g, i) => (JsonNode)new JsonObject
-                    {
-                        ["ratingKey"] = (9000 + i).ToString(System.Globalization.CultureInfo.InvariantCulture), ["guid"] = g, ["librarySectionID"] = 1, ["type"] = "movie",
-                    })]),
-                },
-            }.ToJsonString()) : null);
+        Playlist(scenario, entries);
         var (host, source) = await PlexExitCriterionTests.StartAsync(kind, postgres, scenario, scenario.Server.CreateHandler);
         await using var _ = host;
         var user = host.AdminId;
@@ -248,21 +253,21 @@ public sealed class PlexSelfImportTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task A_job_whose_token_is_gone_fails_with_token_expired(DatabaseKind kind)
+    public async Task A_job_whose_token_is_gone_fails_with_sign_in_expired(DatabaseKind kind)
     {
         var scenario = new PlexScenario();
         SignedInUser(scenario);
         await using var host = await ItemHost.StartAsync(kind, postgres, s =>
-            s.AddHttpClient(PlexSource.HttpClientName).ConfigurePrimaryHttpMessageHandler(scenario.Server.CreateHandler));
+            PlexSeams.Use(s, scenario.Server.CreateHandler));
         var parameters = new Snugshelf.Import.Runs.ImportRunJobParameters(DryRun: false, Watchlist: false,
-            Self: new SelfImportJobParameters(host.AdminId, PlexSource.Type, "0123456789abcdef0123456789abcdef", [SelfImportPart.Watchlist], null));
+            Self: new SelfImportJobParameters(host.AdminId, PlexSeams.Type, "0123456789abcdef0123456789abcdef", [SelfImportPart.Watchlist], null));
 
         var job = await host.Host.Services.GetRequiredService<IJobScheduler>().EnqueueAsync(JobRequest.Create(JobKinds.ImportRun, null, null, parameters), Ct);
 
         var row = await host.WaitForJobAsync(job.JobId, JobState.Failed);
-        Assert.Equal(PlexErrors.TokenExpired, row.Error);
+        Assert.Equal(PlexSeams.SignInExpired, row.Error);
         var view = await host.ReadAsync<JsonObject>(await host.SendAsync(HttpMethod.Get, $"/self-import/jobs/{job.JobId}"));
-        Assert.Equal((PlexErrors.TokenExpired, "failed"), ((string?)view["errorCode"], (string?)view["state"]));
+        Assert.Equal((PlexSeams.SignInExpired, "failed"), ((string?)view["errorCode"], (string?)view["state"]));
         var stranger = await host.AddUserAsync();
         using var foreign = await host.SendAsync(HttpMethod.Get, $"/self-import/jobs/{job.JobId}", null, stranger);
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
@@ -275,7 +280,7 @@ public sealed class PlexSelfImportTests(PostgresFixture postgres)
         var scenario = new PlexScenario();
         SignedInUser(scenario, "pending");
         await using var host = await ItemHost.StartAsync(kind, postgres, s =>
-            s.AddHttpClient(PlexSource.HttpClientName).ConfigurePrimaryHttpMessageHandler(scenario.Server.CreateHandler));
+            PlexSeams.Use(s, scenario.Server.CreateHandler));
         var user = host.AdminId;
         var stranger = await host.AddUserAsync();
         await host.ReadAsync<JsonObject>(await host.SendAsync(HttpMethod.Post, "/self-import/plex/pins", null, user));
@@ -287,26 +292,70 @@ public sealed class PlexSelfImportTests(PostgresFixture postgres)
         using var gone = await host.SendAsync(HttpMethod.Get, "/self-import/plex/pins/4242", null, user);
 
         Assert.Equal(("pending", null), ((string?)pending["state"], (string?)pending["session"]));
-        Assert.Equal((HttpStatusCode.NotFound, PlexErrors.SessionNotFound), (foreign.StatusCode, await ItemHost.CodeAsync(foreign)));
+        Assert.Equal((HttpStatusCode.NotFound, PlexSeams.SignInNotFound), (foreign.StatusCode, await ItemHost.CodeAsync(foreign)));
         Assert.Equal("expired", (string?)expired["state"]);
         Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
     }
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
-    public async Task Each_database_gets_its_own_client_identifier_and_keeps_it(DatabaseKind kind)
+    public async Task Plex_tv_answering_429_is_asked_three_times_and_then_reported_as_rate_limited(DatabaseKind kind)
     {
-        await using var first = await ItemHost.StartAsync(kind, postgres);
-        await using var second = await ItemHost.StartAsync(kind, postgres);
+        var scenario = new PlexScenario();
+        SignedInUser(scenario);
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => PlexSeams.Use(s, scenario.Server.CreateHandler));
+        var user = host.AdminId;
+        var session = await SignInAsync(host, user);
+        scenario.Server.On(r => r.Host == "discover.provider.plex.tv" || r.Method == "POST"
+            ? new PlexResponse(HttpStatusCode.TooManyRequests, "", RetryAfter: TimeSpan.FromSeconds(1)) : null);
 
-        var a = await first.Host.Services.GetRequiredService<PlexClientIdentity>().GetAsync(Ct);
-        var again = await new PlexClientIdentity(first.Host.Services.GetRequiredService<IDbContextFactory<Snugshelf.Data.SnugshelfDbContext>>()).GetAsync(Ct);
-        var b = await second.Host.Services.GetRequiredService<PlexClientIdentity>().GetAsync(Ct);
+        using var pin = await host.SendAsync(HttpMethod.Post, "/self-import/plex/pins", null, user);
+        var job = await RunAsync(host, user, session, ["watchlist"], expected: JobState.Failed);
 
-        Assert.StartsWith("snugshelf-", a, StringComparison.Ordinal);
-        Assert.Equal(a, again);
-        Assert.NotEqual(a, b);
-        await using var db = await first.ContextAsync();
-        Assert.Equal(a, (await db.ServerSettings.AsNoTracking().SingleAsync(Ct)).PlexClientIdentifier);
+        Assert.Equal((HttpStatusCode.TooManyRequests, PlexSeams.RateLimited), (pin.StatusCode, await ItemHost.CodeAsync(pin)));
+        Assert.Equal(PlexSeams.RateLimited, (string?)job["errorCode"]);
+        Assert.Equal(1 + 3, scenario.Server.Requests.Count(r => r.Path == "api/v2/pins"));
+        Assert.Equal(3, scenario.Server.Requests.Count(r => r.Host == "discover.provider.plex.tv"));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Each_server_signs_in_with_its_own_client_identifier_and_keeps_it_after_a_restart(DatabaseKind kind)
+    {
+        var (scenario, otherScenario) = (new PlexScenario(), new PlexScenario());
+        SignedInUser(scenario);
+        SignedInUser(otherScenario);
+        await using var other = await ItemHost.StartAsync(kind, postgres, s => PlexSeams.Use(s, otherScenario.Server.CreateHandler));
+        var before = await ItemHost.StartAsync(kind, postgres, s => PlexSeams.Use(s, scenario.Server.CreateHandler));
+        var pin = await before.ReadAsync<JsonObject>(await before.SendAsync(HttpMethod.Post, "/self-import/plex/pins"));
+        await using var host = await before.RestartAsync(s => PlexSeams.Use(s, scenario.Server.CreateHandler));
+        await SignInAsync(host, host.AdminId);
+        await SignInAsync(other, other.AdminId);
+
+        var used = Assert.Single(scenario.Server.Requests.Select(r => r.ClientIdentifier).Distinct());
+        Assert.StartsWith("snugshelf-", used, StringComparison.Ordinal);
+        Assert.Contains($"clientID={used}&", (string)pin["authUrl"]!, StringComparison.Ordinal);
+        Assert.NotEqual(used, Assert.Single(otherScenario.Server.Requests.Select(r => r.ClientIdentifier).Distinct()));
+        await using var db = await host.ContextAsync();
+        Assert.Equal(used, await PlexSeams.StoredClientIdentifierAsync(db, Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Two_first_sign_ins_at_once_use_the_same_client_identifier(DatabaseKind kind)
+    {
+        var scenario = new PlexScenario();
+        SignedInUser(scenario);
+        await using var host = await ItemHost.StartAsync(kind, postgres, s => PlexSeams.Use(s, scenario.Server.CreateHandler));
+        var second = await host.AddUserAsync();
+
+        var pins = await Task.WhenAll(
+            host.SendAsync(HttpMethod.Post, "/self-import/plex/pins"),
+            host.SendAsync(HttpMethod.Post, "/self-import/plex/pins", null, second));
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK], pins.Select(p => p.StatusCode));
+        Assert.Equal(2, scenario.Server.Requests.Count);
+        await using var db = await host.ContextAsync();
+        Assert.Equal(await PlexSeams.StoredClientIdentifierAsync(db, Ct), Assert.Single(scenario.Server.Requests.Select(r => r.ClientIdentifier).Distinct()));
     }
 }

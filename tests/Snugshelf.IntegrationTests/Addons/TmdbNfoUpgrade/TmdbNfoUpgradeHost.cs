@@ -28,14 +28,16 @@ internal sealed class TmdbNfoUpgradeHost : IDisposable
     /// <summary>When the first new image starts, a day after <see cref="OldTmdbData.StoredAt"/>.</summary>
     public static readonly DateTimeOffset Start = OldTmdbData.StoredAt.AddDays(1);
 
-    private static readonly TestFirstPartyBundle NewBundle = new(TestFirstPartyBundle.FoldersWithout(AddonFixtures.ArrId));
+    private static readonly TestFirstPartyBundle NewBundle = new(FoldersWithout(AddonFixtures.ArrId, AddonFixtures.PlexId));
 
-    private static readonly TestFirstPartyBundle PreviousBundle = new([.. TestFirstPartyBundle.FoldersWithout(AddonFixtures.ArrId)
-        .Intersect(TestFirstPartyBundle.FoldersWithout(AddonFixtures.TmdbId)).Intersect(TestFirstPartyBundle.FoldersWithout(AddonFixtures.NfoId))]);
+    private static readonly TestFirstPartyBundle PreviousBundle = new(FoldersWithout(AddonFixtures.ArrId, AddonFixtures.PlexId, AddonFixtures.TmdbId, AddonFixtures.NfoId));
 
     private ArmedClock _clock = new(Start);
 
     private TmdbNfoUpgradeHost(TestDatabase db) => Db = db;
+
+    private static IReadOnlyList<string> FoldersWithout(params string[] addonIds) =>
+        [.. addonIds.Select(TestFirstPartyBundle.FoldersWithout).Aggregate((left, next) => [.. left.Intersect(next)])];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

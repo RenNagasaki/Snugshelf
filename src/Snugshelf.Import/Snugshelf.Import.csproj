@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <!-- Data Protection (Verbindung der Quellen), IHttpClientFactory und Hosting aus dem Shared Framework, keine Pakete. -->
+    <!-- Data Protection (Verbindung der Quellen) und Hosting aus dem Shared Framework, keine Pakete. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../Snugshelf.Data/Snugshelf.Data.csproj" />
-    <!-- Import sources, Plex included, implement the addon contract (contract 1.6.0). -->
+    <!-- Import sources implement the addon contract (contract 1.6.0). -->
     <ProjectReference Include="../Snugshelf.Addons.Abstractions/Snugshelf.Addons.Abstractions.csproj" />
   </ItemGroup>
 

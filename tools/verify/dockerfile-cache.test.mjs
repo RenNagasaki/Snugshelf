@@ -111,7 +111,7 @@ test('instructions() names the stage of every instruction', () => {
 test('every first-party addon project of the server is restored in locked mode in the restore layer, and the publish locks the nested restore', () => {
   const server = readFileSync(join(root, 'src', 'Snugshelf.Server', 'Snugshelf.Server.csproj'), 'utf8');
   const addons = [...server.matchAll(/<FirstPartyAddon Include="\.\.\/([^"$]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(addons, ['Snugshelf.Addons.Arr/Snugshelf.Addons.Arr.csproj', 'Snugshelf.Addons.Nfo/Snugshelf.Addons.Nfo.csproj', 'Snugshelf.Addons.Tmdb/Snugshelf.Addons.Tmdb.csproj', 'Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj', 'Snugshelf.Addons.YouTube/Snugshelf.Addons.YouTube.csproj']);
+  assert.deepEqual(addons, ['Snugshelf.Addons.Arr/Snugshelf.Addons.Arr.csproj', 'Snugshelf.Addons.Nfo/Snugshelf.Addons.Nfo.csproj', 'Snugshelf.Addons.Plex/Snugshelf.Addons.Plex.csproj', 'Snugshelf.Addons.Tmdb/Snugshelf.Addons.Tmdb.csproj', 'Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj', 'Snugshelf.Addons.YouTube/Snugshelf.Addons.YouTube.csproj']);
   const all = instructions(readFileSync(join(root, 'Dockerfile'), 'utf8'));
   const restore = all.find((i) => i.stage === 'build' && i.line.startsWith('RUN dotnet restore'));
   for (const project of ['Snugshelf.Server/Snugshelf.Server.csproj', ...addons]) {
@@ -132,6 +132,6 @@ test('an image built without VERSION has a server version every bundled addon ac
   const defaults = [...readFileSync(join(root, 'Dockerfile'), 'utf8').matchAll(/^ARG VERSION=(\S+)$/gm)].map((m) => m[1]);
   assert.deepEqual(defaults, ['0.1.0-local', '0.1.0-local']);
   const manifests = readdirSync(join(root, 'src')).map((d) => join(root, 'src', d, 'addon.json')).filter((f) => existsSync(f)).map((f) => JSON.parse(readFileSync(f, 'utf8')));
-  assert.deepEqual(manifests.map((m) => m.id).sort(), ['snugshelf.arr', 'snugshelf.nfo', 'snugshelf.tmdb', 'snugshelf.video', 'snugshelf.youtube']);
+  assert.deepEqual(manifests.map((m) => m.id).sort(), ['snugshelf.arr', 'snugshelf.nfo', 'snugshelf.plex', 'snugshelf.tmdb', 'snugshelf.video', 'snugshelf.youtube']);
   assert.deepEqual(manifests.filter((m) => !atLeast(defaults[0], m.minServerVersion)).map((m) => m.id), []);
 });

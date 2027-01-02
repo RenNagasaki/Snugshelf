@@ -244,12 +244,17 @@ internal sealed class ServiceFixtureHost : IAsyncDisposable
         }
     }
 
-    /// <summary>Advances the clock in steps of one second until <paramref name="call"/> ends (a slow addon member waits on it).</summary>
-    public async Task<T> AdvanceUntilAsync<T>(Task<T> call)
+    public Task<T> AdvanceUntilAsync<T>(Task<T> call) => AdvanceUntilAsync(call, TimeSpan.FromSeconds(1));
+
+    /// <summary>
+    /// Advances the clock by <paramref name="step"/> until <paramref name="call"/> ends (a slow addon member waits on it), at
+    /// most by 20 minutes: longer than every limit of an addon call.
+    /// </summary>
+    public async Task<T> AdvanceUntilAsync<T>(Task<T> call, TimeSpan step)
     {
-        for (var step = 0; step < 600 && !call.IsCompleted; step++)
+        for (var waited = TimeSpan.Zero; waited < TimeSpan.FromMinutes(20) && !call.IsCompleted; waited += step)
         {
-            Clock.Advance(TimeSpan.FromSeconds(1));
+            Clock.Advance(step);
             await Task.WhenAny(call, Task.Delay(10, Ct));
         }
         return await call;

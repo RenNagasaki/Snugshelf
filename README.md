@@ -114,13 +114,18 @@ src/
   Snugshelf.Data.Postgres/      Postgres provider and migrations
   Snugshelf.Data.Sqlite/        SQLite provider and migrations
   Snugshelf.Scanning/           scan, watcher, name parser, ffprobe
-  Snugshelf.Metadata/           TMDB, NFO, images, age ratings
+  Snugshelf.Metadata/           metadata refresh, Discover, images, age ratings
   Snugshelf.Streaming/          playback decision, transcoding, HLS, subtitles
   Snugshelf.Cleanup/            deletion rules, candidates, trash
-  Snugshelf.Integrations/       Sonarr/Radarr
-  Snugshelf.Import/             import of the watch history (Plex)
+  Snugshelf.Integrations/       requests, media managers, feeds
+  Snugshelf.Import/             import of the watch history, matching, self-import
   Snugshelf.Addons.Abstractions/ addon contract
   Snugshelf.Addons.Video/       first-party addon: library types movies, series and clips
+  Snugshelf.Addons.YouTube/     first-party addon: library type YouTube
+  Snugshelf.Addons.Nfo/         first-party addon: metadata from NFO files and local images
+  Snugshelf.Addons.Tmdb/        first-party addon: metadata and catalogue from TMDB
+  Snugshelf.Addons.Arr/         first-party addon: Sonarr and Radarr
+  Snugshelf.Addons.Plex/        first-party addon: import from Plex
 tests/                          one test project per project, integration and architecture tests
 web/                            WebUI
 deploy/                         Compose examples

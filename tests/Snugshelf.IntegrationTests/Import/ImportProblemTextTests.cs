@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Snugshelf.Core.Data;
 using Snugshelf.Import;
 using Snugshelf.Import.SelfImport;
@@ -13,7 +14,7 @@ using Snugshelf.Server.Tests;
 namespace Snugshelf.IntegrationTests.Import;
 
 /// <summary>
-/// Server-localized <c>detail</c> of the import, self-import and Plex problems (VIEWS.md 9.3, D173): site keys with arguments
+/// Server-localized <c>detail</c> of the import and self-import problems (VIEWS.md 9.3, D173): site keys with arguments
 /// and default texts in German and English by <c>User.Locale</c> (which wins over <c>Accept-Language</c>) and by
 /// <c>Accept-Language</c>; admin wording for a source outage, user wording in the self-import; the batch match keeps its
 /// <c>errors</c> list. The English <c>title</c> stays. SQLite only: the texts do not depend on the provider.
@@ -120,11 +121,34 @@ public sealed class ImportProblemTextTests(PostgresFixture postgres)
 
         Assert.Equal((HttpStatusCode.BadRequest, "request.invalid", "Choose at least one part.", "Wähl mindestens einen Teil aus, den du importieren möchtest."),
             (parts.Status, parts.Code, parts.Title, parts.Detail));
-        Assert.Equal((HttpStatusCode.BadRequest, SelfImportErrors.TokenExpired, "The sign-in expired; sign in again.", "The sign-in has expired. Sign in again."),
+        Assert.Equal((HttpStatusCode.BadRequest, "import.sign_in_expired", "The sign-in expired; sign in again.", "The sign-in has expired. Sign in again."),
             (expiredEnglish.Status, expiredEnglish.Code, expiredEnglish.Title, expiredEnglish.Detail));
         Assert.Equal("Die Anmeldung ist abgelaufen. Melde dich erneut an.", expiredGerman.Detail);
         Assert.Equal((HttpStatusCode.NotFound, ImportErrors.SourceTypeUnknown, "This server offers no such import."),
             (unknownEnglish.Status, unknownEnglish.Code, unknownEnglish.Detail));
+    }
+
+    [Fact]
+    public async Task An_unknown_sign_in_and_a_server_that_is_no_source_answer_neutral_codes_and_texts()
+    {
+        await using var h = await SourcesHarness.StartSourcesAsync(DatabaseKind.Sqlite, postgres);
+        var user = await h.AddUserAsync("Mia", h.LibraryId);
+        var session = h.Host.Host.Services.GetRequiredService<SelfImportSessions>().AddToken(user, "plex", "synthetic-self-text-token");
+        var watched = new { session, parts = new[] { "watched" }, machineIdentifier = "elsewhere" };
+
+        var pinGerman = await SendAsync(h, HttpMethod.Get, "/self-import/plex/pins/4711", "de", userId: user);
+        var pinEnglish = await SendAsync(h, HttpMethod.Get, "/self-import/plex/pins/4711", "en", userId: user);
+        var serverGerman = await SendAsync(h, HttpMethod.Post, "/self-import/plex/jobs", "de", watched, user);
+        var serverEnglish = await SendAsync(h, HttpMethod.Post, "/self-import/plex/jobs", "en", watched, user);
+
+        Assert.Equal((HttpStatusCode.NotFound, "import.sign_in_not_found", "Die Anmeldung ist unbekannt oder abgelaufen. Melde dich erneut an."),
+            (pinGerman.Status, pinGerman.Code, pinGerman.Detail));
+        Assert.Equal("The sign-in is unknown or has expired. Sign in again.", pinEnglish.Detail);
+        Assert.Equal((HttpStatusCode.BadRequest, "import.server_not_configured",
+            "Playlists, Gesehen-Status und Bewertungen brauchen einen Server, der hier als Import-Quelle eingerichtet ist. Wähl einen solchen Server oder nur die Merkliste."),
+            (serverGerman.Status, serverGerman.Code, serverGerman.Detail));
+        Assert.Equal("Playlists, watched state and ratings need a server that is set up here as an import source. Choose such a server or only the watchlist.",
+            serverEnglish.Detail);
     }
 
     [Fact]

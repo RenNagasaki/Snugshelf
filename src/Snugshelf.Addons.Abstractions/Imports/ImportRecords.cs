@@ -180,10 +180,30 @@ public sealed record ImportServer(string MachineIdentifier, string Name, bool Ow
 public sealed record ImportPlaylist(string Key, string Title, IReadOnlyList<string> SourceItemKeys);
 
 /// <summary>
+/// The outages of a source the host has its own code for (contract 1.11.0): <c>import.source_unreachable</c>,
+/// <c>import.source_unauthorized</c>, <c>import.source_bad_response</c>, <c>import.source_rate_limited</c>.
+/// </summary>
+public enum ImportFailureReason
+{
+    /// <summary>No connection, no answer in time or an answer that broke off.</summary>
+    Unreachable,
+
+    /// <summary>The source refuses the credentials.</summary>
+    Unauthorized,
+
+    /// <summary>The source answers something that cannot be read.</summary>
+    BadResponse,
+
+    /// <summary>The source still refuses for too many requests after waiting.</summary>
+    RateLimited,
+}
+
+/// <summary>
 /// The source is not reachable or refuses (ADDONS.md 2.1). <see cref="Code"/> is local
 /// (<see cref="ImportRules.FailureCodePattern"/>); the host reports it as <c>&lt;addonId&gt;.&lt;code&gt;</c> and fails the
 /// run like an unreachable source. Any other exception counts as a failed addon call. Without a code it is
-/// <see cref="DefaultCode"/>.
+/// <see cref="DefaultCode"/>. With a <see cref="Reason"/> (contract 1.11.0) the host reports its own code and text of that
+/// reason instead.
 /// </summary>
 public sealed class ImportSourceUnavailableException : Exception
 {
@@ -210,6 +230,27 @@ public sealed class ImportSourceUnavailableException : Exception
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
         Code = code;
     }
+
+    /// <summary>
+    /// An outage the host has a code and a translated text for (contract 1.11.0). <see cref="Code"/> is
+    /// <c>unreachable</c>, <c>unauthorized</c>, <c>bad_response</c> or <c>rate_limited</c>.
+    /// </summary>
+    public ImportSourceUnavailableException(ImportFailureReason reason, string message, Exception? innerException = null)
+        : this(CodeOf(reason), message, innerException)
+    {
+        Reason = reason;
+    }
+
+    /// <summary>Why the source failed, <c>null</c> when only <see cref="Code"/> says it (contract 1.11.0).</summary>
+    public ImportFailureReason? Reason { get; }
+
+    private static string CodeOf(ImportFailureReason reason) => reason switch
+    {
+        ImportFailureReason.Unauthorized => "unauthorized",
+        ImportFailureReason.BadResponse => "bad_response",
+        ImportFailureReason.RateLimited => "rate_limited",
+        _ => DefaultCode,
+    };
 
     public string Code { get; }
 }

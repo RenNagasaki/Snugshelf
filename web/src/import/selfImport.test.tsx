@@ -114,7 +114,7 @@ describe('Plex users, watchlists and self-import (D155 (h), (o), (p))', () => {
       return undefined;
     }, <PlexSelfImportPage />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Plex' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in to Plex' }));
 
     expect(await screen.findByText('Signed in to Plex as Besitzer.')).toBeDefined();
     expect(open).toHaveBeenCalledWith('https://app.plex.tv/auth#?code=ABCD', '_blank', 'noopener');
@@ -149,21 +149,50 @@ describe('Plex users, watchlists and self-import (D155 (h), (o), (p))', () => {
       }
       if (route(request, 'POST', '/api/v1/self-import/plex/jobs')) return json({ jobId: 'job-1' }, 202);
       if (route(request, 'GET', '/api/v1/self-import/jobs/job-1')) {
-        return json({ jobId: 'job-1', state: 'failed', errorCode: 'plex.token_expired', result: {}, createdAt: '', finishedAt: '' });
+        return json({ jobId: 'job-1', state: 'failed', errorCode: 'import.sign_in_expired', result: {}, createdAt: '', finishedAt: '' });
       }
       return undefined;
     }, <PlexSelfImportPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Plex' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in to Plex' }));
     fireEvent.click(await screen.findByLabelText(/Living room/));
     fireEvent.click(screen.getByLabelText('Watched state'));
     fireEvent.click(screen.getByLabelText('No server (to-watch shelf only)'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Start import' }));
 
-    expect(await screen.findByText('The Plex sign-in has expired. Sign in again.')).toBeDefined();
+    expect(await screen.findByText('The sign-in has expired. Sign in again.')).toBeDefined();
     expect(calls.find((c) => c.path === '/api/v1/self-import/plex/jobs')?.body).toEqual({ session: 's-1', parts: ['watchlist'], machineIdentifier: null });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
     expect(await screen.findByRole('button', { name: 'Sign in to Plex' })).toBeDefined();
+  });
+
+  it.each([
+    ['import.source_rate_limited', 'The source refuses further requests for now. Try again in a few minutes.'],
+    ['import.server_not_configured', 'Playlists, watched state and ratings need a server that is set up here as an import source.'],
+    ['import.account_mapped_elsewhere', 'This account of the source is already mapped to another user here. Ask an admin.'],
+    ['import.account_skipped', 'An admin excluded this account of the source from the import.'],
+    ['import.account_not_on_server', 'The server does not list your account.'],
+    ['plex.rate_limited', 'Plex refuses further requests for now. Try again in a few minutes.'],
+    ['plex.token_expired', 'The Plex sign-in has expired. Sign in again.'],
+    ['plex.server_not_configured', 'Playlists, watched state and ratings need a server that is set up here as an import source.'],
+    ['plex.account_mapped_elsewhere', 'This Plex account is already mapped to another user here. Ask an admin.'],
+    ['plex.account_skipped', 'An admin excluded this Plex account from the import.'],
+    ['plex.account_not_on_server', 'The server does not list your Plex account.'],
+  ])('self-import: a job failed with %s shows its text, also with a code stored before the rename', async (errorCode, text) => {
+    vi.spyOn(window, 'open').mockImplementation(() => null);
+    setup((request) => {
+      if (route(request, 'POST', '/api/v1/self-import/plex/pins')) return json({ pinId: '42', code: 'C', authUrl: 'https://app.plex.tv/auth', expiresAt: '2099-01-01T00:00:00Z' });
+      if (route(request, 'GET', '/api/v1/self-import/plex/pins/42')) return json({ state: 'signedIn', session: 's-1', accountName: null });
+      if (route(request, 'GET', '/api/v1/self-import/plex/sessions/s-1/servers')) return json([]);
+      if (route(request, 'POST', '/api/v1/self-import/plex/jobs')) return json({ jobId: 'job-1' }, 202);
+      if (route(request, 'GET', '/api/v1/self-import/jobs/job-1')) return json({ jobId: 'job-1', state: 'failed', errorCode, result: {}, createdAt: '', finishedAt: '' });
+      return undefined;
+    }, <PlexSelfImportPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in to Plex' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Start import' }));
+
+    expect(await screen.findByText(text)).toBeDefined();
   });
 
   it('self-import: an expired PIN asks to sign in again', async () => {
@@ -174,7 +203,7 @@ describe('Plex users, watchlists and self-import (D155 (h), (o), (p))', () => {
       return undefined;
     }, <PlexSelfImportPage />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Plex' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in to Plex' }));
 
     expect(await screen.findByText('The sign-in expired or was declined. Sign in again.')).toBeDefined();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Sign in to Plex' }).disabled).toBe(false);

@@ -6,10 +6,10 @@ using Snugshelf.Server.Http;
 namespace Snugshelf.Server.Api;
 
 /// <summary>
-/// Self-import of the signed-in user under <c>/self-import/{type}</c> (D155 (h), (p)): sign in once to the source (PIN),
+/// Self-import of the signed-in user under <c>/self-import/{type}</c> (D155 (h), (p)): list the types, sign in once to the source (PIN),
 /// list the own servers, start a job for watchlist, playlists, watched state and ratings, read its state. Source-neutral:
 /// <c>{type}</c> resolves the <see cref="ISelfImportSource"/> capability of an available type through the import source
-/// registry, built-in (<c>plex</c>) or an addon's <c>&lt;addonId&gt;:&lt;name&gt;</c> with a URL-encoded colon. The token
+/// registry, a reserved name such as <c>plex</c> or <c>&lt;addonId&gt;:&lt;name&gt;</c> with a URL-encoded colon. The token
 /// never leaves the server and never reaches the database, a job parameter or a log.
 /// </summary>
 public static class SelfImportEndpoints
@@ -20,23 +20,27 @@ public static class SelfImportEndpoints
         var group = api.MapGroup("/self-import").WithTags("Import")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
+        group.MapGet("/types", ListTypesAsync)
+            .WithName("listSelfImportTypes")
+            .WithSummary("The types that offer a self-import now, in the order of listImportSourceTypes, with the addon id and the WebUI label key (types.<type> or the addon's importSources.<name>). Empty while no available type offers one. The type is the {type} of the other self-import operations, URL-encoded.")
+            .Produces<IReadOnlyList<SelfImportTypeView>>();
         group.MapPost("/{type}/pins", CreatePinAsync)
             .WithName("createSelfImportPin")
-            .WithSummary("Start the sign-in: a PIN the user confirms at authUrl, then poll it. 404 import.source_type_unknown, 429 plex.rate_limited.")
+            .WithSummary("Start the sign-in: a PIN the user confirms at authUrl, then poll it. 404 import.source_type_unknown, 429 import.source_rate_limited.")
             .Produces<SelfImportPinView>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status502BadGateway);
         group.MapGet("/{type}/pins/{pinId}", CheckPinAsync)
             .WithName("checkSelfImportPin")
-            .WithSummary("State of the own PIN: pending, signedIn (with a one-time session id, valid 15 minutes) or expired. 404 plex.session_not_found for an unknown or foreign PIN.")
+            .WithSummary("State of the own PIN: pending, signedIn (with a one-time session id, valid 15 minutes) or expired. 404 import.sign_in_not_found for an unknown or foreign PIN.")
             .Produces<SelfImportPinStatus>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status502BadGateway);
         group.MapGet("/{type}/sessions/{session}/servers", ServersAsync)
             .WithName("listSelfImportServers")
-            .WithSummary("Servers of the signed-in account; configured = an import source of this server exists (only those take playlists, watched state and ratings). 400 plex.token_expired.")
+            .WithSummary("Servers of the signed-in account; configured = an import source of this server exists (only those take playlists, watched state and ratings). 400 import.sign_in_expired.")
             .Produces<IReadOnlyList<SelfImportServerView>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -48,18 +52,21 @@ public static class SelfImportEndpoints
             .Produces(StatusCodes.Status204NoContent);
         group.MapPost("/{type}/jobs", StartAsync)
             .WithName("startSelfImport")
-            .WithSummary("Import into the signed-in user as a job, 202 { jobId }. Without a server only the watchlist; playlists, watched and ratings need a configured server (400 plex.server_not_configured). The session is used up. 400 plex.token_expired, 400 request.invalid (no part), 409 import.source_type_unavailable (the type's addon is not available now).")
+            .WithSummary("Import into the signed-in user as a job, 202 { jobId }. Without a server only the watchlist; playlists, watched and ratings need a configured server (400 import.server_not_configured). The session is used up. 400 import.sign_in_expired, 400 request.invalid (no part), 409 import.source_type_unavailable (the type's addon is not available now).")
             .Produces<JobAccepted>(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         group.MapGet("/jobs/{jobId:guid}", GetJobAsync)
             .WithName("getSelfImportJob")
-            .WithSummary("State of an own self-import job with its counters (self.*); the job fails with plex.token_expired after a restart, plex.rate_limited, plex.server_not_configured, plex.account_mapped_elsewhere, plex.account_skipped or plex.account_not_on_server. 404 jobs.not_found for any other job.")
+            .WithSummary("State of an own self-import job with its counters (self.*); the job fails with import.sign_in_expired after a restart, import.source_rate_limited, import.server_not_configured, import.account_mapped_elsewhere, import.account_skipped or import.account_not_on_server. 404 jobs.not_found for any other job.")
             .Produces<SelfImportJobView>()
             .ProducesProblem(StatusCodes.Status404NotFound);
         return api;
     }
+
+    private static async Task<IResult> ListTypesAsync(SelfImportService service, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await service.ListTypesAsync(cancellationToken));
 
     private static async Task<IResult> CreatePinAsync(string type, ClaimsPrincipal user, HttpContext context, SelfImportService service, CancellationToken cancellationToken)
     {

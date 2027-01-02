@@ -7,8 +7,8 @@ namespace Snugshelf.ArchitectureTests;
 /// solution; the server references it (D160), and so does <c>Snugshelf.Metadata</c>, which uses
 /// metadata and catalogue providers in the shape of the contract (D169). <c>Snugshelf.Integrations</c> (the
 /// request workflow and the syncs) and <c>Snugshelf.Cleanup</c> (deletion through a media manager) use
-/// the request backend and media manager contract (contract 1.5.0). <c>Snugshelf.Import</c> (the built-in Plex import
-/// source and the registry adapters) uses the import source contract (contract 1.6.0). A first-party addon references
+/// the request backend and media manager contract (contract 1.5.0). <c>Snugshelf.Import</c> (the registry
+/// adapters of the import sources) uses the import source contract (contract 1.6.0). A first-party addon references
 /// the addon contract only, and no project references an addon: the host loads it from the bundle (D175).
 /// </summary>
 public static class Layering
@@ -21,6 +21,7 @@ public static class Layering
     public const string AddonsAbstractions = "Snugshelf.Addons.Abstractions";
     public const string AddonsArr = "Snugshelf.Addons.Arr";
     public const string AddonsNfo = "Snugshelf.Addons.Nfo";
+    public const string AddonsPlex = "Snugshelf.Addons.Plex";
     public const string AddonsTmdb = "Snugshelf.Addons.Tmdb";
     public const string AddonsVideo = "Snugshelf.Addons.Video";
     public const string AddonsYouTube = "Snugshelf.Addons.YouTube";
@@ -39,7 +40,7 @@ public static class Layering
         Import,
     ];
 
-    public static readonly IReadOnlyList<string> FirstPartyAddons = [AddonsArr, AddonsNfo, AddonsTmdb, AddonsVideo, AddonsYouTube];
+    public static readonly IReadOnlyList<string> FirstPartyAddons = [AddonsArr, AddonsNfo, AddonsPlex, AddonsTmdb, AddonsVideo, AddonsYouTube];
 
     /// <summary>Alle Projekte unter src/, die die Regeln kennen. Ein neues Projekt muss hier eingeordnet werden.</summary>
     public static IReadOnlyList<string> AllProjects { get; } =

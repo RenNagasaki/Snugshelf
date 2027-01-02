@@ -85,7 +85,7 @@ export function ImportRuns({ source }: { readonly source: ImportSourceView }) {
   // Für Namen der Accounts im Bericht (Lese-Lücken). Archivierte Quellen antworten 409, dann bleibt die Liste leer.
   const accounts = useQuery({
     queryKey: importKeys.accounts(source.id),
-    enabled: source.archivedAt === null,
+    enabled: source.archivedAt === null && source.typeAvailable,
     queryFn: async () => unwrap(await api.GET('/api/v1/import/sources/{id}/accounts', { params: { path: { id: source.id } } })),
   });
   const start = useMutation({
@@ -118,7 +118,7 @@ export function ImportRuns({ source }: { readonly source: ImportSourceView }) {
             <input id={watchlistId} type="checkbox" checked={watchlist} onChange={(e) => { setWatchlist(e.target.checked); }} />
             <label htmlFor={watchlistId}>{t('admin.import.watchlist')}</label>
           </div>
-          <button type="submit" disabled={start.isPending}>
+          <button type="submit" disabled={start.isPending || !source.typeAvailable}>
             {dryRun ? t('admin.import.startDryRun') : t('admin.import.startRun')}
           </button>
           {!dryRun && <p className="hint">{t('admin.import.executeHint')}</p>}

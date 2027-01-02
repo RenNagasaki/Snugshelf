@@ -8,9 +8,9 @@ namespace Snugshelf.Server.Addons.Registries;
 /// <summary>
 /// The one host adapter of import sources (decision 12): freezes <see cref="ImportSourceRegistry"/> in start step 8a right
 /// after the request backends and media managers (built-ins in registration order, then addon sources in load
-/// order, typed <c>&lt;addonId&gt;:&lt;name&gt;</c>) and serves the handles. A built-in runs unwrapped; an
-/// addon's source and capabilities run through <see cref="GuardedImportSource"/> and its siblings. A type registered twice
-/// stops the start.
+/// order, typed by <see cref="ReservedImportSources.TypeOf"/>) and serves the handles. A built-in runs unwrapped; an
+/// addon's source and capabilities run through <see cref="GuardedImportSource"/> and its siblings. A type
+/// registered twice stops the start, also when a built-in has the reserved type of a loaded addon.
 /// </summary>
 public sealed class ContractImportSources(
     IEnumerable<IBuiltInImportSource> builtIns,
@@ -33,7 +33,7 @@ public sealed class ContractImportSources(
         {
             foreach (var read in addon.Named.ImportSources)
             {
-                var info = new ImportSourceTypeInfo(addon.Id, TypeOf(addon.Id, read.Name), false,
+                var info = new ImportSourceTypeInfo(addon.Id, ReservedImportSources.TypeOf(addon.Id, read.Name), false,
                     ImportSourceCapabilities.Of(read.WatchlistsType is not null, read.AccountProfilesType is not null, read.SelfImportType is not null));
                 handles.Add(ContractImportSourceAdapter.Handle(info,
                     new GuardedImportSource(addon, read.Name, read.SourceType, calls),
@@ -46,9 +46,6 @@ public sealed class ContractImportSources(
         registry.Freeze([.. handles.Select(h => h.Info)]);
         Volatile.Write(ref _handles, handles.ToDictionary(h => h.Type, StringComparer.Ordinal));
     }
-
-    /// <summary>The stored type of an addon import source.</summary>
-    public static string TypeOf(string addonId, string name) => addonId + ":" + name;
 
     public IReadOnlyList<string> Types(ImportSourceSnapshot snapshot)
     {

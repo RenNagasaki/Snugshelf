@@ -7,13 +7,13 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Import;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Import;
-using Snugshelf.Import.Plex;
 using Snugshelf.Import.Runs;
 using Snugshelf.Import.Sources;
 using Snugshelf.Import.Sync;
 using Snugshelf.Import.Testing;
 using Snugshelf.IntegrationTests.Addons;
 using Snugshelf.IntegrationTests.Database;
+using Snugshelf.IntegrationTests.Import.Plex;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.LibraryTypes.Video;
@@ -242,19 +242,18 @@ public sealed class SourceTypeUnavailableTests(PostgresFixture postgres)
         string[] all = ["watchlists", "accountProfiles", "selfImport"];
 
         Assert.Equal(
-            new[]
-            {
-                (PlexSource.Type, PlexImportSource.AddonId, "types.plex", string.Join(',', all)),
+            [
                 (TestImportSource.Type, TestImportSourceRegistration.AddonId, "types.test", string.Empty),
+                (PlexSeams.Type, PlexSeams.AddonId, "types.plex", string.Join(',', all)),
                 (FullType, AddonFixture.Full.Id, "importSources.fullimport", string.Join(',', all)),
-            },
+            ],
             await TypesAsync(host));
 
         var user = await host.AddUserAsync();
         Assert.Equal(HttpStatusCode.Forbidden, (await host.SendAsync(HttpMethod.Get, "/import/source-types", userId: user)).StatusCode);
 
         await DisableFullAsync(host);
-        Assert.Equal(new[] { PlexSource.Type, TestImportSource.Type }, (await TypesAsync(host)).Select(t => t.Type));
+        Assert.Equal([TestImportSource.Type, PlexSeams.Type], (await TypesAsync(host)).Select(t => t.Type));
     }
 
     private static async Task<List<(string Type, string AddonId, string LabelKey, string Capabilities)>> TypesAsync(ItemHost host) =>

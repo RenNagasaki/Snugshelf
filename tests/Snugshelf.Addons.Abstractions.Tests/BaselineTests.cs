@@ -4,6 +4,7 @@ using Snugshelf.Addons.Abstractions;
 using Snugshelf.Addons.Abstractions.Building;
 using Snugshelf.Addons.Abstractions.Catalogue;
 using Snugshelf.Addons.Abstractions.Http;
+using Snugshelf.Addons.Abstractions.Imports;
 using Snugshelf.Addons.Abstractions.Items;
 using Snugshelf.Addons.Abstractions.Lifecycle;
 using Snugshelf.Addons.Abstractions.Managers;
@@ -47,12 +48,12 @@ public sealed class BaselineTests
     }
 
     [Fact]
-    public void Contract_version_is_1_10_0_independent_of_the_server()
+    public void Contract_version_is_1_11_0_independent_of_the_server()
     {
         var assembly = typeof(ContractInfo).Assembly;
 
         Assert.Equal(
-            (new Version(1, 10, 0, 0), "1.10.0"),
+            (new Version(1, 11, 0, 0), "1.11.0"),
             (assembly.GetName().Version, assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]));
     }
 
@@ -61,7 +62,7 @@ public sealed class BaselineTests
     {
         var informational = typeof(ContractInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0];
 
-        Assert.Equal(("1.10.0", "1.10.0"), (ContractInfo.Version, informational));
+        Assert.Equal(("1.11.0", "1.11.0"), (ContractInfo.Version, informational));
     }
 
     [Fact]
@@ -146,6 +147,20 @@ public sealed class BaselineTests
         Assert.Equal((typeof(RequestValidation), typeof(RequestValidation)),
             (typeof(RequestValidation).GetMethod(nameof(RequestValidation.Valid), [typeof(string)])?.ReturnType,
                 typeof(RequestValidation).GetMethod(nameof(RequestValidation.Invalid), [typeof(string), typeof(string)])?.ReturnType));
+    }
+
+    [Fact]
+    public void An_import_source_built_for_1_10_implements_every_member_without_a_default_and_throws_the_same_outages()
+    {
+        Assert.Equal(["GetAccountsAsync", "GetItemsAsync", "GetStatesAsync", "TestAsync"], Required(typeof(IImportSource)));
+        Assert.Equal(["ReadAsync"], Required(typeof(IImportWatchlists)));
+        Assert.Equal(["DownloadPictureAsync", "GetAsync"], Required(typeof(IImportAccountProfiles)));
+        Assert.Equal(
+            ["AccountKeyOn", "CheckPinAsync", "CreatePinAsync", "GetIdentityAsync", "GetPlaylistsAsync", "GetServersAsync", "PlaylistImportKey",
+                "ReadOwnWatchlistAsync"],
+            Required(typeof(IImportSelfImport)));
+        Assert.All<Type[]>([[], [typeof(string)], [typeof(string), typeof(Exception)], [typeof(string), typeof(string), typeof(Exception)]],
+            p => Assert.NotNull(typeof(ImportSourceUnavailableException).GetConstructor(p)));
     }
 
     private static IEnumerable<string> Required(Type contract) =>

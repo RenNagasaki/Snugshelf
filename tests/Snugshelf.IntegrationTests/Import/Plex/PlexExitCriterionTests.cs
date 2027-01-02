@@ -7,21 +7,19 @@ using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Paths;
 using Snugshelf.Import;
-using Snugshelf.Import.Plex;
-using Snugshelf.Import.Tests.Plex;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Scanning;
 using Snugshelf.Scanning.Probing;
+using Snugshelf.Tests.Shared.Plex;
 
 namespace Snugshelf.IntegrationTests.Import.Plex;
 
 /// <summary>
 /// Ausstiegskriterium M3.5 (ROADMAP, Review N-9): Import mit dem echten Plex-Handler gegen die aufgezeichneten Antworten
 /// (<c>fixtures/plex/real-anonymized/</c>) und eine Bibliothek aus deren Pfaden, gescannt vom echten Scanner. Die externen
-/// IDs der Fixture sind erfunden, Treffer gehen nur über den Pfad (Mapping <c>/data/movies</c>, <c>/data/tv</c>,
-/// <c>src/Snugshelf.Import/Plex/CLAUDE.md</c>). Weniger als 2 % Ungematchte je Bibliothek, und ein zweiter Lauf ändert nichts.
+/// IDs der Fixture sind erfunden, Treffer gehen nur über den Pfad (Mapping <c>/data/movies</c>, <c>/data/tv</c>). Weniger als 2 % Ungematchte je Bibliothek, und ein zweiter Lauf ändert nichts.
 /// </summary>
 public sealed class PlexExitCriterionTests(PostgresFixture postgres)
 {
@@ -116,7 +114,7 @@ public sealed class PlexExitCriterionTests(PostgresFixture postgres)
         var host = await ItemHost.StartAsync(kind, postgres, s =>
         {
             s.AddSingleton<IMediaProbe>(new FakeProbe());
-            s.AddHttpClient(PlexSource.HttpClientName).ConfigurePrimaryHttpMessageHandler(handler);
+            PlexSeams.Use(s, handler);
         });
         var moviesRoot = host.Folder("movies");
         var tvRoot = host.Folder("tv");
@@ -129,7 +127,7 @@ public sealed class PlexExitCriterionTests(PostgresFixture postgres)
         await host.WaitForIdleAsync(JobKinds.Scan);
 
         var source = await host.ReadAsync<ImportSourceView>(await host.SendAsync(HttpMethod.Post, "/import/sources",
-            new ImportSourceCreate(PlexSource.Type, "Plex", PlexFakeServer.Url.ToString(), PlexScenario.OwnerToken,
+            new ImportSourceCreate(PlexSeams.Type, "Plex", PlexFakeServer.Url.ToString(), PlexScenario.OwnerToken,
                 PathMappings: [new PathMapping("/data/movies", moviesRoot), new PathMapping("/data/tv", tvRoot)],
                 Libraries: [new ImportSourceLibraryView("1", movies.Id), new ImportSourceLibraryView("2", shows.Id)])), HttpStatusCode.Created);
         Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Put, $"/import/sources/{source.Id}/accounts",

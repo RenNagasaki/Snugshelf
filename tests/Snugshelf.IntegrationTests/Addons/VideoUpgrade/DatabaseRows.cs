@@ -48,6 +48,10 @@ internal sealed class DatabaseRows
 
     public int Count(string table) => _tables[table].Count;
 
+    /// <summary>The tables with a row that holds <paramref name="text"/> in any column.</summary>
+    public IReadOnlyList<string> TablesWith(string text) =>
+        [.. from table in _tables where table.Value.Any(row => row.Contains(text, StringComparison.Ordinal)) select table.Key];
+
     private static string Row(DbDataReader reader) => JsonSerializer.Serialize(
         Enumerable.Range(0, reader.FieldCount).ToDictionary(reader.GetName, i => reader.IsDBNull(i) ? null : reader.GetValue(i)));
 }

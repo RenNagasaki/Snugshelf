@@ -14,14 +14,15 @@ const EXPECTED = 'movies=snugshelf.video, shows=snugshelf.video, clips=snugshelf
 const addon = (id, over) => ({ id, version: '0.1.0-edge.7', status: 'loaded', reason: null, firstParty: true, ...over });
 const arr = (over) => addon('snugshelf.arr', over);
 const nfo = (over) => addon('snugshelf.nfo', over);
+const plex = (over) => addon('snugshelf.plex', over);
 const tmdb = (over) => addon('snugshelf.tmdb', over);
 const video = (over) => addon('snugshelf.video', over);
 const youtube = (over) => addon('snugshelf.youtube', over);
 const type = (name, addonId = 'snugshelf.video') => ({ name, addonId });
 const types = [type('movies'), type('shows'), type('clips'), type('youtube', 'snugshelf.youtube')];
-const state = (over) => ({ serverVersion: '0.1.0-edge.7', addons: [arr(), nfo(), tmdb(), video(), youtube()], types, ...over });
+const state = (over) => ({ serverVersion: '0.1.0-edge.7', addons: [arr(), nfo(), plex(), tmdb(), video(), youtube()], types, ...over });
 
-test('all five first-party addons loaded in the server version with their types in order have no problem', () => {
+test('all six first-party addons loaded in the server version with their types in order have no problem', () => {
   assert.deepEqual(smokeProblems(state()), []);
 });
 
@@ -29,6 +30,7 @@ test('an image without any package reports every missing addon and the missing t
   assert.deepEqual(smokeProblems(state({ addons: [], types: [] })), [
     'snugshelf.arr is not in GET /addons (empty list)',
     'snugshelf.nfo is not in GET /addons (empty list)',
+    'snugshelf.plex is not in GET /addons (empty list)',
     'snugshelf.tmdb is not in GET /addons (empty list)',
     'snugshelf.video is not in GET /addons (empty list)',
     'snugshelf.youtube is not in GET /addons (empty list)',
@@ -37,23 +39,25 @@ test('an image without any package reports every missing addon and the missing t
 });
 
 test('an image without one package names only that addon and the types without its own', () => {
-  assert.deepEqual(smokeProblems(state({ addons: [arr(), nfo(), tmdb(), video()], types: types.slice(0, 3) })), [
-    'snugshelf.youtube is not in GET /addons (snugshelf.arr, snugshelf.nfo, snugshelf.tmdb, snugshelf.video)',
+  assert.deepEqual(smokeProblems(state({ addons: [arr(), nfo(), plex(), tmdb(), video()], types: types.slice(0, 3) })), [
+    'snugshelf.youtube is not in GET /addons (snugshelf.arr, snugshelf.nfo, snugshelf.plex, snugshelf.tmdb, snugshelf.video)',
     `GET /library-types lists movies=snugshelf.video, shows=snugshelf.video, clips=snugshelf.video, expected ${EXPECTED}`,
   ]);
-  assert.deepEqual(smokeProblems(state({ addons: [arr(), nfo(), tmdb(), youtube()], types: types.slice(3) })), [
-    'snugshelf.video is not in GET /addons (snugshelf.arr, snugshelf.nfo, snugshelf.tmdb, snugshelf.youtube)',
+  assert.deepEqual(smokeProblems(state({ addons: [arr(), nfo(), plex(), tmdb(), youtube()], types: types.slice(3) })), [
+    'snugshelf.video is not in GET /addons (snugshelf.arr, snugshelf.nfo, snugshelf.plex, snugshelf.tmdb, snugshelf.youtube)',
     `GET /library-types lists youtube=snugshelf.youtube, expected ${EXPECTED}`,
   ]);
 });
 
 test('a missing addon without library types is the only problem', () => {
-  assert.deepEqual(smokeProblems(state({ addons: [nfo(), tmdb(), video(), youtube()] })),
-    ['snugshelf.arr is not in GET /addons (snugshelf.nfo, snugshelf.tmdb, snugshelf.video, snugshelf.youtube)']);
-  assert.deepEqual(smokeProblems(state({ addons: [arr(), nfo(), video(), youtube()] })),
-    ['snugshelf.tmdb is not in GET /addons (snugshelf.arr, snugshelf.nfo, snugshelf.video, snugshelf.youtube)']);
-  assert.deepEqual(smokeProblems(state({ addons: [arr(), tmdb(), video(), youtube()] })),
-    ['snugshelf.nfo is not in GET /addons (snugshelf.arr, snugshelf.tmdb, snugshelf.video, snugshelf.youtube)']);
+  assert.deepEqual(smokeProblems(state({ addons: [nfo(), plex(), tmdb(), video(), youtube()] })),
+    ['snugshelf.arr is not in GET /addons (snugshelf.nfo, snugshelf.plex, snugshelf.tmdb, snugshelf.video, snugshelf.youtube)']);
+  assert.deepEqual(smokeProblems(state({ addons: [arr(), nfo(), plex(), video(), youtube()] })),
+    ['snugshelf.tmdb is not in GET /addons (snugshelf.arr, snugshelf.nfo, snugshelf.plex, snugshelf.video, snugshelf.youtube)']);
+  assert.deepEqual(smokeProblems(state({ addons: [arr(), plex(), tmdb(), video(), youtube()] })),
+    ['snugshelf.nfo is not in GET /addons (snugshelf.arr, snugshelf.plex, snugshelf.tmdb, snugshelf.video, snugshelf.youtube)']);
+  assert.deepEqual(smokeProblems(state({ addons: [arr(), nfo(), tmdb(), video(), youtube()] })),
+    ['snugshelf.plex is not in GET /addons (snugshelf.arr, snugshelf.nfo, snugshelf.tmdb, snugshelf.video, snugshelf.youtube)']);
 });
 
 test('a failed addon, a missing first-party mark and another version are each reported for the addon they belong to', () => {
@@ -63,7 +67,7 @@ test('a failed addon, a missing first-party mark and another version are each re
     `${id} is not marked as first-party`,
     `${id} has version 0.1.0-edge.6, the server 0.1.0-edge.7`,
   ];
-  for (const id of ['snugshelf.arr', 'snugshelf.nfo', 'snugshelf.tmdb', 'snugshelf.video', 'snugshelf.youtube']) {
+  for (const id of ['snugshelf.arr', 'snugshelf.nfo', 'snugshelf.plex', 'snugshelf.tmdb', 'snugshelf.video', 'snugshelf.youtube']) {
     const addons = state().addons.map((a) => (a.id === id ? { ...a, ...broken } : a));
     assert.deepEqual(smokeProblems(state({ addons })), problemsOf(id));
   }
@@ -114,7 +118,7 @@ async function runFromStdin(answers) {
 const api = (over) => ({
   '/api/v1/auth/login': { accessToken: 'token-1' },
   '/api/v1/system/info': { version: '0.1.0-edge.7' },
-  '/api/v1/addons': { addons: [arr(), nfo(), tmdb(), video(), youtube()] },
+  '/api/v1/addons': { addons: [arr(), nfo(), plex(), tmdb(), video(), youtube()] },
   '/api/v1/library-types': { types },
   ...over,
 });
@@ -133,9 +137,9 @@ test('from stdin it signs in, asks with the token and exits 0', async () => {
 });
 
 test('from stdin a missing addon and an endpoint error exit with 1', async () => {
-  const missing = await runFromStdin(api({ '/api/v1/addons': { addons: [arr(), nfo(), video(), youtube()] } }));
+  const missing = await runFromStdin(api({ '/api/v1/addons': { addons: [arr(), nfo(), plex(), video(), youtube()] } }));
   assert.equal(missing.code, 1);
-  assert.match(missing.output, /ERROR: snugshelf\.tmdb is not in GET \/addons \(snugshelf\.arr, snugshelf\.nfo, snugshelf\.video, snugshelf\.youtube\)/);
+  assert.match(missing.output, /ERROR: snugshelf\.tmdb is not in GET \/addons \(snugshelf\.arr, snugshelf\.nfo, snugshelf\.plex, snugshelf\.video, snugshelf\.youtube\)/);
   const broken = await runFromStdin(api({ '/api/v1/library-types': undefined }));
   assert.equal(broken.code, 1);
   assert.match(broken.output, /library-types answered 404/);

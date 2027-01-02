@@ -13451,7 +13451,7 @@
           "Import"
         ],
         "summary": "Start a run (dry run by default) as job import-run, 202 { jobId }. Waits for a finished scan of every mapped library (Import:ScanWaitHours). 404 import.source_not_found, 409 import.source_archived, 409 import.source_type_unavailable (its addon is disabled or missing), 409 import.run_active.",
-        "description": "Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_bad_response, import.source_unauthorized, import.source_failed, import.source_type_unavailable (the type became unavailable while the run was queued), import.source_archived. Progress via the event import-progress.",
+        "description": "Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_bad_response, import.source_unauthorized, import.source_rate_limited, import.source_failed, import.source_type_unavailable (the type became unavailable while the run was queued), import.source_archived. Progress via the event import-progress.",
         "operationId": "startImportRun",
         "requestBody": {
           "content": {
@@ -22290,12 +22290,46 @@
         }
       }
     },
+    "/api/v1/self-import/types": {
+      "get": {
+        "tags": [
+          "Import"
+        ],
+        "summary": "The types that offer a self-import now, in the order of listImportSourceTypes, with the addon id and the WebUI label key (types.<type> or the addon's importSources.<name>). Empty while no available type offers one. The type is the {type} of the other self-import operations, URL-encoded.",
+        "operationId": "listSelfImportTypes",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SelfImportTypeView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/self-import/{type}/pins": {
       "post": {
         "tags": [
           "Import"
         ],
-        "summary": "Start the sign-in: a PIN the user confirms at authUrl, then poll it. 404 import.source_type_unknown, 429 plex.rate_limited.",
+        "summary": "Start the sign-in: a PIN the user confirms at authUrl, then poll it. 404 import.source_type_unknown, 429 import.source_rate_limited.",
         "operationId": "createSelfImportPin",
         "parameters": [
           {
@@ -22366,7 +22400,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "State of the own PIN: pending, signedIn (with a one-time session id, valid 15 minutes) or expired. 404 plex.session_not_found for an unknown or foreign PIN.",
+        "summary": "State of the own PIN: pending, signedIn (with a one-time session id, valid 15 minutes) or expired. 404 import.sign_in_not_found for an unknown or foreign PIN.",
         "operationId": "checkSelfImportPin",
         "parameters": [
           {
@@ -22445,7 +22479,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Servers of the signed-in account; configured = an import source of this server exists (only those take playlists, watched state and ratings). 400 plex.token_expired.",
+        "summary": "Servers of the signed-in account; configured = an import source of this server exists (only those take playlists, watched state and ratings). 400 import.sign_in_expired.",
         "operationId": "listSelfImportServers",
         "parameters": [
           {
@@ -22579,7 +22613,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "Import into the signed-in user as a job, 202 { jobId }. Without a server only the watchlist; playlists, watched and ratings need a configured server (400 plex.server_not_configured). The session is used up. 400 plex.token_expired, 400 request.invalid (no part), 409 import.source_type_unavailable (the type's addon is not available now).",
+        "summary": "Import into the signed-in user as a job, 202 { jobId }. Without a server only the watchlist; playlists, watched and ratings need a configured server (400 import.server_not_configured). The session is used up. 400 import.sign_in_expired, 400 request.invalid (no part), 409 import.source_type_unavailable (the type's addon is not available now).",
         "operationId": "startSelfImport",
         "parameters": [
           {
@@ -22660,7 +22694,7 @@
         "tags": [
           "Import"
         ],
-        "summary": "State of an own self-import job with its counters (self.*); the job fails with plex.token_expired after a restart, plex.rate_limited, plex.server_not_configured, plex.account_mapped_elsewhere, plex.account_skipped or plex.account_not_on_server. 404 jobs.not_found for any other job.",
+        "summary": "State of an own self-import job with its counters (self.*); the job fails with import.sign_in_expired after a restart, import.source_rate_limited, import.server_not_configured, import.account_mapped_elsewhere, import.account_skipped or import.account_not_on_server. 404 jobs.not_found for any other job.",
         "operationId": "getSelfImportJob",
         "parameters": [
           {
@@ -35770,6 +35804,25 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "SelfImportTypeView": {
+        "required": [
+          "type",
+          "addonId",
+          "labelKey"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "addonId": {
+            "type": "string"
+          },
+          "labelKey": {
+            "type": "string"
           }
         }
       },

@@ -40,7 +40,8 @@ public sealed class ServerSettings : Entity, IVersioned
     /// <summary>Client secret, encrypted with Data Protection (purpose <c>youtube-oauth</c>), never returned by the API.</summary>
     public string? YouTubeOAuthClientSecretEncrypted { get; set; }
 
-    /// <summary>Plex client identifier of this server (D155), set once on first use with a conditional update.</summary>
+    /// <summary>Plex client identifier of this server (D155) from an image before D181, never written any more:
+    /// only the data copy into the store of the addon <c>snugshelf.plex</c> reads it, the column stays for a rollback of the image.</summary>
     public string? PlexClientIdentifier { get; set; }
 
     /// <summary>Last date (in <c>Server:TimeZone</c>) the episode air check covered, <c>null</c> = never ran.</summary>

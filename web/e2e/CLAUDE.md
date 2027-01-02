@@ -49,7 +49,7 @@ Per-spec notes (projects, cases, pitfalls). General E2E rules: `web/CLAUDE.md`; 
 - **Helpers:** `openLibrary` (sidebar link) lands on the library Start tab; `openShelf` follows it with the "Shelf" link of the tab bar `Sections of <name>` and waits for `/shelf`. Specs that expect the grid (`browse`, `backdrop`, `age`) use `openShelf`. The Start carousel loads its slides' details, so the preload test in `browse.spec.ts` reloads on the shelf itself before hovering.
 
 ## a11y spec (Feedback I wave 5)
-- "Feedback I pages" in `a11y.spec.ts` (`<run>-items`): `/account/plex` first step, the five library tabs of `Movies` (Browse through `stubCatalogue`, its first list button checked), the detail page of "Big Buck Bunny" with the reviews panel and the open recommend dialog (closed with Esc, nothing sent), the open notification panel, an own manual collection (`A11y collection <project>`, deleted in `finally`) and the empty feed of an own `youtube` library (removed in `finally`). The watch page stays with `youtube.spec.ts`: a video needs the stubbed feed.
+- "Feedback I pages" in `a11y.spec.ts` (`<run>-items`): `/account/plex` first step (a second check shows it while Plex is not available), the five library tabs of `Movies` (Browse through `stubCatalogue`, its first list button checked), the detail page of "Big Buck Bunny" with the reviews panel and the open recommend dialog (closed with Esc, nothing sent), the open notification panel, an own manual collection (`A11y collection <project>`, deleted in `finally`) and the empty feed of an own `youtube` library (removed in `finally`). The watch page stays with `youtube.spec.ts`: a video needs the stubbed feed.
 
 ## E2E on the item data
 Moved verbatim from `web/CLAUDE.md` (2026-12-18, size budget).

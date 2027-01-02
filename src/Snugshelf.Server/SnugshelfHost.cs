@@ -168,6 +168,7 @@ public static class SnugshelfHost
         // Addons (M8): loader in start step 8a, registries and the core's adapters (ADDONS.md 3, 4).
         services.AddSnugshelfAddons();
         services.AddYouTubeDataCopy();
+        services.AddPlexDataCopy();
         services.AddSingleton<IYouTubeOldRowsCheck, YouTubeOldRowsCheck>();
         services.AddSingleton<ILegacyEndpoints, YouTubeLegacyEndpoints>();
         services.AddSingleton<ILegacyEndpoints, ArrLegacyEndpoints>();

@@ -18,6 +18,10 @@ public static class ImportErrors
     public const string SourceUnreachable = "import.source_unreachable";
     public const string SourceUnauthorized = "import.source_unauthorized";
     public const string SourceBadResponse = "import.source_bad_response";
+
+    /// <summary>The source still refuses for too many requests after waiting (<c>ImportFailureReason.RateLimited</c>, D181).</summary>
+    public const string SourceRateLimited = "import.source_rate_limited";
+
     public const string SourceExists = "import.source_exists";
     public const string SourceArchived = "import.source_archived";
     public const string SourceArchivedReadonly = "import.source_archived_readonly";

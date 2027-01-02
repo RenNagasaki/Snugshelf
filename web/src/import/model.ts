@@ -37,10 +37,11 @@ export const selfImportResultKeys = [
 ] as const;
 
 /**
- * Typen aus `IWatchHistorySource.SourceType` (heute nur der Plex-Handler, `m35-plex`). Die API hat keine Liste dazu,
- * eine neue Quelle braucht hier eine Zeile und einen Text unter `admin.import.types`.
+ * Types the create form can offer, each only while `listImportSourceTypes` has it. A fixed list: a new type needs a
+ * line here and a text under `admin.import.types`.
  */
 export const sourceTypes = ['plex'] as const;
+export type SourceType = (typeof sourceTypes)[number];
 
 /**
  * Gründe in `ImportRunUnmatchedItem.Reason` (`ImportViews.cs`). Die API hat keine Liste dazu, ein unbekannter Grund
@@ -100,6 +101,7 @@ export function parseImportProgress(data: string): ImportProgress | null {
 export const importKeys = {
   all: ['import'] as const,
   sources: ['import', 'sources'] as const,
+  sourceTypes: ['import', 'source-types'] as const,
   test: (id: string) => ['import', 'sources', id, 'test'] as const,
   accounts: (id: string) => ['import', 'sources', id, 'accounts'] as const,
   runs: (sourceId: string) => ['import', 'runs', sourceId] as const,

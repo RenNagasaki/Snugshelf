@@ -1,6 +1,6 @@
 # Snugshelf - documentation
 
-As of: 2026-12-29
+As of: 2026-12-31
 
 Documentation lives in the repo, derived from the code: every statement points to a file, and a change to the
 code updates its document in the same commit. The AI index is [../CLAUDE.md](../CLAUDE.md). German versions
@@ -53,9 +53,17 @@ flowchart LR
   YouTube -->|signed package in the image| Server
   YouTube -->|Data API, RSS, OAuth| Ext
   Data --> DB[(PostgreSQL or SQLite)]
-  Modules -->|TMDB| Ext[External systems]
-  Modules -->|Sonarr/Radarr| Ext
-  Modules -->|Plex import| Ext
+  Nfo[Snugshelf.Addons.Nfo] --> Abstractions
+  Nfo -->|signed package in the image| Server
+  Tmdb[Snugshelf.Addons.Tmdb] --> Abstractions
+  Tmdb -->|signed package in the image| Server
+  Tmdb -->|TMDB, AniList| Ext[External systems]
+  Arr[Snugshelf.Addons.Arr] --> Abstractions
+  Arr -->|signed package in the image| Server
+  Arr -->|Sonarr/Radarr| Ext
+  Plex[Snugshelf.Addons.Plex] --> Abstractions
+  Plex -->|signed package in the image| Server
+  Plex -->|Plex, plex.tv| Ext
   Modules -->|FFmpeg, files| Media[(Library folders)]
 ```
 
@@ -68,12 +76,13 @@ flowchart LR
 - **Streaming** (`src/Snugshelf.Streaming/`): playback decision, sessions, remux/transcode to HLS, subtitles, progress, trickplay.
 - **Cleanup** (`src/Snugshelf.Cleanup/`): deletion rules, candidates, runs, keep marks, trash, deletion via Sonarr/Radarr.
 - **Integrations** (`src/Snugshelf.Integrations/`): requests (service, sync timers `request-sync` and `arr-library-sync`, D148), path mapping, manager events, feed flow.
-- **Import** (`src/Snugshelf.Import/`): watch history import from sources behind `IWatchHistorySource` (Plex first), matching, merge.
+- **Import** (`src/Snugshelf.Import/`): watch history import from the sources of the addons behind `IWatchHistorySource`, matching, merge.
 - **Addon contract** (`src/Snugshelf.Addons.Abstractions/`): the contract addons build against (D159, created by D160), own version, no reference into the solution; tables `AddonState`/`AddonData` in Data.
 - **Video addon** (`src/Snugshelf.Addons.Video/`): first-party addon `snugshelf.video` with the library types movies, shows and clips, their name parsers, item views and the theme source tvthemes (D176); references only the addon contract, packed into the image by the server build.
 - **YouTube addon** (`src/Snugshelf.Addons.YouTube/`): first-party addon `snugshelf.youtube` with the library type `youtube`, the per-user account link, live reads, views, feed job and notifications (D164, D178); same packaging.
 - **TMDB addon** (`src/Snugshelf.Addons.Tmdb/`): first-party addon `snugshelf.tmdb`, the TMDB metadata and catalogue provider with the AniList season list and its id mapping job; **NFO addon** (`src/Snugshelf.Addons.Nfo/`): first-party addon `snugshelf.nfo`, metadata and artwork from local files.
 - **Sonarr and Radarr addon** (`src/Snugshelf.Addons.Arr/`): first-party addon `snugshelf.arr`, request backends and media managers for Sonarr and Radarr with instances, request targets, ownership, deletion, added dates and webhook (D180).
+- **Plex addon** (`src/Snugshelf.Addons.Plex/`): first-party addon `snugshelf.plex`, import source for Plex with watchlists, account profiles and self-import (D181).
 - **Server** (`src/Snugshelf.Server/`): ASP.NET host with endpoints, auth, keys, SSE, jobs, backup/restore, CLI, the built WebUI.
 - **WebUI** (`web/`): React and TypeScript app on the public API, areas per route, German and English locales.
 - **Tests** (`tests/`): one test project per source project, `Snugshelf.IntegrationTests` on both databases, `Snugshelf.ArchitectureTests` for layering.
@@ -114,7 +123,8 @@ flowchart LR
 | Request rules and contracts | `src/Snugshelf.Core/Requests/` |
 | Discover detail, availability per quality, request titles | `src/Snugshelf.Metadata/Discover/` |
 | Request endpoints | `src/Snugshelf.Server/Api/RequestEndpoints.cs` |
-| Watch history import, Plex source | `src/Snugshelf.Import/`, `src/Snugshelf.Import/Plex/` |
+| Watch history import | `src/Snugshelf.Import/` |
+| Plex: client, accounts, history, watchlists, self-import | `src/Snugshelf.Addons.Plex/` |
 | Import source registry and contract adapter (D171) | `src/Snugshelf.Core/Import/Registry/`, `src/Snugshelf.Import/Registries/`, `src/Snugshelf.Server/Addons/Registries/ContractImportSources.cs` |
 | Live TV contracts, DTOs, access rule, job parameters | `src/Snugshelf.Core/LiveTv/`, `src/Snugshelf.Core/Entities/LiveTv.cs` |
 | Job kind `channel-schedule` (Live TV schedule; handler from `m6-schedule`, enqueued through `IChannelScheduleRequests`) | `src/Snugshelf.Core/LiveTv/LiveTvContracts.cs`, `src/Snugshelf.Data/LiveTv/ChannelScheduleRequests.cs` |

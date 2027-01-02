@@ -42,6 +42,12 @@ public static class ImportRules
 
     public const int MaxFailureCodeLength = 64;
 
+    /// <summary>The length of <see cref="ImportItem.Path"/> (contract 1.11.0); send no path rather than a cut one.</summary>
+    public const int MaxPathLength = 1024;
+
+    /// <summary>The length of an opaque value the host only hands back, such as a token or a PIN id (contract 1.11.0).</summary>
+    public const int MaxOpaqueLength = 4096;
+
     /// <summary><see cref="ImportSourceInfo.Platform"/> of a server with <c>/</c> paths, case-sensitive (Linux, Synology).</summary>
     public const string Posix = "posix";
 

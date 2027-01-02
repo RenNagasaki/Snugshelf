@@ -33,7 +33,7 @@ public static class ImportSourceCapabilities
 
 /// <summary>
 /// A registered import source type as Core sees it (decision 12): the owning addon (a built-in names its own addon id),
-/// the stored <c>ImportSource.Type</c> (<c>&lt;addonId&gt;:&lt;name&gt;</c> for an addon, the bare name for a built-in),
+/// the stored <c>ImportSource.Type</c> (<see cref="ReservedImportSources.TypeOf"/> for an addon, the bare name for a built-in),
 /// whether it is built in and its optional capabilities (<see cref="ImportSourceCapabilities"/>, canonical order).
 /// </summary>
 public sealed record ImportSourceTypeInfo(string AddonId, string Type, bool BuiltIn, IReadOnlyList<string> Capabilities)

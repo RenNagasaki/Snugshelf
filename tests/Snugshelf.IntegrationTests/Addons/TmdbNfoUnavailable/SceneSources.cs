@@ -1,8 +1,8 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using SkiaSharp;
-using Snugshelf.Import.Tests.Plex;
 using Snugshelf.IntegrationTests.Metadata;
+using Snugshelf.Tests.Shared.Plex;
 
 namespace Snugshelf.IntegrationTests.Addons.TmdbNfoUnavailable;
 

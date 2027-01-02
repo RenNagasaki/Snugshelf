@@ -3168,7 +3168,7 @@ export interface paths {
         put?: never;
         /**
          * Start a run (dry run by default) as job import-run, 202 { jobId }. Waits for a finished scan of every mapped library (Import:ScanWaitHours). 404 import.source_not_found, 409 import.source_archived, 409 import.source_type_unavailable (its addon is disabled or missing), 409 import.run_active.
-         * @description Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_bad_response, import.source_unauthorized, import.source_failed, import.source_type_unavailable (the type became unavailable while the run was queued), import.source_archived. Progress via the event import-progress.
+         * @description Job errors: import.scan_wait_expired, import.source_instance_mismatch, import.source_unreachable, import.source_bad_response, import.source_unauthorized, import.source_rate_limited, import.source_failed, import.source_type_unavailable (the type became unavailable while the run was queued), import.source_archived. Progress via the event import-progress.
          */
         post: operations["startImportRun"];
         delete?: never;
@@ -4985,6 +4985,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/self-import/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The types that offer a self-import now, in the order of listImportSourceTypes, with the addon id and the WebUI label key (types.<type> or the addon's importSources.<name>). Empty while no available type offers one. The type is the {type} of the other self-import operations, URL-encoded. */
+        get: operations["listSelfImportTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/self-import/{type}/pins": {
         parameters: {
             query?: never;
@@ -4994,7 +5011,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start the sign-in: a PIN the user confirms at authUrl, then poll it. 404 import.source_type_unknown, 429 plex.rate_limited. */
+        /** Start the sign-in: a PIN the user confirms at authUrl, then poll it. 404 import.source_type_unknown, 429 import.source_rate_limited. */
         post: operations["createSelfImportPin"];
         delete?: never;
         options?: never;
@@ -5009,7 +5026,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** State of the own PIN: pending, signedIn (with a one-time session id, valid 15 minutes) or expired. 404 plex.session_not_found for an unknown or foreign PIN. */
+        /** State of the own PIN: pending, signedIn (with a one-time session id, valid 15 minutes) or expired. 404 import.sign_in_not_found for an unknown or foreign PIN. */
         get: operations["checkSelfImportPin"];
         put?: never;
         post?: never;
@@ -5026,7 +5043,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Servers of the signed-in account; configured = an import source of this server exists (only those take playlists, watched state and ratings). 400 plex.token_expired. */
+        /** Servers of the signed-in account; configured = an import source of this server exists (only those take playlists, watched state and ratings). 400 import.sign_in_expired. */
         get: operations["listSelfImportServers"];
         put?: never;
         post?: never;
@@ -5062,7 +5079,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Import into the signed-in user as a job, 202 { jobId }. Without a server only the watchlist; playlists, watched and ratings need a configured server (400 plex.server_not_configured). The session is used up. 400 plex.token_expired, 400 request.invalid (no part), 409 import.source_type_unavailable (the type's addon is not available now). */
+        /** Import into the signed-in user as a job, 202 { jobId }. Without a server only the watchlist; playlists, watched and ratings need a configured server (400 import.server_not_configured). The session is used up. 400 import.sign_in_expired, 400 request.invalid (no part), 409 import.source_type_unavailable (the type's addon is not available now). */
         post: operations["startSelfImport"];
         delete?: never;
         options?: never;
@@ -5077,7 +5094,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** State of an own self-import job with its counters (self.*); the job fails with plex.token_expired after a restart, plex.rate_limited, plex.server_not_configured, plex.account_mapped_elsewhere, plex.account_skipped or plex.account_not_on_server. 404 jobs.not_found for any other job. */
+        /** State of an own self-import job with its counters (self.*); the job fails with import.sign_in_expired after a restart, import.source_rate_limited, import.server_not_configured, import.account_mapped_elsewhere, import.account_skipped or import.account_not_on_server. 404 jobs.not_found for any other job. */
         get: operations["getSelfImportJob"];
         put?: never;
         post?: never;
@@ -8118,6 +8135,11 @@ export interface components {
             session: null | string;
             parts: null | components["schemas"]["SelfImportPart"][];
             machineIdentifier: null | string;
+        };
+        SelfImportTypeView: {
+            type: string;
+            addonId: string;
+            labelKey: string;
         };
         ServerContactView: {
             contact: null | string;
@@ -25651,6 +25673,35 @@ export interface operations {
             };
             /** @description Bad Gateway */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listSelfImportTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfImportTypeView"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

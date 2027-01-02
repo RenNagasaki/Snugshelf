@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Snugshelf.Addons.Abstractions.Views;
 using Snugshelf.Core.Events;
-using Snugshelf.Server.Addons.Loading;
+using Snugshelf.Core.Import.Registry;
 using Snugshelf.Server.Localization;
 using Snugshelf.Server.Views.Engine;
 using Snugshelf.Server.Views.Engine.Blocks;
@@ -11,8 +11,8 @@ namespace Snugshelf.Server.Views.Routes.Other;
 
 /// <summary>
 /// The built-in tabs of <c>settings</c> (VIEWS.md 8.3) in their order. Every <c>settings/*</c> view is of kind
-/// <c>tabs</c> and starts with this switcher, the current tab selected; <see cref="SettingsSwitcher"/> adds the addon
-/// tabs to it.
+/// <c>tabs</c> and starts with this switcher, the current tab selected; <see cref="SettingsSwitcher"/> fits it to
+/// the available addons. <see cref="All"/> also lists a hidden tab, so its key stays reserved.
 /// </summary>
 internal static class SettingsTabs
 {
@@ -43,13 +43,18 @@ internal static class SettingsTabs
         texts.Format(language, All.Single(t => t.Key == key).TextKey);
 
     public static ViewSection Section(IServerTexts texts, string language, string? selected) =>
-        Section(texts, language, selected, [], staleOnAddons: false);
+        Section(texts, language, selected, [], hidden: null);
 
-    /// <summary>The switcher with <paramref name="extra"/> tabs after the built-in ones.</summary>
+    /// <summary>
+    /// The switcher with <paramref name="extra"/> tabs after the built-in ones and without the built-in tab
+    /// <paramref name="hidden"/>; the view of the hidden tab selects none.
+    /// </summary>
     public static ViewSection Section(IServerTexts texts, string language, string? selected, IReadOnlyList<(string Key, string Label, string Route)> extra,
-        bool staleOnAddons)
+        string? hidden)
     {
-        var entries = All.Select(t => (Key: t.Key, Label: texts.Format(language, t.TextKey), Route: Route(t.Key))).Concat(extra);
+        if (selected == hidden)
+            selected = null;
+        var entries = All.Where(t => t.Key != hidden).Select(t => (Key: t.Key, Label: texts.Format(language, t.TextKey), Route: Route(t.Key))).Concat(extra);
         var tabs = new JsonArray([.. entries.Select(t => (JsonNode)new JsonObject
         {
             ["key"] = t.Key,
@@ -58,7 +63,7 @@ internal static class SettingsTabs
         })]);
         var props = selected is null ? ValueMap.Of(("tabs", tabs)) : ValueMap.Of(("selected", selected), ("tabs", tabs));
         var section = ViewBlocks.Section(SectionId, new Block { Type = "tabs", V = 1, Props = props },
-            staleOn: staleOnAddons ? [ClientEventTypes.AddonsChanged] : null);
+            staleOn: [ClientEventTypes.AddonsChanged]);
         Switchers.AddOrUpdate(section, selected ?? string.Empty);
         return section;
     }
@@ -72,12 +77,12 @@ internal static class SettingsTabs
 }
 
 /// <summary>
-/// Adds the settings tabs of the available addons to the switcher of every built-in settings view (it replaces each
-/// section <see cref="SettingsTabs"/> built) and builds the switcher of the addon settings tabs: the built-in tabs, then
-/// the addon tabs in load order, each labelled with its document's title (a tab that fails or
-/// answers no document is left out). Nothing changes while no loaded addon contributes settings tabs.
+/// Fits the switcher of every built-in settings view to the available addons (it replaces each section
+/// <see cref="SettingsTabs"/> built) and builds the switcher of the addon settings tabs: the built-in tabs, without the one
+/// of <see cref="SettingsSelfImportViewRoute"/> while its import source is not available, then the addon tabs in load
+/// order, each labelled with its document's title (a tab that fails or answers no document is left out).
 /// </summary>
-public sealed class SettingsSwitcher(ViewDispatch dispatch, IServerTexts texts) : ISettingsSwitcher, IViewDecorator
+public sealed class SettingsSwitcher(ViewDispatch dispatch, IImportSourceRegistry importSources, IServerTexts texts) : ISettingsSwitcher, IViewDecorator
 {
     public string SectionId => SettingsTabs.SectionId;
 
@@ -94,13 +99,14 @@ public sealed class SettingsSwitcher(ViewDispatch dispatch, IServerTexts texts) 
             if (built.Value?.Title is { Length: > 0 } label)
                 extra.Add((key, label, route));
         }
-        return SettingsTabs.Section(texts, request.Language, selected, extra, dispatch.Views.AnyAddon(AddonContributes.SettingsTabs));
+        var selfImport = await SettingsSelfImportViewRoute.IsAvailableAsync(request, importSources, cancellationToken).ConfigureAwait(false);
+        return SettingsTabs.Section(texts, request.Language, selected, extra, selfImport ? null : SettingsSelfImportViewRoute.Key);
     }
 
     public async Task<ViewDocument> DecorateAsync(ViewRequest request, ViewDocument document, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
-        if (!dispatch.Views.AnyAddon(AddonContributes.SettingsTabs) || !document.Sections.Any(s => SettingsTabs.SelectedOf(s) is not null))
+        if (!document.Sections.Any(s => SettingsTabs.SelectedOf(s) is not null))
             return document;
         var sections = new List<ViewSection>(document.Sections.Count);
         foreach (var section in document.Sections)
@@ -111,7 +117,7 @@ public sealed class SettingsSwitcher(ViewDispatch dispatch, IServerTexts texts) 
     public async Task<ViewSection> DecorateAsync(ViewRequest request, ViewSection section, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(section);
-        if (!dispatch.Views.AnyAddon(AddonContributes.SettingsTabs) || SettingsTabs.SelectedOf(section) is not { } selected)
+        if (SettingsTabs.SelectedOf(section) is not { } selected)
             return section;
         return await SectionAsync(request, selected.Length == 0 ? null : selected, cancellationToken).ConfigureAwait(false);
     }

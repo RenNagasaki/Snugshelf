@@ -3,9 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Import;
-using Snugshelf.Import.Tests.Plex;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Tests.Shared.Plex;
 
 namespace Snugshelf.IntegrationTests.Import.Plex;
 
@@ -68,6 +68,23 @@ public sealed class PlexWatchlistRunTests(PostgresFixture postgres)
             wishes.Select(w => (w.UserId, w.CatalogueProvider, w.CatalogueKey, w.Kind)).OrderBy(w => w.CatalogueKey).ThenBy(w => w.UserId == host.AdminId ? 0 : 1));
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_700_000_000), wishes.Single(w => w.UserId == host.AdminId).AddedAt);
         Assert.False(await db.WatchlistWishes.AnyAsync(w => w.UserId == home, Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_watchlist_answered_with_429_ends_only_the_watchlist_step(DatabaseKind kind)
+    {
+        var scenario = Scenario();
+        scenario.Server.On(r => r.Host == "discover.provider.plex.tv" ? new PlexResponse(HttpStatusCode.TooManyRequests, "") : null);
+        var (host, source) = await PlexExitCriterionTests.StartAsync(kind, postgres, scenario, scenario.Server.CreateHandler);
+        await using var _ = host;
+
+        var run = await PlexExitCriterionTests.RunAsync(host, source.Id);
+
+        Assert.Equal(ImportRunStatus.Succeeded, run.Status);
+        Assert.Equal((0L, PlexSeams.RateLimited), (run.Report!.Watchlist!.Wishes, run.Report.Watchlist.Error));
+        Assert.Equal(14, run.Report.Libraries.Single(l => l.SourceLibraryKey == "1").Items);
+        Assert.Equal(3, scenario.Server.Requests.Count(r => r.Host == "discover.provider.plex.tv"));
     }
 
     [Theory]

@@ -5,10 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 const ARR_ADDON = 'snugshelf.arr';
 const NFO_ADDON = 'snugshelf.nfo';
+const PLEX_ADDON = 'snugshelf.plex';
 const TMDB_ADDON = 'snugshelf.tmdb';
 const VIDEO_ADDON = 'snugshelf.video';
 const YOUTUBE_ADDON = 'snugshelf.youtube';
-export const FIRST_PARTY_ADDONS = [ARR_ADDON, NFO_ADDON, TMDB_ADDON, VIDEO_ADDON, YOUTUBE_ADDON];
+export const FIRST_PARTY_ADDONS = [ARR_ADDON, NFO_ADDON, PLEX_ADDON, TMDB_ADDON, VIDEO_ADDON, YOUTUBE_ADDON];
 export const LIBRARY_TYPES = [['movies', VIDEO_ADDON], ['shows', VIDEO_ADDON], ['clips', VIDEO_ADDON], ['youtube', YOUTUBE_ADDON]];
 
 const REQUEST_TIMEOUT_MS = 60_000;

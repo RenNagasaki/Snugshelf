@@ -1,0 +1,22 @@
+[
+  {"method":"GET","host":"http://plex.test:32400","path":"/accounts","client":"snugshelf-import","token":"owner","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/identity","client":"snugshelf-import","token":"owner","accept":"application/json"},
+  {"method":"GET","host":"https://plex.tv","path":"/api/servers/8a65ef3e7f42e27a47b33e5aeb894562a5e40640/shared_servers","client":"snugshelf-import","token":"owner","accept":"application/xml"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/library/sections","client":"snugshelf-import","token":"owner","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/library/sections/1/all","query":"?includeGuids=1","client":"snugshelf-import","token":"owner","page":"0+500","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/library/sections/2/allLeaves","query":"?includeGuids=1","client":"snugshelf-import","token":"owner","page":"0+500","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/library/sections/3/allLeaves","query":"?includeGuids=1","client":"snugshelf-import","token":"owner","page":"0+500","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/status/sessions/history/all","query":"?accountID=1&metadataItemID=13829","client":"snugshelf-import","token":"owner","page":"0+500","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/status/sessions/history/all","query":"?accountID=1&metadataItemID=88943","client":"snugshelf-import","token":"owner","page":"0+500","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/library/metadata/13829,88943","query":"?includeGuids=1","client":"snugshelf-import","token":"owner","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/library/sections","client":"snugshelf-import","token":"owner","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/status/sessions/history/all","query":"?accountID=1001&metadataItemID=13829","client":"snugshelf-import","token":"owner","page":"0+500","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/status/sessions/history/all","query":"?accountID=1001&metadataItemID=88943","client":"snugshelf-import","token":"owner","page":"0+500","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/library/sections","client":"snugshelf-import","token":"home","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/library/metadata/13829,88943","query":"?includeGuids=1","client":"snugshelf-import","token":"home","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/library/sections","client":"snugshelf-import","token":"owner","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/status/sessions/history/all","query":"?accountID=1002&metadataItemID=13829","client":"snugshelf-import","token":"owner","page":"0+500","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/status/sessions/history/all","query":"?accountID=1002&metadataItemID=88943","client":"snugshelf-import","token":"owner","page":"0+500","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/library/sections","client":"snugshelf-import","token":"friend","accept":"application/json"},
+  {"method":"GET","host":"http://plex.test:32400","path":"/status/sessions","client":"snugshelf-import","token":"owner","accept":"application/json"}
+]

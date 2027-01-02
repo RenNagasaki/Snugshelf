@@ -249,14 +249,23 @@ public static class ImportSourceMapping
     }
 
     /// <summary>
-    /// An addon's own outage report as the run sees it: code <c>&lt;addonId&gt;.&lt;code&gt;</c> (decision 13), or
-    /// <see cref="ImportErrors.SourceFailed"/> when the local code breaks <see cref="ImportRules.FailureCodePattern"/>.
+    /// An addon's own outage report as the run sees it: the host's code of its reason (contract 1.11.0), without a reason
+    /// <c>&lt;addonId&gt;.&lt;code&gt;</c> (decision 13), or <see cref="ImportErrors.SourceFailed"/> when the reason is not
+    /// defined or the local code breaks <see cref="ImportRules.FailureCodePattern"/>.
     /// </summary>
     public static SourceUnavailableException ToCore(string addonId, ImportSourceUnavailableException exception)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(addonId);
         ArgumentNullException.ThrowIfNull(exception);
-        var code = ImportRules.IsValidFailureCode(exception.Code) ? $"{addonId}.{exception.Code}" : ImportErrors.SourceFailed;
+        var code = exception.Reason switch
+        {
+            null => ImportRules.IsValidFailureCode(exception.Code) ? $"{addonId}.{exception.Code}" : ImportErrors.SourceFailed,
+            ImportFailureReason.Unreachable => ImportErrors.SourceUnreachable,
+            ImportFailureReason.Unauthorized => ImportErrors.SourceUnauthorized,
+            ImportFailureReason.BadResponse => ImportErrors.SourceBadResponse,
+            ImportFailureReason.RateLimited => ImportErrors.SourceRateLimited,
+            _ => ImportErrors.SourceFailed,
+        };
         return new SourceUnavailableException(code, exception.Message, exception);
     }
 

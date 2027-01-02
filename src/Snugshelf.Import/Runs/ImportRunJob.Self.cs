@@ -163,13 +163,13 @@ public sealed partial class ImportRunJob
 
     /// <summary>
     /// Self-import job (D155 (h), (p)): takes the token from <see cref="SelfImportSessions"/> (none →
-    /// <see cref="SelfImportErrors.TokenExpired"/>), imports the watchlist without a lock, then playlists, watched state and ratings
+    /// <see cref="SelfImportErrors.SignInExpired"/>), imports the watchlist without a lock, then playlists, watched state and ratings
     /// of the chosen configured server under its import lock. The token is dropped at the end or on failure.
     /// </summary>
     private async Task RunSelfAsync(IJobContext context, SelfImportJobParameters self, CancellationToken cancellationToken)
     {
         var token = sessions.Peek(self.UserId, self.SourceType, self.TokenId)
-            ?? throw new JobFailedException(SelfImportErrors.TokenExpired, "The sign-in of this import is gone; sign in again.");
+            ?? throw new JobFailedException(SelfImportErrors.SignInExpired, "The sign-in of this import is gone; sign in again.");
         try
         {
             var source = await SelfSourceAsync(self.SourceType, cancellationToken).ConfigureAwait(false);

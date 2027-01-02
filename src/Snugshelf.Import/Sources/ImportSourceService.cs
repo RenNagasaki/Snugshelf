@@ -95,14 +95,7 @@ public sealed class ImportSourceService(
     public async Task<IReadOnlyList<ImportSourceTypeView>> ListTypesAsync(CancellationToken cancellationToken)
     {
         var snapshot = await snapshots.TakeAsync(cancellationToken).ConfigureAwait(false);
-        return [.. registry.Available(snapshot).Select(i => new ImportSourceTypeView(i.Type, i.AddonId, LabelKey(i), i.Capabilities))];
-    }
-
-    /// <summary>The WebUI label key of a type: <c>types.&lt;type&gt;</c> for a built-in, <c>importSources.&lt;name&gt;</c> of its addon otherwise.</summary>
-    public static string LabelKey(ImportSourceTypeInfo info)
-    {
-        ArgumentNullException.ThrowIfNull(info);
-        return info.BuiltIn ? "types." + info.Type : "importSources." + info.Type[(info.AddonId.Length + 1)..];
+        return [.. registry.Available(snapshot).Select(i => new ImportSourceTypeView(i.Type, i.AddonId, ReservedImportSources.LabelKey(i), i.Capabilities))];
     }
 
     public async Task<ImportResult<ImportSourceView>> CreateAsync(ImportSourceCreate input, CancellationToken cancellationToken)
@@ -679,6 +672,7 @@ public sealed class ImportSourceService(
         ImportErrors.SourceUnreachable => ProblemText.Of("problems.import.source_unreachable.admin"),
         ImportErrors.SourceUnauthorized => ProblemText.Of("problems.import.source_unauthorized.admin"),
         ImportErrors.SourceBadResponse => ProblemText.Of("problems.import.source_bad_response.admin"),
+        ImportErrors.SourceRateLimited => ProblemText.Of("problems.import.source_rate_limited.admin"),
         ImportErrors.SourceFailed => ProblemText.Of("problems.import.source_failed.admin"),
         _ => null,
     };

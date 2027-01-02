@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { RequireAuth } from '../app/guards';
 import type { ItemSlots } from '../item/slots';
 import { PlexSelfImportPage } from '../import/PlexSelfImportPage';
+import { useSelfImport } from '../import/useSelfImport';
 import { AdminImportPage } from '../pages/import';
 import { rootRoute, type NavEntry } from './root';
 
@@ -47,7 +48,8 @@ export const nav: readonly NavEntry[] = [
     paths: ['/account/plex'],
     Link: function SelfImportLink() {
       const { t } = useTranslation();
-      return <Link to="/account/plex">{t('nav.selfImport')}</Link>;
+      const { available, error } = useSelfImport('plex');
+      return available === true && error === null ? <Link to="/account/plex">{t('nav.selfImport')}</Link> : null;
     },
   },
 ];

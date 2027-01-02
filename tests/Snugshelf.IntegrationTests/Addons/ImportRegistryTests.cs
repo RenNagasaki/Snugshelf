@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -17,13 +18,17 @@ using Snugshelf.Data;
 using Snugshelf.Import;
 using Snugshelf.Import.Registries;
 using Snugshelf.Import.SelfImport;
+using Snugshelf.IntegrationTests.Addons.FirstParty;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.Server.Addons;
 using Snugshelf.Server.Addons.Hosting;
 using Snugshelf.Server.Addons.Registries;
+using Snugshelf.Server.Startup;
 using Snugshelf.Server.Tests;
+using Snugshelf.Server.Tests.Addons.Packages;
+using Snugshelf.Tests.Shared.FirstParty;
 using ImportItemKinds = Snugshelf.Addons.Abstractions.Imports.ImportItemKinds;
 
 namespace Snugshelf.IntegrationTests.Addons;
@@ -38,8 +43,10 @@ public sealed class ImportRegistryTests(PostgresFixture postgres)
 {
     private const string A = "org.example.imp-a";
     private const string B = "org.example.imp-b";
+    private const string Plex = "snugshelf.plex";
     private const string FullType = "org.example.full:fullimport";
 
+    private static readonly TestFirstPartyBundle WithoutPlex = new(TestFirstPartyBundle.FoldersWithout(Plex));
     private static readonly SourceConnection Connection = new(new Uri("http://source.example.org"), "token");
     private static readonly SourceAccount Owner = new("owner", "Owner", null, SourceAccountAccess.Full);
 
@@ -47,7 +54,12 @@ public sealed class ImportRegistryTests(PostgresFixture postgres)
 
     private static async Task InstallAsync(TestDatabase db, string addonId, ImportCaseSpec spec, string mode = ImportCaseModes.Ok)
     {
-        var folder = AddonFixtures.Folder(db, new AddonFixture(AppContext.BaseDirectory, addonId, "1.0.0"));
+        await WriteAddonAsync(AddonFixtures.Folder(db, new AddonFixture(AppContext.BaseDirectory, addonId, "1.0.0")), addonId, spec, mode);
+        await AddonFixtures.AddStateAsync(db, addonId, "1.0.0");
+    }
+
+    private static async Task WriteAddonAsync(string folder, string addonId, ImportCaseSpec spec, string mode, int storeSchemaVersion = 0)
+    {
         Directory.CreateDirectory(Path.Combine(folder, "translations"));
         File.Copy(typeof(ImportRegistryTests).Assembly.Location, Path.Combine(folder, "Snugshelf.IntegrationTests.dll"));
         var labels = new JsonObject();
@@ -65,8 +77,25 @@ public sealed class ImportRegistryTests(PostgresFixture postgres)
             ["license"] = "MIT",
             ["names"] = new JsonObject { ["en"] = "Import case" },
             ["contributes"] = new JsonObject { ["importSources"] = new JsonArray([.. spec.Sources.Select(n => (JsonNode)n)]) },
+            ["storeSchemaVersion"] = storeSchemaVersion,
         }.ToJsonString(), Ct);
-        await AddonFixtures.AddStateAsync(db, addonId, "1.0.0");
+    }
+
+    /// <summary>A bundle with <see cref="ImportCaseAddon"/> as <c>snugshelf.plex</c>, store schema 1 as its data copy needs.</summary>
+    private static async Task<string> PlexBundleAsync(FirstPartyHost images, ImportCaseSpec spec)
+    {
+        var folder = Path.Combine(images.Db.Root, "plex-source");
+        await WriteAddonAsync(folder, Plex, spec, ImportCaseModes.Ok, storeSchemaVersion: 1);
+        return images.Bundle(TestPackages.Build(folder, new TestPackageOptions { SigningKey = FirstPartyHost.BundleKey }));
+    }
+
+    private static async Task<List<(string? Type, string? AddonId, string? LabelKey)>> SourceTypesAsync(ItemHost host)
+    {
+        using var response = await host.SendAsync(HttpMethod.Get, "/import/source-types");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        return [.. document.RootElement.EnumerateArray().Select(t =>
+            (t.GetProperty("type").GetString(), t.GetProperty("addonId").GetString(), t.GetProperty("labelKey").GetString()))];
     }
 
     private static async Task SetModeAsync(ItemHost host, string addonId, string mode) =>
@@ -148,7 +177,11 @@ public sealed class ImportRegistryTests(PostgresFixture postgres)
         var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
         await InstallAsync(db, B, new ImportCaseSpec(["zeta", "alpha"]));
         await InstallAsync(db, A, new ImportCaseSpec(["zeta", "alpha"], Capable: ["alpha"]));
-        await using var host = await AddonFixtures.StartAsync(db, s => OnlyBuiltIn(s, new FakeBuiltInImportSource()));
+        await using var host = await AddonFixtures.StartAsync(db, s =>
+        {
+            s.UseFirstPartyBundle(WithoutPlex);
+            OnlyBuiltIn(s, new FakeBuiltInImportSource());
+        });
         var services = host.Host.Services;
         var registry = services.GetRequiredService<IImportSourceRegistry>();
         var sources = services.GetRequiredService<IImportSources>();
@@ -177,6 +210,44 @@ public sealed class ImportRegistryTests(PostgresFixture postgres)
         Assert.Equal((A, false), (registry.Find($"{A}:alpha")!.AddonId, registry.Find($"{A}:alpha")!.BuiltIn));
         Assert.Equal(5, registry.All.Count);
         Assert.Equal(["fake"], sources.Types(ImportSourceSnapshot.None));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task The_reserved_name_of_its_addon_gets_the_bare_type_and_every_other_name_the_addon_id(DatabaseKind kind)
+    {
+        var images = await FirstPartyHost.CreateAsync(kind, postgres);
+        await InstallAsync(images.Db, A, new ImportCaseSpec(["plex"]));
+        var bundle = await PlexBundleAsync(images, new ImportCaseSpec(["plex", "other"], Capable: ["plex"]));
+        await using var host = await images.StartAsync(bundle, s => OnlyBuiltIn(s, new FakeBuiltInImportSource()));
+
+        Assert.Equal(
+            [("snugshelf.fake", "fake", true), (Plex, "plex", false), (Plex, Plex + ":other", false), (A, A + ":plex", false)],
+            host.Host.Services.GetRequiredService<IImportSourceRegistry>().All.Select(i => (i.AddonId, i.Type, i.BuiltIn)));
+        Assert.Equal(
+            [("fake", "snugshelf.fake", "types.fake"), ("plex", Plex, "types.plex"), (Plex + ":other", Plex, "importSources.other"), (A + ":plex", A, "importSources.plex")],
+            await SourceTypesAsync(host));
+        var handle = await HandleAsync(host.Host.Services, "plex");
+        Assert.Equal(("plex", "plex", true), (handle.Type, handle.Source.SourceType, handle.SelfImport is not null));
+        Assert.Equal("case-server", (await handle.Source.TestAsync(Connection, Ct)).SourceInstanceKey);
+
+        using var created = await host.SendAsync(HttpMethod.Post, "/import/sources",
+            new { type = "plex", name = "Library", url = "http://source.example.org", token = "token" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        await using var db = await host.ContextAsync();
+        Assert.Equal(["plex"], db.ImportSources.Select(s => s.Type).ToList());
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_built_in_of_the_reserved_type_of_a_loaded_addon_stops_the_start(DatabaseKind kind)
+    {
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+
+        await using var host = await db.StartHostAsync(s => s.AddSingleton<IBuiltInImportSource>(new FakeBuiltInImportSource(Plex, "plex")), Ct);
+
+        Assert.Equal(ExitCodes.LibraryTypesInvalid, host.ExitCode);
+        Assert.Contains("The import source type 'plex' is registered twice.", host.Messages, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -258,16 +329,16 @@ public sealed class ImportRegistryTests(PostgresFixture postgres)
 
         await SetModeAsync(host, A, ImportCaseModes.Slow);
         var slowTest = handle.Source.TestAsync(Connection, Ct);
-        clock.Advance(GuardedImportSource.TestTimeout);
+        clock.Advance(ImportCallLimits.Admin);
         codes.Add(await CodeAsync(() => slowTest));
         var slowItems = ListAsync(handle.Source.GetItemsAsync(Connection, new SourceLibrary("1", "Movies", ImportItemKind.Movie, null), Ct));
-        clock.Advance(GuardedImportSource.StepTimeout);
+        clock.Advance(ImportCallLimits.Job);
         codes.Add(await CodeAsync(() => slowItems));
         var slowSessions = handle.Source.GetActiveSessionsAsync(Connection, Ct);
-        clock.Advance(GuardedImportSource.SessionsTimeout);
+        clock.Advance(ImportCallLimits.Admin);
         codes.Add(await CodeAsync(() => slowSessions));
         var slowProfile = handle.AccountProfiles!.GetAsync(Connection, Owner, Ct);
-        clock.Advance(GuardedImportAccountProfiles.ProfileTimeout);
+        clock.Advance(ImportCallLimits.Page);
         codes.Add(await CodeAsync(() => slowProfile));
 
         await SetModeAsync(host, A, ImportCaseModes.LongKey);
@@ -386,7 +457,7 @@ public sealed class ImportRegistryTests(PostgresFixture postgres)
         Assert.Equal(Enumerable.Repeat(ImportErrors.SourceFailed, members.Length), codes);
 
         await fixture.StateAsync(new { modes = new Dictionary<string, string> { ["fullimport.items"] = "slow", ["fullimport.pin-check"] = "throw" } });
-        var slow = await CodeAsync(() => fixture.AdvanceUntilAsync(ListAsync(handle.Source.GetItemsAsync(Connection, library, Ct))));
+        var slow = await CodeAsync(() => fixture.AdvanceUntilAsync(ListAsync(handle.Source.GetItemsAsync(Connection, library, Ct)), TimeSpan.FromSeconds(30)));
         var thrown = await CodeAsync(() => handle.SelfImport!.CheckPinAsync("pin-1", Ct));
         Assert.Equal((ImportErrors.SourceFailed, ImportErrors.SourceFailed), (slow, thrown));
         Assert.Equal(ServiceFixtureHost.FullId, Assert.Single(await fixture.WaitForNoticesAsync(AddonErrors.HandlerFailed)).Scope);
@@ -400,6 +471,158 @@ public sealed class ImportRegistryTests(PostgresFixture postgres)
             await CodeAsync(() => handle.SelfImport!.CreatePinAsync(Ct)),
         };
         Assert.Equal(Enumerable.Repeat(ServiceFixtureHost.FullId + ".source_down", 3), down);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Each_member_answers_below_its_time_limit_and_is_a_failed_source_at_it(DatabaseKind kind)
+    {
+        await using var fixture = await ServiceFixtureHost.StartAsync(kind, postgres);
+        var handle = await HandleAsync(fixture.Services, FullType);
+        await PutTwoStatesAsync(fixture);
+        const string Token = "fullimport-token:owner";
+        var source = handle.Source;
+        var selfImport = handle.SelfImport!;
+        var picture = new Uri("https://images.example.org/fullimport/owner.png");
+        (string Member, int Seconds, string Answer, Func<CancellationToken, Task<string>> Call)[] members =
+        [
+            ("fullimport.items", 900, "3", async ct => Count(await ListAsync(source.GetItemsAsync(Connection, Movies, ct)))),
+            ("fullimport.states", 900, "2", async ct => Count(await ListAsync(source.GetStatesAsync(Connection, Owner, new StateQuery(["1"]), ct)))),
+            ("fullimport.watchlist", 900, "Harbour Tales", async ct => Assert.Single((await handle.Watchlists!.ReadAsync(Connection, Owner, ct)).Entries).Title),
+            ("fullimport.own-watchlist", 900, "Harbour Tales", async ct => Assert.Single((await selfImport.ReadOwnWatchlistAsync(Token, ct)).Entries).Title),
+            ("fullimport.playlists", 900, "Full favourites", async ct => Assert.Single(await selfImport.GetPlaylistsAsync(Connection, ct)).Title),
+            ("fullimport.accounts", 120, "2", async ct => Count(await ListAsync(source.GetAccountsAsync(Connection, ct)))),
+            ("fullimport.test", 120, "fullimport-server", async ct => (await source.TestAsync(Connection, ct)).SourceInstanceKey),
+            ("fullimport.sessions", 120, "0", async ct => Count((await source.GetActiveSessionsAsync(Connection, ct))!)),
+            ("fullimport.pin-create", 15, "https://example.org/fullimport/link", async ct => (await selfImport.CreatePinAsync(ct)).AuthUrl.AbsoluteUri),
+            ("fullimport.pin-check", 15, "expired", async ct => (await selfImport.CheckPinAsync("unknown", ct)).Expired ? "expired" : "open"),
+            ("fullimport.identity", 15, "Owner", async ct => (await selfImport.GetIdentityAsync(Token, ct)).Name),
+            ("fullimport.servers", 15, "Full server", async ct => Assert.Single(await selfImport.GetServersAsync(Token, ct)).Name),
+            ("fullimport.profile", 15, "Owner", async ct => (await handle.AccountProfiles!.GetAsync(Connection, Owner, ct))!.Name),
+            ("fullimport.picture", 10, "True", async ct => (await handle.AccountProfiles!.DownloadPictureAsync(picture, 1_000_000, ct) is { Length: > 0 }).ToString()),
+        ];
+
+        foreach (var (member, seconds, answer, call) in members)
+        {
+            var limit = await fixture.LimitAsync(member, seconds, async ct =>
+            {
+                try
+                {
+                    return await call(ct);
+                }
+                catch (SourceUnavailableException e)
+                {
+                    return e.Code;
+                }
+            });
+            Assert.Equal((member, answer, ImportErrors.SourceFailed, true), (member, limit.Late, limit.AtLimit, limit.Cancelled));
+        }
+        Assert.Equal(ServiceFixtureHost.FullId, Assert.Single(await fixture.WaitForNoticesAsync(AddonErrors.HandlerFailed)).Scope);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task The_step_limit_of_a_list_starts_anew_with_each_element(DatabaseKind kind)
+    {
+        await using var fixture = await ServiceFixtureHost.StartAsync(kind, postgres);
+        var handle = await HandleAsync(fixture.Services, FullType);
+        await PutTwoStatesAsync(fixture);
+
+        Assert.Equal(["owner", "guest"], await PacedAsync(fixture, "fullimport.accounts", 120, handle.Source.GetAccountsAsync(Connection, Ct), a => a.Name.ToLowerInvariant()));
+        Assert.Equal(["Pocket Guide", "Quiet Harbour", "Lost Reel"],
+            await PacedAsync(fixture, "fullimport.items", 900, handle.Source.GetItemsAsync(Connection, Movies, Ct), i => i.Title!));
+        Assert.Equal(["1:pocket-guide", "1:quiet-harbour"],
+            await PacedAsync(fixture, "fullimport.states", 900, handle.Source.GetStatesAsync(Connection, Owner, new StateQuery(["1"]), Ct), s => s.SourceItemKey));
+        Assert.Empty(await fixture.NoticesAsync(AddonErrors.HandlerFailed));
+
+        await fixture.ModeAsync("fullimport.items", "each:899");
+        await using var items = handle.Source.GetItemsAsync(Connection, Movies, Ct).GetAsyncEnumerator(Ct);
+        var first = items.MoveNextAsync().AsTask();
+        fixture.Clock.Advance(TimeSpan.FromSeconds(899));
+        Assert.True(await first.WaitAsync(ItemHost.Wait, Ct));
+        await fixture.ModeAsync("fullimport.items", "each:901");
+        var second = items.MoveNextAsync().AsTask();
+        fixture.Clock.Advance(TimeSpan.FromSeconds(900) - TimeSpan.FromMilliseconds(1));
+        Assert.False(second.IsCompleted);
+        fixture.Clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.Equal(ImportErrors.SourceFailed, await CodeAsync(() => second.WaitAsync(ItemHost.Wait, Ct)));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task An_outage_with_a_reason_gets_the_code_of_the_host_and_an_undefined_reason_counts_as_a_refused_value(DatabaseKind kind)
+    {
+        await using var fixture = await ServiceFixtureHost.StartAsync(kind, postgres);
+        var handle = await HandleAsync(fixture.Services, FullType);
+        (string Switch, string Code)[] reasons =
+        [
+            ("fullimport-unreachable", "import.source_unreachable"),
+            ("fullimport-unauthorized", "import.source_unauthorized"),
+            ("fullimport-bad-response", "import.source_bad_response"),
+            ("fullimport-rate-limited", "import.source_rate_limited"),
+        ];
+
+        foreach (var (name, code) in reasons)
+        {
+            await fixture.SwitchAsync(name);
+            var test = await Assert.ThrowsAsync<SourceUnavailableException>(() => handle.Source.TestAsync(Connection, Ct));
+            var states = await CodeAsync(() => ListAsync(handle.Source.GetStatesAsync(Connection, Owner, new StateQuery(["1"]), Ct)));
+            var pin = await CodeAsync(() => handle.SelfImport!.CreatePinAsync(Ct));
+            await fixture.SwitchAsync(name, on: false);
+            Assert.Equal((code, $"The switch {name} is on.", code, code), (test.Code, test.Message, states, pin));
+        }
+        Assert.Empty(await fixture.NoticesAsync(AddonErrors.HandlerFailed));
+
+        await fixture.SwitchAsync("fullimport-undefined-reason");
+        Assert.Equal(ImportErrors.SourceFailed, await CodeAsync(() => handle.Source.TestAsync(Connection, Ct)));
+        Assert.Equal(ServiceFixtureHost.FullId, Assert.Single(await fixture.WaitForNoticesAsync(AddonErrors.HandlerFailed)).Scope);
+    }
+
+    [Fact]
+    public void A_path_and_an_opaque_value_pass_up_to_the_length_of_the_contract()
+    {
+        static ImportItem Item(int length) => new("1:a", "1", ImportItemKinds.Movie, new Dictionary<string, string>(), null, new string('p', length), "A", null, null, false);
+
+        Assert.Null(ImportValueChecks.Item(Item(1024)));
+        Assert.Equal("the path of item '1:a' is longer than 1024 characters.", ImportValueChecks.Item(Item(1025)));
+        Assert.Null(ImportValueChecks.PinCheck(new ImportPinCheck(new string('t', 4096), false)));
+        Assert.Equal("the token is empty, longer than 4096 characters or holds a control character.",
+            ImportValueChecks.PinCheck(new ImportPinCheck(new string('t', 4097), false)));
+    }
+
+    private static readonly SourceLibrary Movies = new("1", "Full movies", ImportItemKind.Movie, null);
+
+    private static string Count<T>(IReadOnlyCollection<T> values) => values.Count.ToString(CultureInfo.InvariantCulture);
+
+    private static async Task PutTwoStatesAsync(ServiceFixtureHost fixture)
+    {
+        using var written = await fixture.FullAsync(HttpMethod.Put, "import/states", new
+        {
+            accounts = new Dictionary<string, object>
+            {
+                ["owner"] = new[] { "1:pocket-guide", "1:quiet-harbour" }
+                    .Select(k => new { sourceItemKey = k, watched = true, playCount = 1, positionTicks = 0, plays = Array.Empty<object>() }).ToArray(),
+            },
+        });
+        Assert.Equal(HttpStatusCode.NoContent, written.StatusCode);
+    }
+
+    /// <summary>Reads a list whose every step, the last one to the end included, takes one second less than its limit.</summary>
+    private static async Task<List<string>> PacedAsync<T>(ServiceFixtureHost fixture, string member, int limitSeconds, IAsyncEnumerable<T> list, Func<T, string> name)
+    {
+        await fixture.ModeAsync(member, $"each:{limitSeconds - 1}");
+        var seen = new List<string>();
+        await using var elements = list.GetAsyncEnumerator(Ct);
+        while (true)
+        {
+            var move = elements.MoveNextAsync().AsTask();
+            Assert.False(move.IsCompleted, $"{member} did not wait.");
+            fixture.Clock.Advance(TimeSpan.FromSeconds(limitSeconds - 1));
+            if (!await move.WaitAsync(ItemHost.Wait, Ct))
+                return seen;
+            seen.Add(name(elements.Current));
+        }
     }
 }
 
@@ -554,11 +777,11 @@ public sealed class ImportCaseSource<TSlot>(ImportCaseFolder folder) : IImportSo
 }
 
 /// <summary>A built-in import source of the tests (type <c>fake</c> with watchlists): the test throws, the answers break every rule.</summary>
-public sealed class FakeBuiltInImportSource : IBuiltInImportSource, IImportSource, IImportWatchlists
+public sealed class FakeBuiltInImportSource(string addonId = "snugshelf.fake", string type = "fake") : IBuiltInImportSource, IImportSource, IImportWatchlists
 {
-    public string AddonId => "snugshelf.fake";
+    public string AddonId => addonId;
 
-    public string Type => "fake";
+    public string Type => type;
 
     public IImportSource Source => this;
 

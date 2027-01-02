@@ -231,4 +231,22 @@ public class ImportSourceMappingTests
         Assert.Equal("import.source_failed", bad.Code);
         Assert.Equal("org.example.a.unreachable", ImportSourceMapping.ToCore("org.example.a", new ImportSourceUnavailableException()).Code);
     }
+
+    [Theory]
+    [InlineData(ImportFailureReason.Unreachable, "import.source_unreachable")]
+    [InlineData(ImportFailureReason.Unauthorized, "import.source_unauthorized")]
+    [InlineData(ImportFailureReason.BadResponse, "import.source_bad_response")]
+    [InlineData(ImportFailureReason.RateLimited, "import.source_rate_limited")]
+    [InlineData((ImportFailureReason)4, "import.source_failed")]
+    [InlineData((ImportFailureReason)(-1), "import.source_failed")]
+    public void An_addon_outage_with_a_reason_gets_the_code_of_the_host(ImportFailureReason reason, string code)
+    {
+        var outage = ImportSourceMapping.ToCore("org.example.a", new ImportSourceUnavailableException(reason, "The server is down."));
+
+        Assert.Equal((code, "The server is down."), (outage.Code, outage.Message));
+    }
+
+    [Fact]
+    public void The_longest_path_of_the_contract_fits_the_column_of_the_source_item() =>
+        Assert.Equal(LibraryFolder.MaxPathLength, ImportRules.MaxPathLength);
 }

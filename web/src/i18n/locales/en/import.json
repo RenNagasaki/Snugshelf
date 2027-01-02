@@ -10,6 +10,7 @@
       "sources": "Import sources",
       "none": "No import sources yet.",
       "add": "Add source",
+      "addUnavailable": "The addon for Plex is disabled or missing. Enable it under Addons to add a source.",
       "create": "Add import source",
       "createHint": "Step 1: the server is tested when you add it. Then map libraries, paths and the schedule.",
       "createSubmit": "Test and add",
@@ -26,6 +27,7 @@
       "status": "Status",
       "actions": "Actions",
       "active": "Active",
+      "unavailable": "Not available",
       "archivedSince": "Archived since {{date}}",
       "lastRun": "Last run",
       "lastSuccess": "Last success: {{date}}",
@@ -273,6 +275,7 @@
       "source_unreachable": "The source is not reachable. Check the address.",
       "source_unauthorized": "The source rejects the credentials. Check the token.",
       "source_bad_response": "The source sent an unexpected answer. Is the right server running at this address?",
+      "source_rate_limited": "The source refuses further requests for now. Try again in a few minutes.",
       "source_exists": "There already is a source for this server.",
       "source_archived": "The source is archived. Reactivate it instead of adding it again.",
       "source_archived_readonly": "An archived source only takes path mappings and library mappings.",
@@ -298,7 +301,13 @@
       "source_item_not_found": "This source has no such source item.",
       "assignments_skipped": "Some assignments were skipped because the item changed in the meantime.",
       "account_not_found": "The source does not report this account.",
-      "account_mapped": "The account is already mapped to a user."
+      "account_mapped": "The account is already mapped to a user.",
+      "sign_in_expired": "The sign-in has expired. Sign in again.",
+      "sign_in_not_found": "The sign-in is unknown or has expired. Sign in again.",
+      "server_not_configured": "Playlists, watched state and ratings need a server that is set up here as an import source.",
+      "account_mapped_elsewhere": "This account of the source is already mapped to another user here. Ask an admin.",
+      "account_skipped": "An admin excluded this account of the source from the import.",
+      "account_not_on_server": "The server does not list your account."
     },
     "plex": {
       "rate_limited": "Plex refuses further requests for now. Try again in a few minutes.",
@@ -313,6 +322,7 @@
   "selfImport": {
     "title": "Import from Plex",
     "intro": "Bring your own Plex data into your account: your to-watch shelf, and from a server that is set up here also playlists, watched state and ratings. Sign-in data stays on the server and is forgotten after the import.",
+    "unavailable": "The import from Plex is not available right now. Try again later or ask an admin.",
     "signInTitle": "Sign in to Plex",
     "signInHint": "A Plex page opens. Confirm the sign-in there and come back here.",
     "signIn": "Sign in to Plex",

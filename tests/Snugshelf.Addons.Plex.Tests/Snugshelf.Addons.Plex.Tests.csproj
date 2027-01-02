@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- The addon keeps the contract to itself (PrivateAssets), so the tests reference it too. -->
+    <ProjectReference Include="../../src/Snugshelf.Addons.Abstractions/Snugshelf.Addons.Abstractions.csproj" />
+    <ProjectReference Include="../../src/Snugshelf.Addons.Plex/Snugshelf.Addons.Plex.csproj" />
+    <!-- Only to compare literals the addon shares with the host. -->
+    <ProjectReference Include="../../src/Snugshelf.Core/Snugshelf.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Shared/Plex/*.cs" LinkBase="Shared/Plex" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Recorded answers of Plex and plex.tv, shared with the other Plex tests. -->
+    <None Include="../fixtures/plex/**/*" LinkBase="fixtures/plex" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

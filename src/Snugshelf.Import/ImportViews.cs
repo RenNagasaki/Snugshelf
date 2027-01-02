@@ -182,7 +182,7 @@ public sealed record ImportRunReport(
 /// Watchlist step of a run (D155 (h)): local titles marked (<see cref="OnShelf"/>), new wishes, entries already there,
 /// accounts whose watchlist the source keeps private, entries without a local title and without a TMDB id
 /// (<see cref="Skipped"/>, at most <see cref="MaxSkipped"/> lines), and the error code that ended the step early
-/// (<c>plex.rate_limited</c>), <c>null</c> when it ran through. <c>null</c> on the report = the step did not run.
+/// (<c>import.source_rate_limited</c>), <c>null</c> when it ran through. <c>null</c> on the report = the step did not run.
 /// </summary>
 public sealed record ImportRunWatchlistReport(
     long OnShelf,

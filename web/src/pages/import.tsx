@@ -2,9 +2,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { unwrap } from '../api/client';
-import { useServices } from '../app/context';
+import { useServerEvent, useServices } from '../app/context';
 import { AccountMapping } from '../import/Accounts';
-import { importKeys, type ImportSourceView } from '../import/model';
+import { importKeys, sourceTypes, type ImportSourceView } from '../import/model';
 import { SourceItems } from '../import/SourceItems';
 import { ImportRuns } from '../import/Runs';
 import { ArchiveSource, PurgeSource, ReactivateSource } from '../import/SourceActions';
@@ -32,7 +32,7 @@ function SourceDetail({ source, onSaved }: { readonly source: ImportSourceView; 
         </>
       ) : (
         <>
-          <AccountMapping source={source} />
+          {source.typeAvailable && <AccountMapping source={source} />}
           <ArchiveSource source={source} />
         </>
       )}
@@ -53,7 +53,20 @@ export function AdminImportPage() {
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  const sources = useQuery({ queryKey: importKeys.sources, queryFn: async () => unwrap(await api.GET('/api/v1/import/sources')) });
+  const sources = useQuery({ queryKey: importKeys.sources, staleTime: 0, queryFn: async () => unwrap(await api.GET('/api/v1/import/sources')) });
+  const available = useQuery({
+    queryKey: importKeys.sourceTypes,
+    staleTime: 0,
+    queryFn: async () => unwrap(await api.GET('/api/v1/import/source-types')),
+  });
+  const types = sourceTypes.filter((type) => available.data?.some((a) => a.type === type));
+  useServerEvent(
+    'addons-changed',
+    useCallback(() => {
+      void queries.invalidateQueries({ queryKey: importKeys.sourceTypes });
+      void queries.invalidateQueries({ queryKey: importKeys.sources, exact: true });
+    }, [queries]),
+  );
   useJobEvents(
     useCallback(
       (job: JobView) => {
@@ -79,11 +92,14 @@ export function AdminImportPage() {
     <section aria-labelledby="import-title">
       <PageHeader id="import-title" title={t('admin.import.title')} />
       <p className="hint">{t('admin.import.intro')}</p>
-      {creating ? (
-        <SourceCreateForm onDone={created} />
-      ) : (
-        <IconButton icon="plus" label={t('admin.import.add')} onClick={() => { setSaved(null); setCreating(true); }} />
-      )}
+      {types.length > 0 &&
+        (creating ? (
+          <SourceCreateForm types={types} onDone={created} />
+        ) : (
+          <IconButton icon="plus" label={t('admin.import.add')} onClick={() => { setSaved(null); setCreating(true); }} />
+        ))}
+      {available.data !== undefined && types.length === 0 && <p className="hint">{t('admin.import.addUnavailable')}</p>}
+      <ErrorText error={available.error} />
       {saved !== null && <Notice>{t('admin.import.saved', { name: saved })}</Notice>}
       <ErrorText error={sources.error} />
       {sources.data?.length === 0 && <p>{t('admin.import.none')}</p>}
@@ -104,9 +120,10 @@ export function AdminImportPage() {
                 <th scope="row">{source.name}</th>
                 <td>{t(`admin.import.types.${source.type}`, { defaultValue: source.type })}</td>
                 <td>
-                  {source.archivedAt === null
-                    ? t('admin.import.active')
-                    : t('admin.import.archivedSince', { date: formatDate(source.archivedAt, i18n.language) })}
+                  {source.archivedAt !== null
+                    ? t('admin.import.archivedSince', { date: formatDate(source.archivedAt, i18n.language) })
+                    : t(source.typeAvailable ? 'admin.import.active' : 'admin.import.unavailable')}
+                  {source.archivedAt !== null && !source.typeAvailable && <span className="hint"> ({t('admin.import.unavailable')})</span>}
                   {source.parallelMode && <span className="hint"> ({t('admin.import.parallelMode')})</span>}
                 </td>
                 <td>

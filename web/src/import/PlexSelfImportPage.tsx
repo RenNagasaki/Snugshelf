@@ -6,6 +6,7 @@ import { useServices } from '../app/context';
 import { PageHeader } from '../ui/blocks';
 import { ErrorText, Notice } from '../ui/forms';
 import { selfImportParts, selfImportResultKeys, type SelfImportPart, type SelfImportServerView } from './model';
+import { useSelfImport } from './useSelfImport';
 
 const sourceType = 'plex';
 
@@ -17,6 +18,25 @@ export const selfImportPollMs = 2000;
  * into the own account. Without a configured server only the to-watch shelf; the token stays on the server.
  */
 export function PlexSelfImportPage() {
+  const { t } = useTranslation();
+  const { available, error } = useSelfImport(sourceType);
+  return (
+    <div className="settings-page">
+      <PageHeader title={t('selfImport.title')} />
+      <ErrorText error={error} />
+      {available === false ? (
+        <div className="card">
+          <p>{t('selfImport.unavailable')}</p>
+        </div>
+      ) : (
+        <p className="hint">{t('selfImport.intro')}</p>
+      )}
+      {available === true && <PlexSelfImport />}
+    </div>
+  );
+}
+
+function PlexSelfImport() {
   const { t } = useTranslation();
   const { api } = useServices();
   const [session, setSession] = useState<{ readonly id: string; readonly name: string | null } | null>(null);
@@ -49,9 +69,7 @@ export function PlexSelfImportPage() {
   });
 
   return (
-    <div className="settings-page">
-      <PageHeader title={t('selfImport.title')} />
-      <p className="hint">{t('selfImport.intro')}</p>
+    <>
       {session === null ? (
         <div className="card">
           <h2>{t('selfImport.signInTitle')}</h2>
@@ -73,7 +91,7 @@ export function PlexSelfImportPage() {
       ) : (
         <SignedIn session={session.id} name={session.name} onSignOut={() => { forget.mutate(session.id); }} onExpired={() => { setSession(null); pin.reset(); }} />
       )}
-    </div>
+    </>
   );
 }
 

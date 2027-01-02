@@ -3,12 +3,12 @@ using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Import;
 using Snugshelf.Core.Import.Registry;
-using Snugshelf.Import.Plex;
 using Snugshelf.Import.Registries;
 using Snugshelf.Import.Sources;
 using Snugshelf.Import.Testing;
 using Snugshelf.IntegrationTests.Addons;
 using Snugshelf.IntegrationTests.Database;
+using Snugshelf.IntegrationTests.Import.Plex;
 using Snugshelf.IntegrationTests.Postgres;
 
 namespace Snugshelf.IntegrationTests.Import;
@@ -48,7 +48,7 @@ public sealed class ImportSourcesTests(PostgresFixture postgres)
         Assert.Equal(ImportHarness.FakeConnection, await connections.ResolveAsync(db, (await db.ImportSources.FindAsync([s.SourceId], Ct))!, Ct));
         Assert.False(sources.TryGet("plex-not-registered", snapshot, out _));
         Assert.False(sources.TryGet(TestImportSource.Type, snapshot, out _));
-        Assert.Equal([PlexSource.Type, FakeWatchHistorySource.Type], sources.Types(snapshot));
+        Assert.Equal([FakeWatchHistorySource.Type, PlexSeams.Type], sources.Types(snapshot));
     }
 
     [Fact]
@@ -81,13 +81,13 @@ public sealed class ImportSourcesTests(PostgresFixture postgres)
     [ClassData(typeof(AllDatabaseKinds))]
     public async Task The_host_lists_the_test_source_only_with_the_setting(DatabaseKind kind)
     {
-        foreach (var (setting, expected) in new[] { ("false", new[] { PlexSource.Type }), ("true", [PlexSource.Type, TestImportSource.Type]) })
+        foreach (var (setting, builtIns) in new[] { ("false", Array.Empty<string>()), ("true", [TestImportSource.Type]) })
         {
             var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
             await using var host = await AddonFixtures.StartAsync(db, null, ("Import:TestSource", setting));
             var registry = host.Host.Services.GetRequiredService<IImportSourceRegistry>();
 
-            Assert.Equal(expected, registry.All.Where(i => i.BuiltIn).Select(i => i.Type));
+            Assert.Equal([.. builtIns.Select(t => (t, true)), (PlexSeams.Type, false)], registry.All.Select(i => (i.Type, i.BuiltIn)));
             if (setting == "true")
             {
                 var test = registry.Find(TestImportSource.Type)!;

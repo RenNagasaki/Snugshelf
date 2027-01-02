@@ -122,6 +122,7 @@ public static class ServiceEndpoints
         if (write.Modes?.FirstOrDefault(m => !ServiceModes.Allows(m.Key, m.Value)) is { Key: not null } mode)
             return $"'{mode.Key}' -> '{mode.Value}' is not a member ({string.Join(", ", ServiceModes.Members.Order(StringComparer.Ordinal))}) "
                 + $"with a mode ({string.Join(", ", ServiceModes.ModeNames.Order(StringComparer.Ordinal))}, {ServiceModes.AfterPrefix}<seconds>; "
+                + $"{ServiceModes.EachPrefix}<seconds> only on {string.Join(", ", FullImportSource.Lists)}, "
                 + $"{ServiceModes.BadEngine} only on {FullFeedSource.PlayMember}, {ServiceModes.Invalid} only on {FullFeedSource.ResolveMember}).";
         return null;
     }

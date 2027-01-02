@@ -35,6 +35,17 @@ describe('Zähler eines Selbst-Imports in der Aufgaben-Liste', () => {
   });
 });
 
+describe('error codes of the self-import', () => {
+  const codes = ['sign_in_expired', 'sign_in_not_found', 'server_not_configured', 'account_mapped_elsewhere', 'account_skipped', 'account_not_on_server', 'source_rate_limited'];
+  const storedCodes = ['token_expired', 'session_not_found', 'server_not_configured', 'account_mapped_elsewhere', 'account_skipped', 'account_not_on_server', 'rate_limited'];
+
+  it.each(supportedLanguages)('every code has a text that names no source in %s, every code stored before the rename keeps its text', (language) => {
+    const messages = messagesFor(language);
+    for (const code of codes) expect(text(messages, `errors.import.${code}`), code).toMatch(/^(?!.*plex).+\.$/i);
+    for (const code of storedCodes) expect(text(messages, `errors.plex.${code}`), code).toMatch(/\.$/);
+  });
+});
+
 describe('parseImportProgress', () => {
   it('liest das Event und begrenzt den Fortschritt', () => {
     const parsed = parseImportProgress(

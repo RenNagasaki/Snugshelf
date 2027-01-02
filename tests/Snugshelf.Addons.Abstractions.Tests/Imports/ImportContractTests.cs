@@ -85,6 +85,30 @@ public sealed class ImportContractTests
             (ImportRules.IsValidTitle(new string('t', 500)), ImportRules.IsValidTitle(""), ImportRules.IsValidTitle(new string('t', 501)), ImportRules.IsValidTitle(null)));
     }
 
+    [Fact]
+    public void Paths_and_opaque_values_have_the_widths_the_host_checks() =>
+        Assert.Equal((1024, 4096), (ImportRules.MaxPathLength, ImportRules.MaxOpaqueLength));
+
+    [Theory]
+    [InlineData(ImportFailureReason.Unreachable, "unreachable")]
+    [InlineData(ImportFailureReason.Unauthorized, "unauthorized")]
+    [InlineData(ImportFailureReason.BadResponse, "bad_response")]
+    [InlineData(ImportFailureReason.RateLimited, "rate_limited")]
+    public void An_outage_with_a_reason_carries_its_local_code(ImportFailureReason reason, string code)
+    {
+        var inner = new InvalidOperationException("inner");
+
+        var outage = new ImportSourceUnavailableException(reason, "The server failed.", inner);
+
+        Assert.Equal((reason, code, "The server failed.", inner), (outage.Reason, outage.Code, outage.Message, outage.InnerException));
+        Assert.True(ImportRules.IsValidFailureCode(outage.Code));
+    }
+
+    [Fact]
+    public void An_outage_without_a_reason_has_none() =>
+        Assert.Equal((null, "pin_expired"), (new ImportSourceUnavailableException("pin_expired", "The PIN expired.").Reason,
+            new ImportSourceUnavailableException("pin_expired", "The PIN expired.").Code));
+
     [Theory]
     [InlineData("tmdb", true)]
     [InlineData("bookdb", true)]

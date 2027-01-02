@@ -12,8 +12,9 @@ namespace Snugshelf.Server.Addons.Registries;
 /// scope per call (per enumeration for a list), a time limit on the injected clock per call or per
 /// <c>MoveNextAsync</c> that also ends code ignoring its token, the value check of every returned value and
 /// <see cref="AddonFailureGuard"/>. An addon's own <see cref="ImportSourceUnavailableException"/> surfaces as
-/// <see cref="SourceUnavailableException"/> with code <c>&lt;addonId&gt;.&lt;code&gt;</c> without a report; a throw, the
-/// time limit, a refused value or an own code off <see cref="ImportRules.FailureCodePattern"/> is reported
+/// <see cref="SourceUnavailableException"/> with the host's code of its reason, else <c>&lt;addonId&gt;.&lt;code&gt;</c>,
+/// without a report; a throw, the time limit, a refused value, an undefined reason or an own code off
+/// <see cref="ImportRules.FailureCodePattern"/> is reported
 /// (<c>addon.handler_failed</c>, once per addon and hour) and surfaces as <see cref="ImportErrors.SourceFailed"/>.
 /// Cancellation of the caller's token passes.
 /// </summary>
@@ -158,7 +159,9 @@ public sealed class AddonImportCalls(AddonFailureGuard guard, TimeProvider time)
         {
             var mapped = ImportSourceMapping.ToCore(addonId, own);
             if (mapped.Code == ImportErrors.SourceFailed)
-                guard.Report(addonId, what, new AddonInvalidValueException($"the failure code '{own.Code}' does not match {ImportRules.FailureCodePattern}."));
+                guard.Report(addonId, what, new AddonInvalidValueException(own.Reason is { } reason
+                    ? $"the failure reason {(int)reason} is not defined."
+                    : $"the failure code '{own.Code}' does not match {ImportRules.FailureCodePattern}."));
             return mapped;
         }
         guard.Report(addonId, what, exception);

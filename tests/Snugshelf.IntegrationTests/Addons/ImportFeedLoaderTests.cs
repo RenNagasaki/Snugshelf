@@ -243,7 +243,7 @@ public sealed class ImportFeedLoaderTests(PostgresFixture postgres)
 
         var registry = host.Host.Services.GetRequiredService<AddonRegistry>();
         Assert.Equal(
-            [.. AddonFixtures.FirstPartyIds.Select(id => (id, "")), (AddonFixture.Library.Id, ""), (LoaderContributionTests.AddonId, "shop"), (LaterId, "shop")],
+            [.. AddonFixtures.FirstPartyIds.Select(id => (id, id == AddonFixtures.PlexId ? "plex" : "")), (AddonFixture.Library.Id, ""), (LoaderContributionTests.AddonId, "shop"), (LaterId, "shop")],
             registry.Addons.Select(a => (a.Id, string.Join(',', a.Named.ImportSources.Select(s => s.Name)))));
         Assert.Empty(await host.NoticesAsync(AddonErrors.LoadFailed));
     }

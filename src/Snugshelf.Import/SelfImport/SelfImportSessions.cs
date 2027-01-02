@@ -6,7 +6,7 @@ namespace Snugshelf.Import.SelfImport;
 /// <summary>
 /// In-memory store of the self-import (D155 (h)): open PINs per user and the source tokens after sign-in, each under a
 /// random one-time id, 15 minutes. A token never goes into job parameters, the database or a log; a restart forgets it
-/// (the job then fails with <c>plex.token_expired</c>). Starting a job moves the token to a new id the job takes once.
+/// (the job then fails with <c>import.sign_in_expired</c>). Starting a job moves the token to a new id the job takes once.
 /// </summary>
 public sealed class SelfImportSessions(TimeProvider time)
 {

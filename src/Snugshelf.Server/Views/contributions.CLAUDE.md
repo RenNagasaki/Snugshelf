@@ -36,7 +36,8 @@ file first; behaviour: `docs/features/ADDONS.md` 5.1 and 5.2 (as built), `docs/f
   `header`, `actions`, `children`/`seasons`/`episodes`, each falling back to the slot before, `item.end` last; search
   appends `search.results`). Navigation entries `addon:<addonId>:<key>` to `addon/<addonId>/<route>` follow the core
   entries in the default order (icons outside `ViewIcons` dropped); settings tabs `addon:<addonId>:<key>` follow the
-  built-in tabs in every settings switcher (labels from the tab document's title); library tabs
+  built-in tabs in every settings switcher (labels from the tab document's title); the built-in tab `self-import` is absent while no
+  available source `plex` offers it (D181, import snapshot in `ViewAddons`), so every switcher is stale on `addons-changed`; library tabs
   `addon:<addonId>:<key>` at `library/{id}/addon/<addonId>/<key>` after a host Start tab. Addon content and views that
   may carry it are also stale on `addons-changed` (published by `setAddonEnabled`); while no addon contributes the
   key the documents stay as before (golden fixtures). `BuiltInViewKeys` gives the addon validator every registered

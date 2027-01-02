@@ -5,6 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Snugshelf.Addons.Arr/Snugshelf.Addons.Arr.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Snugshelf.Addons.Nfo/Snugshelf.Addons.Nfo.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Snugshelf.Addons.Plex/Snugshelf.Addons.Plex.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Snugshelf.Addons.Tmdb/Snugshelf.Addons.Tmdb.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Snugshelf.Addons.Video/Snugshelf.Addons.Video.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Snugshelf.Addons.YouTube/Snugshelf.Addons.YouTube.csproj" FirstPartyBundle="true" ReferenceOutputAssembly="false" Private="false" />

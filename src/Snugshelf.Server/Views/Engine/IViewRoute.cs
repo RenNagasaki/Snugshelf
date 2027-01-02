@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.Extensions.Primitives;
 using Snugshelf.Addons.Abstractions.Views;
+using Snugshelf.Core.Import.Registry;
 using Snugshelf.Core.Items;
 using Snugshelf.Server.Addons.Registries;
 using Snugshelf.Server.Views.Resolution;
@@ -76,16 +77,23 @@ public sealed record ViewRequest(
 
 /// <summary>
 /// The addon availability of one view request: read once on first use (no database read while no loaded addon
-/// contributes views), so every contribution of the request sees the same addons.
+/// contributes views), so every contribution of the request sees the same addons. The import sources likewise, only for a
+/// view that asks for them.
 /// </summary>
-public sealed class ViewAddons(IAddonAvailability? availability)
+public sealed class ViewAddons(IAddonAvailability? availability, IImportSourceSnapshots? importSources)
 {
-    public static ViewAddons None { get; } = new(null);
+    public static ViewAddons None { get; } = new(null, null);
 
     private Task<AddonAvailabilitySnapshot>? _snapshot;
+    private Task<ImportSourceSnapshot>? _importSources;
 
     public Task<AddonAvailabilitySnapshot> GetAsync(CancellationToken cancellationToken) =>
         availability is null
             ? Task.FromResult(AddonAvailabilitySnapshot.None)
             : _snapshot ??= availability.SnapshotAsync(ContractViews.Keys, cancellationToken);
+
+    public Task<ImportSourceSnapshot> ImportSourcesAsync(CancellationToken cancellationToken) =>
+        importSources is null
+            ? Task.FromResult(ImportSourceSnapshot.None)
+            : _importSources ??= importSources.TakeAsync(cancellationToken);
 }

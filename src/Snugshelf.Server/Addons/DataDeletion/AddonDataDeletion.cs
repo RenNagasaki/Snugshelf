@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Configuration;
 using Snugshelf.Core.Entities;
+using Snugshelf.Core.Import.Registry;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Core.Libraries;
 using Snugshelf.Data;
@@ -37,8 +38,8 @@ public interface IAddonDataDeletion
 /// <summary>
 /// The checks of scope item 13. The addon's library types are the <c>libraryTypes</c> of its stored <c>Contributes</c>
 /// that no loaded addon or built-in registers at this start; a row without <c>Contributes</c> counts every library whose
-/// type is not registered at this start. Import sources count when their type is <c>&lt;addonId&gt;:*</c> and they are
-/// not archived (archived ones keep their history, D44). A retired first-party row (<c>snugshelf.*</c>, <c>missing</c>,
+/// type is not registered at this start. Import sources count when their type is <c>&lt;addonId&gt;:*</c> or reserved for
+/// the addon (<see cref="ReservedImportSources"/>) and they are not archived (archived ones keep their history, D44). A retired first-party row (<c>snugshelf.*</c>, <c>missing</c>,
 /// no bundled file of this start names it) keeps its folder by design, so its folder does not refuse the deletion.
 /// </summary>
 public sealed class AddonDataDeletion(
@@ -72,9 +73,10 @@ public sealed class AddonDataDeletion(
         var unregistered = await UnregisteredTypesAsync(db, row.Contributes, cancellationToken).ConfigureAwait(false);
         var libraries = await db.Libraries.AsNoTracking().Where(l => unregistered.Contains(l.Type)).Select(l => l.Type)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var prefix = row.AddonId + ":";
-        var sources = await db.ImportSources.AsNoTracking().CountAsync(s => s.ArchivedAt == null && s.Type.StartsWith(prefix), cancellationToken)
-            .ConfigureAwait(false);
+        var prefix = ReservedImportSources.TypePrefix(row.AddonId);
+        var reserved = ReservedImportSources.TypesOf(row.AddonId);
+        var sources = await db.ImportSources.AsNoTracking()
+            .CountAsync(s => s.ArchivedAt == null && (s.Type.StartsWith(prefix) || reserved.Contains(s.Type)), cancellationToken).ConfigureAwait(false);
         if (libraries.Count == 0 && sources == 0)
             return null;
         var types = libraries.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();

@@ -5,17 +5,17 @@ using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Jobs;
 using Snugshelf.Import;
-using Snugshelf.Import.Plex;
-using Snugshelf.Import.Tests.Plex;
 using Snugshelf.IntegrationTests.Database;
 using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
+using Snugshelf.Tests.Shared.Plex;
 
 namespace Snugshelf.IntegrationTests.Import.Plex;
 
 /// <summary>
 /// The account map of a self-import (D155 (p)): an unmapped signed-in account is mapped to the signed-in user, so admin
-/// runs import it for that user; a stored row is never changed, and a skip or another user refuses the job before it writes.
+/// runs import it for that user; a stored row is never changed, and a skip, another user or a server that does not list the
+/// account refuses the job before it writes.
 /// </summary>
 public sealed class PlexSelfImportMappingTests(PostgresFixture postgres)
 {
@@ -42,9 +42,9 @@ public sealed class PlexSelfImportMappingTests(PostgresFixture postgres)
             ? new PlexResponse(HttpStatusCode.OK, """{"MediaContainer":{"Metadata":[{"type":"movie","title":"Fernweh","year":2024,"Guid":[{"id":"tmdb://5502"}]}]}}""") : null);
     }
 
-    private static async Task<(ItemHost Host, Guid SourceId)> StartAsync(DatabaseKind kind, PostgresFixture postgres)
+    private static async Task<(ItemHost Host, Guid SourceId)> StartAsync(DatabaseKind kind, PostgresFixture postgres, PlexScenario? plex = null)
     {
-        var scenario = new PlexScenario(realLibrary: true);
+        var scenario = plex ?? new PlexScenario(realLibrary: true);
         SignedInOwner(scenario);
         var (host, source) = await PlexExitCriterionTests.StartAsync(kind, postgres, scenario, scenario.Server.CreateHandler);
         return (host, source.Id);
@@ -53,7 +53,7 @@ public sealed class PlexSelfImportMappingTests(PostgresFixture postgres)
     private static async Task SetMapAsync(ItemHost host, Guid sourceId, bool exists, Guid? userId)
     {
         await using var db = await host.ContextAsync();
-        var map = await db.ImportAccountMaps.SingleAsync(m => m.ImportSourceId == sourceId && m.SourceAccountKey == PlexMapping.OwnerAccountKey, Ct);
+        var map = await db.ImportAccountMaps.SingleAsync(m => m.ImportSourceId == sourceId && m.SourceAccountKey == PlexScenario.OwnerAccountKey, Ct);
         if (exists)
             map.UserId = userId;
         else
@@ -91,10 +91,10 @@ public sealed class PlexSelfImportMappingTests(PostgresFixture postgres)
         var job = await SelfImportAsync(host, user);
 
         Assert.Equal((JobState.Succeeded, (string?)null), job);
-        Assert.Equal([(PlexMapping.OwnerAccountKey, (Guid?)user)], await MapsAsync(host, sourceId));
+        Assert.Equal([(PlexScenario.OwnerAccountKey, (Guid?)user)], await MapsAsync(host, sourceId));
         var run = await PlexExitCriterionTests.RunAsync(host, sourceId);
         var reported = Assert.Single(run.Report!.Users);
-        Assert.Equal((PlexMapping.OwnerAccountKey, user), (reported.SourceAccountKey, reported.UserId));
+        Assert.Equal((PlexScenario.OwnerAccountKey, user), (reported.SourceAccountKey, reported.UserId));
         Assert.True(reported.Imported + reported.Unchanged > 0, $"unchanged {reported.Unchanged}, imported {reported.Imported}");
     }
 
@@ -108,7 +108,7 @@ public sealed class PlexSelfImportMappingTests(PostgresFixture postgres)
         var same = await SelfImportAsync(host, host.AdminId);
 
         Assert.Equal((JobState.Succeeded, (string?)null), same);
-        Assert.Equal([(PlexMapping.OwnerAccountKey, (Guid?)host.AdminId)], await MapsAsync(host, sourceId));
+        Assert.Equal([(PlexScenario.OwnerAccountKey, (Guid?)host.AdminId)], await MapsAsync(host, sourceId));
     }
 
     [Theory]
@@ -122,8 +122,8 @@ public sealed class PlexSelfImportMappingTests(PostgresFixture postgres)
 
         var job = await SelfImportAsync(host, user, ["watchlist", "watched", "ratings"]);
 
-        Assert.Equal((JobState.Failed, PlexErrors.AccountSkipped), job);
-        Assert.Equal([(PlexMapping.OwnerAccountKey, (Guid?)null)], await MapsAsync(host, sourceId));
+        Assert.Equal((JobState.Failed, PlexSeams.AccountSkipped), job);
+        Assert.Equal([(PlexScenario.OwnerAccountKey, (Guid?)null)], await MapsAsync(host, sourceId));
         await using var db = await host.ContextAsync();
         Assert.False(await db.UserItemStates.AnyAsync(s => s.UserId == user, Ct));
         Assert.False(await db.WatchlistWishes.AnyAsync(w => w.UserId == user, Ct));
@@ -140,9 +140,30 @@ public sealed class PlexSelfImportMappingTests(PostgresFixture postgres)
 
         var job = await SelfImportAsync(host, user);
 
-        Assert.Equal((JobState.Failed, PlexErrors.AccountMappedElsewhere), job);
-        Assert.Equal([(PlexMapping.OwnerAccountKey, (Guid?)host.AdminId)], await MapsAsync(host, sourceId));
+        Assert.Equal((JobState.Failed, PlexSeams.AccountMappedElsewhere), job);
+        Assert.Equal([(PlexScenario.OwnerAccountKey, (Guid?)host.AdminId)], await MapsAsync(host, sourceId));
         await using var db = await host.ContextAsync();
         Assert.False(await db.UserItemStates.AnyAsync(s => s.UserId == user, Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task An_account_the_server_does_not_list_is_refused_and_gets_no_mapping(DatabaseKind kind)
+    {
+        var scenario = new PlexScenario(realLibrary: true);
+        var (host, sourceId) = await StartAsync(kind, postgres, scenario);
+        await using var _ = host;
+        await SetMapAsync(host, sourceId, exists: false, null);
+        scenario.Server.On(r => r.Host == PlexFakeServer.Url.Host && r.Path == "accounts" && r.Token == PlexScenario.OwnerToken
+            ? new PlexResponse(HttpStatusCode.OK, """{"MediaContainer":{"size":1,"Account":[{"id":1002,"name":"Friend"}]}}""") : null);
+        var user = await host.AddUserAsync();
+
+        var job = await SelfImportAsync(host, user, ["watched", "ratings"]);
+
+        Assert.Equal((JobState.Failed, PlexSeams.AccountNotOnServer), job);
+        Assert.Empty(await MapsAsync(host, sourceId));
+        await using var db = await host.ContextAsync();
+        Assert.False(await db.UserItemStates.AnyAsync(s => s.UserId == user, Ct));
+        Assert.False(await db.PlayEvents.AnyAsync(e => e.UserId == user, Ct));
     }
 }

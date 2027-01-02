@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Snugshelf.Core.Data;
 using Snugshelf.Core.Entities;
 using Snugshelf.Core.Libraries;
@@ -7,6 +8,7 @@ using Snugshelf.LibraryTypes.Video;
 using Snugshelf.Server.Addons;
 using Snugshelf.Server.Addons.DataDeletion;
 using Snugshelf.Server.Addons.Install;
+using Snugshelf.Tests.Shared.FirstParty;
 using static Snugshelf.IntegrationTests.Addons.DataDeletion.DataDeletionHost;
 
 namespace Snugshelf.IntegrationTests.Addons.DataDeletion;
@@ -14,6 +16,8 @@ namespace Snugshelf.IntegrationTests.Addons.DataDeletion;
 /// <summary><c>IAddonDataDeletion.CheckAsync</c> (work package scope item 13): row, status, folder, libraries and import sources (both providers).</summary>
 public sealed class AddonDataDeletionCheckTests(PostgresFixture postgres)
 {
+    private static readonly TestFirstPartyBundle WithoutPlex = new(TestFirstPartyBundle.FoldersWithout(AddonFixtures.PlexId));
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -91,6 +95,30 @@ public sealed class AddonDataDeletionCheckTests(PostgresFixture postgres)
         var outcome = await host.Deletion.CheckAsync(Gone, Ct);
 
         Assert.Equal(AddonInstallErrors.DataInUseText(0, 1, []).Arguments, outcome.Problem!.Text!.Arguments);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task Open_sources_of_a_reserved_type_count_for_their_addon_only(DatabaseKind kind)
+    {
+        const string Plex = AddonFixtures.PlexId;
+        await using var host = await StartAsync(kind, postgres, s => s.UseFirstPartyBundle(WithoutPlex));
+        var row = await host.AddStateAsync(Plex, contributes: """{"importSources":["plex"]}""");
+        var other = await host.AddStateAsync(Gone);
+        await host.AddAsync(new ImportSource { Type = "plex", Name = "Open", SourceInstanceKey = "a", CreatedAt = T0 });
+        await host.AddAsync(new ImportSource { Type = "plex", Name = "Second", SourceInstanceKey = "b", CreatedAt = T0 });
+        await host.AddAsync(new ImportSource { Type = "plex", Name = "Archived", SourceInstanceKey = "c", ArchivedAt = T0, CreatedAt = T0 });
+
+        var inUse = await host.Deletion.CheckAsync(Plex, Ct);
+        var otherAddon = await host.Deletion.CheckAsync(Gone, Ct);
+        await using (var db = await host.ContextAsync())
+            await db.ImportSources.ExecuteUpdateAsync(u => u.SetProperty(s => s.ArchivedAt, T0), Ct);
+        var archived = await host.Deletion.CheckAsync(Plex, Ct);
+
+        Assert.Equal((409, AddonInstallErrors.DataInUse), (inUse.Problem!.Status, inUse.Problem.Code));
+        Assert.Equal(AddonInstallErrors.DataInUseText(0, 2, []).Arguments, inUse.Problem.Text!.Arguments);
+        Assert.Equal(new AddonDataDeletionTarget(other.Id, Gone), otherAddon.Value);
+        Assert.Equal(new AddonDataDeletionTarget(row.Id, Plex), archived.Value);
     }
 
     [Theory]

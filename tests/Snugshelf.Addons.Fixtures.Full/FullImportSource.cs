@@ -11,7 +11,8 @@ namespace Snugshelf.Addons.Fixtures.Full;
 /// sessions come from the store (<see cref="StatesKey"/>, <see cref="SessionsKey"/>, written through <c>PUT import/states</c>).
 /// A sign-in PIN is confirmed for an account through <c>POST import/pins/{pinId}/confirm</c>; its token is
 /// <c>fullimport-token:&lt;account&gt;</c>. The switch <see cref="DownSwitch"/> makes every asynchronous member throw
-/// <see cref="ImportSourceUnavailableException"/> with <see cref="DownCode"/>. Every member honours its <see cref="ServiceModes"/>.
+/// <see cref="ImportSourceUnavailableException"/> with <see cref="DownCode"/>, a switch of <see cref="ReasonSwitches"/> with
+/// its reason. Every member honours its <see cref="ServiceModes"/>.
 /// </summary>
 public sealed class FullImportSource(IAddonStore store, ServiceModes modes, TimeProvider time)
     : IImportSource, IImportWatchlists, IImportAccountProfiles, IImportSelfImport
@@ -29,6 +30,7 @@ public sealed class FullImportSource(IAddonStore store, ServiceModes modes, Time
 
     public const string DownSwitch = "fullimport-down";
     public const string DownCode = "source_down";
+    public const string UndefinedReasonSwitch = "fullimport-undefined-reason";
     public const string UnauthorizedCode = "unauthorized";
     public const string TokenPrefix = "fullimport-token:";
     public const string ServerTokenPrefix = "fullimport-server-token:";
@@ -60,6 +62,19 @@ public sealed class FullImportSource(IAddonStore store, ServiceModes modes, Time
         PlaylistKeyMember,
     ];
 
+    /// <summary>The members <see cref="ServiceModes.EachPrefix"/> paces.</summary>
+    public static IReadOnlyList<string> Lists { get; } = [AccountsMember, ItemsMember, StatesMember];
+
+    /// <summary>The outage reason of each switch; <see cref="UndefinedReasonSwitch"/> gives a value the contract does not define.</summary>
+    public static IReadOnlyDictionary<string, ImportFailureReason> ReasonSwitches { get; } = new Dictionary<string, ImportFailureReason>(StringComparer.Ordinal)
+    {
+        ["fullimport-unreachable"] = ImportFailureReason.Unreachable,
+        ["fullimport-unauthorized"] = ImportFailureReason.Unauthorized,
+        ["fullimport-bad-response"] = ImportFailureReason.BadResponse,
+        ["fullimport-rate-limited"] = ImportFailureReason.RateLimited,
+        [UndefinedReasonSwitch] = (ImportFailureReason)99,
+    };
+
     public async Task<ImportSourceInfo> TestAsync(ImportConnection connection, CancellationToken cancellationToken)
     {
         var bad = await EnterAsync(TestMember, cancellationToken);
@@ -72,7 +87,10 @@ public sealed class FullImportSource(IAddonStore store, ServiceModes modes, Time
         if (await EnterAsync(AccountsMember, cancellationToken))
             yield return new ImportAccount(ServiceModes.InvalidImportKey, "Bad", null, ImportAccountAccess.Full);
         foreach (var account in FullImportCatalogue.Accounts)
+        {
             yield return account;
+            await modes.PaceAsync(AccountsMember, time, cancellationToken);
+        }
     }
 
     public async IAsyncEnumerable<ImportItem> GetItemsAsync(ImportConnection connection, ImportLibrary library,
@@ -81,7 +99,10 @@ public sealed class FullImportSource(IAddonStore store, ServiceModes modes, Time
         ArgumentNullException.ThrowIfNull(library);
         var bad = await EnterAsync(ItemsMember, cancellationToken);
         foreach (var item in FullImportCatalogue.Items.Where(i => i.LibraryKey == library.Key))
+        {
             yield return bad ? item with { Key = ServiceModes.InvalidImportKey } : item;
+            await modes.PaceAsync(ItemsMember, time, cancellationToken);
+        }
     }
 
     public async IAsyncEnumerable<ImportState> GetStatesAsync(ImportConnection connection, ImportAccount account, ImportStateQuery query,
@@ -108,11 +129,15 @@ public sealed class FullImportSource(IAddonStore store, ServiceModes modes, Time
             if (query.Since is not { } since)
             {
                 yield return state;
+                await modes.PaceAsync(StatesMember, time, cancellationToken);
                 continue;
             }
             IReadOnlyList<ImportPlay> plays = [.. state.Plays.Where(p => p.PlayedAt > since)];
             if (plays.Count > 0 || state.LastPlayedAt > since || state.WatchedAt > since)
+            {
                 yield return state with { Plays = plays };
+                await modes.PaceAsync(StatesMember, time, cancellationToken);
+            }
         }
     }
 
@@ -232,6 +257,11 @@ public sealed class FullImportSource(IAddonStore store, ServiceModes modes, Time
         var bad = await modes.BehaveAsync(member, time, cancellationToken);
         if (await FixtureState.IsOnAsync(store, DownSwitch, cancellationToken))
             throw new ImportSourceUnavailableException(DownCode, "The fullimport server is down.");
+        foreach (var (name, reason) in ReasonSwitches)
+        {
+            if (await FixtureState.IsOnAsync(store, name, cancellationToken))
+                throw new ImportSourceUnavailableException(reason, $"The switch {name} is on.");
+        }
         return bad;
     }
 }

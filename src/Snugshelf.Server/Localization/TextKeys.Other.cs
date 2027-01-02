@@ -97,6 +97,7 @@ public static partial class TextKeys
     public const string OtherSelfImportIntro = "view.other.self_import.intro";
     public const string OtherSelfImportHint = "view.other.self_import.hint";
     public const string OtherSelfImportSignIn = "view.other.self_import.sign_in";
+    public const string OtherSelfImportUnavailable = "view.other.self_import.unavailable";
     public const string OtherBlockedHint = "view.other.blocked.hint";
     public const string OtherBlockedEmpty = "view.other.blocked.empty";
     public const string OtherBlockedUnblock = "view.other.blocked.unblock";

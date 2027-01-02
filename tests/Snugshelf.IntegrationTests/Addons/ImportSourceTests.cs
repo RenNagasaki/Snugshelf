@@ -11,6 +11,8 @@ using Snugshelf.IntegrationTests.Metadata;
 using Snugshelf.IntegrationTests.Postgres;
 using Snugshelf.IntegrationTests.Scanning;
 using Snugshelf.Scanning.Probing;
+using Snugshelf.Server.Addons;
+using Snugshelf.Server.Tests;
 
 namespace Snugshelf.IntegrationTests.Addons;
 
@@ -63,12 +65,17 @@ public sealed class ImportSourceTests(PostgresFixture postgres)
     /// Both fixtures, the files at the fixture paths, both libraries scanned, and a <c>fullimport</c> source in parallel mode
     /// (one hour age) mapping library 1 onto movies and 2 onto shows. <see cref="Scene.Items"/>: fixture key to local item.
     /// </summary>
-    private static async Task<Scene> StartAsync(DatabaseKind kind, PostgresFixture postgres)
+    private static async Task<Scene> StartAsync(DatabaseKind kind, PostgresFixture postgres, TimeProvider? time = null)
     {
         var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
         await AddonFixtures.InstallAsync(db, AddonFixture.Library);
         await AddonFixtures.InstallAsync(db, AddonFixture.Full);
-        var host = await AddonFixtures.StartAsync(db, s => s.AddSingleton<IMediaProbe>(new FakeProbe()), ("Library:FileWatcher", "false"));
+        var host = await AddonFixtures.StartAsync(db, s =>
+        {
+            s.AddSingleton<IMediaProbe>(new FakeProbe());
+            if (time is not null)
+                s.AddSingleton(time);
+        }, ("Library:FileWatcher", "false"));
         try
         {
             var root = Path.Combine(db.Root, "media");
@@ -314,5 +321,98 @@ public sealed class ImportSourceTests(PostgresFixture postgres)
             await db.PlaylistEntries.AsNoTracking().Where(e => e.PlaylistId == playlist.Id).OrderBy(e => e.Position).Select(e => e.ItemId).ToListAsync(Ct));
         Assert.Equal(1, await db.WatchlistWishes.CountAsync(w => w.UserId == admin, Ct));
         Assert.Equal(1, await db.ImportRuns.CountAsync(r => r.ImportSourceId == scene.SourceId, Ct));
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task An_outage_with_a_reason_answers_the_admin_text_of_the_host_and_fails_the_run_with_its_code(DatabaseKind kind)
+    {
+        await using var scene = await StartAsync(kind, postgres);
+        var host = scene.Host;
+        (string Switch, string Code, string German, string English)[] reasons =
+        [
+            ("fullimport-unreachable", "import.source_unreachable", "Die Quelle ist nicht erreichbar. Pr\u00fcfe die Adresse und ob der Server l\u00e4uft.",
+                "The source is not reachable. Check the address and whether the server is running."),
+            ("fullimport-unauthorized", "import.source_unauthorized", "Die Quelle lehnt die Zugangsdaten ab. Pr\u00fcfe das Token.",
+                "The source rejects the credentials. Check the token."),
+            ("fullimport-bad-response", "import.source_bad_response", "Die Quelle hat unerwartet geantwortet. Pr\u00fcfe, ob unter der Adresse der richtige Server l\u00e4uft.",
+                "The source sent an unexpected answer. Check that the right server runs at this address."),
+            ("fullimport-rate-limited", "import.source_rate_limited", "Die Quelle lehnt weitere Anfragen vorerst ab, auch nach einer Wartezeit. Versuch es sp\u00e4ter noch einmal.",
+                "The source refuses further requests for now, even after waiting. Try again later."),
+        ];
+
+        foreach (var (name, code, german, english) in reasons)
+        {
+            await host.SwitchAsync(name);
+            Assert.Equal((HttpStatusCode.BadRequest, code, german), await TestInAsync(host, scene.SourceId, "de"));
+            Assert.Equal((HttpStatusCode.BadRequest, code, english), await TestInAsync(host, scene.SourceId, "en"));
+            var accepted = await host.ReadAsync<JsonObject>(await host.SendAsync(HttpMethod.Post, "/import/runs",
+                new { importSourceId = scene.SourceId, dryRun = true }), HttpStatusCode.Accepted);
+            Assert.Equal(code, (await host.WaitForJobAsync(accepted["jobId"]!.GetValue<Guid>(), JobState.Failed)).Error);
+            await host.SwitchAsync(name, on: false);
+        }
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_cancelled_run_ends_while_the_source_is_silent(DatabaseKind kind)
+    {
+        var clock = new HourTimerClock();
+        var scene = await StartAsync(kind, postgres, clock);
+        var host = scene.Host;
+        var stopped = false;
+        try
+        {
+            using (var mapped = await host.SendAsync(HttpMethod.Put, $"/import/sources/{scene.SourceId}/accounts",
+                new { accounts = new[] { new { sourceAccountKey = "owner", userId = (Guid?)host.AdminId } } }))
+                Assert.Equal(HttpStatusCode.OK, mapped.StatusCode);
+            using (var slow = await host.FullAsync(HttpMethod.Put, "state", new { modes = new Dictionary<string, string> { ["fullimport.states"] = "after:3601" } }))
+                Assert.Equal(HttpStatusCode.NoContent, slow.StatusCode);
+            var accepted = await host.ReadAsync<JsonObject>(await host.SendAsync(HttpMethod.Post, "/import/runs",
+                new { importSourceId = scene.SourceId, dryRun = false }), HttpStatusCode.Accepted);
+            await clock.Waiting.WaitAsync(ItemHost.Wait, Ct);
+
+            stopped = true;
+            await host.StopAsync().WaitAsync(ItemHost.Wait, Ct);
+
+            await using var db = host.Db.CreateContexts().CreateDbContext();
+            var job = await db.Jobs.AsNoTracking().SingleAsync(j => j.Id == accepted["jobId"]!.GetValue<Guid>(), Ct);
+            Assert.Equal((JobState.Interrupted, "jobs.shutdown"), (job.State, job.Error));
+            Assert.Equal(ImportRunStatus.Failed, (await db.ImportRuns.AsNoTracking().SingleAsync(r => r.JobId == job.Id, Ct)).Status);
+            Assert.False(await db.AdminNotices.AnyAsync(n => n.Code == AddonErrors.HandlerFailed, Ct));
+        }
+        finally
+        {
+            if (stopped)
+                host.Db.Dispose();
+            else
+                await scene.DisposeAsync();
+        }
+    }
+
+    private static async Task<(HttpStatusCode Status, string Code, string? Detail)> TestInAsync(ItemHost host, Guid sourceId, string language)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/import/sources/{sourceId}/test");
+        request.Headers.Authorization = TestAuth.Admin(host.AdminId);
+        request.Headers.AcceptLanguage.ParseAdd(language);
+        using var response = await host.Client.SendAsync(request, Ct);
+        var problem = JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
+        return (response.StatusCode, (string)problem["code"]!, (string?)problem["detail"]);
+    }
+
+    /// <summary>The system clock; <see cref="Waiting"/> completes once code waits 3601 seconds on it, the silent member of the fixture.</summary>
+    private sealed class HourTimerClock : TimeProvider
+    {
+        private readonly TaskCompletionSource _waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Waiting => _waiting.Task;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            if (dueTime == TimeSpan.FromSeconds(3601))
+                _waiting.TrySetResult();
+            return timer;
+        }
     }
 }
