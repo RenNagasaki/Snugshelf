@@ -134,6 +134,52 @@ public sealed class JobSchedulerTests(PostgresFixture postgres)
 
     [Theory]
     [ClassData(typeof(AllDatabaseKinds))]
+    public async Task A_job_still_waiting_when_the_server_stops_stays_queued_and_runs_after_the_restart(DatabaseKind kind)
+    {
+        using var db = await TestDatabase.CreateAsync(kind, postgres, Ct);
+        var waiting = Guid.Empty;
+        var queued = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var armed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var probe = new Probe();
+        probe.Behavior = async (c, ct) =>
+        {
+            if (c.TargetType is null)
+                return;
+            await queued.Task;
+            // The newest callback runs first: the slots get free while the scheduler still waits for one.
+            await using var first = ct.Register(() =>
+            {
+                stopping.TrySetResult();
+                SpinWait.SpinUntil(() => probe.Ran.Contains(waiting), TimeSpan.FromSeconds(1));
+            });
+            armed.TrySetResult();
+            await stopping.Task;
+        };
+        await using (var host = await StartAsync(db, WithProbe(probe)))
+        {
+            var scheduler = host.Services.GetRequiredService<IJobScheduler>();
+            for (var i = 0; i < JobScheduler.MaxParallel; i++)
+            {
+                var held = await scheduler.EnqueueAsync(new JobRequest(JobKinds.Scan, JobTargetTypes.Library, Guid.CreateVersion7()), Ct);
+                await WaitForStateAsync(host, held.JobId, JobState.Running);
+            }
+            waiting = (await scheduler.EnqueueAsync(new JobRequest(JobKinds.Backup), Ct)).JobId;
+            await WaitForStateAsync(host, waiting, JobState.Queued);
+            queued.SetResult();
+            await armed.Task.WaitAsync(Wait, Ct);
+        }
+
+        await using (var context = db.CreateContexts().CreateDbContext())
+            Assert.Equal(JobState.Queued, (await context.Jobs.AsNoTracking().SingleAsync(j => j.Id == waiting, Ct)).State);
+        Assert.DoesNotContain(waiting, probe.Ran);
+
+        await using var restarted = await StartAsync(db, WithProbe(probe));
+        await WaitForStateAsync(restarted, waiting, JobState.Succeeded);
+    }
+
+    [Theory]
+    [ClassData(typeof(AllDatabaseKinds))]
     public async Task Releasing_a_waiting_job_runs_it_with_new_parameters_and_only_once(DatabaseKind kind)
     {
         // M4 approve (Re-Review R-H1): ein wartender Job läuft nach ReleaseWaitingAsync ohne Neustart.

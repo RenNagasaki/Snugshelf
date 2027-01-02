@@ -187,7 +187,7 @@ internal sealed class ArrOffSeed
     private async Task<Guid> ArmedRuleAsync(string name, CleanupScope scope, CleanupAction action, Guid library, CleanupConditionNode conditions, int graceDays = 0)
     {
         var rule = await _scene.Host.CreateRuleAsync(new CleanupRuleInput(Name: name, Scope: scope, Conditions: conditions, Action: action,
-            GraceDays: graceDays, LibraryIds: [library]));
+            GraceDays: graceDays, Schedule: ArrOffScene.Never, LibraryIds: [library]));
         Assert.False((await ArmAsync(rule.Id)).DryRun);
         return rule.Id;
     }

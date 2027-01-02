@@ -315,6 +315,9 @@ public sealed partial class JobScheduler : BackgroundService, IJobScheduler
 
     private async Task RunStartedAsync(Guid id, CancellationToken stoppingToken)
     {
+        // A slot that gets free because of the shutdown starts nothing: the job stays Queued and runs after the restart.
+        if (stoppingToken.IsCancellationRequested)
+            return;
         Job job;
         await using (var db = await Contexts.CreateDbContextAsync(CancellationToken.None).ConfigureAwait(false))
         {

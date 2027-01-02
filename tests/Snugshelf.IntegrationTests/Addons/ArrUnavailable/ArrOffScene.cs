@@ -95,7 +95,7 @@ internal sealed class ArrOffScene : IAsyncDisposable
             s.Configure<ManagerScanOptions>(o => (o.Debounce, o.MaxDelay) = (TimeSpan.FromDays(1), TimeSpan.FromDays(1)));
         }
 
-        var scene = new ArrOffScene(await AddonFixtures.StartAsync(db, Configure, NoWatcher), arr, clock, Configure);
+        var scene = new ArrOffScene(await AddonFixtures.StartAsync(db, Configure, Settings), arr, clock, Configure);
         try
         {
             await scene.AssertStatusAsync(AddonStatus.Loaded);
@@ -114,7 +114,10 @@ internal sealed class ArrOffScene : IAsyncDisposable
         }
     }
 
-    private static (string Key, string? Value) NoWatcher => ("Library:FileWatcher", "false");
+    /// <summary>February 29 at midnight: a clock moved on never makes a rule or the nightly chain due, whatever the time of day.</summary>
+    public const string Never = "0 0 29 2 *";
+
+    private static (string Key, string? Value)[] Settings => [("Library:FileWatcher", "false"), ("Jobs:NightlyCron", Never)];
 
     private async Task<ArrCreatedData> InstanceAsync(string app, string url, string from, string to) =>
         await Host.ReadAsync<ArrCreatedData>(await Host.SendAsync(HttpMethod.Post, "/integrations/arr",
@@ -167,7 +170,7 @@ internal sealed class ArrOffScene : IAsyncDisposable
 
     private async Task StartAgainAsync(AddonStatus expected)
     {
-        Host = await AddonFixtures.StartAsync(Host.Db, _services, NoWatcher);
+        Host = await AddonFixtures.StartAsync(Host.Db, _services, Settings);
         await AssertStatusAsync(expected);
         await Host.WaitForIdleAsync(JobKinds.CleanupRun);
     }
